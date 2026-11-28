@@ -25,7 +25,7 @@ import { Client } from 'colyseus.js';
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { OFFICERS, UNIQUE_SKILLS } from '@samchess/data';
-import { PROFILE_VERSION, SORTIE_TUTORIALS, makeAiOpponent } from '@samchess/meta';
+import { PROFILE_VERSION, RESPEC_GOLD, SORTIE_TUTORIALS, makeAiOpponent } from '@samchess/meta';
 import { BattleRoom, QueueRoom, SERVER_PORT } from '@samchess/server';
 import { registerRoutes } from '../packages/server-api/src/routes.ts';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -1878,23 +1878,18 @@ const openEnhance = async (): Promise<void> => {
   await page.waitForSelector('[data-screen="levelup-panel"][data-step="levelup"]', { timeout: 5_000 })
     .catch(() => fail('[강화]를 눌렀는데 고르기 판이 안 뜬다'));
 };
-/** 개발용 지급은 장터에 있다(2026-09-02) — 누르고, 저장을 흘려보내고, 카드로 돌아온다 */
-const devAtMarket = async (selector: string, times: number): Promise<void> => {
-  await reenter();
-  await clickPlace('market');
-  // 도시의 장터 자리가 곧장 장터 홈이다(2026-09-24). 개발용 지급은 **[금화 충전] 판에만** 있다
-  await page.waitForSelector('[data-screen="market"]', { timeout: 5_000 })
-    .catch(() => fail('장터 자리를 눌렀는데 장터 화면이 안 뜬다'));
-  await page.click('[data-action="openGold"]');
-  await page.waitForSelector(selector, { timeout: 5_000 }).catch(() => fail(`장터에 개발용 단추(${selector})가 없다`));
+/**
+ * 개발용 지급 — 장터의 개발용 판은 걷었다(2026-11-28 기획자, 관리자 화면이 지급한다). 화면 밖에서 `POST /dev/grant`를
+ * 직접 부르고, 새로 들어와 서버 값을 읽힌 뒤 카드로 돌아온다
+ */
+const devGrant = async (grant: { gold?: number; officer?: string; cards?: number }, times: number): Promise<void> => {
   for (let n = 0; n < times; n++) {
-    // **개발용 지급은 서버 왕복이다**(2026-09-14 — A1 금화, A2 카드) — 응답을 기다린다. 안
-    // 기다리고 바로 새로고침하면 요청이 끊겨 지급이 안 된 채로 다음 검사가 엉뚱하게 죽는다
-    await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/dev/grant'), { timeout: 8_000 }),
-      page.click(selector),
-    ]).catch(() => fail(`개발용 지급(${selector})이 서버에서 돌아오지 않는다`));
-    await page.waitForTimeout(150);
+    const res = await fetch(`${API}/dev/grant`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${player.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(grant),
+    });
+    if (!res.ok) fail(`개발용 지급(${JSON.stringify(grant)}) 실패 — ${res.status} ${await res.text()}`);
   }
   await reenter();
   await openLevels();
@@ -1903,7 +1898,7 @@ const devAtMarket = async (selector: string, times: number): Promise<void> => {
 // 개발용 카드 지급 — AI 대전이 카드를 주지 않아 성장을 시험할 길이 없어서 둔 문.
 // **두 번 누른다** — Lv1→Lv2가 3장이라 5장이면 올린 뒤 2장만 남아 Flag가 다시 꺼진다.
 // 10장이면 7장이 남아 Lv2→Lv3(5장)이 되므로, 아래에서 Flag가 켜지는 것까지 볼 수 있다.
-await devAtMarket(`[data-dev="cards"][data-officer="${who}"]`, 2);
+await devGrant({ officer: who!, cards: 5 }, 2);
 {
   /*
    * ★ **장수 레벨의 상한은 도시 레벨이다** (2026-09-14). 새 계정은 도시 Lv1이라 카드를
@@ -2049,7 +2044,7 @@ console.log(`✓ 강화 — ${before} → ${after}, 책략 ${tactics}종, 찍은
 
   // **[재설계]는 장터 [도시 물자]로 옮겼다** (2026-09-24, pptx 88쪽) — 장수 카드에는 없다
   if (await page.$('.ofcard-modal [data-action="respec"]')) fail('장수 카드에 [재설계]가 남아 있다 — 장터로 옮겼다');
-  await devAtMarket('[data-dev="gold-respec"]', 1);
+  await devGrant({ gold: RESPEC_GOLD }, 1);
   const heldBefore = await cardsOf();
 
   /** 장터 → 도시 물자 → 장수 재설계 → 그 장수 → 확인 팝업 */
@@ -2410,12 +2405,14 @@ console.log(`✓ 저장 유지 — ${kept}`);
       pos: getComputedStyle(back).position,
       dy: Math.abs((r.top + r.bottom) / 2 - (f.top + f.bottom) / 2),
       what: document.querySelector('[data-field="what"]')?.textContent ?? '',
+      // 가는 레벨은 글자가 아니라 배지다(「Lv1 → Lv2」 글자를 걷었다) — 제목의 `data-to`
+      to: (document.querySelector('[data-modal="upgrade"] [data-field="what"]') as HTMLElement | null)?.dataset.to ?? '',
     };
   });
   if (!modal) fail('[증축]을 눌렀는데 확인 팝업이 안 뜬다');
   if (modal!.pos !== 'absolute' || modal!.dy > 2) fail(`증축 팝업이 제자리에 없다 (${modal!.pos}, 중앙에서 ${modal!.dy}px)`);
   await shot('popup-upgrade');
-  if (!modal!.what.includes('Lv1 → Lv2')) fail(`팝업이 무엇을 사는지 안 적는다: "${modal!.what}"`);
+  if (modal!.to !== '2') fail(`팝업이 무엇을 사는지 안 적는다: data-to="${modal!.to}" · "${modal!.what}"`);
 
   /*
    * 올릴 건물 고르기 (2026-11-23 기획자) — 일곱 줄 · 셋을 골라야 [증축한다]가 켜진다 · 넷째는 안 골라진다.

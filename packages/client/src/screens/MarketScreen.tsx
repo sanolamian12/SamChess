@@ -23,12 +23,10 @@
  */
 
 import { useEffect, useState } from 'react';
-import { officerById } from '@samchess/data';
 import {
-  MARKET_ITEM_MIN_LEVEL, RESPEC_GOLD, marketCapacity, marketLevel, marketOwnedCount, pendingGuide,
+  MARKET_ITEM_MIN_LEVEL, marketCapacity, marketLevel, marketOwnedCount, pendingGuide,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
-import type { OfficerId } from '@samchess/rules';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
 import { devGrantOnServer, devGrantsEnabled } from '../meta/city.ts';
@@ -39,8 +37,6 @@ import { ScreenChrome } from './ScreenChrome.tsx';
 import { stripBackArrow } from './RankingCommon.tsx';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { pickOfficerName } from '../i18n/story.ts';
-import { GradeBadge } from './GradeBadge.tsx';
 import { Layer, LayerContext, useServerCall } from './market/parts.tsx';
 import { MercStatus, MercView } from './market/MercView.tsx';
 import { ItemShop, ItemStorage, ItemsStatus } from './market/ItemShop.tsx';
@@ -106,12 +102,9 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
     `market-${view}`,
   );
 
-  /**
-   * 개발용 통로는 **`SAMCHESS_DEV_GRANTS=1`일 때만** 뜬다 (태학·병원과 같은 스위치).
-   * 금화팩 결제가 붙기 전까지 뽑기를 시험할 길이 이것뿐이다.
-   */
   /** 팝업이 뜰 자리 — 화면(`.scr`) 그 자체(`market/parts.tsx`의 `Layer` 참조) */
   const [layer, setLayer] = useState<HTMLElement | null>(null);
+  /** 금화 상품 카드는 결제가 붙기 전까지 **`SAMCHESS_DEV_GRANTS=1`일 때만** 눌린다(그 금화를 개발용 지급으로 준다) */
   const [devOpen, setDevOpen] = useState(false);
   /** 방금 받은 금화 — 「구매 완료」 축하 화면을 띄운다(금화 구매만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
   const [bought, setBought] = useState<number | null>(null);
@@ -215,10 +208,7 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
 
         {/* 규칙·서버가 거부한 말은 **한 자리**다 — 어느 판에서 거부당했든 같은 줄에 뜬다 */}
         <Say text={note} level={profile.cityLevel} name="refused" repeat />
-
-        {/* 개발용은 **금화 충전 판에만** — 용병 시장에 두면 긴 목록이 화면을 늘려 바닥 명령 판이
-            바닥에서 떨어지고, 화면 크기에 맞춰 앉는 섬광·팝업까지 아래로 밀린다(눈으로 잡았다) */}
-        {devOpen && view === 'gold' && <DevGrants busy={busy} run={run} />}
+        {/* 금화 충전 판 밑의 개발용 지급(금화 · 장수 카드) 판은 걷었다 (2026-11-28 기획자 — 관리자 화면의 지급으로 한다) */}
       </div>
 
       </LayerContext.Provider>
@@ -319,34 +309,5 @@ function BackPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
         </button>
       </div>
     </section>
-  );
-}
-
-/**
- * 개발용 지급 — 금화 · 장수 카드. 디자인은 신경 쓰지 않는다(시험용). 결제가 붙으면 없앤다.
- * 금화·카드가 서버 소유라 서버에 시킨다(A1·A2).
- */
-function DevGrants({ busy, run }: { busy: boolean; run: ReturnType<typeof useServerCall>['run'] }): React.JSX.Element {
-  const grant = (g: { gold?: number; officer?: OfficerId; cards?: number }): void => run(() => devGrantOnServer(g));
-  return (
-    <>
-      <div className="devtools">
-        <span className="cap">개발용</span>
-        <button className="btn ghost sm" data-dev="gold" disabled={busy} onClick={() => grant({ gold: 100 })}>금화 +100</button>
-        <button className="btn ghost sm" data-dev="gold-respec" disabled={busy} onClick={() => grant({ gold: RESPEC_GOLD })}>금화 +{RESPEC_GOLD}</button>
-        <span className="dim">시험용 통로다. 결제가 붙으면 없앤다.</span>
-      </div>
-      <div className="devtools">
-        <span className="cap">개발용 — 장수 카드 +5</span>
-        <div style={{ maxHeight: '12rem', overflowY: 'auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '.2rem' }}>
-          {[...officerById.values()].map((o) => (
-            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
-              <span style={{ flex: 1, fontSize: '.8rem' }}><GradeBadge grade={o.grade} /> {pickOfficerName(o)}</span>
-              <button className="btn ghost sm" data-dev="cards" data-officer={o.id} disabled={busy} onClick={() => grant({ officer: o.id as OfficerId, cards: 5 })}>+5</button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
   );
 }
