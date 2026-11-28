@@ -3816,14 +3816,14 @@ button.mkt-pack.mkt-item-card {
 .mkt-item-measure > button.mkt-pack.mkt-item-card { min-height: 0; }
 /* 아이템 그림 — **둥근 금테**(2026-11-28 기획자 — 옛 금빛 밧줄 사각 액자 `frame-gold-2`에서). 건물 한 장의 둥근 배지(`.cty-peek-badge`)와 같은
    금빛 고리 + 검은 원. 원은 같은 그림을 담으려면 사각형보다 커야 해서 지름을 3.4 → 4rem으로 키웠다(그림은 안쪽 원의 92% — 귀퉁이만 조금 가린다) */
-.mkt-item-card > .c-art, .mkt-item-ask-art > .c-art, .mkt-irow > .c-art {
+.mkt-item-card > .c-art, .mkt-item-ask-art > .c-art, .mkt-irow > .c-art, .mkt-store-art > .c-art {
   position: relative; display: grid; place-items: center; flex: none; width: 4rem; height: 4rem; overflow: hidden;
   box-sizing: border-box; border: .17rem solid transparent; border-radius: 50%;
   background: radial-gradient(circle, #2a2218 0%, #0b0906 75%) padding-box,
     linear-gradient(145deg, #fff2b8 0%, #e2b64e 30%, #9a6a1c 55%, #f3d27a 80%, #8a5a14 100%) border-box;
   box-shadow: 0 .06rem .2rem #0009, inset 0 0 .25rem #000;
 }
-.mkt-item-card > .c-art img, .mkt-item-ask-art > .c-art img, .mkt-irow > .c-art img {
+.mkt-item-card > .c-art img, .mkt-item-ask-art > .c-art img, .mkt-irow > .c-art img, .mkt-store-art > .c-art img {
   position: relative; display: block; width: 92%; height: 92%; object-fit: contain; border-radius: 50%;
 }
 .mkt-item-nm { font-size: 1.05rem; font-weight: 800; color: #3a2210; letter-spacing: .03em; overflow-wrap: anywhere; line-height: 1.2; }
@@ -3967,53 +3967,56 @@ button.mkt-pack.mkt-item-card[data-locked]:not(:disabled):hover { filter: graysc
   filter: drop-shadow(0 1px 2px #00000055);
 }
 
-/* 보관함 — **한 개에 한 줄**: 그림 · 이름(아래 효과) · 타입 · 구매일 · 지급 · 명령 (2026-09-24 지정,
-   대장간 지급 관리와 같은 꼴). 칸 이름(`.c-made`·`.c-hold`)도 대장간 것과 같은 뜻이다 —
-   다만 대장간 규칙은 `.frg-row`로 묶여 있어 여기서 따로 적는다(이름만 빌려 쓰면 아무것도 안 걸린다) */
-/* 구매일 칸 3.2rem — 몽골어 글꼴(PT Serif)에서 「26.11.25」가 2.8rem을 넘어 잘렸다(2026-11-25) */
-.mkt-irow.mkt-srow {
-  grid-template-columns: 2.6rem minmax(0, 1fr) 3rem 3.2rem 3rem 4.2rem;
-  column-gap: .25rem;
-  grid-template-areas: "art nm kd made hold q" "art fx fx fx fx q";
+/* 보관함 (2026-11-28 기획자 — 표를 걷고 카드 판) — 머리 판 한 줄(보관함 보유/정원 | 오른쪽 「지급 n / 보유」) + 본문 판.
+   본문 판 첫 줄은 정렬 — 「정렬」 글자(판 폭의 1/3, 왼쪽 정렬) + 기준 아이콘 넷(구매일 · 가나다 · 가격 · 지급 여부)이 남은 2/3을 똑같이 나눈다.
+   아이콘은 장수 일람과 같은 정렬 머리(`SortHead` — 초록 · 주홍 네온). 그 밑은 한 줄에 셋, 넷째 줄까지 · 화면이 낮으면 셋째 줄까지(`useStorageRows`).
+   정원만큼 칸이 있고 산 것은 종이 카드(둥근 금테 그림 · 이름 — 지급한 것은 그림 오른쪽 아래에 장수 얼굴 배지), 나머지는 「빈 공간」.
+   「미지급」 붓 획 띠는 걷었다(2026-11-28 기획자 — 배지가 누가 쓰는지 말하고, 띠가 빠진 자리만큼 한 쪽이 셋 × 셋이 된다).
+   **칸 높이는 하나다** — 이름 칸이 열 언어 · 모든 아이템 가운데 가장 큰 높이(`--nm-h`, `useAllLangLayout`)이고
+   칸 높이 = 카드 여백 + 그림 + 사이 + 이름 칸. 그래서 언어 · 쪽 · 빈 칸과 무관하게 판 크기가 같다. 카드를 누르면 미지급은 장수 고르기, 지급된 것은 회수 */
+.mkt-store-status .mkt-store-count { justify-self: end; font-size: .95rem; font-weight: 700; color: #3a2210; white-space: nowrap; }
+.mkt-store-status .mkt-store-count b { font-variant-numeric: tabular-nums; }
+.place-panel.mkt-store { position: relative; padding-left: .75rem; padding-right: .75rem; --store-art: 3.2rem; }
+/* 「정렬」 글자가 판 폭의 1/3(왼쪽 정렬), 남은 2/3을 아이콘 넷이 똑같이 (2026-11-28 기획자) */
+.mkt-store-sort { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); align-items: center; justify-items: center; margin: 0 0 .4rem; }
+.mkt-store-sort-t { justify-self: start; padding-left: .35rem; font-size: .95rem; font-weight: 800; color: #3a2210; white-space: nowrap; }
+.mkt-store-sort > .sort-head { justify-content: center; width: 100%; }
+.mkt-store-sort .gic img { width: 2rem; height: 2rem; object-fit: contain; }
+.mkt-store-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem;
+  grid-auto-rows: calc(.87rem + var(--store-art) + .12rem + var(--nm-h, 1.1rem) + 2px);
 }
-.mkt-ihead.mkt-srow { grid-template-areas: "nm nm kd made hold q"; }
-/* 이름은 **두 줄까지** 접힌다 — 칸이 셋 더 붙어 좁다. 한 줄로 묶으면 다른 언어의 이름이
-   전부 말줄임이 된다(「Tônico de Ervas」). 대장간 장비 명(`.frg-row .c-nm`)과 같은 규칙이다 */
-.mkt-srow:not(.mkt-ihead) > .c-nm {
-  white-space: normal; line-height: 1.15; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem; border-image-width: .9rem; justify-content: flex-start; min-width: 0; }
+.mkt-store-art { position: relative; flex: none; }
+.mkt-store-art > .c-art { width: var(--store-art); height: var(--store-art); }
+/* 지급한 장수 — 그림 오른쪽 아래에 걸친 둥근 얼굴 배지(타일 초상). 금빛 고리는 그림과 같은 결 */
+.mkt-store-face {
+  position: absolute; right: -.45rem; bottom: -.2rem; width: 1.65rem; height: 1.65rem; overflow: hidden;
+  box-sizing: border-box; border: .12rem solid transparent; border-radius: 50%;
+  background: #1a140a padding-box, linear-gradient(145deg, #fff2b8 0%, #e2b64e 35%, #9a6a1c 65%, #f3d27a 100%) border-box;
+  box-shadow: 0 .06rem .18rem #000a;
 }
-.mkt-irow > .c-made { grid-area: made; }
-.mkt-irow > .c-hold { grid-area: hold; }
-.mkt-srow > .c-made {
-  font-size: .9rem; text-align: center; color: #5a4128;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
+.mkt-store-face-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; border-radius: 50%; }
+.mkt-store-nm {
+  display: flex; align-items: center; justify-content: center; min-height: var(--nm-h, 0);
+  font-size: .9rem; font-weight: 800; color: #3a2210; line-height: 1.15; overflow-wrap: anywhere; word-break: keep-all;
 }
-.mkt-srow:not(.mkt-ihead) > .c-hold {
-  font-size: .9rem; text-align: center; line-height: 1.1; min-width: 0;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  overflow: hidden; overflow-wrap: anywhere;
+/* 빈 공간 — 종이 없이 옅은 점선 테, 가운데 흐린 글자. 칸 높이는 카드와 같다(줄 높이가 하나) */
+.mkt-store-slot {
+  display: grid; place-items: center;
+  border: .12rem dashed #8a6a3e88; border-radius: .35rem; background: #f3e4c033;
 }
-.mkt-srow > .c-hold[data-state="assigned"] { color: #221407; font-weight: 700; }
-.mkt-srow > .c-hold[data-state="idle"] { color: #8a7458; }
-.mkt-srow:not(.mkt-ihead) > .c-q { justify-self: stretch; display: flex; justify-content: center; }
-/* 머리 「명령」도 단추와 같은 가운데다(2026-09-24 지정) — 공용 `.c-q`는 오른쪽 끝(`end`)이다 */
-.mkt-ihead.mkt-srow > .c-q { justify-self: stretch; text-align: center; }
-/* 명령 두 단추 — [장수 선택](옥색) · [아이템 회수](붉은 판, 대장간 [장비 회수]와 같은 그림).
-   한 줄에 하나만 뜨므로 **같은 상자**라야 줄마다 단추가 커졌다 작아졌다 안 한다 */
-.scr-market .mkt-srow .btn.primary,
-.scr-market .mkt-srow .btn.mkt-revoke {
-  min-width: 0; width: 100%; height: 1.9rem; padding: 0 .1rem;
-  font-size: .9rem; font-weight: 400; white-space: nowrap; justify-content: center;
-  border-style: solid; border-color: transparent; border-width: .3rem .45rem; border-radius: 0;
-  color: #f3e8c8; text-shadow: 0 1px 2px #000a;
+.mkt-store-empty { font-size: .9rem; font-weight: 700; color: #8a7458; }
+/* 높이를 재는 숨은 사본 — 판의 흐름 밖, 보이는 칸과 같은 폭(판의 안쪽 폭을 셋으로). 제 높이(내용)대로 서야 한다 — 박힌 변수를 읽으면 다음 재기의 바닥이 된다 */
+.mkt-store-measure {
+  position: absolute; left: .75rem; right: .75rem; top: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; align-items: start;
+  visibility: hidden; pointer-events: none; z-index: -1;
 }
-.scr-market .mkt-srow .btn.mkt-revoke {
-  background: transparent; border-image: url(ui/btn-forcedcancel.png) 12% 11% fill;
-}
-.scr-market .mkt-srow .btn.mkt-revoke:hover { background: transparent; border-color: transparent; filter: brightness(1.15); }
-/* 한 쪽 여섯 줄 — 쪽을 넘겨도 판 높이가 안 들썩이게 여섯 줄 자리를 잡는다 */
-.mkt-list[data-field="storage"] .mkt-irows { min-height: calc(6 * 3.55rem); }
+.mkt-store-measure .mkt-store-nm { min-height: 0; }
+/* 위 꺾쇠가 판 테 위로 올라와 몸통 위 끝을 넘는다 — 전투 아이템과 같이 이 판도 몸통이 자르지 않는다 */
+.mkt-body-flow[data-view="storage"] { overflow: visible; }
+.mkt-body-flow[data-view="storage"] .page-arrow-row { z-index: 10; }
 
 /* 오늘 매물이 없는 품목 — 체크가 잠긴다 */
 .mkt-irow.pick[data-soldout="1"] { cursor: default; }
@@ -11796,10 +11799,6 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
    글자 사이에서 끊되 문장부호 규칙은 지킨다(`line-break: strict`) — 튜토리얼 말풍선과 같은 처리. 제목은 자간을 줄여 한 줄에 */
 :root:is([data-lang="ja"], [data-lang="zh_Hans"], [data-lang="zh_Hant"]) .mkt-confirm-body { word-break: normal; line-break: strict; }
 :root:is([data-lang="ja"], [data-lang="zh_Hans"], [data-lang="zh_Hant"]) .modal.mkt-confirm .modal-ttl { letter-spacing: .02em; }
-/* 보관함 — 효과 글이 두 줄로 접히는 언어(일본어 · 몽골어 …)에서 여섯 줄 + 쪽 줄이 판을 넘었다(스크롤 없음 규칙에 걸려 아래가 잘렸다, 2026-11-25).
-   줄 위아래 여백과 효과 글 줄 간격을 조금 줄여 담는다 — 글은 자르지 않는다(「+5」 같은 값이 둘째 줄에 있다) */
-.mkt-list[data-field="storage"] .mkt-irow { padding: .14rem 0; }
-.mkt-list[data-field="storage"] .mkt-irow > .c-fx { line-height: 1.18; }
 /* 5명 칸 가운데 후광 — 가운데 꼬마보다 조금 위(뒷줄 머리께)에서 (2026-11-25 기획자) */
 .mkt-recruit-spot.mkt-recruit-glow[data-lift] { bottom: .9rem; }
 /* 장수 모집 무대 — 하얘진 화면에서 곧장 어둠으로(2026-11-25 기획자 — 「아주 하얘졌다가 어두워지면서 미니 캐릭터 화면」). 축하 화면은 어둠이 투명에서

@@ -87,6 +87,8 @@ export const GAME_ICONS = {
   'mail-empty': 'icons/shop/mail-empty.png',
   'mail-gift': 'icons/shop/mail-gift.png',
   'mk-checkout': 'icons/shop/mk-checkout.png',
+  // 보관함 「가나다」 정렬 — 축하 두루마리 그림을 그대로(재사용, `build_ui.py`가 `ui/cel-scroll.png`로 굽는다, 2026-11-28)
+  'cel-scroll': 'ui/cel-scroll.png',
   'mk-soldout': 'icons/shop/mk-soldout.png',
   'mk-stock': 'icons/shop/mk-stock.png',
   'mk-storage': 'icons/shop/mk-storage.png',

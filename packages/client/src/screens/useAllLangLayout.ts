@@ -36,6 +36,11 @@ export interface LangBox {
    * (전투 아이템 [보관함으로]의 붓 획, 2026-11-27). 줄은 재는 동안 제 폭대로 서야 한다(`inline-flex` · `min-width: var(--row-w)`)
    */
   width?: boolean;
+  /**
+   * 줄 높이를 걸 변수 이름 — 기본 `--row-h`. 한 판에서 **줄 갈래 둘**의 높이를 따로 잴 때(보관함 카드의 이름 칸 · 띠 칸, 2026-11-28)
+   * 같은 `box`를 두 번 주고 이름을 가른다
+   */
+  rowVar?: string;
 }
 
 export function useAllLangLayout(boxes: readonly LangBox[], sig: string): void {
@@ -77,11 +82,11 @@ export function useAllLangLayout(boxes: readonly LangBox[], sig: string): void {
 
 function measure(boxes: readonly LangBox[], busy: { current: boolean }): void {
   if (busy.current) return;
-  const targets = boxes.map((b) => ({ el: b.box.current, rows: b.rows, fix: b.panel !== false, wide: b.width === true }))
-    .filter((x): x is { el: HTMLElement; rows: string | undefined; fix: boolean; wide: boolean } => !!x.el);
+  const targets = boxes.map((b) => ({ el: b.box.current, rows: b.rows, fix: b.panel !== false, wide: b.width === true, rowVar: b.rowVar ?? '--row-h' }))
+    .filter((x): x is { el: HTMLElement; rows: string | undefined; fix: boolean; wide: boolean; rowVar: string } => !!x.el);
   if (targets.length === 0) return;
   busy.current = true;
-  for (const { el } of targets) { el.style.minHeight = ''; el.style.removeProperty('--row-h'); el.style.removeProperty('--row-w'); }
+  for (const { el, rowVar } of targets) { el.style.minHeight = ''; el.style.removeProperty(rowVar); el.style.removeProperty('--row-w'); }
   const stats = targets.map(() => ({ maxRow: 0, maxW: 0, panels: [] as { rest: number; n: number }[] }));
   const orig = currentLang();
   try {
@@ -107,10 +112,10 @@ function measure(boxes: readonly LangBox[], busy: { current: boolean }): void {
     flushSync(() => previewLang(orig));
     busy.current = false;
   }
-  targets.forEach(({ el, rows, fix, wide }, i) => {
+  targets.forEach(({ el, rows, fix, wide, rowVar }, i) => {
     const s = stats[i]!;
     const row = Math.ceil(s.maxRow);
-    if (rows && row > 0) el.style.setProperty('--row-h', `${row}px`);
+    if (rows && row > 0) el.style.setProperty(rowVar, `${row}px`);
     if (rows && wide && s.maxW > 0) el.style.setProperty('--row-w', `${Math.ceil(s.maxW)}px`);
     const panel = Math.max(...s.panels.map((p) => p.rest + p.n * row));
     if (fix && panel > 0) el.style.minHeight = `${Math.ceil(panel)}px`;

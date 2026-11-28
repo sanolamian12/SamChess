@@ -25,25 +25,25 @@
  * 바꾸면 「어디 갔지」가 남으므로 한 번 묻는다. `marketCarry`는 클라이언트 소유라 로컬로 바꾸고 `PUT`으로 올린다.
  */
 
-import { useRef, useState } from 'react';
-import { itemById } from '@samchess/data';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ITEMS, itemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
   canBuyMarketBasket, canCarryItem, carryItem,
   marketCapacity, marketOwnedCount, marketUnits, shelfOf, uncarryItem,
 } from '@samchess/meta';
-import type { MarketBasket, PlayerProfile } from '@samchess/meta';
+import type { MarketBasket, MarketUnit, PlayerProfile } from '@samchess/meta';
 import { Say } from '../Steward.tsx';
 import { buyMarketItemsOnServer } from '../../meta/city.ts';
 import { t } from '../../i18n/index.ts';
 import { reasonText } from '../../i18n/reason.ts';
 import { pickOfficerNameById } from '../../i18n/story.ts';
-import { formatMade, isForged, itemImage, itemName, itemText } from '../itemText.ts';
+import { isForged, itemImage, itemName, itemText } from '../itemText.ts';
 import { OfficerPickModal } from '../OfficerListScreen.tsx';
-import { Pager } from '../PagerButton.tsx';
+import { OfficerArt } from '../OfficerArt.tsx';
 import { PageArrow } from '../PageArrow.tsx';
-import { useSteadyPage } from '../useSteadyPage.ts';
+import { SortHead, useColumnSort } from '../SortHead.tsx';
 import { useAllLangLayout } from '../useAllLangLayout.ts';
 import { ConfirmModal, GoldCost, Layer } from './parts.tsx';
 import { Celebrate } from '../Celebrate.tsx';
@@ -69,20 +69,13 @@ function ItemArt({ item }: { item: ItemData }): React.JSX.Element {
  * [구매] 단추의 글자 — 「구매 (🪙 × 4)」 (2026-09-24 지정). 괄호·어순은 언어마다 문구 표가
  * 정하고(`market.order.buyFor`의 `{cost}`), 그 자리에 금화 닢 그림을 끼운다
  */
-function BuyLabel({ gold }: { gold: number }): React.JSX.Element {
-  const [before, after = ''] = t('market.order.buyFor', { cost: '\u0000' }).split('\u0000');
+function BuyLabel({ gold, yes }: {
+  gold: number;
+  /** 「예 (🪙 × 4)」 — 물음(「구매하시겠습니까?」)에 답하는 단추 (2026-11-28 기획자, 전투 아이템) */
+  yes?: boolean;
+}): React.JSX.Element {
+  const [before, after = ''] = t(yes ? 'market.order.yesFor' : 'market.order.buyFor', { cost: '\u0000' }).split('\u0000');
   return <span className="mkt-buy-lbl">{before}<GoldCost gold={gold} times />{after}</span>;
-}
-
-/** 타입 칩 — 사용(액티브) / 지속(패시브). 금빛 두루마리 판 위에 글자색으로 가른다 */
-function KindChip({ item }: { item: ItemData }): React.JSX.Element {
-  return (
-    <span className="mkt-item-kind" data-kind={item.kind}>
-      {/* 좁은 칩 — 아이콘이 글자를 대신한다(사용 = 폭약, 지속 = 부적. 이름은 올리면) */}
-      <GameIcon name={item.kind === 'active' ? 'item-active' : 'item-passive'}
-        label={t(item.kind === 'active' ? 'market.items.active' : 'market.items.passive')} />
-    </span>
-  );
 }
 
 /**
@@ -102,6 +95,28 @@ export function ItemsStatus({ profile }: { profile: PlayerProfile }): React.JSX.
       <span className="mkt-cur mkt-store-now" data-field="items" data-owned={owned} data-cap={cap} data-full={owned >= cap ? '1' : '0'}>
         <GameIcon name="mk-storage" label={t('market.items.storage')} />
         <b className="v">{owned}/{cap}</b>
+      </span>
+    </section>
+  );
+}
+
+/**
+ * 보관함 머리 판 한 줄 (2026-11-28 기획자) — 왼쪽 보관함 그림 + 보유/정원(가득이면 붉은 글자), 오른쪽 정렬로 「지급 n / 보유」.
+ * 전투 아이템 머리 판과 같은 자리 · 같은 높이. `MarketScreen`이 `.place-body` 밖에 그린다
+ */
+export function StorageStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element {
+  const units = marketUnits(profile);
+  const owned = units.length;
+  const cap = marketCapacity(profile);
+  const given = units.filter((u) => u.holder).length;
+  return (
+    <section className="place-panel mkt-status mkt-merc-status mkt-items-status mkt-store-status" data-field="storageStatus">
+      <span className="mkt-cur mkt-store-now" data-field="items" data-owned={owned} data-cap={cap} data-full={owned >= cap ? '1' : '0'}>
+        <GameIcon name="mk-storage" label={t('market.items.storage')} />
+        <b className="v">{owned}/{cap}</b>
+      </span>
+      <span className="mkt-store-count" data-field="given" data-given={given} data-owned={owned}>
+        {t('market.storage.giveBtn')} <b>{given}</b> / <b>{owned}</b>
       </span>
     </section>
   );
@@ -244,14 +259,14 @@ export function ItemShop({ profile, busy, run, onStorage, onBack }: {
           title={itemName(asking)}
           field="itemAsk"
           className="mkt-item-ask"
-          okLabel={<BuyLabel gold={asking.gold} />}
+          okLabel={<BuyLabel gold={asking.gold} yes />}
           disabled={busy || !askCan?.ok}
           onConfirm={() => pay(asking)}
           onClose={() => setAsking(null)}
         >
           <span className="mkt-item-ask-art"><ItemArt item={asking} /></span>
-          <p className="mkt-confirm-lead" data-field="itemAskWhat">{itemText(asking)}</p>
-          <p className="mkt-confirm-ask">{t('market.confirm.ask')}</p>
+          {/* 효과 글은 뺐다 — 그림 바로 밑에서 묻는다 (2026-11-28 기획자, 카드가 이미 효과를 보여 준다) */}
+          <p className="mkt-confirm-ask mkt-item-ask-q" data-field="itemAskWhat">{t('market.items.askBuy')}</p>
           <Say text={askCan && !askCan.ok ? reasonText(askCan) : null} level={profile.cityLevel} name="itemAskWhy" />
         </ConfirmModal>
       )}
@@ -284,8 +299,101 @@ function ItemBoughtDone({ item, onClose }: { item: ItemData; onClose: () => void
   );
 }
 
-/** 보관함 한 쪽의 줄 수 — 여섯 (2026-09-24 지정, 스크롤 없이 든다) */
-const STORAGE_PAGE = 6;
+/** 보관함 카드 판 — 한 줄에 셋, 넷째 줄까지 · 화면이 낮아 안 들면 셋째 줄까지 (2026-11-28 기획자) */
+const STORAGE_COLS = 3;
+/** 줄 수 — 넷부터 그려 보고 바닥 명령 판이 밀리면 한 줄씩 덜어 둘까지 */
+const STORAGE_MAX_ROWS = 4;
+const STORAGE_MIN_ROWS = 2;
+
+/**
+ * 보관함 판의 줄 수 — 넷으로 그려 보고 바닥 명령 판이 몸통 밖으로 밀리면 셋. 화면 크기가 바뀌면 넷부터 다시 본다.
+ * 판을 품은 몸통(`.place-body`)은 `flex: 1`이라 남은 높이가 곧 쓸 수 있는 높이다.
+ * 카드 높이는 열 언어를 재고 나서야 정해지므로(`useAllLangLayout`이 `--nm-h` · `--who-h`를 건다) 판 크기가 바뀔 때마다 다시 본다.
+ * **언어와 무관하다** — 카드가 열 언어 가운데 가장 큰 것에 맞춰 서므로 줄 수는 화면 크기만 따른다
+ */
+function useStorageRows(box: React.RefObject<HTMLElement | null>): number {
+  const [rows, setRows] = useState(STORAGE_MAX_ROWS);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  useEffect(() => {
+    const onResize = (): void => setRows(STORAGE_MAX_ROWS);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useLayoutEffect(() => {
+    const panel = box.current;
+    if (!panel) return;
+    const check = (): void => {
+      if (rowsRef.current <= STORAGE_MIN_ROWS) return;
+      const body = panel.closest('.place-body');
+      const cmd = body?.querySelector(':scope > .mkt-cmds');
+      if (!body || !cmd) return;
+      if (cmd.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom + 1) setRows(rowsRef.current - 1);
+    };
+    check();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(check);
+    ro.observe(panel);
+    return () => ro.disconnect();
+  }, [rows, box]);
+  return rows;
+}
+
+/** 정렬 기준 넷 (2026-11-28 기획자) — 초록이 자연스러운 순서: 구매일은 최근 것이 위, 이름은 가나다(알파벳)순, 값은 비싼 것이 위, 지급은 지급된 것이 위 */
+type StoreCol = 'bought' | 'name' | 'price' | 'given';
+
+function sortUnits(units: readonly MarketUnit[], key: StoreCol, flip: boolean): MarketUnit[] {
+  const name = (u: MarketUnit): string => itemName(itemById.get(u.item)!);
+  const primary = (a: MarketUnit, b: MarketUnit): number => {
+    switch (key) {
+      case 'bought': return (b.boughtAt ?? 0) - (a.boughtAt ?? 0);
+      case 'name': return name(a).localeCompare(name(b));
+      case 'price': return itemById.get(b.item)!.gold - itemById.get(a.item)!.gold;
+      case 'given': return (b.holder ? 1 : 0) - (a.holder ? 1 : 0);
+    }
+  };
+  // 같으면 이름순 → 최근 것 (뒤집어도 그대로 — 뒤집는 것은 고른 기준뿐이다)
+  return [...units].sort((a, b) => (flip ? -primary(a, b) : primary(a, b))
+    || name(a).localeCompare(name(b)) || (b.boughtAt ?? 0) - (a.boughtAt ?? 0));
+}
+
+/**
+ * 보관함 카드 한 장 — 둥근 금테 그림 · 이름. 지급한 것은 그림 오른쪽 아래에 그 장수의 얼굴 배지(타일 초상, 장수 카드와 같은 그림)가
+ * 붙는다 — 「미지급」 붓 획 띠는 걷었다(2026-11-28 기획자 — 배지가 누가 쓰는지 말한다). 이름 칸의 높이는 열 언어 · 모든 아이템
+ * 가운데 가장 큰 것(`--nm-h`)이라 어느 언어 · 어느 아이템이든 카드가 같은 크기다
+ */
+function StoreCard({ item, holder, measure, onClick }: {
+  item: ItemData; holder: OfficerId | null;
+  /** 높이를 재는 숨은 사본 — 누를 수 없고 검사 · 안내가 고르지 않게 `data-*`를 안 단다 */
+  measure?: boolean;
+  onClick?: () => void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="mkt-pack mkt-store-card"
+      data-slot={measure ? undefined : 'item'}
+      data-item={measure ? undefined : item.id}
+      data-assigned={measure ? undefined : holder ? '1' : '0'}
+      data-holder={measure ? undefined : holder ?? undefined}
+      data-action={measure ? undefined : holder ? 'revokeItem' : 'giveItem'}
+      title={holder ? pickOfficerNameById(holder, holder) : undefined}
+      disabled={measure}
+      tabIndex={measure ? -1 : undefined}
+      onClick={onClick}
+    >
+      <span className="mkt-store-art">
+        <ItemArt item={item} />
+        {holder && (
+          <span className="mkt-store-face" data-field="holder" data-holder={holder}>
+            <OfficerArt officer={holder} primary="portrait" className="mkt-store-face-img" />
+          </span>
+        )}
+      </span>
+      <span className="mkt-store-nm">{itemName(item)}</span>
+    </button>
+  );
+}
 
 /**
  * 보관함 (84쪽) — **한 개에 한 줄**이다 (2026-09-24 기획자 지정, 대장간 지급 관리와 같은 꼴).
@@ -312,13 +420,28 @@ export function ItemStorage({ profile, onChange, onBack }: {
   const [revoking, setRevoking] = useState<OfficerId | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const units = marketUnits(profile);
-  const pageCount = Math.max(1, Math.ceil(units.length / STORAGE_PAGE));
-  // 판 높이는 쪽을 넘겨도 그대로 — 가장 긴 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자)
+  /** 정렬 — 장수 일람과 같은 머리(`SortHead`): 한 번 누르면 초록(자연스러운 순서), 또 누르면 주홍(반대) */
+  const sort = useColumnSort<StoreCol>('bought');
+  const units = sortUnits(marketUnits(profile), sort.key, sort.flip);
+  /** 칸 수 — 보관함 정원(산 것이 정원을 넘었으면 그만큼) */
+  const slotCount = Math.max(marketCapacity(profile), units.length);
   const listRef = useRef<HTMLElement>(null);
-  const cur = Math.min(page, pageCount - 1);
-  const shown = useSteadyPage(listRef, cur, pageCount, [JSON.stringify(units)]);
-  const rows = units.slice(shown * STORAGE_PAGE, shown * STORAGE_PAGE + STORAGE_PAGE);
+  const gridRows = useStorageRows(listRef);
+  const perPage = STORAGE_COLS * gridRows;
+  const pageCount = Math.max(1, Math.ceil(slotCount / perPage));
+  // 기준을 바꾸면 첫 쪽부터
+  useEffect(() => { setPage(0); }, [sort.key, sort.flip]);
+  const shown = Math.min(page, pageCount - 1);
+  /** 이 쪽의 칸 — 산 것은 낱개, 모자라면 `null`(빈 공간). 마지막 쪽도 칸을 다 채운다 — 칸 높이가 하나라 판 크기가 늘 같다 */
+  const slots = Array.from({ length: perPage }, (_, i) => units[shown * perPage + i] ?? null);
+  /*
+   * 카드 크기는 열 언어 · 모든 아이템 가운데 가장 큰 것 하나 (2026-11-28 기획자). 판 안에 숨은 사본을 두고
+   * 이름 칸의 높이를 재 `--nm-h`로 건다 — 칸 높이는 CSS가 그것과 그림 · 여백을 더해 정한다
+   */
+  const measureItems = ITEMS;
+  useAllLangLayout([
+    { box: listRef, rows: ':scope > .mkt-store-measure .mkt-store-nm', panel: false, rowVar: '--nm-h' },
+  ], String(measureItems.length));
   const pickedItem = picked ? itemById.get(picked) : undefined;
 
   /** 실제로 준다 — 들고 있던 것은 갈아 끼우면 저절로 보관함으로 */
@@ -349,58 +472,42 @@ export function ItemStorage({ profile, onChange, onBack }: {
 
   return (
     <>
-      <section ref={listRef} className="place-panel mkt-list" data-field="storage">
-        <h2 className="cap">{t('market.items.storage')}</h2>
-        {units.length === 0 ? (
-          <p className="hint" data-field="storageEmpty">{t('market.storage.empty')}</p>
-        ) : (
-          <>
-            <div className="mkt-irow mkt-ihead mkt-srow">
-              <span className="c-nm">{t('market.col.name')}</span>
-              <span className="c-kd">{t('market.col.kind')}</span>
-              <span className="c-made">{t('market.storage.col.bought')}</span>
-              <span className="c-hold">{t('forge.assign.col.holder')}</span>
-              <span className="c-q">{t('forge.assign.col.cmd')}</span>
-            </div>
-            <div className="mkt-irows">
-              {rows.map((u, i) => {
-                const item = itemById.get(u.item)!;
-                return (
-                  <div
-                    className="mkt-irow mkt-srow"
-                    key={`${u.item}#${cur * STORAGE_PAGE + i}`}
-                    data-item={u.item}
-                    data-assigned={u.holder ? '1' : '0'}
-                    data-holder={u.holder ?? undefined}
-                  >
-                    <ItemArt item={item} />
-                    <span className="c-nm">{itemName(item)}</span>
-                    <span className="c-kd"><KindChip item={item} /></span>
-                    <span className="c-made" data-field="bought">{formatMade(u.boughtAt)}</span>
-                    <span className="c-hold" data-field="holder" data-state={u.holder ? 'assigned' : 'idle'}>
-                      {u.holder ? pickOfficerNameById(u.holder, u.holder) : t('forge.assign.unassigned')}
-                    </span>
-                    <span className="c-q">
-                      {u.holder ? (
-                        <button className="btn ghost sm mkt-revoke" data-action="revokeItem" onClick={() => { setNote(null); setRevoking(u.holder); }}>
-                          {t('market.storage.revoke')}
-                        </button>
-                      ) : (
-                        <button className="btn primary sm" data-action="giveItem" onClick={() => { setNote(null); setPicked(u.item); }}>
-                          {t('market.storage.giveBtn')}
-                        </button>
-                      )}
-                    </span>
-                    <span className="c-fx">{itemText(item)}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <Pager page={cur} pageCount={pageCount} onPage={setPage} field="storagePager" />
-          </>
-        )}
-        <Say text={note} level={profile.cityLevel} name="storageNote" repeat />
+      {/* 본문 판 — 첫 줄은 정렬(「정렬」 글자가 판 폭의 1/3, 기준 아이콘 넷이 남은 2/3을 똑같이). 그 밑은 한 줄에 셋, 넷째 줄까지(좁으면 한 줄씩 덜어 둘째 줄까지).
+          보관함 정원만큼 칸이 있고 산 것은 카드, 나머지는 「빈 공간」. 쪽 넘김은 전투 아이템과 같은 꺾쇠(판 가운데 위 · 아래) */}
+      <section ref={listRef} className="place-panel mkt-list mkt-store" data-field="storage" data-rows={gridRows}>
+        <PageArrow dir="prev" show={pageCount > 1} disabled={shown <= 0} onClick={() => setPage(shown - 1)} />
+        <div className="mkt-store-sort" data-field="storageSort">
+          <span className="mkt-store-sort-t">{t('officers.sort')}</span>
+          <SortHead col="bought" sort={sort} label={t('market.storage.col.bought')}><GameIcon name="mk-checkout" label={t('market.storage.col.bought')} /></SortHead>
+          <SortHead col="name" sort={sort} label={t('officers.sort.name')}><GameIcon name="cel-scroll" label={t('officers.sort.name')} /></SortHead>
+          <SortHead col="price" sort={sort} label={t('market.storage.sort.price')}><GameIcon name="debate-2" label={t('market.storage.sort.price')} /></SortHead>
+          <SortHead col="given" sort={sort} label={t('market.storage.sort.given')}><GameIcon name="equip-give" label={t('market.storage.sort.given')} /></SortHead>
+        </div>
+        <div className="mkt-store-grid" data-page={shown}>
+          {slots.map((u, i) => {
+            const at = shown * perPage + i;
+            // 정원 밖의 칸은 아무것도 안 그린다 — 「빈 공간」은 보관함 자리 수만큼만. 칸 자리는 남겨 판 크기는 그대로 (2026-11-28 기획자)
+            if (at >= slotCount) return <div className="mkt-store-void" key={`void#${at}`} aria-hidden="true" />;
+            if (!u) {
+              return (
+                <div className="mkt-store-slot" key={`empty#${at}`} data-slot="empty">
+                  <span className="mkt-store-empty">{t('market.storage.slotEmpty')}</span>
+                </div>
+              );
+            }
+            return (
+              <StoreCard key={`${u.item}#${at}`} item={itemById.get(u.item)!} holder={u.holder}
+                onClick={() => { setNote(null); if (u.holder) setRevoking(u.holder); else setPicked(u.item); }} />
+            );
+          })}
+        </div>
+        <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />
+        {/* 높이를 재는 숨은 사본 — 판의 흐름 밖, 보이는 칸과 같은 폭 */}
+        <div className="mkt-store-measure" aria-hidden="true">
+          {measureItems.map((item) => <StoreCard key={item.id} item={item} holder={null} measure />)}
+        </div>
       </section>
+      <Say text={note} level={profile.cityLevel} name="storageNote" repeat />
 
       <section className="place-panel cmd-panel mkt-cmds">
         <div className="frg-buttons">

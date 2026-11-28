@@ -582,38 +582,33 @@ try {
   if (afterBuy.marketOwned?.[ITEM_A.id] !== 1 || afterBuy.marketOwned?.[ITEM_B.id] !== 1) fail('서버의 보유가 주문서와 다르다');
   ok(`한 번에 샀다 — 금화 −${spent} · 격자 2×1`);
 
-  step('보관함 (84·85쪽) — 한 개에 한 줄 · 구매일 · 지급 · [장수 선택]/[아이템 회수]');
+  step('보관함 (2026-11-28 카드 판) — 낱개마다 카드 · 정원만큼 칸(나머지 빈 공간) · 미지급 카드를 누르면 장수 고르기');
   await page.click('[data-action="boughtStorage"]');
-  await page.waitForSelector('[data-field="storage"] .mkt-irow[data-item]', { timeout: 5_000 });
+  await page.waitForSelector('[data-field="storage"] .mkt-store-card[data-item]', { timeout: 5_000 });
   await shot('storage');
   const store = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('[data-field="storage"] .mkt-irows .mkt-irow[data-item]')];
-    const body = document.querySelector('[data-view="storage"].place-body, .mkt-body') as HTMLElement | null;
+    const panel = document.querySelector('[data-field="storage"]') as HTMLElement;
+    const cards = [...panel.querySelectorAll('.mkt-store-card[data-item]')];
+    const body = panel.closest('.place-body') as HTMLElement | null;
     return {
-      rows: rows.map((r) => ({
-        item: r.getAttribute('data-item'),
-        bought: r.querySelector('[data-field="bought"]')?.textContent?.trim() ?? '',
-        assigned: r.getAttribute('data-assigned'),
-        give: !!r.querySelector('[data-action="giveItem"]'),
-        revoke: !!r.querySelector('[data-action="revokeItem"]'),
-      })),
-      nameClipped: rows.map((r) => r.querySelector('.c-nm') as HTMLElement).filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent),
-      oldCols: document.querySelectorAll('[data-field="storage"] [data-field="held"], [data-field="storage"] [data-field="given"]').length,
+      cards: cards.map((r) => ({ item: r.getAttribute('data-item'), assigned: r.getAttribute('data-assigned'), action: r.getAttribute('data-action') })),
+      empty: panel.querySelectorAll('[data-slot="empty"]').length,
+      perPage: 3 * Number(panel.dataset['rows']),
+      clipped: [...panel.querySelectorAll('.mkt-store-nm')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent),
       bottomGive: !!document.querySelector('.mkt-cmds [data-action="giveItem"]'),
       scrolls: body ? body.scrollHeight > body.clientHeight + 1 : false,
       pageOverflow: document.documentElement.scrollHeight > window.innerHeight + 1,
     };
   });
-  // 산 것은 탕약 1 · 태평요술 1 — 낱개 둘이 **두 줄**이다
-  if (store.rows.length !== 2) fail(`보관함이 ${store.rows.length}줄이다 — 낱개 둘이면 두 줄이라야 한다`);
-  if (store.nameClipped.length > 0) fail(`보관함 이름이 잘렸다 — ${store.nameClipped.join(', ')}`);
-  if (store.oldCols !== 0) fail('보관함에 옛 「보유·지급」 수 칸이 남았다');
+  // 산 것은 탕약 1 · 태평요술 1 — 낱개 둘이 **카드 둘**이고 나머지 칸은 빈 공간
+  if (store.cards.length !== 2) fail(`보관함 카드가 ${store.cards.length}장이다 — 낱개 둘이면 두 장이라야 한다`);
+  if (store.cards.length + store.empty !== store.perPage) fail(`한 쪽 칸이 ${store.cards.length + store.empty}개다 — ${store.perPage}칸이라야 한다`);
+  if (store.clipped.length > 0) fail(`보관함 글자가 잘렸다 — ${store.clipped.join(', ')}`);
   if (store.bottomGive) fail('아래 명령 판에 [아이템 지급]이 남았다');
-  if (!store.rows.every((r) => /^\d{2}\.\d{2}\.\d{2}$/.test(r.bought))) fail(`구매일이 안 찍혔다 — ${store.rows.map((r) => r.bought).join(', ')}`);
-  if (!store.rows.every((r) => r.assigned === '0' && r.give && !r.revoke)) fail('미지급 줄의 명령이 [장수 선택]이 아니다');
+  if (!store.cards.every((r) => r.assigned === '0' && r.action === 'giveItem')) fail('미지급 카드가 장수 고르기(giveItem)가 아니다');
   if (store.scrolls || store.pageOverflow) fail('보관함 화면에 스크롤이 생겼다');
-  ok(`보관함 — 낱개마다 한 줄 · 구매일 ${store.rows[0]!.bought} · 미지급 줄은 [장수 선택]`);
-  await page.click(`[data-field="storage"] [data-item="${ITEM_A.id}"] [data-action="giveItem"]`);
+  ok(`보관함 — 카드 둘 · 빈 공간 ${store.empty} · 미지급 카드는 장수 고르기`);
+  await page.click(`[data-field="storage"] .mkt-store-card[data-item="${ITEM_A.id}"][data-action="giveItem"]`);
   await page.waitForSelector('[data-modal="officerPick"]', { timeout: 5_000 });
   await page.waitForTimeout(200);
   await shot('give-pick');
@@ -648,9 +643,9 @@ try {
   ok('병기를 든 장수에게 주면 되묻는다');
   await page.click('[data-modal="giveSwap"] [data-action="confirmOk"]');
   await page.waitForSelector('.stw[data-say="storageNote"] [data-field="guideText"]', { timeout: 5_000 });
-  const heldRow = `[data-field="storage"] .mkt-irow[data-holder="${X}"]`;
-  if (!await page.$(heldRow)) fail('지급한 줄에 장수 이름이 안 붙었다');
-  if (!await page.$(`${heldRow} [data-action="revokeItem"]`)) fail('지급한 줄의 명령이 [아이템 회수]가 아니다');
+  const heldRow = `[data-field="storage"] .mkt-store-card[data-holder="${X}"]`;
+  if (!await page.$(heldRow)) fail('지급한 카드에 장수가 안 붙었다');
+  if (await page.getAttribute(heldRow, 'data-action') !== 'revokeItem') fail('지급한 카드를 누르면 회수가 아니다');
   await shot('storage-given');
   // 지급은 클라이언트 소유 — `PUT`이 서버에 닿을 때까지 **기다리며 본다**(정해 둔 시간만 자면 가끔 모자랐다)
   const serverSees = async (ok: (p: Awaited<ReturnType<typeof getProfile>>) => boolean): Promise<boolean> => {
@@ -666,7 +661,7 @@ try {
   ok('지급 — 그 줄에 장수 이름 · [아이템 회수]로 바뀌고, 들고 있던 병기는 보관함으로');
 
   // [아이템 회수] — 되묻고, 그 줄이 다시 미지급이 된다
-  await page.click(`${heldRow} [data-action="revokeItem"]`);
+  await page.click(heldRow);
   await page.waitForSelector('[data-modal="revokeItem"]', { timeout: 5_000 });
   await shot('storage-revoke');
   await page.click('[data-modal="revokeItem"] [data-action="confirmOk"]');
@@ -676,7 +671,8 @@ try {
   if (afterRevoke.marketOwned?.[ITEM_A.id] !== 1) fail('회수했더니 보유가 바뀌었다 — 그대로라야 한다');
   ok('회수 — 되묻고, 줄이 미지급으로 · 보유는 그대로');
 
-  // ★ 한 쪽 여섯 줄이 **스크롤 없이** 드는가 — 산 것 둘로는 판이 꽉 차지 않아, 낱개 여덟을 심고 다시 연다
+  // ★ 카드 판이 **스크롤 없이** 드는가 — 낱개 여덟을 심고 다시 연다. 한 쪽은 셋 × (넷 또는 셋) 칸이고 모자란 칸은 빈 공간,
+  //   칸 수는 보관함 정원만큼이라 쪽이 둘 이상이면 판 가운데 위 · 아래 꺾쇠로 넘긴다
   {
     const cur = (await getProfile(uid))!;
     const at = Date.now();
@@ -688,31 +684,37 @@ try {
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('.scr-main', { timeout: 20_000 });
     await openMarket();
-      await page.click('[data-action="openItems"]');
+    await page.click('[data-action="openItems"]');
     await page.click('[data-action="openStorage"]');
-    await page.waitForSelector('[data-field="storage"] .mkt-irows .mkt-irow[data-item]', { timeout: 5_000 });
+    await page.waitForSelector('[data-field="storage"] .mkt-store-card[data-item]', { timeout: 5_000 });
     await page.waitForTimeout(200);
-    await shot('storage-six');
-    const six = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('[data-field="storage"] .mkt-irows .mkt-irow[data-item]')];
-      const body = document.querySelector('.mkt-body') as HTMLElement | null;
+    await shot('storage-eight');
+    const grid = await page.evaluate(() => {
+      const panel = document.querySelector('[data-field="storage"]') as HTMLElement;
+      const body = panel.closest('.place-body') as HTMLElement | null;
       const cmds = document.querySelector('.mkt-cmds')!.getBoundingClientRect();
       return {
-        rows: rows.length,
-        pager: document.querySelector('[data-field="storagePager"]')?.textContent ?? '',
+        rows: Number(panel.dataset['rows']),
+        cards: panel.querySelectorAll('.mkt-store-card[data-item]').length,
+        empty: panel.querySelectorAll('[data-slot="empty"]').length,
+        cap: Number(document.querySelector('[data-field="storageStatus"] [data-field="items"]')?.getAttribute('data-cap')),
+        next: !!panel.querySelector('[data-action="nextPage"]'),
+        prevOn: !!panel.querySelector('[data-action="prevPage"]:not([disabled])'),
         scrolls: body ? body.scrollHeight > body.clientHeight + 1 : false,
         pageOverflow: document.documentElement.scrollHeight > window.innerHeight + 1,
         cmdsVisible: cmds.bottom <= window.innerHeight + 1,
-        clipped: rows.flatMap((r) => [...r.querySelectorAll('.c-nm, .c-hold, .c-made')] as HTMLElement[])
+        clipped: [...panel.querySelectorAll('.mkt-store-nm, .mkt-store-empty')]
           .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent),
       };
     });
-    if (six.rows !== 6) fail(`보관함 한 쪽이 ${six.rows}줄이다 — 여섯이라야 한다`);
-    if (!/1\s*\/\s*2/.test(six.pager)) fail(`낱개 여덟이면 두 쪽이라야 한다 — 「${six.pager}」`);
-    if (six.scrolls || six.pageOverflow) fail('보관함 여섯 줄에 스크롤이 생겼다');
-    if (!six.cmdsVisible) fail('보관함 아래 명령 판이 화면 밖으로 밀렸다');
-    if (six.clipped.length > 0) fail(`보관함 글자가 잘렸다 — ${six.clipped.join(', ')}`);
-    ok('보관함 — 한 쪽 여섯 줄 · 두 쪽 · 스크롤 없음');
+    if (grid.rows < 2 || grid.rows > 4) fail(`보관함 판이 ${grid.rows}줄이다 — 넷 · 셋 · 둘 가운데 하나라야 한다`);
+    if (grid.cards !== Math.min(8, grid.rows * 3) || grid.cards + grid.empty !== grid.rows * 3) fail(`첫 쪽이 카드 ${grid.cards} · 빈 공간 ${grid.empty}다 — 카드 여덟에 나머지는 빈 공간`);
+    if (grid.next !== grid.cap > grid.rows * 3) fail(`정원 ${grid.cap} · 한 쪽 ${grid.rows * 3}칸인데 꺾쇠가 ${grid.next ? '있다' : '없다'}`);
+    if (grid.prevOn) fail('첫 쪽에서 위 꺾쇠가 눌린다');
+    if (grid.scrolls || grid.pageOverflow) fail('보관함 카드 판에 스크롤이 생겼다');
+    if (!grid.cmdsVisible) fail('보관함 아래 명령 판이 화면 밖으로 밀렸다');
+    if (grid.clipped.length > 0) fail(`보관함 글자가 잘렸다 — ${grid.clipped.join(', ')}`);
+    ok(`보관함 — ${grid.rows}줄 × 3 · 카드 여덟 + 빈 공간 ${grid.empty} · 정원 ${grid.cap} · 스크롤 없음`);
   }
   await page.click('[data-action="backHome"]');   // → 전투 아이템
   await page.click('[data-action="backHome"]');   // → 상품 구매

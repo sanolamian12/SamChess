@@ -39,7 +39,7 @@ import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { Layer, LayerContext, useServerCall } from './market/parts.tsx';
 import { MercStatus, MercView } from './market/MercView.tsx';
-import { ItemShop, ItemStorage, ItemsStatus } from './market/ItemShop.tsx';
+import { ItemShop, ItemStorage, ItemsStatus, StorageStatus } from './market/ItemShop.tsx';
 import { GoodsStatus, GoodsView } from './market/GoodsView.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { buildingNameText } from './buildingText.ts';
@@ -56,7 +56,7 @@ const PARENT: Record<Exclude<View, 'home'>, View> = {
 /** 제목 명패 — 판마다 (목업의 청동 명패 글자) */
 const TITLE: Record<View, string> = {
   home: 'place.market', gold: 'market.btn.gold',
-  merc: 'market.shop.merc', items: 'market.shop.items', goods: 'market.shop.goods', storage: 'market.shop.items',
+  merc: 'market.shop.merc', items: 'market.shop.items', goods: 'market.shop.goods', storage: 'market.items.storage',
 };
 
 /**
@@ -135,6 +135,7 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
       {view === 'merc' && <MercStatus profile={profile} />}
       {view === 'goods' && <GoodsStatus profile={profile} />}
       {view === 'items' && <ItemsStatus profile={profile} />}
+      {view === 'storage' && <StorageStatus profile={profile} />}
 
       <div className="place-body mkt-body mkt-body-flow" data-view={view}>
         {/* 홈 = 현황판 + 배너 셋 + 바닥의 [금화 충전] 하나 (2026-11-24 기획자 — 옛 [상품 구매] 판을 홈으로 올렸다) */}
