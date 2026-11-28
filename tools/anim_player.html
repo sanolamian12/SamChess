@@ -1,0 +1,230 @@
+<!doctype html>
+<!--
+  꼬마 애니메이션 재생판 — 구운 18칸 시트(packages/client/public/anims-hd/{id}.webp)를 동작별로 재생해 눈으로 본다 (2026-11-29).
+  저장소 뿌리를 띄워서 연다:  python -m http.server 5181 --bind 127.0.0.1  →  http://127.0.0.1:5181/tools/anim_player.html
+  칸 번호는 packages/client/src/battle/animSheet.ts의 POSE · ANIM과 같다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>꼬마 애니메이션 재생판</title>
+<style>
+  :root { --bg:#1b1d22; --panel:#24272e; --line:#3a3e48; --text:#e6e6e6; --dim:#9aa0aa; --acc:#e0a93b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Malgun Gothic", sans-serif; display:flex; height:100vh; }
+  #side { width:190px; border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  #side input, #side select { margin:6px; padding:5px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; }
+  #list { flex:1; overflow:auto; }
+  #list div { padding:4px 10px; cursor:pointer; display:flex; gap:8px; }
+  #list div:hover { background:#2c3038; }
+  #list div.on { background:#3b3320; color:var(--acc); }
+  #list b { width:12px; color:var(--dim); }
+  #main { flex:1; overflow:auto; padding:14px 18px; }
+  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:12px; }
+  header h1 { margin:0; font-size:22px; }
+  header label { color:var(--dim); display:flex; align-items:center; gap:6px; }
+  button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:5px 10px; cursor:pointer; }
+  button.on { border-color:var(--acc); color:var(--acc); }
+  #grid { display:flex; flex-wrap:wrap; gap:12px; }
+  .mo { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  .mo h3 { margin:0 0 6px; font-size:14px; display:flex; justify-content:space-between; gap:8px; }
+  .mo h3 span { color:var(--dim); font-weight:400; }
+  canvas { display:block; border-radius:4px; }
+  #strip { margin-top:14px; display:flex; flex-wrap:wrap; gap:4px; }
+  #strip figure { margin:0; text-align:center; color:var(--dim); font-size:12px; }
+  #strip figure.hl canvas { outline:2px solid var(--acc); }
+  .hint { color:var(--dim); font-size:12px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <input id="q" placeholder="이름 검색">
+  <select id="g"><option value="">전 등급</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option></select>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <header>
+    <h1 id="name">—</h1>
+    <button id="prev">← 이전</button><button id="next">다음 →</button>
+    <label>속도 <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1"> <span id="speedv">1×</span></label>
+    <button id="pause">일시정지 (Space)</button>
+    <label><input id="guide" type="checkbox" checked> 가운데 선(몸통 중심)</label>
+    <label>바탕 <select id="bg"><option value="#4a6b3a">풀</option><option value="#1b1d22">어둠</option><option value="checker">체크</option><option value="#ff00ff">자홍</option></select></label>
+  </header>
+  <div id="grid"></div>
+  <div id="strip"></div>
+  <p class="hint">단축키: ← → 장수 이동 · Space 일시정지 · . 한 칸 넘기기(일시정지 중). 아래 띠는 18칸 전부 — 재생 중인 칸에 테두리가 붙는다.
+    칸 속도는 메뉴 그림 기준(평상 440ms · 마법 320ms), 걷기 · 공격 · 피격은 보기 좋게 고른 값이다.</p>
+</div>
+<script>
+const CW = 408, CH = 360, N = 18;
+// 칸 번호 = animSheet.ts의 POSE · ANIM. 각 동작은 기준 자세에서 시작해 화면이 실제로 넘기는 순서대로 되풀이한다.
+const MOTIONS = [
+  { key:'idle',   name:'평상',   seq:[0,1,2,3,1,2,3,0], ms:440, hold:{0:880} },
+  { key:'walk',   name:'이동',   seq:[4,5,6,5,6],       ms:220 },
+  { key:'attack', name:'공격',   seq:[0,7,8,9,7,8,9],   ms:200, hold:{9:700} },
+  { key:'cast',   name:'마법',   seq:[10,11,12,13],     ms:320 },
+  { key:'hurt',   name:'피격 → 쓰러짐', seq:[14,15,16,17], ms:300, hold:{14:600,17:1000} },
+];
+const SCALE = 0.62;   // 화면에 그릴 배율
+const dpr = window.devicePixelRatio || 1;
+
+let officers = [], idx = 0, img = null, paused = false, speed = 1, tick = 0;
+const players = [];
+
+function bgFill(ctx, w, h) {
+  const v = document.getElementById('bg').value;
+  if (v === 'checker') {
+    const s = 12;
+    for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) {
+      ctx.fillStyle = ((x + y) / s) % 2 ? '#bbb' : '#ddd'; ctx.fillRect(x, y, s, s);
+    }
+  } else { ctx.fillStyle = v; ctx.fillRect(0, 0, w, h); }
+}
+
+function drawCell(ctx, frame, w, h, guide) {
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr, dpr);
+  bgFill(ctx, w, h);
+  if (img) ctx.drawImage(img, frame * CW, 0, CW, CH, 0, 0, w, h);
+  if (guide) {
+    ctx.strokeStyle = 'rgba(255,220,80,.55)'; ctx.setLineDash([4,4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.stroke();          // 몸통 중심(칸 가운데)
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px';
+  return c;
+}
+
+function buildUI() {
+  const grid = document.getElementById('grid'); grid.innerHTML = ''; players.length = 0;
+  const w = Math.round(CW * SCALE), h = Math.round(CH * SCALE);
+  for (const m of MOTIONS) {
+    const box = document.createElement('div'); box.className = 'mo';
+    const h3 = document.createElement('h3'); h3.innerHTML = `${m.name} <span></span>`;
+    const c = makeCanvas(w, h);
+    box.append(h3, c); grid.append(box);
+    players.push({ m, ctx: c.getContext('2d'), label: h3.querySelector('span'), w, h, i: 0, left: 0 });
+  }
+  const strip = document.getElementById('strip'); strip.innerHTML = '';
+  const sw = Math.round(CW * 0.26), sh = Math.round(CH * 0.26);
+  for (let f = 0; f < N; f++) {
+    const fig = document.createElement('figure');
+    const c = makeCanvas(sw, sh); fig.append(c);
+    const cap = document.createElement('figcaption'); cap.textContent = f; fig.append(cap);
+    strip.append(fig);
+  }
+}
+
+function drawStrip() {
+  const figs = document.querySelectorAll('#strip figure');
+  const now = new Set(players.map(p => p.m.seq[p.i]));
+  figs.forEach((fig, f) => {
+    const c = fig.querySelector('canvas');
+    drawCell(c.getContext('2d'), f, parseInt(c.style.width), parseInt(c.style.height), false);
+    fig.classList.toggle('hl', now.has(f));
+  });
+}
+
+function render() {
+  const guide = document.getElementById('guide').checked;
+  for (const p of players) {
+    const f = p.m.seq[p.i];
+    drawCell(p.ctx, f, p.w, p.h, guide);
+    p.label.textContent = `${f}칸 (${p.i + 1}/${p.m.seq.length})`;
+  }
+  const figs = document.querySelectorAll('#strip figure');
+  const now = new Set(players.map(p => p.m.seq[p.i]));
+  figs.forEach((fig, f) => fig.classList.toggle('hl', now.has(f)));
+}
+
+function step(p) {
+  p.i = (p.i + 1) % p.m.seq.length;
+  const f = p.m.seq[p.i];
+  p.left = (p.m.hold?.[f] ?? p.m.ms);
+}
+
+let last = performance.now();
+function loop(t) {
+  const dt = (t - last) * speed; last = t;
+  if (!paused && img) {
+    let changed = false;
+    for (const p of players) {
+      p.left -= dt;
+      while (p.left <= 0) { const over = -p.left; step(p); p.left -= over; changed = true; }
+    }
+    if (changed) render();
+  }
+  requestAnimationFrame(loop);
+}
+
+function filtered() {
+  const q = document.getElementById('q').value.trim(), g = document.getElementById('g').value;
+  return officers.filter(o => (!q || o.name.includes(q) || o.id.includes(q)) && (!g || o.grade === g));
+}
+
+function drawList() {
+  const list = document.getElementById('list'); list.innerHTML = '';
+  for (const o of filtered()) {
+    const d = document.createElement('div');
+    d.innerHTML = `<b>${o.grade}</b>${o.name}`;
+    if (officers[idx] === o) d.className = 'on';
+    d.onclick = () => select(officers.indexOf(o));
+    list.append(d);
+  }
+}
+
+function select(i) {
+  idx = (i + officers.length) % officers.length;
+  const o = officers[idx];
+  document.getElementById('name').textContent = `${o.name} (${o.id})`;
+  history.replaceState(null, '', '#' + o.id);
+  drawList();
+  document.querySelector('#list .on')?.scrollIntoView({ block: 'nearest' });
+  const im = new Image();
+  im.onload = () => {
+    img = im;
+    for (const p of players) { p.i = 0; p.left = p.m.hold?.[p.m.seq[0]] ?? p.m.ms; }
+    drawStrip(); render();
+  };
+  im.onerror = () => { img = null; document.getElementById('name').textContent = `${o.name} — 시트 없음`; };
+  im.src = `../packages/client/public/anims-hd/${o.id}.webp?${Date.now()}`;
+}
+
+async function boot() {
+  const r = await fetch('../packages/data/generated/officers.json');
+  officers = (await r.json()).map(o => ({ id: o.id, name: o.name, grade: o.grade }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  officers.push({ id: 'bandit', name: '황건적', grade: 'D' });
+  buildUI();
+  const want = location.hash.slice(1);
+  select(Math.max(0, officers.findIndex(o => o.id === want)));
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('q').oninput = drawList;
+document.getElementById('g').onchange = drawList;
+document.getElementById('prev').onclick = () => select(idx - 1);
+document.getElementById('next').onclick = () => select(idx + 1);
+document.getElementById('speed').oninput = e => { speed = +e.target.value; document.getElementById('speedv').textContent = speed + '×'; };
+const pauseBtn = document.getElementById('pause');
+function togglePause() { paused = !paused; pauseBtn.classList.toggle('on', paused); pauseBtn.textContent = paused ? '재생 (Space)' : '일시정지 (Space)'; }
+pauseBtn.onclick = togglePause;
+document.getElementById('guide').onchange = render;
+document.getElementById('bg').onchange = () => { drawStrip(); render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
+  if (e.key === 'ArrowLeft') select(idx - 1);
+  else if (e.key === 'ArrowRight') select(idx + 1);
+  else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  else if (e.key === '.' && paused) { players.forEach(step); render(); }
+});
+boot();
+</script>
+</body>
+</html>
