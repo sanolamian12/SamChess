@@ -16,6 +16,7 @@ import { t } from '../../i18n/index.ts';
 import { BlinkGlow, officerBlink } from '../BlinkGlow.tsx';
 import { GameIcon } from '../GameIcon.tsx';
 import { errorText } from '../../i18n/reason.ts';
+import { useAllLangLayout } from '../useAllLangLayout.ts';
 
 // ── 팝업 층 ────────────────────────────────────────────────────
 
@@ -159,7 +160,7 @@ export function DoneModal({ title, field, onClose, children, actions }: {
 }
 
 /** 「확정할까」 판 — 중립(`panel-settings`). [확정]이 위, [뒤로 가기]가 아래(대장간 확인과 같은 순서) */
-export function ConfirmModal({ title, field, onConfirm, onClose, okLabel, disabled, className, children }: {
+export function ConfirmModal({ title, field, onConfirm, onClose, okLabel, disabled, className, allLang, children }: {
   title: string;
   field: string;
   onConfirm: () => void;
@@ -167,12 +168,19 @@ export function ConfirmModal({ title, field, onConfirm, onClose, okLabel, disabl
   okLabel?: React.ReactNode;
   disabled?: boolean;
   className?: string;
+  /**
+   * 있으면 판 높이를 **열 언어 가운데 가장 큰 것**에 고정한다(`useAllLangLayout`) — 언어를 바꿔도 팝업 크기가 들쭉날쭉하지 않게
+   * (2026-11-28 기획자, 아이템 지급 · 회수). 값은 내용이 바뀌는 것(누구 · 무엇)을 이은 **언어와 무관한** 글자 — 바뀌면 다시 잰다
+   */
+  allLang?: string;
   children: React.ReactNode;
 }): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  useAllLangLayout(allLang === undefined ? [] : [{ box }], allLang ?? '');
   return (
     <Layer>
     <div className="modal-back" data-modal={field} onClick={onClose}>
-      <div className={`modal mkt-confirm${className ? ` ${className}` : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div ref={box} className={`modal mkt-confirm${className ? ` ${className}` : ''}`} onClick={(e) => e.stopPropagation()}>
         <p className="modal-ttl">{title}</p>
         <div className="mkt-confirm-body">{children}</div>
         <div className="mkt-confirm-acts">

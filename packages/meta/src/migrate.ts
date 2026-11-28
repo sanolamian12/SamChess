@@ -143,6 +143,14 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   // 보유보다 많이 들려 보낸 것은 걷는다(`fitCarry`, 2026-11-12) — 읽는 자리마다(서버의 판 시작 · 명단) 가진 만큼만 실린다
   const marketCarry = fitCarry({ ...profile, marketCarry: readMarketCarry(raw.marketCarry, profile) }).marketCarry ?? {};
   if (Object.keys(marketCarry).length > 0) profile.marketCarry = marketCarry;
+  // 보관함에서 고른 낱개의 꼬리표(표시용, 2026-11-28) — 지금 무언가를 든 장수의 것만, 시각은 수만 남긴다
+  const marketCarryAt: Partial<Record<OfficerId, number>> = {};
+  if (isRecord(raw.marketCarryAt)) {
+    for (const [officer, at] of Object.entries(raw.marketCarryAt)) {
+      if (marketCarry[officer as OfficerId] && typeof at === 'number' && Number.isFinite(at)) marketCarryAt[officer as OfficerId] = at;
+    }
+  }
+  if (Object.keys(marketCarryAt).length > 0) profile.marketCarryAt = marketCarryAt;
   const marketBoughtAt = readMarketBoughtAt(raw.marketBoughtAt, marketOwned);
   if (Object.keys(marketBoughtAt).length > 0) profile.marketBoughtAt = marketBoughtAt;
 

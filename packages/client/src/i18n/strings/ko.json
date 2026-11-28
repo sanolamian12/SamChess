@@ -964,6 +964,8 @@
   "officers.col.equip": "병기",
 
   "officers.col.status": "상태",
+  "officers.col.affil": "소속",
+  "officers.affil.none": "무소속",
   "officers.equip.none": "없음",
   "officers.equip.pick": "선택",
   "officers.equip.confirm": "선택하기",
@@ -2214,7 +2216,8 @@
   "market.storage.revoke": "회수",
   "market.storage.revokeTitle": "아이템 회수",
   "market.storage.revokeAsk": "{officer}에게 지급한 「{item}」을(를) 보관함으로 회수하시겠습니까?",
-  "market.storage.pickTitle": "{item} — 지급할 장수 선택",
+  "market.storage.pickOfficer": "장수 선택",
+  "market.storage.giveAsk": "{officer}에게 지급합니다.",
   "market.storage.swapTitle": "아이템 지급",
   "market.storage.swapHas": "{officer} — 이미 「{what}」을(를) 지니고 있습니다.",
   "market.storage.swapWhere": "병기구는 대장간으로, 아이템은 장터 보관함으로 회수됩니다.",

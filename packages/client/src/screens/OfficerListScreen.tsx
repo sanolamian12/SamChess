@@ -96,8 +96,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, heldItemOf, gradeTally, guideSeen, isInjured, officerRows, poolCap, poolUsed, statsOf,
+  canLevelUp, guardsOf, heldItemOf, gradeTally, guideSeen, isInjured, officerRows, poolCap, poolUsed, slotOf, statsOf,
 } from '@samchess/meta';
+import { itemImage, itemName } from './itemText.ts';
 import type { OfficerRow, PlayerProfile } from '@samchess/meta';
 import { SortHead, useColumnSort } from './SortHead.tsx';
 import { guidesEnabled } from './guideScript.ts';
@@ -225,6 +226,28 @@ function FitHead({ className, label }: { className: string; label: string }) {
   return <span ref={ref} className={className} title={label}>{label}</span>;
 }
 
+/**
+ * 소속 — 공격대 · 수비대 · 농지 아이콘(병영의 단 머리 그림 · 농지 건물), 어디에도 없으면 「−」(무소속) (2026-11-28 기획자).
+ * 여럿이면 조금씩 겹쳐 놓는다 — 칸 폭을 덜 먹는다. 공격대 · 수비대는 모드(3v3 · 5v5)와 무관하게 하나로 센다
+ */
+function AffilIcons({ profile, officer }: { profile: PlayerProfile; officer: OfficerId }): React.JSX.Element {
+  const inRole = (role: 'attack' | 'defense'): boolean =>
+    (profile.squads ?? []).some((s) => slotOf(s.id)?.role === role && s.picks.some((p) => p.officer === officer));
+  const marks = [
+    inRole('attack') && { key: 'attack', src: 'icons/battle.png', label: t('barracks.squad.attack') },
+    inRole('defense') && { key: 'defense', src: 'icons/tutorial/next.png', label: t('barracks.squad.defense') },
+    guardsOf(profile).some((g) => g.officer === officer) && { key: 'farm', src: 'icons/city/bld-farm.png', label: t('place.farm') },
+  ].filter((m): m is { key: string; src: string; label: string } => !!m);
+  return (
+    <span className="c-af" data-field="affil" data-affil={marks.map((m) => m.key).join(',') || 'none'}
+      title={marks.length ? marks.map((m) => m.label).join(' · ') : t('officers.affil.none')}>
+      {marks.length
+        ? marks.map((m) => <img key={m.key} className="ofc-af-ic" src={m.src} alt={m.label} draggable={false} />)
+        : <span className="ofc-none">−</span>}
+    </span>
+  );
+}
+
 function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, onBack }: {
   profile: PlayerProfile;
   /** 전면 화면의 바닥 [뒤로 가기] — 팝업 모드(`chrome`)는 [X]가 닫는다 */
@@ -256,26 +279,18 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
   // 열어야 맞는 값이 나오던 것이 그것이다(2026-09-03). id만 들고 `cardRows`에서
   // 매 렌더 다시 찾으면 프로필이 바뀔 때 카드도 함께 따라온다.
   const [cardOf, setCardOf] = useState<OfficerId | null>(openOfficer ?? null);
-  /**
-   * 지급 모드에서 **체크한 장수 하나** (2026-09-11 다섯 번째 지정).
-   *
-   * 예전엔 줄마다 [선택] 단추가 있어 **누르는 순간 지급**됐다 — 확인창도
-   * 없이(교체일 때만 물었다). 이제 줄의 나무판을 눌러 **표시만** 하고,
-   * 목록 맨 아래 [선택하기]를 눌러야 실제로 나간다 — 레벨업의 능력·책략
-   * 택1(`LevelUpScreen`의 `.lv-check` + [확정])과 **같은 몸짓**이다.
-   * 택1이므로 다른 줄을 누르면 앞의 것이 풀린다(여러 장수에게 같은 병기를
-   * 줄 수 없다 — 장수당 슬롯 하나, 병기 하나에 임자 하나).
-   */
-  const [picked, setPicked] = useState<OfficerId | null>(null);
-
   const only = equipPick?.only;
   const health = !!equipPick?.health;
   const direct = !!equipPick?.direct;
   const cardPick = !!equipPick?.cardPick || !!equipPick?.cardAction;
   const growth = !!equipPick?.growth;
-  const rowMod = `${equipPick ? ' ofc-row-equip' : ''}${health ? ' ofc-row-health' : ''}${growth ? ' ofc-row-growth' : ''}${direct || cardPick || growth ? ' ofc-row-direct' : ''}`;
-  // 체크 칸 · 맨 아래 [선택하기] — 두 번 누르는 고르기(대장간 · 장터)만. 바로 고르기 · 카드에서 고르기는 없다
-  const checkPick = !!equipPick && !direct && !cardPick && !growth;
+  /**
+   * 아이템 지급 고르기(장터 보관함, 2026-11-28 기획자) — 줄을 누르면 고른다(부르는 쪽이 「OO에게 지급합니다」를 묻는다).
+   * 열은 이름 · 소속(공격대 · 수비대 · 농지 아이콘, 없으면 「−」) · 상태 · 병기(그림). 쪽 넘김은 판 가운데 위아래 꺾쇠.
+   * 옛 체크 칸 · 맨 아래 [선택하기](2026-09-11 다섯 번째 지정)는 걷었다 — 바로 고르기 · 카드에서 고르기 · 성장치 고르기가 아닌 고르기는 이것뿐이다
+   */
+  const assign = !!equipPick && !direct && !cardPick && !growth;
+  const rowMod = `${equipPick ? ' ofc-row-equip' : ''}${health ? ' ofc-row-health' : ''}${growth ? ' ofc-row-growth' : ''}${direct || cardPick || growth || assign ? ' ofc-row-direct' : ''}${assign ? ' ofc-row-assign' : ''}`;
   // 부상은 시각으로 풀린다 — 화면 층이 시계를 읽는다(meta는 시계를 안 든다).
   // 카드가 열려 있는 동안 남은 시간이 흘러야 하므로 상태로 들고 주기적으로 다시 읽는다(아래 effect)
   const [now] = useState(() => Date.now());
@@ -375,8 +390,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
           </section>
         )}
         {/* 중단 판 — 표. 전면 화면은 한 쪽 여섯 줄 · 판 가운데 위아래 꺾쇠로 넘긴다(`PageArrow`, 2026-11-27 기획자 — 옛 `Pager`를 걷었다) */}
-        <section className={`place-panel block ofc-table${fill ? ' ofc-fill' : ''}`}>
-          {fill && <PageArrow dir="prev" show={pageCount > 1} disabled={shown <= 0} onClick={() => setPage(shown - 1)} />}
+        <section className={`place-panel block ofc-table${fill ? ' ofc-fill' : ''}${assign ? ' ofc-assign' : ''}`}>
+          {(fill || assign) && <PageArrow dir="prev" show={pageCount > 1} disabled={shown <= 0} onClick={() => setPage(shown - 1)} />}
           {chrome && (
             <>
               {/* 첫 줄 — 왼쪽 벽에 제목, 오른쪽 벽 맨 위에 [X](지정 그대로) */}
@@ -406,6 +421,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
             <SortHead col="cards" sort={sort} label={t('officers.col.cards')} className="c-cd ic">
               <img src="market/market_card.png" alt="" />
             </SortHead>
+            {assign && <span className="c-af" title={t('officers.col.affil')}>{t('officers.col.affil')}</span>}
             {health && <span className="c-hs" title={t('officers.col.status')}>{t('officers.col.status')}</span>}
             {growth && GROWTH_COLS.map(([key, src, label]) => (
               <SortHead key={key} col={key} sort={sort} label={label} className="c-st ic">
@@ -418,10 +434,6 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
               </SortHead>
             ))}
             {equipPick && !growth && <span className="c-eq" title={t('officers.col.equip')}>{t('officers.col.equip')}</span>}
-            {/* 체크 칸의 제목 「선택」(2026-09-17 지정) — 부대 편집과 대장간 지급이 같은 팝업이라
-                **어느 쪽에도 맞는 낱말**(`squad.pick`)을 쓴다. `officers.equip.pick`은 영어가
-                「Assign」이라 부대에 장수를 넣는 자리에서는 뜻이 어긋난다 */}
-            {checkPick && <span className="c-pick" title={t('squad.pick')}>{t('squad.pick')}</span>}
           </div>
           <div
             className="ofc-rows"
@@ -443,8 +455,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 data-officer={r.officer}
                 data-grade={r.grade}
                 data-levelup={r.canLevelUp ? '1' : '0'}
-                data-picked={equipPick && picked === r.officer ? '1' : '0'}
-                data-action={direct || growth ? 'directPick' : undefined}
+                data-action={direct || growth || assign ? 'directPick' : undefined}
                 data-blocked={blocked ? '1' : undefined}
                 title={blocked ?? undefined}
                 role={equipPick ? 'button' : undefined}
@@ -452,7 +463,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 aria-disabled={cardPick && blocked ? true : undefined}
                 onClick={() => {
                   // 바로 고르기 — 못 고르는 장수는 아무 일도 안 한다(이유는 `title` · 흐림이 말한다)
-                  if (direct || growth) { if (!blocked) equipPick!.onPick(r.officer); return; }
+                  if (direct || growth || assign) { if (!blocked) equipPick!.onPick(r.officer); return; }
                   // 카드에서 고르기 — 못 고르는 장수는 카드도 안 연다
                   if (cardPick && blocked) return;
                   openCard(r.officer);
@@ -478,6 +489,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 </span>
                 {/* 이 장수의 여분 카드 수 — `officerRows()`가 `profile.cards`에서 이미 계산해 낸다(화면은 다시 세지 않는다) */}
                 <span className="c-cd">{r.cards}</span>
+                {assign && <AffilIcons profile={profile} officer={r.officer} />}
                 {health ? (() => {
                   const inst = profile.roster[r.officer];
                   const hurt = !!inst && isInjured(inst, now);
@@ -503,30 +515,17 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                     **같은 색·같은 크기**라, 고르면 그 병기가 조용히 벗겨진다는 것을
                     알아채기 어려웠다(2026-09-10, 장수 124명 계정으로 확인). 글자로
                     한 번 더 적는 대신 색으로 가른다 — 칸이 좁아 문장이 안 들어간다. */}
-                {equipPick && !growth && (
+                {equipPick && !growth && !assign && (
                   <span className="c-eq" data-held={held ? '1' : '0'}>
                     {held ? pickEquipName(held) : t('officers.equip.none')}
                   </span>
                 )}
-                {checkPick && (
-                  <span className="c-pick">
-                    {/* 체크 나무판 — 레벨업의 능력·책략 택1이 쓰는 것과
-                        **같은 그림·같은 클래스**다(`.lv-check` +
-                        `icons/confirm.png`). 새 칩을 그리면 「같은 뜻인데
-                        다른 그림」이 된다. 켜짐은 줄의 `data-picked`가 말한다
-                        (레벨업은 `.on` 클래스가 말하는 것과 같은 자리).
-                        `stopPropagation` — 줄을 누르면 장수 카드가 열리는데,
-                        고르는 것과 들여다보는 것은 다른 몸짓이다. */}
-                    <button
-                      className="lv-check"
-                      data-action="equipPick"
-                      aria-pressed={picked === r.officer}
-                      aria-label={blocked ?? t('officers.equip.pick')}
-                      disabled={blocked !== null}
-                      onClick={(e) => { e.stopPropagation(); setPicked(r.officer); }}
-                    >
-                      <img className="lv-check-icon" src="icons/confirm.png" alt="" />
-                    </button>
+                {/* 아이템 지급 — 병기는 글자가 아니라 그림(둥근 금테, 보관함 카드와 같은 결). 없으면 「−」 */}
+                {assign && (
+                  <span className="c-eq" data-held={held ? '1' : '0'} title={held ? itemName(held) : t('officers.equip.none')}>
+                    {held
+                      ? <span className="ofc-eq-art"><img src={itemImage(held)} alt={itemName(held)} draggable={false} /></span>
+                      : <span className="ofc-none">−</span>}
                   </span>
                 )}
               </RowTag>
@@ -539,8 +538,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
               (`Pager`, 2026-09-14). 장수는 계속 늘어나는 목록이라 [처음]·[끝]을
               켠다 — [이전]·[다음] **바깥쪽**이다(안쪽에 두면 「한 칸」과
               「끝까지」가 섞여 잘못 누른다). */}
-          {!fill && pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setPage} ends />}
-          {fill && <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />}
+          {!fill && !assign && pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setPage} ends />}
+          {(fill || assign) && <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />}
 
           {/* [선택하기] — **목록 맨 아래 한 곳**(2026-09-11 다섯 번째 지정).
               레벨업의 [확정]과 같은 옥색 목판(`.lv-acts .btn.primary`와 같은
@@ -551,18 +550,6 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
             <div className="ofc-pickacts ofc-pickacts-back">
               <button className="btn wide" data-action="closeOfficerPickBottom" onClick={chrome.onClose}>
                 <span className="lbl">{stripBackArrow(t('match.back'))}</span>
-              </button>
-            </div>
-          )}
-          {checkPick && equipPick && (
-            <div className="ofc-pickacts">
-              <button
-                className="btn primary wide"
-                data-action="equipConfirm"
-                disabled={!picked}
-                onClick={() => { if (picked) equipPick.onPick(picked); }}
-              >
-                {t('officers.equip.confirm')}
               </button>
             </div>
           )}

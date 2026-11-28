@@ -306,6 +306,12 @@ export interface PlayerProfile {
    */
   marketCarry?: Partial<Record<OfficerId, string>>;
   /**
+   * **보관함에서 어느 낱개를 줬나** — 장수 → 그 낱개의 구매 시각(`marketBoughtAt`의 한 값) (2026-11-28 기획자).
+   * 같은 아이템을 여럿 샀을 때 화면이 누른 카드에 장수 배지를 붙이려는 **표시용 꼬리표**다 — 판 · 정산 · 보유 수는 안 본다.
+   * 없거나 맞는 낱개가 없으면 `marketUnits()`가 예전처럼 오래된 낱개부터 붙인다. 클라이언트 소유(`marketCarry`와 같은 결)
+   */
+  marketCarryAt?: Partial<Record<OfficerId, number>>;
+  /**
    * **판이 도는 동안 빠져 있는 것** — `{장수, 아이템}`의 목록 (2026-09-23).
    *
    * 소모는 판이 **열리는 순간** 일어나는데(참가비와 같은 자리) 환불은 끝난 뒤라,

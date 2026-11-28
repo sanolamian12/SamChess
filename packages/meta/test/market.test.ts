@@ -450,3 +450,48 @@ describe('★ 산 적 없는 아이템은 못 들려 보낸다 — 구멍 막기
     assert.equal(marketHeldCount(settleCarried(started, false, 'online'), TANG), 1);
   });
 });
+
+describe('보관함에서 고른 낱개에 배지가 붙는다 — marketCarryAt (2026-11-28)', () => {
+  // 탕약 셋을 세 시각에 샀다 — 가장 최근 것(T0 + 2일)을 눌러 준다
+  const bought = (): PlayerProfile => shop({
+    marketOwned: { [TANG]: 3 },
+    marketBoughtAt: { [TANG]: [T0, T0 + DAY, T0 + 2 * DAY] },
+  });
+
+  it('누른 낱개의 구매 시각을 적으면 그 낱개에 장수가 붙는다 — 없으면 예전처럼 가장 오래된 것', () => {
+    const base = bought();
+    const who = someone(base);
+    const hinted = marketUnits(carryItem(base, who, TANG, T0 + 2 * DAY));
+    assert.equal(hinted.find((u) => u.holder === who)?.boughtAt, T0 + 2 * DAY);
+    const plain = marketUnits(carryItem(base, who, TANG));
+    assert.equal(plain.find((u) => u.holder === who)?.boughtAt, T0);
+  });
+
+  it('없는 시각이면 무시하고 오래된 것부터 — 꼬리표는 표시만 돕는다', () => {
+    const base = bought();
+    const who = someone(base);
+    assert.equal(marketUnits(carryItem(base, who, TANG, 12345)).find((u) => u.holder === who)?.boughtAt, T0);
+  });
+
+  it('회수하면 꼬리표도 떼고, 되접기(JSON 왕복)를 지나도 남는다', () => {
+    const base = bought();
+    const who = someone(base);
+    const given = carryItem(base, who, TANG, T0 + DAY);
+    const back = migrateProfile(JSON.parse(JSON.stringify(given)))!;
+    assert.equal(back.marketCarryAt?.[who], T0 + DAY);
+    assert.equal(uncarryItem(given, who).marketCarryAt, undefined);
+    // 들고 있지 않은 장수의 꼬리표는 되접기가 버린다
+    const stray = migrateProfile(JSON.parse(JSON.stringify({ ...base, marketCarryAt: { [who]: T0 } })))!;
+    assert.equal(stray.marketCarryAt, undefined);
+  });
+
+  it('판에 들고 나가면 그 낱개의 구매 시각이 빠지고, 무른 판이면 그 시각으로 돌아온다', () => {
+    const base = bought();
+    const who = someone(base);
+    const started = consumeCarried(carryItem(base, who, TANG, T0 + DAY), [who], 'ai');
+    assert.deepEqual(started.marketBoughtAt?.[TANG], [T0, T0 + 2 * DAY]);
+    assert.equal(started.marketInPlay?.[0]?.boughtAt, T0 + DAY);
+    assert.equal(started.marketCarryAt, undefined);
+    assert.deepEqual(settleCarried(started, false, 'ai').marketBoughtAt?.[TANG], [T0, T0 + DAY, T0 + 2 * DAY]);
+  });
+});

@@ -220,8 +220,17 @@ export function canCarryItem(
 /** 들려 보낸다 — 한 장수에 하나라 이전 것은 자동으로 내려놓는다 */
 export function carryItem(
   profile: PlayerProfile, officer: OfficerId, item: string,
+  /** 보관함에서 누른 낱개의 구매 시각 — 그 카드에 배지가 붙는다(`marketCarryAt`). 없으면 꼬리표를 뗀다 */
+  boughtAt?: number,
 ): PlayerProfile {
-  return { ...profile, marketCarry: { ...profile.marketCarry, [officer]: item } };
+  const { [officer]: _old, ...hints } = profile.marketCarryAt ?? {};
+  const carryAt = boughtAt === undefined ? hints : { ...hints, [officer]: boughtAt };
+  const { marketCarryAt: _drop, ...rest } = profile;
+  return {
+    ...rest,
+    marketCarry: { ...profile.marketCarry, [officer]: item },
+    ...(Object.keys(carryAt).length > 0 ? { marketCarryAt: carryAt } : {}),
+  };
 }
 
 /**
@@ -256,7 +265,9 @@ export function uncarryItem(profile: PlayerProfile, officer: OfficerId): PlayerP
   if (!profile.marketCarry?.[officer]) return profile;
   const carry = { ...profile.marketCarry };
   delete carry[officer];
-  return { ...profile, marketCarry: carry };
+  const { [officer]: _old, ...hints } = profile.marketCarryAt ?? {};
+  const { marketCarryAt: _drop, ...rest } = profile;
+  return { ...rest, marketCarry: carry, ...(Object.keys(hints).length > 0 ? { marketCarryAt: hints } : {}) };
 }
 
 // ── 보관함 — 한 개에 한 줄 (2026-09-24) ─────────────────────────
@@ -272,7 +283,7 @@ export interface MarketUnit {
 /**
  * 보관함을 **낱개로** 편다 — 대장간 지급 관리처럼 한 개에 한 줄 (2026-09-24 기획자 지정).
  *
- * 같은 품목의 낱개는 서로 구별되지 않는다(`marketOwned`는 수량이다). 그래서 들려 보낸
+ * 같은 품목의 낱개는 서로 구별되지 않는다(`marketOwned`는 수량이다). 보관함에서 고른 낱개(`marketCarryAt`, 2026-11-28)가 있으면 그 장수는 그 낱개에, 그 밖의 들려 보낸
  * 장수를 **가장 오래된 것부터** 짝지어 준다 — 소모할 때 빠지는 것도 가장 오래된 것이라
  * (`consumeCarried`) 화면의 「이 줄이 나갔다」와 실제로 빠지는 구매일이 같아진다.
  * 품목은 데이터의 번호 순, 한 품목 안에서는 오래된 것부터다.
@@ -294,10 +305,24 @@ export function marketUnits(profile: PlayerProfile): MarketUnit[] {
     // 남으면 **최근 것**만 쓴다 — 빠져나간 것은 오래된 쪽부터다
     const missing = Math.max(0, n - dates.length);
     const skip = Math.max(0, dates.length - n);
+    const units: MarketUnit[] = [];
     for (let i = 0; i < n; i++) {
       const at = i < missing ? undefined : dates[skip + i - missing];
-      out.push({ item: def.id, ...(at === undefined ? {} : { boughtAt: at }), holder: holders[i] ?? null });
+      units.push({ item: def.id, ...(at === undefined ? {} : { boughtAt: at }), holder: null });
     }
+    // 보관함에서 고른 낱개(`marketCarryAt`)가 있는 장수부터 그 낱개에 — 누른 카드에 배지가 붙는다(2026-11-28).
+    // 나머지 장수는 남은 낱개의 오래된 것부터(예전 규칙)
+    const rest: OfficerId[] = [];
+    for (const officer of holders) {
+      const hint = profile.marketCarryAt?.[officer];
+      const unit = hint === undefined ? undefined : units.find((u) => u.holder === null && u.boughtAt === hint);
+      if (unit) unit.holder = officer; else rest.push(officer);
+    }
+    for (const officer of rest) {
+      const unit = units.find((u) => u.holder === null);
+      if (unit) unit.holder = officer;
+    }
+    out.push(...units);
   }
   return out;
 }
@@ -342,25 +367,32 @@ export function consumeCarried(
 
   const owned = { ...profile.marketOwned };
   const carry = { ...profile.marketCarry };
+  const carryAt = { ...profile.marketCarryAt };
   const bought = { ...profile.marketBoughtAt };
   const inPlay = [...(profile.marketInPlay ?? [])];
   for (const [officer, item] of entries) {
     // **가진 것만 나간다** — 없는 것을 판에 실으면 환불이 그것을 찍어 낸다(`fitCarry`). 걷어 낸 뒤라 정상이면 안 걸린다
-    if ((owned[item] ?? 0) <= 0) { delete carry[officer]; continue; }
+    if ((owned[item] ?? 0) <= 0) { delete carry[officer]; delete carryAt[officer]; continue; }
     const left = (owned[item] ?? 0) - 1;
     if (left > 0) owned[item] = left; else delete owned[item];
     delete carry[officer];
-    // 구매 시각도 **가장 오래된 것**이 함께 나간다 — 돌아오면 그 시각으로 되돌린다
-    const [oldest, ...rest] = bought[item] ?? [];
+    delete carryAt[officer];
+    // 구매 시각도 함께 나간다 — 보관함에서 고른 낱개(`marketCarryAt`)가 있으면 그것, 없으면 **가장 오래된 것**. 돌아오면 그 시각으로 되돌린다
+    const dates = bought[item] ?? [];
+    const hint = profile.marketCarryAt?.[officer];
+    const at = hint !== undefined && dates.includes(hint) ? dates.indexOf(hint) : 0;
+    const taken = dates[at];
+    const rest = dates.filter((_, i) => i !== at);
     if (rest.length > 0) bought[item] = rest; else delete bought[item];
-    inPlay.push(oldest === undefined ? { officer, item, battle } : { officer, item, boughtAt: oldest, battle });
+    inPlay.push(taken === undefined ? { officer, item, battle } : { officer, item, boughtAt: taken, battle });
   }
   // 빈 표는 키째로 뺀다 — 가진 것이 없어 아무것도 안 나간 판에 `[]` · `{}`를 지어내지 않는다
-  const { marketOwned: _o, marketCarry: _c, marketInPlay: _p, ...rest } = profile;
+  const { marketOwned: _o, marketCarry: _c, marketCarryAt: _ca, marketInPlay: _p, ...rest } = profile;
   return withBoughtAt({
     ...rest,
     ...(Object.keys(owned).length > 0 || profile.marketOwned ? { marketOwned: owned } : {}),
     ...(Object.keys(carry).length > 0 ? { marketCarry: carry } : {}),
+    ...(Object.keys(carryAt).length > 0 ? { marketCarryAt: carryAt } : {}),
     ...(inPlay.length > 0 ? { marketInPlay: inPlay } : {}),
   }, bought);
 }

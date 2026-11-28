@@ -3978,7 +3978,7 @@ button.mkt-pack.mkt-item-card[data-locked]:not(:disabled):hover { filter: graysc
 .mkt-store-status .mkt-store-count b { font-variant-numeric: tabular-nums; }
 .place-panel.mkt-store { position: relative; padding-left: .75rem; padding-right: .75rem; --store-art: 3.2rem; }
 /* 「정렬」 글자가 판 폭의 1/3(왼쪽 정렬), 남은 2/3을 아이콘 넷이 똑같이 (2026-11-28 기획자) */
-.mkt-store-sort { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); align-items: center; justify-items: center; margin: 0 0 .4rem; }
+.mkt-store-sort { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); align-items: center; justify-items: center; margin: -.2rem 0 .05rem; }   /* 아래 간격을 줄여 본문 판을 올린다 — 바닥 명령 판이 다른 장터 판과 같은 자리에 서게(2026-11-28 기획자) */
 .mkt-store-sort-t { justify-self: start; padding-left: .35rem; font-size: .95rem; font-weight: 800; color: #3a2210; white-space: nowrap; }
 .mkt-store-sort > .sort-head { justify-content: center; width: 100%; }
 .mkt-store-sort .gic img { width: 2rem; height: 2rem; object-fit: contain; }
@@ -3989,9 +3989,14 @@ button.mkt-pack.mkt-item-card[data-locked]:not(:disabled):hover { filter: graysc
 button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem; border-image-width: .9rem; justify-content: flex-start; min-width: 0; }
 .mkt-store-art { position: relative; flex: none; }
 .mkt-store-art > .c-art { width: var(--store-art); height: var(--store-art); }
+/* 장수에게 준 아이템 — 그림(금테 · 섬광까지)은 잿빛, 이름은 회색. 얼굴 배지(\`.mkt-store-face\`)는 그림 밖이라 제 색 그대로.
+   회수하면 \`data-assigned\`가 0으로 돌아가 색도 돌아온다 (2026-11-28 기획자) */
+.mkt-store-card[data-assigned="1"] .mkt-store-art > .c-art { filter: grayscale(1); }
+.mkt-store-card[data-assigned="1"] .mkt-store-nm { color: #8a8580; }
 /* 지급한 장수 — 그림 오른쪽 아래에 걸친 둥근 얼굴 배지(타일 초상). 금빛 고리는 그림과 같은 결 */
 .mkt-store-face {
-  position: absolute; right: -.45rem; bottom: -.2rem; width: 1.65rem; height: 1.65rem; overflow: hidden;
+  /* ×1.5 (2026-11-28 기획자 — 1.65 → 2.475rem). 왼쪽 끝은 그대로(그림 왼쪽에서 「그림 − 1.2rem」 = 옛 `right: -.45rem`의 왼쪽 끝) 두고 오른쪽으로 커진다 */
+  position: absolute; left: calc(var(--store-art) - 1.2rem); bottom: -.2rem; width: 2.475rem; height: 2.475rem; overflow: hidden;
   box-sizing: border-box; border: .12rem solid transparent; border-radius: 50%;
   background: #1a140a padding-box, linear-gradient(145deg, #fff2b8 0%, #e2b64e 35%, #9a6a1c 65%, #f3d27a 100%) border-box;
   box-shadow: 0 .06rem .18rem #000a;
@@ -5286,6 +5291,28 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 }
 .ofcpick-title { font-size: .9rem; font-weight: 700; color: #221407; line-height: 1.2; }
 .ofcpick-titlerow .ofcard-close { right: 0; top: 0; width: 1.4rem; height: 1.4rem; }
+
+/* 아이템 지급 고르기(장터 보관함, 2026-11-28 기획자 — `OfficerListPanel`의 `assign`). 제목은 크게 「장수 선택」, 열은 이름 · 소속 · 상태 · 병기,
+   줄을 누르면 고른다(체크 칸 · [선택하기]는 없다). 쪽 넘김은 판 가운데 위아래 꺾쇠라 판이 위치 기준이다 */
+.scr-officers .place-panel.ofc-table.ofc-assign { position: relative; }
+.ofc-assign .ofcpick-title { font-size: 1.3rem; font-weight: 800; line-height: 1.25; }
+.ofc-assign .ofcpick-titlerow { min-height: 1.9rem; align-items: center; }
+.ofc-row.ofc-row-equip.ofc-row-health.ofc-row-assign { grid-template-columns: minmax(0, 1fr) 3.6rem 2.8rem 2.8rem; }
+.ofc-row-assign .c-af, .ofc-row-assign .c-hs, .ofc-row-assign .c-eq { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.ofc-thead.ofc-row-assign .c-af { font-size: inherit; font-weight: inherit; white-space: nowrap; }
+/* 소속 아이콘 — 둘 이상이면 조금씩 겹친다(뒤의 것이 앞의 것을 살짝 덮는다) */
+.ofc-af-ic { width: 1.6rem; height: 1.6rem; object-fit: contain; filter: drop-shadow(0 1px 1px #0006); }
+.ofc-af-ic + .ofc-af-ic { margin-left: -.6rem; }
+/* 병기 그림 — 보관함 카드와 같은 둥근 금테 + 검은 원 */
+.ofc-eq-art {
+  display: grid; place-items: center; width: 1.9rem; height: 1.9rem; overflow: hidden;
+  box-sizing: border-box; border: .1rem solid transparent; border-radius: 50%;
+  background: radial-gradient(circle, #2a2218 0%, #0b0906 75%) padding-box,
+    linear-gradient(145deg, #fff2b8 0%, #e2b64e 30%, #9a6a1c 55%, #f3d27a 80%, #8a5a14 100%) border-box;
+}
+.ofc-eq-art img { width: 92%; height: 92%; object-fit: contain; border-radius: 50%; }
+/* 무소속 · 병기 없음 — 흐린 「−」 */
+.ofc-none { font-size: 1.1rem; font-weight: 800; color: #8a7458; opacity: .7; line-height: 1; }
 
 /* 알맹이는 궁궐에서와 똑같은 `.place-body`다 — `.scr-officers .place-body`가
    이미 `flex: 1; overflow-y: auto`를 준다(팝업 뿌리에 `scr-officers`를 함께

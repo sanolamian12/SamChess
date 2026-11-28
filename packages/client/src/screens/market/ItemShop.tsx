@@ -362,8 +362,10 @@ function sortUnits(units: readonly MarketUnit[], key: StoreCol, flip: boolean): 
  * 붙는다 — 「미지급」 붓 획 띠는 걷었다(2026-11-28 기획자 — 배지가 누가 쓰는지 말한다). 이름 칸의 높이는 열 언어 · 모든 아이템
  * 가운데 가장 큰 것(`--nm-h`)이라 어느 언어 · 어느 아이템이든 카드가 같은 크기다
  */
-function StoreCard({ item, holder, measure, onClick }: {
+function StoreCard({ item, holder, boughtAt, measure, onClick }: {
   item: ItemData; holder: OfficerId | null;
+  /** 낱개의 구매 시각 — 검사가 「누른 카드에 배지가 붙었나」를 본다(`data-bought`) */
+  boughtAt?: number | undefined;
   /** 높이를 재는 숨은 사본 — 누를 수 없고 검사 · 안내가 고르지 않게 `data-*`를 안 단다 */
   measure?: boolean;
   onClick?: () => void;
@@ -374,6 +376,7 @@ function StoreCard({ item, holder, measure, onClick }: {
       className="mkt-pack mkt-store-card"
       data-slot={measure ? undefined : 'item'}
       data-item={measure ? undefined : item.id}
+      data-bought={measure ? undefined : boughtAt}
       data-assigned={measure ? undefined : holder ? '1' : '0'}
       data-holder={measure ? undefined : holder ?? undefined}
       data-action={measure ? undefined : holder ? 'revokeItem' : 'giveItem'}
@@ -415,7 +418,10 @@ export function ItemStorage({ profile, onChange, onBack }: {
   const [page, setPage] = useState(0);
   /** 지금 장수를 고르는 중인 품목 — [장수 선택]을 누른 줄의 것 */
   const [picked, setPicked] = useState<string | null>(null);
-  const [swap, setSwap] = useState<OfficerId | null>(null);
+  /** 누른 카드(낱개)의 구매 시각 — 지급할 때 꼬리표로 적는다(없으면 날짜 모르는 옛 낱개) */
+  const [pickedAt, setPickedAt] = useState<number | null>(null);
+  /** 고른 장수 — 「OO에게 지급합니다」를 묻는 중. 장수 고르기 판은 그 밑에 그대로 남는다([뒤로 가기]면 다시 고른다) */
+  const [giveTo, setGiveTo] = useState<OfficerId | null>(null);
   /** [아이템 회수] 확인 중인 장수 */
   const [revoking, setRevoking] = useState<OfficerId | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -448,23 +454,19 @@ export function ItemStorage({ profile, onChange, onBack }: {
   const give = (officer: OfficerId): void => {
     if (!picked) return;
     const can = canCarryItem(profile, officer, picked);
-    if (!can.ok) { setNote(reasonText(can)); setPicked(null); setSwap(null); return; }
-    onChange(carryItem(profile, officer, picked));
+    if (!can.ok) { setNote(reasonText(can)); setPicked(null); setGiveTo(null); return; }
+    // 누른 카드의 구매 시각을 꼬리표로 — 같은 아이템이 여럿이어도 그 카드에 배지가 붙는다(`marketCarryAt`)
+    onChange(carryItem(profile, officer, picked, pickedAt ?? undefined));
     setNote(t('market.storage.given', { officer: pickOfficerNameById(officer, officer), item: itemName(pickedItem!) }));
-    setSwap(null);
+    setGiveTo(null);
     setPicked(null);
   };
 
-  const pickOfficer = (officer: OfficerId): void => {
-    const carrying = profile.marketCarry?.[officer];
-    // 들고 있는 것이 없거나 **바로 그 아이템**이면 안 묻는다 — 잃는 것이 없다
-    if (!carrying || carrying === picked) { give(officer); return; }
-    setSwap(officer);
-  };
-
-  const swapWhat = swap ? (() => {
-    const item = profile.marketCarry?.[swap];
-    const itemData = item ? itemById.get(item) : undefined;
+  /** 그 장수가 이미 다른 아이템을 들고 있으면 — 지급하면 그것은 보관함으로 돌아간다(확인 판이 한 줄 더 말한다) */
+  const swapWhat = giveTo ? (() => {
+    const item = profile.marketCarry?.[giveTo];
+    if (!item || item === picked) return '';
+    const itemData = itemById.get(item);
     return itemData ? itemName(itemData) : '';
   })() : '';
 
@@ -496,8 +498,8 @@ export function ItemStorage({ profile, onChange, onBack }: {
               );
             }
             return (
-              <StoreCard key={`${u.item}#${at}`} item={itemById.get(u.item)!} holder={u.holder}
-                onClick={() => { setNote(null); if (u.holder) setRevoking(u.holder); else setPicked(u.item); }} />
+              <StoreCard key={`${u.item}#${at}`} item={itemById.get(u.item)!} holder={u.holder} boughtAt={u.boughtAt}
+                onClick={() => { setNote(null); if (u.holder) setRevoking(u.holder); else { setPicked(u.item); setPickedAt(u.boughtAt ?? null); } }} />
             );
           })}
         </div>
@@ -517,13 +519,13 @@ export function ItemStorage({ profile, onChange, onBack }: {
         </div>
       </section>
 
-      {pickedItem && !swap && (
+      {pickedItem && (
         <Layer>
         <OfficerPickModal
           profile={profile}
           onChange={onChange}
-          title={t('market.storage.pickTitle', { item: itemName(pickedItem) })}
-          onPick={pickOfficer}
+          title={t('market.storage.pickOfficer')}
+          onPick={setGiveTo}
           onClose={() => setPicked(null)}
           pageSize={6}
           health
@@ -532,16 +534,24 @@ export function ItemStorage({ profile, onChange, onBack }: {
         </Layer>
       )}
 
-      {swap && (
+      {/* 줄을 누르면 잠깐 묻는다 — 「OO에게 지급합니다.」 [확인] · [뒤로 가기] (2026-11-28 기획자). 이미 다른 것을 든 장수면 그것이 보관함으로
+          돌아간다는 줄을 더한다(옛 「교체」 판을 이 판에 합쳤다) */}
+      {giveTo && (
         <ConfirmModal
           title={t('market.storage.swapTitle')}
-          field="giveSwap"
-          onConfirm={() => give(swap)}
-          onClose={() => { setSwap(null); setPicked(null); }}
+          field="giveItem"
+          okLabel={t('forge.confirm.ok')}
+          allLang={`${picked ?? ''}>${giveTo}${swapWhat ? '+swap' : ''}`}
+          onConfirm={() => give(giveTo)}
+          onClose={() => setGiveTo(null)}
         >
-          <p className="mkt-confirm-lead">{t('market.storage.swapHas', { officer: pickOfficerNameById(swap, swap), what: swapWhat })}</p>
-          <p>{t('market.storage.swapWhere')}</p>
-          <p className="mkt-confirm-ask">{t('market.confirm.ask')}</p>
+          <p className="mkt-confirm-ask" data-field="giveAsk">{t('market.storage.giveAsk', { officer: pickOfficerNameById(giveTo, giveTo) })}</p>
+          {swapWhat && (
+            <>
+              <p className="mkt-confirm-lead" data-field="giveSwap">{t('market.storage.swapHas', { officer: pickOfficerNameById(giveTo, giveTo), what: swapWhat })}</p>
+              <p>{t('market.storage.swapWhere')}</p>
+            </>
+          )}
         </ConfirmModal>
       )}
 
@@ -550,6 +560,7 @@ export function ItemStorage({ profile, onChange, onBack }: {
         <ConfirmModal
           title={t('market.storage.revokeTitle')}
           field="revokeItem"
+          allLang={`${revoking}<${revokingItem?.id ?? ''}`}
           onConfirm={() => { onChange(uncarryItem(profile, revoking)); setRevoking(null); }}
           onClose={() => setRevoking(null)}
         >
