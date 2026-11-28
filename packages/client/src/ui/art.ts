@@ -73,8 +73,8 @@ export const ACTION_FRAME_COUNT = 5;
  */
 export const animSheetUrl = (officerId: string): string => `anims/${artKey(officerId)}.png`;
 /**
- * 메뉴의 애니메이션 시트 — 240 × 312 × 18칸 webp(같은 도구가 함께 굽는다). 칸의 아래 240²가 큰 다섯 칸 시트의 칸과 같은 자리이고
- * 위 72px이 머리 위 여백이다. 장수 그림(`OfficerActionArt` — 상점 뽑기 · 가입 오프닝 · 장수 카드 · 결과)이 쓴다(2026-11-16).
+ * 메뉴의 애니메이션 시트 — 408 × 360 × 18칸 webp(같은 도구가 함께 굽는다). 칸의 아래 240²가 큰 다섯 칸 시트의 칸과 같은 자리이고
+ * 위 120px이 머리 위 여백 · 양옆 84px씩이 옆 여백이다. 장수 그림(`OfficerActionArt` — 상점 뽑기 · 가입 오프닝 · 장수 카드 · 결과)이 쓴다(2026-11-16).
  */
 export const animSheetHdUrl = (officerId: string): string => `anims-hd/${artKey(officerId)}.webp`;
 

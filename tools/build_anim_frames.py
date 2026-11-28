@@ -16,29 +16,28 @@
 | `assets/CharsAnim/반영됨/` (같은 이름) | 구워서 확인을 마친 원본 — `원본/`에 같은 것이 없을 때 읽는다 |
 | `packages/client/public/actions-hd/{id}.webp` (`npm run actions`가 먼저) | 지금 다섯 자세(240² × 5) — 시트의 0 · 4 · 9 · 14칸, 크기 · 발 자리 · 방향의 기준 |
 
-출력 `packages/client/public/anims/{id}.png` — 176 × 143 × 18칸(아래 가운데 110²가 지금 시트의 칸, 위 33px은 머리 위 여백, 양옆 33px씩은 옆 여백) — 전투 판.
-     `packages/client/public/anims-hd/{id}.webp` — 384 × 312 × 18칸, 같은 그림의 큰 것 — 메뉴의 장수 그림(`OfficerActionArt`, 뽑기 · 오프닝 · 장수 카드).(`ANIM` 표가 칸 번호, `client/src/battle/poses.ts`의 `ANIM`과 같다).
+출력 `packages/client/public/anims/{id}.png` — 187 × 165 × 18칸(아래 가운데 110²가 지금 시트의 칸, 위 55px은 머리 위 여백, 양옆 38.5px씩은 옆 여백) — 전투 판.
+     `packages/client/public/anims-hd/{id}.webp` — 408 × 360 × 18칸, 같은 그림의 큰 것 — 메뉴의 장수 그림(`OfficerActionArt`, 뽑기 · 오프닝 · 장수 카드).(`ANIM` 표가 칸 번호, `client/src/battle/poses.ts`의 `ANIM`과 같다).
 **원본이 없는 동작은 지금 자세를 되풀이해 채운다(stub)** — 화면은 언제나 같은 18칸을 읽고, 원본이 오면 그 장수만 다시 굽는다.
 
 굽기의 판단:
 - 바탕: 가장자리에서 이어진 어두운 곳(`BLACK`)을 지운다. 안쪽에 갇힌 넓은 순검정(팔과 몸 사이 틈)도 지운다.
 - 칸 가르기: 줄 · 열마다 「기대 자리 근처에서 그림이 가장 적은 세로(가로)줄」을 경계로 잡는다.
-- 크기: 원본 한 장에 배율 하나 — **머리 크기**가 그 동작의 기준 자세(평상 · 이동 · 공격 · 마법 · 피격)와 같아지게(2026-11-25
-  기획자 — 칼을 휘둘러 그림 면적이 커지는 장에서 사람이 작아졌다). 칸마다 다섯 자세의 머리를 SIFT 특징점으로 찾아 닮음 변환의
-  배율을 재고, 믿을 칸(맞는 점 ≥ `HEAD_INLIERS`)들의 가운데값을 쓴다. 믿을 칸이 없는 장(웅크린 정면 · 쓰러지며 기운 머리)만
-  몸 덩어리 키로 잰다(쓰러짐은 첫 칸만).
-- 발 · 가운데: 몸 덩어리의 바닥을 **기준 자세의 몸 바닥**에, 무게 중심을 기준 자세의 무게 중심에. 지금 시트의 발은 장수마다
-  그림자 위로 0~20px(240 해상도) 떠 있다 — 칸의 95%(`FOOT`)에 박으면 평상 동작 때 몸이 내려앉았다 올라왔다(감택 17px, 2026-11-16).
-  그림자는 `FOOT`(지금 시트의 그림자 자리) 그대로.
+- 크기: 원본 한 장에 배율 하나 — **사람 키**(몸통 꼭대기 ~ 발, 무기 · 치켜든 팔 끝을 뺀다)가 그 동작의 기준 자세와 같아지게
+  (2026-11-29 기획자 — 머리 크기만 맞추자 Gemini가 몸을 길게 그린 칸에서 키가 순간 커졌다). 몸통은 몸 덩어리를 원판으로 열어
+  가는 것을 떼어 낸 것(`core_of`), 선 칸들의 가운데값. 피격은 키가 뜻이 없어 몸통 넓이 비와 「첫 칸 키 ÷ 평상 키」의 기하평균.
+  머리 크기(SIFT)는 재서 기록만 한다(15% 넘게 어긋나면 「머리와 어긋남」).
+- 가운데: **몸통 중심**을 기준 자세의 몸통 중심에 — 휘두른 무기 쪽으로 몸이 밀리지 않고, 쓰러지는 칸도 제자리에서 쓰러진다(2026-11-29).
+  발: 몸 덩어리의 바닥을 기준 자세의 몸 바닥에(피격은 떨어뜨린 무기까지). 지금 시트의 발은 장수마다 그림자 위로 0~20px 떠 있다 —
+  칸의 95%(`FOOT`)에 박으면 평상 동작 때 몸이 내려앉았다 올라왔다(감택 17px, 2026-11-16). 그림자는 `FOOT`(지금 시트의 그림자 자리) 그대로.
 - 머리 위 여백(`HEAD`): 치켜든 무기가 칸 위로 나가도 되게(2026-11-16 기획자 — 동작은 차례인 장수 하나가 잠깐 하므로
   윗칸 · 판 밖으로 삐져나가도 어색하지 않다). 판은 아래 정사각을 지금 자리에 맞추고 여백을 칸 위로 내밀어 그린다
   (`BattleScene`의 `FRAME_H` · 원점). 지금 다섯 자세는 여백을 안 쓴다.
 - 옆 여백(`SIDE`): 같은 까닭으로 양옆에도(2026-11-17 기획자 — 관우 · 기령처럼 창을 휘두르거나 뻗고 넘어지는 장수). 이것이
   없을 때는 옆으로 넘친 칸을 안쪽으로 밀어 넣어 **몸이 옆으로 튀거나**(관우 피격 52px) 장 전체를 줄였다(기령 피격 ×0.90).
-- 칸 넘침: 여백까지 넘는 것(크게 휘두른 칼끝)은 **잘린다** — 줄이지 않는다(2026-11-25, 예전에는 장 전체를 줄여 사람이 작아졌다). 잘린 양은 굽기 기록에 남는다.
-- 손 보정: 머리로 못 잰 장에만 — `tools/anim_frames_fix.tsv`(이름 · 동작 · 배율 곱)가 원본 한 장의 배율에 곱해진다 — 기준 자세와 몸 생김이 달라
-  키로 잰 배율이 어긋나는 장(감녕 평상: 0칸은 웅크린 정면, 사이 칸은 선 자세라 머리가 0.75배로 작게 구워졌다).
-  눈으로 본 머리 크기로 맞춘다.
+- 칸 넘침: 여백까지 넘는 것은 **잘린다** — 줄이지도, 안쪽으로 밀지도 않는다(밀면 몸이 옆으로 튄다). 잘린 양은 `--report`에 남는다.
+  여백은 전원을 구워 잘림이 0이 되는 만큼(2026-11-29 — 위 120 · 양옆 84).
+- 손 보정: `tools/anim_frames_fix.tsv`(이름 · 동작 · 배율 곱)가 원본 한 장의 배율에 곱해진다. 지금은 비어 있다(옛 감녕 · 간옹 보정은 2026-11-29에 걷었다).
 - 방향: 칸을 기준 자세 · 그 좌우 반전과 견줘 반전 쪽이 더 닮은 칸이 많으면 그 장 전체를 뒤집는다(한 장 안은 같은 쪽).
 """
 
@@ -68,8 +67,9 @@ HD_QUALITY = 88     # build_action_sheets.py의 큰 시트와 같은 값
 
 CELL = 240          # 굽는 해상도(지금 시트와 같은 칸) — 마지막에 110으로 줄인다
 SIZE = 110
-HEAD = 72           # 머리 위 여백(굽는 해상도) — 칸 높이 312 = 240 × 1.3, 줄이면 110 × 143. poses.ts의 FRAME_H와 짝
-SIDE = 72           # 양옆 여백(굽는 해상도) — 칸 폭 384 = 240 × 1.6, 줄이면 176. 휘두른 창 · 넘어지며 뻗은 창이 칸 옆으로 나가도
+HEAD = 120          # 머리 위 여백(굽는 해상도) — 칸 높이 360 = 240 × 1.5, 줄이면 110 × 165. animSheet.ts의 FRAME_H와 짝
+                    # (72 → 120, 2026-11-29 기획자 「무기가 잘리지 않게」 — 감녕 평상의 치켜든 철퇴가 칸 위로 45px 나갔다)
+SIDE = 84           # 양옆 여백(굽는 해상도) — 칸 폭 408 = 240 × 1.7, 줄이면 187 (72 → 84, 2026-11-29 — 관우 · 여몽 피격 칼끝이 10px 나갔다). 휘두른 창 · 넘어지며 뻗은 창이 칸 옆으로 나가도
                     # 몸이 밀리거나 장이 줄지 않게(2026-11-17 기획자 — 관우 · 기령). animSheet.ts의 FRAME_W와 짝
 CELL_H = CELL + HEAD
 CELL_W = CELL + 2 * SIDE
@@ -85,6 +85,7 @@ LINE_HALF = 0.008   # 바탕 중 이 반지름(원본 높이에 대한 비, 약 
                     # 이동: 가장 큰 덩어리(머리 · 어깨)를 몸으로 보고 발에 맞춰 다리가 칸 밖으로 나갔다. 줄 두께는 22px 이하,
                     # 진짜 틈은 40~53px — 감녕 평상 · 고순 이동)
 SPECK_MIN = 24      # 이보다 작은 덩어리는 잡티
+SRC_MAX = 1600      # 원본을 이 긴 변까지 줄여 읽는다(2026-11-29 — 칸 하나가 240의 두 배 넘게 남는다)
 SPECK_THIN = 0.012  # 몸과 떨어진 가늘고 긴 덩어리의 두께 상한(원본 높이에 대한 비) — 붙은 창대 · 끈은 몸과 한 덩어리라 안 걸린다
 
 # 칸 번호 — 0 · 4 · 9 · 14는 지금 자세(actions-hd의 0~4칸), 나머지는 원본 이미지의 칸
@@ -175,7 +176,8 @@ def signature(rgba: np.ndarray) -> np.ndarray:
 
 # ───────────────────────────── 원본 자르기 ─────────────────────────────
 
-def foreground(rgb: np.ndarray) -> np.ndarray:
+def foreground(rgb: np.ndarray, area: float = 1.0) -> np.ndarray:
+    """area — 원본을 줄여 읽었을 때 넓이 비(`SRC_MAX`). 넓이 문턱(`HOLE_MIN` · `SPECK_MIN`)이 원본 픽셀로 적혀 있어서"""
     mx = rgb.max(-1)
     # 바탕이 순검정이 아닌 장 — 가장자리의 밝기만큼 문턱을 올린다(2026-11-25, 왕평 피격: 바탕이 38~39의 짙은 회색이라
     # 네모 판째 몸으로 잡혔다). 무채색 바탕일 때만(가장자리까지 그린 장은 안 건드린다)
@@ -192,7 +194,7 @@ def foreground(rgb: np.ndarray) -> np.ndarray:
     hole_lab, hn = ndimage.label((mx <= HOLE_BLACK + lift) & ~bg)
     if hn:
         sizes = ndimage.sum(np.ones_like(hole_lab), hole_lab, range(1, hn + 1))
-        big = np.nonzero(sizes >= HOLE_MIN)[0] + 1
+        big = np.nonzero(sizes >= HOLE_MIN * area)[0] + 1
         bg |= np.isin(hole_lab, big)
     # 열기(opening) — 바탕을 r만큼 깎았다 다시 r만큼 불리면 원이 안 들어가는 가는 줄만 사라진다
     r = rgb.shape[0] * LINE_HALF
@@ -207,7 +209,7 @@ def foreground(rgb: np.ndarray) -> np.ndarray:
         thick = np.asarray(ndimage.maximum(ndimage.distance_transform_edt(lab > 0), lab, range(1, n + 1))) * 2
         span = np.array([max(s[0].stop - s[0].start, s[1].stop - s[1].start) for s in ndimage.find_objects(lab)])
         line = (thick < rgb.shape[0] * SPECK_THIN) & (span >= thick * 15)
-        keep = (sizes >= SPECK_MIN) & ~line
+        keep = (sizes >= max(4.0, SPECK_MIN * area)) & ~line
         fg &= np.isin(lab, np.nonzero(keep)[0] + 1)
     return fg
 
@@ -239,7 +241,10 @@ def split_cells(path: Path, rows: int, cols: int) -> list[np.ndarray]:
         rgb = (a[..., :3] * (a[..., 3:] / 255.0)).round().astype(np.uint8)
     else:
         rgb = np.asarray(src.convert("RGB"))
-    fg = foreground(rgb)
+    f = min(1.0, SRC_MAX / max(rgb.shape[:2]))
+    if f < 1.0:   # 큰 원본(2752 × 1536 …)은 줄여 읽는다 — 칸은 결국 240으로 줄고, 배경 지우기가 원본 크기로는 장수 하나에 1분이 넘었다
+        rgb = np.asarray(Image.fromarray(rgb).resize((round(rgb.shape[1] * f), round(rgb.shape[0] * f)), Image.LANCZOS))
+    fg = foreground(rgb, f * f)
     ys = cuts(fg.sum(1), rows)
     cells = []
     for r in range(rows):
@@ -286,14 +291,21 @@ def head_crop(base_rgba: np.ndarray) -> np.ndarray:
     return base_rgba[max(0, top - 6):hb, max(0, xs.min() - 6):xs.max() + 7]
 
 
-def head_ratio(head: np.ndarray, frame: np.ndarray) -> tuple[float | None, int]:
-    """frame 속 머리가 head의 몇 배인지(같은 해상도로 놓인 둘) — (배율, 맞는 점 수). 못 재면 (None, 점 수)."""
+def feats(img: np.ndarray) -> tuple:
+    """SIFT 특징점 — 같은 그림을 여러 머리와 견줄 때 한 번만 잰다(2026-11-29, 장수 하나에 같은 칸을 열 번 넘게 쟀다)."""
     import cv2
     global _SIFT
     if _SIFT is None:
         _SIFT = cv2.SIFT_create()
-    ka, da = _SIFT.detectAndCompute(_gray8(head), None)
-    kb, db = _SIFT.detectAndCompute(_gray8(frame), None)
+    return _SIFT.detectAndCompute(_gray8(img), None)
+
+
+def head_ratio(head, frame) -> tuple[float | None, int]:
+    """frame 속 머리가 head의 몇 배인지(같은 해상도로 놓인 둘) — (배율, 맞는 점 수). 못 재면 (None, 점 수).
+    둘 다 그림이거나 `feats()`가 낸 특징점."""
+    import cv2
+    ka, da = feats(head) if isinstance(head, np.ndarray) else head
+    kb, db = feats(frame) if isinstance(frame, np.ndarray) else frame
     if da is None or db is None or len(ka) < 4 or len(kb) < 4:
         return None, 0
     pairs = cv2.BFMatcher().knnMatch(da, db, k=2)
@@ -331,139 +343,245 @@ def resized(cell: np.ndarray, scale: float) -> Image.Image:
     return Image.fromarray(cell, "RGBA").convert("RGBa").resize((nw, nh), Image.LANCZOS).convert("RGBA")
 
 
-def place(cell: np.ndarray, scale: float, base: tuple[float, float, float], note: list[str], tag: str,
-          shadow_w: float, anchor: tuple[float, float] | None = None) -> np.ndarray:
-    """원본 칸을 배율대로 줄여 240² 칸에 — 몸 바닥은 발 자리, 무게 중심은 기준 자세의 것.
-    칸(여백 포함) 밖으로 나가는 것은 잘린다 — 줄이지 않는다(머리 크기를 지킨다, 2026-11-25)."""
+# ───────────────────────────── 사람 키 · 몸통 ─────────────────────────────
+# 크기와 자리의 기준은 「사람」이다(2026-11-29 기획자) — 머리 크기만 맞추면 Gemini가 몸을 길게 그린 칸에서 키가 순간 커졌고,
+# 몸 덩어리 전체의 무게 중심에 놓으면 휘두른 칼 · 뻗은 창 쪽으로 몸이 이리저리 밀렸다. 몸 덩어리를 원판으로 열어(opening)
+# 가는 것(무기 · 창대 · 치켜든 팔 끝 · 효과 줄기)을 떼어 낸 「몸통」으로 잰다 — 키는 몸통 꼭대기(머리 · 투구)부터 발까지,
+# 가로 자리는 몸통의 무게 중심.
+CORE_K = 0.055      # 여는 원판의 반지름 — 몸 덩어리 넓이의 제곱근에 대한 비(무기 길이에 덜 흔들린다)
+UPRIGHT = 0.9       # 몸통 키 ÷ 폭이 이 이상이면 「선 칸」 — 키로 배율을 잰다(쓰러져 누운 칸 · 엎드린 칸은 안 잰다)
+
+
+def _disk(r: float) -> np.ndarray:
+    r = max(1, int(round(r)))
+    y, x = np.ogrid[-r:r + 1, -r:r + 1]
+    return x * x + y * y <= r * r
+
+
+CORE_PART = 0.2     # 열고 남은 덩어리 중 가장 큰 것의 이만큼 이상은 다 몸통 — 목이 가늘면 머리가 떨어져 나간다(장막 이동: 머리를
+                    # 빼고 키를 재 몸이 1.7배로 커졌다). 철퇴 공 · 도끼날 같은 무기 덩어리는 이보다 작다
+
+
+def core_of(alpha: np.ndarray) -> np.ndarray:
+    """몸통 — 가장 큰 덩어리를 원판으로 열고 남은 큰 덩어리들."""
+    m = body_of(alpha)
+    c = ndimage.binary_opening(m, structure=_disk(np.sqrt(m.sum()) * CORE_K))
+    lab, n = ndimage.label(c)
+    if n == 0:
+        return m
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+    return np.isin(lab, np.nonzero(sizes >= sizes.max() * CORE_PART)[0] + 1)
+
+
+def person(alpha: np.ndarray) -> dict:
+    """사람 — 키(몸통 꼭대기 ~ 발), 몸통 가로 중심, 선 칸인가, 든 것의 쪽(-1 왼 · 0 없음 · +1 오른)."""
+    c = core_of(alpha)
+    m = body_of(alpha)
+    ys, xs = np.nonzero(c)
+    top, bot = int(ys.min()), int(np.nonzero(m.any(1))[0].max())   # 발은 몸 덩어리의 바닥(발끝이 가늘어 몸통에서 빠진다)
+    cw = int(xs.max() - xs.min() + 1)
+    # 든 것 — 몸통 밖의 몸 덩어리(무기 · 부채 …)가 몸통 중심의 어느 쪽에 몰려 있나
+    rest = m & ~ndimage.binary_dilation(c, iterations=2)
+    side = 0
+    if rest.sum() > 0.04 * m.sum():
+        d = (float(np.nonzero(rest)[1].mean()) - float(xs.mean())) / cw
+        side = 0 if abs(d) < 0.15 else (1 if d > 0 else -1)
+    return {"h": float(bot - top + 1), "cx": float(xs.mean()), "top": float(top), "area": float(c.sum()),
+            "upright": (bot - top + 1) / cw >= UPRIGHT, "side": side}
+
+
+def place(cell: np.ndarray, scale: float, anchor_x: float, foot: float, rec: dict, shadow_x: float, shadow_w: float,
+          head_anchor: tuple[float, float] | None = None, floor_all: bool = False) -> np.ndarray:
+    """원본 칸을 배율대로 줄여 칸에 — 몸 바닥은 기준 자세의 발 자리, **몸통 중심은 기준 자세의 몸통 중심**(2026-11-29 — 휘두른
+    무기로 몸이 밀리지 않게, 쓰러지는 칸도 제자리에서). 칸 밖으로 나가는 것은 잘리고 그 양을 rec에 남긴다 — 안쪽으로 밀어
+    넣지 않는다(밀면 몸이 옆으로 튄다)."""
     im = resized(cell, scale)
     a = np.asarray(im)
-    _, cx, bottom = measure(body_of(a[..., 3]))
-    # 바닥은 큰 덩어리 전부에서 — 쓰러져 누운 칸은 몸이 여러 덩어리로 나뉘어, 가장 큰 덩어리(머리 · 어깨)의 바닥을 발에
-    # 맞추면 나머지가 칸 아래로 빠져 잘렸다(2026-11-25, 공융 · 만총 피격 마지막 칸)
+    p = person(a[..., 3])
+    # 바닥은 큰 덩어리 전부에서 — 쓰러져 누운 칸은 몸이 여러 덩어리로 나뉜다(2026-11-25, 공융 · 만총 피격 마지막 칸)
     lab, n = ndimage.label(a[..., 3] > 160)
-    if n > 1:
-        sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
-        big = np.isin(lab, np.nonzero(sizes >= sizes.max() * 0.08)[0] + 1)
-        bottom = max(bottom, float(np.nonzero(big.any(1))[0].max()))
-    ox = round(base[1] - cx)
-    foot = base[2]   # 기준 자세의 몸 바닥 — 발이 그림자 위에 뜬 만큼까지 같게
-    oy = round(foot - bottom)
-    if anchor is not None:   # `ANCHOR_HEAD` — 주인공 꼭대기를 (평상 자세의) 그 자리에
-        hx, hy = anchor
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+    # 피격(`floor_all`)은 떨어뜨린 무기 · 두루마리까지 — 누운 몸보다 아래에 놓인 것이 칸 밖으로 빠졌다(허유 · 주비 마지막 칸)
+    big = np.isin(lab, np.nonzero(sizes >= sizes.max() * (0.01 if floor_all else 0.08))[0] + 1)
+    bottom = float(np.nonzero(big.any(1))[0].max())
+    ox, oy = round(anchor_x - p["cx"]), round(foot - bottom)
+    if head_anchor is not None:   # `ANCHOR_HEAD` — 주인공 꼭대기를 (평상 자세의) 그 자리에
         tx, ty = top_of(a[..., 3])
-        ox, oy = round(hx - tx), round(hy - ty)
+        ox, oy = round(head_anchor[0] - tx), round(head_anchor[1] - ty)
+    vis = a[..., 3] > 24
+    yy, xx = np.nonzero(vis)
+    rec["over"] = [max(0, -(ox + int(xx.min()))), max(0, ox + int(xx.max()) + 1 - CELL_W),
+                   max(0, -(oy + int(yy.min()))), max(0, oy + int(yy.max()) + 1 - CELL_H)]   # 왼 · 오른 · 위 · 아래
     total = float(a[..., 3].sum())
     x0, y0 = max(0, -ox), max(0, -oy)
     x1, y1 = min(im.width, CELL_W - ox), min(im.height, CELL_H - oy)
     kept = float(a[y0:y1, x0:x1, 3].sum()) if x1 > x0 and y1 > y0 else 0.0
-    lost = 1.0 - kept / max(total, 1.0)
-    if lost > 0.002:
-        note.append(f"{tag} 칸 밖 {lost * 100:.1f}% 잘림")
-    if lost > 0.002 and im.width <= CELL_W:
-        # 칸 폭 안에 드는데 옆으로 넘친 칸(쓰러져 누운 마지막 칸)은 자르지 않고 안쪽으로 민다
-        ox = min(max(ox, 0), CELL_W - im.width)
-        x0, x1 = 0, im.width
-        kept = float(a[y0:y1, x0:x1, 3].sum()) if y1 > y0 else 0.0
-        lost = 1.0 - kept / max(total, 1.0)
-        note[-1] = f"{tag} 칸 안으로 밀어 넣음{f' · {lost * 100:.1f}% 잘림' if lost > 0.002 else ''}"
+    rec["lost"] = round(100 * (1.0 - kept / max(total, 1.0)), 2)
     canvas = Image.new("RGBA", (CELL_W, CELL_H))
     if x1 > x0 and y1 > y0:
         canvas.alpha_composite(im.crop((x0, y0, x1, y1)), (ox + x0, oy + y0))
     # 발밑 그림자 — 지금 자세에는 있고 Gemini 칸에는 없다(프롬프트가 막는다). 크기는 장수의 평상 자세 폭으로 하나
     c = np.asarray(canvas).astype(np.float32)
-    a = c[..., 3] / 255.0
-    # 그림자는 정사각 칸에서 낸다(높이에 비례해 띄우므로) — 지금 시트와 같은 자리
-    sx = anchor[0] if anchor is not None else base[1]   # 주인공 머리로 놓은 장은 그림자도 주인공 밑에
-    sh = np.pad(shadow_layer((CELL, CELL_W), sx, FOOT_SQ, shadow_w), ((HEAD, 0), (0, 0)))
-    out_a = a + sh * (1.0 - a)
-    rgb = c[..., :3] * a[..., None] / np.maximum(out_a, 1e-5)[..., None]
+    al = c[..., 3] / 255.0
+    sh = np.pad(shadow_layer((CELL, CELL_W), shadow_x, FOOT_SQ, shadow_w), ((HEAD, 0), (0, 0)))
+    out_a = al + sh * (1.0 - al)
+    rgb = c[..., :3] * al[..., None] / np.maximum(out_a, 1e-5)[..., None]
     return np.dstack([rgb, out_a * 255.0]).round().clip(0, 255).astype(np.uint8)
 
 
-def motion_frames(name: str, motion: str, base_rgba: np.ndarray, note: list[str], shadow_w: float,
-                  refs: list[tuple[np.ndarray, float]] | None = None,
-                  anchor: tuple[float, float] | None = None) -> list[np.ndarray] | None:
-    """refs — 머리를 찾을 기준 머리들(머리 그림, 이 동작 기준 자세 머리에 대한 크기 비). 없으면 기준 자세의 머리 하나."""
+HEAD_CLAMP = 1.15   # 키(피격은 넓이)로 잰 배율이 머리로 잰 배율에서 이만큼 넘게 벗어나면 기록에 「머리와 어긋남」
+
+
+def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shadow_w: float,
+                  refs: list[tuple[tuple, float]], head_anchor: tuple[float, float] | None = None,
+                  idle_rgba: np.ndarray | None = None) -> list[np.ndarray] | None:
+    """refs — 머리를 찾을 기준 머리들(머리 특징점, 이 동작 기준 자세 머리에 대한 크기 비)."""
     path = next((p for d in (SRC, DONE) for p in (d / f"{name}_{motion}.{e}" for e in EXTS) if p.exists()), None)
     if path is None:
         return None
     rows, cols = GRID_FOR.get((name, motion), GRID[motion])
     cells = split_cells(path, rows, cols)
-    base_m = body_of(base_rgba[..., 3])
-    # 평상만 몸통 키로 잰다 — 무기 · 부채를 치켜드는 동작이라. 옆모습(이동 · 공격)은 몸이 좁아 몸통 키가 몸을 자른다
-    trunk = motion == "평상"
-    base = measure(base_m, trunk)
-    hs = [measure(body_of(c[..., 3]), trunk)[0] for c in cells]
-    src_h = hs[0] if motion == "피격" else float(np.median(hs))
-    scale = base[0] / src_h
     # 방향 — 기준 자세와 견줘 반전이 더 닮은 칸이 많으면 그 장 전체를 뒤집는다
     sig = signature(base_rgba)
     flips = sum(float((signature(c) * sig).mean()) < float((signature(c[:, ::-1]) * sig).mean()) for c in cells)
     flip = flips * 2 > len(cells) and (name, motion) not in NO_FLIP
     if flip:
         cells = [np.ascontiguousarray(c[:, ::-1]) for c in cells]
-    # 머리 크기 — 몸 키로 잡은 배율로 놓아 본 칸에서 머리가 기준 자세의 몇 배인지 재고, 믿을 칸들의 가운데값으로 고친다.
-    # 한 장에 배율 하나(칸마다 따로 맞추면 잰 값의 흔들림이 그대로 몸의 출렁임이 된다)
-    # 칸마다 다섯 자세의 머리 중 가장 잘 맞는 것으로 잰다 — Gemini 칸이 기준 자세와 다른 쪽 얼굴(옆모습 공격 자세 · 정면
-    # 사이 칸)이면 그 자세의 머리로는 점이 안 잡힌다(기령 · 조조 공격). 다른 자세의 머리로 잰 값은 그 자세와 기준 자세의
-    # 머리 크기 비로 바꾼다
-    refs = refs or [(head_crop(base_rgba), 1.0)]
+    # 사람 키 — 선 칸들의 「기준 자세 키 ÷ 칸 키」 가운데값. 한 장에 배율 하나.
+    # 피격은 키가 뜻이 없다(비틀거리다 쓰러진다) — 몸통 넓이의 비로 잰다(눕든 서든 몸의 넓이는 그대로다. 첫 칸 키로 쟀더니
+    # 동탁 피격이 두 배 가까이 커졌다 — 기준인 피격 자세는 몸을 숙였고 첫 칸은 팔을 벌리고 섰다)
+    base = person(base_rgba[..., 3])
+    ps = [person(c[..., 3]) for c in cells]
+    if motion == "피격":
+        pool = list(range(len(ps)))
+        s_height = float(np.median([np.sqrt(base["area"] / q["area"]) for q in ps]))
+        # 첫 칸이 아직 서 있으면 그 키를 평상 자세의 키와도 견준다 — 넓이는 몸통에서 팔이 빠지고 안 빠지고에 흔들린다(동탁 피격:
+        # 피격 자세는 팔을 뻗고 숙였고 첫 칸은 팔을 벌리고 섰다 — 넓이로는 1.2배 크고 키로는 0.8배 작았다). 둘의 기하평균
+        if idle_rgba is not None and ps[0]["upright"]:
+            s_height = float(np.sqrt(s_height * person(idle_rgba[..., 3])["h"] / ps[0]["h"]))
+    else:
+        pool = [i for i, q in enumerate(ps) if q["upright"]] or list(range(len(ps)))
+        s_height = float(np.median([base["h"] / ps[i]["h"] for i in pool]))
+    # 머리 크기 — 키로 놓아 본 칸에서 머리가 기준 자세의 몇 배인지(맞는 점이 넉넉한 칸만)
     ratios = []
     for c in cells:
-        f = np.asarray(resized(c, scale))
-        tries = [(head_ratio(h, f), k) for h, k in refs]
+        ff = feats(np.asarray(resized(c, s_height)))
+        tries = [(head_ratio(h, ff), k) for h, k in refs]
         (r, _), k = max(tries, key=lambda t: t[0][1])
         ratios.append(r * k if r is not None else None)
     sure = [r for r in ratios if r is not None and 0.5 < r < 2.0]
+    s_head = s_height / float(np.median(sure)) if sure else None
+    scale, how = s_height, "넓이" if motion == "피격" else "키"
+    if s_head is not None and not s_head / HEAD_CLAMP <= scale <= s_head * HEAD_CLAMP:
+        # 머리는 기록만 한다 — 크기는 언제나 사람 키(2026-11-29 기획자). 「어긋나면 작은 쪽」도 해 봤는데 송헌 평상에서 틀린 머리
+        # 쪽을 골라 사람이 작아졌다(장막 이동이 그 규칙이 필요했던 까닭은 몸통에서 머리가 떨어져 나간 것이었고 `CORE_PART`가 고쳤다)
+        how += "(머리와 어긋남)"
     mul = FIXES.get((name, motion))
-    if sure:
-        scale /= float(np.median(sure))
-        how = f"머리 {len(sure)}/{len(cells)}칸 ×{1 / float(np.median(sure)):.2f}"
-        if mul:
-            how += f" (손 보정 ×{mul}은 안 씀)"
-    else:
-        if mul:
-            scale *= mul
-        how = f"몸 키{f' · 손 보정 ×{mul}' if mul else ''}"
-    note.append(f"{motion}: {len(cells)}칸 · 배율 {scale:.3f} · {how}{' · 좌우 뒤집음' if flip else ''}")
-    if anchor is not None:
-        how += " · 주인공 꼭대기로 자리 고정"
-        note[-1] = f"{motion}: {len(cells)}칸 · 배율 {scale:.3f} · {how}{' · 좌우 뒤집음' if flip else ''}"
-    return [place(c, scale, base, note, f"{motion}{i + 1}", shadow_w, anchor) for i, c in enumerate(cells)]
+    if mul:
+        scale *= mul
+        how += f" · 손 보정 ×{mul}"
+    rec.update(cells=len(cells), flip=flip, scale=round(scale, 4), s_height=round(s_height, 4),
+               s_head=round(s_head, 4) if s_head else None, how=how, head_cells=len(sure),
+               pool=len(pool), cell=[{} for _ in cells])
+    foot = float(np.nonzero(body_of(base_rgba[..., 3]).any(1))[0].max())
+    shadow_x = measure(body_of(base_rgba[..., 3]))[1]   # 지금 자세에 구워진 그림자와 같은 자리
+    if head_anchor is not None:
+        shadow_x = head_anchor[0]
+    return [place(c, scale, base["cx"], foot, rec["cell"][i], shadow_x, shadow_w, head_anchor, motion == "피격")
+            for i, c in enumerate(cells)]
 
 # ───────────────────────────── 장수 하나 ─────────────────────────────
 
-def build(o: dict) -> tuple[np.ndarray, list[str], list[str]]:
+# ───────────────────────────── 든 것의 손 · 칸 순서 ─────────────────────────────
+# 오른손에 든 것이 다음 칸에 왼손으로 갔다가 다시 오른손으로 오면 동작이 튄다(2026-11-29 기획자 — 고개 방향보다 이것이 먼저).
+# 칸마다 「몸통 밖의 몸 덩어리(든 것)가 몸통의 어느 쪽에 있나」를 재고, 화면이 트는 순서(`client/src/battle/animSheet.ts`의
+# `ANIM`)에서 쪽이 바뀌는 횟수가 가장 적은 칸 순서를 고른다. 바뀌는 횟수가 지금 순서보다 **줄 때만** 바꾼다(같으면 Gemini가
+# 그린 순서 — 동작의 이야기 — 를 지킨다). 손으로 정한 순서(`ORDER`)가 있으면 그것이 이긴다.
+# **지금은 기록만 한다**(`order_hint`) — 아래 `build()` 참조.
+# 동작마다 (지금 자세 칸 → 사이 칸 i)로 이어 붙인 재생 순서. "B"는 기준 자세, 숫자는 사이 칸의 자리
+PLAY = {
+    "평상": ["B", 0, 1, 2, 0, 1, 2, "B"],       # flourish: 평상 → 1 2 3 1 2 3 → 평상
+    "공격": ["B0", 0, 1, "B", 0, 1, "B"],       # windup: 평상 → 7 8 9 7 8 → 9 (B0 = 평상 자세)
+    "마법": [0, 1, 2, 3, 0],                    # cast: 10 11 12 13 되풀이
+    "피격": ["B", 0, 1, 2],                     # fall: 피격 → 15 16 17
+}
+FIXED = {"마법": {0}, "피격": {2}}              # 자리를 안 옮기는 칸 — 책략 첫 칸은 책략 자세(POSE.cast), 쓰러짐 끝은 누운 칸
+
+
+def hand_flips(seq: list[int]) -> int:
+    """쪽(-1 · +1)이 바뀐 횟수 — 0(든 것이 안 보임)은 건너뛰고 앞뒤를 잇는다."""
+    s = [v for v in seq if v]
+    return sum(a != b for a, b in zip(s, s[1:]))
+
+
+def best_order(motion: str, sides: list[int], base_side: int, idle_side: int) -> tuple[int, ...] | None:
+    import itertools
+    play = PLAY.get(motion)
+    if play is None:
+        return None
+    n = len(sides)
+    fixed = FIXED.get(motion, set())
+    free = [k for k in range(n) if k not in fixed]
+
+    def cost(order):
+        return hand_flips([base_side if t == "B" else idle_side if t == "B0" else sides[order[t]] for t in play])
+    now = tuple(range(n))
+    best, best_c = now, cost(now)
+    for perm in itertools.permutations(free):
+        order = list(range(n))
+        for k, v in zip(free, perm):
+            order[k] = v
+        c = cost(tuple(order))
+        if c < best_c:
+            best, best_c = tuple(order), c
+    return best if best != now else None
+
+
+def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
     sheet = np.asarray(Image.open(HD / f"{o['id']}.webp").convert("RGBA"))
-    # 지금 다섯 자세(240²) 위 · 양옆에 여백을 얹는다 — 크기 · 발 · 무게 중심을 재는 기준도 이 칸
+    # 지금 다섯 자세(240²) 위 · 양옆에 여백을 얹는다 — 크기 · 발 · 몸통 중심을 재는 기준도 이 칸
     poses = [np.pad(sheet[:, i * CELL:(i + 1) * CELL], ((HEAD, 0), (SIDE, SIDE), (0, 0))) for i in range(5)]
-    note: list[str] = []
+    report: dict = {"name": o["name"], "id": o["id"], "motion": {}}
     # 그림자 폭의 기준 — 평상 자세 몸 폭(240² 칸). 지금 시트는 원본 몸 폭으로 쟀으니 닮은 크기가 된다
     xs = np.nonzero(body_of(poses[0][..., 3]).any(0))[0]
     shadow_w = float(xs.max() - xs.min() + 1)
     got: dict[str, list[np.ndarray] | None] = {}
-    heads = [head_crop(p) for p in poses]
+    head_f = [feats(head_crop(p)) for p in poses]
+    pose_f = [feats(p) for p in poses]
+    pose_side = [person(p[..., 3])["side"] for p in poses]
     for m in GRID:
+        rec: dict = {}
+        report["motion"][m] = rec
         try:
             # 기준 머리들 — 이 동작의 기준 자세 머리(비 1)와, 그 자세에서 크기 비를 잴 수 있는 다른 자세의 머리
             b = BASE[m]
-            refs = [(heads[b], 1.0)]
+            refs = [(head_f[b], 1.0)]
             for k in range(5):
                 if k != b:
-                    r, _ = head_ratio(heads[b], poses[k])   # 자세 k 속 머리 ÷ 기준 자세 머리
+                    r, _ = head_ratio(head_f[b], pose_f[k])   # 자세 k 속 머리 ÷ 기준 자세 머리
                     if r is not None and 0.6 < r < 1.6:
-                        refs.append((heads[k], r))
-            anchor = None
-            if (o["name"], m) in ANCHOR_HEAD:   # 평상 자세의 꼭대기 자리
-                anchor = top_of(poses[0][..., 3])
-            got[m] = motion_frames(o["name"], m, poses[b], note, shadow_w, refs, anchor)
-            order = ORDER.get((o["name"], m))
-            if got[m] and order:
-                got[m] = [got[m][j] for j in order]
-                note.append(f"{m}: 칸 순서 {'-'.join(str(j + 1) for j in order)}")
+                        refs.append((head_f[k], r))
+            anchor = top_of(poses[0][..., 3]) if (o["name"], m) in ANCHOR_HEAD else None   # 평상 자세의 꼭대기 자리
+            got[m] = motion_frames(o["name"], m, poses[b], rec, shadow_w, refs, anchor, poses[0])
+            if got[m]:
+                sides = [person(f[..., 3])["side"] for f in got[m]]
+                rec["sides"] = sides
+                order = ORDER.get((o["name"], m))
+                if order:
+                    rec["order"] = list(order)
+                    rec["order_by"] = "손"
+                elif (o["name"], m) not in GRID_FOR:
+                    # 바꾸지 않고 기록만 — 「든 것의 쪽」은 휘두르는 동작(뒤 → 앞)과 손이 바뀐 것을 못 가른다. 자동으로 바꾼 넷
+                    # (축융 평상 · 도겸 · 송비 · 여상 공격)이 원래보다 낫다고 할 수 없었다(2026-11-29). 손으로 고를 때 `ORDER`에
+                    hint = best_order(m, sides, pose_side[b], pose_side[0])
+                    if hint:
+                        rec["order_hint"] = list(hint)
+                if order:
+                    got[m] = [got[m][j] for j in order]
         except Exception as e:   # 한 장이 망가져도 나머지는 굽는다 — 그 동작은 stub
-            note.append(f"{m}: 실패 — {e}")
+            rec["error"] = f"{type(e).__name__}: {e}"
             got[m] = None
+    report["pose_side"] = pose_side
     frames, real = [], []
     for key, m, i, fallback in ANIM:
         if key == "attack" and got.get("공격") and len(got["공격"]) == 3:
@@ -474,12 +592,33 @@ def build(o: dict) -> tuple[np.ndarray, list[str], list[str]]:
             real.append(m)
         else:
             frames.append(poses[fallback])
-    return np.concatenate(frames, axis=1), note, sorted(set(real), key=list(GRID).index)
+    return np.concatenate(frames, axis=1), report, sorted(set(real), key=list(GRID).index)
+
+
+def summary(rep: dict) -> str:
+    """굽기 기록 한 줄 — 동작마다 배율 · 기준 · 뒤집기 · 순서 · 잘림."""
+    out = []
+    for m, r in rep["motion"].items():
+        if not r:
+            continue
+        if "error" in r:
+            out.append(f"{m}: 실패 — {r['error']}")
+            continue
+        t = f"{m} ×{r['scale']:.2f}({r['how']})"
+        if r["flip"]:
+            t += " 뒤집음"
+        if "order" in r:
+            t += f" 순서 {'-'.join(str(j + 1) for j in r['order'])}({r['order_by']})"
+        cut = [f"{k + 1}칸 {c['lost']}%" for k, c in enumerate(r["cell"]) if c.get("lost", 0) > 0.2]
+        if cut:
+            t += f" 잘림 {' · '.join(cut)}"
+        out.append(t)
+    return "; ".join(out)
 
 
 def inbox() -> tuple[dict[str, list[Path]], list[Path]]:
     """원본/의 그림 — (장수 이름 → 파일들, 이름 꼴이 안 맞는 파일들). 꼴은 `{이름}_{동작}.{확장자}`."""
-    names = {o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
+    names = {o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))} | set(EXTRA_NAMES.values())
     found: dict[str, list[Path]] = {}
     odd: list[Path] = []
     for p in sorted(SRC.glob("*")) if SRC.exists() else []:
@@ -520,6 +659,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="+", metavar="이름")
     ap.add_argument("--preview", type=Path, help="원본이 있는 장수의 240² 대조 시트를 여기에")
+    ap.add_argument("--report", type=Path, help="장수 · 동작 · 칸마다 잰 값(배율 · 잘림 · 든 것의 쪽 · 순서)을 JSON으로")
     ap.add_argument("--new", action="store_true", help="원본/에 들어 있는 장수만 굽는다")
     ap.add_argument("--archive", action="store_true", help="원본/의 그림을 반영됨/으로 옮긴다(굽지 않는다)")
     a = ap.parse_args()
@@ -537,23 +677,26 @@ def main() -> int:
     by_id = {o["id"]: o for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
     OUT.mkdir(parents=True, exist_ok=True)
     OUT_HD.mkdir(parents=True, exist_ok=True)
-    previews, done = [], []
+    previews, done, reports = [], [], []
     # 지금 시트가 있는 것 전부 — 장수 260명 + 명단 밖의 그림(도적 `bandit`)도 stub으로 채운다(화면이 18칸만 읽게)
     sheets = sorted(p.stem for p in HD.glob("*.webp"))
     todo = [by_id.get(k, {"id": k, "name": EXTRA_NAMES.get(k, k)}) for k in sheets]
     for o in todo:
         if a.only and o["name"] not in a.only:
             continue
-        big, note, real = build(o)
+        big, rep, real = build(o)
+        reports.append(rep)
         im = Image.fromarray(big, "RGBA").convert("RGBa")
         im.resize((SIZE_W * len(ANIM), SIZE_H), Image.LANCZOS).convert("RGBA").save(OUT / f"{o['id']}.png", optimize=True)
         Image.fromarray(big, "RGBA").save(OUT_HD / f"{o['id']}.webp", "WEBP", quality=HD_QUALITY, alpha_quality=100, method=6)
         if real:
             done.append(o["name"])
-            print(f"{o['name']}: {' · '.join(real)}  ({'; '.join(note)})")
+            print(f"{o['name']}: {summary(rep)}", flush=True)
             previews.append(Image.fromarray(big, "RGBA"))
     stub = sum(1 for o in todo if not a.only or o["name"] in a.only) - len(done)
     print(f"원본이 있는 장수 {len(done)}명 · stub {stub}명 → {OUT}")
+    if a.report:
+        a.report.write_text(json.dumps(reports, ensure_ascii=False, indent=1), encoding="utf-8")
     if a.preview and previews:
         W = previews[0].width
         out = Image.new("RGBA", (W, CELL_H * len(previews)), (60, 60, 70, 255))
