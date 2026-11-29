@@ -7038,7 +7038,7 @@ button.sql-row:hover { background: #3a2c1e14; }
 @keyframes sqb-range-pulse { 0%, 100% { background-color: #e67e22b8; } 50% { background-color: #e67e2230; } }
 @media (prefers-reduced-motion: reduce) { .sqb-cell.range { animation: none; } }
 /* 첫 편성의 배치 미션 (2026-11-13) — 다음에 누를 칸 위에 단검이 내리꽂혀 들썩인다(전투의 「내 차례」 표지 `ui/turn/dagger.png`).
-   칸은 작으니 단검은 칸 위로 솟아 그린다 — 다른 칸 위에 겹쳐도 누르기를 막지 않는다. 칸 자체는 안내의 파란빛(`data-guide-cue`) */
+   칸은 작으니 단검은 칸 위로 솟아 그린다 — 다른 칸 위에 겹쳐도 누르기를 막지 않는다. 칸 자체 · 단검의 빛은 누르라고 이끄는 초록(`data-guide-cue`) */
 /* 머리 판에서 고른 장수의 기물 — 금빛 네온으로 점멸 (2026-11-18 기획자) */
 .sqb-cell[data-turn] { z-index: 2; }
 .sqb-cell[data-turn] > .sqb-piece { animation: sqb-turn-neon .9s ease-in-out infinite; }
@@ -7047,10 +7047,10 @@ button.sql-row:hover { background: #3a2c1e14; }
   50% { filter: brightness(1) drop-shadow(0 0 0 #fff3b0) drop-shadow(0 0 .1rem #ffd400a0) drop-shadow(0 0 .2rem #ffc40060); }
 }
 @media (prefers-reduced-motion: reduce) { .sqb-cell[data-turn] > .sqb-piece { animation: none; filter: drop-shadow(0 0 .3rem #ffd400); } }
-.sqb-cell[data-mission] { z-index: 3; box-shadow: inset 0 0 0 2px #3fb6ff; }
+.sqb-cell[data-mission] { z-index: 3; box-shadow: inset 0 0 0 2px #3ddc6a; }
 .sqb-cell > .sqb-dagger {
   inset: auto; left: 50%; bottom: 45%; width: 252%; height: auto;   /* 칸에 비해 컸다 — 420% × 0.6 (2026-11-13 기획자) */ max-width: none; transform: translateX(-50%);
-  pointer-events: none; filter: drop-shadow(0 0 4px #ffd54d) drop-shadow(0 2px 3px #000c);
+  pointer-events: none; filter: drop-shadow(0 0 4px #3ddc6a) drop-shadow(0 2px 3px #000c);
   animation: sqb-dagger-bob 1s ease-in-out infinite;
 }
 @keyframes sqb-dagger-bob { 50% { transform: translate(-50%, -22%); } }
@@ -10629,14 +10629,16 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-out infinite; }
 /* 첫 증축의 길 (2026-11-13) — 내관이 말하지 않을 때도 **그 일을 할 때까지** 빛나는 단추(meta `growthCue`). 말하는 동안의 반짝임과
    같은 빛이고, 더 오래 남으니 조금 느리게. **테두리는 없다** — 네온(빛)만 (2026-11-13 기획자, 노란 네모 테를 걷었다)
-   **안내 네온은 파란빛이다** (2026-11-28 기획자 — 금빛은 금테 · 나무 바탕과 겹쳐 안 보였다). 겉 번짐 #3fb6ff · 속심 #d8f2ff */
+   **안내 네온은 파란빛이다** (2026-11-28 기획자 — 금빛은 금테 · 나무 바탕과 겹쳐 안 보였다). 겉 번짐 #3fb6ff · 속심 #d8f2ff.
+   **누르라고 이끄는 빛(말이 끝난 뒤에도 남는 `data-guide-cue` · 배치 미션 칸 · 단검 · 메인 지도의 가리킴)은 초록이다** (2026-11-29 기획자) —
+   말하는 동안은 파랑(`data-guide-glow`가 이긴다), 그 일을 할 때까지 남아 손을 부르는 것은 초록. 겉 번짐 #3ddc6a · 속심 #d9ffe2 */
 [data-guide-cue] { animation: stw-cue 1.4s ease-in-out infinite; }
 [data-guide-cue][data-guide-glow] { animation: stw-glow 1.1s ease-in-out infinite; }
 @keyframes stw-cue {
-  0%, 100% { filter: brightness(1.04) drop-shadow(0 0 .2rem #3fb6ff99); }
-  50% { filter: brightness(1.2) drop-shadow(0 0 .55rem #3fb6ff) drop-shadow(0 0 .15rem #d8f2ff); }
+  0%, 100% { filter: brightness(1.04) drop-shadow(0 0 .2rem #3ddc6a99); }
+  50% { filter: brightness(1.2) drop-shadow(0 0 .55rem #3ddc6a) drop-shadow(0 0 .15rem #d9ffe2); }
 }
-@media (prefers-reduced-motion: reduce) { [data-guide-cue] { animation: none; filter: drop-shadow(0 0 .4rem #3fb6ff); } }
+@media (prefers-reduced-motion: reduce) { [data-guide-cue] { animation: none; filter: drop-shadow(0 0 .4rem #3ddc6a); } }
 @keyframes stw-glow {
   50% { filter: brightness(1.18) drop-shadow(0 0 .45rem #3fb6ff) drop-shadow(0 0 .12rem #d8f2ff); }
 }
@@ -10654,12 +10656,12 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 
 
 /* 둘러보기의 가리킴 아이콘 — 메인의 다음 곳 이름표 위에서 들썩인다(`MainScreen`의 `guide-target`). 그림(`ui/guide-target.png`)이
-   오기 전에는 금빛 고리 + 아래 화살이 대신한다. SVG 안이라 크기는 그림 좌표(685×1536)다 */
+   오기 전에는 초록 고리 + 아래 화살이 대신한다. SVG 안이라 크기는 그림 좌표(685×1536)다 */
 .guide-target { animation: guide-bob 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-/* 그림(노리개)은 지붕 · 기와 위에서 묻히기 쉽다 — 금빛 번짐으로 떼어 낸다 */
-.guide-target image { filter: drop-shadow(0 0 4px #ffd54d) drop-shadow(0 2px 3px #000c); }
-.guide-target-ring { fill: #1a140acc; stroke: #ffd54d; stroke-width: 5; filter: drop-shadow(0 0 6px #ffd54d); }
-.guide-target-arrow { fill: #ffd54d; stroke: #3a2614; stroke-width: 2; filter: drop-shadow(0 2px 3px #000c); }
+/* 그림(노리개)은 지붕 · 기와 위에서 묻히기 쉽다 — 번짐으로 떼어 낸다(누르라고 이끄는 초록, 2026-11-29 기획자) */
+.guide-target image { filter: drop-shadow(0 0 4px #3ddc6a) drop-shadow(0 2px 3px #000c); }
+.guide-target-ring { fill: #1a140acc; stroke: #3ddc6a; stroke-width: 5; filter: drop-shadow(0 0 6px #3ddc6a); }
+.guide-target-arrow { fill: #3ddc6a; stroke: #3a2614; stroke-width: 2; filter: drop-shadow(0 2px 3px #000c); }
 @keyframes guide-bob { 50% { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .guide-target { animation: none; } }
 
@@ -11237,10 +11239,15 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
   position: relative; z-index: 1;
 }
 /* 안내가 말하는 판때기 자리 — 순서 판 · 일 · 통솔 · SP (2026-11-12 기획자, 기본 3). 누를 곳(`.tut-hint`)이 아니라 볼 곳이라 클래스가 따로다 —
-   붙이는 자리는 `BattleScene.paintGuideSpots` 하나. 작은 칸은 바깥으로 테를 두르고, 순서 판은 나무 테 위에 두른다 */
+   붙이는 자리는 `BattleScene.paintGuideSpots` 하나. 작은 칸은 바깥으로 테를 두르고, 순서 판은 나무 테 위에 두른다.
+   말하는 동안 가리키는 빛이라 내관 · 무관의 안내와 같은 파란빛이다 (2026-11-29 기획자) */
+@keyframes tut-spot-glow {
+  0%, 100% { outline-color: #3fb6ff; box-shadow: 0 0 .35rem .1rem #3fb6ffe6, 0 0 1.1rem .3rem #1e8fff99; }
+  50% { outline-color: #3fb6ff40; box-shadow: 0 0 .1rem 0 #3fb6ff33, 0 0 .3rem 0 #1e8fff1a; }
+}
 #frame.battle .tut-spot {
-  outline: 3px solid #ffd86a; outline-offset: .12rem; border-radius: .25rem;
-  animation: tut-hint-glow 1.1s ease-in-out infinite;
+  outline: 3px solid #3fb6ff; outline-offset: .12rem; border-radius: .25rem;
+  animation: tut-spot-glow 1.1s ease-in-out infinite;
 }
 #frame.battle .gi-sp.tut-spot, #frame.battle .oc-sp.tut-spot, #frame.battle .oc-ab.tut-spot { position: relative; z-index: 1; }
 #frame.battle #order.tut-spot { outline-offset: -.55rem; border-radius: 0; }
