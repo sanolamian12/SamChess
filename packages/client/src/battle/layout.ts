@@ -148,8 +148,8 @@ export const COLOR = {
   attackHint: 0xc0524f,
   /** 책략 조준 — 대상 후보 */
   aimHint: 0x9b6bd0,
-  /** 튜토리얼 깜빡임 — 금빛 (2026-11-11 기획자) */
-  tutGlow: 0xffc940,
+  /** 튜토리얼 「다음에 누를 곳」 깜빡임 — 초록 (2026-11-29 기획자, 그전 금빛. 누르라고 이끄는 빛은 초록 · `style.css`의 `.tut-hint`와 같은 색) */
+  tutGlow: 0x3ddc6a,
   /** 배지 — 버프(파랑) · 디버프(빨강) · 고유기술(금) */
   buff: 0x5b9bd5,
   debuff: 0xd9534f,

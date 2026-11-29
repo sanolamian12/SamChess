@@ -1928,7 +1928,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * **튜토리얼에서 다음에 누를 곳을 금빛으로 깜빡인다** (2026-11-11 기획자 — 기본 튜토리얼부터). 어디인지는 흐름이 낸다
+   * **튜토리얼에서 다음에 누를 곳을 초록으로 깜빡인다** (2026-11-11 기획자 — 기본 튜토리얼부터. 2026-11-29 금빛 → 초록). 어디인지는 흐름이 낸다
    * (`CommandFlow.hint` — 안내가 명령 하나만 켰을 때만). 단추 · 줄은 `.tut-hint`를 붙이고(두 판은 다시 그릴 때마다
    * 자식을 갈아 끼우므로 **매번** 붙인다), 판 위의 칸 · 장수는 `tutGlow`가 테를 두른다. 연출 중 · 내 차례가 아닐 때는 끈다.
    */
@@ -1948,7 +1948,7 @@ export class BattleScene extends Phaser.Scene {
         const inset = 5;
         const [x, y, w, h] = [c.x - CELL_W / 2 + inset, c.y - CELL_H / 2 + inset, CELL_W - inset * 2, CELL_H - inset * 2];
         this.tutGlow.fillStyle(COLOR.tutGlow, 0.3).fillRect(x, y, w, h);
-        // 바깥 번짐 둘 → 금빛 굵은 테 — 금빛 네온만(2026-11-11 기획자: 짙은 밑선은 뺀다)
+        // 바깥 번짐 둘 → 굵은 테 — 네온만(2026-11-11 기획자: 짙은 밑선은 뺀다)
         this.tutGlow.lineStyle(22, COLOR.tutGlow, 0.18).strokeRect(x, y, w, h);
         this.tutGlow.lineStyle(13, COLOR.tutGlow, 0.35).strokeRect(x, y, w, h);
         this.tutGlow.lineStyle(5, COLOR.tutGlow, 1).strokeRect(x, y, w, h);
@@ -1960,7 +1960,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * **안내가 말하는 판때기 자리를 금빛으로 깜빡인다** (2026-11-12 기획자, 기본 3 — 순서 판 · 일 · 통솔 · SP). 「다음에 누를 곳」(`.tut-hint`)과
+   * **안내가 말하는 판때기 자리를 파란빛으로 깜빡인다** (2026-11-12 기획자, 기본 3 — 순서 판 · 일 · 통솔 · SP). 「다음에 누를 곳」(`.tut-hint`)과
    * 달리 누르라는 것이 아니라 **보라는 것**이라 클래스를 따로 둔다(`.tut-spot`) — 같으면 `paintTutorialHint`가 지운다.
    * 맥락 판은 다시 그릴 때마다 장수 카드를 갈아 끼우므로 프레임마다 다시 붙인다.
    */
