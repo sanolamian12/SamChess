@@ -28,8 +28,8 @@
 
 import { RAID } from '@samchess/data';
 import { GUARD_SIDE, banditRoster, raidMode, replayPrefix } from '@samchess/rules';
-import type { BattleConfig, BattleState, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
-import { unitPower } from './power.ts';
+import type { BattleConfig, BattleState, Intent, OfficerId, Side } from '@samchess/rules';
+import { unitSumPower } from './power.ts';
 import { applyInjuries, buildingLevel } from './city.ts';
 import { cityBonus } from './cityBonus.ts';
 import { fallenAfterShield, settleCarried } from './market.ts';
@@ -293,8 +293,8 @@ export function surrenderRaid(profile: PlayerProfile, nowMs: number): PlayerProf
 // | 승리(아군 전투력 > 도적 전투력) | 약탈 없음 · **보상도 없음** |
 // | 패배(같거나 낮음) | 항복과 같은 약탈(출몰한 도적 전부) |
 //
-// 전투력은 대전의 것(`unitPower`)을 쓴다 — 계수는 도적 수로 정한 모드(`raidMode`) 하나로 양쪽을 잰다(인원이 달라도
-// 유닛 합이라 같은 자로 잰다). 성채 · 판 크기는 안 본다. 부상 · 컬렉션도 대전의 전투력처럼 안 본다.
+// 전투력은 대전의 계수로 낸 유닛 합(`unitSumPower`)이다 — 파수꾼 · 도적은 1 ~ 5명이라 부대 전투력(3 ~ 5명)의 꼴을 못 쓰고,
+// 인원 항 · 상수가 없는 합이라 인원이 달라도 같은 자로 잰다(부대 통합 3단계). 성채 · 판 크기는 안 본다. 부상 · 컬렉션도 대전의 전투력처럼 안 본다.
 // 화면의 예측과 서버의 정산이 **같은 함수**를 부른다 — 화면이 본 예측과 다르면 서버가 거절한다(`expectWin`).
 
 export interface RaidAutoForecast {
@@ -311,10 +311,8 @@ export interface RaidAutoForecast {
 export function raidAutoForecast(profile: PlayerProfile): RaidAutoForecast | null {
   const raid = profile.raid;
   if (!raid) return null;
-  const mode = raidMode(raid.bandits);
-  const sum = (entries: readonly RosterEntry[]): number => Math.round(entries.reduce((s, e) => s + unitPower(mode, e), 0));
-  const mine = sum(toRosterEntries(profile, guardsOf(profile)));
-  const theirs = sum(banditRoster(raid.bandits));
+  const mine = unitSumPower(toRosterEntries(profile, guardsOf(profile)));
+  const theirs = unitSumPower(banditRoster(raid.bandits));
   const win = mine > theirs;
   return { mine, theirs, win, loot: win ? 0 : raidLoot(profile, raid, profile.grain, raid.bandits) };
 }

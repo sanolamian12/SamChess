@@ -12,9 +12,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { OfficerId } from '@samchess/rules';
 import {
-  SORTIE_TUTORIALS, GARRISON_SIDE, addSquad, battlePower, clearSquad, createProfile, defaultSquadCells, garrisonGate, garrisonOf,
+  SORTIE_TUTORIALS, GARRISON_SIDE, addSquad, clearSquad, createProfile, defaultSquadCells, garrisonGate, garrisonOf,
   garrisonSnapshot, guardsOf, initialBuildings, isGarrison, setGuards, squadAt, squadSlot,
-  resolvePolicy, sortieGate, toRosterEntries, withDeployment,
+  resolvePolicy, rosterPower, sortieGate, toRosterEntries, withDeployment,
 } from '../src/index.ts';
 import type { PlayerProfile, RosterPick } from '../src/index.ts';
 import { withGarrisons } from './fixtures.ts';
@@ -85,7 +85,7 @@ describe('스냅샷 — 공성전의 상대가 이 값으로 선다', () => {
     assert.equal(snap.squadId, squad.id);
     assert.equal(snap.squadName, p.cityName, '남에게 보이는 부대 이름은 도시 이름이다(아이디가 곧 부대명, 2026-11-14)');
     assert.deepEqual(snap.entries, entries);
-    assert.equal(snap.power, battlePower('5v5', entries));
+    assert.equal(snap.power, rosterPower(entries));
     assert.deepEqual(snap.policy, resolvePolicy(p, squad), '방침은 판에 싣는 값(풀린 것)이다 — 단계 6');
     assert.equal(snap.policy.stances.King, 'hold', '손대지 않은 부대는 기본 — King 수성');
     // 북군 배치 프리셋이 없으면 부대의 기본 배치(King 가운데, 2026-11-18) — 엔진의 기본 배치가 아니다

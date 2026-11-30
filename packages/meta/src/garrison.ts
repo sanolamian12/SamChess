@@ -16,7 +16,7 @@
 
 import type { BattleMode, DefensePolicy, RosterEntry, Side, UnitId, Vec2 } from '@samchess/rules';
 import { resolvePolicy } from './garrisonPolicy.ts';
-import { battlePower } from './power.ts';
+import { rosterPower } from './power.ts';
 import { toRosterEntries, validateRoster } from './roster.ts';
 import { squadAt, squadDeployment } from './squads.ts';
 import type { MetaResult, PlayerProfile, Squad } from './types.ts';
@@ -87,7 +87,7 @@ export function garrisonSnapshot(profile: PlayerProfile, mode: BattleMode): Garr
     mode,
     squadId: squad.id,
     squadName: profile.cityName,
-    power: battlePower(mode, entries),
+    power: rosterPower(entries),
     entries,
     deploy: squadDeployment(profile, squad, GARRISON_SIDE),
     policy: resolvePolicy(profile, squad),

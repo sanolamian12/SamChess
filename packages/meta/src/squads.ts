@@ -50,7 +50,7 @@ import { defaultDeployPos, deployZone, inZone, rotate180 } from '@samchess/rules
 import type { BattleMode, Grade, OfficerId, PieceType, Side, UnitId, Vec2 } from '@samchess/rules';
 import { statsOf } from './profile.ts';
 import { teamSize, toRosterEntries, validateRoster } from './roster.ts';
-import { battlePower } from './power.ts';
+import { rosterPower } from './power.ts';
 import type {
   MetaResult, PlayerProfile, RosterPick, Squad, SquadCell, SquadRole,
 } from './types.ts';
@@ -327,7 +327,7 @@ export function squadRow(profile: PlayerProfile, squad: Squad): SquadRow {
  */
 export function squadPower(profile: PlayerProfile, squad: Squad): number | null {
   if (!validateSquad(profile, squad).ok) return null;
-  return battlePower(squad.mode, toRosterEntries(profile, squad.picks));
+  return rosterPower(toRosterEntries(profile, squad.picks));
 }
 
 // ── 배치 프리셋 ────────────────────────────────────────────────

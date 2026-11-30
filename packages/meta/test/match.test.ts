@@ -4,7 +4,7 @@
  * 두 덩이다.
  *  ① **군량 경계** — 「딱 최소면 거절할 수 없다」는 §5-16의 표 그대로다. 화면은
  *     이 판정을 그리기만 하므로, 경계가 틀리면 **눌러 놓고 나서야** 드러난다.
- *  ② **AI 상대의 전투력** — 등급 점수를 버리고 `battlePower()`로 갈아 끼운 자리.
+ *  ② **AI 상대의 전투력** — 등급 점수를 버리고 전투력(지금은 `rosterPower()`)으로 갈아 끼운 자리.
  *     온라인 매칭이 `MATCH_BAND`로 고르는 것과 **같은 눈금**인지를 여기서 잡는다.
  */
 
@@ -14,7 +14,7 @@ import { createBattle } from '@samchess/rules';
 import type { BattleMode, OfficerId } from '@samchess/rules';
 import { officerById } from '@samchess/data';
 import {
-  MATCH_BAND, MATCH_DECLINE_GRAIN, battlePower, canDeclineMatch, canStartMatch, createProfile,
+  MATCH_BAND, MATCH_DECLINE_GRAIN, rosterPower, canDeclineMatch, canStartMatch, createProfile,
   declineMatch, grainCost, makeAiOpponent, opponentMembers, teamSize,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
@@ -88,9 +88,10 @@ test('거절을 반복하면 참가비 자리에서 정확히 멈춘다', () => 
  */
 // 위 끝은 계수를 다시 잴 때마다 따라 옮긴다 — 2026-10-19 재적합으로 Lv9 S×3이 1322 → 1273, S×5가 1277 → 1328, 5v5 바닥이 243 → 256이 됐다.
 // 2026-11-05(일기토 · 설전) 재적합으로 바닥이 올라 3v3 170 → 180 · 5v5 260 → 270(닿는 범위를 10씩 훑어 쟀다 — 3v3 180 ~ 1280 · 5v5 270 ~ 1340, 안쪽 최대 오차 20 · 19)
+// 2026-11-30 부대 통합 3단계 — 인원 3 ~ 5명 한 모델(`rosterPower`)로 갈며 다시 쟀다: 닿는 범위 3명 169 ~ 996 · 5명 455 ~ 1339, 안쪽 최대 오차 14 · 11
 const SWEEP: Record<BattleMode, { lo: number; hi: number }> = {
-  '3v3': { lo: 180, hi: 1250 },
-  '5v5': { lo: 270, hi: 1300 },
+  '3v3': { lo: 180, hi: 990 },
+  '5v5': { lo: 460, hi: 1330 },
 };
 
 test('AI 상대의 전투력이 내 부대와 같은 구간에 든다 — 전 범위 훑기 (MATCH_BAND)', () => {
@@ -140,10 +141,10 @@ test('AI 상대는 언제나 createBattle을 통과한다', () => {
   }
 });
 
-test('AI 상대의 전투력은 battlePower가 낸 값과 같다 — 화면이 딴 숫자를 보지 않는다', () => {
+test('AI 상대의 전투력은 rosterPower가 낸 값과 같다 — 화면이 딴 숫자를 보지 않는다', () => {
   for (const mode of MODES) {
     const foe = makeAiOpponent(mode, 850, 11);
-    assert.equal(foe.power, battlePower(mode, foe.entries));
+    assert.equal(foe.power, rosterPower(foe.entries));
   }
 });
 
@@ -175,10 +176,10 @@ test('목표가 높으면 상대도 세진다 (단조)', () => {
 test('도달 범위 밖의 목표에서도 상대를 만든다 — 잰 값을 그대로 준다', () => {
   for (const mode of MODES) {
     const tiny = makeAiOpponent(mode, 1, 4);
-    assert.ok(tiny.power > 0 && tiny.power < 400, `바닥 목표 → ${tiny.power}`);
+    assert.ok(tiny.power > 0 && tiny.power < 500, `바닥 목표 → ${tiny.power}`);
     const huge = makeAiOpponent(mode, 99_999, 4);
-    assert.ok(huge.power > 1000 && huge.power < 2000, `천장 목표 → ${huge.power}`);
-    assert.equal(huge.power, battlePower(mode, huge.entries));
+    assert.ok(huge.power > 900 && huge.power < 2000, `천장 목표 → ${huge.power}`);
+    assert.equal(huge.power, rosterPower(huge.entries));
   }
 });
 

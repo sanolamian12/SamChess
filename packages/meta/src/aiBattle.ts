@@ -24,7 +24,7 @@
 import { REFEREE_INTENTS, countFallen, countKills, countWounded, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
 import type { BattleMode, BattleState, DuelPick, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
 import { makeAiOpponent } from './match.ts';
-import { battlePower } from './power.ts';
+import { rosterPower } from './power.ts';
 import { consumeCarried, settleCarried } from './market.ts';
 import { sortieGate } from './tutorial.ts';
 import { applyBattleResult } from './rewards.ts';
@@ -69,7 +69,7 @@ export function matchAiBattle(
     return fail('ai.badPicks', e instanceof Error ? e.message : 'invalid picks');
   }
   const exclude = mine.map((e) => e.officer);
-  const foe = makeAiOpponent(mode, battlePower(mode, mine), seed >>> 0, exclude);
+  const foe = makeAiOpponent(mode, rosterPower(mine), seed >>> 0, exclude);
   const ai: AiBattleState = {
     status: 'matched', mode, seed: seed >>> 0,
     picks: picks.map((p) => ({ piece: p.piece, officer: p.officer })),
@@ -245,7 +245,7 @@ function outcomeOf(ai: AiBattleState, state: BattleState, result: BattleOutcome[
     result, mode: ai.mode, opponent: ai.defender ? 'siege' : 'ai', picks: ai.picks,
     kills: countKills(state, 'P1'), fallen: countFallen(state, 'P1') as OfficerId[],
     wounded: countWounded(state, 'P1') as OfficerId[],
-    power: { mine: battlePower(ai.mode, ai.entries ?? []), theirs: ai.foe.power },
+    power: { mine: rosterPower(ai.entries ?? []), theirs: ai.foe.power },
     at, opponentId: ai.defender?.uid ?? null, mySquad: squadName, theirSquad: ai.defender?.squadName ?? null,
   };
 }

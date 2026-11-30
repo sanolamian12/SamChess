@@ -45,7 +45,7 @@ import { readGuide } from './guide.ts';
 import { readMilestones } from './milestone.ts';
 import { PIECE_TYPES, toRosterEntries, validateRoster } from './roster.ts';
 import { SQUAD_SLOTS, slotOf, squadSlot } from './squads.ts';
-import { battlePower } from './power.ts';
+import { rosterPower } from './power.ts';
 import { normalizePolicy } from './garrisonPolicy.ts';
 import { FORGE_MAX_LEVEL, forgeQuota } from './forge.ts';
 import type {
@@ -408,7 +408,7 @@ function readSquads(
     const at = num(row.at, 0);
     lastFought.set(row.mySquad, Math.max(lastFought.get(row.mySquad) ?? 0, at));
   }
-  const power = (x: Loose): number => battlePower(x.mode, toRosterEntries(profile, x.picks));
+  const power = (x: Loose): number => rosterPower(toRosterEntries(profile, x.picks));
   const picked = isRecord(rawGarrison) ? rawGarrison : {};
 
   const out: Squad[] = [];

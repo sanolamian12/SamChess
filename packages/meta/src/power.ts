@@ -365,6 +365,29 @@ export function rosterShares(entries: readonly PowerEntry[]): number[] {
   return out;
 }
 
+/**
+ * 장수 하나의 날 기여 `Σ w·특징` — **같은 인원의 합으로 견줄 때만** 쓴다 (부대 통합 3단계).
+ * 인원 `n`이 정해지면 `rosterPower = n^(−α) · Σ 날 기여 + h(n) + K`(센 k = n일 때)라, AI 상대를 맞출 때
+ * 목표 전투력을 날 기여의 합으로 바꿔(`rawTargetFor`) 슬롯마다 나눈다.
+ */
+export const unitRawPower = (entry: PowerEntry): number => unitRaw(entry);
+
+/** 인원 `n`인 부대가 전투력 `target`이 되려면 날 기여의 합이 얼마여야 하나 — `rosterPower`의 역(센 k = n) */
+export function rawTargetFor(target: number, n: number): number {
+  const k = headcountOf(n);
+  const m = SQUAD_POWER_MODEL;
+  return (target - m.headcount[k] - m.constant) * k ** m.alpha;
+}
+
+/**
+ * 인원이 3 ~ 5명 밖일 수 있는 판(도적떼 자동 전투 — 파수꾼 1 ~ 5 · 도적 1 ~ 5)을 **한 자로** 견주는 힘.
+ * 「3명 부대 안의 한 명」 몫(`날 기여 × 3^(−α)`)의 합 — 인원 항 · 상수가 없어 양쪽이 같은 자다. 매칭 · 예상 승률에는 안 쓴다.
+ */
+export function unitSumPower(entries: readonly PowerEntry[]): number {
+  const scale = 3 ** -SQUAD_POWER_MODEL.alpha;
+  return Math.round(entries.reduce((s, e) => s + unitRaw(e) * scale, 0));
+}
+
 // ═══════════════════════════════════════════════════════════════
 // 4. 실측 기록 (2026-11-30, 인원 3 ~ 5명 한 모델) — `SQUAD_POWER_MODEL`
 // ═══════════════════════════════════════════════════════════════

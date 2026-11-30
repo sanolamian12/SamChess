@@ -17,7 +17,7 @@
  * 「상대가 바뀐 것뿐」이 성립하지 않는다. 실제로 옛 `makeAiPicks`는 등급만 봐서
  * **레벨을 아예 못 봤다** — Lv9 S급 셋(1211)이 Lv1 S급 셋(797)을 만났다.
  *
- * 지금은 `battlePower()`가 낸 목표값에 슬롯마다 맞춰 간다. 레벨도 후보 축이라
+ * 지금은 `rosterPower()`가 낸 목표값을 날 기여의 합(`rawTargetFor`)으로 바꿔 슬롯마다 맞춰 간다. 레벨도 후보 축이라
  * 44쪽이 요구한 「레벨 1~9 + 클래스 조합」이 그대로 쓰인다.
  *
  * ────────────────────────────────────────────────────────────────
@@ -45,7 +45,7 @@
 import { GROWTH, officerById } from '@samchess/data';
 import { hash32 } from '@samchess/rules';
 import type { BattleMode, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
-import { unitPower } from './power.ts';
+import { rawTargetFor, rosterPower, unitRawPower } from './power.ts';
 import { statsFrom, tacticChoices } from './profile.ts';
 import { PIECE_TYPES, grainCost, teamSize } from './roster.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick, StatPick } from './types.ts';
@@ -159,7 +159,7 @@ function balancedTactics(level: number, seed: number, salt: number): TacticId[] 
   return out;
 }
 
-/** 후보 하나 — (장수, 레벨)과 그 전투력 */
+/** 후보 하나 — (장수, 레벨)과 그 날 기여(`unitRawPower` — 인원이 정해지면 전투력은 이것의 합에 곧게 따라간다) */
 interface Candidate {
   officer: OfficerId;
   level: number;
@@ -196,29 +196,28 @@ function nearest(
 const sumPower = (cs: readonly Candidate[]): number => cs.reduce((n, c) => n + c.power, 0);
 
 /**
- * 후보 표 — **모드마다 한 번만 만든다.**
+ * 후보 표 — **한 번만 만든다**(날 기여는 인원 · 모드와 무관하다).
  *
  * (장수 260 × 레벨 9)의 전투력은 데이터가 바뀌지 않는 한 언제나 같은 값이고,
  * 계수는 실측 상수라 실행 중에 흔들리지 않는다(`power.ts`). 부를 때마다 다시
  * 만들었더니 한 번에 8ms가 들어 회귀 훑기가 14초가 됐다.
  * **목표에 가까운 순으로 미리 정렬해 두지 않는다** — 목표가 매번 다르다.
  */
-const TABLES = new Map<BattleMode, Candidate[]>();
+let TABLE: Candidate[] | null = null;
 
-function candidates(mode: BattleMode): Candidate[] {
-  const had = TABLES.get(mode);
-  if (had) return had;
+function candidates(): Candidate[] {
+  if (TABLE) return TABLE;
   const all: Candidate[] = [];
   for (const officer of officerById.keys()) {
     for (let level = 1; level <= MAX_LEVEL; level++) {
       all.push({
         officer: officer as OfficerId,
         level,
-        power: unitPower(mode, { officer: officer as OfficerId, statPicks: balancedPicks(level) }),
+        power: unitRawPower({ officer: officer as OfficerId, statPicks: balancedPicks(level) }),
       });
     }
   }
-  TABLES.set(mode, all);
+  TABLE = all;
   return all;
 }
 
@@ -266,12 +265,14 @@ export function makeAiOpponent(
   const size = teamSize(mode);
   // 「내 장수」는 후보에서 미리 뺀다 — 한 판에 같은 얼굴이 양쪽에 서지 않게
   const banned = new Set(exclude);
-  const all = candidates(mode).filter((c) => !banned.has(c.officer));
+  const all = candidates().filter((c) => !banned.has(c.officer));
 
   const pieces: PieceType[] = ['King', ...shuffled(PIECE_TYPES.filter((p) => p !== 'King'), seed)];
   const chosen: Candidate[] = [];
   const used = new Set<OfficerId>();
-  let remain = targetPower;
+  // 인원이 정해지면 전투력은 날 기여의 합에 곧게 따라간다 — 목표를 그 합으로 바꿔 맞춘다
+  const rawTarget = rawTargetFor(targetPower, size);
+  let remain = rawTarget;
 
   // ── 한 바퀴: 슬롯마다 「남은 목표 ÷ 남은 자리」에 가까운 것을 시드로 ──
   for (let i = 0; i < size; i++) {
@@ -297,7 +298,7 @@ export function makeAiOpponent(
     let improved = false;
     for (let i = 0; i < size; i++) {
       const here = chosen[i]!;
-      const want = targetPower - (sumPower(chosen) - here.power);
+      const want = rawTarget - (sumPower(chosen) - here.power);
       used.delete(here.officer);
       const best = nearest(all, used, want, 1)[0];
       if (best && Math.abs(best.power - want) < Math.abs(here.power - want) - 1e-9) {
@@ -324,9 +325,8 @@ export function makeAiOpponent(
     id: null,
     squadName: null,
     entries,
-    // 잰 값을 그대로 — `battlePower()`와 같은 반올림을 지나게 합만 다시 낸다
-    power: Math.round(entries.reduce(
-      (n, e) => n + unitPower(mode, { officer: e.officer, statPicks: e.statPicks }), 0)),
+    // 잰 값을 그대로 — 내 부대와 같은 함수(`rosterPower`)로
+    power: rosterPower(entries),
   };
 }
 
