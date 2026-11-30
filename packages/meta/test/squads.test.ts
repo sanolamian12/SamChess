@@ -324,18 +324,18 @@ describe('배치 프리셋', () => {
     assert.deepEqual(placements!.map((p) => p.unit).sort(), ['P1-Bishop', 'P1-King', 'P1-Rock']);
     // 공격대의 북군은 남군 배치를 180° 돌린 것이다 (2026-11-18 기획자 — 사람은 언제나 남군 기준으로 둔다)
     const north = squadDeployment(profile, saved, 'P2');
-    assert.deepEqual(north, cells.map((c) => ({ unit: `P2-${c.piece}`, pos: { x: 24 - c.x, y: 19 - c.y } })), '북군이 남군을 돌린 것이 아니다');
+    assert.deepEqual(north, cells.map((c) => ({ unit: `P2-${c.piece}`, pos: { x: 24 - c.x, y: 14 - c.y } })), '북군이 남군을 돌린 것이 아니다');
   });
 
   it('**공격대의 북군은 남군 배치를 돌린 것** — 옮긴 남군 배치가 그대로 따라오고, 저장된 북군 배치는 안 읽는다', () => {
     const { profile, squad } = made();
     // 기본 배치와 다른 남군 배치 — 기본값과 같은 값을 보면 아무것도 확인하지 않는다
-    const south = defaultSquadCells(squad.mode, 'P1', squad.picks).map((c, i) => ({ ...c, y: 15 + i }));
+    const south = defaultSquadCells(squad.mode, 'P1', squad.picks).map((c, i) => ({ ...c, y: 10 + i }));
     const stale = defaultSquadCells(squad.mode, 'P2', squad.picks);
     const saved: Squad = { ...squad, deploy: { P1: south, P2: stale } };
     const north = squadDeployment(profile, saved, 'P2')!;
     for (const c of south) {
-      assert.deepEqual(north.find((p) => p.unit === `P2-${c.piece}`)!.pos, { x: 24 - c.x, y: 19 - c.y }, c.piece);
+      assert.deepEqual(north.find((p) => p.unit === `P2-${c.piece}`)!.pos, { x: 24 - c.x, y: 14 - c.y }, c.piece);
     }
     // 수비대는 수성전의 북군 자리를 그대로 편집한다 — 저장된 북군 배치를 쓴다
     const def: Squad = { ...saved, id: squadSlot('3v3', 'defense'), role: 'defense' };
@@ -363,7 +363,7 @@ describe('배치 프리셋', () => {
     const five = defaultSquadCells('5v5', 'P2', [pk('King'), pk('Rock'), pk('Queen'), pk('Bishop'), pk('Knight')]);
     assert.deepEqual(five.map((c) => `${c.piece}@${col(c.x)}${c.y + 1}`), ['King@M3', 'Rock@H3', 'Queen@R3', 'Bishop@C3', 'Knight@W3']);
     const south = defaultSquadCells('3v3', 'P1', [pk('King'), pk('Rock'), pk('Queen')]);
-    assert.deepEqual(south.map((c) => `${col(c.x)}${c.y + 1}`), ['M18', 'E18', 'U18']);
+    assert.deepEqual(south.map((c) => `${col(c.x)}${c.y + 1}`), ['M13', 'E13', 'U13']);
   });
 
   it('**남군 좌표를 북군에 쓸 수 없다** — 구역이 위아래로 다르다(수비대 — 북군 자리를 그대로 편집한다)', () => {

@@ -4,6 +4,7 @@
 
 import { TACTICS, officerById, skillById } from '@samchess/data';
 import { advanceTime, apply, createBattle } from '../src/battle.ts';
+import { inBounds } from '../src/pieces.ts';
 import type {
   BattleEvent, BattleState, OfficerId, PieceType, RosterEntry, Side, TacticId, UnitId, Vec2,
 } from '../src/types.ts';
@@ -64,7 +65,11 @@ export function learn(s: BattleState, id: UnitId, tactics: TacticId[]): BattleSt
 
 export function place(s: BattleState, at: Record<string, Vec2>): BattleState {
   const t = structuredClone(s);
-  for (const [id, pos] of Object.entries(at)) t.units[U(id)]!.pos = pos;
+  for (const [id, pos] of Object.entries(at)) {
+    // 판 밖 자리는 던진다 — 판이 20행에서 15행이 됐을 때(2026-11-30) 옛 좌표(y 15 ~ 19)를 둔 검사가 아무 말 없이 통과했다
+    if (!inBounds(pos, s.boardSize)) throw new Error(`place: ${id}의 자리 (${pos.x}, ${pos.y})가 판 밖이다`);
+    t.units[U(id)]!.pos = pos;
+  }
   return t;
 }
 

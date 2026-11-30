@@ -220,9 +220,10 @@ test('계산식 — 크리티컬 / 환술 / 지원 / 데미지', () => {
   assert.equal(FORMULA.damage(5, false, true, true), 1);     // 5 × .5 × .5 = 1.25 → 1
 });
 
-test('보드는 20행 × 25열 고정', () => {
+// 2026-11-30 기획자 — 20행에서 15행으로(부대 통합). 진영 5행씩 사이 빈 줄이 10 → 5, Pawn이 쓰이기까지 너무 오래 걸렸다
+test('보드는 15행 × 25열 고정', () => {
   assert.equal(FORMULA.board.cols, 25);
-  assert.equal(FORMULA.board.rows, 20);
+  assert.equal(FORMULA.board.rows, 15);
 });
 
 /*

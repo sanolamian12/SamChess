@@ -22,7 +22,7 @@ function setup(at: Record<string, { x: number; y: number }> = {}, who = ROCK, ki
   const s = giveControl(place(battle(), {
     'P1-Rock': { x: 10, y: 10 }, 'P2-Bishop': { x: 11, y: 10 },
     'P1-King': { x: 2, y: 2 }, 'P1-Pawn': { x: 2, y: 6 },
-    'P2-King': { x: 22, y: 17 }, 'P2-Queen': { x: 18, y: 17 },
+    'P2-King': { x: 22, y: 14 }, 'P2-Queen': { x: 18, y: 14 },
     ...at,
   }), who);
   s.sp = { P1: 5, P2: 5 };
@@ -138,7 +138,8 @@ test('autoBattle — 대결을 끄면 신청도 회복 정산도 없다', () => 
 
 test('autoDuel의 패는 시드 난수 — 판 여럿을 두면 세 가지가 다 나온다', () => {
   const seen = new Set<string>();
-  for (let seed = 1; seed <= 30 && seen.size < 6; seed++) {
+  // 판이 15행이 된 뒤(부대 통합, 2026-11-30)로는 이 편성의 대결이 드물어 30판으로는 모자랐다
+  for (let seed = 1; seed <= 120 && seen.size < 6; seed++) {
     for (const e of autoBattle(make(seed % 2 ? '3v3' : '5v5', seed)).state.log) {
       if (e.e === 'duelRound') for (const p of Object.values(e.picks)) seen.add(String(p));
     }

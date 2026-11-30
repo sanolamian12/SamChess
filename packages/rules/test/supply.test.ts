@@ -19,10 +19,10 @@ import { banditRoster } from '../src/raid.ts';
 
 test('군량고 자리 — 3v3 · 5v5 모두 가운데 열의 진영 끝줄, 도적떼 판에는 없다', () => {
   const s3 = battle();
-  assert.deepEqual(supplyDepotOf(s3, 'P1'), { x: 12, y: 19 });
+  assert.deepEqual(supplyDepotOf(s3, 'P1'), { x: 12, y: 14 });
   assert.deepEqual(supplyDepotOf(s3, 'P2'), { x: 12, y: 0 });
   assert.deepEqual(supplyFieldOf(s3, 'P2'), { x0: 10, x1: 14, y0: 0, y1: 4 });
-  assert.deepEqual(supplyFieldOf(s3, 'P1'), { x0: 10, x1: 14, y0: 15, y1: 19 });
+  assert.deepEqual(supplyFieldOf(s3, 'P1'), { x0: 10, x1: 14, y0: 10, y1: 14 });
 
   const s5 = createBattle({
     matchId: 't', seed: 1, mode: '5v5',
@@ -31,7 +31,7 @@ test('군량고 자리 — 3v3 · 5v5 모두 가운데 열의 진영 끝줄, 도
       P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen'), R('ha-hu-don', 'Knight'), R('heo-jeo', 'Rock')],
     },
   });
-  assert.deepEqual(supplyDepotOf(s5, 'P1'), { x: 12, y: 19 });
+  assert.deepEqual(supplyDepotOf(s5, 'P1'), { x: 12, y: 14 });
   assert.deepEqual(supplyDepotOf(s5, 'P2'), { x: 12, y: 0 });
   // 5v5에서는 셋째 장수의 기본 자리가 그 필드의 한가운데다
   assert.deepEqual(s5.units[U('P1-Pawn')]!.pos.x, 12);
@@ -84,10 +84,10 @@ test('조종당한 장수가 들어가는 것은 소용없다 — 어느 쪽 군
   assert.equal(r.state.phase, 'control');
 
   // P1이 조종하는 P2 장수를 P1 군량고에 넣는다 (P2의 승리가 되면 안 된다)
-  s = place(battle(), { 'P2-Queen': { x: 12, y: 16 }, 'P1-Rock': { x: 3, y: 17 } });
+  s = place(battle(), { 'P2-Queen': { x: 12, y: 11 }, 'P1-Rock': { x: 3, y: 12 } });
   s.units[U('P2-Queen')]!.control = { by: U('P1-King'), mode: 'moveOnly', uses: null };
   s = giveControl(s, U('P2-Queen'));
-  r = apply(s, 'P1', { t: 'move', to: { x: 12, y: 19 } });
+  r = apply(s, 'P1', { t: 'move', to: { x: 12, y: 14 } });
   assert.equal(r.state.phase, 'control');
 });
 
@@ -102,7 +102,7 @@ test('자유이동은 적 군량고의 5×5 필드에 내리지 못한다 — �
   assert.ok(!moves.some((p) => p.x === 12 && p.y === 0), '군량고 칸은 후보가 아니다');
   // 필드 밖 · 제 진영 필드는 그대로 자유롭다
   assert.ok(moves.some((p) => p.x === 9 && p.y === 0));
-  assert.ok(moves.some((p) => p.x === 12 && p.y === 18));
+  assert.ok(moves.some((p) => p.x === 12 && p.y === 13));
 });
 
 test('AI — 적 군량고에 닿으면 들어간다', () => {
@@ -186,26 +186,26 @@ test('AI — 위협이 없을 때 장수는 적 King · 적 군량고 중 가까
 
 test('AI — 내 King 가까이 온 적에게 가장 가까운 장수가 돌아선다', () => {
   // 적 Queen이 P1 King 곁(거리 4 안)에 들어왔다. P1 Rock은 멀리 앞에 나가 있다
-  let s = place(battle(), { 'P2-Queen': { x: 3, y: 14 }, 'P1-Rock': { x: 12, y: 8 }, 'P1-Pawn': { x: 17, y: 17 } });
+  let s = place(battle(), { 'P2-Queen': { x: 3, y: 9 }, 'P1-Rock': { x: 12, y: 3 }, 'P1-Pawn': { x: 17, y: 12 } });
   s = giveControl(s, U('P1-Rock'));
   const before = s.units[U('P1-Rock')]!.pos;
   const r = takeTurn(s);
   const after = r.state.units[U('P1-Rock')]!.pos;
-  const d = (p: { x: number; y: number }) => Math.max(Math.abs(p.x - 3), Math.abs(p.y - 14));
+  const d = (p: { x: number; y: number }) => Math.max(Math.abs(p.x - 3), Math.abs(p.y - 9));
   assert.ok(d(after) < d(before), `침입자 쪽으로 안 돌아섰다 — ${JSON.stringify(after)}`);
 });
 
 test('AI — 한 걸음으로 가까워질 칸이 없으면 기물 걸음으로 길을 찾는다 (영구 교착)', () => {
-  // 5v5 자동 대전에서 실제로 난 자리(2026-10-19) — 북군 Bishop이 남군 군량고(12, 19) **바로 위**에 섰다.
+  // 5v5 자동 대전에서 실제로 난 자리(2026-10-19) — 북군 Bishop이 남군 군량고(그때 20행 판의 12, 19 — 15행 판으로 옮겨 적었다) **바로 위**에 섰다.
   // 칸 색이 달라 군량고에는 영원히 못 들어가고, 거리(1)를 줄이는 걸음이 없어 그 자리에서 턴만 넘겼다.
   // 가장 가까운 적(곁의 남군 둘)에게도 더 다가갈 칸이 없다. 길을 찾으면 남군 King을 칠 자리 쪽으로 움직인다
   let s = place(battle(), {
-    'P2-Bishop': { x: 12, y: 18 }, 'P1-King': { x: 5, y: 19 }, 'P1-Rock': { x: 10, y: 17 }, 'P1-Pawn': { x: 11, y: 17 },
-    'P2-King': { x: 2, y: 2 }, 'P2-Queen': { x: 3, y: 18 },
+    'P2-Bishop': { x: 12, y: 13 }, 'P1-King': { x: 5, y: 14 }, 'P1-Rock': { x: 10, y: 12 }, 'P1-Pawn': { x: 11, y: 12 },
+    'P2-King': { x: 2, y: 2 }, 'P2-Queen': { x: 3, y: 13 },
   });
   s = giveControl(s, U('P2-Bishop'));
   const r = takeTurn(s);
   const to = r.state.units[U('P2-Bishop')]!.pos;
-  assert.notDeepEqual(to, { x: 12, y: 18 }, 'Bishop이 군량고 곁에서 움직이지 않았다');
+  assert.notDeepEqual(to, { x: 12, y: 13 }, 'Bishop이 군량고 곁에서 움직이지 않았다');
   assert.ok(r.events.some((e) => e.e === 'moved'), '길을 찾았는데 이동하지 않았다');
 });

@@ -34,7 +34,7 @@ function setup(at: Record<string, { x: number; y: number }> = {}, base = battle(
   const s = giveControl(place(base, {
     'P1-Rock': { x: 10, y: 10 }, 'P2-Bishop': { x: 11, y: 10 },
     'P1-King': { x: 2, y: 2 }, 'P1-Pawn': { x: 2, y: 6 },
-    'P2-King': { x: 22, y: 17 }, 'P2-Queen': { x: 18, y: 17 },
+    'P2-King': { x: 22, y: 14 }, 'P2-Queen': { x: 18, y: 14 },
     ...at,
   }), ROCK);
   s.sp = { P1: 5, P2: 5 };
@@ -391,7 +391,7 @@ test('헌제는 일기토 · 설전을 걸 수도 걸릴 수도 없다 (2026-11-
   // 헌제의 차례 — 붙은 적이 있어도 걸 수 없다
   const own = giveControl(place(battle(), {
     'P2-Queen': { x: 10, y: 10 }, 'P1-Rock': { x: 11, y: 10 },
-    'P1-King': { x: 2, y: 2 }, 'P1-Pawn': { x: 2, y: 6 }, 'P2-King': { x: 22, y: 17 }, 'P2-Bishop': { x: 18, y: 17 },
+    'P1-King': { x: 2, y: 2 }, 'P1-Pawn': { x: 2, y: 6 }, 'P2-King': { x: 22, y: 14 }, 'P2-Bishop': { x: 18, y: 14 },
   }), U('P2-Queen'));
   for (const kind of ['duel', 'debate'] as const) {
     assert.match(reason(own, 'P2', { t: 'challenge', kind, target: ROCK }), /헌제는/);

@@ -27,7 +27,7 @@ function board(tactics: TacticId[] = []): BattleState {
   }), {
     'P1-Rock': { x: 10, y: 10 }, 'P2-Bishop': { x: 11, y: 11 },
     'P1-King': { x: 2, y: 2 }, 'P1-Pawn': { x: 10, y: 11 },
-    'P2-King': { x: 22, y: 17 }, 'P2-Queen': { x: 18, y: 17 },
+    'P2-King': { x: 22, y: 14 }, 'P2-Queen': { x: 18, y: 14 },
   }), ROCK);
 }
 

@@ -89,8 +89,8 @@ test('인중여포(여포) — 반경 2칸 적의 공격력이 절반, 맵 어�
   assert.deepEqual(statuses, ['auraOutgoingHalf', 'freeMove']);
 
   // 자유이동 — Rock인데도 대각·원거리로 갈 수 있다
-  const moved = apply(s, 'P1', { t: 'move', to: { x: 2, y: 18 } }).state;
-  assert.deepEqual(moved.units[U('P1-Rock')]!.pos, { x: 2, y: 18 });
+  const moved = apply(s, 'P1', { t: 'move', to: { x: 2, y: 13 } }).state;
+  assert.deepEqual(moved.units[U('P1-Rock')]!.pos, { x: 2, y: 13 });
 
   // 여포 곁의 장합은 공격력이 절반 (제자리에서 확인)
   const t = apply(s, 'P1', { t: 'endTurn' }).state;
@@ -105,7 +105,7 @@ test('인중여포의 자유이동은 딱 1회다 — 쓰고 나면 기물 마�
   assert.equal(findStatus(s.units[U('P1-Rock')]!, 'freeMove')?.charges, 1);
 
   // 마스크 밖(대각선 먼 곳)으로 뛴다 → 횟수를 소모한다
-  s = apply(s, 'P1', { t: 'move', to: { x: 2, y: 18 } }).state;
+  s = apply(s, 'P1', { t: 'move', to: { x: 2, y: 13 } }).state;
   assert.equal(findStatus(s.units[U('P1-Rock')]!, 'freeMove'), undefined, '1회로 끝난다');
 
   // 오라는 그대로 남는다 — 지속시간이 따로다 (time 290)
@@ -115,7 +115,7 @@ test('인중여포의 자유이동은 딱 1회다 — 쓰고 나면 기물 마�
   const next = giveControl(apply(s, 'P1', { t: 'endTurn' }).state, U('P1-Rock'));
   const moves = legalMovesFor(next, U('P1-Rock'));
   assert.ok(moves.length > 0 && moves.length < 50, `맵 전체가 아니어야 한다 — ${moves.length}칸`);
-  assert.ok(moves.every((p) => p.x === 2 || p.y === 18), '십자 이동만 남는다');
+  assert.ok(moves.every((p) => p.x === 2 || p.y === 13), '십자 이동만 남는다');
 });
 
 test('마스크 안으로 한 칸 움직이는 것은 자유이동을 쓰지 않는다', () => {
@@ -856,7 +856,7 @@ test('수성지주(손권) — 3×3 안에 화계·수계가 하나라도 있으
 
 test('수성지주(손권) — 3×3 안에 군량고가 들면 못 쓴다, 어느 진영 것이든 (2026-10-20 기획자 확정)', () => {
   // 군량고 칸만 빼고 여덟 칸에 짓는 안은 기각했다 — 그 자리에서는 통째로 못 쓰고, 한 칸 물러나면 쓴다
-  for (const [at, away] of [[{ x: 13, y: 1 }, { x: 13, y: 2 }], [{ x: 11, y: 18 }, { x: 11, y: 17 }]] as const) {
+  for (const [at, away] of [[{ x: 13, y: 1 }, { x: 13, y: 2 }], [{ x: 11, y: 13 }, { x: 11, y: 12 }]] as const) {
     const near = ready('수성지주', { 'P1-Rock': at });
     assert.equal(validate(near, 'P1', { t: 'castUniqueSkill' }).ok, false, `(${at.x}, ${at.y})에서 군량고를 품은 성채가 섰다`);
     const off = ready('수성지주', { 'P1-Rock': away });

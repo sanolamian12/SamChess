@@ -24,7 +24,7 @@ test('createBattle — 초기값과 기본 배치', () => {
   const s = battle();
   assert.equal(s.phase, 'deploy');
   assert.equal(s.time, 0);
-  assert.deepEqual(s.boardSize, { x: 25, y: 20 });
+  assert.deepEqual(s.boardSize, { x: 25, y: 15 });
   assert.deepEqual(s.spCap, { P1: 15, P2: 15 }); // 3명 × 5
   assert.deepEqual(s.sp, { P1: 0, P2: 0 });
   assert.equal(Object.keys(s.units).length, 6);
@@ -45,7 +45,7 @@ test('createBattle — 초기값과 기본 배치', () => {
 });
 
 test('배치 구역 — 인원과 무관하게 판의 가로 전체 × 진영 5행 (부대 통합)', () => {
-  assert.deepEqual(deployZone('P1'), { x0: 0, x1: 24, y0: 15, y1: 19 });
+  assert.deepEqual(deployZone('P1'), { x0: 0, x1: 24, y0: 10, y1: 14 });
   assert.deepEqual(deployZone('P2'), { x0: 0, x1: 24, y0: 0, y1: 4 });
 });
 
@@ -54,7 +54,7 @@ test('기본 배치 — 가로를 인원 수만큼 고르게 나눈 가운데, �
   assert.deepEqual(xs(3, 'P1'), [4, 12, 20]);
   assert.deepEqual(xs(4, 'P1'), [3, 9, 15, 21]);
   assert.deepEqual(xs(5, 'P1'), [2, 7, 12, 17, 22]);
-  assert.equal(defaultDeployPos(4, 'P1', 0).y, 17);
+  assert.equal(defaultDeployPos(4, 'P1', 0).y, 12);
   assert.equal(defaultDeployPos(4, 'P2', 0).y, 2);
   assert.throws(() => defaultDeployPos(3, 'P1', 3));
 });
@@ -175,7 +175,7 @@ test('배치 → 준비 → 정찰 → 전투', () => {
   assert.deepEqual(s.units[U('P1-King')]!.pos, { x: zone.x0, y: zone.y0 });
 
   // 진영 밖 · 겹침 · 남의 유닛은 거부
-  assert.equal(validate(s, 'P1', { t: 'deploy', placements: [{ ...placements[0]!, pos: { x: 0, y: 10 } }, placements[1]!, placements[2]!] }).ok, false);
+  assert.equal(validate(s, 'P1', { t: 'deploy', placements: [{ ...placements[0]!, pos: { x: 0, y: 7 } }, placements[1]!, placements[2]!] }).ok, false);
   assert.equal(validate(s, 'P1', { t: 'deploy', placements: [placements[0]!, { ...placements[1]!, pos: placements[0]!.pos }, placements[2]!] }).ok, false);
   assert.equal(validate(s, 'P2', { t: 'deploy', placements }).ok, false);
 

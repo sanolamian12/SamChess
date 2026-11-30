@@ -38,14 +38,14 @@ const has = (events: BattleEvent[], kind: BattleEvent['e']): boolean => events.s
 
 // ── 수성전 판 ─────────────────────────────────────────────────
 
-test('수성전 판 — 25×20 그대로, 북군 군량고 자리에 성채 3×3(성지), 북군 군량고는 없다', () => {
+test('수성전 판 — 25×15 그대로, 북군 군량고 자리에 성채 3×3(성지), 북군 군량고는 없다', () => {
   for (const mode of ['3v3', '5v5'] as const) {
     const rosters = mode === '3v3' ? { P1: ATTACK, P2: GARRISON } : {
       P1: [...ATTACK, R('jang-bi', 'Queen'), R('jo-un', 'Knight')],
       P2: [...GARRISON.slice(0, 2), R('ga-hu', 'Queen'), R('an-ryang', 'Knight'), R('ak-jin', 'Pawn')],
     };
     const s = createBattle({ matchId: 't', seed: 1, mode, scenario: 'siege', rosters });
-    assert.deepEqual(s.boardSize, { x: 25, y: 20 });
+    assert.deepEqual(s.boardSize, { x: 25, y: 15 });
     assert.equal(s.terrain.length, 9);
     for (const t of s.terrain) {
       assert.equal(t.terrain, 'holy');
@@ -53,7 +53,7 @@ test('수성전 판 — 25×20 그대로, 북군 군량고 자리에 성채 3×3
       assert.ok(inSiegeCastle(t.pos));
     }
     assert.equal(supplyDepotOf(s, 'P2'), null, '수비 쪽 군량고는 없다 — 공격자는 King으로만 이긴다');
-    assert.deepEqual(supplyDepotOf(s, 'P1'), { x: 12, y: 19 }, '공격자 군량고는 그대로');
+    assert.deepEqual(supplyDepotOf(s, 'P1'), { x: 12, y: 14 }, '공격자 군량고는 그대로');
   }
   assert.deepEqual(SIEGE_CASTLE_CENTER, { x: 12, y: 2 });
 });
@@ -106,7 +106,7 @@ test('기본 책략 방침 — 수비군이 가진 책략의 줄만, 표의 순�
 function lone(stance: DefenseStance): BattleState {
   const s = place(siege({ ...EMPTY, stances: { Bishop: stance } }), {
     'P2-King': { x: 12, y: 2 }, 'P2-Bishop': { x: 4, y: 9 }, 'P2-Queen': { x: 20, y: 1 },
-    'P1-King': { x: 22, y: 17 }, 'P1-Rock': { x: 18, y: 18 }, 'P1-Pawn': { x: 16, y: 18 },
+    'P1-King': { x: 22, y: 12 }, 'P1-Rock': { x: 18, y: 13 }, 'P1-Pawn': { x: 16, y: 13 },
   });
   return giveControl(s, U('P2-Bishop'));
 }
@@ -117,8 +117,8 @@ test('행동 방침 — 같은 자리에서 점령 · 암살 · 호위가 다르
   const assassinate = to('assassinate')!;
   const escort = to('escort')!;
   const from = { x: 4, y: 9 };
-  assert.ok(chebyshev(occupy, { x: 12, y: 19 }) < chebyshev(from, { x: 12, y: 19 }), '점령은 군량고로 다가간다');
-  assert.ok(chebyshev(assassinate, { x: 22, y: 17 }) < chebyshev(from, { x: 22, y: 17 }), '암살은 적 King으로 다가간다');
+  assert.ok(chebyshev(occupy, { x: 12, y: 14 }) < chebyshev(from, { x: 12, y: 14 }), '점령은 군량고로 다가간다');
+  assert.ok(chebyshev(assassinate, { x: 22, y: 12 }) < chebyshev(from, { x: 22, y: 12 }), '암살은 적 King으로 다가간다');
   assert.ok(chebyshev(escort, { x: 12, y: 2 }) < chebyshev(from, { x: 12, y: 2 }), '호위는 아군 King으로 돌아간다');
   assert.notDeepEqual(escort, occupy);
 });
@@ -126,14 +126,14 @@ test('행동 방침 — 같은 자리에서 점령 · 암살 · 호위가 다르
 test('수성 — 성 밖의 King은 성으로 가고, 성 안의 King은 칠 적이 없으면 성을 안 떠난다', () => {
   const outside = giveControl(place(siege({ ...EMPTY, stances: { King: 'hold' } }), {
     'P2-King': { x: 12, y: 7 }, 'P2-Bishop': { x: 2, y: 2 }, 'P2-Queen': { x: 22, y: 1 },
-    'P1-King': { x: 22, y: 17 }, 'P1-Rock': { x: 18, y: 18 }, 'P1-Pawn': { x: 16, y: 18 },
+    'P1-King': { x: 22, y: 12 }, 'P1-Rock': { x: 18, y: 13 }, 'P1-Pawn': { x: 16, y: 13 },
   }), U('P2-King'));
   const step = moveOf(takeTurn(outside).events)?.to;
   assert.ok(step && chebyshev(step, SIEGE_CASTLE_CENTER) < chebyshev({ x: 12, y: 7 }, SIEGE_CASTLE_CENTER));
 
   const inside = giveControl(place(siege({ ...EMPTY, stances: { King: 'hold' } }), {
     'P2-King': { x: 13, y: 3 }, 'P2-Bishop': { x: 2, y: 2 }, 'P2-Queen': { x: 22, y: 1 },
-    'P1-King': { x: 22, y: 17 }, 'P1-Rock': { x: 18, y: 18 }, 'P1-Pawn': { x: 16, y: 18 },
+    'P1-King': { x: 22, y: 12 }, 'P1-Rock': { x: 18, y: 13 }, 'P1-Pawn': { x: 16, y: 13 },
   }), U('P2-King'));
   const r = takeTurn(inside);
   assert.ok(inSiegeCastle(r.state.units[U('P2-King')]!.pos), '성 밖으로 나가지 않는다');
@@ -141,7 +141,7 @@ test('수성 — 성 밖의 King은 성으로 가고, 성 안의 King은 칠 적
   // 같은 자리에서 진군 King은 성을 떠난다 — 수성 분기가 실제로 갈랐다는 표시
   const advancing = giveControl(place(siege({ ...EMPTY, stances: { King: 'advance' } }), {
     'P2-King': { x: 13, y: 3 }, 'P2-Bishop': { x: 2, y: 2 }, 'P2-Queen': { x: 22, y: 1 },
-    'P1-King': { x: 22, y: 17 }, 'P1-Rock': { x: 18, y: 18 }, 'P1-Pawn': { x: 16, y: 18 },
+    'P1-King': { x: 22, y: 12 }, 'P1-Rock': { x: 18, y: 13 }, 'P1-Pawn': { x: 16, y: 13 },
   }), U('P2-King'));
   assert.ok(!inSiegeCastle(takeTurn(advancing).state.units[U('P2-King')]!.pos));
 });
@@ -149,7 +149,7 @@ test('수성 — 성 밖의 King은 성으로 가고, 성 안의 King은 칠 적
 test('방침이 없는 진영(공격자)과 방침 없는 판의 수는 기본 AI 그대로다', () => {
   const at = {
     'P2-King': { x: 12, y: 2 }, 'P2-Bishop': { x: 4, y: 9 }, 'P2-Queen': { x: 20, y: 1 },
-    'P1-King': { x: 12, y: 17 }, 'P1-Rock': { x: 18, y: 15 }, 'P1-Pawn': { x: 10, y: 15 },
+    'P1-King': { x: 12, y: 12 }, 'P1-Rock': { x: 18, y: 10 }, 'P1-Pawn': { x: 10, y: 10 },
   };
   const withPolicy = giveControl(place(siege({ ...EMPTY, stances: { Rock: 'assassinate' } }), at), U('P1-Rock'));
   const without = giveControl(place(siege(), at), U('P1-Rock'));
@@ -163,7 +163,7 @@ function engaged(tactics: TacticRule[]): BattleState {
   const rosters = { P1: ATTACK, P2: [GARRISON[0]!, GARRISON[1]!, R('ga-hu', 'Queen')] };
   let s = place(siege({ ...EMPTY, stances: { Queen: 'advance' }, tactics }, 1, rosters), {
     'P2-King': { x: 12, y: 2 }, 'P2-Bishop': { x: 10, y: 9 }, 'P2-Queen': { x: 3, y: 4 },
-    'P1-King': { x: 22, y: 18 }, 'P1-Rock': { x: 11, y: 10 }, 'P1-Pawn': { x: 16, y: 18 },
+    'P1-King': { x: 22, y: 13 }, 'P1-Rock': { x: 11, y: 10 }, 'P1-Pawn': { x: 16, y: 13 },
   });
   s = learn(s, U('P2-Queen'), [TID('jeung-pok'), TID('gong-po')]);
   const t = giveControl(s, U('P2-Queen'));
@@ -208,7 +208,7 @@ test('책략 방침 — 칠 수 있으면 공격이 먼저다(2026-10-31), 못 �
 
 test('책략 방침 — 조건이 안 서면(조우 없음) 쓰지 않는다', () => {
   const rule: TacticRule = { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' };
-  const s = place(engaged([rule]), { 'P1-Rock': { x: 22, y: 15 } });
+  const s = place(engaged([rule]), { 'P1-Rock': { x: 22, y: 10 } });
   assert.equal(castOf(takeTurn(s).events), undefined);
 });
 
@@ -217,7 +217,7 @@ test('책략 방침 — 조건이 안 서면(조우 없음) 쓰지 않는다', (
 function skillTurn(skills: SkillRule[], sp: number): BattleState {
   const s = giveControl(place(siege({ ...EMPTY, skills }), {
     'P2-King': { x: 12, y: 2 }, 'P2-Bishop': { x: 4, y: 3 }, 'P2-Queen': { x: 20, y: 1 },
-    'P1-King': { x: 22, y: 17 }, 'P1-Rock': { x: 18, y: 18 }, 'P1-Pawn': { x: 16, y: 18 },
+    'P1-King': { x: 22, y: 12 }, 'P1-Rock': { x: 18, y: 13 }, 'P1-Pawn': { x: 16, y: 13 },
   }), U('P2-King'));
   s.sp.P2 = sp;
   return s;

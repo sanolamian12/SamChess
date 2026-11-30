@@ -40,7 +40,7 @@ test('배치 구역 · 기본 배치 · 군량고는 남군과 북군이 180° �
 });
 
 test('orientDeploy — 남군 배치를 북군으로 돌리고, 이미 그 진영 것이면 그대로', () => {
-  const south = [{ unit: 'P1-King' as UnitId, pos: { x: 12, y: 17 } }, { unit: 'P1-Rock' as UnitId, pos: { x: 7, y: 18 } }];
+  const south = [{ unit: 'P1-King' as UnitId, pos: { x: 12, y: 12 } }, { unit: 'P1-Rock' as UnitId, pos: { x: 7, y: 13 } }];
   assert.deepEqual(orientDeploy(south, 'P2'), [
     { unit: 'P2-King', pos: { x: 12, y: 2 } }, { unit: 'P2-Rock', pos: { x: 17, y: 1 } },
   ]);

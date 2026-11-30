@@ -626,9 +626,9 @@ export interface BattleState {
   rngCursor: number;
 
   /**
-   * 판 크기. 대전은 **언제나** `{ x: 25, y: 20 }`이다 — 대전 규모와 무관하다 (GDD §3.1).
-   * 도적떼 방어전만 `{ x: 25, y: 15 }`다 (§5.11). **판 안을 묻는 자리는 전부 이 값을
-   * 읽는다** — `FORMULA.board`를 읽으면 도적떼 판에서 판 밖 5행으로 걸어 나간다.
+   * 판 크기. 대전 · 공성전 · 도적떼는 **언제나** `{ x: 25, y: 15 }`다 — 인원과 무관하다 (GDD §3.1 · §5.11.
+   * 2026-11-30에 대전이 20행에서 15행으로 줄어 도적떼 판과 같아졌다). 튜토리얼만 `ScenarioSetup.board`다.
+   * **판 안을 묻는 자리는 전부 이 값을 읽는다** — `FORMULA.board`를 읽으면 튜토리얼 판 밖으로 걸어 나간다.
    */
   readonly boardSize: Vec2;
   /**
@@ -1254,8 +1254,8 @@ export const FORMULA = {
   /** 등급 환산 점수 — 랭킹·리사이클 공용 */
   gradeScore: { S: 10, A: 8, B: 6, C: 4, D: 2, E: 0 } as Readonly<Record<Grade, number>>,
 
-  /** 맵 고정 크기 (GDD §3.1) */
-  board: { cols: 25, rows: 20, campDepth: 5, deployWidthPerUnit: 5 },
+  /** 맵 고정 크기 (GDD §3.1) — 2026-11-30 기획자: 20행 → **15행**(진영 5행씩 사이 빈 줄 10 → 5. Pawn이 쓰이기까지 너무 오래 걸렸다) */
+  board: { cols: 25, rows: 15, campDepth: 5, deployWidthPerUnit: 5 },
 
   // ── 일기토 · 설전 (GDD §3.11 「수치」, 2026-11-05 기획 확정) ──
   // 엑셀 「공식」 시트에 줄이 생기면 그리로 옮긴다 — 그때까지 정본은 GDD 표와 여기다
