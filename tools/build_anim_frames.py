@@ -39,6 +39,8 @@
   여백은 전원을 구워 잘림이 0이 되는 만큼(2026-11-29 — 위 120 · 양옆 84).
 - 손 보정: `tools/anim_frames_fix.tsv`(이름 · 동작 · 배율 곱)가 원본 한 장의 배율에 곱해진다. 지금은 비어 있다(옛 감녕 · 간옹 보정은 2026-11-29에 걷었다).
 - 방향: 칸을 기준 자세 · 그 좌우 반전과 견줘 반전 쪽이 더 닮은 칸이 많으면 그 장 전체를 뒤집는다(한 장 안은 같은 쪽).
+  그 위에 **이동 · 공격 · 피격은 전원 오른쪽**(2026-11-29 기획자 — 피격은 오른쪽을 본 채 뒤로 넘어진다): `tools/anim_facing.json`
+  (`measure_anim_facing.py`가 얼굴 방향으로 재서 적는다)이 기준 자세(몸통 중심 축으로 반전) · 받은 장을 더 뒤집는다.
 """
 
 from __future__ import annotations
@@ -141,6 +143,12 @@ ORDER: dict[tuple[str, str], tuple[int, ...]] = {
 # 명단 밖 그림의 작업 이름(원본/의 파일 이름) — build_anim_prompts.py의 EXTRA와 같은 이름
 EXTRA_NAMES = {"bandit": "황건적"}
 NO_FLIP: set[tuple[str, str]] = {("동탁", "평상"), ("헌제", "공격")}   # 헌제 공격: 둘이 함께라 방향 판정이 흔들린다
+
+# 오른쪽 보기 — 이동 · 공격 · 피격은 전원 오른쪽을 본다(2026-11-29 기획자. 피격은 오른쪽을 본 채 맞고 뒤로 넘어진다).
+# `tools/measure_anim_facing.py`가 구운 시트를 재서 적는 표 {이름: {동작: ["기준", "사이"]}} — 「기준」은 지금 자세(4 · 9 · 14칸)를
+# 몸통 중심을 축으로 좌우 반전, 「사이」는 받은 장의 칸을 장째 뒤집는다(위 방향 판정 · NO_FLIP 뒤에 한 번 더).
+FACING = ROOT / "tools" / "anim_facing.json"
+TURN: dict[str, dict[str, list[str]]] = json.loads(FACING.read_text(encoding="utf-8")) if FACING.exists() else {}
 
 # ───────────────────────────── 지금 자세 ─────────────────────────────
 
@@ -390,6 +398,19 @@ def person(alpha: np.ndarray) -> dict:
             "upright": (bot - top + 1) / cw >= UPRIGHT, "side": side}
 
 
+def mirror_about(img: np.ndarray, cx: float) -> np.ndarray:
+    """좌우 반전 — 축은 몸통 중심 `cx`(칸 가운데로 뒤집으면 몸이 옆으로 옮겨 다른 칸과 어긋난다). 밀려 나간 곳은 비운다."""
+    w = img.shape[1]
+    shift = int(round(2 * cx - (w - 1)))
+    f = img[:, ::-1]
+    out = np.zeros_like(img)
+    if shift >= 0:
+        out[:, shift:] = f[:, :w - shift]
+    else:
+        out[:, :w + shift] = f[:, -shift:]
+    return out
+
+
 def place(cell: np.ndarray, scale: float, anchor_x: float, foot: float, rec: dict, shadow_x: float, shadow_w: float,
           head_anchor: tuple[float, float] | None = None, floor_all: bool = False) -> np.ndarray:
     """원본 칸을 배율대로 줄여 칸에 — 몸 바닥은 기준 자세의 발 자리, **몸통 중심은 기준 자세의 몸통 중심**(2026-11-29 — 휘두른
@@ -434,7 +455,7 @@ HEAD_CLAMP = 1.15   # 키(피격은 넓이)로 잰 배율이 머리로 잰 배�
 
 def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shadow_w: float,
                   refs: list[tuple[tuple, float]], head_anchor: tuple[float, float] | None = None,
-                  idle_rgba: np.ndarray | None = None) -> list[np.ndarray] | None:
+                  idle_rgba: np.ndarray | None = None, sig_rgba: np.ndarray | None = None) -> list[np.ndarray] | None:
     """refs — 머리를 찾을 기준 머리들(머리 특징점, 이 동작 기준 자세 머리에 대한 크기 비)."""
     path = next((p for d in (SRC, DONE) for p in (d / f"{name}_{motion}.{e}" for e in EXTS) if p.exists()), None)
     if path is None:
@@ -442,9 +463,12 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     rows, cols = GRID_FOR.get((name, motion), GRID[motion])
     cells = split_cells(path, rows, cols)
     # 방향 — 기준 자세와 견줘 반전이 더 닮은 칸이 많으면 그 장 전체를 뒤집는다
-    sig = signature(base_rgba)
+    sig = signature(base_rgba if sig_rgba is None else sig_rgba)   # 뒤집기 전 기준 자세 — `TURN`은 그 결과에 더하는 표다
     flips = sum(float((signature(c) * sig).mean()) < float((signature(c[:, ::-1]) * sig).mean()) for c in cells)
     flip = flips * 2 > len(cells) and (name, motion) not in NO_FLIP
+    if "사이" in TURN.get(name, {}).get(motion, []):
+        flip = not flip
+        rec["turn"] = True
     if flip:
         cells = [np.ascontiguousarray(c[:, ::-1]) for c in cells]
     # 사람 키 — 선 칸들의 「기준 자세 키 ÷ 칸 키」 가운데값. 한 장에 배율 하나.
@@ -480,7 +504,7 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     if mul:
         scale *= mul
         how += f" · 손 보정 ×{mul}"
-    rec.update(cells=len(cells), flip=flip, scale=round(scale, 4), s_height=round(s_height, 4),
+    rec.update(cells=len(cells), flip=flip, turn=rec.get("turn", False), scale=round(scale, 4), s_height=round(s_height, 4),
                s_head=round(s_head, 4) if s_head else None, how=how, head_cells=len(sure),
                pool=len(pool), cell=[{} for _ in cells])
     foot = float(np.nonzero(body_of(base_rgba[..., 3]).any(1))[0].max())
@@ -546,6 +570,11 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
     xs = np.nonzero(body_of(poses[0][..., 3]).any(0))[0]
     shadow_w = float(xs.max() - xs.min() + 1)
     got: dict[str, list[np.ndarray] | None] = {}
+    raw = list(poses)                      # 방향 판정은 뒤집기 전 기준 자세와 (`TURN`의 뜻)
+    turn = TURN.get(o["name"], {})
+    for m, k in BASE.items():
+        if "기준" in turn.get(m, []):
+            poses[k] = mirror_about(poses[k], person(poses[k][..., 3])["cx"])
     head_f = [feats(head_crop(p)) for p in poses]
     pose_f = [feats(p) for p in poses]
     pose_side = [person(p[..., 3])["side"] for p in poses]
@@ -562,7 +591,9 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
                     if r is not None and 0.6 < r < 1.6:
                         refs.append((head_f[k], r))
             anchor = top_of(poses[0][..., 3]) if (o["name"], m) in ANCHOR_HEAD else None   # 평상 자세의 꼭대기 자리
-            got[m] = motion_frames(o["name"], m, poses[b], rec, shadow_w, refs, anchor, poses[0])
+            got[m] = motion_frames(o["name"], m, poses[b], rec, shadow_w, refs, anchor, poses[0], raw[b])
+            if "기준" in turn.get(m, []):
+                rec["turn_base"] = True
             if got[m]:
                 sides = [person(f[..., 3])["side"] for f in got[m]]
                 rec["sides"] = sides
@@ -607,6 +638,8 @@ def summary(rep: dict) -> str:
         t = f"{m} ×{r['scale']:.2f}({r['how']})"
         if r["flip"]:
             t += " 뒤집음"
+        if r.get("turn") or r.get("turn_base"):
+            t += " 오른쪽으로(" + " · ".join(k for k, v in (("기준", r.get("turn_base")), ("사이", r.get("turn"))) if v) + ")"
         if "order" in r:
             t += f" 순서 {'-'.join(str(j + 1) for j in r['order'])}({r['order_by']})"
         cut = [f"{k + 1}칸 {c['lost']}%" for k, c in enumerate(r["cell"]) if c.get("lost", 0) > 0.2]
