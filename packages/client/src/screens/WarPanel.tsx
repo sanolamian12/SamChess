@@ -18,14 +18,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  WAR_POLL_MS, garrisonOf, grainCost, isWarOpen, opponentMembers, rewardTier, winChance,
+  WAR_POLL_MS, attackSquadOf, grainCost, isWarOpen, opponentMembers,
 } from '@samchess/meta';
 import type { MatchOpponent, PlayerProfile, Squad, WarSquadView, WarStatus, WarView } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { connectWarBattle } from '../battle/online.ts';
 import type { OnlineTransport } from '../battle/online.ts';
 import { currentSession } from '../meta/auth.ts';
-import { answerWar, fetchWar, replyWar } from '../meta/war.ts';
+import { cancelWar, fetchWar, replyWar } from '../meta/war.ts';
 import { GameIcon } from './GameIcon.tsx';
 import { GrainCost } from './GrainCost.tsx';
 import { t } from '../i18n/index.ts';
@@ -118,49 +118,29 @@ export function WarOutbox({ initial, squad, myPower, grain, onBattle, onEnd, onS
   // 화면을 떠나면 걸어 둔 것을 거둔다 — 수락된 뒤라면 방이 사람을 기다리다 접힌다(참가비 없음)
   useEffect(() => () => {
     const w = live.current;
-    if (isWarOpen(w.status) && w.status !== 'accepted') void answerWar(w.id, false);
+    if (isWarOpen(w.status) && w.status !== 'accepted') void cancelWar(w.id);
   }, []);
 
-  const answer = async (accept: boolean): Promise<void> => {
+  const cancel = async (): Promise<void> => {
     if (busy) return;
     setBusy(true);
-    const r = await answerWar(war.id, accept);
+    const r = await cancelWar(war.id);
     setBusy(false);
     if (r.ok) set(r.war);
     else { const again = await fetchWar(war.id); if (again.ok) set(again.war); }
   };
 
   const city = war.defender.cityName;
-  const foe = war.defenderSquad;
   return (
     <div className="war-box" data-war={war.id} data-war-role="attacker" data-war-status={war.status}>
       {war.status === 'sent' && <p className="row" data-field="warState">{t('war.sending', { city })}</p>}
       {war.status === 'delivered' && (
         <p className="row" data-field="warState">{t('war.waitReply', { city })} <b data-field="warLeft">{t('war.left', { n: left ?? 0 })}</b></p>
       )}
-      {war.status === 'replied' && foe && (
-        <>
-          <p className="row" data-field="warState">{t('war.replied', { city })}</p>
-          <SquadBrief squad={foe} field="foeSquad" />
-          <p className="row" data-field="odds">
-            {t('match.odds', { mine: myPower.toLocaleString(), theirs: foe.power.toLocaleString(), pct: Math.round(winChance(myPower, foe.power) * 100) })}
-          </p>
-          {rewardTier({ mine: myPower, theirs: foe.power }) === 'weak' && (
-            <p className="note" data-field="weak"><GameIcon name="mk-warn" label={t('siege.weak')} text /></p>
-          )}
-          <p className="hint" data-field="warLeft">{t('war.acceptLeft', { n: left ?? 0 })}</p>
-        </>
-      )}
       {(war.status === 'accepted' || war.status === 'started') && <p className="row" data-field="warState">{t('war.joining')}</p>}
       <div className="srt-modal-acts">
-        {war.status === 'replied' && (
-          <button className="btn primary wide" data-action="warAccept" disabled={busy} onClick={() => { void answer(true); }}>
-            <span className="lbl">{t('war.accept')}</span>
-            <GrainCost n={grainCost(war.attackerSquad.entries.length)} have={grain} />
-          </button>
-        )}
         {isWarOpen(war.status) && war.status !== 'accepted' && (
-          <button className="btn wide" data-action="warCancel" disabled={busy} onClick={() => { void answer(false); }}>
+          <button className="btn wide" data-action="warCancel" disabled={busy} onClick={() => { void cancel(); }}>
             {t('war.cancel')}
           </button>
         )}
@@ -177,9 +157,9 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
   initial: WarView; profile: PlayerProfile; onBattle: WarBattle; onClose: () => void;
 }): React.JSX.Element {
   const { war, set, left } = useWar(initial);
-  // 응전하는 부대 = 수비대(성립할 때만). 응전한 뒤에는 서버에 적힌 부대
-  const garrison = garrisonOf(profile);
-  const pick = garrison?.id ?? null;
+  // 수락하면 서는 부대 = 공격대(성립할 때만, 2026-12-01). 수락한 뒤에는 서버에 적힌 부대
+  const attack = attackSquadOf(profile);
+  const pick = attack?.id ?? null;
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState<WarEnd | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -188,11 +168,11 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
   useEffect(() => { const why = endOf(war); if (why) setEnd(why); }, [war.status]);
   useJoin(war, mine, onBattle, setEnd);
 
-  const reply = async (squadId: string | null): Promise<void> => {
+  const reply = async (accept: boolean): Promise<void> => {
     if (busy) return;
     setBusy(true);
     setErr(null);
-    const r = await replyWar(war.id, squadId);
+    const r = await replyWar(war.id, accept);
     setBusy(false);
     if (r.ok) { set(r.war); return; }
     if (r.code === 'war.stale') { const again = await fetchWar(war.id); if (again.ok) set(again.war); return; }
@@ -218,8 +198,6 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
             )}
             <p className="hint" data-field="warLeft">{t('war.replyLeft', { n: left ?? 0 })}</p>
           </>
-        ) : war.status === 'replied' ? (
-          <p className="row" data-field="warState">{t('war.in.waitAccept')}</p>
         ) : war.status === 'accepted' || war.status === 'started' ? (
           <p className="row" data-field="warState">{t('war.joining')}</p>
         ) : null}
@@ -229,11 +207,11 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
             <button className="btn wide" data-action="warOk" onClick={onClose}>{t('war.ok')}</button>
           ) : war.status === 'delivered' ? (
             <>
-              <button className="btn primary wide" data-action="warFight" disabled={busy || !pick} onClick={() => { void reply(pick); }}>
+              <button className="btn primary wide" data-action="warFight" disabled={busy || !pick} onClick={() => { void reply(true); }}>
                 <span className="lbl">{t('war.in.fight')}</span>
-                <GrainCost n={grainCost(garrison?.picks.length ?? war.attackerSquad.entries.length)} have={profile.grain} />
+                <GrainCost n={grainCost(attack?.picks.length ?? war.attackerSquad.entries.length)} have={profile.grain} />
               </button>
-              <button className="btn wide" data-action="warDecline" disabled={busy} onClick={() => { void reply(null); }}>
+              <button className="btn wide" data-action="warDecline" disabled={busy} onClick={() => { void reply(false); }}>
                 {t('war.in.decline')}
               </button>
             </>

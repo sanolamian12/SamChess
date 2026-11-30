@@ -139,7 +139,7 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /defense/seen': [],
   'POST /war/declare': [],
   'POST /war/:id/reply': [],
-  'POST /war/:id/accept': [],
+  'POST /war/:id/cancel': [],
   // 도적떼 — 이기면 보상, 지면 약탈(줄어듦)
   'POST /raid/start': [],
   'POST /raid/surrender': BATTLE,

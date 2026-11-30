@@ -283,7 +283,7 @@ function TargetModal({ profile, mode, squad, row, myPower, onClose, onGone, onSt
   const [war, setWar] = useState<WarView | null>(null);
   /** 회신이 왔다 — 수비군 칸은 접는다(상대가 수비군이 아닌 부대로 응전할 수 있다) */
   const [warStatus, setWarStatus] = useState<WarStatus | null>(null);
-  const answered = war !== null && (warStatus === 'replied' || warStatus === 'accepted' || warStatus === 'started');
+  const answered = war !== null && (warStatus === 'accepted' || warStatus === 'started');
   const opponent: MatchOpponent = { kind: 'online', id: row.defenderId, squadName: row.squadName, entries: row.entries, power: row.power };
   const members = opponentMembers(opponent);
   const weak = rewardTier({ mine: myPower, theirs: row.power }) === 'weak';
@@ -309,7 +309,7 @@ function TargetModal({ profile, mode, squad, row, myPower, onClose, onGone, onSt
     if (busy) return;
     setBusy(true);
     setErr(null);
-    const r = await declareWar(row.defenderId, mode, squad.id);
+    const r = await declareWar(row.defenderId);
     setBusy(false);
     if (r.ok) { setWar(r.war); return; }
     // 방금 끊었다 — 공성전으로 칠 수 있다. 상세가 그 자리에서 공성전 모양이 된다

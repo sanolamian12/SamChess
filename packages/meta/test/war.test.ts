@@ -1,77 +1,74 @@
 /**
- * 선전포고 (2026-10-28, `war.ts` · GDD §8.8 단계 4). 시계는 가짜 시계다.
+ * 선전포고 = 야전 (2026-10-28, `war.ts` · GDD §8.8 단계 4 · 2026-12-01 부대 통합 4단계 ③). 시계는 가짜 시계다.
  *
  * 여기서 고정하는 것.
- *  - **만료는 읽을 때 난다** — 걸음마다 제 시각에서 제 한도를 잰다(전달은 접속 판정 · 응답은 화면에 뜬 순간부터)
- *  - **걸 수 있는가의 순서** — 낮은 도시 → 미접속 → 전투 중 → 내가 건 것 → 상대가 받은 것 → 쿨다운 → 출전 조건
- *  - **보여 주는 부대와 싸우는 부대가 같다** — 계정의 부대 id에서 내고, 다른 모드 · 성립 안 하는 부대는 `null`
+ *  - **건 쪽의 기다림은 건 순간부터 2분** — 전해지기 전이든 뒤든. 수락 뒤 입장은 수락 시각부터
+ *  - **걸 수 있는가의 순서** — 미접속 → 전투 중 → 상대 공격대 없음 → 내가 건 것 → 상대가 받은 것 → 쿨다운 → 출전 조건. 도시 레벨은 안 본다
+ *  - **쿨다운은 그 상대에게 건 마지막 선전포고가 끝난 뒤 5분** — 판이 선 것도
+ *  - **야전 목록** — 전투력이 가까운 다섯, 쿨다운 중인 사람은 흐리게(빼지 않는다), 공격대가 없는 사람은 뺀다
+ *  - **보여 주는 부대와 싸우는 부대가 같다**
  *  - 값들의 관계(`WAR_INVARIANTS`)
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  BASIC_TUTORIALS, SORTIE_TUTORIALS, WAR_ACCEPT_MS, WAR_COOLDOWN_MS, WAR_DELIVER_MS, WAR_INVARIANTS, WAR_JOIN_MS, WAR_REPLY_MS,
-  createProfile, declareGate, garrisonOf, isWarOpen, viewWar, warEndedAt, warEnlist, warReadyGate, warRemainingMs,
-  warSquadView, warStatusAt,
+  FIELD_LIST_LIMIT, SORTIE_TUTORIALS, WAR_ANSWER_MS, WAR_COOLDOWN_MS, WAR_INVARIANTS, WAR_JOIN_MS,
+  attackSquadOf, createProfile, declareGate, fieldTargets, isWarOpen, viewWar, warAttackView, warCooldownSec, warEndedAt, warEnlist,
+  warReadyGate, warRemainingMs, warSquadView, warStatusAt,
 } from '../src/index.ts';
-import type { DeclareFacts, PlayerProfile, WarRecord } from '../src/index.ts';
+import type { DeclareFacts, FieldCandidate, PlayerProfile, WarRecord } from '../src/index.ts';
 import { withGarrisons } from './fixtures.ts';
 
 const T0 = Date.UTC(2026, 9, 28, 3, 0, 0);
 
-function city(level = 2, grain = 40): PlayerProfile {
-  return withGarrisons({ ...createProfile('야전성', 9), cityLevel: level, grain, grainAt: T0, tutorial: { done: [...SORTIE_TUTORIALS] } });
+function city(level = 2, grain = 40, name = '야전성', size = 3): PlayerProfile {
+  return withGarrisons({ ...createProfile(name, 9), cityLevel: level, grain, grainAt: T0, tutorial: { done: [...SORTIE_TUTORIALS] } },
+    { attack: size });
 }
 
 function record(over: Partial<WarRecord> = {}): WarRecord {
-  const sq = { squadId: 's1', squadName: '수비3', power: 500, entries: [] };
+  const sq = { squadId: 'atk', squadName: '가', power: 500, entries: [] };
   return {
     id: 'w1',
     attacker: { uid: 'A', cityName: '가', cityLevel: 2 }, defender: { uid: 'D', cityName: '나', cityLevel: 2 },
     attackerSquad: sq, defenderSquad: null, status: 'sent',
-    createdAt: T0, deliveredAt: null, repliedAt: null, acceptedAt: null, endedAt: null, ...over,
+    createdAt: T0, deliveredAt: null, acceptedAt: null, endedAt: null, ...over,
   };
 }
 
 describe('걸음과 만료', () => {
-  it('전달은 접속 판정 안에서만 기다린다', () => {
+  it('★ 건 쪽의 기다림은 건 순간부터 2분 — 전해지기 전이든 뒤든', () => {
     const w = record();
-    assert.equal(warStatusAt(w, T0 + WAR_DELIVER_MS - 1), 'sent');
-    assert.equal(warStatusAt(w, T0 + WAR_DELIVER_MS), 'expired');
-    assert.equal(warEndedAt(w, T0 + WAR_DELIVER_MS + 9_000), T0 + WAR_DELIVER_MS);
+    assert.equal(warStatusAt(w, T0 + WAR_ANSWER_MS - 1), 'sent');
+    assert.equal(warStatusAt(w, T0 + WAR_ANSWER_MS), 'expired');
+    assert.equal(warEndedAt(w, T0 + WAR_ANSWER_MS + 9_000), T0 + WAR_ANSWER_MS);
+    const shown = record({ status: 'delivered', deliveredAt: T0 + 100_000 });
+    assert.equal(warRemainingMs(shown, T0 + 100_000), WAR_ANSWER_MS - 100_000, '늦게 떴으면 남은 시간도 그만큼 적다');
+    assert.equal(warStatusAt(shown, T0 + WAR_ANSWER_MS), 'expired');
   });
 
-  it('응답 30초는 화면에 뜬 순간부터 센다 — 건 시각이 아니다', () => {
-    const shown = T0 + 25_000;
-    const w = record({ status: 'delivered', deliveredAt: shown });
-    assert.equal(warStatusAt(w, T0 + WAR_REPLY_MS + 1_000), 'delivered', '건 뒤 31초여도 뜬 뒤로는 6초다');
-    assert.equal(warRemainingMs(w, shown + 10_000), WAR_REPLY_MS - 10_000);
-    assert.equal(warStatusAt(w, shown + WAR_REPLY_MS), 'expired');
+  it('수락 뒤 입장은 수락 시각부터 잰다', () => {
+    const a = record({ status: 'accepted', deliveredAt: T0, acceptedAt: T0 + 110_000 });
+    assert.equal(warStatusAt(a, T0 + WAR_ANSWER_MS + 5_000), 'accepted', '2분이 지나도 수락했으면 입장을 기다린다');
+    assert.equal(warStatusAt(a, T0 + 110_000 + WAR_JOIN_MS), 'expired');
   });
 
-  it('수락 · 입장도 각자 제 시각에서 잰다', () => {
-    const r = record({ status: 'replied', deliveredAt: T0, repliedAt: T0 + 10_000 });
-    assert.equal(warStatusAt(r, T0 + 10_000 + WAR_ACCEPT_MS - 1), 'replied');
-    assert.equal(warStatusAt(r, T0 + 10_000 + WAR_ACCEPT_MS), 'expired');
-    const a = record({ status: 'accepted', acceptedAt: T0 + 20_000 });
-    assert.equal(warStatusAt(a, T0 + 20_000 + WAR_JOIN_MS), 'expired');
-  });
-
-  it('끝난 걸음은 시간이 지나도 그대로 · 열린 걸음은 넷', () => {
+  it('끝난 걸음은 시간이 지나도 그대로 · 열린 걸음은 셋 · 옛 줄의 replied는 끝난 것', () => {
     for (const s of ['started', 'declined', 'cancelled'] as const) {
       assert.equal(warStatusAt(record({ status: s, endedAt: T0 }), T0 + 10 * WAR_COOLDOWN_MS), s);
       assert.equal(warRemainingMs(record({ status: s, endedAt: T0 }), T0), null);
     }
-    assert.deepEqual(['sent', 'delivered', 'replied', 'accepted', 'started', 'declined', 'cancelled', 'expired'].filter((s) => isWarOpen(s as never)),
-      ['sent', 'delivered', 'replied', 'accepted']);
+    assert.deepEqual(['sent', 'delivered', 'accepted', 'started', 'declined', 'cancelled', 'expired'].filter((s) => isWarOpen(s as never)),
+      ['sent', 'delivered', 'accepted']);
+    assert.equal(warStatusAt(record({ status: 'replied' }), T0), 'expired');
   });
 
   it('보는 사람에 따라 역할만 다르다', () => {
     const w = record({ status: 'delivered', deliveredAt: T0 });
     assert.equal(viewWar(w, 'A', T0).role, 'attacker');
     assert.equal(viewWar(w, 'D', T0).role, 'defender');
-    assert.equal(viewWar(w, 'D', T0 + WAR_REPLY_MS).status, 'expired');
+    assert.equal(viewWar(w, 'D', T0 + WAR_ANSWER_MS).status, 'expired');
   });
 
   it('값들의 관계', () => {
@@ -79,33 +76,42 @@ describe('걸음과 만료', () => {
   });
 });
 
+describe('쿨다운 — 그 상대에게 건 마지막 선전포고가 끝난 뒤 5분', () => {
+  it('거절 · 판이 선 것 · 시간 초과 모두 끝난 시각부터', () => {
+    assert.equal(warCooldownSec(null, T0), null);
+    assert.equal(warCooldownSec(record({ status: 'declined', endedAt: T0 }), T0 + 60_000), 240);
+    assert.equal(warCooldownSec(record({ status: 'started', endedAt: T0 }), T0 + 60_000), 240, '판이 선 것도 센다');
+    assert.equal(warCooldownSec(record(), T0 + WAR_ANSWER_MS + 60_000), 240, '시간 초과는 2분이 끝난 순간부터');
+    assert.equal(warCooldownSec(record({ status: 'declined', endedAt: T0 }), T0 + WAR_COOLDOWN_MS), null);
+    assert.equal(warCooldownSec(record(), T0 + 1_000), null, '아직 열린 것은 여기서 안 센다(war.pending이 막는다)');
+  });
+});
+
 describe('걸 수 있는가', () => {
   const facts = (over: Partial<DeclareFacts> = {}): DeclareFacts => ({
-    attacker: city(), defenderCityLevel: 2, size: 3, defenderOnline: true, defenderBusy: false,
-    attackerOpen: false, defenderOpen: false, lastRefusedAt: null, nowMs: T0, ...over,
+    attacker: city(), size: 3, defenderOnline: true, defenderBusy: false, defenderHasSquad: true,
+    attackerOpen: false, defenderOpen: false, cooldownSec: null, ...over,
   });
   const code = (f: DeclareFacts): string | undefined => { const r = declareGate(f); return r.ok ? undefined : r.code; };
 
-  it('다 갖추면 건다', () => assert.equal(declareGate(facts()).ok, true));
+  it('다 갖추면 건다 — 도시 레벨은 안 본다', () => {
+    assert.equal(declareGate(facts()).ok, true);
+    assert.equal(declareGate(facts({ attacker: city(9) })).ok, true);
+  });
 
   it('막는 것마다 제 코드 — 앞의 것이 먼저다', () => {
-    assert.equal(code(facts({ defenderCityLevel: 1, defenderOnline: false })), 'siege.lowerCity');
     assert.equal(code(facts({ defenderOnline: false, defenderBusy: true })), 'war.offline');
-    assert.equal(code(facts({ defenderBusy: true, attackerOpen: true })), 'war.busy');
+    assert.equal(code(facts({ defenderBusy: true, defenderHasSquad: false })), 'war.busy');
+    assert.equal(code(facts({ defenderHasSquad: false, attackerOpen: true })), 'war.noFoeSquad');
     assert.equal(code(facts({ attackerOpen: true, defenderOpen: true })), 'war.pending');
-    assert.equal(code(facts({ defenderOpen: true })), 'war.engaged');
+    assert.equal(code(facts({ defenderOpen: true, cooldownSec: 9 })), 'war.engaged');
+    const r = declareGate(facts({ cooldownSec: 240 }));
+    assert.equal(!r.ok && r.code, 'war.cooldown');
+    assert.equal(!r.ok && r.params?.['sec'], 240);
     assert.equal(code(facts({ attacker: city(2, 1) })), 'war.noGrain');
     // 참가비는 거는 부대의 인원 — 군량 4면 4명은 되고 5명은 안 된다
     assert.equal(declareGate(facts({ attacker: city(2, 4), size: 4 })).ok, true);
     assert.equal(code(facts({ attacker: city(2, 4), size: 5 })), 'war.noGrain');
-  });
-
-  it('같은 상대에게는 5분 쿨다운 — 남은 초를 싣는다', () => {
-    const r = declareGate(facts({ lastRefusedAt: T0 - 60_000 }));
-    assert.equal(r.ok, false);
-    assert.equal(!r.ok && r.code, 'war.cooldown');
-    assert.equal(!r.ok && r.params?.['sec'], 240);
-    assert.equal(declareGate(facts({ lastRefusedAt: T0 - WAR_COOLDOWN_MS })).ok, true);
   });
 
   it('튜토리얼을 안 끝냈으면 출전 조건의 코드', () => {
@@ -115,10 +121,45 @@ describe('걸 수 있는가', () => {
   });
 });
 
+describe('야전 목록 — 전투력이 가까운 다섯', () => {
+  const cand = (uid: string, size: number, over: Partial<FieldCandidate> = {}): FieldCandidate =>
+    ({ uid, profile: city(2, 40, `도시${uid}`, size), lastWar: null, ...over });
+
+  it('★ 가까운 차례 · 다섯까지 · 줄의 값(인원 · 전투력 · 야전 전적 · King)', () => {
+    const cands = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((u, i) => cand(u, 3 + (i % 3)));
+    const powers = new Map(cands.map((c) => [c.uid, warAttackView(c.profile)!.power]));
+    const me = powers.get('d')!;
+    const rows = fieldTargets(me, cands, T0);
+    assert.equal(rows.length, FIELD_LIST_LIMIT);
+    const dist = rows.map((r) => Math.abs(r.power - me));
+    assert.deepEqual(dist, [...dist].sort((x, y) => x - y), '가까운 차례');
+    const all = [...powers.values()].map((p) => Math.abs(p - me)).sort((x, y) => x - y);
+    assert.deepEqual(dist, all.slice(0, FIELD_LIST_LIMIT), '가장 가까운 다섯');
+    const d = rows.find((r) => r.uid === 'd')!;
+    const squad = attackSquadOf(cands[3]!.profile)!;
+    assert.equal(d.size, squad.picks.length);
+    assert.equal(d.king, squad.picks.find((p) => p.piece === 'King')!.officer);
+    assert.equal(d.cityName, '도시d');
+    assert.deepEqual([d.plays, d.wins, d.cooldownSec], [0, 0, null]);
+  });
+
+  it('야전 전적은 field 칸 · 쿨다운 중인 사람은 빼지 않고 남은 초를 싣는다 · 공격대 없는 사람은 뺀다', () => {
+    const won = cand('w', 3);
+    won.profile = { ...won.profile, record: { field: { plays: 10, wins: 7, draws: 0, losses: 3, kills: 0, points: 0 } } };
+    const cool = cand('c', 3, { lastWar: record({ status: 'declined', endedAt: T0 - 60_000 }) });
+    const none = cand('n', 3);
+    none.profile = { ...none.profile, squads: none.profile.squads.filter((s) => s.id !== 'atk') };
+    const rows = fieldTargets(500, [won, cool, none], T0);
+    assert.deepEqual(rows.map((r) => r.uid).sort(), ['c', 'w']);
+    assert.deepEqual([rows.find((r) => r.uid === 'w')!.plays, rows.find((r) => r.uid === 'w')!.wins], [10, 7]);
+    assert.equal(rows.find((r) => r.uid === 'c')!.cooldownSec, 240);
+  });
+});
+
 describe('부대', () => {
   it('보여 주는 부대와 판에 서는 명단이 같은 부대에서 나온다', () => {
     const p = city();
-    const squad = garrisonOf(p)!;
+    const squad = attackSquadOf(p)!;
     const view = warSquadView(p, squad.id)!;
     assert.equal(view.squadName, p.cityName, '남에게 보이는 부대 이름은 도시 이름이다(2026-11-14)');
     assert.equal(view.entries.length, 3);
@@ -129,10 +170,11 @@ describe('부대', () => {
 
   it('덜 찬 부대 · 없는 부대는 null', () => {
     const p = city();
-    const squad = garrisonOf(p)!;
+    const squad = attackSquadOf(p)!;
     const two = { ...p, squads: p.squads.map((s) => (s.id === squad.id ? { ...s, picks: s.picks.slice(0, 2) } : s)) };
     assert.equal(warSquadView(two, squad.id), null);
     assert.equal(warEnlist(two, squad.id, 'P2', T0), null);
     assert.equal(warEnlist(p, 'nope', 'P1', T0), null);
+    assert.equal(warAttackView(two), null, '공격대가 덜 찼으면 야전에 설 부대가 없다');
   });
 });

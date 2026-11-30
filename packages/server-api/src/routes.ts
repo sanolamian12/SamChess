@@ -34,7 +34,9 @@ import type { MailActionResult } from './mail.ts';
 import { recordActive } from './activity.ts';
 import { recordReject } from './ledger.ts';
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
-import { acceptWarAction, declareWarAction, getWarAction, openWarRoomAction, pingAction, replyWarAction } from './war.ts';
+import {
+  cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
+} from './war.ts';
 
 /**
  * 규칙의 거절을 응답 몸으로 — **코드 · 값까지 싣는다** (2026-11-20). 예전에는 문장(`error`)만 실어, 번역 문구가 있어도
@@ -155,8 +157,8 @@ export function registerRoutes(app: FastifyInstance): void {
   });
 
   /**
-   * **선전포고** (2026-10-28, GDD §8.8 단계 4, `war.ts`) — 걸기 · 묻기 · 응전/거절 · 수락/취소. 보내는 것은 부대 id뿐이고
-   * 명단은 서버가 계정에서 낸다. 걸려 있는 동안 두 화면이 5초마다 `GET /war/:id`로 묻는다.
+   * **선전포고 = 야전** (2026-10-28, GDD §8.8 단계 4 · 2026-12-01 부대 통합 4단계 ③, `war.ts`) — 목록 · 걸기 · 묻기 · 수락/거절 · 취소.
+   * 보내는 것은 상대뿐이고 명단은 서버가 두 계정의 공격대에서 낸다. 걸려 있는 동안 두 화면이 5초마다 `GET /war/:id`로 묻는다.
    */
   /**
    * **방어 기록** (2026-10-28, GDD §8.8 단계 5, `defense.ts`) — 목록 · 다시 보기 · 안 본 판 · 다 봤다. 방어자 본인의 줄만 읽는다.
@@ -190,14 +192,20 @@ export function registerRoutes(app: FastifyInstance): void {
     return r;
   });
 
+  // 야전 목록 — 접속 중인 사람 중 전투력이 가까운 다섯([새로 고침]도 이것). `/war/:id`보다 먼저 맞는다(정적 경로)
+  app.get('/war/targets', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return sendAi(reply, await listFieldTargetsAction(user.uid));
+  });
+
   app.post('/war/declare', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = req.body as Partial<{ defenderId: string; squadId: string }>;
-    if (typeof b.defenderId !== 'string' || typeof b.squadId !== 'string') {
-      return reply.code(400).send({ error: 'invalid body' });
-    }
-    return sendAi(reply, await declareWarAction(user.uid, b.defenderId, b.squadId));
+    // 부대는 받지 않는다 — 언제나 공격대다(2026-12-01). 화면이 아직 `squadId`를 보내도 버린다
+    const b = req.body as Partial<{ defenderId: string }>;
+    if (typeof b.defenderId !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    return sendAi(reply, await declareWarAction(user.uid, b.defenderId));
   });
 
   app.get('/war/:id', async (req, reply) => {
@@ -206,20 +214,20 @@ export function registerRoutes(app: FastifyInstance): void {
     return sendAi(reply, await getWarAction(user.uid, (req.params as { id: string }).id));
   });
 
+  // 받은 쪽 — [수락](공격대로 선다) · [거절]
   app.post('/war/:id/reply', async (req, reply) => {
-    const user = await verifyToken(req.headers.authorization);
-    if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = req.body as Partial<{ squadId: string | null }>;
-    if (b.squadId !== null && typeof b.squadId !== 'string') return reply.code(400).send({ error: 'invalid body' });
-    return sendAi(reply, await replyWarAction(user.uid, (req.params as { id: string }).id, b.squadId));
-  });
-
-  app.post('/war/:id/accept', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const b = req.body as Partial<{ accept: boolean }>;
     if (typeof b.accept !== 'boolean') return reply.code(400).send({ error: 'invalid body' });
-    return sendAi(reply, await acceptWarAction(user.uid, (req.params as { id: string }).id, b.accept));
+    return sendAi(reply, await replyWarAction(user.uid, (req.params as { id: string }).id, b.accept));
+  });
+
+  // 건 쪽 — 수락되기 전까지 [취소]
+  app.post('/war/:id/cancel', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return sendAi(reply, await cancelWarAction(user.uid, (req.params as { id: string }).id));
   });
 
   app.post('/siege/match', async (req, reply) => {

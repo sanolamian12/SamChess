@@ -35,8 +35,9 @@ export const SIEGE_LIST_LIMIT = 30;
  * 접속 상태 핑 (2026-10-28, GDD §8.8 단계 3) — 화면이 보이는 동안 `PRESENCE_PING_MS`마다 서버에 「여기 있다」를 보내고,
  * 마지막 핑이 `PRESENCE_ONLINE_MS` 안이면 **접속 중**이다. 핑을 보내는 쪽(클라)과 판정하는 쪽(서버)이 다르므로 값은 여기 하나다.
  */
-export const PRESENCE_PING_MS = 30_000;
-export const PRESENCE_ONLINE_MS = 120_000;
+// 2026-12-01 30초 · 2분 → 10초 · 30초 — 야전 선전포고가 상대에게 빨리 닿고(기다림 최대 2분), 목록에 방금 나간 사람이 안 남게
+export const PRESENCE_PING_MS = 10_000;
+export const PRESENCE_ONLINE_MS = 30_000;
 
 /** 두 값의 관계가 규칙이다 — 핑이 한두 번 늦어도(탭 전환 · 느린 망) 「접속 중」이 깜빡이지 않는다. 회귀가 고정한다 */
 export const PRESENCE_INVARIANTS = [

@@ -1,11 +1,12 @@
 /**
- * 선전포고 (2026-10-28, GDD §8.8 단계 4. 걸음 · 만료 · 걸 수 있는가는 `@samchess/meta`의 `war.ts`).
+ * 선전포고 = 야전 (2026-10-28, GDD §8.8 단계 4 · 2026-12-01 부대 통합 4단계 ③. 걸음 · 만료 · 걸 수 있는가는 `@samchess/meta`의 `war.ts`).
  *
- *  · 걸기(`POST /war/declare`) — 상대 · 모드 · 내 부대 id만 받는다. 서버가 그 순간의 접속 · 전투 중 · 쿨다운 · 출전 조건을 보고
+ *  · 목록(`GET /war/targets`) — 접속 중 · 전투 중 아님 · 열린 선전포고 없음 중 전투력이 가까운 다섯. 최근에 건 사람은 흐리게.
+ *  · 걸기(`POST /war/declare`) — 상대만 받는다(내 공격대로 선다). 서버가 그 순간의 접속 · 전투 중 · 쿨다운 · 출전 조건을 보고
  *    **두 사람을 잠근 채**(`pg_advisory_xact_lock`) 한 줄을 넣는다 — 둘이 동시에 같은 도시에 걸어도 하나만 선다.
  *  · 전하기 — 받는 쪽의 접속 핑(`POST /presence`)이 열린 선전포고를 싣고, 전투 중이 아니면 그 순간을 `delivered_at`으로 적는다.
- *    응답 30초는 거기서부터다(기획자 확정). 걸려 있는 동안 두 화면은 5초마다 `GET /war/:id`로 묻는다.
- *  · 응전 · 거절(`/war/:id/reply`) · 수락 · 취소(`/war/:id/accept`) — 걸음이 맞을 때만, 그 순간의 시각으로 만료를 대 본 뒤에.
+ *    건 쪽의 기다림 2분은 건 순간부터다(기획자 2026-12-01). 걸려 있는 동안 두 화면은 5초마다 `GET /war/:id`로 묻는다.
+ *  · 수락 · 거절(`/war/:id/reply`, 받은 쪽 — 그 순간의 공격대로 선다) · 취소(`/war/:id/cancel`, 건 쪽) — 걸음이 맞을 때만.
  *  · 방 열기(`POST /internal/war/:id/open`) — 대전 서버(`BattleRoom`)가 방을 만들며 부른다. **두 명단 · 배치를 여기서 낸다** —
  *    방이 열리는 시각으로(부상 · 태학 개량 · 컬렉션), 서버의 계정에서. 클라이언트가 보낸 편성은 이 방에서 안 쓴다.
  *
@@ -13,10 +14,12 @@
  */
 import type { PoolClient } from 'pg';
 import {
-  SQUAD_MIN, attackSquadOf, declareGate, isPresent, isWarOpen, isWarRefused, migrateProfile, viewWar, warEndedAt, warEnlist,
-  warReadyGate, squadSlot, warSquadView, warStatusAt,
+  PRESENCE_ONLINE_MS, WAR_ANSWER_MS, WAR_JOIN_MS, declareGate, fieldTargets, isPresent, isWarOpen, migrateProfile, viewWar,
+  warAttackView, warCooldownSec, warEnlist, warReadyGate, warStatusAt,
 } from '@samchess/meta';
-import type { PlayerProfile, WarCity, WarRecord, WarSquadView, WarStatus, TutorialId, WarView, ReasonParams } from '@samchess/meta';
+import type {
+  FieldCandidate, FieldTarget, PlayerProfile, WarCity, WarRecord, WarSquadView, WarStatus, TutorialId, WarView, ReasonParams,
+} from '@samchess/meta';
 import type { BattleMode, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
 import { withCheckout } from './checkout.ts';
 import { pool } from './db.ts';
@@ -32,7 +35,7 @@ interface WarRow {
   attacker: string;
   defender: string;
   mode: BattleMode;
-  status: WarStatus;
+  status: WarStatus | 'replied';
   data: { attacker: WarCity; defender: WarCity; attackerSquad: WarSquadView; defenderSquad: WarSquadView | null };
   created_at: Date;
   delivered_at: Date | null;
@@ -46,7 +49,7 @@ const ms = (d: Date | null): number | null => (d ? d.getTime() : null);
 const toRecord = (r: WarRow): WarRecord => ({
   id: r.id, status: r.status,
   attacker: r.data.attacker, defender: r.data.defender, attackerSquad: r.data.attackerSquad, defenderSquad: r.data.defenderSquad,
-  createdAt: r.created_at.getTime(), deliveredAt: ms(r.delivered_at), repliedAt: ms(r.replied_at),
+  createdAt: r.created_at.getTime(), deliveredAt: ms(r.delivered_at),
   acceptedAt: ms(r.accepted_at), endedAt: ms(r.ended_at),
 });
 
@@ -72,7 +75,7 @@ async function inTx<T>(uids: readonly string[], fn: (tx: PoolClient) => Promise<
 /** 그 사람이 걸었거나 받은, 아직 열린 선전포고 — 한 사람에 하나뿐이다 */
 async function openWarOf(q: PoolClient | typeof pool, uid: string, nowMs: number): Promise<WarRecord | null> {
   const r = await q.query<WarRow>(
-    `select * from wars where (attacker = $1 or defender = $1) and status in ('sent', 'delivered', 'replied', 'accepted')
+    `select * from wars where (attacker = $1 or defender = $1) and status in ('sent', 'delivered', 'accepted')
       order by created_at desc limit 5`, [uid]);
   return r.rows.map(toRecord).find((w) => isWarOpen(warStatusAt(w, nowMs))) ?? null;
 }
@@ -85,7 +88,7 @@ async function warById(q: PoolClient | typeof pool, id: string): Promise<WarReco
 
 /** 걸음을 옮겨 적는다 — 시각 칸은 이름으로 고른다 */
 async function writeStatus(
-  tx: PoolClient, id: string, status: WarStatus, at: 'delivered_at' | 'replied_at' | 'accepted_at' | 'ended_at', nowMs: number,
+  tx: PoolClient, id: string, status: WarStatus, at: 'delivered_at' | 'accepted_at' | 'ended_at', nowMs: number,
   data?: WarRow['data'],
 ): Promise<void> {
   await tx.query(
@@ -146,9 +149,44 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
   }
 }
 
-/** 선전포고를 건다 — 보내는 것은 「누구에게 · 어느 모드 · 내 공격대(칸 id)」뿐이다 */
-export async function declareWarAction(uid: string, defenderId: string, squadId: string):
-  Promise<WarAction<{ war: WarView }>> {
+/**
+ * **야전 목록** (2026-12-01) — 접속 중 · 전투 중 아님 · 열린 선전포고 없음 · 내가 아닌 사람 중 내 공격대 전투력에 가까운 다섯
+ * (`fieldTargets`). 내가 최근에 건 사람은 흐리게(`cooldownSec`). [새로 고침]은 이것을 다시 부른다.
+ * 후보는 접속 중인 사람 전부를 읽는다 — 동시 접속이 수백을 넘으면 전투력을 표에 미리 적어 두는 쪽으로 바꾼다.
+ */
+export async function listFieldTargetsAction(uid: string): Promise<WarAction<{ myPower: number | null; rows: FieldTarget[] }>> {
+  const nowMs = Date.now();
+  const me = await getProfile(uid);
+  if (!me) return fail(404, 'war.noProfile', 'no profile');
+  const mine = warAttackView(me);
+  if (!mine) return { ok: true, myPower: null, rows: [] };
+  const since = new Date(nowMs - PRESENCE_ONLINE_MS);
+  const r = await pool.query<{ uid: string; data: unknown }>(
+    `select p.uid, p.data from presence s join profiles p on p.uid = s.uid
+      where s.last_seen_at > $1 and not s.busy and s.uid <> $2`, [since, uid]);
+  if (r.rows.length === 0) return { ok: true, myPower: mine.power, rows: [] };
+  const uids = r.rows.map((x) => x.uid);
+  // 열린 선전포고가 있는 사람(누구에게 걸었든 받았든)은 빠진다 — 이미 다른 판을 기다리는 중이다
+  const open = await pool.query<WarRow>(
+    `select * from wars where (attacker = any($1) or defender = any($1)) and status in ('sent', 'delivered', 'accepted')
+      and created_at > $2`, [uids, new Date(nowMs - WAR_ANSWER_MS - WAR_JOIN_MS)]);
+  const engaged = new Set<string>();
+  for (const w of open.rows.map(toRecord)) {
+    if (isWarOpen(warStatusAt(w, nowMs))) { engaged.add(w.attacker.uid); engaged.add(w.defender.uid); }
+  }
+  // 내가 이 사람들에게 건 마지막 선전포고 — 쿨다운
+  const mineRows = await pool.query<WarRow>(
+    `select distinct on (defender) * from wars where attacker = $1 and defender = any($2) order by defender, created_at desc`, [uid, uids]);
+  const last = new Map(mineRows.rows.map((w) => [w.defender, toRecord(w)]));
+  const cands: FieldCandidate[] = r.rows
+    .filter((x) => !engaged.has(x.uid))
+    .map((x) => ({ uid: x.uid, profile: migrateProfile(x.data), lastWar: last.get(x.uid) ?? null }))
+    .filter((c): c is FieldCandidate => c.profile !== null);
+  return { ok: true, myPower: mine.power, rows: fieldTargets(mine.power, cands, nowMs) };
+}
+
+/** 선전포고를 건다 — 보내는 것은 「누구에게」뿐이다. 내 공격대로 선다 */
+export async function declareWarAction(uid: string, defenderId: string): Promise<WarAction<{ war: WarView }>> {
   if (defenderId === uid) return fail(400, 'siege.self', '내 도시에는 걸 수 없다');
   const nowMs = Date.now();
   const me = await getProfile(uid);   // 내 계정은 정산까지 거친 값(군량)
@@ -160,18 +198,16 @@ export async function declareWarAction(uid: string, defenderId: string, squadId:
     const last = await tx.query<WarRow>(
       'select * from wars where attacker = $1 and defender = $2 order by created_at desc limit 1', [uid, defenderId]);
     const lastRec = last.rows[0] ? toRecord(last.rows[0]) : null;
-    const lastRefusedAt = lastRec && isWarRefused(warStatusAt(lastRec, nowMs)) ? warEndedAt(lastRec, nowMs) : null;
+    const squad = warAttackView(me);
+    if (!squad) return fail(400, 'war.badSquad', '공격대가 성립하지 않는다');
     const gate = declareGate({
-      attacker: me, defenderCityLevel: Math.floor(them.cityLevel), size: attackSquadOf(me)?.picks.length ?? SQUAD_MIN,
-      defenderOnline: presence.online, defenderBusy: presence.busy,
+      attacker: me, size: squad.entries.length,
+      defenderOnline: presence.online, defenderBusy: presence.busy, defenderHasSquad: warAttackView(them) !== null,
       attackerOpen: (await openWarOf(tx, uid, nowMs)) !== null,
       defenderOpen: (await openWarOf(tx, defenderId, nowMs)) !== null,
-      lastRefusedAt, nowMs,
+      cooldownSec: lastRec && !isWarOpen(warStatusAt(lastRec, nowMs)) ? warCooldownSec(lastRec, nowMs) : null,
     });
     if (!gate.ok) return fail(409, gate.code ?? 'war.rejected', gate.reason, gate.params);
-    // 거는 쪽은 **공격대**로 선다(2026-11-14 부대 개편)
-    const squad = squadId === squadSlot('attack') ? warSquadView(me, squadId) : null;
-    if (!squad) return fail(400, 'war.badSquad', '공격대가 아니거나 성립하지 않는다');
     const data: WarRow['data'] = { attacker: cityOf(uid, me), defender: cityOf(defenderId, them), attackerSquad: squad, defenderSquad: null };
     const r = await tx.query<WarRow>(
       `insert into wars (attacker, defender, mode, status, data, created_at) values ($1, $2, $3, 'sent', $4, $5) returning *`,
@@ -187,51 +223,41 @@ export async function getWarAction(uid: string, id: string): Promise<WarAction<{
   return { ok: true, war: viewWar(w, uid, Date.now()) };
 }
 
-/** 받은 쪽 — 제 수비대로 [응전](`squadId`), 또는 [거절](`null`) */
-export async function replyWarAction(uid: string, id: string, squadId: string | null): Promise<WarAction<{ war: WarView }>> {
+/** 받은 쪽 — [수락](`true`, 그 순간의 내 공격대로 선다) 또는 [거절](`false`). 상대 화면에 뜬 뒤에만 */
+export async function replyWarAction(uid: string, id: string, accept: boolean): Promise<WarAction<{ war: WarView }>> {
   const nowMs = Date.now();
-  const me = squadId ? await getProfile(uid) : null;
+  const me = accept ? await getProfile(uid) : null;
   const w0 = await warById(pool, id);
   if (!w0 || w0.defender.uid !== uid) return fail(404, 'war.notFound', '그 선전포고가 없다');
   return inTx([w0.attacker.uid, uid], async (tx) => {
     const w = (await warById(tx, id))!;
-    if (warStatusAt(w, nowMs) !== 'delivered') return fail(409, 'war.stale', '이미 끝났거나 회신한 선전포고다');
-    if (!squadId) {
+    if (warStatusAt(w, nowMs) !== 'delivered') return fail(409, 'war.stale', '이미 끝났거나 답한 선전포고다');
+    if (!accept) {
       await writeStatus(tx, id, 'declined', 'ended_at', nowMs);
       return { ok: true as const, war: viewWar({ ...w, status: 'declined', endedAt: nowMs }, uid, nowMs) };
     }
     if (!me) return fail(404, 'war.noProfile', 'no profile');
-    // 받는 쪽은 **수비대**로 선다 — 제 성을 지키는 판이다(2026-11-14 부대 개편)
-    const squad = squadId === squadSlot('defense') ? warSquadView(me, squadId) : null;
-    if (!squad) return fail(400, 'war.badSquad', '수비대가 아니거나 성립하지 않는다');
+    const squad = warAttackView(me);
+    if (!squad) return fail(400, 'war.badSquad', '공격대가 성립하지 않는다');
     const ready = warReadyGate(me, squad.entries.length);
     if (!ready.ok) return fail(409, ready.code ?? 'war.rejected', ready.reason, ready.params);
     const data: WarRow['data'] = { attacker: w.attacker, defender: w.defender, attackerSquad: w.attackerSquad, defenderSquad: squad };
-    await writeStatus(tx, id, 'replied', 'replied_at', nowMs, data);
-    return { ok: true as const, war: viewWar({ ...w, status: 'replied', repliedAt: nowMs, defenderSquad: squad }, uid, nowMs) };
+    await writeStatus(tx, id, 'accepted', 'accepted_at', nowMs, data);
+    return { ok: true as const, war: viewWar({ ...w, status: 'accepted', acceptedAt: nowMs, defenderSquad: squad }, uid, nowMs) };
   });
 }
 
-/** 건 쪽 — 회신을 보고 [수락](`true`), 또는 언제든 [취소](`false`, 걸어 둔 채 기다리던 중에도) */
-export async function acceptWarAction(uid: string, id: string, accept: boolean): Promise<WarAction<{ war: WarView }>> {
+/** 건 쪽 — 기다리다 [취소] (수락되기 전까지). 화면을 떠날 때도 부른다 */
+export async function cancelWarAction(uid: string, id: string): Promise<WarAction<{ war: WarView }>> {
   const nowMs = Date.now();
-  const me = accept ? await getProfile(uid) : null;
   const w0 = await warById(pool, id);
   if (!w0 || w0.attacker.uid !== uid) return fail(404, 'war.notFound', '그 선전포고가 없다');
   return inTx([uid, w0.defender.uid], async (tx) => {
     const w = (await warById(tx, id))!;
     const status = warStatusAt(w, nowMs);
-    if (!accept) {
-      if (!isWarOpen(status) || status === 'accepted') return fail(409, 'war.stale', '이미 끝났거나 수락한 선전포고다');
-      await writeStatus(tx, id, 'cancelled', 'ended_at', nowMs);
-      return { ok: true as const, war: viewWar({ ...w, status: 'cancelled', endedAt: nowMs }, uid, nowMs) };
-    }
-    if (status !== 'replied') return fail(409, 'war.stale', '수락할 회신이 없다');
-    if (!me) return fail(404, 'war.noProfile', 'no profile');
-    const ready = warReadyGate(me, w.attackerSquad.entries.length);
-    if (!ready.ok) return fail(409, ready.code ?? 'war.rejected', ready.reason, ready.params);
-    await writeStatus(tx, id, 'accepted', 'accepted_at', nowMs);
-    return { ok: true as const, war: viewWar({ ...w, status: 'accepted', acceptedAt: nowMs }, uid, nowMs) };
+    if (status !== 'sent' && status !== 'delivered') return fail(409, 'war.stale', '이미 끝났거나 수락된 선전포고다');
+    await writeStatus(tx, id, 'cancelled', 'ended_at', nowMs);
+    return { ok: true as const, war: viewWar({ ...w, status: 'cancelled', endedAt: nowMs }, uid, nowMs) };
   });
 }
 
