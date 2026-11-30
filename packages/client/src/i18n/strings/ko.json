@@ -2287,6 +2287,7 @@
   "reason.match.grain": "군량이 모자랍니다 — {have}/{need}",
   "reason.match.declineGrain": "대전을 위한 최소군량만 있을 때는 상대 매칭 시 거절을 할 수 없습니다.",
   "reason.squad.dupPiece": "기물은 종류마다 하나만 고르실 수 있습니다",
+  "reason.squad.size": "부대는 {min} ~ {max}명입니다 — 지금 {n}명",
   "reason.squad.needKing": "King(군주)은 반드시 넣으셔야 합니다",
   "reason.squad.dupOfficer": "같은 장수를 두 번 넣으실 수 없습니다",
   "reason.squad.notOwned": "거느리지 않으신 장수입니다 — {name}",

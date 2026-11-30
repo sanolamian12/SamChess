@@ -28,7 +28,8 @@
  * 완성(`mk-done-blue`) · 덜 참(`mk-warn`) 표지. 줄 하나(`SquadLine`)와 단 머리(`SquadHead`)는 부대 편집의 맨 위 판이 그대로 빌린다.
  */
 
-import { PIECE_TYPES, firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 import { guidesEnabled } from './guideScript.ts';
 import type { PlayerProfile, Squad, SquadRole, SquadState } from '@samchess/meta';
 import type { BattleMode } from '@samchess/rules';
@@ -45,7 +46,6 @@ import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
 
-const MODES: readonly BattleMode[] = ['3v3', '5v5'];
 
 export function SquadListScreen({ profile, onBack, onOpen, onFill }: {
   profile: PlayerProfile;
@@ -85,16 +85,17 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill }: {
               {/* 안내 — 위 판 맨 윗줄, 단 머리와 같은 글꼴 · 왼쪽 정렬 (2026-11-17 기획자) */}
               {role === 'attack' && <p className="bar-ttl sql-hint" data-field="hint">{t('squads.hint')}</p>}
               <div className="sql-rows">
-                {/* 단 머리 → 3v3 → 5v5 */}
+                {/* 단 머리 → 칸 하나 (2026-11-30 부대 통합 — 그전에는 3v3 · 5v5 두 줄. 모드 아이콘은 화면 단계에서 걷는다) */}
                 <div className="sql-group" data-role={role}>
                   <SquadHead role={role} />
-                  {MODES.map((mode) => {
-                    const squad = squadAt(profile, mode, role);
-                    const slot = squadSlot(mode, role);
+                  {[role].map(() => {
+                    const squad = squadAt(profile, role);
+                    const slot = squadSlot(role);
+                    const mode = legacyModeOf(squad?.picks.length ?? SQUAD_MAX);
                     return (
                       <SquadLine
-                        key={mode} profile={profile} mode={mode} role={role} squad={squad ?? null}
-                        cue={cue && slot === 'atk-3v3'}
+                        key={slot} profile={profile} mode={mode} role={role} squad={squad ?? null}
+                        cue={cue && slot === 'atk'}
                         onPress={() => (squad ? onOpen(squad.id) : onFill(mode, role))}
                       />
                     );
@@ -183,7 +184,7 @@ export function SquadLine({ profile, mode, role, squad, cue = false, onPress }: 
     </>
   );
   const common = {
-    className: 'sql-row', 'data-slot': squadSlot(mode, role), 'data-mode': mode, 'data-role': role,
+    className: 'sql-row', 'data-slot': squadSlot(role), 'data-mode': mode, 'data-role': role,
     'data-filled': state === 'empty' ? '0' : '1', 'data-state': state, 'data-names': names.join(', '),
   };
   if (!onPress) return <div {...common} data-static="1">{inner}</div>;

@@ -7,7 +7,7 @@
  *
  * 40쪽은 같은 숫자를 세 가지로 요구한다 — **기물별 여섯 줄** · **모드별 두 줄** ·
  * **총합 한 줄**. 셋을 따로 세면 언젠가 서로 어긋나고, 어긋나도 화면은 아무 말도
- * 하지 않는다. 그래서 `{상대}/{모드}/{기물}`로 **교차해 한 번만** 세고 표의 모든
+ * 하지 않는다. 그래서 `{상대}`(2026-11-30 부대 통합 전에는 `{상대}/{모드}`)로 **교차해 한 번만** 세고 표의 모든
  * 줄을 그 합으로 낸다. 「기물별 합 = 총합」이 계약이 아니라 산수가 되는 자리다.
  *
  * ────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@
  * ────────────────────────────────────────────────────────────────
  *
  * 지금 저장은 브라우저지만 서비스는 서버 DB로 간다(기획자). 그래서
- *  - 집계 키는 `{상대}/{모드}/{기물}` — 그대로 테이블의 복합 키다
+ *  - 집계 키는 `{상대}` — 그대로 테이블의 복합 키다
  *  - 이력 한 줄은 평평하고 참조가 없다 — `seq`가 PK, `picks`가 자식 테이블
  *  - 읽는 자리는 **`sumTally()`와 `recentMatches()` 둘뿐**이다 — 옮길 때 이 둘만
  *    쿼리로 갈면 화면은 한 글자도 안 바뀐다
@@ -24,8 +24,7 @@
  * 통산이 조용히 줄어든다 — 「최근 50판」과 「통산 전적」은 다른 것이다.
  */
 
-import { UNITS_PER_SIDE } from '@samchess/rules';
-import type { BattleMode, OfficerId, PieceType } from '@samchess/rules';
+import type { OfficerId, PieceType } from '@samchess/rules';
 import type {
   BattleResult, MatchRow, OfficerInstance, OpponentKind, PlayerProfile, RecordTally,
 } from './types.ts';
@@ -35,7 +34,6 @@ export type RecordFilter = 'all' | OpponentKind;
 export const RECORD_FILTERS: readonly RecordFilter[] = ['all', 'siege', 'field'];
 
 export const OPPONENT_KINDS: readonly OpponentKind[] = ['siege', 'field'];
-export const BATTLE_MODES: readonly BattleMode[] = Object.keys(UNITS_PER_SIDE) as BattleMode[];
 
 /**
  * 브라우저에 남겨 두는 이력의 길이.
@@ -47,9 +45,11 @@ export const MATCH_LOG_CAP = 200;
 
 export const emptyTally = (): RecordTally => ({ plays: 0, wins: 0, draws: 0, losses: 0, kills: 0, points: 0 });
 
-/** 계정 전적의 키 — `siege/3v3`. 기물 차원이 없다(한 판에 여러 기물이 함께 뛴다) */
-export const accountKey = (opponent: OpponentKind, mode: BattleMode): string =>
-  `${opponent}/${mode}`;
+/**
+ * 계정 · 부대 전적의 키 — `siege` · `field`. 모드 축은 2026-11-30 부대 통합에서 걷었다(그전 `siege/3v3`).
+ * 기물 차원이 없다(한 판에 여러 기물이 함께 뛴다)
+ */
+export const accountKey = (opponent: OpponentKind): string => opponent;
 
 /** 한 판을 칸에 더한다. **여기가 `plays = wins + draws + losses`를 지키는 유일한 자리다** */
 export function bumpTally(
@@ -72,7 +72,6 @@ export function bumpTally(
 /** 무엇으로 걸러 셀 것인가. 빠뜨린 것은 「전부」라는 뜻이다 */
 export interface TallyWhere {
   opponent?: OpponentKind;
-  mode?: BattleMode;
   piece?: PieceType;
 }
 
@@ -85,9 +84,8 @@ export interface TallyWhere {
 export function sumTally(record: Record<string, RecordTally>, where: TallyWhere = {}): RecordTally {
   const out = emptyTally();
   for (const [key, cell] of Object.entries(record)) {
-    const [opponent, mode, piece] = key.split('/');
+    const [opponent, piece] = key.split('/');
     if (where.opponent && opponent !== where.opponent) continue;
-    if (where.mode && mode !== where.mode) continue;
     if (where.piece && piece !== where.piece) continue;
     out.plays += cell.plays;
     out.wins += cell.wins;
@@ -107,21 +105,6 @@ export const whereOf = (filter: RecordFilter): TallyWhere =>
 export const accountTally = (profile: PlayerProfile, filter: RecordFilter = 'all'): RecordTally =>
   sumTally(profile.record, whereOf(filter));
 
-/**
- * 41쪽의 모드별 두 줄 — 계정판 `modeRows()`.
- *
- * **화면이 `profile.record`를 직접 훑지 않게 하려고 있다.** 한 줄이면 될 것을
- * 굳이 여기 두는 이유는 키 규약(`{상대}/{모드}`)을 아는 자리를 늘리지 않기
- * 위해서다 — 서버 DB로 옮길 때 갈아야 할 함수가 이 파일 안에만 있어야 한다.
- *
- * **장수 전적을 더해서는 못 만든다** — 한 판에 3~5명이 함께 뛰므로 출전 수가
- * 사람 수만큼 부풀려진다. 그래서 계정 칸을 따로 센다(`bumpTally`가 두 번 부린다).
- */
-export const accountModeRows = (
-  profile: PlayerProfile,
-  filter: RecordFilter = 'all',
-): { mode: BattleMode; tally: RecordTally }[] =>
-  BATTLE_MODES.map((mode) => ({ mode, tally: sumTally(profile.record, { ...whereOf(filter), mode }) }));
 
 export interface MatchQuery {
   filter?: RecordFilter;

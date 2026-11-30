@@ -42,7 +42,7 @@
  */
 
 import {
-  buildingLevel, grainCap, grainCost, hasEmperor,
+  SQUAD_MAX, SQUAD_MIN, buildingLevel, grainCap, grainCost, hasEmperor,
   growthCue, guideSeen, poolCap, poolUsed, SORTIE_TUTORIALS, S_TUTORIAL_OFFICERS, sTutorialId, squadAt, squadSlot, squadStateAt, sumTally,
   tutorialDone, tutorialStatus,
 } from '@samchess/meta';
@@ -66,6 +66,7 @@ import { guidesEnabled } from './guideScript.ts';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel, CityLevelBadge } from './LevelBadge.tsx';
 import { BlinkGlow } from './BlinkGlow.tsx';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 
 
 /** 그림 화살표(`::before`)를 입힌 자리 — 거기서만 문구의 「← 」를 뗀다.
@@ -225,17 +226,17 @@ function PalaceStatus({ profile }: {
  * 단마다 3vs3 · 5vs5의 「편성 완료」 · 「미편성」) — 꼬마 명단과 기물 칸은 부대 관리 화면으로 옮겼다(병영이 빼곡해 보여 두 화면의 정보를 맞바꿨다).
  */
 function BarracksStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element {
-  const cost3 = grainCost('3v3');
-  // 둘 중 **싼 쪽**도 못 내면 어느 문으로도 못 나간다 — 그때만 모자라다고 적는다
-  const low = profile.grain < cost3;
-  const byMode = { '3v3': sumTally(squadAt(profile, '3v3', 'attack')?.record ?? {}), '5v5': sumTally(squadAt(profile, '5v5', 'attack')?.record ?? {}) };
-  // 합은 화면에 안 쓰지만 검사(`data-plays` …)가 읽는다 — 키가 `{상대}/{모드}`라 두 모드 칸이 겹치지 않아 그대로 합친다
-  const attack = sumTally(Object.assign({}, ...MODES.map((m) => squadAt(profile, m, 'attack')?.record ?? {})));
-  // 수성전에서 막은 판 — 방어 기록은 서버에만 있다(`GET /defense`의 `summary.heldByMode`). 못 닿으면 「—」
-  const [held, setHeld] = useState<Record<BattleMode, number> | null>(null);
+  // 부대 통합(2026-11-30) — 공격대는 하나고 전적 줄도 하나다. 줄의 모드 아이콘은 화면 단계(5단계)에서 걷는다(`legacyModeOf`)
+  const atk = squadAt(profile, 'attack');
+  const atkMode = legacyModeOf(atk?.picks.length ?? SQUAD_MAX);
+  // 공격대의 참가비(인원수)도 못 내면 못 나간다 — 그때만 모자라다고 적는다
+  const low = profile.grain < grainCost(atk?.picks.length ?? SQUAD_MIN);
+  const attack = sumTally(atk?.record ?? {});
+  // 수성전에서 막은 판 — 방어 기록은 서버에만 있다(`GET /defense`의 `summary.held`). 못 닿으면 「—」
+  const [held, setHeld] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
-    void fetchDefense().then((d) => { if (alive && d) setHeld(d.summary.heldByMode); });
+    void fetchDefense().then((d) => { if (alive && d) setHeld(d.summary.held); });
     return () => { alive = false; };
   }, []);
   return (
@@ -259,9 +260,7 @@ function BarracksStatus({ profile }: { profile: PlayerProfile }): React.JSX.Elem
         data-plays={attack.plays} data-w={attack.wins} data-d={attack.draws} data-l={attack.losses} data-k={attack.kills}>
         <span className="bar-ttl">{t('barracks.col.record')}</span>
       </div>
-      {MODES.map((m) => (
-        <RecordLine key={m} mode={m} tally={byMode[m]} held={held ? held[m] : null} />
-      ))}
+      <RecordLine mode={atkMode} tally={attack} held={held} />
       <TutorialLine profile={profile} />
       {/* 참가비 줄은 2026-09-16에 뺐다(기획자 지정). **모자랄 때 말하는 것은 남는다** — 그쪽이 「왜 안 되는가」의 답이다 */}
       {/* 모자랄 때는 무관이 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */}
@@ -271,7 +270,6 @@ function BarracksStatus({ profile }: { profile: PlayerProfile }): React.JSX.Elem
   );
 }
 
-const MODES = ['3v3', '5v5'] as const;
 
 /**
  * 모드 전적 한 줄 — 왼쪽 벽에 들여 쓴 3vs3 · 5vs5 아이콘, 오른쪽 벽에 승 · 무 · 패 · 적격파 · 막은 판 (2026-11-16 기획자).
@@ -348,12 +346,12 @@ function SquadStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element
             <img className="bar-sq-role" src={role === 'attack' ? 'icons/battle.png' : 'icons/tutorial/next.png'} alt="" draggable={false} />
             <span className="bar-ttl" data-field="squadHead">{t(role === 'attack' ? 'barracks.squad.attack' : 'barracks.squad.defense')}</span>
           </span>
-          {MODES.map((mode) => {
+          {[legacyModeOf(squadAt(profile, role)?.picks.length ?? SQUAD_MAX)].map((mode) => {
             // 덜 찬 부대도 저장된다(2026-11-17) — 완성만 옥색 「편성 완료」, 덜 찼으면 주홍 「편성 미완료」, 비면 주홍 「미편성」
-            const state = squadStateAt(profile, mode, role);
+            const state = squadStateAt(profile, role);
             const filled = state === 'done';
             return (
-              <span key={mode} className="bar-sq" data-slot={squadSlot(mode, role)} data-filled={filled ? '1' : '0'} data-state={state}>
+              <span key={mode} className="bar-sq" data-slot={squadSlot(role)} data-filled={filled ? '1' : '0'} data-state={state}>
                 <ModeIcon mode={mode} foe={role === 'defense'} />
                 <span className={`frm-stroke ${filled ? 'frm-stroke-open' : 'frm-stroke-locked'} bar-sq-mark`}>
                   {t(filled ? 'barracks.squad.formed' : state === 'partial' ? 'barracks.squad.partial' : 'barracks.squad.unformed')}

@@ -31,7 +31,7 @@
  * | 잔여 군량 | 출전 | 거절 |
  * |---|---|---|
  * | `< cost` | ✕ | — |
- * | `= cost` (3v3 3 · 5v5 5) | ○ | **✕ — 매칭된 상대와 반드시 싸운다** |
+ * | `= cost` (부대 인원 3 ~ 5) | ○ | **✕ — 매칭된 상대와 반드시 싸운다** |
  * | `> cost` | ○ | ○ (거절할 때마다 −1) |
  *
  * **판정이 여기 있는 이유** — 화면이 `grain > 3`을 다시 적으면 참가비나 패널티가
@@ -44,10 +44,10 @@
 
 import { GROWTH, officerById } from '@samchess/data';
 import { hash32 } from '@samchess/rules';
-import type { BattleMode, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
+import type { OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
 import { rawTargetFor, rosterPower, unitRawPower } from './power.ts';
 import { statsFrom, tacticChoices } from './profile.ts';
-import { PIECE_TYPES, grainCost, teamSize } from './roster.ts';
+import { PIECE_TYPES, grainCost } from './roster.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick, StatPick } from './types.ts';
 import { rejectWith } from './reject.ts';
 
@@ -75,9 +75,9 @@ export const MATCH_DECLINE_GRAIN = 1;
  */
 export const ONLINE_SEARCH_MS = 30_000;
 
-/** 출전할 수 있는가 — 참가비만큼 있으면 된다. **AI도 온라인도 같다** */
-export function canStartMatch(profile: PlayerProfile, mode: BattleMode): MetaResult {
-  const cost = grainCost(mode);
+/** 출전할 수 있는가 — 참가비(나가는 부대의 인원 `size`)만큼 있으면 된다. **AI도 온라인도 같다** */
+export function canStartMatch(profile: PlayerProfile, size: number): MetaResult {
+  const cost = grainCost(size);
   if (profile.grain < cost) return no(`군량이 모자랍니다 — ${profile.grain}/${cost}`, 'match.grain', { have: profile.grain, need: cost });
   return { ok: true };
 }
@@ -88,8 +88,8 @@ export function canStartMatch(profile: PlayerProfile, mode: BattleMode): MetaRes
  * 참가비를 남겨 둔 채로 −1을 낼 수 있어야 한다. `grain > cost`로 적으면 패널티가
  * 2로 바뀌는 날 조용히 틀리므로 **뺄셈을 그대로** 적는다.
  */
-export function canDeclineMatch(profile: PlayerProfile, mode: BattleMode): MetaResult {
-  const cost = grainCost(mode);
+export function canDeclineMatch(profile: PlayerProfile, size: number): MetaResult {
+  const cost = grainCost(size);
   if (profile.grain - MATCH_DECLINE_GRAIN < cost) {
     return no(`대전을 위한 최소군량만 있을 때는 상대 매칭 시 거절을 할 수 없습니다.`, 'match.declineGrain');
   }
@@ -102,8 +102,8 @@ export function canDeclineMatch(profile: PlayerProfile, mode: BattleMode): MetaR
  * 조용히 넘기면 「눌렀는데 아무 일도 없다」가 되고, 그건 화면이 [다시 찾기]를
  * 아예 안 그려서 막아야 하는 종류다(§5-20). 규칙 층은 마지막 그물이다.
  */
-export function declineMatch(profile: PlayerProfile, mode: BattleMode): PlayerProfile {
-  const check = canDeclineMatch(profile, mode);
+export function declineMatch(profile: PlayerProfile, size: number): PlayerProfile {
+  const check = canDeclineMatch(profile, size);
   if (!check.ok) rejectWith(check);
   return { ...profile, grain: profile.grain - MATCH_DECLINE_GRAIN };
 }
@@ -257,12 +257,12 @@ function shuffled<T>(items: readonly T[], seed: number): T[] {
  * 화면이 **실제 격차를 보여 주게** 한다(예상 승률이 그 자리에서 나온다).
  */
 export function makeAiOpponent(
-  mode: BattleMode,
+  /** 인원(3 ~ 5) — 지금은 내 부대와 같게 부른다(매칭 개편 때 다시 정한다, 로드맵 결정 13) */
+  size: number,
   targetPower: number,
   seed: number,
   exclude: readonly OfficerId[] = [],
 ): MatchOpponent {
-  const size = teamSize(mode);
   // 「내 장수」는 후보에서 미리 뺀다 — 한 판에 같은 얼굴이 양쪽에 서지 않게
   const banned = new Set(exclude);
   const all = candidates().filter((c) => !banned.has(c.officer));

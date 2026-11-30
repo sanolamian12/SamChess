@@ -44,13 +44,14 @@ import type { ItemData } from '@samchess/data';
 import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
   garrisonMissionPending, heldFor, isInjured, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
-  squadById, squadSlot, teamSize, uncarryItem, validateSquad,
+  SQUAD_MAX, squadById, squadSlot, uncarryItem, validateSquad,
 } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import type { PlayerProfile, RosterPick, Squad, SquadRole } from '@samchess/meta';
-import type { BattleMode, OfficerId, PieceType } from '@samchess/rules';
+import type { OfficerId, PieceType } from '@samchess/rules';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 import { currentSession } from '../meta/auth.ts';
 import { placeBackdrop } from './backdrop.ts';
 import { OfficerPickModal } from './OfficerListScreen.tsx';
@@ -74,20 +75,20 @@ import { useFitText } from './useFitText.ts';
 import { pickEquipName, pickEquipText, pickMarketItemName, pickMarketItemText, pickOfficerName, pickOfficerNameById } from '../i18n/story.ts';
 import { reasonText } from '../i18n/reason.ts';
 
-/** 새 부대의 처음 포지션 (2026-09-17 기획자 확정) */
-const START_PIECES: Record<BattleMode, PieceType[]> = {
-  '3v3': ['King', 'Rock', 'Queen'],
-  '5v5': ['King', 'Rock', 'Queen', 'Bishop', 'Knight'],
-};
+/**
+ * 새 부대의 처음 포지션 (2026-09-17 기획자 확정 — 그때의 5v5 차례). 부대 통합(2026-11-30) 뒤로는 칸이 언제나 **다섯 줄**이고
+ * 3 ~ 5명을 채우면 성립한다 — 줄 수 · 「자리 없음」은 화면 단계(5단계)에서 다시 정한다.
+ */
+const START_PIECES: readonly PieceType[] = ['King', 'Rock', 'Queen', 'Bishop', 'Knight'];
 /** King 줄 밖에서 고를 수 있는 기물 — King은 맨 윗줄에 박혀 있다 */
 const SWAP_PIECES: readonly PieceType[] = PIECE_TYPES.filter((p) => p !== 'King');
 
 
-/** 빈 칸을 채울 껍데기 — 칸(모드 · 역할)과 처음 포지션만 있다 (2026-11-14 부대 개편 — 이름 걸음이 없어졌다) */
-export function emptySquad(mode: BattleMode, role: SquadRole): Squad {
+/** 빈 칸을 채울 껍데기 — 칸(역할)과 처음 포지션만 있다 (2026-11-14 부대 개편 — 이름 걸음이 없어졌다) */
+export function emptySquad(role: SquadRole): Squad {
   return {
-    id: squadSlot(mode, role), role, mode,
-    picks: START_PIECES[mode].map((piece) => ({ piece, officer: '' as OfficerId })),
+    id: squadSlot(role), role,
+    picks: START_PIECES.map((piece) => ({ piece, officer: '' as OfficerId })),
     deploy: { P1: null, P2: null }, record: {},
   };
 }
@@ -100,11 +101,11 @@ interface Slot { piece: PieceType; officer: OfficerId | '' }
  * (덜 찬 부대는 찬 자리만 저장되므로 빈 줄의 기물은 다시 연다).
  */
 function slotsOf(squad: Squad): Slot[] {
-  const size = teamSize(squad.mode);
+  const size = SQUAD_MAX;
   const king = squad.picks.find((p) => p.piece === 'King');
   const out: Slot[] = [{ piece: 'King', officer: king?.officer ?? '' }];
   for (const p of squad.picks) if (p.piece !== 'King') out.push({ piece: p.piece, officer: p.officer });
-  for (const piece of [...START_PIECES[squad.mode], ...SWAP_PIECES]) {
+  for (const piece of [...START_PIECES, ...SWAP_PIECES]) {
     if (out.length >= size) break;
     if (!out.some((s) => s.piece === piece)) out.push({ piece, officer: '' });
   }
@@ -150,7 +151,7 @@ function applyDraft(profile: PlayerProfile, squad: Squad, draft: Draft, nowMs?: 
   const picks = picksOf(draft.slots);
   const deploy = remapDeployment(draft.deployFor, picks, draft.deploy);
   let next = saveSquadSlot(profile, {
-    mode: squad.mode, role: squad.role, picks, deploy,
+    role: squad.role, picks, deploy,
     ...(draft.policy ? { policy: draft.policy } : {}),
   }, nowMs);
   for (const op of draft.held) next = applyHeld(next, op);
@@ -172,7 +173,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
 }): React.JSX.Element {
   useLang();
   const squad = start;
-  const size = teamSize(squad.mode);
+  const size = SQUAD_MAX;
   const isNew = base === null;
 
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -200,7 +201,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const [deployed, setDeployed] = useState(false);
 
   const picks = picksOf(draft.slots);
-  const check = validateSquad(profile, { mode: squad.mode, picks });
+  const check = validateSquad(profile, { picks });
   const complete = check.ok;
   /** 초안을 얹은 계정 — 맨 위 판 · 아이템 · 행동 방침이 본다 */
   const work = useMemo(() => applyDraft(profile, squad, draft), [profile, squad, draft]);
@@ -286,7 +287,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       className="scr-squad-edit scr-squad-members"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="squadEdit" data-squad={squad.id} data-mode={squad.mode} data-new={isNew ? '1' : '0'} data-dirty={dirty ? '1' : '0'}>
+      <div className="place-bar" data-screen="squadEdit" data-squad={squad.id} data-new={isNew ? '1' : '0'} data-dirty={dirty ? '1' : '0'}>
         <button className="btn ghost sm" data-action="back" onClick={() => (dirty ? setLeaving(true) : onBack())}>
           {stripBackArrow(t('squad.cancel'))}
         </button>
@@ -297,7 +298,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         {/* 맨 위 판 — 부대 관리에서 누른 그 줄을 단 머리째로, 초안대로 */}
         <section className="place-panel sqd-list sqe-top" data-field="line">
           <SquadHead role={squad.role} />
-          <SquadLine profile={work} mode={squad.mode} role={squad.role} squad={workSquad} />
+          <SquadLine profile={work} mode={legacyModeOf(Math.max(picks.length, 3))} role={squad.role} squad={workSquad} />
         </section>
 
         {/* 구성원 변경 — 농지 보초병 배치와 같은 줄(기물 · 명단 · 레벨 · 상태 · 병기구), 자리는 늘 다섯 */}

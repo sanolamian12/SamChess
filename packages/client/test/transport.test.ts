@@ -18,7 +18,7 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import {
-  DEPLOY_MS, SCOUT_MS, advanceTime, collectionIntroMs, deployLimitMs, apply, createBattle, isOver, takeTurn,
+  DEPLOY_MS, SCOUT_MS, UNITS_PER_SIDE, advanceTime, collectionIntroMs, deployLimitMs, apply, createBattle, isOver, takeTurn,
 } from '@samchess/rules';
 import type { BattleEvent, BattleMode, BattleState, RosterEntry, Side } from '@samchess/rules';
 import { makeAiOpponent } from '@samchess/meta';
@@ -32,8 +32,8 @@ import { Playback } from '../src/battle/playback.ts';
 
 /** 실측 표본과 같은 방식으로 양쪽 부대를 만든다 (`makeAiOpponent`는 시드에 결정적이다) */
 function rosters(mode: BattleMode, seed: number): Record<Side, RosterEntry[]> {
-  const a = makeAiOpponent(mode, 800, seed);
-  const b = makeAiOpponent(mode, 800, seed + 1000, a.entries.map((e) => e.officer));
+  const a = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed);
+  const b = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed + 1000, a.entries.map((e) => e.officer));
   return { P1: a.entries, P2: b.entries };
 }
 

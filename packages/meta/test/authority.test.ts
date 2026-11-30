@@ -89,7 +89,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       marketInPlay: [{ officer: who!, item: 'tang-yak', battle: 'online' }],
       marketBoughtAt: { 'tang-yak': [T0] },
       collection: { slots: { 'do-won-gyeol-ui': [0] }, completedAt: {} },
-      aiBattle: { status: 'abandoned', mode: '3v3', seed: 5, picks: [], squadId: null, foe: { entries: [], power: 0 }, settledAt: T0 },
+      aiBattle: { status: 'abandoned', seed: 5, picks: [], squadId: null, foe: { entries: [], power: 0 }, settledAt: T0 },
       mailbox: [{ id: 7, exp: T0 + 1, claimed: true }],
     };
     const greedy: PlayerProfile = {
@@ -120,7 +120,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       collection: { slots: { 'do-won-gyeol-ui': [0, 1, 2] }, completedAt: { 'do-won-gyeol-ui': 1 } },
       // 정산된 판을 「싸우는 중」으로 되돌려 같은 승리 기록을 다시 정산받으려 한다
       aiBattle: {
-        status: 'fighting', mode: '3v3', seed: 5, picks: [], squadId: null, foe: { entries: [], power: 0 },
+        status: 'fighting', seed: 5, picks: [], squadId: null, foe: { entries: [], power: 0 },
         startedAt: T0, entries: [], intents: [],
       },
       // 받은 우편의 기록을 지워 같은 보상을 다시 받으려 한다
@@ -130,7 +130,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       // 도시를 황궁까지 올린 척 — 장수 레벨 상한 · 건설 조건이 이걸 본다(2026-11-12)
       cityLevel: 11,
       // 전적 · 승점을 지어낸다 — 랭킹의 정렬 값이다. 이력과 그 번호도 함께
-      record: { 'siege/3v3': { plays: 50, wins: 50, draws: 0, losses: 0, kills: 0, points: 99_999 } },
+      record: { siege: { plays: 50, wins: 50, draws: 0, losses: 0, kills: 0, points: 99_999 } },
       matches: [{ seq: 1 } as PlayerProfile['matches'][number]],
       matchSeq: 999,
       // 260명을 모은 척 — 팬 장수 신청의 1번 자리와 보유 상한 +1을 자칭한다(2026-11-12)
@@ -195,7 +195,7 @@ describe('도시 레벨 · 전적 · 새 계정 — 클라이언트를 믿지 �
     const current = createProfile('신뢰성', 4);
     const tally = { plays: 50, wins: 50, draws: 0, losses: 0, kills: 0, points: 99_999 };
     const greedy: PlayerProfile = {
-      ...current, cityLevel: 11, record: { 'siege/3v3': tally },
+      ...current, cityLevel: 11, record: { siege: tally },
       matches: [{ seq: 1 } as PlayerProfile['matches'][number]], matchSeq: 999,
     };
     const kept = guardServerOwned(greedy, current);
@@ -219,7 +219,7 @@ describe('도시 레벨 · 전적 · 새 계정 — 클라이언트를 믿지 �
     const who = Object.keys(start.roster)[0]! as OfficerId;
     const greedy: PlayerProfile = structuredClone({
       ...start, gold: 999_999, cityLevel: 11, cards: { [who]: 50 } as PlayerProfile['cards'],
-      record: { 'field/5v5': { plays: 9, wins: 9, draws: 0, losses: 0, kills: 0, points: 900 } },
+      record: { field: { plays: 9, wins: 9, draws: 0, losses: 0, kills: 0, points: 900 } },
     });
     greedy.roster[who]!.level = 9;
     // 서버(`saveProfile`)의 첫 저장 = 이름으로 다시 지은 꾸러미를 지킬 값으로

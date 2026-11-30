@@ -182,21 +182,21 @@ export function applyBattleResult(
   seed: number,
 ): { profile: PlayerProfile; rewards: BattleRewards } {
   let next: PlayerProfile = structuredClone(profile);
-  const { result, mode, opponent } = outcome;
+  const { result, opponent } = outcome;
   // ── 전적 — 기물별 × 모드별 × 갈래별로 한 번만 센다 (40쪽) ──
   // **순수 AI 대전은 세지 않는다** (2026-10-28 기획자 확정) — 전적 · 이력 · 승점 어디에도. 보상 · 부상만 아래로 간다
   if (opponent !== 'ai') {
     // 승점은 이긴 판에만 — 계정 · 부대 칸에 같은 값을 더한다. **장수 칸은 없다**(2026-11-20 기획자 — 전적은 부대로 본다)
     const points = result === 'win' ? winPoints(outcome.power) : 0;
     const teamKills = outcome.picks.reduce((n, pick) => n + (outcome.kills?.[pick.officer] ?? 0), 0);
-    bumpTally(next.record, accountKey(opponent, mode), result, teamKills, points);
+    bumpTally(next.record, accountKey(opponent), result, teamKills, points);
 
     // 부대 전적 — `outcome.mySquad`는 **칸 id**다(2026-11-14 부대 개편, 그전에는 부대 이름).
     // 비운 칸·부대 없이 나간 판(mySquad가 `null`)은 조용히 건너뛴다 —
     // 계정 전적과 같은 관용(§7 부대 랭킹, 2026-08-26)
     if (outcome.mySquad) {
       const squad = next.squads.find((s) => s.id === outcome.mySquad);
-      if (squad) bumpTally(squad.record, accountKey(opponent, mode), result, teamKills, points);
+      if (squad) bumpTally(squad.record, accountKey(opponent), result, teamKills, points);
     }
   }
 
@@ -223,7 +223,6 @@ export function applyBattleResult(
   const row: MatchRow = {
     seq: next.matchSeq,
     at: outcome.at,
-    mode,
     opponent,
     opponentId: outcome.opponentId ?? null,
     mySquad: outcome.mySquad ?? null,

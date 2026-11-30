@@ -1535,6 +1535,7 @@
   "reason.match.grain": "Not enough grain — {have}/{need}",
   "reason.match.declineGrain": "With only the minimum grain for battle, you cannot decline a matched opponent.",
   "reason.squad.dupPiece": "You can choose only one piece of each kind",
+  "reason.squad.size": "A squad has {min}–{max} officers — now {n}",
   "reason.squad.needKing": "You must include a King (the ruler)",
   "reason.squad.dupOfficer": "The same officer cannot be placed twice",
   "reason.squad.notOwned": "You do not command {name}",

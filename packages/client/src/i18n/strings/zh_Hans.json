@@ -1535,6 +1535,7 @@
   "reason.match.grain": "军粮不足 — {have}/{need}",
   "reason.match.declineGrain": "仅有对战所需的最低军粮时，无法拒绝匹配到的对手。",
   "reason.squad.dupPiece": "每种棋子只能选一个",
+  "reason.squad.size": "部队为{min}~{max}人 — 现在{n}人",
   "reason.squad.needKing": "必须编入King（君主）",
   "reason.squad.dupOfficer": "同一武将不能编入两次",
   "reason.squad.notOwned": "未拥有该武将 — {name}",

@@ -27,11 +27,11 @@ import { carriedCount, inPlayOf, isCarriedBattle, marketHeldCount, settleCarried
 import { raidActive, raidDay, surrenderRaid } from './raid.ts';
 import { addCard } from './profile.ts';
 import { battleWinsOf } from './wins.ts';
-import { GARRISON_MODES, garrisonOf } from './garrison.ts';
+import { garrisonOf } from './garrison.ts';
 import { squadLabelKo } from './squads.ts';
 import { BASIC_TUTORIALS, S_TUTORIAL_OFFICERS, sTutorialId, sortieGate, tutorialDone, tutorialStatus } from './tutorial.ts';
 import type { CarriedBattle, PlayerProfile } from './types.ts';
-import type { BattleMode, BattlePhase, OfficerId, Side } from '@samchess/rules';
+import type { BattlePhase, OfficerId, Side } from '@samchess/rules';
 
 export type Adjustment =
   | { kind: 'gold' | 'grain' | 'materials'; delta: number }
@@ -562,13 +562,12 @@ export interface AdminPlayStatus {
     sOwned: number;
     sTotal: number;
   };
-  /** 모드마다 지금 서는 수비군(= 수비대 칸, 2026-11-14) — 비었거나 성립하지 않으면 `squad: null`. `name`은 「3v3 수비대」 */
-  garrisons: {
-    mode: BattleMode;
+  /** 지금 서는 수비군(= 수비대 칸) — 비었거나 성립하지 않으면 `squad: null`. `name`은 「수비대」. 2026-11-30 부대 통합 전에는 모드마다 하나(`garrisons`) */
+  garrison: {
     squad: { id: string; name: string } | null;
     /** 방침을 고친 탭 — 비면 전부 기본(그때그때 낸다) */
     customPolicy: ('stances' | 'tactics' | 'skills')[];
-  }[];
+  };
 }
 
 export function adminPlayStatus(profile: PlayerProfile): AdminPlayStatus {
@@ -583,15 +582,10 @@ export function adminPlayStatus(profile: PlayerProfile): AdminPlayStatus {
       sOwned: sStatus.filter((s) => s !== 'hidden').length,
       sTotal: sIds.length,
     },
-    garrisons: GARRISON_MODES.map((mode) => {
-      const squad = garrisonOf(profile, mode);
-      const policy = squad?.policy;
-      return {
-        mode,
-        squad: squad ? { id: squad.id, name: squadLabelKo(squad.id) } : null,
-        customPolicy: (['stances', 'tactics', 'skills'] as const).filter((k) => policy?.[k] !== undefined),
-      };
-    }),
+    garrison: ((squad) => ({
+      squad: squad ? { id: squad.id, name: squadLabelKo(squad.id) } : null,
+      customPolicy: (['stances', 'tactics', 'skills'] as const).filter((k) => squad?.policy?.[k] !== undefined),
+    }))(garrisonOf(profile)),
   };
 }
 
@@ -606,7 +600,6 @@ export interface LiveRoomSummary {
   roomId: string;
   /** 선전포고 방이면 그 선전포고 id — 대기열에서 붙은 판은 `null` */
   war: string | null;
-  mode: BattleMode;
   /** 둘이 모여 방이 열린 시각 */
   openedAt: number;
   phase: BattlePhase;

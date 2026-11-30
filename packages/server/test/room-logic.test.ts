@@ -18,7 +18,7 @@ import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import {
   CHALLENGE_ANSWER_MS, CONTROL_MS, DEPLOY_MS, DUEL_COUNT_MS, DUEL_FIRST_COUNT_MS, DUEL_INTRO_MS, DUEL_MAX_MS, DUEL_OUTRO_MS, DUEL_REVEAL_MS, RECONNECT_GRACE_MS, ROOM_IDLE_MS, SCOUT_MS,
-  DUEL_CHALLENGER_PIECE, SKIP_TO_WIN, TIMING_INVARIANTS, WAITING_MS, applyWire, collectionIntroMs, defaultDeployPos, deployLimitMs,
+  DUEL_CHALLENGER_PIECE, SKIP_TO_WIN, TIMING_INVARIANTS, UNITS_PER_SIDE, WAITING_MS, applyWire, collectionIntroMs, defaultDeployPos, deployLimitMs,
 } from '@samchess/rules';
 import type { BattleMode, Intent, RosterBonus, RosterEntry, ServerMsg, Side, UnitId } from '@samchess/rules';
 import { makeAiOpponent } from '@samchess/meta';
@@ -36,8 +36,8 @@ function enlist(entries: RosterEntry[], id: string, deploy: Enlist['deploy'] = n
 
 /** 두 사람이 방금 모인 방. 시각은 0에서 시작한다 */
 function room(mode: BattleMode = '3v3', seed = 7, deploy?: Record<Side, Enlist['deploy']>): RoomState {
-  const a = makeAiOpponent(mode, 800, seed);
-  const b = makeAiOpponent(mode, 800, seed + 1000, a.entries.map((e) => e.officer));
+  const a = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed);
+  const b = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed + 1000, a.entries.map((e) => e.officer));
   return openRoom(`t-${seed}`, seed, mode, {
     P1: enlist(a.entries, 'alice', deploy?.P1 ?? null),
     P2: enlist(b.entries, 'bob', deploy?.P2 ?? null),
@@ -86,8 +86,8 @@ test('배치 30초가 지나면 서버가 대신 준비를 마친다', () => {
 });
 
 test('배치 마감은 컬렉션 발동 장면 뒤부터 30초다 — 서버와 화면이 같은 함수를 읽는다', () => {
-  const a = makeAiOpponent('3v3', 800, 7);
-  const b = makeAiOpponent('3v3', 800, 1007, a.entries.map((e) => e.officer));
+  const a = makeAiOpponent(3, 800, 7);
+  const b = makeAiOpponent(3, 800, 1007, a.entries.map((e) => e.officer));
   const hp = (source: string): RosterBonus => ({ source, kind: 'stat', stat: 'hp', value: 1 }) as RosterBonus;
   const r = openRoom('t-intro', 7, '3v3', {
     P1: enlist([{ ...a.entries[0]!, bonuses: [hp('one'), hp('two')] }, ...a.entries.slice(1)], 'alice'),
@@ -385,8 +385,8 @@ test('기본 배치는 엔진의 것을 쓴다 — 서버가 좌표를 다시 �
  * 알 수 있다: 「안 고쳤으니 되겠지」는 「도는 적이 없는 갈래」의 다른 이름이다.
  */
 test('★ 아이템 사용이 방을 지나 양쪽 통에 실린다', () => {
-  const a = makeAiOpponent('3v3', 800, 31);
-  const b = makeAiOpponent('3v3', 800, 1031, a.entries.map((e) => e.officer));
+  const a = makeAiOpponent(3, 800, 31);
+  const b = makeAiOpponent(3, 800, 1031, a.entries.map((e) => e.officer));
   // 사람 쪽 King에게 영기(진영 SP +3)를 들린다 — 조준이 없어 대상 없이 쓸 수 있다
   const mine = a.entries.map((e, i) => (i === 0 ? { ...e, held: 'yeong-gi' } : e));
   const r = openRoom('t-item', 31, '3v3', {
@@ -567,7 +567,6 @@ test('roomSummary — 두 자리의 계정 · 명단 · 접속 · 살아 있는 
   const s0 = roomSummary(r, 'room-1', null, 1234);
   assert.equal(s0.roomId, 'room-1');
   assert.equal(s0.war, null);
-  assert.equal(s0.mode, '5v5');
   assert.equal(s0.openedAt, 1234);
   assert.equal(s0.phase, 'deploy');
   assert.equal(s0.seats.P1.uid, 'alice');

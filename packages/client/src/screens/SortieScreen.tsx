@@ -98,6 +98,7 @@ import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon, ModeIcon } from './GameIcon.tsx';
 import { SquadRoster } from './SquadViewScreen.tsx';
 import { squadText } from './squadText.ts';
+import { sizeOfMode } from '../meta/legacyMode.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
@@ -124,7 +125,7 @@ export function SortieScreen({ profile, onBack, onNewSquad, onSeek }: {
 
   /** **그 구성의 공격대 하나** — 출전하는 부대는 고르지 않는다(2026-11-14 부대 개편) */
   const rows = useMemo(() => {
-    const atk = mode === null ? undefined : squadAt(profile, mode, 'attack');
+    const atk = mode === null ? undefined : squadAt(profile, 'attack');
     return atk ? [squadRow(profile, atk)] : [];
   }, [profile, mode]);
 
@@ -246,9 +247,10 @@ export function SortieScreen({ profile, onBack, onNewSquad, onSeek }: {
  * 누를 수 없는 구성의 부대가 깔린다.
  */
 function modeLock(profile: PlayerProfile, m: BattleMode): string | null {
-  const cost = grainCost(m);
+  // 인원은 공격대의 것(2026-11-30 부대 통합) — 모드 단추는 화면 단계(5단계)에서 걷는다
+  const cost = grainCost(squadAt(profile, 'attack')?.picks.length ?? sizeOfMode(m));
   if (poolUsed(profile) < cost) return t('barracks.needOfficers', { n: cost });
-  const grain = canStartMatch(profile, m);
+  const grain = canStartMatch(profile, cost);
   return grain.ok ? null : reasonText(grain);
 }
 
@@ -258,7 +260,7 @@ function modeLock(profile: PlayerProfile, m: BattleMode): string | null {
  * 부대가 있어도 **잠긴 구성은 건너뛴다** — 누를 수 없는 단추가 켜져 있으면 거짓말이다.
  */
 function defaultMode(profile: PlayerProfile): BattleMode | null {
-  return MODES.find((m) => squadAt(profile, m, 'attack') !== undefined && modeLock(profile, m) === null) ?? null;
+  return MODES.find((m) => squadAt(profile, 'attack') !== undefined && modeLock(profile, m) === null) ?? null;
 }
 
 /**
@@ -295,7 +297,7 @@ function ModeStep({ profile, mode, onPick }: {
           >
             <span className="lbl"><ModeIcon mode={m} text /></span>
             <span className="sub">
-              {lock !== null ? <GameIcon name="mk-lock" label={lock} text /> : <GrainCost n={grainCost(m)} have={profile.grain} />}
+              {lock !== null ? <GameIcon name="mk-lock" label={lock} text /> : <GrainCost n={grainCost(squadAt(profile, 'attack')?.picks.length ?? sizeOfMode(m))} have={profile.grain} />}
             </span>
           </button>
         );

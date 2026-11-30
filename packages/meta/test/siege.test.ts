@@ -36,18 +36,18 @@ function attacker(level = 2): PlayerProfile {
 /** 지키는 도시 — 3v3 수비군의 북군 배치를 **기본과 다르게**(첫 두 장수의 자리를 맞바꿔) 깔아 둔다 */
 function defenderCity(level = 2): PlayerProfile {
   const base = withGarrisons({ ...createProfile('수비성', 21), cityLevel: level, tutorial: { done: [...SORTIE_TUTORIALS] } });
-  const squad = garrisonOf(base, '3v3')!;
-  const cells = defaultSquadCells('3v3', 'P2', squad.picks);
+  const squad = garrisonOf(base)!;
+  const cells = defaultSquadCells('P2', squad.picks);
   // 왼쪽 · 오른쪽을 맞바꾼다 — 부대의 기본 배치(King 가운데)와도, 엔진의 기본 배치(로스터 차례)와도 다르다
   const swapped = cells.map((c, i) => (i === 1 ? { ...c, x: cells[2]!.x, y: cells[2]!.y } : i === 2 ? { ...c, x: cells[1]!.x, y: cells[1]!.y } : c));
   return { ...base, squads: base.squads.map((s) => (s.id === squad.id ? withDeployment(s, 'P2', swapped) : s)) };
 }
 
 function target(d: PlayerProfile = defenderCity()): SiegeTarget {
-  const snap = garrisonSnapshot(d, '3v3')!;
+  const snap = garrisonSnapshot(d)!;
   return {
     uid: 'defender-uid', cityName: d.cityName, cityLevel: Math.floor(d.cityLevel), squadName: snap.squadName,
-    deploy: snap.deploy, mode: '3v3', power: snap.power, entries: snap.entries,
+    deploy: snap.deploy, power: snap.power, entries: snap.entries,
   };
 }
 
@@ -130,7 +130,7 @@ describe('정산 — AI 대전과 한 길, 이력은 대인전', () => {
 
 describe('도시 목록 — 추천은 같은 레벨, 상위 도전은 높은 레벨', () => {
   const row = (cityName: string, cityLevel: number, power: number, online = false): SiegeListRow => ({
-    defenderId: cityName, cityName, cityLevel, mode: '3v3', squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false,
+    defenderId: cityName, cityName, cityLevel, squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false,
   });
   const rows = [row('가', 3, 500), row('나', 3, 900), row('다', 2, 2000), row('라', 5, 100), row('마', 4, 300), row('바', 4, 800)];
 
@@ -152,7 +152,7 @@ describe('도시 목록 — 추천은 같은 레벨, 상위 도전은 높은 레
 
 describe('접속 표시 — 같은 레벨 안에서 접속 중인 도시가 위 (단계 3)', () => {
   const row = (cityName: string, cityLevel: number, power: number, online = false): SiegeListRow => ({
-    defenderId: cityName, cityName, cityLevel, mode: '3v3', squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false,
+    defenderId: cityName, cityName, cityLevel, squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false,
   });
 
   it('추천 — 접속 중인 도시가 전투력이 낮아도 먼저, 그 안에서는 전투력 순', () => {

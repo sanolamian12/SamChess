@@ -16,7 +16,7 @@ import { createBattle } from '@samchess/rules';
 import type { OfficerId, UnitId } from '@samchess/rules';
 import {
   applyRegisterSlot, canRegisterSlot, collectionRankRows, collectionRows, collectionStatus, collectionSummary, createProfile,
-  battlePower, migrateProfile, searchCollections, slotState, sortCollections, spareCards,
+  rosterPower, migrateProfile, searchCollections, slotState, sortCollections, spareCards,
   toRosterEntries,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
@@ -209,10 +209,9 @@ describe('전투 효과 — `toRosterEntries()`가 판 시작 시각 이전에 �
   it('시각을 안 주면(전투력을 잴 때) 아무것도 안 싣는다 — 전투력이 그대로다', () => {
     assert.deepEqual(sources(), [[], [], []]);
     const { collection: _, ...bare } = p;
-    const mode = '3v3' as const;
-    assert.equal(battlePower(mode, toRosterEntries(p, picks)), battlePower(mode, toRosterEntries(bare, picks)));
-    assert.equal(battlePower(mode, toRosterEntries(p, picks, T + 1000)), battlePower(mode, toRosterEntries(bare, picks, T + 1000)),
-      '`battlePower`는 `bonuses`를 안 읽는다');
+    assert.equal(rosterPower(toRosterEntries(p, picks)), rosterPower(toRosterEntries(bare, picks)));
+    assert.equal(rosterPower(toRosterEntries(p, picks, T + 1000)), rosterPower(toRosterEntries(bare, picks, T + 1000)),
+      '`rosterPower`는 `bonuses`를 안 읽는다');
   });
 
   it('도시 효과는 판에 안 간다', () => {
@@ -228,7 +227,7 @@ describe('전투 효과 — `toRosterEntries()`가 판 시작 시각 이전에 �
       { officer: 'heon-je' as OfficerId, piece: 'Queen' as const, level: 1, statPicks: [], tactics: [] },
     ];
     const make = (at: number) => createBattle({
-      matchId: 't', seed: 1, mode: '3v3', rosters: { P1: toRosterEntries(p, picks, at), P2: foe },
+      matchId: 't', seed: 1, rosters: { P1: toRosterEntries(p, picks, at), P2: foe },
     });
     const before = make(T - 1);
     const after = make(T + 1000);

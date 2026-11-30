@@ -20,7 +20,8 @@
 
 import { Fragment, useState } from 'react';
 import { CITY_RANK_WEIGHTS } from '@samchess/meta';
-import type { BattleRankMode, PlayerProfile, RankBoard } from '@samchess/meta';
+import type { PlayerProfile, RankBoard } from '@samchess/meta';
+import type { BattleRankMode } from '../meta/ranking.ts';
 import type { BoardRows } from '../meta/ranking.ts';
 import {
   FilterRow, InfoHeadCell, NoteRow, RANK_SEARCH_DEBOUNCE_MS, RankModeSelect, RankingBackPanel, SearchBar, stripBackArrow,

@@ -47,7 +47,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  MATCH_DECLINE_GRAIN, battlePower, canDeclineMatch, declineMatch, grainCost,
+  MATCH_DECLINE_GRAIN, rosterPower, canDeclineMatch, declineMatch, grainCost,
   opponentMembers, spendGrain, squadDeployment, toRosterEntries, winChance,
 } from '@samchess/meta';
 import type { AiBattleState, MatchOpponent, PlayerProfile, Squad } from '@samchess/meta';
@@ -125,7 +125,7 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
 
   // 내 전투력이 상대를 고르는 눈금이다 (§5-32 · GDD §7.1)
   const myEntries = toRosterEntries(profile, squad.picks);
-  const myPower = battlePower(mode, myEntries);
+  const myPower = rosterPower(myEntries);
 
   useEffect(() => {
     let alive = true;
@@ -191,7 +191,7 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
       onReady: (found, transport) => {
         if (!alive) { transport.close(); return; }
         handed.current = true;
-        onReady(spendGrain(profile, mode), found, transport, null);
+        onReady(spendGrain(profile, squad.picks.length), found, transport, null);
       },
       onTimeout: () => {
         if (!alive) return;
@@ -220,7 +220,7 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const decline = canDeclineMatch(profile, mode);
+  const decline = canDeclineMatch(profile, squad.picks.length);
   /** 거절은 **온라인에만** 있다 — AI에게는 거절당할 상대가 없다 */
   const canRetry = opponent?.kind === 'online' && decline.ok;
 
@@ -311,7 +311,7 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
                     handed.current = true;
                     if (!aiOpponent.current?.server) {
                       // 서버에 못 닿아 로컬로 만든 상대 — 예전처럼 로컬로만 돈다(참가비도 화면에서만 준다)
-                      onReady(spendGrain(profile, mode), opponent, null, null);
+                      onReady(spendGrain(profile, squad.picks.length), opponent, null, null);
                       return;
                     }
                     // **서버가 시작을 굳힌다** — 참가비 · 휴대품 · 명단을 한 번에(예전 `/battle/fee`의 자리).
@@ -319,7 +319,7 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
                     setStarting(true);
                     void startAiOnServer().then((started) => {
                       if (started) onReady(started.profile, opponent, null, started.ai);
-                      else onReady(spendGrain(profile, mode), opponent, null, null);
+                      else onReady(spendGrain(profile, squad.picks.length), opponent, null, null);
                     });
                     return;
                   }
@@ -330,14 +330,14 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
               >
                 {/* 참가비는 **군량 그림** + 숫자(출정하기의 구성 칩과 같은 `GrainCost`) */}
                 <span className="lbl"><GameIcon name="cmd-ready" label={t('match.readyLbl')} text /></span>
-                <GrainCost n={grainCost(mode)} />
+                <GrainCost n={grainCost(squad.picks.length)} />
               </button>
               {canRetry && (
                 <button
                   className="btn wide"
                   data-action="decline"
                   onClick={() => {
-                    onChange(declineMatch(profile, mode));
+                    onChange(declineMatch(profile, squad.picks.length));
                     search.current?.decline();
                     setOpponent(null);
                     setPhase('searching');

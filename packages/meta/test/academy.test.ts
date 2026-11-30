@@ -19,7 +19,7 @@ import type { OfficerId, TacticId } from '@samchess/rules';
 import {
   ACADEMY_MAX_LEVEL, ACADEMY_REASONS, ACADEMY_RESEARCH_MS, ACADEMY_RESET_GOLD, RESPEC_GOLD,
   academySlots, academyTopics, applyAckResearch, applyCancelResearch, applyResetAcademy,
-  applyStartResearch, battlePower, canResetAcademy, canStartResearch, createProfile, guardServerOwned,
+  applyStartResearch, rosterPower, canResetAcademy, canStartResearch, createProfile, guardServerOwned,
   isInstantResearch, migrateProfile, nextResearch, officersUsingUpgrade, researchRemainingMs, researchedUpgrades, syncCity,
   toRosterEntries, upgradeTactics,
 } from '../src/index.ts';
@@ -218,7 +218,7 @@ describe('개량형은 원본을 대체한다 — toRosterEntries', () => {
     const up = done();
     const picks = Object.keys(plain.roster).slice(0, 3)
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
-    assert.equal(battlePower('3v3', toRosterEntries(up, picks)), battlePower('3v3', toRosterEntries(plain, picks)));
+    assert.equal(rosterPower(toRosterEntries(up, picks)), rosterPower(toRosterEntries(plain, picks)));
   });
 });
 

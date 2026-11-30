@@ -2,8 +2,8 @@
  * 랭킹 회귀 — 전투 · 도시화 · 컬렉션 세 분야(2026-11-20 기획자, 옛 도시 · 부대 · 장수 세 판을 바꿨다).
  *
  * 여기서 고정하는 것.
- *  - **전투 = 공격대의 부대 전적** — 병영의 모드 줄과 같은 값(`squad.record`), 「전체」는 두 모드 합, 수비대는 안 센다,
- *    수성 성공은 받은 값을 그 모드만큼 더한다, 한 판도 안 뛴 도시는 줄에 안 선다
+ *  - **전투 = 공격대의 부대 전적** — 병영의 전적 줄과 같은 값(`squad.record`), 랭킹은 하나(2026-11-30 부대 통합), 수비대는 안 센다,
+ *    수성 성공은 받은 값을 그대로 싣는다, 한 판도 안 뛴 도시는 줄에 안 선다
  *  - **도시화 = 도시 레벨 × 100 + 보유 장수(풀 + 보관함) × 10 + 올린 레벨 합** — 건물 레벨은 안 본다
  *  - **등수는 끝까지 정한다** — 같은 점수면 정한 다음 기준, 마지막은 도시 이름이라 같은 등수가 없다
  *  - 장수 카드의 행(`officerRankRows`)은 그대로 — 랭킹이 아니라 카드 데이터다
@@ -29,27 +29,25 @@ function picksOf(p: PlayerProfile, count: number): RosterPick[] {
 }
 
 function fight(p: PlayerProfile, over: Partial<BattleOutcome> = {}, seed = 1): PlayerProfile {
-  const mode = over.mode ?? '3v3';
   const outcome: BattleOutcome = {
-    result: 'win', mode, opponent: 'field',
-    picks: picksOf(p, mode === '3v3' ? 3 : 5),
+    result: 'win', opponent: 'field',
+    picks: picksOf(p, 3),
     power: { mine: 600, theirs: 600 }, at: AT,
     ...over,
   };
   return applyBattleResult(p, outcome, seed).profile;
 }
 
-/** 3v3 · 5v5 공격대를 둔 계정 */
+/** 공격대(3명)를 둔 계정 */
 function withAttack(name = '랭킹성'): PlayerProfile {
-  let p = profile(name);
-  p = addSquad(p, { mode: '3v3', role: 'attack', picks: picksOf(p, 3) }).profile;
-  return addSquad(p, { mode: '5v5', role: 'attack', picks: picksOf(p, 5) }).profile;
+  const p = profile(name);
+  return addSquad(p, { role: 'attack', picks: picksOf(p, 3) }).profile;
 }
 
-/** 3v3 공격대로 `wins`판 이긴 계정 */
+/** 공격대로 `wins`판 이긴 계정 */
 function winner(wins: number, name = '랭킹성'): PlayerProfile {
   let p = withAttack(name);
-  for (let i = 0; i < wins; i++) p = fight(p, { mode: '3v3', mySquad: 'atk-3v3' }, i + 1);
+  for (let i = 0; i < wins; i++) p = fight(p, { mySquad: 'atk' }, i + 1);
   return p;
 }
 
@@ -61,48 +59,43 @@ describe('battleScore', () => {
 });
 
 describe('전투 랭킹 — 공격대의 부대 전적', () => {
-  it('모드마다 그 공격대 칸의 전적 · 「전체」는 두 모드 합', () => {
+  it('공격대 칸의 전적 — 공성전 · 야전을 함께 센다', () => {
     let p = withAttack();
-    p = fight(p, { mode: '3v3', mySquad: 'atk-3v3' });
-    p = fight(p, { mode: '5v5', mySquad: 'atk-5v5', result: 'lose' }, 2);
-    assert.equal(attackTally(p, '3v3').wins, 1);
-    assert.equal(attackTally(p, '5v5').losses, 1);
-    const all = attackTally(p, 'all');
-    assert.equal(all.plays, 2);
-    assert.equal(all.points, attackTally(p, '3v3').points + attackTally(p, '5v5').points);
+    p = fight(p, { mySquad: 'atk' });
+    p = fight(p, { mySquad: 'atk', result: 'lose', opponent: 'siege' }, 2);
+    const all = attackTally(p);
+    assert.deepEqual([all.plays, all.wins, all.losses], [2, 1, 1]);
     assert.ok(all.points > 0, '이긴 판에 승점이 있어야 한다');
-    assert.equal(battleRankRow(p, 'all').total, all.points);
+    assert.equal(battleRankRow(p).total, all.points);
   });
 
   it('수비대 칸의 전적은 안 센다 — 선전포고를 받아 싸운 판도', () => {
     let p = withAttack();
-    p = addSquad(p, { mode: '3v3', role: 'defense', picks: picksOf(p, 3) }).profile;
-    p = fight(p, { mode: '3v3', mySquad: 'def-3v3' });
-    assert.equal(p.squads.find((s) => s.id === 'def-3v3')!.record['field/3v3']?.wins, 1, '수비대 칸에는 쌓였다');
-    assert.equal(attackTally(p, 'all').plays, 0);
-    assert.equal(battleRankable(battleRankRow(p, 'all')), false, '공격대로 안 뛰었으면 줄에 안 선다');
+    p = addSquad(p, { role: 'defense', picks: picksOf(p, 3) }).profile;
+    p = fight(p, { mySquad: 'def' });
+    assert.equal(p.squads.find((s) => s.id === 'def')!.record.field?.wins, 1, '수비대 칸에는 쌓였다');
+    assert.equal(attackTally(p).plays, 0);
+    assert.equal(battleRankable(battleRankRow(p)), false, '공격대로 안 뛰었으면 줄에 안 선다');
   });
 
-  it('수성 성공은 받은 값을 그 모드만큼 — 「전체」는 두 모드 합', () => {
+  it('수성 성공은 받은 값 그대로 — 점수에는 안 든다', () => {
     const p = winner(1);
-    const held = { '3v3': 4, '5v5': 2 };
-    assert.equal(battleRankRow(p, '3v3', held).held, 4);
-    assert.equal(battleRankRow(p, '5v5', held).held, 2);
-    assert.equal(battleRankRow(p, 'all', held).held, 6);
-    assert.equal(battleRankRow(p, 'all').held, 0, '방어 기록이 없으면 0');
+    assert.equal(battleRankRow(p, 6).held, 6);
+    assert.equal(battleRankRow(p, 6).total, battleRankRow(p).total);
+    assert.equal(battleRankRow(p).held, 0, '방어 기록이 없으면 0');
   });
 
   it('승점 → 승 → 격파 → 도시 이름 — 같은 등수가 없다', () => {
-    const a = battleRankRow(winner(1, '가성'), 'all');
-    const b = battleRankRow(winner(1, '나성'), 'all');
-    const c = battleRankRow(winner(3, '다성'), 'all');
+    const a = battleRankRow(winner(1, '가성'));
+    const b = battleRankRow(winner(1, '나성'));
+    const c = battleRankRow(winner(3, '다성'));
     const ranked = withRanks(sortBattleRows([b, a, c]));
     assert.deepEqual(ranked.map((r) => [r.cityName, r.rank]), [['다성', 1], ['가성', 2], ['나성', 3]]);
   });
 
-  it('공성전 목록의 도시 점수(`cityScore`)는 전투 「전체」의 점수다', () => {
+  it('공성전 목록의 도시 점수(`cityScore`)는 전투 랭킹의 점수다', () => {
     const p = winner(2);
-    assert.equal(cityScore(p), battleRankRow(p, 'all').total);
+    assert.equal(cityScore(p), battleRankRow(p).total);
   });
 });
 

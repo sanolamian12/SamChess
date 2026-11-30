@@ -205,11 +205,11 @@ export interface UserDetail {
    */
   defenseSnapshots: { mode: BattleMode; squadName: string; power: number; updatedAt: string }[];
   /**
-   * 수성에 성공한 판 — 모드마다(2026-11-20 부대 전적). **게임 병영의 「막은 판」과 같은 함수**(`defenseSummary`)가 낸 수다.
-   * 전적은 장수가 아니라 부대로 본다 — 공격은 그 모드 공격대의 `Squad.record`(전 · 승 · 무 · 패 · 격파), 수비는 이 수 하나.
+   * 수성에 성공한 판(2026-11-20 부대 전적 — 2026-11-30 부대 통합 전에는 모드마다 `heldByMode`). **게임 병영의 「막은 판」과 같은 함수**(`defenseSummary`)가 낸 수다.
+   * 전적은 장수가 아니라 부대로 본다 — 공격은 공격대의 `Squad.record`(전 · 승 · 무 · 패 · 격파), 수비는 이 수 하나.
    * 수성전은 AI가 두므로 수비대의 `record`에는 안 쌓이고 방어 기록(`defense_log`)에서 센다
    */
-  heldByMode: Record<BattleMode, number>;
+  held: number;
   /**
    * 누적 승리 — 증축 조건이 읽는 값(meta `battleWinsOf`, 2026-11-23). 공성전 · 야전 · **AI 대전**의 승리이고 전적(`record`)과 다르다 —
    * AI 대전은 전적에 안 세므로. 관리자의 AI 대전 결과 등록(조정 `aiBattles`)이 이 값을 올린다. 도시가 없으면 `0`
@@ -735,6 +735,7 @@ export interface AdminLiveBattle {
   via: AdminFieldVia | null;
   /** 줄 열쇠 — 방 id 또는 `{kind}:{uid}` */
   key: string;
+  /** 판의 인원 이름표 — 2026-11-30 부대 통합에서 모드가 없어져 언제나 `null`이다(4 · 6단계에서 걷는다) */
   mode: BattleMode | null;
   /** 판이 열린 시각(튜토리얼은 그 판의 첫 핑) */
   startedAt: string | null;

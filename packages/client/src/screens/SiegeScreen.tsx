@@ -42,7 +42,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  SIEGE_TABS, battlePower, canDeclineMatch, grainCost, opponentMembers, rewardTier, toRosterEntries, winChance,
+  SIEGE_TABS, rosterPower, canDeclineMatch, grainCost, opponentMembers, rewardTier, toRosterEntries, winChance,
 } from '@samchess/meta';
 import type { AiBattleState, MatchOpponent, PlayerProfile, SiegeListRow, SiegeTab, Squad, WarStatus, WarView } from '@samchess/meta';
 import type { BattleMode } from '@samchess/rules';
@@ -113,7 +113,7 @@ export function SiegeScreen({ profile, mode, squad, onBack, onAuto, onReady, onW
   const load: Load | { state: 'loading' } = got?.key === key ? got : { state: 'loading' };
 
   /** 내 전투력 — **시각 없이**(목록의 수비군 전투력과 같은 눈금, 매칭 화면과 같다) */
-  const myPower = battlePower(mode, toRosterEntries(profile, squad.picks));
+  const myPower = rosterPower(toRosterEntries(profile, squad.picks));
   const rows = load.state === 'ok' ? load.rows : [];
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   // 판 높이는 쪽을 넘겨도 그대로 — 가장 긴 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자)
@@ -124,7 +124,7 @@ export function SiegeScreen({ profile, mode, squad, onBack, onAuto, onReady, onW
 
   const auto = (): void => {
     // 「딱 최소 군량」 — 대기열에서 만난 상대를 거절할 수 없다. 들어가기 전에 알린다(규칙이 문구를 준다)
-    const decline = canDeclineMatch(profile, mode);
+    const decline = canDeclineMatch(profile, squad.picks.length);
     if (decline.ok) onAuto();
     else setAsking(reasonText(decline));
   };
@@ -367,7 +367,7 @@ function TargetModal({ profile, mode, squad, row, myPower, onClose, onGone, onSt
           ) : (
             <button className="btn primary wide" data-action="siegeReady" disabled={busy} onClick={() => { void ready(); }}>
               <span className="lbl"><GameIcon name="cmd-ready" label={t('match.readyLbl')} text /></span>
-              <GrainCost n={grainCost(mode)} have={profile.grain} />
+              <GrainCost n={grainCost(squad.picks.length)} have={profile.grain} />
             </button>
           )}
           <button className="btn wide" data-action="siegeClose" disabled={busy} onClick={onClose}>

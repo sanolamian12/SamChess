@@ -91,7 +91,8 @@ import type { SwapGoal } from './deployMission.ts';
 import { useGuide } from './useGuide.tsx';
 import type { PlayerProfile, Squad, SquadCell } from '@samchess/meta';
 import { FORMULA, SIEGE_CASTLE_CENTER, SIEGE_CASTLE_RADIUS, SIEGE_DEFENDER, defaultDeployPos, deployZone, inZone, legalMoves, siegeCastle, supplyDepotOf } from '@samchess/rules';
-import type { PieceType, Side, TerrainTile, Vec2 } from '@samchess/rules';
+import type { BattleMode, PieceType, Side, TerrainTile, Vec2 } from '@samchess/rules';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 import { currentSession } from '../meta/auth.ts';
 import { BOARD_MAP_URL } from '../ui/art.ts';
 import { SUPPLY_ART, terrainArt, terrainUrl } from '../battle/terrain.ts';
@@ -109,7 +110,7 @@ import { BlinkGlow, STAND_GLOW } from './BlinkGlow.tsx';
 import { fontFloorPx } from './fontFloor.ts';
 
 /** 가상의 상대가 서는 차례 (69쪽 기획자 지정) */
-const ENEMY_ORDER: Record<Squad['mode'], PieceType[]> = {
+const ENEMY_ORDER: Record<BattleMode, PieceType[]> = {
   '3v3': ['Rock', 'King', 'Queen'],
   '5v5': ['Rock', 'Bishop', 'King', 'Queen', 'Knight'],
 };
@@ -145,7 +146,7 @@ const CASTLE: ReadonlyMap<string, TerrainTile> = new Map(siegeCastle().map((t) =
 const sameCells = (a: readonly SquadCell[], b: readonly SquadCell[]): boolean =>
   a.length === b.length && a.every((c) => b.some((d) => d.piece === c.piece && d.x === c.x && d.y === c.y));
 
-function enemyCells(mode: Squad['mode'], enemySide: Side): SquadCell[] {
+function enemyCells(mode: BattleMode, enemySide: Side): SquadCell[] {
   return ENEMY_ORDER[mode].map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
@@ -167,8 +168,9 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   onSave: (deploy: Squad['deploy']) => void;
 }): React.JSX.Element {
   useLang();
-  const mode = squad.mode;
-  const defaults = (s: Side): SquadCell[] => defaultSquadCells(mode, s, squad.picks);
+  // 가상 상대의 인원 이름표 — 무엇으로 둘지는 화면 단계(5단계)에서 정한다(로드맵 1단계 끝 줄)
+  const mode = legacyModeOf(squad.picks.length);
+  const defaults = (s: Side): SquadCell[] => defaultSquadCells(s, squad.picks);
   /** 수비대 — 북군 한 진영 · 수성전 판(머리말) */
   const defense = squad.role === 'defense';
 

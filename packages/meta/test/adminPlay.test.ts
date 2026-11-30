@@ -26,35 +26,33 @@ describe('adminPlayStatus', () => {
     ]);
     assert.equal(s.tutorial.sDone, 0);
     assert.equal(s.tutorial.sTotal, 30);
-    assert.deepEqual(s.garrisons.map((g) => [g.mode, g.squad]), [['3v3', null], ['5v5', null]]);
+    assert.equal(s.garrison.squad, null);
   });
 
-  it('기본 셋을 끝내면 다음은 수비군 — 5v5만 없으면 그 모드로 막힌다', () => {
+  it('기본 셋을 끝내면 다음은 수비군 — 수비대가 없으면 막힌다', () => {
     let p = withGarrisons(basicsDone(fresh()));
-    p = { ...p, squads: p.squads.filter((s) => s.id !== 'def-5v5') };
+    p = { ...p, squads: p.squads.filter((s) => s.id !== 'def') };
     const s = adminPlayStatus(p);
     assert.ok(s.tutorial.basics.every((b) => b.done), '끝낸 순서가 달라도 차례대로 다 끝남');
     assert.equal(s.sortie?.code, 'sortie.noGarrison');
-    assert.equal(s.garrisons[1]!.squad, null);
+    assert.equal(s.garrison.squad, null);
   });
 
-  it('두 모드 수비대가 서면 열린다', () => {
+  it('수비대가 서면 열린다', () => {
     const s = adminPlayStatus(withGarrisons(basicsDone(fresh())));
     assert.equal(s.sortie, null);
-    for (const g of s.garrisons) {
-      assert.ok(g.squad);
-      assert.deepEqual(g.customPolicy, []);
-    }
+    assert.ok(s.garrison.squad);
+    assert.deepEqual(s.garrison.customPolicy, []);
   });
 
   it('수비대 · 고친 방침 탭', () => {
     let p = withGarrisons(basicsDone(fresh()));
     p = {
       ...p,
-      squads: p.squads.map((s) => (s.id === 'def-3v3' ? { ...s, policy: { stances: { Rock: 'escort' }, skills: [] } } : s)),
+      squads: p.squads.map((s) => (s.id === 'def' ? { ...s, policy: { stances: { Rock: 'escort' }, skills: [] } } : s)),
     };
-    const g = adminPlayStatus(p).garrisons[0]!;
-    assert.deepEqual(g.squad, { id: 'def-3v3', name: '3v3 수비대' });
+    const g = adminPlayStatus(p).garrison;
+    assert.deepEqual(g.squad, { id: 'def', name: '수비대' });
     assert.deepEqual(g.customPolicy, ['stances', 'skills'], '빈 배열도 「사람이 비웠다」 — 기본이 아니다');
   });
 });

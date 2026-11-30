@@ -19,7 +19,7 @@ import type { OfficerId } from '@samchess/rules';
 import type { BuildingId } from '@samchess/data';
 import {
   UPGRADE_PICKS, BUILD_CITY_LEVEL, INJURY_PENALTY, MATERIALS_PER_GOLD, MATERIAL_PACK,
-  PROFILE_VERSION, applyBuyMaterials, canBuyMaterials, materialPackCost, battlePower,
+  PROFILE_VERSION, applyBuyMaterials, canBuyMaterials, materialPackCost, rosterPower,
   buildingRows, checkUpgradePicks, forcedUpgradePicks, PALACE_FORCED_LEVELS, hasEmperor, upgradePickCount, injuredStat, newInstance,
   nextRoomFreeAt, toRosterEntries,
   HEAL_MS, INJURY_RECOVER_MS, MAX_CITY_LEVEL, MS_PER_HOUR, ROOM_CYCLE_MS, accountTally,
@@ -652,7 +652,7 @@ describe('부상과 치료 (GDD §5.7)', () => {
     // 안 넣으면 안 실린다 — 전투력이 보는 것이 이쪽이다
     const forPower = toRosterEntries(p, picks);
     assert.ok(forPower.every((e) => e.injured === undefined), '전투력은 온전한 값을 본다');
-    assert.equal(battlePower('3v3', forBattle), battlePower('3v3', forPower),
+    assert.equal(rosterPower(forBattle), rosterPower(forPower),
       '부상으로 전투력이 흔들리면 매칭 상대가 흔들린다');
 
     // 나은 뒤에는 시각을 넣어도 안 실린다
@@ -668,7 +668,7 @@ describe('부상과 치료 (GDD §5.7)', () => {
 
     // **이긴 판에서도 퇴각한 장수는 다친다**
     const outcome: BattleOutcome = {
-      result: 'win', mode: '3v3', opponent: 'siege', picks, fallen,
+      result: 'win', opponent: 'siege', picks, fallen,
       power: { mine: 700, theirs: 700 }, at: T0,
     };
     p = applyBattleResult(p, outcome, 1).profile;
@@ -681,7 +681,7 @@ describe('부상과 치료 (GDD §5.7)', () => {
     const picks: RosterPick[] = Object.keys(p.roster).slice(0, 3)
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
     const outcome: BattleOutcome = {
-      result: 'lose', mode: '3v3', opponent: 'siege', picks,
+      result: 'lose', opponent: 'siege', picks,
       fallen: [picks[0]!.officer], wounded: [picks[0]!.officer, picks[1]!.officer],
       power: { mine: 700, theirs: 700 }, at: T0,
     };
@@ -746,7 +746,7 @@ describe('도시 전적 (41쪽)', () => {
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
 
     const outcome: BattleOutcome = {
-      result: 'win', mode: '3v3', opponent: 'siege', picks,
+      result: 'win', opponent: 'siege', picks,
       power: { mine: 700, theirs: 700 }, at: T0,
     };
     p = applyBattleResult(p, outcome, 1).profile;
@@ -840,15 +840,15 @@ describe('증축 조건 — 누적 승리 (2026-11-14)', () => {
   it('AI 대전 승리도 센다 — 전적에는 안 남아도', () => {
     const p = city({ battleWins: 0 });
     const picks = Object.keys(p.roster).slice(0, 3).map((officer, i) => ({ piece: (['King', 'Rock', 'Queen'] as const)[i]!, officer: officer as never }));
-    const won = applyBattleResult(p, { result: 'win', mode: '3v3', opponent: 'ai', picks, power: 500 } as never, 1).profile;
+    const won = applyBattleResult(p, { result: 'win', opponent: 'ai', picks, power: 500 } as never, 1).profile;
     assert.equal(battleWinsOf(won), 1);
     assert.deepEqual(won.record, p.record, 'AI 대전은 전적에 안 센다(그대로)');
-    const lost = applyBattleResult(won, { result: 'loss', mode: '3v3', opponent: 'ai', picks, power: 500 } as never, 2).profile;
+    const lost = applyBattleResult(won, { result: 'loss', opponent: 'ai', picks, power: 500 } as never, 2).profile;
     assert.equal(battleWinsOf(lost), 1);
   });
 
   it('값이 없는 옛 계정은 전적의 승리 합으로 읽고, 되접기를 지나도 남는다', () => {
-    const { battleWins: _b, ...old } = city({ record: { 'siege/3v3': { plays: 4, wins: 3, draws: 0, losses: 1, kills: 0, points: 0 } } });
+    const { battleWins: _b, ...old } = city({ record: { siege: { plays: 4, wins: 3, draws: 0, losses: 1, kills: 0, points: 0 } } });
     assert.equal(battleWinsOf(old as PlayerProfile), 3);
     assert.equal(migrateProfile(JSON.parse(JSON.stringify(city({ battleWins: 7 }))))!.battleWins, 7);
   });

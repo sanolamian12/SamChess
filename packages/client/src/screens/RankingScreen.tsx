@@ -59,7 +59,7 @@ const BOARD_ACTION: Record<RankBoard, string> = { battle: 'rankingBattle', city:
 /** 내 점수 — 제 프로필로 낸다(서버가 안 닿아도 뜬다). 그 분야 줄에 안 서면 `null` */
 export function myScore(profile: PlayerProfile, board: RankBoard): number | null {
   if (board === 'battle') {
-    const row = battleRankRow(profile, 'all');
+    const row = battleRankRow(profile);
     return row.tally.plays > 0 ? row.total : null;
   }
   if (board === 'city') return cityRankRow(profile).total;

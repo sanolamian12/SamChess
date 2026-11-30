@@ -12,14 +12,14 @@
 
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { challengeTargets, controllingSide, openReplay, replayLocalMatch, replayPrefix, toWire } from '@samchess/rules';
+import { UNITS_PER_SIDE, challengeTargets, controllingSide, openReplay, replayLocalMatch, replayPrefix, toWire } from '@samchess/rules';
 import type { BattleMode, BattleState, DuelPick, Intent, RosterEntry, ServerMsg, Side } from '@samchess/rules';
 import { makeAiOpponent } from '@samchess/meta';
 import { LocalTransport } from '../src/battle/transport.ts';
 
 function rosters(mode: BattleMode, seed: number): Record<Side, RosterEntry[]> {
-  const a = makeAiOpponent(mode, 800, seed);
-  const b = makeAiOpponent(mode, 800, seed + 1000, a.entries.map((e) => e.officer));
+  const a = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed);
+  const b = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed + 1000, a.entries.map((e) => e.officer));
   return { P1: a.entries, P2: b.entries };
 }
 

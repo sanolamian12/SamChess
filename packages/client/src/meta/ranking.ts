@@ -4,9 +4,17 @@
  * **몇 등인가**는 전체를 모아야 알 수 있어 서버에 묻는다.
  */
 import type {
-  BattleRankMode, BattleRankRow, CityRankRow, CollectionRankRow, MyRanks, RankBoard, Ranked,
+  BattleRankRow, CityRankRow, CollectionRankRow, MyRanks, RankBoard, Ranked,
 } from '@samchess/meta';
+import type { BattleMode } from '@samchess/rules';
 import { authedFetch } from './storage.ts';
+
+/**
+ * 전투 랭킹 화면의 모드 탭 — **meta · 서버에서는 2026-11-30 부대 통합으로 걷혔다**(랭킹은 하나, 서버는 `mode`를 받아도 버린다).
+ * 화면의 탭은 화면 단계(5단계)에서 걷는다 — 그때까지 어느 탭이든 같은 줄이 나온다.
+ */
+export type BattleRankMode = BattleMode | 'all';
+export const BATTLE_RANK_MODES: readonly BattleRankMode[] = ['all', '3v3', '5v5'];
 
 /** 분야마다 줄의 모양 */
 export interface BoardRows {

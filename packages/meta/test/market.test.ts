@@ -298,14 +298,14 @@ describe('청낭서 — 부상 면제 (2026-09-23)', () => {
     const who = someone(base);
     const out = consumeCarried(carryItem(base, who, NANG), [who], 'ai');
     const after = applyBattleResult(out, {
-      result: 'lose', mode: '3v3', opponent: 'ai', picks: [{ piece: 'King', officer: who }],
+      result: 'lose', opponent: 'ai', picks: [{ piece: 'King', officer: who }],
       kills: {}, fallen: [who], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
     assert.equal(isInjured(after.roster[who]!, T0), false, '청낭서를 들었으면 안 다친다');
 
     const bare = applyBattleResult(shop(), {
-      result: 'lose', mode: '3v3', opponent: 'ai', picks: [{ piece: 'King', officer: who }],
+      result: 'lose', opponent: 'ai', picks: [{ piece: 'King', officer: who }],
       kills: {}, fallen: [who], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;

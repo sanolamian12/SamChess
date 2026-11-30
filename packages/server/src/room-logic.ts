@@ -475,8 +475,7 @@ export function roomSummary(room: RoomState, roomId: string, war: string | null,
     };
   };
   return {
-    // `openRoom`은 언제나 mode를 싣는다 — 엔진이 안 읽는 이름표라 선택 항목이 됐을 뿐이다(부대 통합 4단계에서 걷는다)
-    roomId, war, mode: room.battle.mode ?? '5v5', openedAt, phase: room.battle.phase, time: room.battle.time,
+    roomId, war, openedAt, phase: room.battle.phase, time: room.battle.time,
     winner: room.battle.winner, seats: { P1: seat('P1'), P2: seat('P2') },
   };
 }

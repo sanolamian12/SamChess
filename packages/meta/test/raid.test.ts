@@ -164,37 +164,39 @@ describe('파수꾼', () => {
     assert.equal(code(city(3), [P('King', 'yu-bi'), P('Rock', 'yeo-po')]), 'raid.notOwned');
   });
 
-  it('부대에 편성된 장수는 파수꾼이 될 수 없다', () => {
+  it('부대에 편성된 장수를 파수꾼으로 세우면 부대에서 빠진다 (2026-11-30 부대 통합 — 그전에는 막았다)', () => {
     const { profile } = addSquad(city(3), {
-      mode: '3v3', role: 'attack', picks: [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-un')],
+      role: 'attack', picks: [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-un')],
     });
-    const r = validateGuards(profile, [P('King', 'gwan-u')]);
-    assert.equal(r.ok ? 'ok' : r.code, 'raid.inSquad');
-    assert.equal(officerDuty(profile, O('gwan-u')), 'squad');
+    assert.equal(validateGuards(profile, [P('King', 'gwan-u')]).ok, true, '검증은 막지 않는다 — 저장이 빼 온다');
+    assert.equal(officerDuty(profile, O('gwan-u')), 'attack');
     assert.equal(officerDuty(profile, O('yu-bi')), null);
+    const p = setGuards(profile, [P('King', 'gwan-u')]);
+    assert.equal(officerDuty(p, O('gwan-u')), 'guard');
+    assert.deepEqual(p.squads[0]!.picks, [P('Rock', 'jang-bi'), P('Pawn', 'jo-un')], '부대는 덜 찬 부대로 남는다');
   });
 
-  it('병영이 파수꾼을 부대에 넣으면 농지에서 빠진다 — 반대는 없다', () => {
+  it('병영이 파수꾼을 부대에 넣으면 농지에서 빠진다', () => {
     let p = setGuards(city(3), [P('King', 'yu-bi'), P('Rock', 'gwan-u')]);
     assert.equal(officerDuty(p, O('gwan-u')), 'guard');
     const picks = [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-un')];
     assert.deepEqual(guardsTakenBy(p, picks), [O('gwan-u')], '화면이 확인창을 띄울 근거');
-    const made = addSquad(p, { mode: '3v3', role: 'attack', picks });
+    const made = addSquad(p, { role: 'attack', picks });
     p = made.profile;
     // **저장된 칸**을 본다 — `guardsOf()`는 부대 장수를 어차피 걸러 내서, 빼 가지 않아도
     // 같은 값이 나온다(그래서 한동안 이 검사는 아무것도 확인하지 않았다)
     assert.deepEqual(p.farmGuards, [P('King', 'yu-bi')]);
-    assert.equal(officerDuty(p, O('gwan-u')), 'squad');
+    assert.equal(officerDuty(p, O('gwan-u')), 'attack');
 
     // 고칠 때도 같다
     p = setGuards(p, [P('King', 'yu-bi'), P('Queen', 'jo-jo')]);
-    p = updateSquad(p, made.squad.id, { mode: '3v3', picks: [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-jo')] });
+    p = updateSquad(p, made.squad.id, { picks: [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-jo')] });
     assert.deepEqual(p.farmGuards, [P('King', 'yu-bi')]);
   });
 
   it('읽는 자리는 거른다 — 칸을 넘친 것 · 부대에 든 것 · 없는 장수', () => {
     const { profile } = addSquad(city(2), {
-      mode: '3v3', role: 'attack', picks: [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-un')],
+      role: 'attack', picks: [P('King', 'gwan-u'), P('Rock', 'jang-bi'), P('Pawn', 'jo-un')],
     });
     // 저장된 칸을 손으로 어긋나게 둔다(옛 데이터·농지 밖에서 바뀐 것)
     const p: PlayerProfile = {

@@ -77,7 +77,7 @@ describe('늘릴 수 있는 길 — 표가 meta 함수와 맞는가', () => {
     const a = fresh();
     const picks: RosterPick[] = Object.keys(a.roster).slice(0, 3)
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
-    const outcome: BattleOutcome = { result: 'win', mode: '3v3', opponent: 'siege', picks, power: { mine: 700, theirs: 900 }, at: T0 };
+    const outcome: BattleOutcome = { result: 'win', opponent: 'siege', picks, power: { mine: 700, theirs: 900 }, at: T0 };
     const b = applyBattleResult(a, outcome, 3).profile;
     assert.equal(b.gold, a.gold);
     assert.deepEqual(surprises('POST /battle/ai-result', a, b), []);

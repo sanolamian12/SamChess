@@ -3,12 +3,13 @@
  */
 import { randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { UNITS_PER_SIDE } from '@samchess/rules';
 import type { BattleMode, Intent, OfficerId } from '@samchess/rules';
 import type {
   BattleOutcome, MarketBasket, RosterPick, StatPick,
 } from '@samchess/meta';
-import type { BattleRankMode, RankBoard, ReasonParams } from '@samchess/meta';
-import { BATTLE_RANK_MODES, RANK_BOARDS } from '@samchess/meta';
+import type { RankBoard, ReasonParams } from '@samchess/meta';
+import { RANK_BOARDS } from '@samchess/meta';
 import { RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId } from '@samchess/meta';
 import type { RecordFilter, SiegeTab } from '@samchess/meta';
 import { officerById } from '@samchess/data';
@@ -108,9 +109,10 @@ export function registerRoutes(app: FastifyInstance): void {
   app.post('/battle/ai-match', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = req.body as Partial<{ mode: BattleMode; picks: RosterPick[]; squadId: string | null }>;
-    if ((b.mode !== '3v3' && b.mode !== '5v5') || !Array.isArray(b.picks)) return reply.code(400).send({ error: 'invalid body' });
-    return sendAi(reply, await matchAiAction(user.uid, b.mode, b.picks, typeof b.squadId === 'string' ? b.squadId : null));
+    // `mode`는 받지 않는다(2026-11-30 부대 통합 — 화면이 아직 보내도 버린다). 인원은 `picks`가 정한다
+    const b = req.body as Partial<{ picks: RosterPick[]; squadId: string | null }>;
+    if (!Array.isArray(b.picks)) return reply.code(400).send({ error: 'invalid body' });
+    return sendAi(reply, await matchAiAction(user.uid, b.picks, typeof b.squadId === 'string' ? b.squadId : null));
   });
 
   /**
@@ -120,9 +122,9 @@ export function registerRoutes(app: FastifyInstance): void {
   app.get('/siege/targets', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const q = req.query as Partial<{ mode: string; tab: string }>;
-    if ((q.mode !== '3v3' && q.mode !== '5v5') || !SIEGE_TABS.includes(q.tab as SiegeTab)) return reply.code(400).send({ error: 'invalid query' });
-    const rows = await listSiegeTargets(user.uid, q.mode, q.tab as SiegeTab);
+    const q = req.query as Partial<{ tab: string }>;
+    if (!SIEGE_TABS.includes(q.tab as SiegeTab)) return reply.code(400).send({ error: 'invalid query' });
+    const rows = await listSiegeTargets(user.uid, q.tab as SiegeTab);
     if (!rows) return reply.code(404).send({ error: 'no profile' });
     return { rows };
   });
@@ -179,11 +181,11 @@ export function registerRoutes(app: FastifyInstance): void {
   app.post('/war/declare', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = req.body as Partial<{ defenderId: string; mode: BattleMode; squadId: string }>;
-    if (typeof b.defenderId !== 'string' || (b.mode !== '3v3' && b.mode !== '5v5') || typeof b.squadId !== 'string') {
+    const b = req.body as Partial<{ defenderId: string; squadId: string }>;
+    if (typeof b.defenderId !== 'string' || typeof b.squadId !== 'string') {
       return reply.code(400).send({ error: 'invalid body' });
     }
-    return sendAi(reply, await declareWarAction(user.uid, b.defenderId, b.mode, b.squadId));
+    return sendAi(reply, await declareWarAction(user.uid, b.defenderId, b.squadId));
   });
 
   app.get('/war/:id', async (req, reply) => {
@@ -211,11 +213,11 @@ export function registerRoutes(app: FastifyInstance): void {
   app.post('/siege/match', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = req.body as Partial<{ defenderId: string; mode: BattleMode; picks: RosterPick[]; squadId: string | null }>;
-    if (typeof b.defenderId !== 'string' || (b.mode !== '3v3' && b.mode !== '5v5') || !Array.isArray(b.picks)) {
+    const b = req.body as Partial<{ defenderId: string; picks: RosterPick[]; squadId: string | null }>;
+    if (typeof b.defenderId !== 'string' || !Array.isArray(b.picks)) {
       return reply.code(400).send({ error: 'invalid body' });
     }
-    return sendAi(reply, await matchSiegeAction(user.uid, b.defenderId, b.mode, b.picks, typeof b.squadId === 'string' ? b.squadId : null));
+    return sendAi(reply, await matchSiegeAction(user.uid, b.defenderId, b.picks, typeof b.squadId === 'string' ? b.squadId : null));
   });
 
   app.post('/battle/ai-start', async (req, reply) => {
@@ -655,7 +657,7 @@ export function registerRoutes(app: FastifyInstance): void {
 
   /**
    * 랭킹 — 전투 · 도시화 · 컬렉션 (2026-11-20). 1~10위, `q`가 있으면 도시 이름 검색(그 도시의 진짜 등수로 열 줄까지), 내 줄도 함께.
-   * `mode`는 전투만(`all` · `3v3` · `5v5`, 기본 `all`). `/profile`과 같은 인증 수준(로그인한 유저면 누구나 조회).
+   * 전투 랭킹은 하나다(2026-11-30 부대 통합 — 옛 `mode` 쿼리는 받아도 버린다). `/profile`과 같은 인증 수준(로그인한 유저면 누구나 조회).
    * 경로를 `/ranking/:board`로 안 둔 것은 `/ranking/collection`(컬렉션 화면용, 모양이 다르다)과 겹치지 않게다.
    */
   app.get('/ranking', async (req, reply) => {
@@ -665,9 +667,7 @@ export function registerRoutes(app: FastifyInstance): void {
     const query = req.query as Record<string, string | undefined>;
     const board = query['board'];
     if (!RANK_BOARDS.includes(board as RankBoard)) return reply.code(400).send({ error: 'invalid board' });
-    const mode = query['mode'] ?? 'all';
-    if (!BATTLE_RANK_MODES.includes(mode as BattleRankMode)) return reply.code(400).send({ error: 'invalid mode' });
-    const out = await queryRanking(user.uid, board as RankBoard, mode as BattleRankMode, query['q']);
+    const out = await queryRanking(user.uid, board as RankBoard, query['q']);
     if (!out) return reply.code(404).send({ error: 'no profile' });
     return out;
   });
@@ -703,17 +703,20 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
+    // 군량은 인원수만큼(2026-11-30 부대 통합) — `size`를 받고, 아직 모드로 부르는 대전 서버(4단계에서 바꾼다)는 모드의 인원으로 읽는다
     const body = req.body as {
-      uid?: string; mode?: BattleMode; action?: GrainAction; officers?: OfficerId[];
+      uid?: string; mode?: BattleMode; size?: number; action?: GrainAction; officers?: OfficerId[];
     };
-    if (!body.uid || !body.mode || !body.action) return reply.code(400).send({ error: 'invalid body' });
+    const size = typeof body.size === 'number' ? body.size
+      : body.mode === '3v3' || body.mode === '5v5' ? UNITS_PER_SIDE[body.mode] : null;
+    if (!body.uid || size === null || !body.action) return reply.code(400).send({ error: 'invalid body' });
     // **누가 나가는지**는 방이 로스터를 받은 뒤에야 안다 (2026-09-23) — 대기열에서
     // 참가비를 걷을 때는 비어 있고, `BattleRoom`이 명단과 함께 한 번 더 부른다
     const officers = Array.isArray(body.officers) ? body.officers.filter((o) => typeof o === 'string') : [];
 
     try {
       let carried: Partial<Record<OfficerId, string>> = {};
-      const profile = await applyGrainAction(body.uid, body.mode, body.action, { officers, onCarried: (c) => { carried = c; } });
+      const profile = await applyGrainAction(body.uid, size, body.action, { officers, onCarried: (c) => { carried = c; } });
       if (!profile) return reply.code(404).send({ error: 'not found' });
       // 실제로 빠진 것 — 온라인 방은 클라이언트 명단의 아이템을 안 믿고 이것만 판에 싣는다(2026-11-12)
       return { ok: true, carried };
@@ -760,20 +763,20 @@ export function registerRoutes(app: FastifyInstance): void {
       return reply.code(401).send({ error: 'unauthorized' });
     }
     const b = req.body as Partial<{
-      uid: string; mode: BattleMode; result: 'win' | 'draw' | 'lose'; seed: number;
+      uid: string; result: 'win' | 'draw' | 'lose'; seed: number;
       picks: RosterPick[]; kills: Record<string, number>; fallen: OfficerId[]; wounded: OfficerId[];
       power: { mine: number; theirs: number };
       opponentId: string | null; mySquad: string | null; theirSquad: string | null;
     }>;
     if (
-      !b.uid || !b.mode || (b.result !== 'win' && b.result !== 'draw' && b.result !== 'lose')
+      !b.uid || (b.result !== 'win' && b.result !== 'draw' && b.result !== 'lose')
       || typeof b.seed !== 'number' || !Array.isArray(b.picks) || !b.power
     ) {
       return reply.code(400).send({ error: 'invalid body' });
     }
     const outcome: BattleOutcome = {
       // 방에 붙어 사람과 둔 판(대기열 · 선전포고)은 야전이다 (2026-10-28)
-      result: b.result, mode: b.mode, opponent: 'field', picks: b.picks,
+      result: b.result, opponent: 'field', picks: b.picks,
       ...(b.kills ? { kills: b.kills } : {}),
       // 퇴각한 장수는 승패·무승부와 무관하게 부상이 된다 (GDD §5.7)
       ...(b.fallen ? { fallen: b.fallen } : {}),

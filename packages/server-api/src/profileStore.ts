@@ -232,7 +232,8 @@ export type GrainAction = 'spend' | 'decline' | 'refund' | 'items';
  */
 export async function applyGrainAction(
   uid: string,
-  mode: BattleMode,
+  /** 나가는 부대의 인원 — 참가비 · 환불이 이만큼이다(2026-11-30 부대 통합) */
+  size: number,
   action: GrainAction,
   opts: {
     gateRaid?: boolean; officers?: readonly OfficerId[];
@@ -254,9 +255,9 @@ export async function applyGrainAction(
     // `items`는 **군량을 안 건드린다** — 온라인은 대기열에서 참가비를 이미 걷었고
     // (그때는 누가 나갈지 모른다) 방이 명단을 받은 뒤에 아이템만 뺀다
     let next = action === 'items' ? profile
-      : action === 'spend' ? spendGrain(profile, mode)
-      : action === 'decline' ? declineMatch(profile, mode)
-      : refundGrain(profile, mode);
+      : action === 'spend' ? spendGrain(profile, size)
+      : action === 'decline' ? declineMatch(profile, size)
+      : refundGrain(profile, size);
     // **시장 아이템도 참가비와 같은 자리에서 오간다** (2026-09-23, GDD §6.5) —
     // 판이 열리면 빠지고, 성립하지 않아 참가비를 돌려주는 판에서는 함께 돌아온다.
     // 거절(`decline`)은 방이 안 열렸으므로 아무것도 안 나갔다

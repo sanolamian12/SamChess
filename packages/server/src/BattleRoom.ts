@@ -29,7 +29,7 @@ import { Room } from '@colyseus/core';
 import type { Client } from '@colyseus/core';
 import { RECONNECT_GRACE_MS, countFallen, countKills, countWounded } from '@samchess/rules';
 import type { Side } from '@samchess/rules';
-import { WAR_JOIN_MS, battlePower } from '@samchess/meta';
+import { WAR_JOIN_MS, rosterPower } from '@samchess/meta';
 import type { LiveRoomSummary } from '@samchess/meta';
 import { openRoom, roomSummary, step } from './room-logic.ts';
 import type { RoomState, StepResult } from './room-logic.ts';
@@ -280,7 +280,8 @@ export class BattleRoom extends Room {
         kills: countKills(room.battle, side),
         fallen: countFallen(room.battle, side),
         wounded: countWounded(room.battle, side),
-        power: { mine: battlePower(this.mode, mine.entries), theirs: battlePower(this.mode, theirs.entries) },
+        // 인원 3 ~ 5명 한 모델(2026-11-30 부대 통합) — 선전포고 판은 4명 부대도 선다
+        power: { mine: rosterPower(mine.entries), theirs: rosterPower(theirs.entries) },
         opponentId: theirs.playerId, mySquad: mine.squadId ?? null, theirSquad: theirs.squadName,
       });
       const settled: Settled = { rewards };

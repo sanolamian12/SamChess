@@ -218,5 +218,5 @@ const enlistOf = (opts: SearchOptions): {
  * `searchOnline`의 `onTimeout`에서 부르는 쪽 몫이다.
  */
 export function fallbackAiOpponent(opts: SearchOptions): MatchOpponent {
-  return makeAiOpponent(opts.mode, opts.myPower, opts.seed, opts.exclude);
+  return makeAiOpponent(opts.entries.length, opts.myPower, opts.seed, opts.exclude);
 }

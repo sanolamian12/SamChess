@@ -14,7 +14,7 @@
  */
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { aiOpponentOf, battlePower, cityScore, garrisonSnapshot, isPresent, matchSiege, migrateProfile, pickSiegeRows } from '@samchess/meta';
+import { aiOpponentOf, cityScore, garrisonSnapshot, isPresent, matchSiege, migrateProfile, pickSiegeRows, rosterPower } from '@samchess/meta';
 import type { AiBattleState, BattleResult, MatchOpponent, PlayerProfile, RosterPick, SiegeListRow, SiegeTab, SiegeTarget } from '@samchess/meta';
 import { REPLAY_VERSION, baseTactic, defaultSkillRules, defaultStances, defaultTacticRules } from '@samchess/rules';
 import type { BattleMode, DefensePolicy, Intent, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
@@ -22,6 +22,7 @@ import { pool } from './db.ts';
 import { getProfile, mutateProfile } from './profileStore.ts';
 import type { AiAction } from './aiBattle.ts';
 import { isOnlineNow } from './presence.ts';
+import { LEGACY_DB_MODE } from './legacyMode.ts';
 
 /** 표에서 한 번에 읽는 줄 — 탭으로 고르기 전의 넉넉한 몫(내보내는 것은 `SIEGE_LIST_LIMIT`) */
 const SCAN = 200;
@@ -47,14 +48,14 @@ const SELECT = `
    where (u.banned_until is null or u.banned_until <= now())`;
 
 /** 도시 목록 — 내 계정이 없으면 `null` */
-export async function listSiegeTargets(uid: string, mode: BattleMode, tab: SiegeTab): Promise<SiegeListRow[] | null> {
+export async function listSiegeTargets(uid: string, tab: SiegeTab): Promise<SiegeListRow[] | null> {
   const me = await getProfile(uid);
   if (!me) return null;
   const mine = Math.floor(me.cityLevel);
   const r = await pool.query<DefenseJoinRow>(
-    `${SELECT} and d.mode = $1 and d.uid <> $2 and ${tab === 'recommended' ? 'd.city_level = $3' : 'd.city_level > $3'}
+    `${SELECT} and d.uid <> $1 and ${tab === 'recommended' ? 'd.city_level = $2' : 'd.city_level > $2'}
       order by d.city_level asc, d.power desc limit ${SCAN}`,
-    [mode, uid, mine],
+    [uid, mine],
   );
   const rows: SiegeListRow[] = [];
   const now = Date.now();
@@ -62,7 +63,7 @@ export async function listSiegeTargets(uid: string, mode: BattleMode, tab: Siege
     const profile = migrateProfile(row.data);
     if (!profile) continue;
     rows.push({
-      defenderId: row.uid, cityName: profile.cityName, cityLevel: row.city_level, mode: row.mode,
+      defenderId: row.uid, cityName: profile.cityName, cityLevel: row.city_level,
       // 부대 이름 = 도시 이름(2026-11-14) — 표의 `squad_name`은 그 계정이 다시 써질 때까지 옛 부대 이름일 수 있다
       squadName: profile.cityName, power: row.power, entries: row.snapshot.entries, score: cityScore(profile),
       online: isPresent(row.last_seen_at ? row.last_seen_at.getTime() : null, now),
@@ -84,19 +85,20 @@ const defaultPolicyOf = (entries: readonly RosterEntry[]): DefensePolicy => ({
 });
 
 /** 그 순간의 수비군 — 없거나(부대를 지웠다) 정지된 계정이면 `null` */
-async function readTarget(defenderId: string, mode: BattleMode): Promise<SiegeTarget | null> {
-  const r = await pool.query<DefenseJoinRow>(`${SELECT} and d.uid = $1 and d.mode = $2`, [defenderId, mode]);
+async function readTarget(defenderId: string): Promise<SiegeTarget | null> {
+  // 수비군은 계정마다 한 줄이다(2026-11-30 부대 통합) — `mode` 열은 4단계에서 걷는다
+  const r = await pool.query<DefenseJoinRow>(`${SELECT} and d.uid = $1 order by d.updated_at desc limit 1`, [defenderId]);
   const row = r.rows[0];
   const profile = row ? migrateProfile(row.data) : null;
   if (!row || !profile) return null;
   const entries = row.snapshot.entries;
   return {
     uid: row.uid, cityName: profile.cityName, cityLevel: row.city_level, squadName: profile.cityName,
-    deploy: row.snapshot.deploy ?? null, mode: row.mode, entries,
+    deploy: row.snapshot.deploy ?? null, entries,
     // 수비군 방침(단계 6) — 표의 값. 단계 6 전에 쓰인 줄('default')은 계정에서 지금 낸다(그 계정이 아직 안 써졌다)
-    policy: isPolicy(row.snapshot.policy) ? row.snapshot.policy : garrisonSnapshot(profile, mode)?.policy ?? defaultPolicyOf(entries),
-    // 표의 값을 믿지 않고 다시 잰다 — 같은 함수(`garrisonSnapshot`이 쓴 `battlePower`)라 보통은 같다
-    power: battlePower(mode, entries),
+    policy: isPolicy(row.snapshot.policy) ? row.snapshot.policy : garrisonSnapshot(profile)?.policy ?? defaultPolicyOf(entries),
+    // 표의 값을 믿지 않고 다시 잰다 — 같은 함수(`garrisonSnapshot`이 쓴 `rosterPower`)라 보통은 같다
+    power: rosterPower(entries),
   };
 }
 
@@ -104,10 +106,10 @@ type SiegeMatch = AiAction<{ seed: number; opponent: MatchOpponent; defender: Ai
 
 /** 상대를 정한다 — 시드는 서버가 뽑는다. 군량은 안 낸다(AI 대전의 「상대 찾기」와 같다) */
 export async function matchSiegeAction(
-  uid: string, defenderId: string, mode: BattleMode, picks: readonly RosterPick[], squadId: string | null,
+  uid: string, defenderId: string, picks: readonly RosterPick[], squadId: string | null,
 ): Promise<SiegeMatch> {
   if (defenderId === uid) return { ok: false, status: 400, reason: '우리 도시는 치실 수 없습니다', code: 'siege.self' };
-  const target = await readTarget(defenderId, mode);
+  const target = await readTarget(defenderId);
   if (!target) return { ok: false, status: 404, reason: '그 도시의 수비군이 없습니다', code: 'siege.noTarget' };
   // 접속 중인 도시는 공성전이 아니라 선전포고(단계 4)의 상대다 — 목록이 낡았을 수 있어 그 순간을 다시 본다
   if (await isOnlineNow(defenderId)) return { ok: false, status: 409, reason: '그 도시는 지금 접속 중입니다', code: 'siege.online' };
@@ -142,8 +144,8 @@ export async function logDefense(
     `insert into defense_log (defender_id, attacker_id, attacker_city, mode, seed, winner, reason,
        attacker_power, defender_power, defender_squad, replay, rules_version)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-    [d.uid, attackerUid, attacker.cityName, ai.mode, ai.seed, winner, reason,
-      battlePower(ai.mode, ai.entries ?? []), ai.foe.power, d.squadName, JSON.stringify(replay),
+    [d.uid, attackerUid, attacker.cityName, LEGACY_DB_MODE, ai.seed, winner, reason,
+      rosterPower(ai.entries ?? []), ai.foe.power, d.squadName, JSON.stringify(replay),
       // 이 판을 낸 엔진 · 데이터 — 다시 볼 때 지금 값과 같아야 같은 판이 나온다(단계 5, 다르면 결과만)
       REPLAY_VERSION],
   );

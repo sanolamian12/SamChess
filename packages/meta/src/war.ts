@@ -19,7 +19,7 @@
  * 낸다(`warSquadView` · `warEnlist`). 건 쪽은 남군(P1), 받는 쪽은 북군(P2)이다(공성전의 수비군이 북군인 것과 같다).
  */
 
-import type { BattleMode, RosterEntry, Side, UnitId, Vec2 } from '@samchess/rules';
+import type { RosterEntry, Side, UnitId, Vec2 } from '@samchess/rules';
 import { fightingAi } from './aiBattle.ts';
 import { canStartMatch } from './match.ts';
 import { rosterPower } from './power.ts';
@@ -76,7 +76,6 @@ export interface WarCity {
 /** 선전포고 한 장 — 서버의 `wars` 표 한 줄 */
 export interface WarRecord {
   id: string;
-  mode: BattleMode;
   attacker: WarCity;
   defender: WarCity;
   attackerSquad: WarSquadView;
@@ -128,7 +127,6 @@ export interface WarView {
   id: string;
   /** 내가 건 쪽인가 받은 쪽인가 */
   role: 'attacker' | 'defender';
-  mode: BattleMode;
   status: WarStatus;
   /** 지금 걸음이 끝나기까지(ms) — 절대시각이 아니라 남은 값(시계 어긋남, 전투 전선과 같은 규약) */
   remainingMs: number | null;
@@ -140,7 +138,7 @@ export interface WarView {
 
 export function viewWar(w: WarRecord, uid: string, nowMs: number): WarView {
   return {
-    id: w.id, role: w.attacker.uid === uid ? 'attacker' : 'defender', mode: w.mode,
+    id: w.id, role: w.attacker.uid === uid ? 'attacker' : 'defender',
     status: warStatusAt(w, nowMs), remainingMs: warRemainingMs(w, nowMs),
     attacker: w.attacker, defender: w.defender, attackerSquad: w.attackerSquad, defenderSquad: w.defenderSquad,
   };
@@ -148,10 +146,10 @@ export function viewWar(w: WarRecord, uid: string, nowMs: number): WarView {
 
 const no = (code: string, reason: string): MetaResult => ({ ok: false, code, reason });
 
-/** 그 모드의 부대가 지금 성립하는가 — 성립하면 보여 줄 모양 */
-export function warSquadView(profile: PlayerProfile, squadId: string, mode: BattleMode): WarSquadView | null {
+/** 그 부대가 지금 성립하는가 — 성립하면 보여 줄 모양 */
+export function warSquadView(profile: PlayerProfile, squadId: string): WarSquadView | null {
   const squad = squadById(profile, squadId);
-  if (!squad || squad.mode !== mode || !validateRoster(profile, mode, squad.picks, false).ok) return null;
+  if (!squad || !validateRoster(profile, squad.picks, false).ok) return null;
   const entries = toRosterEntries(profile, squad.picks);
   return { squadId: squad.id, squadName: profile.cityName, power: rosterPower(entries), entries };
 }
@@ -160,21 +158,21 @@ export function warSquadView(profile: PlayerProfile, squadId: string, mode: Batt
  * 판에 서는 명단 — **방이 열리는 순간의 시각으로** 낸다(부상 · 태학 개량 · 컬렉션, AI 대전의 시작과 같다).
  * 배치는 그 진영의 프리셋, 어긋나면 `null`(기본 배치). 부대가 그새 성립하지 않으면 `null` — 방을 안 연다.
  */
-export function warEnlist(profile: PlayerProfile, squadId: string, mode: BattleMode, side: Side, nowMs: number): {
+export function warEnlist(profile: PlayerProfile, squadId: string, side: Side, nowMs: number): {
   entries: RosterEntry[]; squadName: string; power: number; deploy: { unit: UnitId; pos: Vec2 }[] | null;
 } | null {
   const squad = squadById(profile, squadId);
-  if (!squad || squad.mode !== mode || !validateRoster(profile, mode, squad.picks, false).ok) return null;
+  if (!squad || !validateRoster(profile, squad.picks, false).ok) return null;
   const entries = toRosterEntries(profile, squad.picks, nowMs);
   return { entries, squadName: profile.cityName, power: rosterPower(entries), deploy: squadDeployment(profile, squad, side) };
 }
 
-/** 출전할 수 있는 사람인가 — 걸 때 · 응전할 때 · 수락할 때 같은 것을 본다. 참가비는 방이 열릴 때 낸다 */
-export function warReadyGate(profile: PlayerProfile, mode: BattleMode): MetaResult {
+/** 출전할 수 있는 사람인가 — 걸 때 · 응전할 때 · 수락할 때 같은 것을 본다. 참가비(나가는 부대의 인원 `size`)는 방이 열릴 때 낸다 */
+export function warReadyGate(profile: PlayerProfile, size: number): MetaResult {
   const gate = sortieGate(profile);
   if (!gate.ok) return gate;
   if (fightingAi(profile)) return no('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
-  const grain = canStartMatch(profile, mode);
+  const grain = canStartMatch(profile, size);
   if (!grain.ok) return { ...grain, code: 'war.noGrain' };
   return { ok: true };
 }
@@ -183,7 +181,8 @@ export function warReadyGate(profile: PlayerProfile, mode: BattleMode): MetaResu
 export interface DeclareFacts {
   attacker: PlayerProfile;
   defenderCityLevel: number;
-  mode: BattleMode;
+  /** 거는 쪽 부대(공격대)의 인원 — 참가비를 본다 */
+  size: number;
   /** 상대가 지금 접속 중인가 · 전투 중인가(핑이 실어 온 값) */
   defenderOnline: boolean;
   defenderBusy: boolean;
@@ -205,5 +204,5 @@ export function declareGate(f: DeclareFacts): MetaResult {
     return { ok: false, code: 'war.cooldown', reason: '같은 도시에는 잠시 뒤 다시 거실 수 있습니다',
       params: { sec: Math.ceil((WAR_COOLDOWN_MS - (f.nowMs - f.lastRefusedAt)) / 1000) } };
   }
-  return warReadyGate(f.attacker, f.mode);
+  return warReadyGate(f.attacker, f.size);
 }

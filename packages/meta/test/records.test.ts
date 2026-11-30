@@ -4,7 +4,7 @@
  * 여기서 고정하는 것 여섯.
  *  - **센 · 약한 상대 × 승 · 무 · 패**가 보상표(2026-10-27) 네 줄과 글자 그대로 맞는가 — 무승부는 패배 줄
  *  - **AI와 온라인이 갈리지 않는가** (2026-08-04를 뒤집은 자리 — 되돌아가면 여기서 깨진다)
- *  - **기물별 합 = 모드별 합 = 총합** (40쪽이 같은 숫자를 세 가지로 요구한다)
+ *  - **기물별 합 = 총합** (40쪽 — 모드 축은 2026-11-30 부대 통합에서 걷었다)
  *  - **센 상대를 더 세게 이겨도 더 주지 않는가** (담합으로 얻을 것이 없게)
  *  - **승점이 이긴 판에만, 계정 · 장수 칸에 같은 값으로 쌓이는가** (§7)
  *  - **저장된 예상 승률이 그 시점 전투력으로 다시 계산한 값과 같은가** (§5-23)
@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ECONOMY, officerById } from '@samchess/data';
-import type { BattleMode, OfficerId } from '@samchess/rules';
+import type { OfficerId } from '@samchess/rules';
 import {
   PROFILE_VERSION, CARD_WEIGHT, MATCH_BAND, REWARD_TABLE, WIN_CARDS, ownedOfficers, rewardKey, rewardSpecOf, rewardTier, winKindOf, winPoints,
   MATCH_LOG_CAP, accountTally, applyBattleResult,
@@ -37,12 +37,10 @@ function picksOf(p: PlayerProfile, count: number): RosterPick[] {
 function fight(p: PlayerProfile, over: Partial<BattleOutcome> = {}, seed = 1): {
   profile: PlayerProfile; rewards: ReturnType<typeof applyBattleResult>['rewards'];
 } {
-  const mode = over.mode ?? '3v3';
   const outcome: BattleOutcome = {
     result: 'win',
-    mode,
     opponent: 'field',
-    picks: picksOf(p, mode === '3v3' ? 3 : 5),
+    picks: picksOf(p, 3),
     power: { mine: 600, theirs: 600 },
     at: AT,
     ...over,
@@ -58,7 +56,8 @@ const EVEN = { mine: 600, theirs: 600 };
 const WEAK = { mine: 600, theirs: 600 - MATCH_BAND - 1 };
 
 describe('보상표 네 줄 (2026-10-27)', () => {
-  const MODES: BattleMode[] = ['3v3', '5v5'];
+  // 인원(3 ~ 5)은 보상을 안 바꾼다 — 부대 통합(2026-11-30) 전의 모드 축 자리
+  const SIZES = [3, 4, 5];
   // 보상은 갈래와 무관하다 — 세지 않는 AI 대전도 같은 표를 받는다
   const SIDES: BattleOpponent[] = ['siege', 'field', 'ai'];
   const CASES: { result: BattleResult; power: { mine: number; theirs: number }; key: RewardKey }[] = [
@@ -71,16 +70,16 @@ describe('보상표 네 줄 (2026-10-27)', () => {
   ];
 
   for (const opponent of SIDES) {
-    for (const mode of MODES) {
+    for (const size of SIZES) {
       for (const { result, power, key } of CASES) {
         const spec = rewardSpecOf(key, winKindOf(opponent));
-        it(`${opponent} ${mode} ${result} (${key}) — 카드 ${spec.cards.length} · 자재 ${spec.materials} · 군량 ${spec.grain}`, () => {
+        it(`${opponent} ${size}명 ${result} (${key}) — 카드 ${spec.cards.length} · 자재 ${spec.materials} · 군량 ${spec.grain}`, () => {
           // 새 계정은 군량이 상한에 붙어 있다 — 받은 양을 재려면 비워 두어야 한다
           const p = { ...profile(), grain: 0 };
-          const { rewards, profile: after } = fight(p, { result, mode, opponent, power });
+          const { rewards, profile: after } = fight(p, { result, opponent, power, picks: picksOf(p, size) });
           assert.equal(rewards.cards.length, spec.cards.length);
           assert.equal(rewards.materials, spec.materials);
-          assert.equal(rewards.grain, spec.grain, '군량은 모드와 무관하다');
+          assert.equal(rewards.grain, spec.grain, '군량은 인원과 무관하다');
           assert.equal(after.materials, p.materials + spec.materials);
           for (const c of rewards.cards) {
             assert.ok(after.roster[c.officer] || (after.cards[c.officer] ?? 0) > 0, '받은 카드가 계정에 들어간다');
@@ -159,15 +158,16 @@ describe('보상표 네 줄 (2026-10-27)', () => {
 
   it('진 판 · 비긴 판의 보상은 상대를 안 본다 — 이긴 판의 카드만 갈래로 갈린다 (2026-11-26)', () => {
     // 2026-08-18의 「AI와 온라인이 갈리지 않는다」는 2026-11-26에 이긴 판의 카드에서만 풀렸다(야전 두 장 · AI 한 장)
-    for (const mode of MODES) {
+    for (const size of SIZES) {
+      const picks = picksOf(profile(), size);
       for (const result of ['draw', 'lose'] as BattleResult[]) {
-        const online = fight(profile(), { result, mode, opponent: 'field' });
-        const ai = fight(profile(), { result, mode, opponent: 'ai' });
-        assert.deepEqual(ai.rewards, online.rewards, `${result} ${mode}에서 AI만 다르다`);
+        const online = fight(profile(), { result, picks, opponent: 'field' });
+        const ai = fight(profile(), { result, picks, opponent: 'ai' });
+        assert.deepEqual(ai.rewards, online.rewards, `${result} ${size}명에서 AI만 다르다`);
       }
-      assert.equal(fight(profile(), { mode, opponent: 'field' }).rewards.cards.length, 2);
-      assert.equal(fight(profile(), { mode, opponent: 'ai' }).rewards.cards.length, 1);
-      assert.equal(fight(profile(), { mode, opponent: 'siege' }).rewards.cards.length, 1);
+      assert.equal(fight(profile(), { picks, opponent: 'field' }).rewards.cards.length, 2);
+      assert.equal(fight(profile(), { picks, opponent: 'ai' }).rewards.cards.length, 1);
+      assert.equal(fight(profile(), { picks, opponent: 'siege' }).rewards.cards.length, 1);
     }
   });
 
@@ -179,7 +179,7 @@ describe('보상표 네 줄 (2026-10-27)', () => {
 
   it('군량 상한을 넘겨 주지 않고, 넘겼으면 **들어간 만큼만** 적는다', () => {
     const p = profile();                       // 도시 Lv1은 상한 20으로 시작한다
-    const { profile: after, rewards } = fight(p, { result: 'win', mode: '5v5' });
+    const { profile: after, rewards } = fight(p, { result: 'win', picks: picksOf(p, 5) });
     assert.equal(after.grain, p.grain, '상한에 붙어 있으면 늘지 않는다');
     assert.equal(rewards.grain, 0, '화면이 없는 군량을 보여주지 않는다');
   });
@@ -226,7 +226,7 @@ describe('전적 (40쪽)', () => {
     const after = fight(p, { result: 'win', picks, kills }).profile;
 
     for (const pick of picks) assert.ok(!('record' in after.roster[pick.officer]!), `${pick.officer}에 전적 칸이 생겼다`);
-    assert.deepEqual(after.record['field/3v3'], { plays: 1, wins: 1, draws: 0, losses: 0, kills: 3, points: 50 });
+    assert.deepEqual(after.record.field, { plays: 1, wins: 1, draws: 0, losses: 0, kills: 3, points: 50 });
   });
 
   it('필터가 공성전과 야전을 가른다 · 순수 AI 대전은 어디에도 안 센다 (2026-10-28 기획자 확정)', () => {
@@ -316,14 +316,27 @@ describe('대전 이력', () => {
     ];
 
     const after = migrateProfile(raw)!;
-    assert.deepEqual(Object.keys(after.record), ['field/3v3'], '계정 — 온라인은 야전, AI는 버린다');
-    assert.equal(after.record['field/3v3']!.wins, 2);
-    assert.equal(after.record['field/3v3']!.points, 20, '승점도 따라간다');
+    assert.deepEqual(Object.keys(after.record), ['field'], '계정 — 온라인은 야전, AI는 버린다(모드는 v9에서 지워진다)');
+    assert.equal(after.record.field!.wins, 2);
+    assert.equal(after.record.field!.points, 20, '승점도 따라간다');
     assert.ok(!('record' in after.roster[who as OfficerId]!), '장수 칸은 버린다(2026-11-20 — 전적은 부대로 본다)');
     assert.deepEqual(after.matches.map((m) => [m.seq, m.opponent]), [[2, 'field']], '이력 — AI 줄은 빠지고 온라인 줄은 야전');
     assert.equal(after.version, PROFILE_VERSION, '전적 갈래는 v7, 그 뒤로도 지금 형식까지 올라간다');
     // 새 형식에서 옛 열쇠는 모르는 열쇠다 — 다시 지나도 그대로(멱등)
     assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(after))), after);
+  });
+
+  it('v8의 모드 칸(`field/3v3` · `field/5v5`)은 v9에서 한 칸으로 더해진다 — 부대 통합(2026-11-30)', () => {
+    const p = profile();
+    const raw = JSON.parse(JSON.stringify(p)) as { version: number; record: Record<string, unknown> };
+    raw.version = 8;
+    const cell = (w: number, l: number) => ({ plays: w + l, wins: w, draws: 0, losses: l, kills: w, points: 10 * w });
+    raw.record = { 'field/3v3': cell(2, 1), 'field/5v5': cell(3, 0), 'siege/5v5': cell(1, 4) };
+    const after = migrateProfile(raw)!;
+    assert.deepEqual(after.record, {
+      field: { plays: 6, wins: 5, draws: 0, losses: 1, kills: 5, points: 50 },
+      siege: { plays: 5, wins: 1, draws: 0, losses: 4, kills: 1, points: 10 },
+    });
   });
 
   it('상한을 넘으면 꼬리가 덜리지만 **통산과 줄 번호는 줄지 않는다**', () => {
@@ -375,21 +388,21 @@ describe('저장 형식 v3로 되접기', () => {
     const p = fight(profile(), { result: 'win' }).profile;
     const who = Object.keys(p.roster)[0]!;
     const raw = JSON.parse(JSON.stringify(p)) as { record: Record<string, unknown> };
-    raw.record['field/3v3'] = { plays: 99, wins: 1, draws: 0, losses: 0, kills: 0 };
-    raw.record['field/9v9'] = { plays: 3, wins: 3, draws: 0, losses: 0, kills: 0 };
+    raw.record.field = { plays: 99, wins: 1, draws: 0, losses: 0, kills: 0 };
+    raw.record['field/3v3'] = { plays: 3, wins: 3, draws: 0, losses: 0, kills: 0 };
     raw.record['field/3v3/King'] = { plays: 3, wins: 3, draws: 0, losses: 0, kills: 0 };
     raw.record['쓰레기'] = { plays: 3, wins: 3, draws: 0, losses: 0, kills: 0 };
 
     const after = migrateProfile(raw)!;
-    assert.deepEqual(Object.keys(after.record), ['field/3v3'], '모르는 키는 버린다');
-    assert.equal(after.record['field/3v3']!.plays, 1, 'plays = 승 + 무 + 패로 다시 센다');
+    assert.deepEqual(Object.keys(after.record), ['field'], '모르는 키는 버린다 — v9에서 모드가 붙은 키도 모르는 키다');
+    assert.equal(after.record.field!.plays, 1, 'plays = 승 + 무 + 패로 다시 센다');
   });
 
   it('망가진 이력 줄만 빠지고 줄 번호는 앞으로만 간다', () => {
     let p = fight(profile(), { result: 'win' }).profile;
     p = fight(p, { result: 'lose' }).profile;
     const raw = JSON.parse(JSON.stringify(p)) as { matches: unknown[]; matchSeq: number };
-    raw.matches.push({ seq: 99, mode: '3v3', opponent: '사람', result: 'win' });   // 상대가 이상하다
+    raw.matches.push({ seq: 99, opponent: '사람', result: 'win' });   // 상대가 이상하다
     raw.matchSeq = 0;                                                              // 손으로 되돌린 값
 
     const after = migrateProfile(raw)!;

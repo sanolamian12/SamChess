@@ -34,21 +34,21 @@ const roundTrip = (p: PlayerProfile): PlayerProfile => migrateProfile(JSON.parse
 describe('기본 — 손대기 전에는 그때그때 낸다', () => {
   it('King 수성 · 책략 없음 → 책략 탭은 Lv2 장수가 생겨야 열린다', () => {
     const p = fresh();
-    const squad = garrisonOf(p, '3v3')!;
+    const squad = garrisonOf(p)!;
     const pol = effectivePolicy(p, squad);
     assert.equal(pol.stances.King, 'hold');
     assert.deepEqual(pol.tactics, []);
     assert.equal(tacticsTabOpen(p, squad), false);
     const second = squad.picks[1]!.officer;
     const taught = teach(p, second, [TID('jeung-pok')]);
-    assert.equal(tacticsTabOpen(taught, garrisonOf(taught, '3v3')!), true);
-    assert.deepEqual(effectivePolicy(taught, garrisonOf(taught, '3v3')!).tactics.map((r) => r.tactic), ['jeung-pok'],
+    assert.equal(tacticsTabOpen(taught, garrisonOf(taught)!), true);
+    assert.deepEqual(effectivePolicy(taught, garrisonOf(taught)!).tactics.map((r) => r.tactic), ['jeung-pok'],
       '배우면 기본 방침에 저절로 든다');
   });
 
   it('고유기술 탭은 고유기술을 가진 장수가 있어야 열린다', () => {
     const p = fresh();
-    const squad = garrisonOf(p, '5v5')!;
+    const squad = garrisonOf(p)!;
     assert.equal(skillsTabOpen(squad), effectivePolicy(p, squad).skills.length > 0);
   });
 });
@@ -56,46 +56,46 @@ describe('기본 — 손대기 전에는 그때그때 낸다', () => {
 describe('저장 — 굳고, 새로 배운 것만 알린다', () => {
   it('행동을 저장하면 그 기물만 바뀌고, 나머지는 기본', () => {
     const p = fresh();
-    const squad = garrisonOf(p, '3v3')!;
+    const squad = garrisonOf(p)!;
     const second = squad.picks[1]!.piece;
     const saved = setSquadPolicy(p, squad.id, { stances: { [second]: 'escort' } });
-    const pol = effectivePolicy(saved, garrisonOf(saved, '3v3')!);
+    const pol = effectivePolicy(saved, garrisonOf(saved)!);
     assert.equal(pol.stances[second], 'escort');
     assert.equal(pol.stances.King, 'hold');
   });
 
   it('책략 방침을 저장한 뒤 배운 책략은 알리고, 본 것으로 적으면 그친다', () => {
     let p = fresh();
-    const squad = garrisonOf(p, '3v3')!;
+    const squad = garrisonOf(p)!;
     const second = squad.picks[1]!.officer;
     p = teach(p, second, [TID('jeung-pok')]);
-    assert.deepEqual(newPolicyTactics(p, garrisonOf(p, '3v3')!), [], '손대지 않은 부대는 알릴 것이 없다');
+    assert.deepEqual(newPolicyTactics(p, garrisonOf(p)!), [], '손대지 않은 부대는 알릴 것이 없다');
 
     p = setSquadPolicy(p, squad.id, { tactics: [{ caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' }] });
     p = teach(p, second, [TID('jeung-pok'), TID('ban-gam')]);
-    assert.deepEqual(newPolicyTactics(p, garrisonOf(p, '3v3')!), ['ban-gam']);
-    assert.deepEqual(effectivePolicy(p, garrisonOf(p, '3v3')!).tactics.map((r) => r.tactic), ['jeung-pok'],
+    assert.deepEqual(newPolicyTactics(p, garrisonOf(p)!), ['ban-gam']);
+    assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics.map((r) => r.tactic), ['jeung-pok'],
       '굳은 방침에는 저절로 안 든다');
 
     p = acknowledgePolicyTactics(p, squad.id);
-    assert.deepEqual(newPolicyTactics(p, garrisonOf(p, '3v3')!), []);
+    assert.deepEqual(newPolicyTactics(p, garrisonOf(p)!), []);
   });
 
   it('[방침 초기화] — 칸을 지우면 다시 기본이 따라온다', () => {
     let p = fresh();
-    const squad = garrisonOf(p, '3v3')!;
+    const squad = garrisonOf(p)!;
     p = setSquadPolicy(p, squad.id, { tactics: [] });
     p = teach(p, squad.picks[1]!.officer, [TID('jeung-pok')]);
-    assert.deepEqual(effectivePolicy(p, garrisonOf(p, '3v3')!).tactics, []);
+    assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics, []);
     p = setSquadPolicy(p, squad.id, { tactics: null });
-    assert.deepEqual(effectivePolicy(p, garrisonOf(p, '3v3')!).tactics.map((r) => r.tactic), ['jeung-pok']);
+    assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics.map((r) => r.tactic), ['jeung-pok']);
   });
 });
 
 describe('되접기를 지나도 남는다', () => {
   it('부대의 방침 — 행동 · 책략 · 고유기술 · 본 책략', () => {
     let p = fresh();
-    const squad = garrisonOf(p, '3v3')!;
+    const squad = garrisonOf(p)!;
     p = teach(p, squad.picks[1]!.officer, [TID('gong-po')]);
     p = setSquadPolicy(p, squad.id, {
       stances: { King: 'advance' },
@@ -103,15 +103,15 @@ describe('되접기를 지나도 남는다', () => {
       skills: [],
     });
     const back = roundTrip(p);
-    assert.deepEqual(garrisonOf(back, '3v3')!.policy, garrisonOf(p, '3v3')!.policy);
-    assert.ok(garrisonOf(back, '3v3')!.policy!.seenTactics!.includes(TID('gong-po')));
+    assert.deepEqual(garrisonOf(back)!.policy, garrisonOf(p)!.policy);
+    assert.ok(garrisonOf(back)!.policy!.seenTactics!.includes(TID('gong-po')));
   });
 
   it('진행 중인 공성전에 굳힌 방침 — 다듬지 않고 그대로(서버 재생이 같은 값을 받아야 한다)', () => {
     const p = fresh();
     const policy: DefensePolicy = { stances: { King: 'hold' }, tactics: [], skills: [] };
     const ai: AiBattleState = {
-      status: 'matched', mode: '3v3', seed: 7, picks: garrisonOf(p, '3v3')!.picks, squadId: null,
+      status: 'matched', seed: 7, picks: garrisonOf(p)!.picks, squadId: null,
       foe: { entries: [], power: 0 },
       defender: { uid: 'd', cityName: '성', cityLevel: 1, squadName: '수비', deploy: null, policy },
     };
@@ -123,7 +123,7 @@ describe('되접기를 지나도 남는다', () => {
 describe('판에 싣는 값 · 화면 값', () => {
   it('부대에 없는 장수의 줄 · 아무도 모르는 책략의 줄은 판에서 빠지고 화면에는 남는다', () => {
     let p = fresh();
-    const squad = garrisonOf(p, '3v3')!;
+    const squad = garrisonOf(p)!;
     p = teach(p, squad.picks[1]!.officer, [TID('jeung-pok')]);
     const rules: TacticRule[] = [
       { caster: 'nobody' as OfficerId, tactic: TID('jeung-pok'), when: 'allyEngaged' },
@@ -131,10 +131,10 @@ describe('판에 싣는 값 · 화면 값', () => {
       { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' },
     ];
     p = setSquadPolicy(p, squad.id, { tactics: rules });
-    const s = garrisonOf(p, '3v3')!;
+    const s = garrisonOf(p)!;
     assert.equal(effectivePolicy(p, s).tactics.length, 3);
     assert.deepEqual(resolvePolicy(p, s).tactics.map((r) => r.tactic), ['jeung-pok']);
-    assert.deepEqual(garrisonSnapshot(p, '3v3')!.policy, resolvePolicy(p, s), '수비군 스냅샷이 그 값을 싣는다');
+    assert.deepEqual(garrisonSnapshot(p)!.policy, resolvePolicy(p, s), '수비군 스냅샷이 그 값을 싣는다');
   });
 });
 

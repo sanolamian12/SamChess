@@ -13,7 +13,7 @@ import type { BuildingId } from '@samchess/data';
 import type { GuideProgress } from './guide.ts';
 import type { Milestones } from './milestone.ts';
 import type {
-  BattleMode, DefensePolicy, DefenseStance, Grade, Intent, OfficerId, PieceType, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2,
+  DefensePolicy, DefenseStance, Grade, Intent, OfficerId, PieceType, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2,
 } from '@samchess/rules';
 
 // ── 전적 (저장 형식 v3, 2026-08-18 · pptx 40쪽) ─────────────────
@@ -80,13 +80,12 @@ export interface MatchRow {
   seq: number;
   /** 기록 시각(epoch ms). **화면이 넣는다** — meta는 시계를 읽지 않는다 */
   at: number;
-  mode: BattleMode;
   /** 공성전이면 상대 도시(방어자)의 계정 id, 야전이면 상대의 계정 id. AI 대전은 이력에 안 남는다 */
   opponent: OpponentKind;
   /** 상대의 계정 id. 옛 줄 · 상대가 지워졌으면 `null` */
   opponentId: string | null;
   /**
-   * 내 부대 — **칸 id**(`atk-3v3` · `def-5v5` …, 2026-11-14 부대 개편). 화면이 「3v3 공격대」로 바꿔 그린다(`slotOf`).
+   * 내 부대 — **칸 id**(`atk` · `def`, 2026-11-30 부대 통합 — 그전 2026-11-14 ~ 는 `atk-3v3` 등 넷). 화면이 「공격대」로 바꿔 그린다(`slotOf`).
    * 개편 전 줄은 그때의 부대 이름 글자 그대로다(화면은 칸 id가 아니면 글자를 그대로 찍는다). 없으면 `null` — 화면은 `—`
    */
   mySquad: string | null;
@@ -236,9 +235,10 @@ export interface PlayerProfile {
   /** 다음 줄 번호. 오래된 줄을 덜어 내도 **줄지 않는다** */
   matchSeq: number;
   /**
-   * 부대 — **칸 넷에 고정**이다(2026-11-14 부대 개편, 저장 형식 v8): 3v3 · 5v5 각각 **공격대 하나 · 수비대 하나**.
-   * 부대 id가 곧 칸(`atk-3v3` · `def-3v3` · `atk-5v5` · `def-5v5`, `squads.ts`의 `SQUAD_SLOTS`)이고, **빈 칸은 배열에 없다.**
+   * 부대 — **칸 둘에 고정**이다(2026-11-30 부대 통합, 저장 형식 v9): **공격대 하나 · 수비대 하나**, 각각 3 ~ 5명.
+   * 부대 id가 곧 칸(`atk` · `def`, `squads.ts`의 `SQUAD_SLOTS`)이고, **빈 칸은 배열에 없다.**
    * 같은 칸이 둘 들지 않는 것은 되접기(`readSquads`)와 `addSquad`가 지킨다. 수비대가 곧 수비군이다(`garrisonOf`).
+   * **한 장수는 공격대 · 수비대 · 농지 파수꾼 중 한 곳에만 선다**(`officerDuty`) — 저장하는 쪽이 다른 자리에서 빼 온다.
    */
   squads: Squad[];
   /**
@@ -512,21 +512,18 @@ export interface SquadCell {
  * 조용히 기본 배치로 물러난다** — 엔진이 어차피 5×5 중앙에 세운다.
  */
 export interface Squad {
-  /** **칸 id** — `squadSlot(mode, role)`(`atk-3v3` …). 계정 안에서 칸마다 하나뿐이다 (2026-11-14 부대 개편) */
+  /** **칸 id** — `squadSlot(role)`(`atk` · `def`). 계정 안에서 칸마다 하나뿐이다 (2026-11-30 부대 통합) */
   id: string;
   /**
    * 공격대 · 수비대. 공격대는 출정 · 매칭 · 선전포고를 걸 때, 수비대는 성을 지킬 때(공성전 · 선전포고를 받을 때) 선다.
    * **이름은 없다** — 남에게는 도시 이름이 곧 부대명이다(`garrisonSnapshot`의 `squadName`).
    */
   role: SquadRole;
-  mode: BattleMode;
-  /** 구성 — 기물과 장수의 짝뿐이다. 레벨은 언제나 장수 쪽(`roster`)에서 읽는다 */
+  /** 구성 — 기물과 장수의 짝뿐이다(3 ~ 5명, 덜 찬 부대는 그보다 적다). 레벨은 언제나 장수 쪽(`roster`)에서 읽는다 */
   picks: RosterPick[];
   deploy: { P1: SquadCell[] | null; P2: SquadCell[] | null };
   /**
-   * 부대 전적 — 키는 계정 전적과 같은 **`{상대}/{모드}`**(`accountKey()`).
-   * `mode`는 이미 부대에 고정된 값이라 키 안의 모드는 중복 정보지만, 계정·장수
-   * 전적과 같은 키 규약을 하나로 유지하려고 그대로 둔다(부대 랭킹, 2026-08-26).
+   * 부대 전적 — 키는 계정 전적과 같은 **`{상대}`**(`accountKey()` — 모드 축은 2026-11-30 부대 통합에서 걷었다).
    *
    * **이력(`matches[]`)에서 파생시키지 않는다** — 이력은 `MATCH_LOG_CAP`(200줄)에서
    * 꼬리를 덜어 내므로, 오래 쓴 부대일수록 거기서 다시 세면 통산이 조용히 준다.
@@ -548,7 +545,7 @@ export interface Squad {
   policy?: SquadPolicy;
 }
 
-/** 부대 칸의 역할 (2026-11-14 부대 개편) — 모드마다 공격대 하나 · 수비대 하나 */
+/** 부대 칸의 역할 (2026-11-14 부대 개편 · 2026-11-30 부대 통합) — 공격대 하나 · 수비대 하나 */
 export type SquadRole = 'attack' | 'defense';
 
 /** 부대에 저장된 수비군 방침 — 없는 칸은 기본(그때그때 낸다). 다듬는 자리는 `normalizePolicy()` 하나다 */
@@ -612,7 +609,6 @@ export type ReasonParams = Record<string, number | string>;
  */
 export interface BattleOutcome {
   result: BattleResult;
-  mode: BattleMode;
   /** `ai`면 전적 · 이력 · 승점에 안 센다 — 보상 · 부상만 */
   opponent: BattleOpponent;
   picks: readonly RosterPick[];
@@ -636,7 +632,7 @@ export interface BattleOutcome {
   at: number;
   /** 온라인 상대 계정 id. AI면 생략한다 */
   opponentId?: string | null;
-  /** 내 부대의 칸 id(`atk-3v3` …) — 부대 전적을 이 칸에 센다. 부대 없이 나간 판은 없다 */
+  /** 내 부대의 칸 id(`atk` · `def`) — 부대 전적을 이 칸에 센다. 부대 없이 나간 판은 없다 */
   mySquad?: string | null;
   /** 상대 부대 — 상대의 도시 이름(아이디가 곧 부대명) */
   theirSquad?: string | null;
@@ -676,7 +672,6 @@ export interface SiegeDefender {
  */
 export interface AiBattleState {
   status: AiBattleStatus;
-  mode: BattleMode;
   /** 서버가 뽑은 시드(`randomInt`) — 클라이언트가 고르면 여러 시드로 싸워 보고 이긴 판만 낼 수 있다 */
   seed: number;
   picks: RosterPick[];

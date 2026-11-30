@@ -24,7 +24,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { combatantById, officerById, skillById, tacticById } from '@samchess/data';
 import {
-  GARRISON_MODES, acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen, squadPolicyTactics,
+  acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen, squadPolicyTactics,
   tacticRuleUsable, tacticsTabOpen, garrisonMissionPending, isGarrison, pendingGuide,
 } from '@samchess/meta';
 import { guidesEnabled } from './guideScript.ts';
@@ -42,6 +42,7 @@ import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
 import { modeText } from './SquadViewScreen.tsx';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 import { t } from '../i18n/index.ts';
 import { roleText, squadText } from './squadText.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -97,7 +98,7 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
    * 「[저장]」 → 「준비 끝 · 5인팀은 직접」으로 이끈다. 표지는 첫 기물의 행동 단추 → [저장]. 고르는 판이 떠 있는 동안 말은 미룬다
    */
   const [guidesOn] = useState(guidesEnabled);
-  const missionSquad = squad.mode === '3v3' && isGarrison(profile, squad);
+  const missionSquad = isGarrison(profile, squad);
   const mission = guidesOn && missionSquad && garrisonMissionPending(profile);
   const guide = useGuide(
     profile, onChange,
@@ -172,7 +173,7 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
 
       <div className="place-body">
         <section className="place-panel gpl-head">
-          <h2 className="cap" data-field="head">{t('gp.head', { name: roleText(squad.role), mode: modeText(squad.mode) })}</h2>
+          <h2 className="cap" data-field="head">{t('gp.head', { name: roleText(squad.role), mode: modeText(legacyModeOf(squad.picks.length)) })}</h2>
           <div className="srt-moderow gpl-tabs">
             {TABS.map((k) => (
               <button key={k} className="btn wide" data-tab={k} data-on={tab === k ? '1' : '0'} aria-pressed={tab === k}
@@ -538,7 +539,7 @@ export function PolicyNotice({ profile, onGo, onClose }: {
   onClose: (next: PlayerProfile) => void;
 }): React.JSX.Element | null {
   useLang();
-  const squad = GARRISON_MODES.map((m) => garrisonOf(profile, m)).find((q): q is Squad => !!q && newPolicyTactics(profile, q).length > 0);
+  const squad = [garrisonOf(profile)].find((q): q is Squad => !!q && newPolicyTactics(profile, q).length > 0);
   if (!squad) return null;
   const names = newPolicyTactics(profile, squad).map(tacticName).join(', ');
   const ack = (): PlayerProfile => acknowledgePolicyTactics(profile, squad.id);

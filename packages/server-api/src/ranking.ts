@@ -15,10 +15,10 @@ import {
   syncCity, withRanks, COLLECTION_RANK_TOP,
 } from '@samchess/meta';
 import type {
-  BattleRankMode, BattleRankRow, CityRankRow, CollectionRankRow, MyRanks, PlayerProfile, RankBoard, Ranked,
+  BattleRankRow, CityRankRow, CollectionRankRow, MyRanks, PlayerProfile, RankBoard, Ranked,
 } from '@samchess/meta';
 import { pool } from './db.ts';
-import { heldByModeAll } from './defense.ts';
+import { heldAll } from './defense.ts';
 import { getProfile } from './profileStore.ts';
 
 /**
@@ -51,10 +51,10 @@ async function scanWithMe(uid: string): Promise<{ all: Scanned[]; me: Scanned } 
 /** 한 분야의 줄 전부 — 등수까지 매긴 것 */
 type BoardRow = Ranked<BattleRankRow> | Ranked<CityRankRow> | CollectionRankRow;
 
-async function rankedRows(all: Scanned[], board: RankBoard, mode: BattleRankMode): Promise<BoardRow[]> {
+async function rankedRows(all: Scanned[], board: RankBoard): Promise<BoardRow[]> {
   if (board === 'battle') {
-    const held = await heldByModeAll();
-    return withRanks(sortBattleRows(all.map((s) => battleRankRow(s.profile, mode, held.get(s.uid))).filter(battleRankable)));
+    const held = await heldAll();
+    return withRanks(sortBattleRows(all.map((s) => battleRankRow(s.profile, held.get(s.uid) ?? 0)).filter(battleRankable)));
   }
   if (board === 'city') return withRanks(sortCityRows(all.map((s) => cityRankRow(s.profile))));
   return collectionRankRows(all.map((s) => s.profile));
@@ -68,21 +68,21 @@ export interface RankingAnswer {
 }
 
 /** `GET /ranking/:board` */
-export async function queryRanking(uid: string, board: RankBoard, mode: BattleRankMode, q?: string): Promise<RankingAnswer | null> {
+export async function queryRanking(uid: string, board: RankBoard, q?: string): Promise<RankingAnswer | null> {
   const scan = await scanWithMe(uid);
   if (!scan) return null;
-  const rows = await rankedRows(scan.all, board, mode);
+  const rows = await rankedRows(scan.all, board);
   const needle = q?.trim().toLowerCase();
   const shown = needle ? rows.filter((r) => r.cityName.toLowerCase().includes(needle)) : rows;
   return { rows: shown.slice(0, RANK_TOP), mine: rows.find((r) => r.cityName === scan.me.profile.cityName) ?? null };
 }
 
-/** `GET /ranking/mine` — 세 분야의 내 순위 · 점수. 전투는 「전체」(두 모드 합) */
+/** `GET /ranking/mine` — 세 분야의 내 순위 · 점수 */
 export async function queryMyRanks(uid: string): Promise<MyRanks | null> {
   const scan = await scanWithMe(uid);
   if (!scan) return null;
   const name = scan.me.profile.cityName;
-  const find = async (board: RankBoard) => (await rankedRows(scan.all, board, 'all')).find((r) => r.cityName === name) ?? null;
+  const find = async (board: RankBoard) => (await rankedRows(scan.all, board)).find((r) => r.cityName === name) ?? null;
   const [battle, city, collection] = await Promise.all([find('battle'), find('city'), find('collection')]);
   const pick = (r: BoardRow | null) => (r ? { rank: r.rank, total: 'points' in r ? r.points : r.total } : null);
   return { battle: pick(battle), city: pick(city) ?? { rank: 0, total: 0 }, collection: pick(collection) };

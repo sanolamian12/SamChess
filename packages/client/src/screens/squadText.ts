@@ -9,15 +9,14 @@
 import { slotOf } from '@samchess/meta';
 import type { SquadRole } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
-import { modeText } from './SquadViewScreen.tsx';
 
 /** 「공격대」 · 「수비대」 */
 export const roleText = (role: SquadRole): string =>
   t(role === 'attack' ? 'squad.role.attack' : 'squad.role.defense');
 
-/** 「3vs3 공격대」 — 칸 id가 아니면 받은 글자 그대로(남의 도시 이름 · 개편 전 부대 이름), 없으면 `null` */
+/** 「공격대」 — 칸 id가 아니면 받은 글자 그대로(남의 도시 이름 · 개편 전 부대 이름), 없으면 `null` (2026-11-30 부대 통합 — 모드 글자가 빠졌다) */
 export function squadText(idOrName: string | null | undefined): string | null {
   if (!idOrName) return null;
   const slot = slotOf(idOrName);
-  return slot ? `${modeText(slot.mode)} ${roleText(slot.role)}` : idOrName;
+  return slot ? roleText(slot.role) : idOrName;
 }

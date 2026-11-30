@@ -366,8 +366,9 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
           profile={profile}
           onChange={onChange}
           title={t('squad.pickTitle', { piece: picking })}
-          // 부대에 든 장수는 파수꾼이 될 수 없다(`validateGuards`) — 흐리게, 이유는 글자로
-          blocked={(id) => (officerDuty(profile, id) === 'squad' ? t('farm.pick.inSquad') : null)}
+          // 부대에 든 장수는 흐리게 — meta는 이제 파수꾼으로 세우면 부대에서 빼 온다(`setGuards`, 2026-11-30 부대 통합).
+          // 확인창을 띄우고 빼 오는 화면은 화면 단계(5단계)에서 붙인다 — 그때까지는 예전처럼 막아 둔다
+          blocked={(id) => { const duty = officerDuty(profile, id); return duty === 'attack' || duty === 'defense' ? t('farm.pick.inSquad') : null; }}
           // 줄을 누르면 카드 — 카드의 [선택하기]가 곧 등록이다. 부대 장수는 줄째로 안 눌린다 (2026-11-16 기획자)
           cardPick
           // [선택하기]는 [강화] 자리에 — 궁궐의 장수 상세와 단추 수 · 열전 칸이 같다 (2026-11-27 기획자)

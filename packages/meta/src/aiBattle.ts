@@ -22,7 +22,7 @@
  * meta는 시계 · 난수를 안 읽는다 — 시각과 시드는 인자로 받는다(패를 뽑는 함수도).
  */
 import { REFEREE_INTENTS, countFallen, countKills, countWounded, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
-import type { BattleMode, BattleState, DuelPick, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
+import type { BattleState, DuelPick, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
 import { makeAiOpponent } from './match.ts';
 import { rosterPower } from './power.ts';
 import { consumeCarried, settleCarried } from './market.ts';
@@ -59,7 +59,7 @@ export const aiOpponentOf = (ai: AiBattleState): MatchOpponent =>
  * `toRosterEntries` 머리말, 매칭 화면과 같은 눈금). 싸우는 중이면 받지 않는다.
  */
 export function matchAiBattle(
-  profile: PlayerProfile, mode: BattleMode, picks: readonly RosterPick[], squadId: string | null, seed: number,
+  profile: PlayerProfile, picks: readonly RosterPick[], squadId: string | null, seed: number,
 ): { ok: true; profile: PlayerProfile; ai: AiBattleState } | AiFail {
   if (fightingAi(profile)) return fail('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
   let mine;
@@ -69,9 +69,10 @@ export function matchAiBattle(
     return fail('ai.badPicks', e instanceof Error ? e.message : 'invalid picks');
   }
   const exclude = mine.map((e) => e.officer);
-  const foe = makeAiOpponent(mode, rosterPower(mine), seed >>> 0, exclude);
+  // 인원은 내 부대와 같게 — AI 상대는 매칭 개편(로드맵 결정 13)에서 다시 정한다
+  const foe = makeAiOpponent(mine.length, rosterPower(mine), seed >>> 0, exclude);
   const ai: AiBattleState = {
-    status: 'matched', mode, seed: seed >>> 0,
+    status: 'matched', seed: seed >>> 0,
     picks: picks.map((p) => ({ piece: p.piece, officer: p.officer })),
     squadId, foe: { entries: foe.entries, power: foe.power },
   };
@@ -82,7 +83,6 @@ export function matchAiBattle(
  * 공성전의 상대 — 서버가 `defenses` 표에서 **그 순간에** 읽은 수비군 줄(GDD §8.8 단계 2). 클라이언트가 대는 값이 아니다.
  */
 export interface SiegeTarget extends SiegeDefender {
-  mode: BattleMode;
   power: number;
   entries: RosterEntry[];
 }
@@ -98,14 +98,13 @@ export function matchSiege(
 ): { ok: true; profile: PlayerProfile; ai: AiBattleState } | AiFail {
   if (fightingAi(profile)) return fail('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
   if (target.cityLevel < Math.floor(profile.cityLevel)) return fail('siege.lowerCity', '도시 레벨이 낮은 도시는 치실 수 없습니다');
-  if (target.entries.length !== picks.length) return fail('ai.badPicks', '수비군과 인원이 다릅니다 — 모드를 확인해 주십시오');
   try {
     toRosterEntries(profile, picks);
   } catch (e) {
     return fail('ai.badPicks', e instanceof Error ? e.message : 'invalid picks');
   }
   const ai: AiBattleState = {
-    status: 'matched', mode: target.mode, seed: seed >>> 0,
+    status: 'matched', seed: seed >>> 0,
     picks: picks.map((p) => ({ piece: p.piece, officer: p.officer })),
     squadId, foe: { entries: target.entries, power: target.power },
     defender: {
@@ -133,7 +132,7 @@ export function startAiBattle(profile: PlayerProfile, nowMs: number):
   let entries;
   try {
     entries = toRosterEntries(profile, ai.picks, startedAt);
-    next = spendGrain(profile, ai.mode);
+    next = spendGrain(profile, ai.picks.length);
   } catch (e) {
     return fail('ai.cannotStart', e instanceof Error ? e.message : 'cannot start');
   }
@@ -149,7 +148,7 @@ export function startAiBattle(profile: PlayerProfile, nowMs: number):
 /** 판의 설정 — 클라이언트(첫 판 · 재개)와 서버(덧붙이기 · 정산)가 **같은 값으로** 만든다 */
 function replayInput(ai: AiBattleState, intents: readonly Intent[]) {
   return {
-    matchId: `${ai.defender ? 'siege' : 'ai'}-${ai.seed}`, mode: ai.mode, seed: ai.seed, humanSide: 'P1' as const,
+    matchId: `${ai.defender ? 'siege' : 'ai'}-${ai.seed}`, seed: ai.seed, humanSide: 'P1' as const,
     rosters: { P1: ai.entries ?? [], P2: ai.foe.entries }, deploy: ai.deploy ?? null,
     // 공성전 — 수비군의 북군 프리셋을 판에 깐다(어긋나면 기본 배치)
     aiDeploy: ai.defender?.deploy ?? null, humanIntents: intents,
@@ -242,7 +241,7 @@ export function revealAiDuel(
 function outcomeOf(ai: AiBattleState, state: BattleState, result: BattleOutcome['result'], at: number, squadName: string | null): BattleOutcome {
   return {
     // 공성전은 전적의 「공성전」 갈래, 순수 AI 대전은 세지 않는다(2026-10-28 기획자 확정)
-    result, mode: ai.mode, opponent: ai.defender ? 'siege' : 'ai', picks: ai.picks,
+    result, opponent: ai.defender ? 'siege' : 'ai', picks: ai.picks,
     kills: countKills(state, 'P1'), fallen: countFallen(state, 'P1') as OfficerId[],
     wounded: countWounded(state, 'P1') as OfficerId[],
     power: { mine: rosterPower(ai.entries ?? []), theirs: ai.foe.power },

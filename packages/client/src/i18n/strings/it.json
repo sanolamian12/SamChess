@@ -1535,6 +1535,7 @@
   "reason.match.grain": "Grano insufficiente — {have}/{need}",
   "reason.match.declineGrain": "Con il solo grano minimo per la battaglia non può rifiutare l'avversario trovato.",
   "reason.squad.dupPiece": "Può scegliere un solo pezzo per tipo",
+  "reason.squad.size": "Una squadra ha da {min} a {max} ufficiali — ora {n}",
   "reason.squad.needKing": "Deve includere un King (il sovrano)",
   "reason.squad.dupOfficer": "Non può inserire due volte lo stesso generale",
   "reason.squad.notOwned": "Non possiede {name}",

@@ -27,7 +27,7 @@ function city(level = 2, grain = 40): PlayerProfile {
 function record(over: Partial<WarRecord> = {}): WarRecord {
   const sq = { squadId: 's1', squadName: '수비3', power: 500, entries: [] };
   return {
-    id: 'w1', mode: '3v3',
+    id: 'w1',
     attacker: { uid: 'A', cityName: '가', cityLevel: 2 }, defender: { uid: 'D', cityName: '나', cityLevel: 2 },
     attackerSquad: sq, defenderSquad: null, status: 'sent',
     createdAt: T0, deliveredAt: null, repliedAt: null, acceptedAt: null, endedAt: null, ...over,
@@ -81,7 +81,7 @@ describe('걸음과 만료', () => {
 
 describe('걸 수 있는가', () => {
   const facts = (over: Partial<DeclareFacts> = {}): DeclareFacts => ({
-    attacker: city(), defenderCityLevel: 2, mode: '3v3', defenderOnline: true, defenderBusy: false,
+    attacker: city(), defenderCityLevel: 2, size: 3, defenderOnline: true, defenderBusy: false,
     attackerOpen: false, defenderOpen: false, lastRefusedAt: null, nowMs: T0, ...over,
   });
   const code = (f: DeclareFacts): string | undefined => { const r = declareGate(f); return r.ok ? undefined : r.code; };
@@ -95,6 +95,9 @@ describe('걸 수 있는가', () => {
     assert.equal(code(facts({ attackerOpen: true, defenderOpen: true })), 'war.pending');
     assert.equal(code(facts({ defenderOpen: true })), 'war.engaged');
     assert.equal(code(facts({ attacker: city(2, 1) })), 'war.noGrain');
+    // 참가비는 거는 부대의 인원 — 군량 4면 4명은 되고 5명은 안 된다
+    assert.equal(declareGate(facts({ attacker: city(2, 4), size: 4 })).ok, true);
+    assert.equal(code(facts({ attacker: city(2, 4), size: 5 })), 'war.noGrain');
   });
 
   it('같은 상대에게는 5분 쿨다운 — 남은 초를 싣는다', () => {
@@ -108,26 +111,28 @@ describe('걸 수 있는가', () => {
   it('튜토리얼을 안 끝냈으면 출전 조건의 코드', () => {
     const p = { ...city(), tutorial: { done: [] } };
     assert.equal(code(facts({ attacker: p })), 'tutorial.required');
-    assert.equal(warReadyGate(p, '3v3').ok, false);
+    assert.equal(warReadyGate(p, 3).ok, false);
   });
 });
 
 describe('부대', () => {
   it('보여 주는 부대와 판에 서는 명단이 같은 부대에서 나온다', () => {
     const p = city();
-    const squad = garrisonOf(p, '3v3')!;
-    const view = warSquadView(p, squad.id, '3v3')!;
+    const squad = garrisonOf(p)!;
+    const view = warSquadView(p, squad.id)!;
     assert.equal(view.squadName, p.cityName, '남에게 보이는 부대 이름은 도시 이름이다(2026-11-14)');
     assert.equal(view.entries.length, 3);
-    const enlist = warEnlist(p, squad.id, '3v3', 'P2', T0)!;
+    const enlist = warEnlist(p, squad.id, 'P2', T0)!;
     assert.deepEqual(enlist.entries.map((e) => e.officer), view.entries.map((e) => e.officer));
     assert.equal(enlist.power, view.power);
   });
 
-  it('다른 모드 · 없는 부대는 null', () => {
+  it('덜 찬 부대 · 없는 부대는 null', () => {
     const p = city();
-    const five = garrisonOf(p, '5v5')!;
-    assert.equal(warSquadView(p, five.id, '3v3'), null);
-    assert.equal(warEnlist(p, 'nope', '3v3', 'P1', T0), null);
+    const squad = garrisonOf(p)!;
+    const two = { ...p, squads: p.squads.map((s) => (s.id === squad.id ? { ...s, picks: s.picks.slice(0, 2) } : s)) };
+    assert.equal(warSquadView(two, squad.id), null);
+    assert.equal(warEnlist(two, squad.id, 'P2', T0), null);
+    assert.equal(warEnlist(p, 'nope', 'P1', T0), null);
   });
 });

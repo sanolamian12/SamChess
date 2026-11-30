@@ -156,7 +156,7 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
     play: profile ? adminPlayStatus(profile) : null,
     defenseSnapshots: snaps.rows.map((x) => ({ mode: x.mode, squadName: x.squad_name, power: x.power, updatedAt: x.updated_at.toISOString() })),
     // 수성에 성공한 판 — 게임 병영과 같은 함수(2026-11-20 부대 전적)
-    heldByMode: (await defenseSummary(uid)).heldByMode,
+    held: (await defenseSummary(uid)).held,
     // 누적 승리 — 증축 조건과 같은 함수(2026-11-23, AI 대전 결과 등록이 올린다)
     battleWins: profile ? battleWinsOf(profile) : 0,
     // 결제 연동 전 — 결제 주문 표가 생기면 여기서 채운다(확정 · 환불 뺀 합, KRW는 주문에 적어 둔 결제 시점 금액의 합). `AdminPayments` 머리말

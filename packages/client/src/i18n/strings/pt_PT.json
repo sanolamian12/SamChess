@@ -1535,6 +1535,7 @@
   "reason.match.grain": "Cereais insuficientes — {have}/{need}",
   "reason.match.declineGrain": "Tendo apenas os cereais mínimos para a batalha, não pode recusar o adversário encontrado.",
   "reason.squad.dupPiece": "Só pode escolher uma peça de cada tipo",
+  "reason.squad.size": "Uma tropa tem de {min} a {max} oficiais — agora {n}",
   "reason.squad.needKing": "Tem de incluir um King (o soberano)",
   "reason.squad.dupOfficer": "Não pode colocar o mesmo general duas vezes",
   "reason.squad.notOwned": "Não possui {name}",

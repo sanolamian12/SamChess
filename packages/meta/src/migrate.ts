@@ -32,20 +32,19 @@
 
 import { BUILDINGS, TACTICS, equipmentById, officerById, tacticById, tacticsForLevel } from '@samchess/data';
 import type { BuildingId, Grade } from '@samchess/data';
-import { MAX_BANDITS, UNITS_PER_SIDE } from '@samchess/rules';
-import type { BattleMode, Intent, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
+import { MAX_BANDITS, SQUAD_MAX } from '@samchess/rules';
+import type { Intent, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
 import { MARKET_ITEM_IDS, fitCarry, isCarriedBattle } from './market.ts';
 import { PROFILE_VERSION, checkGrowth, foldSurplus, settleLegacyBox } from './profile.ts';
 import {
   MAX_CITY_LEVEL, buildingValue, initialBuildings,
 } from './city.ts';
-import { BATTLE_MODES, MATCH_LOG_CAP, OPPONENT_KINDS, emptyTally } from './records.ts';
+import { MATCH_LOG_CAP, OPPONENT_KINDS, emptyTally } from './records.ts';
 import { SORTIE_TUTORIALS, isTutorialId } from './tutorial.ts';
 import { readGuide } from './guide.ts';
 import { readMilestones } from './milestone.ts';
-import { PIECE_TYPES, toRosterEntries, validateRoster } from './roster.ts';
-import { SQUAD_SLOTS, slotOf, squadSlot } from './squads.ts';
-import { rosterPower } from './power.ts';
+import { PIECE_TYPES } from './roster.ts';
+import { SQUAD_SLOTS, slotOf } from './squads.ts';
 import { normalizePolicy } from './garrisonPolicy.ts';
 import { FORGE_MAX_LEVEL, forgeQuota } from './forge.ts';
 import type {
@@ -104,7 +103,7 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
     record: readRecord(raw.record, version),
     matches: [],
     matchSeq: 1,
-    // 부대는 E에서 더해졌다. **없으면 빈 배열**. v8(2026-11-14)부터 칸 넷 고정 — 아래 `readSquads()`가 접는다
+    // 부대는 E에서 더해졌다. **없으면 빈 배열**. v9(2026-11-30 부대 통합)부터 칸 둘 — 아래 `readSquads()`가 읽는다
     squads: [],
     // 도시 이름 변경 쿨다운(2026-08-25). **없으면 한 번도 안 바꾼 것** —
     // `exactOptionalPropertyTypes`라 값이 없을 때는 키 자체를 안 넣는다(스프레드로).
@@ -156,22 +155,20 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
 
   // 부대는 **장수를 다 읽은 뒤에** 읽는다 — 계정에서 빠진 장수를 가리키는 부대를
   // 걸러 내려면 `profile.roster`가 이미 채워져 있어야 한다
-  // v7 이하는 여기서 칸 넷으로 접힌다(옛 수비군 고르기 `raw.garrison`과 이력의 전투 시각을 본다) —
-  // 옛 부대 id · 이름 → 칸 id 짝(`moved`)은 아래 AI 대전 · 이력이 따라 고친다
-  const { squads, moved } = readSquads(raw.squads, profile, version, raw.garrison, raw.matches);
-  profile.squads = squads;
+  // v8 이하(칸 넷 · 3v3 · 5v5)의 부대는 접지 않고 버린다 — 부대 통합(2026-11-30)에서 옛 계정은 초기화하기로 했다(기획자 결정 3)
+  profile.squads = readSquads(raw.squads, profile, version);
 
   // 파수꾼도 **장수를 다 읽은 뒤에** — 계정에서 빠진 장수를 거른다. 부대와 겹치거나
   // 칸을 넘친 것은 여기서 지우지 않는다: 읽는 자리(`guardsOf`)가 늘 다시 거른다
   const guards = readGuards(raw.farmGuards, profile);
   if (guards.length > 0) profile.farmGuards = guards;
-  // 수비군 고르기(`garrison`, 2026-10-27)는 v8에서 없어졌다 — 수비대 칸이 곧 수비군이다. 위 `readSquads()`가 접을 때만 읽는다
+  // 수비군 고르기(`garrison`, 2026-10-27)는 v8에서 없어졌다 — 수비대 칸이 곧 수비군이다
   const raid = readRaid(raw.raid);
   if (raid) profile.raid = raid;
   // AI 대전(2026-10-15) — **여기 없으면 서버가 읽을 때마다 버려 같은 판을 다시 정산할 수 있게 된다**
   const aiBattle = readAiBattle(raw.aiBattle);
-  // 접힌 부대로 싸우던 판 — 부대 전적이 새 칸에 실리게 고친다. 버려진 부대면 부대 없이 나간 판(`null`)이다
-  if (aiBattle && version < 8 && aiBattle.squadId) aiBattle.squadId = moved.get(aiBattle.squadId) ?? null;
+  // v8 이하의 판은 옛 칸으로 싸우던 판 — 부대가 버려졌으니 부대 없이 나간 판(`null`)이다
+  if (aiBattle && version < 9) aiBattle.squadId = null;
   if (aiBattle) profile.aiBattle = aiBattle;
   // 판 도중 빠진 아이템은 **AI 대전 · 도적떼를 읽은 뒤에** — 판 표시가 없는 옛 줄은 도는 판으로 짐작한다
   const marketInPlay = readMarketInPlay(raw.marketInPlay, profile);
@@ -206,14 +203,8 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   const gachaPool = readGachaPool(raw.gachaPool);
   if (gachaPool) profile.gachaPool = gachaPool;
 
+  // 옛 줄의 `mySquad`(옛 칸 id · 부대 이름)는 글자 그대로 둔다 — 화면은 칸 id가 아니면 받은 글자를 그대로 찍는다
   profile.matches = readMatches(raw.matches, version);
-  // 접힌 부대의 이력 줄은 칸 id로 — 「최근에 싸운 부대」(`squadLastActive`)가 이어진다. 버려진 부대의 줄은 옛 이름 그대로 둔다
-  if (version < 8) {
-    for (const row of profile.matches) {
-      const slot = row.mySquad ? moved.get(`name:${row.mySquad}`) : undefined;
-      if (slot) row.mySquad = slot;
-    }
-  }
   // 줄 번호는 **뒤로 가지 않는다.** 덜어 낸 줄의 번호를 다시 쓰면 이력의 순서가 뒤집힌다
   profile.matchSeq = Math.max(
     Math.floor(num(raw.matchSeq, 0)),
@@ -300,19 +291,20 @@ function readRecord(raw: unknown, version: number): Record<string, RecordTally> 
   if (!isRecord(raw)) return out;
   for (const [stored, value] of Object.entries(raw)) {
     if (!isRecord(value)) continue;
+    // 키는 `{상대}`(v9, 2026-11-30 부대 통합). v8 이하의 `{상대}/{모드}`는 모드를 지워 **더한다** — 두 모드 칸이 한 칸으로 모인다
     const parts = stored.split('/');
-    if (parts.length !== 2) continue;
+    if (parts.length !== (version >= 9 ? 1 : 2)) continue;
     // v6 이하의 갈래는 v7로 옮긴다 — `ai`는 버리고 `online`은 야전(`opponentOf`)
     const opponent = opponentOf(parts[0], version);
-    if (!opponent || !isMode(parts[1])) continue;
-    const key = [opponent, ...parts.slice(1)].join('/');
-    const cell = emptyTally();
-    cell.wins = count(value.wins);
-    cell.draws = count(value.draws);
-    cell.losses = count(value.losses);
-    cell.kills = count(value.kills);
+    if (!opponent || (version < 9 && !isOldMode(parts[1]))) continue;
+    const key = opponent;
+    const cell = out[key] ?? emptyTally();
+    cell.wins += count(value.wins);
+    cell.draws += count(value.draws);
+    cell.losses += count(value.losses);
+    cell.kills += count(value.kills);
     // 승점 — 2026-10-27에 생긴 칸. 옛 기록에는 없어 0이다(배포 전이라 거꾸로 채우지 않는다)
-    cell.points = count(value.points);
+    cell.points += count(value.points);
     // **출전 수는 믿지 않고 다시 센다** — `plays = wins + draws + losses`가 이 형식의
     // 불변식이라, 저장된 값이 어긋나 있으면 표의 세 줄이 서로 안 맞는다
     cell.plays = cell.wins + cell.draws + cell.losses;
@@ -321,125 +313,65 @@ function readRecord(raw: unknown, version: number): Record<string, RecordTally> 
   return out;
 }
 
-// ── 부대를 읽는다 (E · 2026-08-18 · 칸 넷 2026-11-14) ─────────────
+// ── 부대를 읽는다 (E · 2026-08-18 · 칸 둘 2026-11-30) ─────────────
 
 /**
  * 저장된 부대. **되접을 수 없는 부대만 빠진다** — 이력·장수와 같은 규약이다.
  *
- * **v8부터 칸 넷 고정**이다(2026-11-14 부대 개편). id가 칸 id(`atk-3v3` …)가 아니거나 같은 칸이 또 나오면 버린다.
- * 역할은 저장된 값이 아니라 **id에서** 낸다 — 둘이 갈릴 자리를 안 만든다.
+ * **v9부터 칸 둘 고정**이다(2026-11-30 부대 통합 — 공격대 `atk` · 수비대 `def`, 각각 3 ~ 5명). id가 칸 id가 아니거나
+ * 같은 칸이 또 나오면 버린다. 역할은 저장된 값이 아니라 **id에서** 낸다 — 둘이 갈릴 자리를 안 만든다.
+ * **v8 이하(칸 넷 · 3v3 · 5v5)는 접지 않고 통째로 버린다** — 옛 계정은 초기화하기로 했다(기획자 결정 3).
  *
- * **v7 이하는 접는다**(기획자 확정) — 모드마다
- *  - **수비대** = 옛 수비군(사람이 고른 `garrison`이 성립하면 그것, 아니면 그 모드의 첫 부대 — 옛 `garrisonOf`)
- *  - **공격대** = 나머지 가운데 **가장 최근에 싸운** 부대(이력의 `mySquad`가 부대 **이름**이었다), 싸운 적이 없으면
- *    **전투력이 가장 높은** 부대, 나머지가 없으면 **수비대를 복사**(전적 · 방침 없이)
- *  - 나머지 부대와 그 전적은 버린다. 공격대의 수비군 방침은 뜻이 없어 버린다.
- *
- * 버리는 것(공통) — 모르는 모드 · 계정에 없는 장수를 가리킨다 · 인원이 안 맞는다 · King이 없다.
+ * 버리는 것 — 계정에 없는 장수를 가리킨다 · 부대원이 없다 · 정원(5)을 넘는다. **덜 찬 부대는 남긴다**(2026-11-17).
+ * 두 부대에 함께 든 장수(옛 데이터 · 손으로 고친 행)는 **수비대 쪽에서 뺀다**(공격대가 먼저 — `officerDuty`와 같은 차례).
  * **옛 `level`(부대별 하향 눈금, 2026-08-18 ~ 09-16)은 조용히 버린다.**
  *
  * **배치 프리셋은 여기서 검증하지 않는다.** 판정은 `squadDeployment()` 하나에 있고, 어긋나면 전투에서 조용히
  * 기본 배치로 물러난다 — 되접기가 미리 지우면 사람이 고칠 기회까지 사라진다.
- *
- * `moved`는 접을 때 옛 부대 → 칸 id 짝이다(`id`, 그리고 `name:{이름}`) — AI 대전 · 이력이 따라 고친다.
  */
-function readSquads(
-  raw: unknown, profile: PlayerProfile, version: number, rawGarrison: unknown, rawMatches: unknown,
-): { squads: Squad[]; moved: Map<string, string> } {
-  const moved = new Map<string, string>();
-  if (!Array.isArray(raw)) return { squads: [], moved };
-
-  // 모양만 거른 부대 — 역할 · id는 아래에서 정한다
-  type Loose = Omit<Squad, 'id' | 'role'> & { id: string; name: string };
-  const loose: Loose[] = [];
+function readSquads(raw: unknown, profile: PlayerProfile, version: number): Squad[] {
+  if (!Array.isArray(raw) || version < 9) return [];
+  const out: Squad[] = [];
   for (const value of raw) {
     if (!isRecord(value)) continue;
-    if (!isMode(value.mode)) continue;
+    const id = typeof value.id === 'string' ? value.id : '';
+    const slot = slotOf(id);
+    if (!slot || out.some((s) => s.id === id)) continue;
     const picks: RosterPick[] = [];
     const seen = new Set<PieceType>();
     for (const p of Array.isArray(value.picks) ? value.picks : []) {
       if (!isRecord(p) || !isPiece(p.piece) || seen.has(p.piece)) continue;
       if (typeof p.officer !== 'string' || !profile.roster[p.officer as OfficerId]) continue;
+      if (picks.some((x) => x.officer === p.officer)) continue;
       seen.add(p.piece);
       picks.push({ piece: p.piece, officer: p.officer as OfficerId });
     }
-    // 부대원이 없거나 정원을 넘으면 버린다. **덜 찬 부대는 남긴다** (2026-11-17 기획자 — 부대 편집의 [부대 저장]이 덜 찬 채로도
-    // 저장한다. 판에 설 수 있는지는 읽는 자리가 `validateSquad`로 본다). v7 이하를 접는 갈래는 `standing()`이 성립한 것만 고른다
-    if (picks.length === 0 || picks.length > UNITS_PER_SIDE[value.mode]) continue;
-
-    loose.push({
-      id: typeof value.id === 'string' ? value.id : '',
-      name: typeof value.name === 'string' ? value.name.trim() : '',
-      mode: value.mode,
-      picks,
-      deploy: { P1: readCells(isRecord(value.deploy) ? value.deploy.P1 : null),
-                P2: readCells(isRecord(value.deploy) ? value.deploy.P2 : null) },
+    if (picks.length === 0 || picks.length > SQUAD_MAX) continue;
+    const deploy = { P1: readCells(isRecord(value.deploy) ? value.deploy.P1 : null),
+                     P2: readCells(isRecord(value.deploy) ? value.deploy.P2 : null) };
+    out.push({
+      id, role: slot.role, picks,
+      // 공격대의 북군 배치는 남군 배치를 돌려 낸다(`squadDeployment`, 2026-11-18) — 북군 프리셋은 버린다
+      deploy: slot.role === 'attack' ? { P1: deploy.P1, P2: null } : deploy,
       record: readRecord(value.record, version),
       ...(typeof value.createdAt === 'number' && Number.isFinite(value.createdAt)
         ? { createdAt: value.createdAt } : {}),
-      // 수비군 방침(2026-10-30) — 되접기가 골라 담지 않으면 읽을 때마다 조용히 버려진다
-      ...policyOf(value.policy),
+      // 수비군 방침(2026-10-30) — 되접기가 골라 담지 않으면 읽을 때마다 조용히 버려진다. 공격대에는 뜻이 없어 버린다
+      ...(slot.role === 'defense' ? policyOf(value.policy) : {}),
     });
   }
-
-  const strip = (x: Loose, id: string, role: Squad['role']): Squad => {
-    const { name: _name, id: _id, policy, ...rest } = x;
-    // 공격대의 북군 배치는 남군 배치를 돌려 낸다(`squadDeployment`, 2026-11-18) — 옛 북군 프리셋은 버린다
-    const deploy = role === 'attack' ? { P1: rest.deploy.P1, P2: null } : rest.deploy;
-    return { id, role, ...rest, deploy, ...(role === 'defense' && policy ? { policy } : {}) };
-  };
-
-  // ── v8 — 칸 id인 것만, 칸마다 하나 ──
-  if (version >= 8) {
-    const out: Squad[] = [];
-    for (const x of loose) {
-      const slot = slotOf(x.id);
-      if (!slot || slot.mode !== x.mode || out.some((s) => s.id === x.id)) continue;
-      out.push(strip(x, x.id, slot.role));
-    }
-    return { squads: order(out), moved };
-  }
-
-  // ── v7 이하 — 접는다 ──
-  const standing = (x: Loose): boolean => validateRoster(profile, x.mode, x.picks, false).ok;
-  const lastFought = new Map<string, number>();
-  for (const row of Array.isArray(rawMatches) ? rawMatches : []) {
-    if (!isRecord(row) || typeof row.mySquad !== 'string') continue;
-    const at = num(row.at, 0);
-    lastFought.set(row.mySquad, Math.max(lastFought.get(row.mySquad) ?? 0, at));
-  }
-  const power = (x: Loose): number => rosterPower(toRosterEntries(profile, x.picks));
-  const picked = isRecord(rawGarrison) ? rawGarrison : {};
-
-  const out: Squad[] = [];
-  const note = (x: Loose, slot: string): void => {
-    if (x.id) moved.set(x.id, slot);
-    if (x.name) moved.set(`name:${x.name}`, slot);
-  };
-  for (const mode of BATTLE_MODES) {
-    const mine = loose.filter((x) => x.mode === mode && standing(x));
-    const chosen = mine.find((x) => x.id && x.id === picked[mode]);
-    const defense = chosen ?? mine[0];
-    if (!defense) continue;
-    const defId = squadSlot(mode, 'defense');
-    out.push(strip(defense, defId, 'defense'));
-    note(defense, defId);
-
-    const atkId = squadSlot(mode, 'attack');
-    const rest = mine.filter((x) => x !== defense);
-    const fought = (x: Loose): number => (x.name ? lastFought.get(x.name) ?? 0 : 0);
-    const recent = rest.filter((x) => fought(x) > 0).sort((a, b) => fought(b) - fought(a))[0];
-    const attack = recent ?? [...rest].sort((a, b) => power(b) - power(a))[0];
-    if (attack) {
-      out.push(strip(attack, atkId, 'attack'));
-      note(attack, atkId);
-    } else {
-      // 수비군밖에 없었다 — 같은 명단으로 공격대를 채운다(전적 · 방침 · 만든 시각은 수비대 몫)
-      const { record: _r, policy: _p, createdAt: _c, ...copy } = defense;
-      out.push(strip({ ...copy, record: {} }, atkId, 'attack'));
-    }
-  }
-  return { squads: order(out), moved };
+  // 한 장수는 한 부대에만 — 겹치면 수비대 쪽에서 뺀다(배치 칸도 함께)
+  const attack = out.find((s) => s.role === 'attack');
+  const taken = new Set(attack?.picks.map((p) => p.officer) ?? []);
+  const squads = out.flatMap((s): Squad[] => {
+    if (s.role === 'attack' || !s.picks.some((p) => taken.has(p.officer))) return [s];
+    const gone = new Set(s.picks.filter((p) => taken.has(p.officer)).map((p) => p.piece));
+    const picks = s.picks.filter((p) => !taken.has(p.officer));
+    if (picks.length === 0) return [];
+    const side = (cells: SquadCell[] | null): SquadCell[] | null => (cells ? cells.filter((c) => !gone.has(c.piece)) : null);
+    return [{ ...s, picks, deploy: { P1: side(s.deploy.P1), P2: side(s.deploy.P2) } }];
+  });
+  return order(squads);
 }
 
 /** 칸 차례(`SQUAD_SLOTS`)로 */
@@ -771,14 +703,13 @@ const AI_STATUSES: readonly AiBattleStatus[] = ['matched', 'fighting', 'abandone
  */
 function readAiBattle(raw: unknown): AiBattleState | undefined {
   if (!isRecord(raw) || !AI_STATUSES.includes(raw.status as AiBattleStatus)) return undefined;
-  if (!(BATTLE_MODES as readonly unknown[]).includes(raw.mode)) return undefined;
   const seed = num(raw.seed, NaN);
   const foe = raw.foe;
   if (!Number.isFinite(seed) || !isRecord(foe) || !Array.isArray(foe.entries) || !Array.isArray(raw.picks)) return undefined;
   const entries = (list: unknown[]): RosterEntry[] =>
     list.filter((e): e is Record<string, unknown> => isRecord(e) && typeof e.officer === 'string' && isPiece(e.piece)) as unknown as RosterEntry[];
   const out: AiBattleState = {
-    status: raw.status as AiBattleStatus, mode: raw.mode as BattleMode, seed: Math.floor(seed) >>> 0,
+    status: raw.status as AiBattleStatus, seed: Math.floor(seed) >>> 0,
     picks: raw.picks
       .filter((p): p is Record<string, unknown> => isRecord(p) && isPiece(p.piece) && typeof p.officer === 'string')
       .map((p) => ({ piece: p.piece as PieceType, officer: p.officer as OfficerId })),
@@ -870,7 +801,7 @@ function readMatches(raw: unknown, version: number): MatchRow[] {
     if (!isRecord(value)) continue;
     // v6 이하의 AI 대전 줄은 버린다 — 이제 이력에 안 남는 판이다
     const opponent = opponentOf(value.opponent, version);
-    if (!opponent || !isMode(value.mode) || !isResult(value.result)) continue;
+    if (!opponent || !isResult(value.result)) continue;
     const picks: MatchPick[] = (Array.isArray(value.picks) ? value.picks : [])
       .filter((p): p is Record<string, unknown> => isRecord(p))
       .filter((p) => isPiece(p.piece) && typeof p.officer === 'string' && officerById.has(p.officer))
@@ -880,7 +811,6 @@ function readMatches(raw: unknown, version: number): MatchRow[] {
     rows.push({
       seq: Math.max(0, Math.floor(num(value.seq, 0))),
       at: Math.max(0, Math.floor(num(value.at, 0))),
-      mode: value.mode,
       opponent,
       opponentId: typeof value.opponentId === 'string' ? value.opponentId : null,
       mySquad: typeof value.mySquad === 'string' ? value.mySquad : null,
@@ -1013,8 +943,8 @@ function opponentOf(v: unknown, version: number): OpponentKind | null {
   return v === 'online' ? 'field' : null;
 }
 
-const isMode = (v: unknown): v is BattleMode =>
-  typeof v === 'string' && (BATTLE_MODES as readonly string[]).includes(v);
+/** v8 이하의 전적 키에 들던 모드 — 키를 접을 때만 본다(2026-11-30 부대 통합에서 모드가 없어졌다) */
+const isOldMode = (v: unknown): boolean => v === '3v3' || v === '5v5';
 
 const isPiece = (v: unknown): v is PieceType =>
   typeof v === 'string' && (PIECE_TYPES as readonly string[]).includes(v);

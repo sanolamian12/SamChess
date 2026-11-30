@@ -60,7 +60,7 @@ function roomRow(r: LiveRoomSummary, players: Map<string, AdminBattlePlayer>): A
     };
   };
   return {
-    kind: 'field', via: r.war ? 'war' : 'queue', key: r.roomId, mode: r.mode, startedAt: iso(r.openedAt),
+    kind: 'field', via: r.war ? 'war' : 'queue', key: r.roomId, mode: null, startedAt: iso(r.openedAt),
     attacker: side('P1'), defender: side('P2'), phase: r.phase, moves: null, autoEndAt: null,
   };
 }
@@ -72,7 +72,7 @@ function profileRows(profile: PlayerProfile, me: AdminBattlePlayer, players: Map
   if (ai?.status === 'fighting') {
     const d = ai.defender;
     rows.push({
-      kind: d ? 'siege' : 'field', via: d ? null : 'ai', key: `${d ? 'siege' : 'ai'}:${me.uid}`, mode: ai.mode,
+      kind: d ? 'siege' : 'field', via: d ? null : 'ai', key: `${d ? 'siege' : 'ai'}:${me.uid}`, mode: null,
       startedAt: iso(ai.startedAt),
       attacker: {
         player: me, squadName: ai.squadId ? squadLabelKo(ai.squadId) : null, power: null,

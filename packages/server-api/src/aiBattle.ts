@@ -35,12 +35,12 @@ const rejected = (r: { reason: string; code: string; params?: ReasonParams }) =>
 });
 
 /** 1. 상대를 찾는다 — 시드는 서버가 뽑는다. 군량은 안 낸다 */
-export async function matchAiAction(uid: string, mode: BattleMode, picks: readonly RosterPick[], squadId: string | null):
+export async function matchAiAction(uid: string, picks: readonly RosterPick[], squadId: string | null):
   Promise<AiAction<{ seed: number; opponent: MatchOpponent }>> {
   const seed = randomInt(0, 2 ** 31);
   return mutateProfile<AiAction<{ seed: number; opponent: MatchOpponent }>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
-    const r = matchAiBattle(profile, mode, picks, squadId, seed);
+    const r = matchAiBattle(profile, picks, squadId, seed);
     if (!r.ok) return { next: null, value: rejected(r) };
     return { next: r.profile, value: { ok: true, seed: r.ai.seed, opponent: aiOpponentOf(r.ai) } };
   });

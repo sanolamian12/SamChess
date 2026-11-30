@@ -1535,6 +1535,7 @@
   "reason.match.grain": "兵糧が足りません — {have}/{need}",
   "reason.match.declineGrain": "対戦に必要な最低限の兵糧しかないときは、マッチングした相手を拒否できません。",
   "reason.squad.dupPiece": "駒は種類ごとに一つしか選べません",
+  "reason.squad.size": "部隊は{min}〜{max}人です — いま{n}人",
   "reason.squad.needKing": "King（君主）は必ず入れてください",
   "reason.squad.dupOfficer": "同じ武将を二度入れることはできません",
   "reason.squad.notOwned": "保有していない武将です — {name}",

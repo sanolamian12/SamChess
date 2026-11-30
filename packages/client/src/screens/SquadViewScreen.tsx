@@ -39,7 +39,9 @@
 
 import { useState } from 'react';
 import { officerById } from '@samchess/data';
-import { heldItemOf, garrisonMissionPending, isGarrison, isInjured, squadPower, teamSize } from '@samchess/meta';
+import { SQUAD_MAX, heldItemOf, garrisonMissionPending, isGarrison, isInjured, squadPower } from '@samchess/meta';
+import type { BattleMode } from '@samchess/rules';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 import { roleText } from './squadText.ts';
 import { guidesEnabled } from './guideScript.ts';
 import type { PlayerProfile, Squad } from '@samchess/meta';
@@ -61,7 +63,7 @@ import type { PieceType } from '@samchess/data';
 /** 판이 늘 품는 줄 수 — 5v5의 정원. 3v3은 남는 줄을 비워 그린다 */
 export const SQUAD_ROWS = 5;
 
-export const modeText = (mode: Squad['mode']): string => (mode === '3v3' ? '3vs3' : '5vs5');
+export const modeText = (mode: BattleMode): string => (mode === '3v3' ? '3vs3' : '5vs5');
 
 export function SquadViewScreen({ profile, squad, onBack, onManage, onDelete, onPolicy }: {
   profile: PlayerProfile;
@@ -83,7 +85,7 @@ export function SquadViewScreen({ profile, squad, onBack, onManage, onDelete, on
       className="scr-squad-edit scr-squad-view"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="squadView" data-squad={squad.id} data-mode={squad.mode} data-garrison={garrison ? '1' : '0'}>
+      <div className="place-bar" data-screen="squadView" data-squad={squad.id} data-garrison={garrison ? '1' : '0'}>
         <button className="btn ghost sm" data-action="back" onClick={onBack}>
           {stripBackArrow(t('squad.cancel'))}
         </button>
@@ -101,7 +103,7 @@ export function SquadViewScreen({ profile, squad, onBack, onManage, onDelete, on
           {garrison && (
             /* 3v3 수비대가 생긴 직후 — 수비군 설정 미션이 열려 있는 동안 빛난다 (2026-11-13) */
             <button className="btn wide" data-action="garrisonPolicy" onClick={() => onPolicy(squad.id)}
-              data-guide-cue={guidesEnabled() && squad.mode === '3v3' && garrisonMissionPending(profile) ? '' : undefined}>
+              data-guide-cue={guidesEnabled() && garrisonMissionPending(profile) ? '' : undefined}>
               <span className="lbl">{t('squad.policy.open')}</span>
             </button>
           )}
@@ -118,7 +120,7 @@ export function SquadViewScreen({ profile, squad, onBack, onManage, onDelete, on
         <div className="modal-back" data-modal="squadDelete" onClick={() => setAsking(false)}>
           <div className="modal sqd-modal" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl">{t('squads.delete.title')}</p>
-            <p className="row" data-field="what">{t('squads.delete.what', { name: `${roleText(squad.role)} (${modeText(squad.mode)})` })}</p>
+            <p className="row" data-field="what">{t('squads.delete.what', { name: roleText(squad.role) })}</p>
             {/* 수비대를 비우면 그 모드의 수비군이 없어져 출정이 잠긴다(`garrisonGate`) — 미리 말한다 */}
             {squad.role === 'defense' && <p className="row note" data-field="garrisonWarn">{t('squads.delete.garrison')}</p>}
             <div className="sqd-acts">
@@ -152,12 +154,12 @@ export function SquadRoster({ profile, squad }: {
 }): React.JSX.Element {
   const power = squadPower(profile, squad);
   const now = Date.now();
-  const size = teamSize(squad.mode);
+  const size = SQUAD_MAX;
   return (
     <>
       <h2 className="cap sqv-head" data-field="head" data-power={power ?? ''}>
         {t('squad.view.head', {
-          name: roleText(squad.role), mode: modeText(squad.mode),
+          name: roleText(squad.role), mode: modeText(legacyModeOf(squad.picks.length)),
           power: power === null ? '—' : power.toLocaleString(),
         })}
       </h2>

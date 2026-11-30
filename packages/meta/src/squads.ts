@@ -7,11 +7,9 @@
  * `squadPower`. 그래서 「저장된 부대는 언제나 `createBattle`을 통과한다」는 이제 **「완성된 부대는」**이다.
  * 저장할 때 보는 것은 모양뿐이다(`validateSquadShape` — 정원 이하 · 기물 · 장수 겹침 없음 · 보유한 장수).
  *
- * ```
- * 참여인원   편성 명      전투력   구성
- *  3 vs 3    초전박살      843     조조, 관흥, 능통
- *  5 vs 5    후반공격     1102     조조, 능통, …
- * ```
+ * ★ **칸은 둘이고 한 장수는 한 자리에만 선다** (2026-11-30 부대 통합). 공격대 · 수비대 각각 3 ~ 5명(King 필수)이고,
+ * 공격대 · 수비대 · 농지 파수꾼 사이에 장수가 겹치지 않는다 — 저장하는 쪽이 다른 자리에서 빼 온다(`releaseOfficers`,
+ * 확인창에 쓸 목록은 `dutyMoves`). 빠진 쪽은 덜 찬 부대가 될 수 있다.
  *
  * ────────────────────────────────────────────────────────────────
  * 판정을 두 벌 만들지 않는다 ★
@@ -26,8 +24,8 @@
  * 부대는 장수의 「소속」이지 「스냅샷」이 아니다 ★ (2026-09-16 기획자 확정)
  * ────────────────────────────────────────────────────────────────
  *
- * 부대는 기물과 장수의 짝만 저장한다. 한 장수가 여러 부대에 동시에 소속될 수 있고,
- * 어느 부대에서든 **지금 보유 레벨 그대로** 선다 — 레벨·능력 선택·책략은 궁궐
+ * 부대는 기물과 장수의 짝만 저장한다(2026-11-30부터 한 장수는 한 부대에만). 부대에서는
+ * **지금 보유 레벨 그대로** 선다 — 레벨·능력 선택·책략은 궁궐
  * (레벨업·둔갑천서)에서만 바뀐다. 레벨업이 모든 부대에 곧바로 반영되고, 재설계로
  * 레벨이 내려가도 저장된 부대는 **언제나 `createBattle`을 통과한다.**
  *
@@ -38,18 +36,18 @@
  * 배치 프리셋은 **어긋나면 조용히 물러난다**
  * ────────────────────────────────────────────────────────────────
  *
- * 배치 구역은 모드마다(참여 수 × 5열) 다르고 진영마다(위 5행 / 아래 5행) 다르다.
+ * 배치 구역은 진영마다(위 5행 / 아래 5행 × 가로 전체) 다르다.
  * 구성을 고치면 저장해 둔 좌표가 어긋나는데, 그때 화면을 막을 이유가 없다 —
- * 엔진이 어차피 5×5 중앙에 세우고(`defaultDeployPos`) 사람은 30초 동안 고친다.
+ * 엔진이 어차피 기본 자리에 세우고(`defaultDeployPos`) 사람은 30초 동안 고친다.
  * 그래서 `squadDeployment()`는 던지지 않고 **`null`**을 준다.
  */
 
 import { officerById } from '@samchess/data';
-import { releaseGuards } from './raid.ts';
-import { defaultDeployPos, deployZone, inZone, rotate180 } from '@samchess/rules';
-import type { BattleMode, Grade, OfficerId, PieceType, Side, UnitId, Vec2 } from '@samchess/rules';
+import { releaseOfficers } from './raid.ts';
+import { SQUAD_MAX, defaultDeployPos, deployZone, inZone, rotate180 } from '@samchess/rules';
+import type { Grade, OfficerId, PieceType, Side, UnitId, Vec2 } from '@samchess/rules';
 import { statsOf } from './profile.ts';
-import { teamSize, toRosterEntries, validateRoster } from './roster.ts';
+import { toRosterEntries, validateRoster } from './roster.ts';
 import { rosterPower } from './power.ts';
 import type {
   MetaResult, PlayerProfile, RosterPick, Squad, SquadCell, SquadRole,
@@ -58,39 +56,37 @@ import type {
 /** 배치 프리셋을 저장하는 두 진영. `P1 = 남군(아래)` · `P2 = 북군(위)` (`deployZone`) */
 export const SQUAD_SIDES: readonly Side[] = ['P1', 'P2'];
 
-// ── 칸 넷 (2026-11-14 부대 개편) ─────────────────────────────────
+// ── 칸 둘 (2026-11-30 부대 통합 — 그전 2026-11-14 ~ 는 3v3 · 5v5 × 공격 · 수비의 넷) ──────────
 
 /** 부대 칸의 역할 — 공격대 · 수비대 */
 export const SQUAD_ROLES: readonly SquadRole[] = ['attack', 'defense'];
 
-/** 칸 id — 부대 id가 곧 이것이다. 화면(열 언어 「3v3 공격대」) · 이력(`MatchRow.mySquad`)도 이 글자를 쓴다 */
-export type SquadSlot = `${'atk' | 'def'}-${BattleMode}`;
+/** 칸 id — 부대 id가 곧 이것이다. 화면(열 언어 「공격대」) · 이력(`MatchRow.mySquad`)도 이 글자를 쓴다 */
+export type SquadSlot = 'atk' | 'def';
 
-export const squadSlot = (mode: BattleMode, role: SquadRole): SquadSlot =>
-  `${role === 'attack' ? 'atk' : 'def'}-${mode}`;
+export const squadSlot = (role: SquadRole): SquadSlot => (role === 'attack' ? 'atk' : 'def');
 
-/** 칸 넷 — **목록 판의 차례**다(위 3v3 · 아래 5v5, 왼쪽 공격 · 오른쪽 수비) */
-export const SQUAD_SLOTS: readonly { id: SquadSlot; mode: BattleMode; role: SquadRole }[] = (['3v3', '5v5'] as const)
-  .flatMap((mode) => SQUAD_ROLES.map((role) => ({ id: squadSlot(mode, role), mode, role })));
+/** 칸 둘 — **목록 판의 차례**다(왼쪽 공격 · 오른쪽 수비) */
+export const SQUAD_SLOTS: readonly { id: SquadSlot; role: SquadRole }[] =
+  SQUAD_ROLES.map((role) => ({ id: squadSlot(role), role }));
 
-/** 칸 id를 편다 — 칸 id가 아니면(개편 전 이력 줄의 부대 이름 등) `null` */
-export function slotOf(id: string | null | undefined): { mode: BattleMode; role: SquadRole } | null {
+/** 칸 id를 편다 — 칸 id가 아니면(개편 전 이력 줄의 부대 이름 · 옛 칸 id 등) `null` */
+export function slotOf(id: string | null | undefined): { role: SquadRole } | null {
   const slot = SQUAD_SLOTS.find((s) => s.id === id);
-  return slot ? { mode: slot.mode, role: slot.role } : null;
+  return slot ? { role: slot.role } : null;
 }
 
 /** 한국어 이름표 — 서버 로그 · 관리자 화면처럼 번역이 없는 자리만 쓴다(게임 화면은 `squad.slot.*` 문구) */
 export const SQUAD_ROLE_KO: Readonly<Record<SquadRole, string>> = { attack: '공격대', defense: '수비대' };
 
-/** 「3v3 공격대」 — 칸 id가 아니면 받은 글자 그대로(개편 전 이력 줄의 부대 이름) */
+/** 「공격대」 — 칸 id가 아니면 받은 글자 그대로(개편 전 이력 줄의 부대 이름) */
 export function squadLabelKo(id: string): string {
   const slot = slotOf(id);
-  return slot ? `${slot.mode} ${SQUAD_ROLE_KO[slot.role]}` : id;
+  return slot ? SQUAD_ROLE_KO[slot.role] : id;
 }
 
-/** 새 부대·수정에 들어오는 값. `id`는 칸(`mode` · `role`)이 정한다 */
+/** 새 부대·수정에 들어오는 값. `id`는 칸(`role`)이 정한다 */
 export interface SquadDraft {
-  mode: BattleMode;
   role: SquadRole;
   picks: RosterPick[];
   deploy?: Squad['deploy'];
@@ -107,35 +103,28 @@ export const squadById = (profile: PlayerProfile, id: string): Squad | undefined
   profile.squads.find((s) => s.id === id);
 
 /** 그 칸의 부대. 빈 칸이면 `undefined` */
-export const squadAt = (profile: PlayerProfile, mode: BattleMode, role: SquadRole): Squad | undefined =>
-  squadById(profile, squadSlot(mode, role));
+export const squadAt = (profile: PlayerProfile, role: SquadRole): Squad | undefined =>
+  squadById(profile, squadSlot(role));
 
 /** 칸의 상태 — 부대 관리의 오른쪽 표지(완성 · 경고)와 「미편성」 획, 병영 현황판이 읽는다 (2026-11-17) */
-export function squadStateAt(profile: PlayerProfile, mode: BattleMode, role: SquadRole): SquadState {
-  const squad = squadAt(profile, mode, role);
+export function squadStateAt(profile: PlayerProfile, role: SquadRole): SquadState {
+  const squad = squadAt(profile, role);
   if (!squad || squad.picks.length === 0) return 'empty';
   return validateSquad(profile, squad).ok ? 'done' : 'partial';
 }
 
 /**
- * 그 모드의 **공격대** — 출정 · 매칭 · 선전포고를 걸 때 서는 부대. 비었거나 성립하지 않으면 `null`
- * (장수가 계정에서 빠졌다 — 화면은 부대 현황에서 그 이유를 보인다).
+ * **공격대** — 출정 · 매칭 · 선전포고를 걸 때 서는 부대. 비었거나 성립하지 않으면 `null`
+ * (덜 찼거나 장수가 계정에서 빠졌다 — 화면은 부대 현황에서 그 이유를 보인다).
  */
-export function attackSquadOf(profile: PlayerProfile, mode: BattleMode): Squad | null {
-  const squad = squadAt(profile, mode, 'attack');
-  return squad && validateRoster(profile, mode, squad.picks, false).ok ? squad : null;
+export function attackSquadOf(profile: PlayerProfile): Squad | null {
+  const squad = squadAt(profile, 'attack');
+  return squad && validateRoster(profile, squad.picks, false).ok ? squad : null;
 }
 
-/**
- * 부대 목록. `mode`를 주면 그 모드만. 차례는 칸 차례(`SQUAD_SLOTS`)다.
- *
- * **모드로 갈라 볼 수 있어야 한다** — 3v3과 5v5는 계수가 달라 값 범위가 겹치는데
- * (3v3 209~1304 · 5v5 253~1302) 나란히 놓으면 비교하고 싶어진다(GDD §7.1).
- */
-export const squadsOf = (profile: PlayerProfile, mode?: BattleMode): Squad[] =>
-  SQUAD_SLOTS.filter((slot) => !mode || slot.mode === mode)
-    .map((slot) => squadById(profile, slot.id))
-    .filter((s): s is Squad => s !== undefined);
+/** 부대 목록 — 칸 차례(`SQUAD_SLOTS`)다. 빈 칸은 없다 */
+export const squadsOf = (profile: PlayerProfile): Squad[] =>
+  SQUAD_SLOTS.map((slot) => squadById(profile, slot.id)).filter((s): s is Squad => s !== undefined);
 
 // ── 검증 ───────────────────────────────────────────────────────
 
@@ -145,21 +134,17 @@ export const squadsOf = (profile: PlayerProfile, mode?: BattleMode): Squad[] =>
  * 군량은 보지 않는다(`checkGrain = false`). 부대는 저장해 두는 것이고 참가비는
  * 출전할 때 내기 때문이다 — 편성 도중에 「군량이 모자란다」를 띄우면 방해만 된다.
  */
-export function validateSquad(
-  profile: PlayerProfile, draft: Pick<SquadDraft, 'mode' | 'picks'>,
-): MetaResult {
-  return validateRoster(profile, draft.mode, draft.picks, false);
+export function validateSquad(profile: PlayerProfile, draft: Pick<SquadDraft, 'picks'>): MetaResult {
+  return validateRoster(profile, draft.picks, false);
 }
 
 /**
  * **저장할 수 있는 모양인가** (2026-11-17 — 덜 찬 부대도 저장된다). 정원 이하 · 한 명 이상 · 기물과 장수가 겹치지 않고 ·
  * 보유한 장수다. King · 정원은 **안 본다** — 그것은 판에 설 수 있는가(`validateSquad`)의 몫이다.
  */
-export function validateSquadShape(
-  profile: PlayerProfile, draft: Pick<SquadDraft, 'mode' | 'picks'>,
-): MetaResult {
+export function validateSquadShape(profile: PlayerProfile, draft: Pick<SquadDraft, 'picks'>): MetaResult {
   if (draft.picks.length === 0) return no('부대원이 한 명도 없습니다');
-  if (draft.picks.length > teamSize(draft.mode)) return no(`부대원은 ${teamSize(draft.mode)}명까지입니다`);
+  if (draft.picks.length > SQUAD_MAX) return no(`부대원은 ${SQUAD_MAX}명까지입니다`);
   const pieces = new Set<PieceType>();
   const officers = new Set<OfficerId>();
   for (const pick of draft.picks) {
@@ -184,7 +169,7 @@ export function addSquad(
   /** 만든 시각 — **화면이 넣는다**(meta는 시계를 안 읽는다). 없으면 안 적는다 */
   nowMs?: number,
 ): { profile: PlayerProfile; squad: Squad } {
-  const id = squadSlot(draft.mode, draft.role);
+  const id = squadSlot(draft.role);
   if (squadById(profile, id)) throw new Error(`이미 찬 칸이다: ${id}`);
   const check = validateSquadShape(profile, draft);
   if (!check.ok) throw new Error(`부대를 만들 수 없다: ${check.reason}`);
@@ -192,27 +177,25 @@ export function addSquad(
   const squad: Squad = {
     id,
     role: draft.role,
-    mode: draft.mode,
     picks: draft.picks.map(normalizePick),
     deploy: draft.deploy ?? { P1: null, P2: null },
     record: {},
     ...(nowMs !== undefined ? { createdAt: nowMs } : {}),
   };
-  // 파수꾼을 부대에 넣으면 농지에서 빠진다 — 병영 쪽의 편의다(확인은 화면이 받는다, GDD §5.11)
-  const released = releaseGuards(profile, squad.picks.map((p) => p.officer));
+  // 다른 자리(다른 부대 · 농지 파수꾼)에 선 장수는 거기서 빠진다 — 한 장수는 한 자리에만(확인은 화면이 받는다 — `dutyMoves`)
+  const released = releaseOfficers(profile, squad.picks.map((p) => p.officer), draft.role);
   // 칸 차례로 둔다 — 읽는 쪽(`squadsOf`)이 어차피 칸 차례로 내지만, 저장된 모양도 같으면 눈으로 보기 쉽다
   const squads = [...released.squads, squad];
   const order = (s: Squad): number => SQUAD_SLOTS.findIndex((x) => x.id === s.id);
   return { profile: { ...released, squads: squads.sort((a, b) => order(a) - order(b)) }, squad };
 }
 
-/** 부대를 갈아 끼운다. **칸(id · 모드 · 역할)은 안 바뀐다** — 전적 · 방침 · 만든 시각은 그대로 남는다 */
+/** 부대를 갈아 끼운다. **칸(id · 역할)은 안 바뀐다** — 전적 · 방침 · 만든 시각은 그대로 남는다. 인원(3 ~ 5)은 바뀌어도 된다 */
 export function updateSquad(
-  profile: PlayerProfile, id: string, draft: Pick<SquadDraft, 'mode' | 'picks' | 'deploy'>,
+  profile: PlayerProfile, id: string, draft: Pick<SquadDraft, 'picks' | 'deploy'>,
 ): PlayerProfile {
   const before = squadById(profile, id);
   if (!before) throw new Error(`없는 부대다: ${id}`);
-  if (before.mode !== draft.mode) throw new Error('부대의 참여 인원은 바꾸실 수 없습니다');
   const check = validateSquadShape(profile, draft);
   if (!check.ok) throw new Error(`부대를 고칠 수 없다: ${check.reason}`);
 
@@ -221,7 +204,7 @@ export function updateSquad(
     picks: draft.picks.map(normalizePick),
     deploy: draft.deploy ?? before.deploy,
   };
-  const released = releaseGuards(profile, next.picks.map((p) => p.officer));
+  const released = releaseOfficers(profile, next.picks.map((p) => p.officer), before.role);
   return { ...released, squads: released.squads.map((s) => (s.id === id ? next : s)) };
 }
 
@@ -235,7 +218,7 @@ export function saveSquadSlot(
   /** 처음 채울 때의 시각 — **화면이 넣는다** */
   nowMs?: number,
 ): PlayerProfile {
-  const id = squadSlot(draft.mode, draft.role);
+  const id = squadSlot(draft.role);
   if (draft.picks.length === 0) return clearSquad(profile, id);
   const next = squadById(profile, id)
     ? updateSquad(profile, id, draft)
@@ -252,7 +235,7 @@ export function saveSquadSlot(
 
 /**
  * 칸을 **비운다** — 부대(구성 · 배치 · 방침 · 전적)가 통째로 사라진다. 다시 채우면 새 부대다.
- * 수비대를 비우면 그 모드의 수비군이 없어져 출정이 잠긴다(`garrisonGate`) — 확인은 화면이 받는다.
+ * 수비대를 비우면 수비군이 없어져 출정이 잠긴다(`garrisonGate`) — 확인은 화면이 받는다.
  */
 export function clearSquad(profile: PlayerProfile, id: string): PlayerProfile {
   return { ...profile, squads: profile.squads.filter((s) => s.id !== id) };
@@ -281,13 +264,13 @@ export interface SquadMember {
 /**
  * 42쪽 목록의 한 줄 — 「참여인원 · 편성 명 · 전투력 · 구성」.
  *
- * **화면은 고르기만 하고 숫자를 만들지 않는다.** 전투력은 `battlePower()`가 내고
+ * **화면은 고르기만 하고 숫자를 만들지 않는다.** 전투력은 `rosterPower()`가 내고
  * (`power.ts`의 실측 계수), 「구성」은 여기서 편 멤버를 화면이 이어 쓴다.
  */
 export interface SquadRow {
   squad: Squad;
   members: SquadMember[];
-  /** **성립하지 않는 부대는 `null`이다** — 화면이 `battlePower`의 예외를 막지 않아도 된다 */
+  /** **성립하지 않는 부대는 `null`이다** — 화면이 `rosterPower`의 예외(인원 3 ~ 5 밖)를 막지 않아도 된다 */
   power: number | null;
   /** 성립하지 않는 이유. 성립하면 `null` */
   problem: string | null;
@@ -321,8 +304,7 @@ export function squadRow(profile: PlayerProfile, squad: Squad): SquadRow {
 /**
  * 부대 전투력. **성립하지 않으면 `null`.**
  *
- * `battlePower()`는 인원이 안 맞으면 던진다(3v3과 5v5를 같은 자로 재는 사고를 막는
- * 계약이다). 목록은 망가진 부대도 그려야 하므로 여기서 한 번 걸러 준다 —
+ * `rosterPower()`는 인원이 3 ~ 5명 밖이면 던진다. 목록은 덜 찬 · 망가진 부대도 그려야 하므로 여기서 한 번 걸러 준다 —
  * 화면마다 `try`를 두게 하면 언젠가 한 곳이 빠진다.
  */
 export function squadPower(profile: PlayerProfile, squad: Squad): number | null {
@@ -335,19 +317,19 @@ export function squadPower(profile: PlayerProfile, squad: Squad): number | null 
 /**
  * 부대의 기본 배치 — 칸은 엔진의 기본 자리(`defaultDeployPos`)이고, **누가 어디에 서는지만** 부대가 정한다
  * (2026-11-18 기획자): **King이 가운데**, 나머지는 고른 차례대로 왼쪽 · 오른쪽 · 더 왼쪽 · 더 오른쪽 —
- * 3인팀 M · H · R, 5인팀 M · H · R · C · W(북군은 3행, 남군은 18행).
+ * 3인팀 M · H · R, 5인팀 M · H · R · C · W(북군은 3행, 남군은 13행). 인원은 `picks`의 수다(덜 찬 부대는 그 수만큼 벌린다).
  *
  * 엔진의 기본 배치(로스터 차례대로 왼쪽부터)와 다르므로 **저장 안 한 부대도 이 배치로 판에 선다** —
  * `squadDeployment()`가 저장된 배치가 없으면 이것을 쓴다. 편집기의 「기본 배치로」도 이걸 부른다.
  */
-export function defaultSquadCells(mode: BattleMode, side: Side, picks: readonly RosterPick[]): SquadCell[] {
+export function defaultSquadCells(side: Side, picks: readonly RosterPick[]): SquadCell[] {
   const n = picks.length;
   const mid = Math.floor(n / 2);
   /** 가운데에서 바깥으로 — 0 → mid, 1 → mid−1, 2 → mid+1, 3 → mid−2, 4 → mid+2 */
   const slot = (k: number): number => (k === 0 ? mid : k % 2 === 1 ? mid - (k + 1) / 2 : mid + k / 2);
   const order = [...picks.filter((p) => p.piece === 'King'), ...picks.filter((p) => p.piece !== 'King')];
   return order.map((pick, k) => {
-    const { x, y } = defaultDeployPos(teamSize(mode), side, slot(k));
+    const { x, y } = defaultDeployPos(n, side, slot(k));
     return { piece: pick.piece, x, y };
   });
 }
@@ -362,7 +344,7 @@ export function deployCells(squad: Squad, side: Side): SquadCell[] {
   if (side === 'P2' && squad.role === 'attack') {
     return deployCells(squad, 'P1').map((c) => ({ piece: c.piece, ...rotate180(c) }));
   }
-  return squad.deploy[side] ?? defaultSquadCells(squad.mode, side, squad.picks);
+  return squad.deploy[side] ?? defaultSquadCells(side, squad.picks);
 }
 
 /**
@@ -378,7 +360,7 @@ export function squadDeployment(
   profile: PlayerProfile, squad: Squad, side: Side,
 ): { unit: UnitId; pos: Vec2 }[] | null {
   const cells = deployCells(squad, side);
-  if (cells.length !== teamSize(squad.mode)) return null;
+  if (cells.length !== squad.picks.length) return null;
   if (!validateSquad(profile, squad).ok) return null;
 
   const want = new Set(squad.picks.map((p) => p.piece));
@@ -480,7 +462,7 @@ export function squadLastActive(profile: PlayerProfile, squad: Squad): number {
 /**
  * 최근에 만들었거나 최근에 싸운 부대 `n`개 — 병영 현황판(65쪽)이 셋을 보여 준다.
  *
- * 시각이 같으면(둘 다 0인 옛 부대 등) **칸 차례**(3v3 공격 · 수비 · 5v5 공격 · 수비)다.
+ * 시각이 같으면(둘 다 0인 옛 부대 등) **칸 차례**(공격 · 수비)다.
  */
 export function recentSquads(profile: PlayerProfile, n = 3): Squad[] {
   const order = (s: Squad): number => SQUAD_SLOTS.findIndex((x) => x.id === s.id);

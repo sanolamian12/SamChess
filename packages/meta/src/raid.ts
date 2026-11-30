@@ -37,7 +37,7 @@ import { grantBattleRewards, rewardSpecOf } from './rewards.ts';
 import type { RewardKey, RewardSpec } from './rewards.ts';
 import { toRosterEntries } from './roster.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
-import type { MetaResult, PlayerProfile, RaidState, RosterPick, ReasonParams } from './types.ts';
+import type { MetaResult, PlayerProfile, RaidState, RosterPick, ReasonParams, SquadCell } from './types.ts';
 import { rejectWith } from './reject.ts';
 
 const MS_PER_MIN = 60_000;
@@ -138,24 +138,73 @@ export function raidBlocksSortie(profile: PlayerProfile): MetaResult {
 /** 파수꾼 칸 = 농지 레벨. 0이면 농지가 없다 */
 export const guardSlots = (profile: PlayerProfile): number => buildingLevel(profile, 'farm');
 
-/** 저장된 부대(10개 중 어디든)에 속한 장수들 */
+/** 저장된 부대(공격대 · 수비대)에 속한 장수들 */
 function squadOfficers(profile: PlayerProfile): Set<OfficerId> {
   return new Set(profile.squads.flatMap((s) => s.picks.map((p) => p.officer)));
 }
 
 /**
- * 장수가 무엇에 묶여 있는가 — **판정하는 자리는 여기 하나다** (GDD §5.11).
+ * 장수가 서 있는 자리 — 공격대 · 수비대 · 농지 파수꾼 (2026-11-30 부대 통합). **한 장수는 셋 중 한 곳에만 선다**(기획자 결정).
+ * 부대의 역할 이름(`SquadRole`)을 그대로 쓴다.
+ */
+export type OfficerDuty = 'attack' | 'defense' | 'guard';
+
+/**
+ * 장수가 어디에 서 있는가 — **판정하는 자리는 여기 하나다** (GDD §5.11 · 2026-11-30 부대 통합).
  *
  * 병영과 농지가 각자 판정하면 한쪽만 어긋나도 화면에는 아무 표시가 없다. 앞으로
  * 출장(다른 도시)이 붙으면 여기에 한 갈래가 더 생긴다. **부대가 먼저다** — 부대에
  * 든 장수는 파수꾼 칸에 남아 있어도(옛 데이터) 파수꾼으로 서지 않는다(`guardsOf`).
+ * 두 부대에 함께 든 옛 데이터는 공격대로 본다.
  */
-export type OfficerDuty = 'squad' | 'guard';
-
 export function officerDuty(profile: PlayerProfile, officer: OfficerId): OfficerDuty | null {
-  if (squadOfficers(profile).has(officer)) return 'squad';
+  for (const role of ['attack', 'defense'] as const) {
+    if (profile.squads.some((s) => s.role === role && s.picks.some((p) => p.officer === officer))) return role;
+  }
   if ((profile.farmGuards ?? []).some((g) => g.officer === officer)) return 'guard';
   return null;
+}
+
+/**
+ * 이 장수들을 `to`에 세우면 **다른 자리에서 빠질** 장수와 그 자리 — 화면이 확인창(「수비대에서 빠집니다」)을 띄울지 정한다.
+ * 이미 `to`에 선 장수 · 아무 데도 없는 장수는 안 나온다. 실제로 빼는 것은 저장 문(`releaseOfficers`)이다.
+ */
+export function dutyMoves(
+  profile: PlayerProfile, to: OfficerDuty, officers: readonly OfficerId[],
+): { officer: OfficerId; from: OfficerDuty }[] {
+  const out: { officer: OfficerId; from: OfficerDuty }[] = [];
+  for (const officer of officers) {
+    const from = officerDuty(profile, officer);
+    if (from && from !== to) out.push({ officer, from });
+  }
+  return out;
+}
+
+/**
+ * 이 장수들을 `keep` **밖의 자리에서 뺀다** — 저장 문(`saveSquadSlot` · `addSquad` · `updateSquad` · `setGuards`)이 부른다.
+ * 다른 부대에서 빠지면 그 장수의 배치 칸도 함께 빠지고, 부대는 덜 찬 부대가 될 수 있다(저장은 되고 판에는 안 선다).
+ * 부대원이 모두 빠져도 칸은 남는다(전적 · 방침을 지킨다) — 비우는 것은 사람의 일(`clearSquad`)이다.
+ * **바뀐 것이 없으면 같은 객체를 돌려준다.**
+ */
+export function releaseOfficers(profile: PlayerProfile, officers: readonly OfficerId[], keep: OfficerDuty): PlayerProfile {
+  const drop = new Set(officers);
+  let next = profile;
+  if (profile.squads.some((s) => s.role !== keep && s.picks.some((p) => drop.has(p.officer)))) {
+    next = {
+      ...next,
+      squads: next.squads.map((s) => {
+        if (s.role === keep || !s.picks.some((p) => drop.has(p.officer))) return s;
+        const gone = new Set(s.picks.filter((p) => drop.has(p.officer)).map((p) => p.piece));
+        const side = (cells: SquadCell[] | null): SquadCell[] | null => (cells ? cells.filter((c) => !gone.has(c.piece)) : null);
+        return {
+          ...s,
+          picks: s.picks.filter((p) => !drop.has(p.officer)),
+          deploy: { P1: side(s.deploy.P1), P2: side(s.deploy.P2) },
+        };
+      }),
+    };
+  }
+  return keep === 'guard' ? next : releaseGuards(next, officers);
 }
 
 /**
@@ -188,7 +237,7 @@ export function guardsOf(profile: PlayerProfile): RosterPick[] {
  * - 농지가 있어야 하고, 칸은 농지 레벨만큼이다 — **다 채우지 않아도 된다**
  * - King은 언제나 있어야 한다(Lv1은 칸이 하나라 저절로 King 고정이다)
  * - 기물은 종류당 하나 · 장수도 한 번씩
- * - 보유한 장수이고, 저장된 부대에 속하지 않았다
+ * - 보유한 장수다. 부대에 속한 장수는 **저장할 때 부대에서 빠진다**(`setGuards` — 2026-11-30 부대 통합, 확인은 화면이 받는다)
  */
 export function validateGuards(profile: PlayerProfile, picks: readonly RosterPick[]): MetaResult {
   if (picks.length === 0) return { ok: true };
@@ -198,25 +247,23 @@ export function validateGuards(profile: PlayerProfile, picks: readonly RosterPic
   if (!picks.some((p) => p.piece === 'King')) return no('파수꾼에는 King이 있어야 합니다', 'raid.needKing');
   if (new Set(picks.map((p) => p.piece)).size !== picks.length) return no('기물은 종류마다 하나입니다', 'raid.dupPiece');
   if (new Set(picks.map((p) => p.officer)).size !== picks.length) return no('같은 장수를 두 번 세우실 수 없습니다', 'raid.dupOfficer');
-  const inSquad = squadOfficers(profile);
   for (const p of picks) {
     if (!profile.roster[p.officer]) return no('거느리지 않으신 장수입니다', 'raid.notOwned');
-    if (inSquad.has(p.officer)) return no('부대에 편성된 장수는 파수꾼이 될 수 없습니다', 'raid.inSquad');
   }
   return { ok: true };
 }
 
+/** 파수꾼을 세운다 — 부대에 든 장수는 부대에서 빠진다(그 부대는 덜 찬 부대가 될 수 있다, 2026-11-30 부대 통합) */
 export function setGuards(profile: PlayerProfile, picks: readonly RosterPick[]): PlayerProfile {
   const check = validateGuards(profile, picks);
   if (!check.ok) rejectWith(check);
-  return { ...profile, farmGuards: picks.map((p) => ({ piece: p.piece, officer: p.officer })) };
+  const released = releaseOfficers(profile, picks.map((p) => p.officer), 'guard');
+  return { ...released, farmGuards: picks.map((p) => ({ piece: p.piece, officer: p.officer })) };
 }
 
 /**
- * 부대 편성이 파수꾼을 데려간다 — **병영 쪽의 편의다** (GDD §5.11).
- *
- * 반대 방향(농지가 부대 장수를 빼 오는 것)은 없다. 부대는 인원이 모자라면 성립하지
- * 않으므로 빼 가면 부대가 깨지기 때문이다. 확인창은 화면의 일이고, 여기는 빼기만 한다.
+ * 파수꾼 칸에서 뺀다 — 부대 저장이 부른다(`releaseOfficers`). 확인창은 화면의 일이고, 여기는 빼기만 한다.
+ * 2026-11-30부터는 반대 방향(파수꾼이 부대 장수를 빼 오는 것)도 있다 — 덜 찬 부대도 저장되기 때문이다.
  */
 export function releaseGuards(profile: PlayerProfile, officers: readonly OfficerId[]): PlayerProfile {
   const drop = new Set(officers);
@@ -225,7 +272,7 @@ export function releaseGuards(profile: PlayerProfile, officers: readonly Officer
   return { ...profile, farmGuards: guards.filter((g) => !drop.has(g.officer)) };
 }
 
-/** 이 구성을 부대로 저장하면 농지에서 빠질 장수들 — 화면이 확인창을 띄울지 정한다 */
+/** 이 구성을 부대로 저장하면 농지에서 빠질 장수들 — 화면이 확인창을 띄울지 정한다(다른 부대에서 빠질 장수까지는 `dutyMoves`) */
 export const guardsTakenBy = (profile: PlayerProfile, picks: readonly RosterPick[]): OfficerId[] =>
   picks.map((p) => p.officer).filter((id) => officerDuty(profile, id) === 'guard');
 

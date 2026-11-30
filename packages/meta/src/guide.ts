@@ -409,20 +409,20 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
 export type GrowthCue = 'upgrade';
 
 /**
- * **첫 편성의 길이 열려 있나** (2026-11-13 기획자) — **3v3 공격대 칸이 비었다**(2026-11-14 부대 개편 — 첫 편성은 공격대 먼저, 기획자).
- * 부대 관리의 3v3 공격대 칸 · 부대원의 [선택] · [부대 배치] · 배치의 미션 칸 · [편성 완료]가 이것이 참인 동안 빛난다(화면이 지금 걸음을 고른다).
- * 3v3 공격대를 저장하면 닫힌다.
+ * **첫 편성의 길이 열려 있나** (2026-11-13 기획자) — **완성된 공격대가 없다**(2026-11-14 부대 개편 — 첫 편성은 공격대 먼저, 기획자).
+ * 부대 관리의 공격대 칸 · 부대원의 [선택] · [부대 배치] · 배치의 미션 칸 · [편성 완료]가 이것이 참인 동안 빛난다(화면이 지금 걸음을 고른다).
+ * 공격대가 성립하면(3 ~ 5명) 닫힌다. 걸음(`squadEdit.*`)은 아직 3명 꼴이다 — 5명 기본 안내는 화면 단계(부대 통합 5단계)에서 고친다.
  */
-// 덜 찬 3v3 공격대를 저장해 두어도 열려 있다 — 완성될 때까지 (2026-11-17, 덜 찬 부대도 저장된다)
-export const firstSquadPending = (profile: PlayerProfile): boolean => attackSquadOf(profile, '3v3') === null;
+// 덜 찬 공격대를 저장해 두어도 열려 있다 — 완성될 때까지 (2026-11-17, 덜 찬 부대도 저장된다)
+export const firstSquadPending = (profile: PlayerProfile): boolean => attackSquadOf(profile) === null;
 
 /**
- * **수비군 설정 미션이 열려 있나** (2026-11-13 기획자) — 3인팀 수비군이 있고, 그 방침을 아직 한 번도 저장하지 않았고(`Squad.policy`가 없다),
+ * **수비군 설정 미션이 열려 있나** (2026-11-13 기획자) — 수비군이 있고, 그 방침을 아직 한 번도 저장하지 않았고(`Squad.policy`가 없다),
  * 미션의 끝 마디(`garrison.done`)를 듣지 않았다. 부대 현황의 [수비군 설정] · 수비군 설정의 첫 기물 행동 단추 · [저장]이 이것이 참인 동안 빛난다.
  */
 export function garrisonMissionPending(profile: PlayerProfile): boolean {
   if (guideSeen(profile, 'garrison.done')) return false;
-  const sq = garrisonOf(profile, '3v3');
+  const sq = garrisonOf(profile);
   return !!sq && sq.policy === undefined;
 }
 export function growthCue(profile: PlayerProfile): GrowthCue | null {

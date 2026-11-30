@@ -13,14 +13,15 @@
  */
 import type { PoolClient } from 'pg';
 import {
-  declareGate, isPresent, isWarOpen, isWarRefused, migrateProfile, viewWar, warEndedAt, warEnlist, warReadyGate,
-  squadSlot, warSquadView, warStatusAt,
+  SQUAD_MIN, attackSquadOf, declareGate, isPresent, isWarOpen, isWarRefused, migrateProfile, viewWar, warEndedAt, warEnlist,
+  warReadyGate, squadSlot, warSquadView, warStatusAt,
 } from '@samchess/meta';
 import type { PlayerProfile, WarCity, WarRecord, WarSquadView, WarStatus, TutorialId, WarView, ReasonParams } from '@samchess/meta';
 import type { BattleMode, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
 import { withCheckout } from './checkout.ts';
 import { pool } from './db.ts';
 import { getProfile } from './profileStore.ts';
+import { LEGACY_DB_MODE, legacyModeOf } from './legacyMode.ts';
 
 export type WarAction<T> =
   | ({ ok: true } & T)
@@ -43,7 +44,7 @@ interface WarRow {
 const ms = (d: Date | null): number | null => (d ? d.getTime() : null);
 
 const toRecord = (r: WarRow): WarRecord => ({
-  id: r.id, mode: r.mode, status: r.status,
+  id: r.id, status: r.status,
   attacker: r.data.attacker, defender: r.data.defender, attackerSquad: r.data.attackerSquad, defenderSquad: r.data.defenderSquad,
   createdAt: r.created_at.getTime(), deliveredAt: ms(r.delivered_at), repliedAt: ms(r.replied_at),
   acceptedAt: ms(r.accepted_at), endedAt: ms(r.ended_at),
@@ -146,7 +147,7 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
 }
 
 /** 선전포고를 건다 — 보내는 것은 「누구에게 · 어느 모드 · 내 공격대(칸 id)」뿐이다 */
-export async function declareWarAction(uid: string, defenderId: string, mode: BattleMode, squadId: string):
+export async function declareWarAction(uid: string, defenderId: string, squadId: string):
   Promise<WarAction<{ war: WarView }>> {
   if (defenderId === uid) return fail(400, 'siege.self', '내 도시에는 걸 수 없다');
   const nowMs = Date.now();
@@ -161,20 +162,20 @@ export async function declareWarAction(uid: string, defenderId: string, mode: Ba
     const lastRec = last.rows[0] ? toRecord(last.rows[0]) : null;
     const lastRefusedAt = lastRec && isWarRefused(warStatusAt(lastRec, nowMs)) ? warEndedAt(lastRec, nowMs) : null;
     const gate = declareGate({
-      attacker: me, defenderCityLevel: Math.floor(them.cityLevel), mode,
+      attacker: me, defenderCityLevel: Math.floor(them.cityLevel), size: attackSquadOf(me)?.picks.length ?? SQUAD_MIN,
       defenderOnline: presence.online, defenderBusy: presence.busy,
       attackerOpen: (await openWarOf(tx, uid, nowMs)) !== null,
       defenderOpen: (await openWarOf(tx, defenderId, nowMs)) !== null,
       lastRefusedAt, nowMs,
     });
     if (!gate.ok) return fail(409, gate.code ?? 'war.rejected', gate.reason, gate.params);
-    // 거는 쪽은 그 모드의 **공격대**로 선다(2026-11-14 부대 개편)
-    const squad = squadId === squadSlot(mode, 'attack') ? warSquadView(me, squadId, mode) : null;
-    if (!squad) return fail(400, 'war.badSquad', '그 모드의 공격대가 아니거나 성립하지 않는다');
+    // 거는 쪽은 **공격대**로 선다(2026-11-14 부대 개편)
+    const squad = squadId === squadSlot('attack') ? warSquadView(me, squadId) : null;
+    if (!squad) return fail(400, 'war.badSquad', '공격대가 아니거나 성립하지 않는다');
     const data: WarRow['data'] = { attacker: cityOf(uid, me), defender: cityOf(defenderId, them), attackerSquad: squad, defenderSquad: null };
     const r = await tx.query<WarRow>(
       `insert into wars (attacker, defender, mode, status, data, created_at) values ($1, $2, $3, 'sent', $4, $5) returning *`,
-      [uid, defenderId, mode, JSON.stringify(data), new Date(nowMs)]);
+      [uid, defenderId, LEGACY_DB_MODE, JSON.stringify(data), new Date(nowMs)]);
     return { ok: true as const, war: viewWar(toRecord(r.rows[0]!), uid, nowMs) };
   });
 }
@@ -186,7 +187,7 @@ export async function getWarAction(uid: string, id: string): Promise<WarAction<{
   return { ok: true, war: viewWar(w, uid, Date.now()) };
 }
 
-/** 받은 쪽 — 그 모드의 제 수비대로 [응전](`squadId`), 또는 [거절](`null`) */
+/** 받은 쪽 — 제 수비대로 [응전](`squadId`), 또는 [거절](`null`) */
 export async function replyWarAction(uid: string, id: string, squadId: string | null): Promise<WarAction<{ war: WarView }>> {
   const nowMs = Date.now();
   const me = squadId ? await getProfile(uid) : null;
@@ -200,11 +201,11 @@ export async function replyWarAction(uid: string, id: string, squadId: string | 
       return { ok: true as const, war: viewWar({ ...w, status: 'declined', endedAt: nowMs }, uid, nowMs) };
     }
     if (!me) return fail(404, 'war.noProfile', 'no profile');
-    const ready = warReadyGate(me, w.mode);
+    // 받는 쪽은 **수비대**로 선다 — 제 성을 지키는 판이다(2026-11-14 부대 개편)
+    const squad = squadId === squadSlot('defense') ? warSquadView(me, squadId) : null;
+    if (!squad) return fail(400, 'war.badSquad', '수비대가 아니거나 성립하지 않는다');
+    const ready = warReadyGate(me, squad.entries.length);
     if (!ready.ok) return fail(409, ready.code ?? 'war.rejected', ready.reason, ready.params);
-    // 받는 쪽은 그 모드의 **수비대**로 선다 — 제 성을 지키는 판이다(2026-11-14 부대 개편)
-    const squad = squadId === squadSlot(w.mode, 'defense') ? warSquadView(me, squadId, w.mode) : null;
-    if (!squad) return fail(400, 'war.badSquad', '그 모드의 수비대가 아니거나 성립하지 않는다');
     const data: WarRow['data'] = { attacker: w.attacker, defender: w.defender, attackerSquad: w.attackerSquad, defenderSquad: squad };
     await writeStatus(tx, id, 'replied', 'replied_at', nowMs, data);
     return { ok: true as const, war: viewWar({ ...w, status: 'replied', repliedAt: nowMs, defenderSquad: squad }, uid, nowMs) };
@@ -227,7 +228,7 @@ export async function acceptWarAction(uid: string, id: string, accept: boolean):
     }
     if (status !== 'replied') return fail(409, 'war.stale', '수락할 회신이 없다');
     if (!me) return fail(404, 'war.noProfile', 'no profile');
-    const ready = warReadyGate(me, w.mode);
+    const ready = warReadyGate(me, w.attackerSquad.entries.length);
     if (!ready.ok) return fail(409, ready.code ?? 'war.rejected', ready.reason, ready.params);
     await writeStatus(tx, id, 'accepted', 'accepted_at', nowMs);
     return { ok: true as const, war: viewWar({ ...w, status: 'accepted', acceptedAt: nowMs }, uid, nowMs) };
@@ -256,13 +257,14 @@ export async function openWarRoomAction(id: string): Promise<WarAction<{ mode: B
   return inTx([w0.attacker.uid, w0.defender.uid], async (tx) => {
     const w = (await warById(tx, id))!;
     if (warStatusAt(w, nowMs) !== 'accepted' || !w.defenderSquad) return fail(409, 'war.stale', '열 수 있는 선전포고가 아니다');
-    const p1 = a && warEnlist(a, w.attackerSquad.squadId, w.mode, 'P1', nowMs);
-    const p2 = d && warEnlist(d, w.defenderSquad.squadId, w.mode, 'P2', nowMs);
+    const p1 = a && warEnlist(a, w.attackerSquad.squadId, 'P1', nowMs);
+    const p2 = d && warEnlist(d, w.defenderSquad.squadId, 'P2', nowMs);
     if (!p1 || !p2) {
       await writeStatus(tx, id, 'expired', 'ended_at', nowMs);
       return fail(409, 'war.badSquad', '부대가 그새 성립하지 않는다');
     }
     await writeStatus(tx, id, 'started', 'ended_at', nowMs);
-    return { ok: true as const, mode: w.mode, P1: { playerId: w.attacker.uid, squadId: w.attackerSquad.squadId, ...p1 }, P2: { playerId: w.defender.uid, squadId: w.defenderSquad.squadId, ...p2 } };
+    // `mode`는 대전 서버가 아직 모드로 방을 열어서 싣는 이름표다(4단계에서 걷는다 — `legacyModeOf`)
+    return { ok: true as const, mode: legacyModeOf(Math.max(p1.entries.length, p2.entries.length)), P1: { playerId: w.attacker.uid, squadId: w.attackerSquad.squadId, ...p1 }, P2: { playerId: w.defender.uid, squadId: w.defenderSquad.squadId, ...p2 } };
   });
 }

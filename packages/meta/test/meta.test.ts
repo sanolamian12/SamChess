@@ -18,7 +18,7 @@ import { OFFICERS, officerById, officersByGrade } from '@samchess/data';
 import {
   addCard, applyBattleResult, applyLevelUp, canLevelUp, cardsToLevelUp, createProfile, officerLevelCap,
   grainCost, poolCap, refundGrain, spendGrain, statPicksOf, statsOf, tacticChoices,
-  tacticsOf, teamSize, toRosterEntries, validateRoster,
+  newInstance, tacticsOf, toRosterEntries, validateRoster,
 } from '../src/index.ts';
 import type { PlayerProfile, RosterPick, StatPick } from '../src/index.ts';
 
@@ -163,33 +163,42 @@ test('최대 레벨에서는 더 올릴 수 없다', () => {
 test('편성 검증 — 인원수 · King 필수 · 기물/장수 중복 · 보유 여부', () => {
   const p = profile();
   const ok = picksOf(p, 3);
-  assert.equal(validateRoster(p, '3v3', ok).ok, true);
+  assert.equal(validateRoster(p, ok).ok, true);
 
-  assert.equal(validateRoster(p, '3v3', ok.slice(0, 2)).ok, false, '인원수');
-  assert.equal(validateRoster(p, '5v5', ok).ok, false, '5v5는 5명');
+  assert.equal(validateRoster(p, ok.slice(0, 2)).ok, false, '2명은 모자란다');
+  assert.equal(validateRoster(p, picksOf(p, 4)).ok, true, '4명도 부대다');
+  assert.equal(validateRoster(p, picksOf(p, 5)).ok, true, '5명도 부대다');
+  const six = officersByGrade('D').find((o) => !p.roster[o.id as OfficerId])!.id as OfficerId;
+  const p6 = { ...p, roster: { ...p.roster, [six]: newInstance(six) } };
+  const sixPicks = [...picksOf(p6, 5), { piece: 'Pawn' as const, officer: six }];
+  assert.equal(new Set(sixPicks.map((x) => x.officer)).size, 6, '여섯 명이 실제로 다르다 — 아니면 이 검사는 겹침을 본다');
+  assert.match(orReason(validateRoster(p6, sixPicks)), /3 ~ 5/, '6명은 넘친다');
 
   const noKing = ok.map((x, i) => (i === 0 ? { ...x, piece: 'Pawn' as const } : x));
-  assert.match(orReason(validateRoster(p, '3v3', noKing)), /King/);
+  assert.match(orReason(validateRoster(p, noKing)), /King/);
 
   const dupPiece = [ok[0]!, { ...ok[1]!, piece: 'King' as const }, ok[2]!];
-  assert.match(orReason(validateRoster(p, '3v3', dupPiece)), /기물/);
+  assert.match(orReason(validateRoster(p, dupPiece)), /기물/);
 
   const dupOfficer = [ok[0]!, { ...ok[1]!, officer: ok[0]!.officer }, ok[2]!];
-  assert.match(orReason(validateRoster(p, '3v3', dupOfficer)), /같은 장수/);
+  assert.match(orReason(validateRoster(p, dupOfficer)), /같은 장수/);
 
   const notOwned = officersByGrade('D').find((o) => !p.roster[o.id as OfficerId])!.id as OfficerId;
   const unowned = [ok[0]!, ok[1]!, { ...ok[2]!, officer: notOwned }];
-  assert.match(orReason(validateRoster(p, '3v3', unowned)), /거느리지 않으신 장수/);
+  assert.match(orReason(validateRoster(p, unowned)), /거느리지 않으신 장수/);
 });
 
-test('편성 검증을 통과하면 룰 엔진도 받아들인다 — 두 곳이 어긋나지 않는다', () => {
+test('편성 검증을 통과하면 룰 엔진도 받아들인다 — 3 · 4 · 5명, 인원이 달라도', () => {
   const p = profile();
-  const picks = picksOf(p, 3);
-  assert.equal(validateRoster(p, '3v3', picks).ok, true);
-  const entries = toRosterEntries(p, picks);
-  // 엔진이 최종 권위다. 여기서 던지면 화면이 "가능하다"고 거짓말한 것이다.
-  const state = createBattle({ matchId: 't', seed: 1, mode: '3v3', rosters: { P1: entries, P2: entries } });
-  assert.equal(Object.keys(state.units).length, 6);
+  for (const mine of [3, 4, 5]) {
+    for (const theirs of [3, 5]) {
+      const a = picksOf(p, mine);
+      assert.equal(validateRoster(p, a).ok, true);
+      // 엔진이 최종 권위다. 여기서 던지면 화면이 "가능하다"고 거짓말한 것이다.
+      const state = createBattle({ matchId: 't', seed: 1, rosters: { P1: toRosterEntries(p, a), P2: toRosterEntries(p, picksOf(p, theirs)) } });
+      assert.equal(Object.keys(state.units).length, mine + theirs);
+    }
+  }
 });
 
 test('편성은 보유 장수의 레벨·빌드를 그대로 가져온다', () => {
@@ -203,16 +212,17 @@ test('편성은 보유 장수의 레벨·빌드를 그대로 가져온다', () =
   assert.equal(entry.tactics.length, 1);
 });
 
-test('군량은 기물 1개당 1 (GDD §6.1)', () => {
+test('군량은 부대 인원만큼 — 기물 1개당 1 (GDD §6.1)', () => {
   const p = profile();
-  assert.equal(grainCost('3v3'), 3);
-  assert.equal(grainCost('5v5'), 5);
-  assert.equal(spendGrain(p, '3v3').grain, p.grain - 3);
+  assert.equal(grainCost(3), 3);
+  assert.equal(grainCost(5), 5);
+  assert.equal(spendGrain(p, 3).grain, p.grain - 3);
+  assert.equal(spendGrain(p, 4).grain, p.grain - 4);
 
   const poor = { ...p, grain: 2 };
-  assert.equal(validateRoster(poor, '3v3', picksOf(poor, 3)).ok, false);
-  assert.equal(validateRoster(poor, '3v3', picksOf(poor, 3), false).ok, true, '군량 검사를 끄면 통과');
-  assert.throws(() => spendGrain(poor, '3v3'), /군량/);
+  assert.equal(validateRoster(poor, picksOf(poor, 3)).ok, false);
+  assert.equal(validateRoster(poor, picksOf(poor, 3), false).ok, true, '군량 검사를 끄면 통과');
+  assert.throws(() => spendGrain(poor, 3), /군량/);
 });
 
 // AI 상대 생성은 `match.test.ts`가 본다 — 등급 점수가 아니라 **전투력**이 기준이다 (F)
@@ -228,7 +238,7 @@ test('입력 프로필을 건드리지 않는다 (룰 엔진의 apply와 같은 
   const who = Object.keys(p.roster)[0]! as OfficerId;
   applyLevelUp(addCard({ ...p, cityLevel: 2 }, who, 3), who, 'hp', 'illusion');
   applyBattleResult(p, {
-    result: 'win', mode: '3v3', opponent: 'field', picks: picksOf(p, 3),
+    result: 'win', opponent: 'field', picks: picksOf(p, 3),
     power: { mine: 300, theirs: 300 }, at: 1_700_000_000_000,
   }, 1);
   assert.equal(JSON.stringify(p), before);
@@ -242,8 +252,8 @@ const orReason = (r: { ok: boolean; reason?: string }): string => (r.ok ? '' : r
 
 test('환불은 낸 만큼 그대로 돌아온다 — 전적도 보상도 건드리지 않는다', () => {
   const p = { ...profile(), grain: 4 };
-  const spent = spendGrain(p, '3v3');
-  const back = refundGrain(spent, '3v3');
+  const spent = spendGrain(p, 3);
+  const back = refundGrain(spent, 3);
   assert.equal(back.grain, p.grain, '낸 만큼이 안 돌아왔다');
   assert.deepEqual(back.matches, p.matches, '무효 판에 이력이 남았다');
   assert.deepEqual(back.record, p.record, '무효 판에 전적이 남았다');
@@ -252,5 +262,5 @@ test('환불은 낸 만큼 그대로 돌아온다 — 전적도 보상도 건드
 test('환불이 창고를 넘기지 않는다 — 넘기면 「환불로 군량을 불린다」가 된다', () => {
   const p = profile();                       // 새 계정은 군량이 상한에 붙어 시작한다
   const cap = p.grain;
-  assert.equal(refundGrain(p, '5v5').grain, cap, `상한 ${cap}을 넘겨 돌려줬다`);
+  assert.equal(refundGrain(p, 5).grain, cap, `상한 ${cap}을 넘겨 돌려줬다`);
 });

@@ -43,7 +43,7 @@ import { useEffect, useRef } from 'react';
 import { apply, createBattle, validate } from '@samchess/rules';
 import type { BattleMode, BattleState, RoomClose, Side } from '@samchess/rules';
 import {
-  aiBattleState, applyBattleResult, battlePower, refundGrain, squadDeployment, toRosterEntries,
+  aiBattleState, applyBattleResult, refundGrain, rosterPower, squadDeployment, toRosterEntries,
 } from '@samchess/meta';
 import type {
   AiBattleState, BattleOutcome, BattleResult, BattleRewards, MatchOpponent, PlayerProfile, RosterPick, Squad,
@@ -199,7 +199,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
 
     // 양쪽 전투력은 **전투가 시작될 때의 값**이다 (D · GDD §7.1). 전적에 그대로 남겨
     // 두면 눈금(`POWER_SCALE`)이 나중에 바뀌어도 그때의 판단이 보존된다(§5-23).
-    const power = { mine: battlePower(mode, myEntries), theirs: battlePower(mode, foeEntries) };
+    const power = { mine: rosterPower(myEntries), theirs: rosterPower(foeEntries) };
 
     const finish = async (
       state: BattleState,
@@ -218,7 +218,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
       if (close) {
         const refunded = close.refund.includes(humanSide);
         done.current({
-          profile: refunded ? refundGrain(profile, mode) : profile,
+          profile: refunded ? refundGrain(profile, picks.length) : profile,
           screen: {
             mode, result: 'draw', outcome: '', rewards: null, record: null, power, seed,
             voided: { reason: close.reason, refunded },
@@ -233,7 +233,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
         state.winner === humanSide ? 'win' : state.winner === null ? 'draw' : 'lose';
       const outcome: BattleOutcome = {
         // 전적 갈래 — 방에 붙은 판은 야전, 서버에 굳힌 판에 방어자가 있으면 공성전, 나머지는 세지 않는 AI 대전 (2026-10-28)
-        result, mode, opponent: online ? 'field' : ai?.defender ? 'siege' : 'ai',
+        result, opponent: online ? 'field' : ai?.defender ? 'siege' : 'ai',
         picks, kills: countKills(state, humanSide), power,
         // HP 0으로 퇴각한 내 장수 — 승패와 무관하게 부상이 된다 (GDD §5.7)
         fallen: countFallen(state, humanSide),

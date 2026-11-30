@@ -1535,6 +1535,7 @@
   "reason.match.grain": "Тэжээл хүрэлцэхгүй — {have}/{need}",
   "reason.match.declineGrain": "Тулаанд хэрэгтэй хамгийн бага тэжээл л байгаа үед олдсон өрсөлдөгчөөс татгалзах боломжгүй.",
   "reason.squad.dupPiece": "Хүү төрөл бүрээс зөвхөн нэгийг сонгоно",
+  "reason.squad.size": "Отряд {min}–{max} жанжинтай — одоо {n}",
   "reason.squad.needKing": "King (эзэн)-ийг заавал оруулна уу",
   "reason.squad.dupOfficer": "Нэг жанжныг хоёр удаа оруулж болохгүй",
   "reason.squad.notOwned": "Таны эзэмшдэггүй жанжин — {name}",

@@ -38,7 +38,7 @@ export function ResultDemo({ params }: { params: URLSearchParams }): React.JSX.E
   const two: BattleRewards = { grain: 2, materials: 1, cards: [{ officer: O('gan-ong'), grade: 'B' }, { officer: O('go-sun'), grade: 'C' }] };
   const one: BattleRewards = { grain: 1, materials: 0, cards: [{ officer: O('gyeong-mu'), grade: 'D' }] };
   const record: BattleOutcome = {
-    result: 'win', mode: '3v3', opponent: 'field', at: 0, power: { mine: 600, theirs: 600 },
+    result: 'win', opponent: 'field', at: 0, power: { mine: 600, theirs: 600 },
     picks: Object.keys(profile.roster).slice(0, 3).map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: O(officer) })),
   };
 

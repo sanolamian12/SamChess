@@ -52,6 +52,7 @@ import { pickOfficerName } from '../i18n/story.ts';
 import { GameIcon } from './GameIcon.tsx';
 import type { GameIconName } from '../ui/gameIcon.ts';
 import { playSfx } from '../audio/sfx.ts';
+import { sizeOfMode } from '../meta/legacyMode.ts';
 
 /** 결말 → 메달 (`battle.outcome.*`와 같은 열쇠). 무승부는 전적의 「무」 메달 */
 const OUTCOME_ICON: Record<string, GameIconName> = {
@@ -237,7 +238,7 @@ export function ResultScreen({
           <div className="brs-refund" data-field="voidSettle">
             <img src="market/grain.png" alt="" />
             <p data-field="refund">
-              {voided.refunded ? t('result.void.refunded', { n: grainCost(mode) }) : t('result.void.kept')}
+              {voided.refunded ? t('result.void.refunded', { n: grainCost(record?.picks.length ?? sizeOfMode(mode)) }) : t('result.void.kept')}
             </p>
           </div>
         ),

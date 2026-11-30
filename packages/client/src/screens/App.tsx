@@ -59,6 +59,7 @@ import { banTerm, clearBan, onBan } from '../meta/ban.ts';
 import type { BanNotice } from '../meta/ban.ts';
 import { clearOnlineResume, readOnlineResume, saveOnlineResume, touchOnlineResume } from '../meta/onlineResume.ts';
 import type { OnlineResume } from '../meta/onlineResume.ts';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 import { OnlineTransport, reconnectBattle } from '../battle/online.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { currentBand, mainBackdrop, openBackdrop } from './backdrop.ts';
@@ -403,7 +404,7 @@ export function App(): React.JSX.Element {
     if (ai) {
       const squad = (ai.squadId ? p.squads.find((s) => s.id === ai.squadId) : null) ?? null;
       setScreen({
-        name: 'battle', mode: ai.mode, picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
+        name: 'battle', mode: legacyModeOf(ai.picks.length), picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
       });
       return true;
     }
@@ -590,8 +591,8 @@ export function App(): React.JSX.Element {
   /** 선전포고가 수락돼 대전 방에 붙었다 — 양쪽 다 이 길로 야전에 든다. 참가비는 방이 열릴 때 서버가 냈다(화면에는 미리 뺀다) */
   const enterWar: WarBattle = (transport, opponent, squad) => {
     setIncomingWar(null);
-    if (profile) { try { setProfileState(spendGrain(profile, squad.mode)); } catch { /* 서버 값이 정본이다 — 정산 뒤 다시 읽는다 */ } }
-    enterOnline({ mode: squad.mode, picks: squad.picks, seed: 0, squad, opponent }, transport);
+    if (profile) { try { setProfileState(spendGrain(profile, squad.picks.length)); } catch { /* 서버 값이 정본이다 — 정산 뒤 다시 읽는다 */ } }
+    enterOnline({ mode: legacyModeOf(squad.picks.length), picks: squad.picks, seed: 0, squad, opponent }, transport);
   };
 
   /*
@@ -844,7 +845,7 @@ export function App(): React.JSX.Element {
         const squad = squadById(profile, id);
         setScreen(squad ? { name: 'squadEdit', draft: squad, base: squad } : { name: 'squads' });
       }}
-      onFill={(mode, role) => setScreen({ name: 'squadEdit', draft: emptySquad(mode, role), base: null })}
+      onFill={(_mode, role) => setScreen({ name: 'squadEdit', draft: emptySquad(role), base: null })}
     />
   );
 
@@ -1015,8 +1016,8 @@ export function App(): React.JSX.Element {
           // 「직접 편성 루트」 — 공격대가 비었으면 여기서 그 칸을 채우고 온다 (2026-08-18 확정 · 2026-11-14 칸)
           onNewSquad={(mode) => {
             // 덜 찬 공격대를 저장해 두었으면 그것을 이어서 고친다 (2026-11-17)
-            const ex = squadById(profile, squadSlot(mode, 'attack'));
-            setScreen(ex ? { name: 'squadEdit', draft: ex, base: ex } : { name: 'squadEdit', draft: emptySquad(mode, 'attack'), base: null });
+            const ex = squadById(profile, squadSlot('attack'));
+            setScreen(ex ? { name: 'squadEdit', draft: ex, base: ex } : { name: 'squadEdit', draft: emptySquad('attack'), base: null });
           }}
           onSeek={(mode, squad) => setScreen({ name: 'siege', mode, squad })}
         />

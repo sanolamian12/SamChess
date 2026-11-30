@@ -16,9 +16,9 @@
  * 전투 — 공격대의 승점 (부대 전적, 2026-11-20)
  * ────────────────────────────────────────────────────────────────
  *
- * 전적은 장수가 아니라 **부대**로 본다. 점수는 그 모드 **공격대 칸의 승점**이고(`Squad.record`의 `points` —
- * 이긴 판마다 100 × (1 − 예상 승률), `rewards.ts`의 `winPoints()`), 「전체」는 두 모드 공격대의 합이다
- * (예상 승률은 모드를 묻지 않는 눈금이라 더해도 된다). 줄에는 병영과 같은 전 · 승 · 무 · 패 · 격파와
+ * 전적은 장수가 아니라 **부대**로 본다. 점수는 **공격대 칸의 승점**이고(`Squad.record`의 `points` —
+ * 이긴 판마다 100 × (1 − 예상 승률), `rewards.ts`의 `winPoints()`), 랭킹은 하나다(2026-11-30 부대 통합 — 그전에는
+ * 3v3 · 5v5 · 전체의 셋). 줄에는 병영과 같은 전 · 승 · 무 · 패 · 격파와
  * **수성 성공 수**를 보인다 — 수성 성공은 방어 기록(서버의 `defense_log`)에만 있어 이 함수가 인자로 받는다.
  * 수비대는 줄에 안 선다(수성전은 AI가 두어 수비대 칸에 전적이 안 쌓인다). **한 판도 안 뛴 도시는 줄에 안 선다** —
  * 0점 수천이 같은 꼴찌로 서면 「몇 위」가 뜻이 없다(컬렉션의 「0점은 안 선다」와 같은 결).
@@ -47,7 +47,7 @@
 
 import { officerById, tacticById } from '@samchess/data';
 import type { StoryLang } from '@samchess/data';
-import type { BattleMode, Grade, OfficerId } from '@samchess/rules';
+import type { Grade, OfficerId } from '@samchess/rules';
 import { atRange } from './officers.ts';
 import { ownedOfficers, statsOf, tacticsOf } from './profile.ts';
 import { sumTally } from './records.ts';
@@ -57,10 +57,6 @@ import type { PlayerProfile, RecordTally } from './types.ts';
 /** 세 분야 */
 export type RankBoard = 'battle' | 'city' | 'collection';
 export const RANK_BOARDS: readonly RankBoard[] = ['battle', 'city', 'collection'];
-
-/** 전투 랭킹의 모드 — `all`은 두 모드 공격대의 합 */
-export type BattleRankMode = BattleMode | 'all';
-export const BATTLE_RANK_MODES: readonly BattleRankMode[] = ['all', '3v3', '5v5'];
 
 /** 상세 화면이 보이는 줄 수 — 1~10위. 검색해도 열 줄까지 */
 export const RANK_TOP = 10;
@@ -80,7 +76,7 @@ export const withRanks = <T>(sorted: readonly T[]): Ranked<T>[] => sorted.map((r
 
 export interface BattleRankRow {
   cityName: string;
-  /** 공격대 전적 — `all`이면 두 모드의 합 */
+  /** 공격대 전적 */
   tally: RecordTally;
   /** 수성 성공 수 — 방어 기록에서 센 값(서버가 넣는다) */
   held: number;
@@ -88,20 +84,14 @@ export interface BattleRankRow {
   total: number;
 }
 
-const modesOf = (mode: BattleRankMode): readonly BattleMode[] => (mode === 'all' ? ['3v3', '5v5'] : [mode]);
-
-/** 공격대 전적 — 병영의 모드 줄과 같은 값(그 모드 공격대 칸의 `record`). `all`이면 두 칸을 더한다 */
-export function attackTally(profile: PlayerProfile, mode: BattleRankMode): RecordTally {
-  // 키가 `{상대}/{모드}`라 두 모드 칸이 겹치지 않는다 — 합쳐 한 번에 센다
-  return sumTally(Object.assign({}, ...modesOf(mode).map((m) => squadAt(profile, m, 'attack')?.record ?? {})));
+/** 공격대 전적 — 병영의 전적 줄과 같은 값(공격대 칸의 `record`). 랭킹은 하나다(모드 축 없음, 2026-11-30 부대 통합) */
+export function attackTally(profile: PlayerProfile): RecordTally {
+  return sumTally(squadAt(profile, 'attack')?.record ?? {});
 }
 
-/** 전투 랭킹의 한 줄 — `heldByMode`는 서버가 방어 기록에서 센 수성 성공(없으면 0) */
-export function battleRankRow(
-  profile: PlayerProfile, mode: BattleRankMode, heldByMode?: Partial<Record<BattleMode, number>>,
-): BattleRankRow {
-  const tally = attackTally(profile, mode);
-  const held = modesOf(mode).reduce((n, m) => n + (heldByMode?.[m] ?? 0), 0);
+/** 전투 랭킹의 한 줄 — `held`는 서버가 방어 기록에서 센 수성 성공(없으면 0) */
+export function battleRankRow(profile: PlayerProfile, held = 0): BattleRankRow {
+  const tally = attackTally(profile);
   return { cityName: profile.cityName, tally, held, total: battleScore(tally) };
 }
 

@@ -11,10 +11,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById, skillById, tacticById } from '@samchess/data';
 import type { EquipmentData } from '@samchess/data';
-import { BATTLE_RANK_MODES, INJURY_PENALTY, RANK_TOP, injuredStat } from '@samchess/meta';
-import type { BattleRankMode, OfficerRankRow, RankBoard } from '@samchess/meta';
+import { INJURY_PENALTY, RANK_TOP, injuredStat } from '@samchess/meta';
+import type { OfficerRankRow, RankBoard } from '@samchess/meta';
 import { Say } from './Steward.tsx';
-import { fetchRanking } from '../meta/ranking.ts';
+import { BATTLE_RANK_MODES, fetchRanking } from '../meta/ranking.ts';
+import type { BattleRankMode } from '../meta/ranking.ts';
 import type { BoardRows } from '../meta/ranking.ts';
 import { OfficerActionArt } from './OfficerArt.tsx';
 import { SkillModal, skillPanelGroup } from './SkillModal.tsx';

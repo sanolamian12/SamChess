@@ -8,8 +8,6 @@
  * meta는 시계 · 난수를 안 읽는다.
  */
 
-import type { BattleMode } from '@samchess/rules';
-
 /** 한 쪽에 다섯 줄 — 도시 목록 · 출정하기와 같은 셈 */
 export const DEFENSE_PAGE_SIZE = 5;
 /** 목록에 싣는 최근 판 — 합계는 전부를 센다 */
@@ -31,7 +29,6 @@ export const defenseHeld = (r: DefenseResult): boolean => r === 'held' || r === 
 export interface DefenseRow {
   id: number;
   attackerCity: string;
-  mode: BattleMode;
   result: DefenseResult;
   attackerPower: number;
   defenderPower: number;
@@ -51,8 +48,6 @@ export interface DefenseRow {
 export interface DefenseSummary {
   total: number;
   held: number;
-  /** 모드마다 막은 판 — 부대 관리의 수성군 줄이 그 모드의 수에만 선다 (2026-11-14) */
-  heldByMode: Record<BattleMode, number>;
 }
 
 /** 방어 승률(0~1) — 판이 없으면 `null`(화면은 「—」) */
@@ -68,7 +63,6 @@ export interface DefenseUnseen {
 export interface DefenseReplayData {
   id: number;
   seed: number;
-  mode: BattleMode;
   result: DefenseResult;
   replay: {
     entries: Record<'P1' | 'P2', unknown[]>;

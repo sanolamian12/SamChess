@@ -29,7 +29,7 @@ function city(): PlayerProfile {
 }
 
 function matched(seed = 4242): PlayerProfile {
-  const r = matchAiBattle(city(), '3v3', PICKS, null, seed);
+  const r = matchAiBattle(city(), PICKS, null, seed);
   assert.ok(r.ok);
   return r.ok ? r.profile : city();
 }
@@ -62,12 +62,12 @@ describe('상대 찾기 — 서버의 시드, 군량은 안 낸다', () => {
     assert.deepEqual(a.aiBattle!.foe, b.aiBattle!.foe);
     assert.equal(a.aiBattle!.status, 'matched');
     assert.equal(a.grain, 40, '매칭만 하고 뒤로 가면 한 톨도 안 나간다');
-    const again = matchAiBattle(a, '3v3', PICKS, null, 8);
+    const again = matchAiBattle(a, PICKS, null, 8);
     assert.ok(again.ok && again.profile.aiBattle!.seed === 8);
   });
 
   it('싸우는 중이면 새로 찾지 못한다', () => {
-    const r = matchAiBattle(fighting(), '3v3', PICKS, null, 9);
+    const r = matchAiBattle(fighting(), PICKS, null, 9);
     assert.equal(r.ok ? 'ok' : r.code, 'ai.inProgress');
   });
 });
@@ -75,7 +75,7 @@ describe('상대 찾기 — 서버의 시드, 군량은 안 낸다', () => {
 describe('시작 — 참가비와 함께 명단을 굳힌다', () => {
   it('참가비를 내고 싸우는 중이 된다 · 명단은 시작 시각의 것', () => {
     const p = fighting();
-    assert.equal(p.grain, 40 - grainCost('3v3'));
+    assert.equal(p.grain, 40 - grainCost(3));
     assert.equal(p.aiBattle!.status, 'fighting');
     assert.equal(p.aiBattle!.startedAt, T0);
     assert.equal(p.aiBattle!.entries!.length, 3);

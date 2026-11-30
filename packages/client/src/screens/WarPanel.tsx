@@ -31,6 +31,7 @@ import { GrainCost } from './GrainCost.tsx';
 import { t } from '../i18n/index.ts';
 import { squadText } from './squadText.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
+import { legacyModeOf } from '../meta/legacyMode.ts';
 
 /** 전투가 선다 — 붙은 판정 주체 · 상대(방이 낸 값) · 내 부대 */
 export type WarBattle = (transport: OnlineTransport, opponent: MatchOpponent, squad: Squad) => void;
@@ -72,7 +73,7 @@ function useJoin(war: WarView, squad: Squad | null, onBattle: WarBattle, onFail:
     if ((war.status !== 'accepted' && war.status !== 'started') || !squad || joined.current) return;
     joined.current = true;
     connectWarBattle(war.id, {
-      playerId: currentSession()?.uid ?? '', entries: [], squadName: null, power: 0, deploy: null, mode: war.mode,
+      playerId: currentSession()?.uid ?? '', entries: [], squadName: null, power: 0, deploy: null, mode: legacyModeOf(war.attackerSquad.entries.length),
     }).then(
       ({ transport, opponent }) => onBattle(transport, opponent, squad),
       (e: unknown) => { console.warn('[war] 방에 못 붙었다', e); onFail(e instanceof Error && e.message === 'war.noShow' ? 'noShow' : 'failed'); },
@@ -155,7 +156,7 @@ export function WarOutbox({ initial, squad, myPower, grain, onBattle, onEnd, onS
         {war.status === 'replied' && (
           <button className="btn primary wide" data-action="warAccept" disabled={busy} onClick={() => { void answer(true); }}>
             <span className="lbl">{t('war.accept')}</span>
-            <GrainCost n={grainCost(war.mode)} have={grain} />
+            <GrainCost n={grainCost(war.attackerSquad.entries.length)} have={grain} />
           </button>
         )}
         {isWarOpen(war.status) && war.status !== 'accepted' && (
@@ -176,8 +177,9 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
   initial: WarView; profile: PlayerProfile; onBattle: WarBattle; onClose: () => void;
 }): React.JSX.Element {
   const { war, set, left } = useWar(initial);
-  // 응전하는 부대 = 그 모드의 수비대(성립할 때만). 응전한 뒤에는 서버에 적힌 부대
-  const pick = garrisonOf(profile, war.mode)?.id ?? null;
+  // 응전하는 부대 = 수비대(성립할 때만). 응전한 뒤에는 서버에 적힌 부대
+  const garrison = garrisonOf(profile);
+  const pick = garrison?.id ?? null;
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState<WarEnd | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -208,7 +210,7 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
           <p className="note" data-field="warEnd" data-end={end}>{t(`war.end.${end}`)}</p>
         ) : war.status === 'delivered' ? (
           <>
-            <p className="hint" data-field="warPick">{t('war.in.pick', { mode: war.mode })}</p>
+            <p className="hint" data-field="warPick">{t('war.in.pick', { mode: legacyModeOf(war.attackerSquad.entries.length) })}</p>
             {pick === null ? (
               <p className="note" data-field="warNone">{t('war.in.none')}</p>
             ) : (
@@ -229,7 +231,7 @@ export function WarInbox({ initial, profile, onBattle, onClose }: {
             <>
               <button className="btn primary wide" data-action="warFight" disabled={busy || !pick} onClick={() => { void reply(pick); }}>
                 <span className="lbl">{t('war.in.fight')}</span>
-                <GrainCost n={grainCost(war.mode)} have={profile.grain} />
+                <GrainCost n={grainCost(garrison?.picks.length ?? war.attackerSquad.entries.length)} have={profile.grain} />
               </button>
               <button className="btn wide" data-action="warDecline" disabled={busy} onClick={() => { void reply(null); }}>
                 {t('war.in.decline')}

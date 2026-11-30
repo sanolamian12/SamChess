@@ -11,8 +11,8 @@
  */
 
 import { officerById } from '@samchess/data';
-import { UNITS_PER_SIDE } from '@samchess/rules';
-import type { BattleMode, PieceType, RosterEntry } from '@samchess/rules';
+import { SQUAD_MAX, SQUAD_MIN } from '@samchess/rules';
+import type { PieceType, RosterEntry } from '@samchess/rules';
 import { statPicksOf, tacticsOf } from './profile.ts';
 import { grainCap, isInjured } from './city.ts';
 import { upgradeTactics } from './academy.ts';
@@ -23,10 +23,11 @@ import type { MetaResult, PlayerProfile, ReasonParams, RosterPick } from './type
 /** 편성에 쓸 수 있는 기물 6종. King은 반드시 들어간다 */
 export const PIECE_TYPES: PieceType[] = ['King', 'Rock', 'Bishop', 'Knight', 'Queen', 'Pawn'];
 
-/** 대전 참가 군량 — 기물 1개당 1 (GDD §6.1) */
-export const grainCost = (mode: BattleMode): number => UNITS_PER_SIDE[mode];
+/** 대전 참가 군량 — **부대 인원수만큼**(3 ~ 5, 기획자 결정 2 · 2026-11-30 부대 통합). 받는 것은 나가는 부대의 인원이다 */
+export const grainCost = (size: number): number => size;
 
-export const teamSize = (mode: BattleMode): number => UNITS_PER_SIDE[mode];
+/** 부대 인원 범위 — 엔진의 것 그대로(3 ~ 5명) */
+export { SQUAD_MAX, SQUAD_MIN };
 
 /**
  * 편성이 성립하는지 본다. 화면은 이 결과를 그대로 보여주고, 통과했을 때만 출전 버튼을 켠다.
@@ -36,12 +37,12 @@ export const teamSize = (mode: BattleMode): number => UNITS_PER_SIDE[mode];
  */
 export function validateRoster(
   profile: PlayerProfile,
-  mode: BattleMode,
   picks: readonly RosterPick[],
   checkGrain = true,
 ): MetaResult {
-  const need = teamSize(mode);
-  if (picks.length !== need) return no(`${mode}은 ${need}명을 채워야 한다 — 지금 ${picks.length}명`);
+  if (picks.length < SQUAD_MIN || picks.length > SQUAD_MAX) {
+    return no(`부대는 ${SQUAD_MIN} ~ ${SQUAD_MAX}명입니다 — 지금 ${picks.length}명`, 'squad.size', { min: SQUAD_MIN, max: SQUAD_MAX, n: picks.length });
+  }
 
   const pieces = new Set(picks.map((p) => p.piece));
   if (pieces.size !== picks.length) return no('기물은 종류마다 하나만 고르실 수 있습니다', 'squad.dupPiece');
@@ -57,8 +58,9 @@ export function validateRoster(
       return no(`거느리지 않으신 장수입니다 — ${name}`, 'squad.notOwned', { officer: pick.officer });
     }
   }
-  if (checkGrain && profile.grain < grainCost(mode)) {
-    return no(`군량이 모자랍니다 — ${profile.grain}/${grainCost(mode)}`, 'match.grain', { have: profile.grain, need: grainCost(mode) });
+  if (checkGrain && profile.grain < grainCost(picks.length)) {
+    const need = grainCost(picks.length);
+    return no(`군량이 모자랍니다 — ${profile.grain}/${need}`, 'match.grain', { have: profile.grain, need });
   }
   return { ok: true };
 }
@@ -95,7 +97,7 @@ export function validateRoster(
  * | 부르는 곳 | `nowMs` | 왜 |
  * |---|---|---|
  * | 전투를 만들 때 | **넣는다** | 부상을 안고 싸운다 |
- * | 전투력을 잴 때 (`squadPower`·`battlePower`) | **안 넣는다** | 반영하면 **일부러 부상 상태로 나가 약한 상대를 고르는** 길이 열린다 — 매칭이 전투력으로 상대를 고른다(GDD §7.1) |
+ * | 전투력을 잴 때 (`squadPower`·`rosterPower`) | **안 넣는다** | 반영하면 **일부러 부상 상태로 나가 약한 상대를 고르는** 길이 열린다 — 매칭이 전투력으로 상대를 고른다(GDD §7.1) |
  *
  * 그래서 기본값이 「부상 무시」다. 회귀가 양쪽을 다 고정한다.
  *
@@ -109,7 +111,7 @@ export function toRosterEntries(
     const inst = profile.roster[pick.officer];
     if (!inst) throw new Error(`보유하지 않은 장수다: ${pick.officer}`);
     const injured = nowMs !== undefined && isInjured(inst, nowMs);
-    // 컬렉션 효과도 **`nowMs`를 준 자리에서만** — 전투력(`battlePower`)에 안 들어가는 것이 구조로 선다
+    // 컬렉션 효과도 **`nowMs`를 준 자리에서만** — 전투력(`rosterPower`)에 안 들어가는 것이 구조로 선다
     const bonuses = nowMs === undefined ? [] : collectionBonusesFor(profile, inst.officer, nowMs);
     return {
       officer: inst.officer,
@@ -136,9 +138,9 @@ export function toRosterEntries(
   });
 }
 
-/** 군량을 낸다. 전투를 시작할 때 한 번 부른다 */
-export function spendGrain(profile: PlayerProfile, mode: BattleMode): PlayerProfile {
-  const cost = grainCost(mode);
+/** 군량을 낸다(나가는 부대의 인원 `size`만큼). 전투를 시작할 때 한 번 부른다 */
+export function spendGrain(profile: PlayerProfile, size: number): PlayerProfile {
+  const cost = grainCost(size);
   if (profile.grain < cost) throw new Error(`군량이 모자란다: ${profile.grain}/${cost}`);
   return { ...profile, grain: profile.grain - cost };
 }
@@ -157,9 +159,9 @@ export function spendGrain(profile: PlayerProfile, mode: BattleMode): PlayerProf
  * 있어 「다시 찾기」(군량 −1)가 통째로 무력해진다(§5-65). 누구에게 돌려주는지는
  * 서버가 `RoomClose.refund`로 말한다.
  */
-export function refundGrain(profile: PlayerProfile, mode: BattleMode): PlayerProfile {
+export function refundGrain(profile: PlayerProfile, size: number): PlayerProfile {
   const cap = grainCap(profile);
-  return { ...profile, grain: Math.min(profile.grain + grainCost(mode), cap) };
+  return { ...profile, grain: Math.min(profile.grain + grainCost(size), cap) };
 }
 
 /*
@@ -167,7 +169,7 @@ export function refundGrain(profile: PlayerProfile, mode: BattleMode): PlayerPro
  *
  * 옛 `makeAiPicks()`는 **등급 점수**로 맞췄고, 그래서 레벨을 아예 못 봤다 —
  * Lv9 S급 셋(전투력 1211)이 Lv1 S급 셋(797)을 만났다. 온라인 매칭이 `MATCH_BAND`로
- * 고르는 것과 **같은 눈금**이라야 「상대가 바뀐 것뿐」이 성립하므로 `battlePower()`
+ * 고르는 것과 **같은 눈금**이라야 「상대가 바뀐 것뿐」이 성립하므로 전투력(지금은 `rosterPower()`)
  * 기준으로 갈아 끼웠다. 이 파일은 **사람의 편성**만 본다.
  */
 

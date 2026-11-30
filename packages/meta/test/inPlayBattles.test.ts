@@ -90,7 +90,7 @@ describe('청낭서는 든 판만 지킨다', () => {
     let p = shielded();
     p = consumeCarried(carryItem({ ...p, marketOwned: { [TANG]: 1 } }, O('jang-bi'), TANG), [O('jang-bi')], 'online');
     const after = applyBattleResult(p, {
-      result: 'lose', mode: '3v3', opponent: 'field', picks: PICKS,
+      result: 'lose', opponent: 'field', picks: PICKS,
       kills: {}, fallen: [O('jang-bi')], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
@@ -102,7 +102,7 @@ describe('청낭서는 든 판만 지킨다', () => {
   it('정산이 `outcome.opponent`로 제 판의 보호를 본다', () => {
     const p = shielded();
     const lose = (opponent: 'ai' | 'field') => applyBattleResult(p, {
-      result: 'lose', mode: '3v3', opponent, picks: PICKS,
+      result: 'lose', opponent, picks: PICKS,
       kills: {}, fallen: [O('gwan-u')], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
@@ -115,7 +115,7 @@ describe('AI 대전의 정산은 AI의 줄만 가져간다', () => {
     let p = city({ marketOwned: { [TANG]: 2 } });
     p = consumeCarried(carryItem(p, O('jo-un'), TANG), [O('jo-un')], 'raid');
     p = carryItem(p, O('gwan-u'), TANG);
-    const m = matchAiBattle(p, '3v3', PICKS, null, 4242);
+    const m = matchAiBattle(p, PICKS, null, 4242);
     assert.ok(m.ok);
     const s = startAiBattle(m.ok ? m.profile : p, T0);
     assert.ok(s.ok, s.ok ? '' : s.reason);
@@ -166,7 +166,7 @@ describe('되접기 — 판 표시', () => {
   });
 
   it('★ 옛 줄 — AI 대전이 싸우는 중이면 ai', () => {
-    const m = matchAiBattle(city(), '3v3', PICKS, null, 4242);
+    const m = matchAiBattle(city(), PICKS, null, 4242);
     assert.ok(m.ok);
     const s = startAiBattle(m.ok ? m.profile : city(), T0);
     assert.ok(s.ok);

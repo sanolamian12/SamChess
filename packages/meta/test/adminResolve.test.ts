@@ -34,7 +34,7 @@ function city(over: Partial<PlayerProfile> = {}): PlayerProfile {
 }
 
 function fightingAi(): PlayerProfile {
-  const m = matchAiBattle(city(), '3v3', PICKS, null, 4242);
+  const m = matchAiBattle(city(), PICKS, null, 4242);
   assert.ok(m.ok);
   const s = startAiBattle(m.ok ? m.profile : city(), T0);
   assert.ok(s.ok, s.ok ? '' : s.reason);

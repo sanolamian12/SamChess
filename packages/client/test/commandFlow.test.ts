@@ -27,8 +27,8 @@ import { CommandFlow } from '../src/ui/commandFlow.ts';
 // ═══════════════════════════════════════════════════════════════
 
 function fresh(seed: number): BattleState {
-  const a = makeAiOpponent('3v3', 800, seed);
-  const b = makeAiOpponent('3v3', 800, seed + 1000, a.entries.map((e) => e.officer));
+  const a = makeAiOpponent(3, 800, seed);
+  const b = makeAiOpponent(3, 800, seed + 1000, a.entries.map((e) => e.officer));
   let s = createBattle({ matchId: 't', seed, mode: '3v3', rosters: { P1: a.entries, P2: b.entries } });
   s = { ...s, phase: 'running' };
   return s;
