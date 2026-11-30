@@ -1540,6 +1540,7 @@
   "reason.squad.dupOfficer": "Нэг жанжныг хоёр удаа оруулж болохгүй",
   "reason.squad.notOwned": "Таны эзэмшдэггүй жанжин — {name}",
   "reason.raid.intentsGap": "Хадгалсан нүүдэлтэй залгагдахгүй бичлэг — тулаанд дахин орж үргэлжлүүлнэ үү",
+  "reason.ladder.noSquad": "Эхлээд довтолгооны багаа бүрдүүлнэ үү",
   "reason.raid.intentsRejected": "Хүлээн авах боломжгүй нүүдэл",
   "reason.auth.invalid": "И-мэйл эсвэл нууц үг буруу байна",
   "reason.auth.unconfirmed": "И-мэйлээ хараахан баталгаажуулаагүй — и-мэйлээ шалгана уу",

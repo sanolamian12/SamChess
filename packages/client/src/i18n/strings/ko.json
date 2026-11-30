@@ -2292,6 +2292,7 @@
   "reason.squad.dupOfficer": "같은 장수를 두 번 넣으실 수 없습니다",
   "reason.squad.notOwned": "거느리지 않으신 장수입니다 — {name}",
   "reason.raid.intentsGap": "저장된 수와 이어지지 않는 기록입니다 — 전투에 다시 들어가 이어 두십시오",
+  "reason.ladder.noSquad": "공격대를 먼저 편성해 주십시오",
   "reason.raid.intentsRejected": "받아들일 수 없는 수입니다",
   "reason.auth.invalid": "이메일이나 비밀번호가 맞지 않습니다",
   "reason.auth.unconfirmed": "이메일 확인을 아직 마치지 않으셨습니다 — 메일함을 확인해 주십시오",

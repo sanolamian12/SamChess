@@ -1540,6 +1540,7 @@
   "reason.squad.dupOfficer": "同じ武将を二度入れることはできません",
   "reason.squad.notOwned": "保有していない武将です — {name}",
   "reason.raid.intentsGap": "保存された手と続かない記録です — 戦闘に入り直して続けてください",
+  "reason.ladder.noSquad": "先に攻撃隊を編成してください",
   "reason.raid.intentsRejected": "受け付けられない手です",
   "reason.auth.invalid": "メールアドレスまたはパスワードが正しくありません",
   "reason.auth.unconfirmed": "メールアドレスの確認がまだ済んでいません — 受信箱を確認してください",

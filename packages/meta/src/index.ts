@@ -9,6 +9,7 @@ export * from './types.ts';
 export * from './reject.ts';
 export * from './intentLog.ts';
 export * from './aiBattle.ts';
+export * from './ladder.ts';
 export * from './profile.ts';
 export * from './city.ts';
 export * from './forge.ts';

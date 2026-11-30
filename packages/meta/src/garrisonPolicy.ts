@@ -25,7 +25,7 @@ import {
   defaultSkillRules, defaultStances, defaultTacticRules, stancesFor,
 } from '@samchess/rules';
 import type {
-  DefensePolicy, DefenseStance, OfficerId, PieceType, SkillCondition, SkillRule, TacticCondition, TacticId, TacticRule,
+  DefensePolicy, DefenseStance, OfficerId, PieceType, RosterEntry, SkillCondition, SkillRule, TacticCondition, TacticId, TacticRule,
 } from '@samchess/rules';
 import { tacticsOf } from './profile.ts';
 import { squadById } from './squads.ts';
@@ -63,6 +63,17 @@ export function defaultPolicy(profile: PlayerProfile, squad: Squad): DefensePoli
     stances: defaultStances(squad.picks.map((p) => p.piece)),
     tactics: defaultTacticRules(squadPolicyTactics(profile, squad)),
     skills: defaultSkillRules(squad.picks.map((p) => p.officer)),
+  };
+}
+
+/**
+ * 계정이 없는 명단(AI 단계전의 공성전 상대, `ladder.ts`)의 기본 방침 — `defaultPolicy`와 같은 세 규칙을 명단의 책략으로.
+ */
+export function entriesDefaultPolicy(entries: readonly RosterEntry[]): DefensePolicy {
+  return {
+    stances: defaultStances(entries.map((e) => e.piece)),
+    tactics: defaultTacticRules(new Set(entries.flatMap((e) => e.tactics).filter(policyTactic))),
+    skills: defaultSkillRules(entries.map((e) => e.officer)),
   };
 }
 

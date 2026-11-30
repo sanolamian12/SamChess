@@ -71,6 +71,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     'milestones',
     // 누적 승리(2026-11-14) — 증축 조건이다. 정산만 늘린다
     'battleWins',
+    // AI 단계전(2026-12-01) — `POST /ladder/match`와 정산만 바꾼다. 상대를 약하게 고쳐 올리면 단계를 거저 오른다
+    'ladder',
   ];
 
   it('서버 소유 목록이 이것뿐이다 — 늘거나 줄면 여기서 먼저 걸린다', () => {
@@ -91,6 +93,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       collection: { slots: { 'do-won-gyeol-ui': [0] }, completedAt: {} },
       aiBattle: { status: 'abandoned', seed: 5, picks: [], squadId: null, foe: { entries: [], power: 0 }, settledAt: T0 },
       mailbox: [{ id: 7, exp: T0 + 1, claimed: true }],
+      ladder: { field: { stage: 2, foe: { entries: [], power: 900 } } },
     };
     const greedy: PlayerProfile = {
       ...current,
@@ -136,6 +139,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       // 260명을 모은 척 — 팬 장수 신청의 1번 자리와 보유 상한 +1을 자칭한다(2026-11-12)
       milestones: { allOfficers: { at: 0, seat: 1 } },
       battleWins: 999,
+      // AI 단계전을 높은 단계로 · 상대를 약하게 적는다 — 쉬운 상대로 단계를 오른다(2026-12-01)
+      ladder: { field: { stage: 40, foe: { entries: [], power: 0 } } },
     };
     const saved = guardServerOwned(greedy, current);
     for (const key of EXPECTED as (keyof PlayerProfile)[]) {

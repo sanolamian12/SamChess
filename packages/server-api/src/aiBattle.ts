@@ -16,9 +16,9 @@
  */
 import { createHmac, randomInt } from 'node:crypto';
 import {
-  aiOpponentOf, appendAiIntents, matchAiBattle, revealAiDuel, settleAiBattleIntents, startAiBattle,
+  aiOpponentOf, appendAiIntents, matchAiBattle, matchLadder, revealAiDuel, settleAiBattleIntents, startAiBattle,
 } from '@samchess/meta';
-import type { AiBattleState, BattleRewards, MatchOpponent, PlayerProfile, RosterPick, SettledAi, ReasonParams } from '@samchess/meta';
+import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RosterPick, SettledAi, ReasonParams } from '@samchess/meta';
 import type { BattleMode, Intent } from '@samchess/rules';
 import { mutateProfile } from './profileStore.ts';
 import { logDefense } from './siege.ts';
@@ -43,6 +43,22 @@ export async function matchAiAction(uid: string, picks: readonly RosterPick[], s
     const r = matchAiBattle(profile, picks, squadId, seed);
     if (!r.ok) return { next: null, value: rejected(r) };
     return { next: r.profile, value: { ok: true, seed: r.ai.seed, opponent: aiOpponentOf(r.ai) } };
+  });
+}
+
+/**
+ * 1''. **AI 단계전**의 상대 (2026-12-01, 기획자 결정 19, meta `ladder.ts`) — 명단은 계정의 공격대, 상대는 그 단계에 굳힌 것.
+ * 처음 여는 갈래면 이 순간의 전투력으로 1단계 상대를 굳히므로 그것도 저장한다. 시드(판의 난수)는 서버가 뽑는다.
+ * 그 뒤는 AI 대전의 시작 · 덧붙이기 · 정산 그대로이고, 이기면 정산이 다음 단계를 연다.
+ */
+export async function matchLadderAction(uid: string, kind: LadderKind):
+  Promise<AiAction<{ seed: number; opponent: MatchOpponent; profile: PlayerProfile }>> {
+  const seed = randomInt(0, 2 ** 31);
+  return mutateProfile<AiAction<{ seed: number; opponent: MatchOpponent; profile: PlayerProfile }>>(uid, (profile) => {
+    if (!profile) return { next: null, value: NO_PROFILE };
+    const r = matchLadder(profile, kind, seed);
+    if (!r.ok) return { next: null, value: rejected(r) };
+    return { next: r.profile, value: { ok: true, seed: r.ai.seed, opponent: aiOpponentOf(r.ai), profile: r.profile } };
   });
 }
 

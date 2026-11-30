@@ -1540,6 +1540,7 @@
   "reason.squad.dupOfficer": "The same officer cannot be placed twice",
   "reason.squad.notOwned": "You do not command {name}",
   "reason.raid.intentsGap": "This record does not follow the saved moves — please re-enter the battle to resume it",
+  "reason.ladder.noSquad": "Please form your attack squad first",
   "reason.raid.intentsRejected": "Those moves cannot be accepted",
   "reason.auth.invalid": "Incorrect email or password",
   "reason.auth.unconfirmed": "Your email is not confirmed yet — please check your inbox",

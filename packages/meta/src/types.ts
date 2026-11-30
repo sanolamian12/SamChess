@@ -350,6 +350,11 @@ export interface PlayerProfile {
    */
   milestones?: Milestones;
   /**
+   * **나만의 AI 단계전** (2026-12-01 부대 통합 4단계, 기획자 결정 19, `ladder.ts`). 갈래(야전 · 공성전)마다 지금 단계와 그 단계의 상대.
+   * 없는 갈래는 아직 안 열었다(1단계). **서버 소유다**(`SERVER_OWNED_FIELDS`) — 상대를 약하게 고쳐 올리면 단계를 거저 오른다.
+   */
+  ladder?: Partial<Record<LadderKind, LadderStage>>;
+  /**
    * **오늘의 도적떼** (GDD §5.11). 없으면 한 번도 출몰한 적이 없다.
    *
    * **서버 소유다**(`SERVER_OWNED_FIELDS`) — 출몰도 정산도 서버 시계로만 일어난다
@@ -649,6 +654,23 @@ export interface BattleRewards {
   cards: { officer: OfficerId; grade: Grade }[];
 }
 
+/** 나만의 AI 단계전의 갈래 — 야전 판 · 수성전 판(성채, 상대는 기본 방침) */
+export type LadderKind = 'field' | 'siege';
+
+/** 단계전의 상대 — 그 단계가 열리는 순간에 만들어 깰 때까지 고정 */
+export interface LadderFoe {
+  entries: RosterEntry[];
+  power: number;
+  /** 공성전 갈래의 수비 방침(기본 방침 — `entriesDefaultPolicy`). 야전 갈래는 없다 */
+  policy?: DefensePolicy;
+}
+
+/** 한 갈래의 단계 — `stage`는 1부터. 상대는 단계가 열릴 때 만든다 */
+export interface LadderStage {
+  stage: number;
+  foe: LadderFoe;
+}
+
 /** AI 대전의 걸음 — 상대를 찾았다(군량 안 냄) → 싸우는 중 → (60분 방치) 패배로 정산됨 */
 export type AiBattleStatus = 'matched' | 'fighting' | 'abandoned';
 
@@ -683,6 +705,11 @@ export interface AiBattleState {
    * `defenses` 줄을 굳힌 것이라, 그 뒤 방어자가 레벨업해도 이 판은 그대로다. `deploy`는 수비군의 북군 프리셋(없으면 기본 배치).
    */
   defender?: SiegeDefender;
+  /**
+   * **나만의 AI 단계전**의 판이면 그 갈래 · 단계 (2026-12-01, `ladder.ts`). 이기면 정산이 다음 단계를 연다 — 판을 고른 단계가
+   * 그새 바뀌었으면(이미 깼다) 안 올린다. 공성전 갈래면 `policy`가 실려 수성전 판(성채)이다.
+   */
+  ladder?: { kind: LadderKind; stage: number; policy?: DefensePolicy };
   /** 아래는 싸우기 시작한 뒤에만 있다 */
   startedAt?: number;
   /** 내 명단 — 시작 시각의 부상 · 개량 · 컬렉션이 실린 값 */

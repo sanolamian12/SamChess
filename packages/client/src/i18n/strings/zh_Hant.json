@@ -1540,6 +1540,7 @@
   "reason.squad.dupOfficer": "同一武將不能編入兩次",
   "reason.squad.notOwned": "未持有此武將 — {name}",
   "reason.raid.intentsGap": "此紀錄與已儲存的著法接不上 — 請重新進入戰鬥繼續",
+  "reason.ladder.noSquad": "請先編成攻擊隊",
   "reason.raid.intentsRejected": "無法接受的著法",
   "reason.auth.invalid": "電子郵件或密碼不正確",
   "reason.auth.unconfirmed": "電子郵件尚未確認 — 請查看信箱",

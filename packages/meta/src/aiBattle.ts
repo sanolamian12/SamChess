@@ -31,6 +31,7 @@ import { applyBattleResult } from './rewards.ts';
 import { spendGrain, toRosterEntries } from './roster.ts';
 import { squadDeployment } from './squads.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
+import { advanceLadder } from './ladder.ts';
 import type { MatchOpponent } from './match.ts';
 import type { AiBattleState, BattleOutcome, BattleResult, BattleRewards, PlayerProfile, RosterPick, SiegeDefender, ReasonParams } from './types.ts';
 
@@ -148,12 +149,14 @@ export function startAiBattle(profile: PlayerProfile, nowMs: number):
 /** 판의 설정 — 클라이언트(첫 판 · 재개)와 서버(덧붙이기 · 정산)가 **같은 값으로** 만든다 */
 function replayInput(ai: AiBattleState, intents: readonly Intent[]) {
   return {
-    matchId: `${ai.defender ? 'siege' : 'ai'}-${ai.seed}`, seed: ai.seed, humanSide: 'P1' as const,
+    matchId: `${ai.defender ? 'siege' : ai.ladder ? `ladder-${ai.ladder.kind}` : 'ai'}-${ai.seed}`, seed: ai.seed, humanSide: 'P1' as const,
     rosters: { P1: ai.entries ?? [], P2: ai.foe.entries }, deploy: ai.deploy ?? null,
     // 공성전 — 수비군의 북군 프리셋을 판에 깐다(어긋나면 기본 배치)
     aiDeploy: ai.defender?.deploy ?? null, humanIntents: intents,
-    // 수성전(단계 6) — 방침이 실린 공성전은 성채 판에서 방침대로 둔다. 방침이 없는 옛 판은 그때 규칙 그대로
-    ...(ai.defender?.policy ? { scenario: 'siege' as const, aiPolicy: ai.defender.policy } : {}),
+    // 수성전(단계 6) — 방침이 실린 공성전은 성채 판에서 방침대로 둔다. 방침이 없는 옛 판은 그때 규칙 그대로.
+    // AI 단계전의 공성전 갈래(2026-12-01)도 같은 판 — 상대는 기본 방침이다
+    ...((ai.defender?.policy ?? ai.ladder?.policy)
+      ? { scenario: 'siege' as const, aiPolicy: (ai.defender?.policy ?? ai.ladder?.policy)! } : {}),
   };
 }
 
@@ -271,7 +274,9 @@ export function settleAiBattleIntents(profile: PlayerProfile, humanIntents: read
   const result = state.winner === 'P1' ? 'win' : state.winner === null ? 'draw' : 'lose';
   const outcome = outcomeOf(ai, state, result, Math.floor(nowMs), squadNameOf(profile, ai));
   const applied = applyBattleResult(profile, outcome, ai.seed);
-  const { aiBattle: _done, ...rest } = settleCarried(applied.profile, true, 'ai');
+  // AI 단계전(2026-12-01) — 이기면 다음 단계를 연다. 지거나 비기면 같은 단계 · 같은 상대
+  const climbed = result === 'win' ? advanceLadder(applied.profile, ai) : applied.profile;
+  const { aiBattle: _done, ...rest } = settleCarried(climbed, true, 'ai');
   return { ok: true, profile: rest, rewards: applied.rewards, settled: { ai, result, intents: [...humanIntents] } };
 }
 

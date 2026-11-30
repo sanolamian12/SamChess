@@ -1540,6 +1540,7 @@
   "reason.squad.dupOfficer": "O mesmo general não pode entrar duas vezes",
   "reason.squad.notOwned": "{name} não lhe pertence",
   "reason.raid.intentsGap": "Este registro não segue os lances salvos — entre de novo na batalha para continuá-la",
+  "reason.ladder.noSquad": "Primeiro forme o seu esquadrão de ataque",
   "reason.raid.intentsRejected": "Esses lances não podem ser aceitos",
   "reason.auth.invalid": "E-mail ou senha incorretos",
   "reason.auth.unconfirmed": "O e-mail ainda não foi confirmado — verifique a caixa de entrada",

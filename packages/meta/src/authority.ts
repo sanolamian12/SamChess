@@ -77,6 +77,8 @@ export const SERVER_OWNED_FIELDS = [
   // AI 대전 — 상대 찾기 · 시작 · 덧붙이기 · 정산이 전부 `POST /battle/ai-*`다 (2026-10-15, `aiBattle.ts`).
   // 클라이언트가 지우거나 고쳐 올리면 같은 판을 두 번 정산하는 길이 다시 열린다
   'aiBattle',
+  // AI 단계전 — 단계 · 상대는 `POST /ladder/match`와 정산만 바꾼다 (2026-12-01, `ladder.ts`). 상대를 약하게 고쳐 올리면 단계를 거저 오른다
+  'ladder',
   // 우편함 — 읽음 · 받음이 `POST /mail/:id/*`로만 바뀐다 (2026-10-21, `mail.ts`). 클라이언트가 지워 올리면 같은 보상을 다시 받는다
   'mailbox',
   // 튜토리얼 진행 — 기본 셋이 [출정하기]를 연다. `POST /tutorial/complete`만 바꾼다 (2026-10-22, `tutorial.ts`)

@@ -46,12 +46,13 @@ import { readMilestones } from './milestone.ts';
 import { PIECE_TYPES } from './roster.ts';
 import { SQUAD_SLOTS, slotOf } from './squads.ts';
 import { normalizePolicy } from './garrisonPolicy.ts';
+import { LADDER_KINDS } from './ladder.ts';
 import { FORGE_MAX_LEVEL, forgeQuota } from './forge.ts';
 import type {
   AcademyDone, AcademyState, AiBattleState, ForgeDone, ForgeState, AiBattleStatus, BattleResult, CarriedBattle, CollectionProgress, GrowthStep, InPlayItem, MailboxEntry,
   MatchPick, MatchRow,
   OfficerInstance, OpponentKind,
-  PlayerProfile, RaidState, RaidStatus, RecordTally, RosterPick, SiegeDefender, Squad, SquadCell, StatPick, TutorialProgress,
+  LadderKind, PlayerProfile, RaidState, RaidStatus, RecordTally, RosterPick, SiegeDefender, Squad, SquadCell, StatPick, TutorialProgress,
 } from './types.ts';
 
 /** v1의 보유 장수 — 평면 배열 둘. `tactics`는 Lv6·7 탓에 `statPicks`보다 길다 */
@@ -198,6 +199,9 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   if (typeof raw.battleWins === 'number' && Number.isFinite(raw.battleWins)) profile.battleWins = Math.max(0, Math.floor(raw.battleWins));
   const milestones = readMilestones(raw.milestones);
   if (milestones) profile.milestones = milestones;
+  // AI 단계전(2026-12-01) — 필드가 더해질 뿐이라 버전을 안 올린다. **여기 없으면 읽을 때마다 버려져 1단계로 돌아간다**
+  const ladder = readLadder(raw.ladder);
+  if (ladder) profile.ladder = ladder;
   // 가챠 배열(트랙 9) — 같은 결로 버전을 안 올린다. **여기 없으면 읽을 때마다 버려져 뽑을 때마다 새 시드로 다시 섞인다** — 2026-11-13까지
   // 그랬다(관리자 「가챠」 탭을 만들다 잡혔다). 그동안 「유한 배열」은 없었고 매번 새 배열의 첫 칸(= 등급 풀 비율의 무작위)이 나왔다
   const gachaPool = readGachaPool(raw.gachaPool);
@@ -735,8 +739,39 @@ function readAiBattle(raw: unknown): AiBattleState | undefined {
       out.defender.policy = p as unknown as NonNullable<SiegeDefender['policy']>;
     }
   }
+  // AI 단계전(2026-12-01) — 여기 없으면 이긴 판이 다음 단계를 못 연다(공성전 갈래는 야전 판으로 재생되어 갈린다)
+  const l = raw.ladder;
+  if (isRecord(l) && LADDER_KINDS.includes(l.kind as LadderKind) && Number.isFinite(num(l.stage, NaN))) {
+    out.ladder = { kind: l.kind as LadderKind, stage: Math.max(1, Math.floor(num(l.stage, 1))) };
+    // 방침은 **다듬지 않고 그대로** — 판을 고른 순간의 값이라 바뀌면 서버 재생이 갈린다(defender.policy와 같다)
+    if (isPolicy(l.policy)) out.ladder.policy = l.policy as unknown as NonNullable<SiegeDefender['policy']>;
+  }
   if (out.status === 'fighting' && (!out.entries?.length || out.startedAt === undefined)) return undefined;
   return out;
+}
+
+const isPolicy = (p: unknown): boolean =>
+  isRecord(p) && isRecord(p.stances) && Array.isArray(p.tactics) && Array.isArray(p.skills);
+
+/** AI 단계전 — 갈래마다 단계 · 상대. 알아볼 수 없는 갈래는 버린다(1단계부터 다시 연다) */
+function readLadder(raw: unknown): PlayerProfile['ladder'] | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: NonNullable<PlayerProfile['ladder']> = {};
+  for (const kind of LADDER_KINDS) {
+    const s = raw[kind];
+    if (!isRecord(s) || !isRecord(s.foe) || !Array.isArray(s.foe.entries) || !Number.isFinite(num(s.stage, NaN))) continue;
+    const entries = s.foe.entries.filter((e): e is Record<string, unknown> =>
+      isRecord(e) && typeof e.officer === 'string' && isPiece(e.piece)) as unknown as RosterEntry[];
+    if (entries.length === 0) continue;
+    out[kind] = {
+      stage: Math.max(1, Math.floor(num(s.stage, 1))),
+      foe: {
+        entries, power: num(s.foe.power, 0),
+        ...(isPolicy(s.foe.policy) ? { policy: s.foe.policy as unknown as NonNullable<SiegeDefender['policy']> } : {}),
+      },
+    };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 const RAID_STATUSES: readonly RaidStatus[] = ['pending', 'fighting', 'won', 'lost', 'drawn', 'surrendered'];

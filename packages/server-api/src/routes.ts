@@ -10,8 +10,8 @@ import type {
 } from '@samchess/meta';
 import type { RankBoard, ReasonParams } from '@samchess/meta';
 import { RANK_BOARDS } from '@samchess/meta';
-import { RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
-import type { RecordFilter, SiegeTab } from '@samchess/meta';
+import { LADDER_KINDS, RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
+import type { LadderKind, RecordFilter, SiegeTab } from '@samchess/meta';
 import { officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { verifyToken } from './auth.ts';
@@ -24,7 +24,7 @@ import {
 import { appendRaidIntentsAction, autoRaidAction, settleRaidAction, startRaidAction, surrenderRaidAction } from './raid.ts';
 import type { RaidActionResult } from './raid.ts';
 import type { GrainAction } from './profileStore.ts';
-import { appendAiIntentsAction, matchAiAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
+import { appendAiIntentsAction, matchAiAction, matchLadderAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
 import type { AiAction } from './aiBattle.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
@@ -113,6 +113,18 @@ export function registerRoutes(app: FastifyInstance): void {
     const b = req.body as Partial<{ picks: RosterPick[]; squadId: string | null }>;
     if (!Array.isArray(b.picks)) return reply.code(400).send({ error: 'invalid body' });
     return sendAi(reply, await matchAiAction(user.uid, b.picks, typeof b.squadId === 'string' ? b.squadId : null));
+  });
+
+  /**
+   * **나만의 AI 단계전** (2026-12-01, 기획자 결정 19) — 갈래(`field` · `siege`)만 보낸다. 명단은 서버가 계정의 공격대로 낸다.
+   * 정한 뒤는 AI 대전의 시작 · 덧붙이기 · 정산(`/battle/ai-*`) 그대로다. 지금 단계 · 상대는 계정(`profile.ladder`)에 있다.
+   */
+  app.post('/ladder/match', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (req.body ?? {}) as Partial<{ kind: string }>;
+    if (!LADDER_KINDS.includes(b.kind as LadderKind)) return reply.code(400).send({ error: 'invalid body' });
+    return sendAi(reply, await matchLadderAction(user.uid, b.kind as LadderKind));
   });
 
   /**
