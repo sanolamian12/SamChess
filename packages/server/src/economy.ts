@@ -1,11 +1,11 @@
 /**
- * 참가비·거절 군량·환불을 `server-api`가 재계산하게 시킨다 (H3b).
+ * 참가비·환불 · 아이템 소모 · 승패 정산 · 선전포고 방 열기를 `server-api`에 시킨다 (H3b).
  *
  * ────────────────────────────────────────────────────────────────
- * 왜 `room-logic.ts`/`queue-logic.ts`가 아니라 셸(`QueueRoom`·`BattleRoom`)에 있나
+ * 왜 `room-logic.ts`가 아니라 셸(`BattleRoom`)에 있나
  * ────────────────────────────────────────────────────────────────
  *
- * 그 둘은 순수 함수이고 지금 몇 시인지도 인자로만 받는다 — 가짜 시계로 한 판을
+ * 그것은 순수 함수이고 지금 몇 시인지도 인자로만 받는다 — 가짜 시계로 한 판을
  * 통째로 미는 회귀가 그 순수성에 기댄다. 이 호출은 네트워크 I/O라 순수할 수 없다.
  * 판정이 이미 끝난 **뒤에** 그 결정에 반응해서 부르는 부수효과일 뿐이다 —
  * `out` 통을 뿌리는 것과 같은 자리(§5-79·80, "판정은 한 줄도 안 한다").
@@ -18,7 +18,7 @@
  * "서버가 꺼져 있어도 게임은 돈다"). 놓친 군량 정산은 낮은 심각도로 받아들인
  * 알려진 공백이다 — 재시도 큐 같은 내구성 장치는 이 세션의 범위 밖이다.
  */
-import type { BattleMode, OfficerId } from '@samchess/rules';
+import type { OfficerId } from '@samchess/rules';
 import type { BattleRewards, RosterPick } from '@samchess/meta';
 import type { Enlist } from './protocol.ts';
 
@@ -31,27 +31,28 @@ function requireEnv(name: string): string {
 const SERVER_API_URL = requireEnv('SERVER_API_URL');
 const INTERNAL_API_SECRET = requireEnv('INTERNAL_API_SECRET');
 
-export type GrainAction = 'spend' | 'decline' | 'refund' | 'items';
+export type GrainAction = 'spend' | 'refund' | 'items';
 
 /**
- * 참가비·거절·환불, 그리고 **시장 아이템 소모**(`items`, 2026-09-23).
+ * 참가비·환불, 그리고 **시장 아이템 소모**(`items`, 2026-09-23).
  *
+ * 참가비 · 환불은 **나가는 부대의 인원**(`size`)만큼이다(2026-11-30 부대 통합).
  * `officers`는 `items`와 `spend`에서만 뜻이 있다 — 참가비는 인원 수만 알면 되지만
  * 아이템은 「누가 들고 나가나」를 알아야 뺄 수 있다. **무엇을 들었는지는 안 보낸다**:
  * 그건 서버가 가진 `marketCarry`가 정한다(보내면 아이템을 찍어 낼 수 있다).
  */
 export async function chargeGrain(
-  uid: string, mode: BattleMode, action: GrainAction, officers: readonly OfficerId[] = [],
+  uid: string, size: number, action: GrainAction, officers: readonly OfficerId[] = [],
 ): Promise<void> {
   try {
     const res = await fetch(`${SERVER_API_URL}/internal/grain`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
-      body: JSON.stringify({ uid, mode, action, officers }),
+      body: JSON.stringify({ uid, size, action, officers }),
     });
-    if (!res.ok) console.error(`[grain] ${action} 실패 — uid=${uid} mode=${mode} status=${res.status}`);
+    if (!res.ok) console.error(`[grain] ${action} 실패 — uid=${uid} size=${size} status=${res.status}`);
   } catch (err) {
-    console.error(`[grain] ${action} 호출 실패 — uid=${uid} mode=${mode}`, err);
+    console.error(`[grain] ${action} 호출 실패 — uid=${uid} size=${size}`, err);
   }
 }
 
@@ -61,31 +62,30 @@ export async function chargeGrain(
  * 닿지 못하면 `null` — 부르는 쪽이 아이템을 하나도 안 싣는다(못 뺀 것을 쓰게 두면 공짜다).
  */
 export async function consumeItems(
-  uid: string, mode: BattleMode, officers: readonly OfficerId[],
+  uid: string, officers: readonly OfficerId[],
 ): Promise<Partial<Record<OfficerId, string>> | null> {
   try {
     const res = await fetch(`${SERVER_API_URL}/internal/grain`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
-      body: JSON.stringify({ uid, mode, action: 'items', officers }),
+      body: JSON.stringify({ uid, size: officers.length, action: 'items', officers }),
       // 방이 이 응답을 기다려 열린다 — 게임 API가 멈춰 있으면 아이템 없이 연다
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) {
-      console.error(`[grain] items 실패 — uid=${uid} mode=${mode} status=${res.status}`);
+      console.error(`[grain] items 실패 — uid=${uid} status=${res.status}`);
       return null;
     }
     const body = (await res.json()) as { carried?: Partial<Record<OfficerId, string>> };
     return body.carried ?? {};
   } catch (err) {
-    console.error(`[grain] items 호출 실패 — uid=${uid} mode=${mode}`, err);
+    console.error(`[grain] items 호출 실패 — uid=${uid}`, err);
     return null;
   }
 }
 
 export interface BattleResultReport {
   uid: string;
-  mode: BattleMode;
   result: 'win' | 'draw' | 'lose';
   seed: number;
   picks: RosterPick[];
@@ -115,20 +115,19 @@ export async function settleBattleResult(report: BattleResultReport): Promise<Ba
       body: JSON.stringify(report),
     });
     if (!res.ok) {
-      console.error(`[battle-result] 반영 실패 — uid=${report.uid} mode=${report.mode} status=${res.status}`);
+      console.error(`[battle-result] 반영 실패 — uid=${report.uid} status=${res.status}`);
       return null;
     }
     const body = (await res.json()) as { rewards: BattleRewards };
     return body.rewards;
   } catch (err) {
-    console.error(`[battle-result] 호출 실패 — uid=${report.uid} mode=${report.mode}`, err);
+    console.error(`[battle-result] 호출 실패 — uid=${report.uid}`, err);
     return null;
   }
 }
 
 /** 선전포고 방에 서는 두 사람 — `server-api`의 `WarEnlist`와 같은 모양(서로 import하지 않는다) */
 export interface WarSeats {
-  mode: BattleMode;
   P1: Enlist;
   P2: Enlist;
 }

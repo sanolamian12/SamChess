@@ -19,7 +19,7 @@ import {
   addCard, applyBuyMaterials, applyCityUpgrade, applyHeal, applyInjuries,
   applyBuyGrain, applyBuyMarketItem, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
   applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
-  declineMatch, fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
+  fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
   settleCarried, syncAiBattle, syncCity, syncRaid, completeTutorial as completeTutorialRules,
 } from '@samchess/meta';
 import { RuleRejected, rejection } from '@samchess/meta';
@@ -219,15 +219,15 @@ function carryCount(raw: unknown, profile: PlayerProfile): number {
   return Object.entries(carry).filter(([o, it]) => profile.roster[o as OfficerId] && typeof it === 'string' && itemById.has(it)).length;
 }
 
-export type GrainAction = 'spend' | 'decline' | 'refund' | 'items';
+export const GRAIN_ACTIONS = ['spend', 'refund', 'items'] as const;
+export type GrainAction = typeof GRAIN_ACTIONS[number];
 
 /**
- * 참가비·거절 군량·환불을 **서버가 직접** 재계산한다 (H3b) — 클라이언트가 보낸 값은
- * 아예 안 본다. `@samchess/meta`의 같은 순수 함수(`spendGrain`·`declineMatch`·
- * `refundGrain`)를 **서버가 DB에서 읽은 프로필**에 적용할 뿐이다 — `PUT /profile`처럼
+ * 참가비·환불을 **서버가 직접** 재계산한다 (H3b) — 클라이언트가 보낸 값은
+ * 아예 안 본다. `@samchess/meta`의 같은 순수 함수(`spendGrain`·`refundGrain`)를 **서버가 DB에서 읽은 프로필**에 적용할 뿐이다 — `PUT /profile`처럼
  * 클라이언트가 만든 전체 블록을 받는 것이 아니라, 여기서 새로 지어 저장한다.
  *
- * 부족한 군량으로 낼 수 없는 요청은 `spendGrain`/`declineMatch`가 그대로 던진다 —
+ * 부족한 군량으로 낼 수 없는 요청은 `spendGrain`이 그대로 던진다 —
  * 부르는 쪽(`packages/server`의 Colyseus 셸)이 잡아서 로그만 남기고 판을 막지 않는다.
  */
 export async function applyGrainAction(
@@ -252,15 +252,12 @@ export async function applyGrainAction(
       // 끝나 다음 조회에서 새로 출몰하고, 10분이 다시 선다
       if (!gate.ok) return { next: profile, value: new RaidBlockedError(gate.reason, gate.code) };
     }
-    // `items`는 **군량을 안 건드린다** — 온라인은 대기열에서 참가비를 이미 걷었고
-    // (그때는 누가 나갈지 모른다) 방이 명단을 받은 뒤에 아이템만 뺀다
+    // `items`는 **군량을 안 건드린다** — 방이 열리는 순간 `spend`(참가비)와 따로 부른다(아이템이 먼저 빠져야 판에 싣는다)
     let next = action === 'items' ? profile
       : action === 'spend' ? spendGrain(profile, size)
-      : action === 'decline' ? declineMatch(profile, size)
       : refundGrain(profile, size);
     // **시장 아이템도 참가비와 같은 자리에서 오간다** (2026-09-23, GDD §6.5) —
     // 판이 열리면 빠지고, 성립하지 않아 참가비를 돌려주는 판에서는 함께 돌아온다.
-    // 거절(`decline`)은 방이 안 열렸으므로 아무것도 안 나갔다
     if (action === 'spend' || action === 'items') {
       // 빠지는 것은 `carriedFor` 그대로다 — 되접기 · 저장이 `fitCarry`로 보유에 맞춰 둔 값이라 가진 것만 든다
       opts.onCarried?.(carriedFor(next, opts.officers ?? []));

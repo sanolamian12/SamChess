@@ -3,7 +3,8 @@
  *
  * AI 대전은 여전히 `LocalTransport`(클라이언트 프로세스)가 실시간으로 판정한다 — 서버가 판마다 방을 붙들지 않는다
  * (§5-96, 부하 때문에 기각한 안). 바뀐 것은 판의 **앞과 뒤**다.
- *  · 상대 찾기(`/battle/ai-match`) — 시드를 서버가 뽑는다(`randomInt`). 예전에는 클라이언트가 부대마다 같은 시드를 댔다.
+ *  · 상대 찾기 — AI 단계전(`/ladder/match`) · 공성전(`/siege/match`). 시드를 서버가 뽑는다(`randomInt`). 순수 AI 대전(`/battle/ai-match`)은
+ *    2026-12-01에 걷었다(부대 통합 — 야전은 선전포고, AI는 단계전).
  *  · 시작(`/battle/ai-start`) — 참가비 · 휴대품을 내고 명단 · 배치를 굳힌다. 예전 `/battle/fee`의 자리다.
  *  · 싸우는 동안(`/battle/ai-intents`) — 도적떼와 같은 덧붙이기. 끊기면 이것으로 그 자리에서 이어 둔다.
  *  · 정산(`/battle/ai-result`) — 적힌 판을 재생해 맞으면 반영하고 **지운다.** 예전에는 같은 승리 기록을 다시 보내면
@@ -16,10 +17,10 @@
  */
 import { createHmac, randomInt } from 'node:crypto';
 import {
-  aiOpponentOf, appendAiIntents, matchAiBattle, matchLadder, revealAiDuel, settleAiBattleIntents, startAiBattle,
+  aiOpponentOf, appendAiIntents, matchLadder, revealAiDuel, settleAiBattleIntents, startAiBattle,
 } from '@samchess/meta';
-import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RosterPick, SettledAi, ReasonParams } from '@samchess/meta';
-import type { BattleMode, Intent } from '@samchess/rules';
+import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, SettledAi, ReasonParams } from '@samchess/meta';
+import type { Intent } from '@samchess/rules';
 import { mutateProfile } from './profileStore.ts';
 import { logDefense } from './siege.ts';
 
@@ -34,20 +35,8 @@ const rejected = (r: { reason: string; code: string; params?: ReasonParams }) =>
   reason: r.reason, code: r.code, ...(r.params ? { params: r.params } : {}),
 });
 
-/** 1. 상대를 찾는다 — 시드는 서버가 뽑는다. 군량은 안 낸다 */
-export async function matchAiAction(uid: string, picks: readonly RosterPick[], squadId: string | null):
-  Promise<AiAction<{ seed: number; opponent: MatchOpponent }>> {
-  const seed = randomInt(0, 2 ** 31);
-  return mutateProfile<AiAction<{ seed: number; opponent: MatchOpponent }>>(uid, (profile) => {
-    if (!profile) return { next: null, value: NO_PROFILE };
-    const r = matchAiBattle(profile, picks, squadId, seed);
-    if (!r.ok) return { next: null, value: rejected(r) };
-    return { next: r.profile, value: { ok: true, seed: r.ai.seed, opponent: aiOpponentOf(r.ai) } };
-  });
-}
-
 /**
- * 1''. **AI 단계전**의 상대 (2026-12-01, 기획자 결정 19, meta `ladder.ts`) — 명단은 계정의 공격대, 상대는 그 단계에 굳힌 것.
+ * 1. **AI 단계전**의 상대 (2026-12-01, 기획자 결정 19, meta `ladder.ts`) — 명단은 계정의 공격대, 상대는 그 단계에 굳힌 것.
  * 처음 여는 갈래면 이 순간의 전투력으로 1단계 상대를 굳히므로 그것도 저장한다. 시드(판의 난수)는 서버가 뽑는다.
  * 그 뒤는 AI 대전의 시작 · 덧붙이기 · 정산 그대로이고, 이기면 정산이 다음 단계를 연다.
  */

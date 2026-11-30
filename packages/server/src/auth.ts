@@ -7,7 +7,7 @@
  * `static onAuth(token, …)`이 이미 "Bearer " 없이 넘겨주는 **원 토큰**이다.
  *
  * 응답을 읽는 판정은 사본이 아니다 — `@samchess/meta`의 `readAuthUser` 하나를 게임 API · 관리자 API와 함께 쓴다.
- * **정지된 계정이면 `ServerError(403, 'account_banned')`를 던진다** — 대기열(`QueueRoom`)과 방(`BattleRoom`)에
+ * **정지된 계정이면 `ServerError(403, 'account_banned')`를 던진다** — 방(`BattleRoom`)에
  * 못 들어오고, 게임 화면은 그 코드로 「정지된 계정」 안내를 띄운다. 이미 시작된 판은 여기를 다시 안 지나므로
  * 끝까지 돌고, 보상은 게임 API의 정산(`settleOutcome`)이 거절한다.
  */

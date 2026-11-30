@@ -18,9 +18,9 @@ import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import {
   CHALLENGE_ANSWER_MS, CONTROL_MS, DEPLOY_MS, DUEL_COUNT_MS, DUEL_FIRST_COUNT_MS, DUEL_INTRO_MS, DUEL_MAX_MS, DUEL_OUTRO_MS, DUEL_REVEAL_MS, RECONNECT_GRACE_MS, ROOM_IDLE_MS, SCOUT_MS,
-  DUEL_CHALLENGER_PIECE, SKIP_TO_WIN, TIMING_INVARIANTS, UNITS_PER_SIDE, WAITING_MS, applyWire, collectionIntroMs, defaultDeployPos, deployLimitMs,
+  DUEL_CHALLENGER_PIECE, SKIP_TO_WIN, TIMING_INVARIANTS, WAITING_MS, applyWire, collectionIntroMs, defaultDeployPos, deployLimitMs,
 } from '@samchess/rules';
-import type { BattleMode, Intent, RosterBonus, RosterEntry, ServerMsg, Side, UnitId } from '@samchess/rules';
+import type { Intent, RosterBonus, RosterEntry, ServerMsg, Side, UnitId } from '@samchess/rules';
 import { makeAiOpponent } from '@samchess/meta';
 import { deadlineFor, openRoom, roomSummary, step } from '../src/room-logic.ts';
 import type { RoomState } from '../src/room-logic.ts';
@@ -35,10 +35,10 @@ function enlist(entries: RosterEntry[], id: string, deploy: Enlist['deploy'] = n
 }
 
 /** 두 사람이 방금 모인 방. 시각은 0에서 시작한다 */
-function room(mode: BattleMode = '3v3', seed = 7, deploy?: Record<Side, Enlist['deploy']>): RoomState {
-  const a = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed);
-  const b = makeAiOpponent(UNITS_PER_SIDE[mode], 800, seed + 1000, a.entries.map((e) => e.officer));
-  return openRoom(`t-${seed}`, seed, mode, {
+function room(size = 3, seed = 7, deploy?: Record<Side, Enlist['deploy']>): RoomState {
+  const a = makeAiOpponent(size, 800, seed);
+  const b = makeAiOpponent(size, 800, seed + 1000, a.entries.map((e) => e.officer));
+  return openRoom(`t-${seed}`, seed, {
     P1: enlist(a.entries, 'alice', deploy?.P1 ?? null),
     P2: enlist(b.entries, 'bob', deploy?.P2 ?? null),
   }, 0);
@@ -89,7 +89,7 @@ test('배치 마감은 컬렉션 발동 장면 뒤부터 30초다 — 서버와 
   const a = makeAiOpponent(3, 800, 7);
   const b = makeAiOpponent(3, 800, 1007, a.entries.map((e) => e.officer));
   const hp = (source: string): RosterBonus => ({ source, kind: 'stat', stat: 'hp', value: 1 }) as RosterBonus;
-  const r = openRoom('t-intro', 7, '3v3', {
+  const r = openRoom('t-intro', 7, {
     P1: enlist([{ ...a.entries[0]!, bonuses: [hp('one'), hp('two')] }, ...a.entries.slice(1)], 'alice'),
     P2: enlist([{ ...b.entries[0]!, bonuses: [hp('one')] }, ...b.entries.slice(1)], 'bob'),
   }, 0);
@@ -307,7 +307,7 @@ test('저장된 배치를 서버가 깐다 — 남군도 북군도', () => {
       .filter((u) => u.side === side)
       .map((u) => ({ unit: u.id as UnitId, pos: { x: u.pos.x, y: side === 'P1' ? u.pos.y - 1 : u.pos.y + 1 } }));
   }
-  const r = room('3v3', 7, moved);
+  const r = room(3, 7, moved);
   for (const side of ['P1', 'P2'] as Side[]) {
     for (const p of moved[side]!) {
       assert.deepEqual(r.battle.units[p.unit]!.pos, p.pos, `${side} 프리셋이 안 깔렸다`);
@@ -322,7 +322,7 @@ test('대기열의 남군 배치는 북군 자리에서 180° 돌려 깐다 (202
   // 북군 명단의 기물로 **남군 좌표**를 짓는다 — 대기열은 진영을 모른 채 남군 배치를 싣는다
   const pieces = Object.values(plain.battle.units).filter((u) => u.side === 'P2').map((u) => u.piece);
   const south = pieces.map((piece, i) => ({ unit: `P1-${piece}` as UnitId, pos: { x: 6 + i * 3, y: 11 } }));
-  const r = room('3v3', 7, { P1: null, P2: south });
+  const r = room(3, 7, { P1: null, P2: south });
   pieces.forEach((piece, i) => {
     assert.deepEqual(r.battle.units[`P2-${piece}` as UnitId]!.pos, { x: 24 - (6 + i * 3), y: 3 }, `${piece}가 돌려 깔리지 않았다`);
   });
@@ -336,7 +336,7 @@ test('어긋난 프리셋은 아무 말 없이 안 깐다 — 막으면 전투�
       .map((u) => ({ unit: u.id as UnitId, pos: { x: 0, y: 0 } })),
     P2: null,
   };
-  const r = room('3v3', 7, bad);
+  const r = room(3, 7, bad);
   const first = bad.P1![0]!.unit;
   assert.deepEqual(r.battle.units[first]!.pos, plain.battle.units[first]!.pos, '어긋난 프리셋이 깔렸다');
   assert.equal(r.battle.phase, 'deploy', '어긋난 프리셋에 전투가 막혔다');
@@ -389,7 +389,7 @@ test('★ 아이템 사용이 방을 지나 양쪽 통에 실린다', () => {
   const b = makeAiOpponent(3, 800, 1031, a.entries.map((e) => e.officer));
   // 사람 쪽 King에게 영기(진영 SP +3)를 들린다 — 조준이 없어 대상 없이 쓸 수 있다
   const mine = a.entries.map((e, i) => (i === 0 ? { ...e, held: 'yeong-gi' } : e));
-  const r = openRoom('t-item', 31, '3v3', {
+  const r = openRoom('t-item', 31, {
     P1: enlist(mine, 'alice'), P2: enlist(b.entries, 'bob'),
   }, 0);
 
@@ -426,7 +426,7 @@ test('★ 아이템 사용이 방을 지나 양쪽 통에 실린다', () => {
 });
 
 test('아이템을 안 든 장수의 `useItem`은 조용히 버려진다 — 믿을 수 없는 클라이언트', () => {
-  const r = room('3v3', 33);
+  const r = room(3, 33);
   const at = toControl(r);
   const before = structuredClone(r.battle);
   const side = r.battle.units[r.battle.activeUnit!]!.side;
@@ -563,7 +563,7 @@ test('대결 — 판정 주체의 의도(공개 · 응답 마감)는 손에서 �
 // ═══════════════════════════════════════════════════════════════
 
 test('roomSummary — 두 자리의 계정 · 명단 · 접속 · 살아 있는 수, 단계가 방을 따라간다', () => {
-  const r = room('5v5', 11);
+  const r = room(5, 11);
   const s0 = roomSummary(r, 'room-1', null, 1234);
   assert.equal(s0.roomId, 'room-1');
   assert.equal(s0.war, null);

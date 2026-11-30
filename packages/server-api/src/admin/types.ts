@@ -200,10 +200,10 @@ export interface UserDetail {
    */
   play: AdminPlayStatus | null;
   /**
-   * 공성전 상대로 서는 수비군 스냅샷(`defenses` 표) — 계정을 쓸 때마다 서버가 맞춘다. 모드마다 한 줄, 수비군이 없는 모드는 빠진다.
-   * `power`는 공성전 목록 · 매칭이 쓰는 값이다
+   * 공성전 상대로 서는 수비군 스냅샷(`defenses` 표) — 계정을 쓸 때마다 서버가 맞춘다. 계정마다 한 줄(2026-12-01 — 그 전에는 모드마다),
+   * 수비군이 서지 않으면 빈 배열. `power`는 공성전 목록 · 매칭이 쓰는 값이다
    */
-  defenseSnapshots: { mode: BattleMode; squadName: string; power: number; updatedAt: string }[];
+  defenseSnapshots: { squadName: string; power: number; updatedAt: string }[];
   /**
    * 수성에 성공한 판(2026-11-20 부대 전적 — 2026-11-30 부대 통합 전에는 모드마다 `heldByMode`). **게임 병영의 「막은 판」과 같은 함수**(`defenseSummary`)가 낸 수다.
    * 전적은 장수가 아니라 부대로 본다 — 공격은 공격대의 `Squad.record`(전 · 승 · 무 · 패 · 격파), 수비는 이 수 하나.
@@ -297,7 +297,6 @@ export interface AdminDefenseRow {
   id: number;
   /** 판이 끝난 시각 */
   at: string;
-  mode: BattleMode;
   /**
    * **방어자에게서 본** 결말(`defenseResultOf`) — 공격 기록 쪽에서 읽을 때도 그대로다(`fell` = 공격자가 이겼다).
    * `abandoned`는 공격자가 60분 방치했거나 관리자가 정리한 판(방어 승)
@@ -703,8 +702,8 @@ export interface DeleteBatchResponse {
 /** 관리자 「전투」의 탭 넷 — 야전(사람 대 사람 · 선전포고 · AI 대전) · 공성전 · 도적떼 · 튜토리얼 */
 export type AdminBattleKind = 'field' | 'siege' | 'raid' | 'tutorial';
 
-/** 야전의 갈래 — 대기열에서 붙은 사람 대 사람 · 선전포고 · AI 대전 */
-export type AdminFieldVia = 'queue' | 'war' | 'ai';
+/** 야전의 갈래 — 선전포고(사람 대 사람) · AI 대전. 대기열은 2026-12-01에 걷었다 */
+export type AdminFieldVia = 'war' | 'ai';
 
 export interface AdminBattlePlayer {
   uid: string;
@@ -735,8 +734,6 @@ export interface AdminLiveBattle {
   via: AdminFieldVia | null;
   /** 줄 열쇠 — 방 id 또는 `{kind}:{uid}` */
   key: string;
-  /** 판의 인원 이름표 — 2026-11-30 부대 통합에서 모드가 없어져 언제나 `null`이다(4 · 6단계에서 걷는다) */
-  mode: BattleMode | null;
   /** 판이 열린 시각(튜토리얼은 그 판의 첫 핑) */
   startedAt: string | null;
   /** 판을 연 쪽(사람 대 사람이면 남군) */

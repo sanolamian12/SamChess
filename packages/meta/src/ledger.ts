@@ -129,7 +129,6 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'DELETE /profile': [],
   'POST /presence': [],
   // 대전 — 상대 찾기 · 시작은 군량을 낸다, 정산이 보상을 준다
-  'POST /battle/ai-match': [],
   'POST /battle/ai-start': [],
   'POST /battle/ai-intents': [],
   'POST /battle/duel-reveal': [],

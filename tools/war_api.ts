@@ -5,14 +5,15 @@
  *  1. A의 `GET /war/targets` — B가 보인다(인원 · 전투력 · 야전 전적 · King)
  *  2. A가 `POST /war/declare {defenderId}` → B의 핑이 그것을 싣고 온다(delivered) → 남은 시간은 건 순간부터 2분
  *  3. B가 `POST /war/:id/reply {accept: true}` → accepted · 받은 쪽 부대 = B의 공격대
- *  4. `POST /internal/war/:id/open`(대전 서버가 부르는 자리) — 두 공격대의 명단이 나온다 · started
+ *  4. 대전 서버(2567)에 둘이 선전포고 id로 붙는다 — 두 공격대로 열린다(`opened`) · started · 선전포고 없는 방은 거절
  *  5. 다시 걸면 쿨다운 — 목록에서 B가 흐리게(`cooldownSec`), 걸기는 `war.cooldown`
  *  6. B가 다른 사람(C)의 선전포고를 거절 → declined, A가 건 것은 [취소] → cancelled
  * 끝나면 계정을 지운다.
  *
- *   node --experimental-strip-types --env-file=.env tools/war_api.ts   (게임 API 8787 필요)
+ *   node --experimental-strip-types --env-file=.env tools/war_api.ts   (게임 API 8787 · 대전 서버 2567 필요)
  */
 import { randomUUID } from 'node:crypto';
+import { Client } from 'colyseus.js';
 import { SORTIE_TUTORIALS, WAR_ANSWER_MS, attackSquadOf, createProfile } from '@samchess/meta';
 import type { FieldTarget, WarView } from '@samchess/meta';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
@@ -22,7 +23,7 @@ const API = 'http://localhost:8787';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;
-const INTERNAL = process.env['INTERNAL_API_SECRET']!;
+const BATTLE_URL = 'ws://localhost:2567';
 
 const fail = (m: string): never => { throw new Error(`✗ ${m}`); };
 const ok = (m: string) => console.log(`  ✓ ${m}`);
@@ -105,15 +106,35 @@ try {
   if (seenByA.status !== 'accepted') fail('A가 묻는 자리에도 accepted');
   ok('accepted · B의 공격대 5명 · A도 본다');
 
-  step('4. 방 열기(대전 서버가 부르는 자리) — 두 공격대');
-  const open = await fetch(`${API}/internal/war/${war.id}/open`, { method: 'POST', headers: { 'x-internal-secret': INTERNAL } });
-  const ob = await open.json() as { P1: { playerId: string; entries: unknown[] }; P2: { playerId: string; entries: unknown[]; squadId: string } };
-  if (open.status !== 200 || ob.P1.playerId !== A.uid || ob.P2.playerId !== B.uid || ob.P1.entries.length !== 4 || ob.P2.entries.length !== 5 || ob.P2.squadId !== 'atk') {
-    fail(`open → ${open.status} ${JSON.stringify(ob).slice(0, 300)}`);
+  step('4. 대전 서버의 방 — 둘이 선전포고 id로 붙으면 두 공격대로 열린다 · 선전포고 없는 방은 못 만든다');
+  const join = async (x: Acct) => {
+    const c = new Client(BATTLE_URL);
+    c.auth.token = x.token;
+    for (let i = 0; ; i++) {
+      try { return await c.joinOrCreate('battle', { war: war.id }); } catch (e) { if (i >= 5) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+    }
+  };
+  const [ra, rb] = await Promise.all([join(A), join(B)]);
+  const opened = (room: typeof ra) => new Promise<{ side: string; opponent: { id: string; entries: unknown[] } }>((res, rej) => {
+    room.onMessage('opened', (m) => res(m));
+    room.onMessage('*', () => {});
+    setTimeout(() => rej(new Error('opened가 안 왔다')), 20_000);
+    room.send('enlist', { enlist: { playerId: '', entries: [], squadName: null, power: 0, deploy: null } });
+  });
+  const [oa, ob] = await Promise.all([opened(ra), opened(rb)]);
+  if (oa.side !== 'P1' || ob.side !== 'P2' || oa.opponent.id !== B.uid || oa.opponent.entries.length !== 5 || ob.opponent.entries.length !== 4) {
+    fail(`opened — A ${oa.side} 상대 ${oa.opponent.entries.length}명 · B ${ob.side} 상대 ${ob.opponent.entries.length}명`);
   }
   const started = (await call(A, 'GET', `/war/${war.id}`)).body!['war'] as WarView;
   if (started.status !== 'started') fail(`started — ${started.status}`);
-  ok('P1 = A 4명 · P2 = B 5명(공격대) · started');
+  const grainA = (await getProfile(A.uid))!.grain;
+  ok(`A = P1(상대 B 5명) · B = P2(상대 A 4명) · started · A의 군량 ${grainA}(참가비 4)`);
+  await Promise.all([ra.leave(), rb.leave()]);
+  const bare = new Client(BATTLE_URL);
+  bare.auth.token = C.token;
+  const refused = await bare.joinOrCreate('battle', {}).then(() => false, () => true);
+  if (!refused) fail('선전포고 없는 방이 만들어졌다');
+  ok('선전포고 없는 방은 거절');
 
   step('5. 다시 걸면 5분 쿨다운 — 목록에서 흐리게');
   for (const x of [A, B, C]) await ping(x);

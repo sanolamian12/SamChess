@@ -60,7 +60,7 @@ function roomRow(r: LiveRoomSummary, players: Map<string, AdminBattlePlayer>): A
     };
   };
   return {
-    kind: 'field', via: r.war ? 'war' : 'queue', key: r.roomId, mode: null, startedAt: iso(r.openedAt),
+    kind: 'field', via: 'war', key: r.roomId, startedAt: iso(r.openedAt),
     attacker: side('P1'), defender: side('P2'), phase: r.phase, moves: null, autoEndAt: null,
   };
 }
@@ -72,7 +72,7 @@ function profileRows(profile: PlayerProfile, me: AdminBattlePlayer, players: Map
   if (ai?.status === 'fighting') {
     const d = ai.defender;
     rows.push({
-      kind: d ? 'siege' : 'field', via: d ? null : 'ai', key: `${d ? 'siege' : 'ai'}:${me.uid}`, mode: null,
+      kind: d ? 'siege' : 'field', via: d ? null : 'ai', key: `${d ? 'siege' : 'ai'}:${me.uid}`,
       startedAt: iso(ai.startedAt),
       attacker: {
         player: me, squadName: ai.squadId ? squadLabelKo(ai.squadId) : null, power: null,
@@ -89,7 +89,7 @@ function profileRows(profile: PlayerProfile, me: AdminBattlePlayer, players: Map
   const raid = profile.raid;
   if (raid?.status === 'fighting' && raid.battle) {
     rows.push({
-      kind: 'raid', via: null, key: `raid:${me.uid}`, mode: null, startedAt: iso(raid.battle.startedAt),
+      kind: 'raid', via: null, key: `raid:${me.uid}`, startedAt: iso(raid.battle.startedAt),
       attacker: { player: me, squadName: null, power: null, officers: raid.battle.guards.map((g) => g.officer) },
       defender: { player: null, squadName: null, power: null, officers: [] },
       phase: null, moves: raid.battle.intents?.length ?? 0, autoEndAt: iso(raidAutoSurrenderAt(profile)), bandits: raid.bandits,
@@ -127,7 +127,7 @@ export async function listLiveBattles(nowMs = Date.now()): Promise<AdminBattlesR
     // 핑이 끊긴 계정(창을 닫음)은 판을 떠난 것이다 — 비우는 핑이 못 왔을 뿐
     if (!isPresent(t.last_seen_at.getTime(), nowMs)) continue;
     rows.push({
-      kind: 'tutorial', via: null, key: `tutorial:${t.uid}`, mode: null, startedAt: iso(t.tutorial_at?.getTime()),
+      kind: 'tutorial', via: null, key: `tutorial:${t.uid}`, startedAt: iso(t.tutorial_at?.getTime()),
       attacker: { player: { uid: t.uid, email: t.email, cityName: t.city, test: isTestEmail(t.email) }, squadName: null, power: null, officers: [] },
       defender: null, phase: null, moves: null, autoEndAt: null, tutorial: t.tutorial, lastSeen: t.last_seen_at.toISOString(),
     });

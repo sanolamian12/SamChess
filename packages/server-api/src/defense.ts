@@ -10,13 +10,11 @@
 import { DEFENSE_LIST_LIMIT, defenseHeld, defenseResultOf } from '@samchess/meta';
 import type { DefenseReplayData, DefenseRow, DefenseSummary, DefenseUnseen } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
-import type { BattleMode } from '@samchess/rules';
 import { pool } from './db.ts';
 
 interface LogRow {
   id: string;
   attacker_city: string;
-  mode: BattleMode;
   seed: string;
   winner: 'P1' | 'P2' | null;
   reason: 'settled' | 'abandoned';
@@ -32,7 +30,7 @@ interface LogRow {
 /** 목록 + 합계 */
 export async function listDefense(uid: string): Promise<{ rows: DefenseRow[]; summary: DefenseSummary }> {
   const r = await pool.query<LogRow>(
-    `select id, attacker_city, mode, seed, winner, reason, attacker_power, defender_power, defender_squad,
+    `select id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad,
             coalesce(jsonb_array_length(replay->'intents'), 0) as moves, rules_version, seen_at, at
        from defense_log where defender_id = $1 order by at desc limit ${DEFENSE_LIST_LIMIT}`, [uid]);
   const rows = r.rows.map((x): DefenseRow => ({

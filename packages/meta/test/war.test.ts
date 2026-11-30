@@ -54,14 +54,13 @@ describe('걸음과 만료', () => {
     assert.equal(warStatusAt(a, T0 + 110_000 + WAR_JOIN_MS), 'expired');
   });
 
-  it('끝난 걸음은 시간이 지나도 그대로 · 열린 걸음은 셋 · 옛 줄의 replied는 끝난 것', () => {
+  it('끝난 걸음은 시간이 지나도 그대로 · 열린 걸음은 셋', () => {
     for (const s of ['started', 'declined', 'cancelled'] as const) {
       assert.equal(warStatusAt(record({ status: s, endedAt: T0 }), T0 + 10 * WAR_COOLDOWN_MS), s);
       assert.equal(warRemainingMs(record({ status: s, endedAt: T0 }), T0), null);
     }
     assert.deepEqual(['sent', 'delivered', 'accepted', 'started', 'declined', 'cancelled', 'expired'].filter((s) => isWarOpen(s as never)),
       ['sent', 'delivered', 'accepted']);
-    assert.equal(warStatusAt(record({ status: 'replied' }), T0), 'expired');
   });
 
   it('보는 사람에 따라 역할만 다르다', () => {

@@ -138,7 +138,7 @@ alter table daily_active enable row level security;
 
 -- ── 수비군 (2026-10-27, `packages/meta/src/garrison.ts` · GDD §8.8) ──────────────────
 --
--- **계정마다 모드(3v3 · 5v5)당 한 줄** — 공성전에서 다른 플레이어가 공격해 올 때 성을 지키는 부대의 스냅샷이다.
+-- **계정마다 한 줄** (2026-12-01 부대 통합 — 그 전에는 모드(3v3 · 5v5)당 한 줄) — 공성전에서 다른 플레이어가 공격해 올 때 성을 지키는 부대의 스냅샷이다.
 -- 도시 목록(GDD §8.8 단계 2)이 사람을 가로질러 **도시 레벨 · 전투력으로** 찾아야 해서 `profiles.data` 안이 아니라 표다.
 -- 계정을 쓸 때마다 **같은 트랜잭션에서** 다시 낸다(`src/defenses.ts`의 `syncDefenses`, `profileStore.ts`의 `transact`) —
 -- 부대는 장수의 「소속」이라 레벨업 · 재설계가 곧바로 수비군을 바꾸기 때문이다. 바뀐 것이 없으면 쓰지 않는다.
@@ -146,18 +146,28 @@ alter table daily_active enable row level security;
 -- `snapshot`은 `{ entries, deploy, policy }` — 명단(시각 없는, 매칭과 같은 눈금) · 북군 배치 프리셋(없으면 null) · 방어 AI 방침.
 
 create table if not exists defenses (
-  uid uuid not null references auth.users(id) on delete cascade,
-  mode text not null check (mode in ('3v3', '5v5')),
+  uid uuid primary key references auth.users(id) on delete cascade,
   squad_id text not null,
   squad_name text not null,
   power integer not null,
   city_level integer not null,
   snapshot jsonb not null,
-  updated_at timestamptz not null default now(),
-  primary key (uid, mode)
+  updated_at timestamptz not null default now()
 );
 
-create index if not exists defenses_mode_level_power on defenses (mode, city_level, power);
+-- 부대 통합 4단계(2026-12-01) — 옛 표의 `mode` 열을 걷고 기본 키를 `uid` 하나로. 두 모드 줄이 다 있던 계정은 최근 것을 남긴다.
+-- 다시 돌려도 안전하다(열이 없으면 건너뛴다)
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'defenses' and column_name = 'mode') then
+    delete from defenses a using defenses b
+     where a.uid = b.uid and (a.updated_at < b.updated_at or (a.updated_at = b.updated_at and a.mode < b.mode));
+    alter table defenses drop constraint if exists defenses_pkey;
+    alter table defenses drop column mode;
+    alter table defenses add primary key (uid);
+  end if;
+end $$;
+
+create index if not exists defenses_level_power on defenses (city_level, power);
 
 alter table defenses enable row level security;
 
@@ -178,7 +188,6 @@ create table if not exists defense_log (
   defender_id uuid not null references auth.users(id) on delete cascade,
   attacker_id uuid references auth.users(id) on delete set null,
   attacker_city text not null,
-  mode text not null check (mode in ('3v3', '5v5')),
   seed bigint not null,
   winner text check (winner in ('P1', 'P2')),
   reason text not null check (reason in ('settled', 'abandoned')),
@@ -190,13 +199,15 @@ create table if not exists defense_log (
 );
 
 create index if not exists defense_log_defender_at on defense_log (defender_id, at desc);
+-- 부대 통합 4단계(2026-12-01) — 모드가 없다
+alter table defense_log drop column if exists mode;
 
 alter table defense_log enable row level security;
 
 -- ── 접속 상태 (2026-10-28, GDD §8.8 단계 3) ───────────────────────────────────
 --
--- **계정마다 한 줄** — 마지막 핑 시각. 화면이 보이는 동안 30초마다 `POST /presence`가 덮어쓴다(`src/presence.ts`).
--- 마지막 핑이 2분 안이면 「접속 중」이다(`@samchess/meta`의 `isPresent` — 판정은 서버 시계로 JS에서 한다).
+-- **계정마다 한 줄** — 마지막 핑 시각. 화면이 보이는 동안 10초마다(2026-12-01 — 전에는 30초) `POST /presence`가 덮어쓴다(`src/presence.ts`).
+-- 마지막 핑이 30초 안이면 「접속 중」이다(`@samchess/meta`의 `isPresent` — 판정은 서버 시계로 JS에서 한다).
 -- `profiles` 행에 적지 않는다 — 30초마다 계정 행을 잠그고, `updated_at`(수비군이 최근 들어왔는가)을 흔들기 때문이다.
 -- 도시 목록(`/siege/targets`)이 left join해 줄마다 점을 달고, `/siege/match`는 그 순간 접속 중인 도시를 거절한다.
 
@@ -226,18 +237,24 @@ create table if not exists wars (
   id uuid primary key default gen_random_uuid(),
   attacker uuid not null references auth.users(id) on delete cascade,
   defender uuid not null references auth.users(id) on delete cascade,
-  mode text not null check (mode in ('3v3', '5v5')),
-  status text not null check (status in ('sent', 'delivered', 'replied', 'accepted', 'started', 'declined', 'cancelled', 'expired')),
+  status text not null check (status in ('sent', 'delivered', 'accepted', 'started', 'declined', 'cancelled', 'expired')),
   data jsonb not null,
   created_at timestamptz not null default now(),
   delivered_at timestamptz,
-  replied_at timestamptz,
   accepted_at timestamptz,
   ended_at timestamptz
 );
 
 create index if not exists wars_attacker_at on wars (attacker, created_at desc);
 create index if not exists wars_defender_at on wars (defender, created_at desc);
+
+-- 부대 통합 4단계(2026-12-01) — 모드가 없고, 받는 쪽의 [응전] → 건 쪽의 [수락] 걸음(`replied`)을 걷었다(받는 쪽 [수락] 하나)
+alter table wars drop column if exists mode;
+alter table wars drop column if exists replied_at;
+update wars set status = 'expired', ended_at = coalesce(ended_at, created_at) where status = 'replied';
+alter table wars drop constraint if exists wars_status_check;
+alter table wars add constraint wars_status_check
+  check (status in ('sent', 'delivered', 'accepted', 'started', 'declined', 'cancelled', 'expired'));
 
 alter table wars enable row level security;
 

@@ -83,8 +83,8 @@ export interface WarRecord {
   attackerSquad: WarSquadView;
   /** 받는 쪽이 [수락]한 순간의 공격대 — 수락 전에는 `null` */
   defenderSquad: WarSquadView | null;
-  /** 적힌 걸음 — 시간으로 넘어간 것은 `warStatusAt`이 낸다. 옛 줄의 `replied`(걷은 걸음)는 끝난 것으로 읽는다 */
-  status: WarStatus | 'replied';
+  /** 적힌 걸음 — 시간으로 넘어간 것은 `warStatusAt`이 낸다. 옛 줄의 `replied`는 스키마가 `expired`로 옮겼다 */
+  status: WarStatus;
   createdAt: number;
   deliveredAt: number | null;
   acceptedAt: number | null;
@@ -97,7 +97,6 @@ const deadlineOf = (w: WarRecord): number =>
 
 /** 지금의 걸음 — 적힌 걸음에 시간을 대 본다 */
 export function warStatusAt(w: WarRecord, nowMs: number): WarStatus {
-  if (w.status === 'replied') return 'expired';
   if (isWarOpen(w.status) && nowMs >= deadlineOf(w)) return 'expired';
   return w.status;
 }
@@ -110,7 +109,7 @@ export function warRemainingMs(w: WarRecord, nowMs: number): number | null {
 /** 끝난 시각 — 적힌 것이 없으면 시간 제한이 끝난 순간 */
 export function warEndedAt(w: WarRecord, nowMs: number): number | null {
   if (w.endedAt !== null) return w.endedAt;
-  return warStatusAt(w, nowMs) === 'expired' ? (w.status === 'replied' ? w.createdAt : deadlineOf(w)) : null;
+  return warStatusAt(w, nowMs) === 'expired' ? deadlineOf(w) : null;
 }
 
 /**

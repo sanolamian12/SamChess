@@ -23,21 +23,19 @@
  * 「누구와 싸우는지」를 다시 만들지 않는다(F가 굳힌 계약이 서버에서도 그대로 선다).
  */
 
-import type { matchMaker } from '@colyseus/core';
-import type { BattleMode, RosterEntry, ServerMsg, Side, Vec2, UnitId, Intent } from '@samchess/rules';
+import type { RosterEntry, ServerMsg, Side, Vec2, UnitId, Intent } from '@samchess/rules';
 import type { BattleRewards } from '@samchess/meta';
 
 /** 개발용 주소. **배포는 코드가 아니라 설정이 바뀐다** (§5-59) */
 export const SERVER_URL = process.env['SAMCHESS_SERVER'] ?? 'ws://localhost:2567';
 export const SERVER_PORT = Number(process.env['SAMCHESS_PORT'] ?? 2567);
 export const BATTLE_ROOM = 'battle';
-export const QUEUE_ROOM = 'queue';
 
 /** 방에 들어가며 내미는 것 */
 export interface Enlist {
   /**
    * 재접속용 안정된 키 — Supabase uid (H3a). **클라이언트가 적어 보낸 값은 안 믿는다** —
-   * `BattleRoom`/`QueueRoom`이 `onAuth`로 검증한 uid로 항상 덮어쓴다(§5-91).
+   * `BattleRoom`이 `onAuth`로 검증한 uid로 항상 덮어쓴다(§5-91).
    */
   playerId: string;
   entries: RosterEntry[];
@@ -76,33 +74,3 @@ export type ClientMessage =
    * 스냅샷은 클라의 `reconnect()`가 풀리기 전에 도착해 버려진다(리스너를 걸 틈이 없다). 같은 판이면 몇 번 와도 같다
    */
   | { t: 'resync' };
-
-// ═══════════════════════════════════════════════════════════════
-// 대기열 (H2b)
-// ═══════════════════════════════════════════════════════════════
-
-/** 대기열에 들어가며 내미는 것 */
-export interface QueueSearch {
-  mode: BattleMode;
-  /** 매칭이 인접 전투력을 고르는 눈금 — 온라인·AI가 같은 눈금을 본다(§7.1) */
-  power: number;
-  enlist: Enlist;
-}
-
-/** 상대를 찾았다 — 아직 방은 안 열렸다. 둘 다 `confirm`을 보내야 열린다 */
-export interface QueueMatched {
-  matchId: string;
-  /** 상대. `MatchOpponent`와 같은 모양이다 */
-  opponent: { id: string; squadName: string | null; entries: RosterEntry[]; power: number };
-}
-
-/**
- * 좌석 예약 — `matchMaker.reserveSeatFor()`가 낸 값 그대로다. 클라는
- * `Client.consumeSeatReservation()`에 그대로 넘겨 대전 방에 붙는다.
- */
-export type Reservation = matchMaker.SeatReservation;
-
-export type QueueClientMessage =
-  | { t: 'search'; search: QueueSearch }
-  | { t: 'confirm'; matchId: string }
-  | { t: 'decline'; matchId: string };

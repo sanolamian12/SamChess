@@ -3,8 +3,7 @@
  */
 import { randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { UNITS_PER_SIDE } from '@samchess/rules';
-import type { BattleMode, Intent, OfficerId } from '@samchess/rules';
+import type { Intent, OfficerId } from '@samchess/rules';
 import type {
   BattleOutcome, MarketBasket, RosterPick, StatPick,
 } from '@samchess/meta';
@@ -23,8 +22,9 @@ import {
 } from './profileStore.ts';
 import { appendRaidIntentsAction, autoRaidAction, settleRaidAction, startRaidAction, surrenderRaidAction } from './raid.ts';
 import type { RaidActionResult } from './raid.ts';
+import { GRAIN_ACTIONS } from './profileStore.ts';
 import type { GrainAction } from './profileStore.ts';
-import { appendAiIntentsAction, matchAiAction, matchLadderAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
+import { appendAiIntentsAction, matchLadderAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
 import type { AiAction } from './aiBattle.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
@@ -107,15 +107,6 @@ export function registerRoutes(app: FastifyInstance): void {
     void recordReject(r.code); // 수상한 거절만 적는다(`REJECT_WATCH`, 2026-11-12)
     return reply.code(r.status).send({ error: r.reason, ...(r.code ? { code: r.code } : {}), ...(r.params ? { params: r.params } : {}) });
   };
-
-  app.post('/battle/ai-match', async (req, reply) => {
-    const user = await verifyToken(req.headers.authorization);
-    if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    // `mode`는 받지 않는다(2026-11-30 부대 통합 — 화면이 아직 보내도 버린다). 인원은 `picks`가 정한다
-    const b = req.body as Partial<{ picks: RosterPick[]; squadId: string | null }>;
-    if (!Array.isArray(b.picks)) return reply.code(400).send({ error: 'invalid body' });
-    return sendAi(reply, await matchAiAction(user.uid, b.picks, typeof b.squadId === 'string' ? b.squadId : null));
-  });
 
   /**
    * **나만의 AI 단계전** (2026-12-01, 기획자 결정 19) — 갈래(`field` · `siege`)만 보낸다. 명단은 서버가 계정의 공격대로 낸다.
@@ -721,29 +712,25 @@ export function registerRoutes(app: FastifyInstance): void {
   });
 
   /**
-   * 참가비·거절 군량·환불 재계산 — **내부 전용**(서버 간 공유 비밀, 사용자 토큰이
-   * 아니다). `packages/server`(Colyseus)의 `QueueRoom`·`BattleRoom`이 각각 방이
-   * 열리는·거절되는·접히는 그 순간에 직접 부른다(H3b). 요청 본문의 `mode`·`action`만
-   * 쓰고 **`grain` 값은 아예 받지 않는다** — 서버가 가진 프로필에서 다시 계산한다.
+   * 참가비 · 환불 · 아이템 소모 — **내부 전용**(서버 간 공유 비밀, 사용자 토큰이
+   * 아니다). `packages/server`(Colyseus)의 `BattleRoom`이 방이 열리는 · 접히는 그 순간에
+   * 직접 부른다(H3b). 요청 본문의 `size`(인원) · `action`만 쓰고 **`grain` 값은 아예
+   * 받지 않는다** — 서버가 가진 프로필에서 다시 계산한다.
    */
   app.post('/internal/grain', async (req, reply) => {
     if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
-    // 군량은 인원수만큼(2026-11-30 부대 통합) — `size`를 받고, 아직 모드로 부르는 대전 서버(4단계에서 바꾼다)는 모드의 인원으로 읽는다
-    const body = req.body as {
-      uid?: string; mode?: BattleMode; size?: number; action?: GrainAction; officers?: OfficerId[];
-    };
-    const size = typeof body.size === 'number' ? body.size
-      : body.mode === '3v3' || body.mode === '5v5' ? UNITS_PER_SIDE[body.mode] : null;
-    if (!body.uid || size === null || !body.action) return reply.code(400).send({ error: 'invalid body' });
-    // **누가 나가는지**는 방이 로스터를 받은 뒤에야 안다 (2026-09-23) — 대기열에서
-    // 참가비를 걷을 때는 비어 있고, `BattleRoom`이 명단과 함께 한 번 더 부른다
+    // 군량은 나가는 부대의 인원수만큼(2026-11-30 부대 통합) — 대전 서버가 `size`를 싣는다
+    const body = req.body as { uid?: string; size?: number; action?: GrainAction; officers?: OfficerId[] };
+    const size = typeof body.size === 'number' && Number.isInteger(body.size) && body.size > 0 ? body.size : null;
+    if (!body.uid || size === null || !GRAIN_ACTIONS.includes(body.action as GrainAction)) return reply.code(400).send({ error: 'invalid body' });
+    // **누가 나가는지**는 방이 명단을 낸 뒤에 싣는다 — 아이템을 그 장수들에게서 뺀다
     const officers = Array.isArray(body.officers) ? body.officers.filter((o) => typeof o === 'string') : [];
 
     try {
       let carried: Partial<Record<OfficerId, string>> = {};
-      const profile = await applyGrainAction(body.uid, size, body.action, { officers, onCarried: (c) => { carried = c; } });
+      const profile = await applyGrainAction(body.uid, size, body.action as GrainAction, { officers, onCarried: (c) => { carried = c; } });
       if (!profile) return reply.code(404).send({ error: 'not found' });
       // 실제로 빠진 것 — 온라인 방은 클라이언트 명단의 아이템을 안 믿고 이것만 판에 싣는다(2026-11-12)
       return { ok: true, carried };

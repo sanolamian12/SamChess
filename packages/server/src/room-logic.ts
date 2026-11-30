@@ -46,7 +46,7 @@ import {
   REFEREE_INTENTS, advanceTime, apply, createBattle, eventsFor, orientDeploy, revealWithRng, toWire, validate,
 } from '@samchess/rules';
 import type {
-  BattleEvent, BattleMode, BattlePhase, BattleState, Intent, RoomClose, ServerMsg, Side,
+  BattleEvent, BattlePhase, BattleState, Intent, RoomClose, ServerMsg, Side,
 } from '@samchess/rules';
 import type { LiveRoomSummary } from '@samchess/meta';
 import type { Enlist } from './protocol.ts';
@@ -127,18 +127,17 @@ export interface StepResult {
  * **어긋난 프리셋은 아무 말 없이 안 깐다**(§5-45) — 구성을 고쳤을 때다. 여기서 막으면
  * 「부대를 고쳤더니 전투에 못 들어간다」가 된다.
  *
- * **대기열은 남군 배치를 싣는다 — 북군 자리에 앉으면 180° 돌려 깐다** (2026-11-18 기획자, `orientDeploy`).
- * 진영은 여기서 정해지므로 보내는 쪽은 모른다. 예전에는 그 남군 좌표가 북군 구역에서 검사에 걸려 **북군은 언제나
- * 기본 배치**였다. 선전포고는 이미 그 진영 것(`warEnlist`)을 싣고, 그때는 그대로 둔다.
+ * **남군 배치가 오면 북군 자리에서는 180° 돌려 깐다** (2026-11-18 기획자, `orientDeploy`). 선전포고 방은 이미 그 진영 것
+ * (`warEnlist`)을 싣고, 그때는 그대로 둔다. (옛 대기열은 남군 배치를 실었다 — 2026-12-01에 걷었다)
  */
 export function openRoom(
-  matchId: string, seed: number, mode: BattleMode,
+  matchId: string, seed: number,
   seats: Record<Side, Enlist>, nowMs: number,
   /** 안 낸 패를 채우는 난수의 시드 — 껍데기가 판의 시드와 따로 뽑아 넣는다. 회귀는 생략한다 */
   fillSeed: number = seed ^ 0x5eed,
 ): RoomState {
   let battle = createBattle({
-    matchId, seed, mode,
+    matchId, seed,
     rosters: { P1: seats.P1.entries, P2: seats.P2.entries },
   });
 

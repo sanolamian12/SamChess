@@ -42,15 +42,15 @@ import { chargeGrain, consumeItems, openWar, settleBattleResult } from './econom
 import { itemById } from '@samchess/data';
 import type { WarSeats } from './economy.ts';
 
-/** 방을 만들 때 넘기는 것 — 대전 규모, 그리고 선전포고 방이면 그 id */
+/**
+ * 방을 만들 때 넘기는 것 — **수락된 선전포고의 id** (2026-10-28, GDD §8.8 단계 4). 두 사람이 그 id로 `joinOrCreate`한다
+ * (`filterBy(['war'])`, 같은 id면 같은 방). 방을 만들며 `server-api`가 두 명단을 낸다 — **누가 앉는가 · 무엇으로 싸우는가를
+ * 클라이언트가 못 정한다.** 2026-12-01부터 **선전포고 방뿐이다** — 대기열이 좌석을 예약하던 방 · 개발용 고정 방은 걷었다
+ * (클라이언트가 제 명단을 대는 방은 아무나 만들어 제 명단으로 정산받을 수 있었다).
+ */
 export interface BattleRoomOptions {
-  mode: '3v3' | '5v5';
+  war: string;
   seed?: number;
-  /**
-   * 선전포고 방 (2026-10-28, GDD §8.8 단계 4) — 두 사람이 수락된 선전포고의 id로 `joinOrCreate`한다(`filterBy(['war'])`,
-   * 같은 id면 같은 방). 방을 만들며 `server-api`가 두 명단을 낸다 — **누가 앉는가 · 무엇으로 싸우는가를 클라이언트가 못 정한다.**
-   */
-  war?: string;
 }
 
 /** 방이 시계를 보는 주기. 마감을 재는 것 말고는 하는 일이 없다 */
@@ -60,7 +60,6 @@ export class BattleRoom extends Room {
   override maxClients = 2;
 
   private room: RoomState | null = null;
-  private mode: '3v3' | '5v5' = '3v3';
   private seed = 1;
   /** 자리에 앉은 사람 — `sessionId`가 아니라 **진영**이 키다 */
   private readonly seats = new Map<Side, Client>();
@@ -68,7 +67,7 @@ export class BattleRoom extends Room {
   /** 승/패 보상을 이미 통보했는가 — `finished`는 그 뒤로도 계속 `dispatch`를
    * 지나가므로(재접속 등) **한 판에 한 번만** 부르려고 지킨다 */
   private settled = false;
-  /** 선전포고 방이면 두 자리 — 건 쪽이 남군(P1), 받은 쪽이 북군(P2). 명단도 이것이다 */
+  /** 두 자리 — 건 쪽이 남군(P1), 받은 쪽이 북군(P2). 명단도 이것이다(방을 만들며 정해진다) */
   private war: WarSeats | null = null;
   /** 둘이 모여 아이템을 빼는 중 — 그동안 온 편성으로 방을 두 번 열지 않는다 */
   private opening = false;
@@ -77,21 +76,19 @@ export class BattleRoom extends Room {
   private openedAt = 0;
 
   override async onCreate(options: BattleRoomOptions): Promise<void> {
-    this.mode = options.mode ?? '3v3';
-    if (typeof options.war === 'string') {
-      const war = await openWar(options.war);
-      // 방을 만들지 않는다 — 클라는 `joinOrCreate`의 실패로 받는다(이미 끝났거나 부대가 성립하지 않는다)
-      if (!war) throw new Error('war.stale');
-      this.war = war;
-      this.warId = options.war;
-      this.mode = war.mode;
-      // 두 사람이 다 오지 않으면 접는다 — 방이 안 열렸으니 참가비도 안 나갔다
-      this.clock.setTimeout(() => {
-        if (this.room) return;
-        for (const c of this.seats.values()) c.send('noShow', {});
-        void this.disconnect();
-      }, WAR_JOIN_MS);
-    }
+    // 선전포고가 없는 방은 만들지 않는다 — 클라는 `joinOrCreate`의 실패로 받는다
+    if (typeof options.war !== 'string') throw new Error('war.required');
+    const war = await openWar(options.war);
+    // 방을 만들지 않는다 — 이미 끝났거나 부대가 성립하지 않는다
+    if (!war) throw new Error('war.stale');
+    this.war = war;
+    this.warId = options.war;
+    // 두 사람이 다 오지 않으면 접는다 — 방이 안 열렸으니 참가비도 안 나갔다
+    this.clock.setTimeout(() => {
+      if (this.room) return;
+      for (const c of this.seats.values()) c.send('noShow', {});
+      void this.disconnect();
+    }, WAR_JOIN_MS);
     // 시드는 **서버가 정한다** — 난수의 유일한 소비자가 서버라야 갈릴 수 없다(GDD §10)
     this.seed = options.seed ?? Math.floor(Math.random() * 1_000_000);
 
@@ -114,21 +111,15 @@ export class BattleRoom extends Room {
     }, TICK_MS);
   }
 
-  /**
-   * 액세스 토큰을 검증한다 — **개발용 고정 방(`?match=room`)으로 직접 붙는 경로만
-   * 여기를 지난다.** 대기열이 예약한 좌석(H2b, 실제 경로)은 `QueueRoom`이 이미
-   * 검증한 uid를 `reserveSeatFor`의 세 번째 인자로 실어 보내므로 `onAuth`를
-   * 다시 안 거친다 — 둘 다 결국 `onJoin`의 세 번째 인자로 같은 모양이 온다.
-   */
+  /** 액세스 토큰을 검증한다 — 그 uid가 선전포고의 두 사람 중 하나여야 앉는다(`onJoin`) */
   static override async onAuth(token: string): Promise<AuthedUser | null> {
     return verifyAccessToken(token);
   }
 
   override onJoin(client: Client, _options: unknown, auth: AuthedUser): void {
-    // 남는 자리에 앉힌다. **먼저 온 사람이 남군(P1)** — 선전포고 방은 자리가 이미 정해져 있다(남은 그 방에 못 앉는다)
-    const side: Side | null = this.war
-      ? (auth.uid === this.war.P1.playerId ? 'P1' : auth.uid === this.war.P2.playerId ? 'P2' : null)
-      : this.seats.has('P1') ? 'P2' : 'P1';
+    // 자리는 선전포고가 정했다 — 건 쪽이 남군(P1), 받은 쪽이 북군(P2). 남은 이 방에 못 앉는다
+    const war = this.war!;
+    const side: Side | null = auth.uid === war.P1.playerId ? 'P1' : auth.uid === war.P2.playerId ? 'P2' : null;
     if (!side || this.seats.has(side)) throw new Error('war.seat');
     this.seats.set(side, client);
     client.userData = { side, uid: auth.uid };
@@ -160,10 +151,10 @@ export class BattleRoom extends Room {
     }
   }
 
-  /** 편성을 받아 두고, **둘이 다 모이면 방을 연다** */
-  private enlist(side: Side, e: Enlist): void {
-    // 선전포고 방은 클라이언트가 보낸 편성을 안 쓴다 — 서버가 계정에서 낸 명단 · 배치(`openWar`)
-    this.enlists.set(side, this.war ? this.war[side] : e);
+  /** 「들어왔다」를 받아 두고, **둘이 다 모이면 방을 연다** */
+  private enlist(side: Side, _e: Enlist): void {
+    // 클라이언트가 보낸 편성은 안 쓴다 — 서버가 계정에서 낸 명단 · 배치(`openWar`)
+    this.enlists.set(side, this.war![side]);
     if (this.room || this.opening || this.enlists.size < 2) return;
     this.opening = true;
     void this.open();
@@ -176,26 +167,21 @@ export class BattleRoom extends Room {
    */
   private async open(): Promise<void> {
     const [e1, e2] = [this.enlists.get('P1')!, this.enlists.get('P2')!];
-    const [c1, c2] = await Promise.all([e1, e2].map((e) => consumeItems(e.playerId, this.mode, e.entries.map((r) => r.officer))));
+    const [c1, c2] = await Promise.all([e1, e2].map((e) => consumeItems(e.playerId, e.entries.map((r) => r.officer))));
     const p1 = withCarried(e1, c1 ?? null);
     const p2 = withCarried(e2, c2 ?? null);
     this.openedAt = now();
     countEvent('room.open');
-    this.room = openRoom(this.roomId, this.seed, this.mode, { P1: p1, P2: p2 }, now(),
+    this.room = openRoom(this.roomId, this.seed, { P1: p1, P2: p2 }, now(),
       // 안 낸 대결 패를 채우는 난수 — 판의 시드(전선에 실린다)와 따로 뽑는다 (GDD §3.11 R16)
       Math.floor(Math.random() * 2 ** 31));
 
     /*
-     * **시장 아이템은 방이 열리는 순간 빠진다** (2026-09-23, GDD §6.5) — 참가비와
-     * 같은 자리인데, 참가비는 대기열(`QueueRoom`)에서 이미 걷혔다. 거기서는
-     * **누가 나갈지를 모르기 때문**이다 — 명단은 여기서야 도착한다.
-     *
-     * 명단(`entries`)은 클라이언트가 보낸 것이라 **무엇을 들었는지는 안 믿는다**:
-     * 장수 이름만 넘기고 무엇이 빠지는지는 서버가 가진 `marketCarry`가 정하며, 그 빠진 것이
-     * 판에 실린다(위 `consumeItems` → `withCarried`, 2026-11-12). 방이 접히면 `chargeGrain(…, 'refund')`이 함께 돌려준다.
+     * **시장 아이템과 참가비는 방이 열리는 순간 빠진다** (2026-09-23, GDD §6.5 · §8.8) — 양쪽 다.
+     * 무엇이 빠지는지는 서버가 가진 `marketCarry`가 정하며, 그 빠진 것이 판에 실린다
+     * (위 `consumeItems` → `withCarried`, 2026-11-12). 참가비는 그 부대의 인원수다. 방이 접히면 `chargeGrain(…, 'refund')`이 함께 돌려준다.
      */
-    // 선전포고 방의 참가비는 **여기서** 낸다 — 대기열이 없어 미리 걷은 자리가 없다(양쪽 다 낸다, GDD §8.8)
-    if (this.war) for (const e of [p1, p2]) void chargeGrain(e.playerId, this.mode, 'spend');
+    for (const e of [p1, p2]) void chargeGrain(e.playerId, e.entries.length, 'spend');
 
     /*
      * **상대는 값으로 간다** — 화면이 「누구와 싸우는가」를 다시 만들지 않는다.
@@ -241,7 +227,7 @@ export class BattleRoom extends Room {
     if (res.closed) {
       for (const side of res.closed.refund) {
         const uid = this.uidOf(this.seats.get(side));
-        if (uid) void chargeGrain(uid, this.mode, 'refund');
+        if (uid) void chargeGrain(uid, this.room.seats[side].enlist.entries.length, 'refund');
       }
       this.disconnect();
       return;
@@ -275,7 +261,7 @@ export class BattleRoom extends Room {
       const mine = room.seats[side].enlist;
       const theirs = room.seats[foe].enlist;
       const rewards = await settleBattleResult({
-        uid, mode: this.mode, result: winner === null ? 'draw' : side === winner ? 'win' : 'lose', seed: this.seed,
+        uid, result: winner === null ? 'draw' : side === winner ? 'win' : 'lose', seed: this.seed,
         picks: mine.entries.map((e) => ({ officer: e.officer, piece: e.piece })),
         kills: countKills(room.battle, side),
         fallen: countFallen(room.battle, side),

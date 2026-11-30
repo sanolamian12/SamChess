@@ -20,8 +20,8 @@ const MINUTE_MS = 60_000;
  */
 export const LATENCY_BOUNDS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000] as const;
 
-/** 대전 서버가 세는 사건 — 대기열 · 방 · 자리 */
-export const BATTLE_EVENTS = ['queue.join', 'queue.leave', 'room.open', 'seat.drop', 'seat.back', 'seat.lost', 'seat.leave'] as const;
+/** 대전 서버가 세는 사건 — 방 · 자리 (대기열은 2026-12-01에 걷었다 — 야전은 선전포고다) */
+export const BATTLE_EVENTS = ['room.open', 'seat.drop', 'seat.back', 'seat.lost', 'seat.leave'] as const;
 export type BattleEvent = typeof BATTLE_EVENTS[number];
 
 /** 1분 칸 하나 — 쌓는 중의 모양 */
@@ -222,5 +222,5 @@ export interface ProcessHealth {
   /** 게임 API · 관리자 API의 DB 연결 풀 — 대전 서버는 DB를 직접 안 쓴다 */
   db?: { max: number; total: number; idle: number; waiting: number };
   /** 대전 서버만 */
-  battle?: { rooms: number; players: number; connected: number; queue: number; matching: number };
+  battle?: { rooms: number; players: number; connected: number };
 }

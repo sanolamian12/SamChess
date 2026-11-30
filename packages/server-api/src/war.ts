@@ -20,11 +20,10 @@ import {
 import type {
   FieldCandidate, FieldTarget, PlayerProfile, WarCity, WarRecord, WarSquadView, WarStatus, TutorialId, WarView, ReasonParams,
 } from '@samchess/meta';
-import type { BattleMode, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
+import type { RosterEntry, UnitId, Vec2 } from '@samchess/rules';
 import { withCheckout } from './checkout.ts';
 import { pool } from './db.ts';
 import { getProfile } from './profileStore.ts';
-import { LEGACY_DB_MODE, legacyModeOf } from './legacyMode.ts';
 
 export type WarAction<T> =
   | ({ ok: true } & T)
@@ -34,12 +33,10 @@ interface WarRow {
   id: string;
   attacker: string;
   defender: string;
-  mode: BattleMode;
-  status: WarStatus | 'replied';
+  status: WarStatus;
   data: { attacker: WarCity; defender: WarCity; attackerSquad: WarSquadView; defenderSquad: WarSquadView | null };
   created_at: Date;
   delivered_at: Date | null;
-  replied_at: Date | null;
   accepted_at: Date | null;
   ended_at: Date | null;
 }
@@ -210,8 +207,8 @@ export async function declareWarAction(uid: string, defenderId: string): Promise
     if (!gate.ok) return fail(409, gate.code ?? 'war.rejected', gate.reason, gate.params);
     const data: WarRow['data'] = { attacker: cityOf(uid, me), defender: cityOf(defenderId, them), attackerSquad: squad, defenderSquad: null };
     const r = await tx.query<WarRow>(
-      `insert into wars (attacker, defender, mode, status, data, created_at) values ($1, $2, $3, 'sent', $4, $5) returning *`,
-      [uid, defenderId, LEGACY_DB_MODE, JSON.stringify(data), new Date(nowMs)]);
+      `insert into wars (attacker, defender, status, data, created_at) values ($1, $2, 'sent', $3, $4) returning *`,
+      [uid, defenderId, JSON.stringify(data), new Date(nowMs)]);
     return { ok: true as const, war: viewWar(toRecord(r.rows[0]!), uid, nowMs) };
   });
 }
@@ -275,7 +272,7 @@ export interface WarEnlist {
  * 방을 연다 — **내부 전용.** 수락된 선전포고를 `started`로 옮기고 두 명단을 낸다. 건 쪽이 남군(P1), 받은 쪽이 북군(P2).
  * 부대가 그새 성립하지 않으면 끝낸다(`expired`) — 방을 안 연다.
  */
-export async function openWarRoomAction(id: string): Promise<WarAction<{ mode: BattleMode; P1: WarEnlist; P2: WarEnlist }>> {
+export async function openWarRoomAction(id: string): Promise<WarAction<{ P1: WarEnlist; P2: WarEnlist }>> {
   const nowMs = Date.now();
   const w0 = await warById(pool, id);
   if (!w0) return fail(404, 'war.notFound', '그 선전포고가 없다');
@@ -290,7 +287,6 @@ export async function openWarRoomAction(id: string): Promise<WarAction<{ mode: B
       return fail(409, 'war.badSquad', '부대가 그새 성립하지 않는다');
     }
     await writeStatus(tx, id, 'started', 'ended_at', nowMs);
-    // `mode`는 대전 서버가 아직 모드로 방을 열어서 싣는 이름표다(4단계에서 걷는다 — `legacyModeOf`)
-    return { ok: true as const, mode: legacyModeOf(Math.max(p1.entries.length, p2.entries.length)), P1: { playerId: w.attacker.uid, squadId: w.attackerSquad.squadId, ...p1 }, P2: { playerId: w.defender.uid, squadId: w.defenderSquad.squadId, ...p2 } };
+    return { ok: true as const, P1: { playerId: w.attacker.uid, squadId: w.attackerSquad.squadId, ...p1 }, P2: { playerId: w.defender.uid, squadId: w.defenderSquad.squadId, ...p2 } };
   });
 }

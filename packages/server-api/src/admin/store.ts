@@ -17,7 +17,6 @@ import {
 } from '@samchess/meta';
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
-import type { BattleMode } from '@samchess/rules';
 import type {
   AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
 } from './types.ts';
@@ -136,8 +135,8 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
   if (!row) return null;
   const now = Date.now();
   const profile = row.data ? synced(row.data, now) : null;
-  const snaps = await pool.query<{ mode: BattleMode; squad_name: string; power: number; updated_at: Date }>(
-    'select mode, squad_name, power, updated_at from defenses where uid = $1 order by mode', [uid]);
+  const snaps = await pool.query<{ squad_name: string; power: number; updated_at: Date }>(
+    'select squad_name, power, updated_at from defenses where uid = $1', [uid]);
   return {
     uid: row.uid,
     email: row.email,
@@ -154,7 +153,7 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
     autoResolveAt: { aiBattle: profile ? aiAbandonAt(profile) : null, raid: profile ? raidAutoSurrenderAt(profile) : null },
     poolCap: profile ? poolCap(profile) : null,
     play: profile ? adminPlayStatus(profile) : null,
-    defenseSnapshots: snaps.rows.map((x) => ({ mode: x.mode, squadName: x.squad_name, power: x.power, updatedAt: x.updated_at.toISOString() })),
+    defenseSnapshots: snaps.rows.map((x) => ({ squadName: x.squad_name, power: x.power, updatedAt: x.updated_at.toISOString() })),
     // 수성에 성공한 판 — 게임 병영과 같은 함수(2026-11-20 부대 전적)
     held: (await defenseSummary(uid)).held,
     // 누적 승리 — 증축 조건과 같은 함수(2026-11-23, AI 대전 결과 등록이 올린다)
@@ -177,12 +176,12 @@ export const DEFENSE_ADMIN_PAGE = 30;
 export async function listDefenseLog(uid: string, side: DefenseSide, beforeId: number | null): Promise<AdminDefenseResponse> {
   const col = side === 'defender' ? 'l.defender_id' : 'l.attacker_id';
   const r = await pool.query<{
-    id: string; at: Date; mode: BattleMode; winner: 'P1' | 'P2' | null; reason: 'settled' | 'abandoned';
+    id: string; at: Date; winner: 'P1' | 'P2' | null; reason: 'settled' | 'abandoned';
     defender_id: string; defender_city: string | null; attacker_id: string | null; attacker_city: string;
     attacker_power: number; defender_power: number; defender_squad: string; moves: number; siege_board: boolean;
     rules_version: string | null; seen_at: Date | null;
   }>(
-    `select l.id, l.at, l.mode, l.winner, l.reason, l.defender_id, p.data->>'cityName' as defender_city, l.attacker_id, l.attacker_city,
+    `select l.id, l.at, l.winner, l.reason, l.defender_id, p.data->>'cityName' as defender_city, l.attacker_id, l.attacker_city,
             l.attacker_power, l.defender_power, l.defender_squad, coalesce(jsonb_array_length(l.replay->'intents'), 0) as moves,
             l.replay->>'scenario' = 'siege' as siege_board, l.rules_version, l.seen_at
        from defense_log l left join profiles p on p.uid = l.defender_id
@@ -198,7 +197,7 @@ export async function listDefenseLog(uid: string, side: DefenseSide, beforeId: n
   return {
     summary,
     rows: r.rows.map((x): AdminDefenseRow => ({
-      id: Number(x.id), at: x.at.toISOString(), mode: x.mode, result: defenseResultOf(x.winner, x.reason),
+      id: Number(x.id), at: x.at.toISOString(), result: defenseResultOf(x.winner, x.reason),
       defenderUid: x.defender_id, defenderCity: x.defender_city, attackerUid: x.attacker_id, attackerCity: x.attacker_city,
       attackerPower: x.attacker_power, defenderPower: x.defender_power, defenderSquad: x.defender_squad, moves: x.moves,
       siegeBoard: x.siege_board === true, replayable: replayable(x.rules_version), seen: x.seen_at !== null,

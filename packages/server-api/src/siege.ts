@@ -17,19 +17,17 @@ import type { PoolClient } from 'pg';
 import { aiOpponentOf, cityScore, garrisonSnapshot, isPresent, matchSiege, migrateProfile, pickSiegeRows, rosterPower } from '@samchess/meta';
 import type { AiBattleState, BattleResult, MatchOpponent, PlayerProfile, RosterPick, SiegeListRow, SiegeTab, SiegeTarget } from '@samchess/meta';
 import { REPLAY_VERSION, baseTactic, defaultSkillRules, defaultStances, defaultTacticRules } from '@samchess/rules';
-import type { BattleMode, DefensePolicy, Intent, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
+import type { DefensePolicy, Intent, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
 import { pool } from './db.ts';
 import { getProfile, mutateProfile } from './profileStore.ts';
 import type { AiAction } from './aiBattle.ts';
 import { isOnlineNow } from './presence.ts';
-import { LEGACY_DB_MODE } from './legacyMode.ts';
 
 /** 표에서 한 번에 읽는 줄 — 탭으로 고르기 전의 넉넉한 몫(내보내는 것은 `SIEGE_LIST_LIMIT`) */
 const SCAN = 200;
 
 interface DefenseJoinRow {
   uid: string;
-  mode: BattleMode;
   squad_name: string;
   power: number;
   city_level: number;
@@ -40,7 +38,7 @@ interface DefenseJoinRow {
 }
 
 const SELECT = `
-  select d.uid, d.mode, d.squad_name, d.power, d.city_level, d.snapshot, p.data, s.last_seen_at, s.busy
+  select d.uid, d.squad_name, d.power, d.city_level, d.snapshot, p.data, s.last_seen_at, s.busy
     from defenses d
     join profiles p on p.uid = d.uid
     left join presence s on s.uid = d.uid
@@ -86,8 +84,8 @@ const defaultPolicyOf = (entries: readonly RosterEntry[]): DefensePolicy => ({
 
 /** 그 순간의 수비군 — 없거나(부대를 지웠다) 정지된 계정이면 `null` */
 async function readTarget(defenderId: string): Promise<SiegeTarget | null> {
-  // 수비군은 계정마다 한 줄이다(2026-11-30 부대 통합) — `mode` 열은 4단계에서 걷는다
-  const r = await pool.query<DefenseJoinRow>(`${SELECT} and d.uid = $1 order by d.updated_at desc limit 1`, [defenderId]);
+  // 수비군은 계정마다 한 줄이다(2026-11-30 부대 통합)
+  const r = await pool.query<DefenseJoinRow>(`${SELECT} and d.uid = $1`, [defenderId]);
   const row = r.rows[0];
   const profile = row ? migrateProfile(row.data) : null;
   if (!row || !profile) return null;
@@ -141,10 +139,10 @@ export async function logDefense(
     ...(d.policy ? { scenario: 'siege' as const, policy: d.policy } : {}),
   };
   await tx.query(
-    `insert into defense_log (defender_id, attacker_id, attacker_city, mode, seed, winner, reason,
+    `insert into defense_log (defender_id, attacker_id, attacker_city, seed, winner, reason,
        attacker_power, defender_power, defender_squad, replay, rules_version)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-    [d.uid, attackerUid, attacker.cityName, LEGACY_DB_MODE, ai.seed, winner, reason,
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [d.uid, attackerUid, attacker.cityName, ai.seed, winner, reason,
       rosterPower(ai.entries ?? []), ai.foe.power, d.squadName, JSON.stringify(replay),
       // 이 판을 낸 엔진 · 데이터 — 다시 볼 때 지금 값과 같아야 같은 판이 나온다(단계 5, 다르면 결과만)
       REPLAY_VERSION],

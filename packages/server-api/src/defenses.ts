@@ -7,13 +7,11 @@
  */
 import type { Pool, PoolClient } from 'pg';
 import { garrisonSnapshots, rosterPower } from '@samchess/meta';
-import { LEGACY_DB_MODE } from './legacyMode.ts';
 import type { PlayerProfile } from '@samchess/meta';
 import type { RosterEntry } from '@samchess/rules';
 
-/** 표의 한 줄 — `schema.sql`의 `defenses`와 칸이 같다 */
+/** 표의 한 줄 — `schema.sql`의 `defenses`와 칸이 같다(계정마다 하나) */
 export interface DefenseRow {
-  mode: '3v3' | '5v5';
   squadId: string;
   squadName: string;
   power: number;
@@ -26,8 +24,6 @@ export function defenseRows(profile: PlayerProfile | null): DefenseRow[] {
   if (!profile) return [];
   try {
     return garrisonSnapshots(profile).map((s) => ({
-      // 수비군은 하나다 — `mode` 열은 4단계에서 걷는다(`legacyMode.ts`)
-      mode: LEGACY_DB_MODE,
       squadId: s.squadId,
       squadName: s.squadName,
       power: s.power,
@@ -48,16 +44,16 @@ export async function syncDefenses(
 ): Promise<void> {
   const next = defenseRows(after);
   if (!opts.force && JSON.stringify(next) === JSON.stringify(defenseRows(before))) return;
-  await tx.query('delete from defenses where uid = $1 and not (mode = any($2::text[]))', [uid, next.map((r) => r.mode)]);
-  for (const r of next) {
-    await tx.query(
-      `insert into defenses (uid, mode, squad_id, squad_name, power, city_level, snapshot, updated_at)
-       values ($1, $2, $3, $4, $5, $6, $7, now())
-       on conflict (uid, mode) do update set squad_id = excluded.squad_id, squad_name = excluded.squad_name,
-         power = excluded.power, city_level = excluded.city_level, snapshot = excluded.snapshot, updated_at = now()`,
-      [uid, r.mode, r.squadId, r.squadName, r.power, r.cityLevel, JSON.stringify(r.snapshot)],
-    );
-  }
+  // 수비군이 서지 않으면(수비대가 비었거나 덜 찼다) 줄을 지운다 — 공성전 목록에서 빠진다
+  if (next.length === 0) { await tx.query('delete from defenses where uid = $1', [uid]); return; }
+  const r = next[0]!;
+  await tx.query(
+    `insert into defenses (uid, squad_id, squad_name, power, city_level, snapshot, updated_at)
+     values ($1, $2, $3, $4, $5, $6, now())
+     on conflict (uid) do update set squad_id = excluded.squad_id, squad_name = excluded.squad_name,
+       power = excluded.power, city_level = excluded.city_level, snapshot = excluded.snapshot, updated_at = now()`,
+    [uid, r.squadId, r.squadName, r.power, r.cityLevel, JSON.stringify(r.snapshot)],
+  );
 }
 
 /**
@@ -68,8 +64,8 @@ export async function syncDefenses(
  * `npm run db:migrate`가 부른다 — **계수를 다시 쟀으면 개발 · 운영 모두 migrate를 돌린다.** 다시 돌려도 안전하다(같으면 안 쓴다).
  */
 export async function remeasureDefensePower(db: Pool): Promise<{ scanned: number; fixed: number }> {
-  const rows = (await db.query<{ uid: string; mode: string; power: number; snapshot: { entries: RosterEntry[] } }>(
-    'select uid, mode, power, snapshot from defenses')).rows;
+  const rows = (await db.query<{ uid: string; power: number; snapshot: { entries: RosterEntry[] } }>(
+    'select uid, power, snapshot from defenses')).rows;
   let fixed = 0;
   for (const row of rows) {
     let now: number;
@@ -80,7 +76,7 @@ export async function remeasureDefensePower(db: Pool): Promise<{ scanned: number
     }
     if (now === row.power) continue;
     // 그사이 계정이 써서 줄이 바뀌었으면 건드리지 않는다 — 읽은 그 값일 때만 고친다
-    const r = await db.query('update defenses set power = $3 where uid = $1 and mode = $2 and power = $4', [row.uid, row.mode, now, row.power]);
+    const r = await db.query('update defenses set power = $2 where uid = $1 and power = $3', [row.uid, now, row.power]);
     fixed += r.rowCount ?? 0;
   }
   return { scanned: rows.length, fixed };
