@@ -170,6 +170,9 @@ export const POWER_SCALE = 100;
  * **실행할 때마다 다시 적합시키지 않는다.** 전투력이 조용히 흔들리면 매칭도 흔들린다.
  *
  * 측정 조건은 파일 맨 아래 「실측 기록」에 적어 뒀다.
+ *
+ * **옛 눈금이다** (2026-11-30) — 인원 3 ~ 5명 한 모델 `SQUAD_POWER_MODEL` · `rosterPower()`가 대신한다.
+ * 부르는 자리(meta · 서버 · 화면 약 20파일)를 부대 통합 3단계 이후에 옮기고 이 표 · `unitPower` · `battlePower`를 걷는다.
  */
 export const POWER_MODELS: Readonly<Record<BattleMode, PowerModel>> = {
   '3v3': {
@@ -250,7 +253,147 @@ export const MATCH_BAND = Math.round(POWER_SCALE * Math.log(0.55 / 0.45));
 export const isAdjacentPower = (a: number, b: number): boolean => Math.abs(a - b) <= MATCH_BAND;
 
 // ═══════════════════════════════════════════════════════════════
-// 4. 실측 기록 (2026-11-05 재적합) — 이 상수가 어디서 왔는가
+// 3b. 인원 3 ~ 5명 한 모델 (부대 통합 2단계, 2026-11-30 기획자 확정)
+// ═══════════════════════════════════════════════════════════════
+//
+// 3v3 · 5v5가 걷히면 부대는 3 ~ 5명이고 인원이 다른 판(3 vs 5)도 선다. 그래서 눈금이 **하나**다.
+//
+// ```
+// 전투력 = n^(−α) · Σ 유닛 기여  +  h(n)  +  K           (n = 인원)
+// ```
+//
+//  - **α = 0.75** — 표본이 골랐다(합 α=0은 AIC +118, 평균 α=1은 +10). 한 명의 몫은 셋 중 하나일 때가 다섯 중 하나일 때보다 크다 —
+//    옛 계수가 3v3 / 5v5 ≈ 1.5 ~ 1.7배였던 것이 이 항이다. 그래서 **한 장수의 전투력은 부대 인원에 따라 다르다**(`rosterShares`). 약한 장수가 부대를 깎지 못하게 센 k명만 센다(`countedOf`).
+//  - **h(n)** — 인원마다 따로 쟀다(4명 +85 · 5명 +187, 3명 기준). 3 · 4 · 5가 다 관측돼 외삽이 없다.
+//    「1인당 몫」으로 직선을 두면 특징 합과 공선이 돼 −81로 음수가 나왔다(CLAUDE.md 「공선은 오차에 나온다」).
+//  - **K** — 차분에서 지워지는 표시용 상수. 가장 약한 3명 부대가 60이 되게 맞췄다.
+//  - 승률 눈금(`POWER_SCALE` · `winChance` · `MATCH_BAND`)은 그대로다 — 인원이 달라도 「격차 100 = 73%」.
+//    **인원이 달라도 전투력이 같으면 매칭한다**(기획자 확정).
+//
+// 실측은 파일 맨 아래 「실측 기록 (2026-11-30)」.
+
+/** 인원 3 ~ 5명 한 모델의 계수 */
+export interface SquadPowerModel {
+  /** 특징 1단위당 (`POWER_SCALE`이 곱해진 단위, `n^(−α)`를 곱하기 전) */
+  weights: Readonly<Record<PowerFeature, number>>;
+  /** 인원 나눗셈의 지수 */
+  alpha: number;
+  /** 인원 항 h(n) */
+  headcount: Readonly<Record<3 | 4 | 5, number>>;
+  /** 표시용 상수 K */
+  constant: number;
+}
+
+/** `npm run power`(혼합 인원 3만 판)가 찍은 값을 손으로 옮겨 적었다 — 실행할 때마다 다시 맞추지 않는다 */
+export const SQUAD_POWER_MODEL: SquadPowerModel = {
+  weights: {
+    might: 2.227, intellect: 1.24, leadership: 1.771,
+    // skillB(|z|=1.6) · skillA(|z|=0.7)는 표본이 「모른다」고 답했다. 0으로 둔다
+    skillB: 0, skillA: 0, skillS: 26.041,
+    hp: 9.29, mp: 2.476, at: 59.534,
+  },
+  alpha: 0.75,
+  headcount: { 3: 0, 4: 85.319, 5: 187.043 },
+  constant: -242.152,
+};
+
+/** 부대 인원 범위 — 엔진의 `SQUAD_MIN` · `SQUAD_MAX`와 같다(테스트가 묶는다) */
+const POWER_HEADCOUNTS = [3, 4, 5] as const;
+
+function headcountOf(n: number): 3 | 4 | 5 {
+  const hit = POWER_HEADCOUNTS.find((h) => h === n);
+  if (hit === undefined) throw new Error(`전투력은 ${POWER_HEADCOUNTS[0]} ~ ${POWER_HEADCOUNTS[2]}명 부대로 낸다 — 지금 ${n}명`);
+  return hit;
+}
+
+/** 유닛 하나의 날 기여 `Σ w·특징` (인원 나눗셈 · 상수 전) */
+function unitRaw(entry: { officer: OfficerId; statPicks: readonly StatPick[] }): number {
+  const f = unitFeatures(entry);
+  let sum = 0;
+  for (const key of POWER_FEATURES) sum += SQUAD_POWER_MODEL.weights[key] * f[key];
+  return sum;
+}
+
+type PowerEntry = { officer: OfficerId; statPicks: readonly StatPick[] };
+
+/** 센 순서로 앞 `k`명을 셌을 때의 전투력 (반올림 전) */
+function topK(raws: readonly number[], k: 3 | 4 | 5): number {
+  const m = SQUAD_POWER_MODEL;
+  let sum = 0;
+  for (let i = 0; i < k; i++) sum += raws[i]!;
+  return sum * k ** -m.alpha + m.headcount[k] + m.constant;
+}
+
+/**
+ * 몇 명을 셀지 고른다 — **센 순서로 앞 k명(3 ≤ k ≤ n) 가운데 전투력이 가장 큰 k.**
+ *
+ * `n^(−α)`는 평균에 가까워서, 아주 약한 장수를 하나 더하면 부대 전투력이 **내려갈** 수 있다.
+ * 실측(2026-11-30, 1,500판씩): 센 3명(S · A급 Lv7 ~ 9)에 헌제 Lv1을 더한 4명은 센 3명에게 **57%** 이기는데
+ * 식은 41%로 보고 전투력이 44 내려갔다 — **약한 장수를 끼워 넣어 약한 상대와 붙는** 길이다(헌제는 표본 밖이라 외삽).
+ * D급 Lv1을 더할 때는 +34 · 실제 63.5% / 예측 58.5%로 괜찮았다. 그래서 **더한 장수가 전투력을 깎지 못하게** 한다 —
+ * 옛 부대가 언제나 후보로 남으므로 「한 명을 더하면 전투력이 내려가지 않는다」가 구조로 선다.
+ */
+function countedOf(entries: readonly PowerEntry[]): { raws: number[]; order: number[]; k: 3 | 4 | 5 } {
+  const n = headcountOf(entries.length);
+  const each = entries.map(unitRaw);
+  const order = each.map((_, i) => i).sort((a, b) => each[b]! - each[a]! || a - b);
+  const raws = order.map((i) => each[i]!);
+  let k: 3 | 4 | 5 = 3;
+  for (const c of POWER_HEADCOUNTS) if (c <= n && topK(raws, c) > topK(raws, k)) k = c;
+  return { raws, order, k };
+}
+
+/**
+ * 부대 전투력 (인원 3 ~ 5명, 모드 없음). 인원이 범위 밖이면 던진다. 마지막에 한 번만 반올림한다.
+ * 옛 `battlePower(mode, …)`를 대신한다 (계정의 부대를 재는 `squadPower(profile, squad)`는 `squads.ts`의 다른 함수다) — 부르는 자리는 3단계(meta) 이후에 옮긴다.
+ */
+export function rosterPower(entries: readonly PowerEntry[]): number {
+  const { raws, k } = countedOf(entries);
+  return Math.round(topK(raws, k));
+}
+
+/**
+ * 장수마다의 몫 (`entries`와 같은 순서) — 편성 화면이 한 줄씩 보여 줄 때. 반올림하지 않는다.
+ * 센 k명이 인원 항과 상수를 똑같이 나눠 갖고, 세지 않은 장수는 0이다 — **몫을 다 더하면 `rosterPower`(반올림 전)와 같다.**
+ * 한 장수의 몫은 부대 인원에 따라 다르다(`n^(−α)`).
+ */
+export function rosterShares(entries: readonly PowerEntry[]): number[] {
+  const { raws, order, k } = countedOf(entries);
+  const m = SQUAD_POWER_MODEL;
+  const out = new Array<number>(entries.length).fill(0);
+  for (let r = 0; r < k; r++) out[order[r]!] = raws[r]! * k ** -m.alpha + (m.headcount[k] + m.constant) / k;
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 4. 실측 기록 (2026-11-30, 인원 3 ~ 5명 한 모델) — `SQUAD_POWER_MODEL`
+// ═══════════════════════════════════════════════════════════════
+//
+//   npm run power -- 30000 --calib 6000        (혼합 인원 3만 판 · 보정 6천 판, 793초)
+//
+// **왜 다시 쟀나** — 부대 통합(docs/부대통합/로드맵.md 2단계): 3v3 · 5v5가 걷히고 진영마다 3 ~ 5명, 판은 15행이 됐다(1.5단계).
+// 표본은 진영마다 인원을 따로(3 · 4 · 5 균등) 뽑았다 — 아홉 짝이 각 3,300판 안팎. 등급 · 레벨 · 능력 선택은 유닛마다 독립(옛 측정과 같다).
+//
+// **끝난 방식 — AI끼리는 군량고 탈취가 64%** (같은 인원 62% · 다른 인원 66%, 나머지는 King 쓰러짐). 기획자가 그대로 재기로 정했다(11-30) —
+// 군량고를 노리는 힘도 지금 규칙의 힘이다. 옛 계수(20행 · 같은 인원)보다 새 계수가 15행 판의 3v3 · 5v5를 더 잘 설명한다
+// (보정 표본 logLik 3v3 −438.4 → −431.7 · 5v5 −422.1 → −416.8).
+//
+// **인원 차** — 같은 표본에서 3v5의 3명 쪽 승률 8.1% · 3v4 22.8% · 4v5 21.7%. h(4) = 85(z 28) · h(5) = 187(z 50).
+//
+// **꼴 고르기**(logLik, AIC 차): 합 · 인원 항 없음 −13429(+412) · 합 · 1인당 몫 −13282(+118, 1인당 −81로 음수 — 공선) ·
+// n^−0.5 · 인원마다 −13228(+14) · **n^−0.75 · 인원마다 −13221(0)** · n^−1 · 인원마다 −13226(+10).
+//
+// **계수**(z): 무 2.227(16) · 지 1.24(11) · 통 1.771(13) · skillS 26.0(3.6) · hp 9.29(36) · mp 2.48(4.0) · at 59.5(24).
+// 「3명 안의 한 명」으로 접으면(÷3^0.75) 무 0.98 · 지 0.54 · 통 0.78 · skillS 11.4 · hp 4.08 · at 26.1 —
+// 옛 3v3(1.30 · 0.70 · 0.74 · 19.6 · 6.19 · 34.2)보다 대체로 작다. 판이 짧아져 한 명의 질보다 자리(군량고)가 더 가른다고 읽힌다.
+//
+// 보정(새 시드 6천 판): 같은 인원 −6.1 ~ +3.4%p(90 ~ 100% 구간만 −6.1, 55판) · 다른 인원 −4.2 ~ +1.9%p, 55 ~ 60% 구간만 +10.6(63판).
+// 부대 폭(균형 성장 · 등급 중앙값): 3명 D Lv1 362 ~ S Lv9 930 · 4명 492 ~ 1103 · 5명 631 ~ 1277.
+// 기물(탐색, Pawn 기준): Rock +52 · Bishop +41 · Knight +11 · Queen +50 — LR 493. 20행 3v3(최대 +30)보다 커졌다 —
+// 15행 판에서 Pawn이 약하다는 밸런스 관찰이다(전투력에는 넣지 않는다, 2026-08-17 확정). 같은 전투력이어도 기물로 승률이 최대 약 13%p 갈린다.
+//
+// ═══════════════════════════════════════════════════════════════
+// 4b. 옛 실측 기록 (2026-11-05 재적합, 3v3 · 5v5 따로) — `POWER_MODELS`
 // ═══════════════════════════════════════════════════════════════
 //
 //   npm run power -- --mode 3v3 · --mode 5v5      (모드당 2만 판 · 보정 5천 판, 총 417초 · 891초)

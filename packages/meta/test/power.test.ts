@@ -14,11 +14,11 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import { OFFICERS, officerByName } from '@samchess/data';
-import { UNITS_PER_SIDE } from '@samchess/rules';
+import { SQUAD_MAX, SQUAD_MIN, UNITS_PER_SIDE } from '@samchess/rules';
 import type { BattleMode, OfficerId, PieceType, RosterEntry } from '@samchess/rules';
 import {
-  MATCH_BAND, POWER_FEATURES, POWER_MODELS, POWER_SCALE,
-  battlePower, isAdjacentPower, teamFeatures, unitFeatures, unitPower, winChance,
+  MATCH_BAND, POWER_FEATURES, POWER_MODELS, POWER_SCALE, SQUAD_POWER_MODEL,
+  battlePower, isAdjacentPower, rewardTier, rosterPower, rosterShares, teamFeatures, unitFeatures, unitPower, winChance, winPoints,
 } from '../src/index.ts';
 import type { StatPick } from '../src/index.ts';
 
@@ -33,6 +33,12 @@ const mix = (level: number): StatPick[] =>
   Array.from({ length: level - 1 }, (_, i) => (['hp', 'mp', 'at'] as const)[i % 3]!);
 
 const PIECES: PieceType[] = ['King', 'Rock', 'Bishop', 'Knight', 'Queen', 'Pawn'];
+
+/** 이름마다 레벨을 따로 — `[이름, 레벨]` */
+const teamAt = (members: [string, number][]): RosterEntry[] =>
+  members.map(([name, level], i) => ({
+    officer: idOf(name), piece: PIECES[i]!, level, statPicks: mix(level), tactics: [],
+  }));
 
 const team = (names: string[], level = 1): RosterEntry[] =>
   names.map((name, i) => ({
@@ -287,3 +293,141 @@ const FIXTURES: [string, BattleMode, string[], number, number][] = [
   ['5v5 Lv9 오호대장', '5v5', ['관우', '장비', '조운', '황충', '마초'], 9, 1299],
   ['5v5 Lv5 헌제·조식·유선·동소·양수', '5v5', ['헌제', '조식', '유선', '동소', '양수'], 5, 596],
 ];
+
+// ═══════════════════════════════════════════════════════════════
+// 인원 3 ~ 5명 한 모델 (부대 통합 2단계, 2026-11-30) — `rosterPower`
+// ═══════════════════════════════════════════════════════════════
+
+describe('전투력(인원 3 ~ 5명) — 고정 표본 ★ 계수를 다시 재면 여기가 먼저 깨진다', () => {
+  it('실측 계수가 그대로다 (`npm run power -- 30000 --calib 6000`, 2026-11-30)', () => {
+    assert.deepEqual(SQUAD_POWER_MODEL, {
+      weights: {
+        might: 2.227, intellect: 1.24, leadership: 1.771,
+        skillB: 0, skillA: 0, skillS: 26.041,
+        hp: 9.29, mp: 2.476, at: 59.534,
+      },
+      alpha: 0.75,
+      headcount: { 3: 0, 4: 85.319, 5: 187.043 },
+      constant: -242.152,
+    });
+  });
+
+  it('정해 둔 편성의 전투력이 그대로다', () => {
+    const fixtures: [string[], number, number][] = [
+      [['관우', '장비', '조운'], 1, 697],
+      [['관우', '장비', '조운'], 9, 979],
+      [['헌제', '조식', '유선'], 1, 169],
+      [['가후', '순욱', '곽가'], 5, 659],
+      [['관우', '장비', '조운', '황충'], 5, 1030],
+      [['관우', '장비', '조운', '황충', '마초'], 1, 999],
+      [['관우', '장비', '조운', '황충', '마초'], 9, 1318],
+      [['헌제', '조식', '유선', '동소', '양수'], 5, 699],
+    ];
+    for (const [names, level, expected] of fixtures) {
+      assert.equal(rosterPower(team(names, level)), expected, `${names.join('·')} Lv${level}`);
+    }
+  });
+
+  it('가장 약한 3명 부대가 60이다 — 상수 K의 뜻 (헌제 Lv1 셋)', () => {
+    const heon = { officer: idOf('헌제'), statPicks: [] as StatPick[] };
+    assert.equal(rosterPower([heon, heon, heon]), 60);
+  });
+});
+
+describe('전투력(인원 3 ~ 5명) — 계약 · 성질', () => {
+  it('인원 범위가 엔진의 부대 인원과 같다', () => {
+    assert.deepEqual(Object.keys(SQUAD_POWER_MODEL.headcount).map(Number), [SQUAD_MIN, 4, SQUAD_MAX]);
+  });
+
+  it('3명 미만 · 5명 초과면 던진다', () => {
+    assert.throws(() => rosterPower(team(['관우', '장비'])), /3 ~ 5명/);
+    assert.throws(() => rosterPower(team(['관우', '장비', '조운', '황충', '마초', '위연'])), /3 ~ 5명/);
+  });
+
+  it('순서를 바꿔도 같고, 기물을 보지 않는다', () => {
+    const t = team(['관우', '가후', '유비', '헌제'], 6);
+    assert.equal(rosterPower(t), rosterPower([...t].reverse()));
+    assert.equal(rosterPower(t), rosterPower(t.map((e, i) => ({ ...e, piece: PIECES[(i + 2) % 6]! }))));
+  });
+
+  it('장수마다의 몫을 더하면 부대 전투력이다 (같은 순서로 돌려준다)', () => {
+    for (const names of [['관우', '장비', '조운'], ['가후', '헌제', '여포', '조식'], ['관우', '장비', '조운', '황충', '헌제']]) {
+      const t = team(names, 5);
+      const shares = rosterShares(t);
+      assert.equal(shares.length, t.length);
+      assert.equal(rosterPower(t), Math.round(shares.reduce((a, b) => a + b, 0)), names.join('·'));
+    }
+    // 같은 장수라도 부대 인원에 따라 몫이 다르다 (n^−α)
+    const three = rosterShares(team(['관우', '장비', '조운'], 5))[0]!;
+    const five = rosterShares(team(['관우', '장비', '조운', '황충', '마초'], 5))[0]!;
+    assert.notEqual(three, five);
+  });
+
+  it('한 명을 더하면 전투력이 내려가지 않는다 ★ (약한 장수를 끼워 약한 상대와 붙는 길을 막는다)', () => {
+    // n^−0.75는 평균에 가까워서 그대로 두면 센 3명 + 헌제 Lv1이 센 3명보다 44 낮았다 — 실제로는 57% 이기는데.
+    // 센 순서로 앞 k명만 세므로 옛 부대가 언제나 후보로 남는다.
+    const strong: [string, number][] = [['관우', 9], ['장비', 9], ['조운', 9], ['황충', 9]];
+    for (const add of OFFICERS) {
+      for (const level of [1, 9]) {
+        for (const n of [3, 4]) {
+          const base = teamAt(strong.slice(0, n));
+          if (base.some((e) => e.officer === add.id)) continue;
+          const more = [...base, { officer: add.id as OfficerId, piece: PIECES[n]!, level, statPicks: mix(level), tactics: [] }];
+          assert.ok(rosterPower(more) >= rosterPower(base), `${n}명 + ${add.name} Lv${level}: ${rosterPower(base)} → ${rosterPower(more)}`);
+        }
+      }
+    }
+  });
+
+  it('세지 않은 장수의 몫은 0이다 — 센 3명 + 헌제 Lv1', () => {
+    const t = teamAt([['관우', 9], ['장비', 9], ['조운', 9], ['헌제', 1]]);
+    assert.equal(rosterShares(t)[3], 0);
+    assert.equal(rosterPower(t), rosterPower(t.slice(0, 3)));
+  });
+
+  it('레벨이 오르면 전투력이 오른다 — 3 · 4 · 5명 모두', () => {
+    const names = ['조조', '가후', '관우', '헌제', '조식'];
+    for (const n of [3, 4, 5]) {
+      for (let level = 1; level < 9; level++) {
+        const lo = rosterPower(team(names.slice(0, n), level));
+        const hi = rosterPower(team(names.slice(0, n), level + 1));
+        assert.ok(hi > lo, `${n}명 Lv${level}(${lo}) → Lv${level + 1}(${hi})`);
+      }
+    }
+  });
+
+  it('등급 중앙값이 D < C < B < A < S로 단조다 — 3 · 4 · 5명 모두', () => {
+    // 등급마다 「같은 장수 n명」 부대의 전투력 중앙값 — 인원 몫이 같으므로 장수 값의 차이만 본다
+    const median = (grade: string, n: number, level: number): number => {
+      const vs = OFFICERS.filter((o) => o.grade === grade).map((o) =>
+        rosterPower(Array.from({ length: n }, (_, i) => ({ officer: o.id as OfficerId, piece: PIECES[i]!, level, statPicks: mix(level), tactics: [] }))),
+      ).sort((x, y) => x - y);
+      return vs[Math.floor(vs.length / 2)]!;
+    };
+    for (const n of [3, 4, 5]) {
+      for (const level of [1, 5, 9]) {
+        const vs = ['D', 'C', 'B', 'A', 'S'].map((g) => median(g, n, level));
+        assert.ok(vs.every((v, i) => i === 0 || v > vs[i - 1]!), `${n}명 Lv${level}: ${vs.join(' , ')}`);
+      }
+    }
+  });
+
+  it('같은 질이면 인원이 많은 쪽이 세다 — 3 < 4 < 5', () => {
+    const names = ['관우', '장비', '조운', '황충', '마초'];
+    for (const level of [1, 5, 9]) {
+      const [p3, p4, p5] = [3, 4, 5].map((n) => rosterPower(team(names.slice(0, n), level)));
+      assert.ok(p3! < p4! && p4! < p5!, `Lv${level}: ${p3} · ${p4} · ${p5}`);
+    }
+  });
+
+  it('인원이 달라도 같은 눈금이다 — 예상 승률 · 승점 · 보상 등급이 3명 대 5명에서 말이 된다', () => {
+    const three = rosterPower(team(['관우', '장비', '조운'], 5));
+    const five = rosterPower(team(['관우', '장비', '조운', '황충', '마초'], 5));
+    // 같은 장수 · 같은 레벨에 두 명이 더 있으면 크게 불리하다 (실측 3v5의 3명 쪽 8.1%)
+    assert.ok(winChance(three, five) < 0.15, `3명 ${three} 대 5명 ${five} — ${winChance(three, five)}`);
+    assert.equal(rewardTier({ mine: three, theirs: five }), rewardTier({ mine: 0, theirs: five - three }));
+    assert.ok(winPoints({ mine: three, theirs: five }) > winPoints({ mine: five, theirs: three }), '약한 쪽이 이기면 승점이 크다');
+    // 3명 S급 Lv9와 5명 D급 Lv5는 매칭 폭 안팎을 가를 만큼 가깝다 — 인원으로 막지 않는다(기획자 확정)
+    assert.ok(Math.abs(rosterPower(team(['관우', '장비', '조운'], 9)) - rosterPower(team(['헌제', '조식', '유선', '동소', '양수'], 5))) < 300);
+  });
+});
