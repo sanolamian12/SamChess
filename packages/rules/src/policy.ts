@@ -386,8 +386,8 @@ export function policyTurn(state: BattleState): { state: BattleState; events: Ba
   const theirDepot = supplyDepotOf(s, other(side));
   const theirKing = aliveUnits(s).find((u) => u.side !== side && u.piece === 'King');
 
-  // 2. 지금 이길 수 있으면 이긴다
-  if (theirDepot && legalMovesFor(s, unitId).some((p) => samePos(p, theirDepot))) {
+  // 2. 지금 이길 수 있으면 이긴다 — 군량고는 King만 탈취한다
+  if (me().piece === 'King' && theirDepot && legalMovesFor(s, unitId).some((p) => samePos(p, theirDepot))) {
     move(theirDepot);
     return done();
   }

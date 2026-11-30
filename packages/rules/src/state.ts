@@ -351,12 +351,15 @@ export function supplyFieldOf(state: Pick<BattleState, 'scenario' | 'boardSize'>
 /**
  * 군량고 탈취 — **이동이 끝난 직후에만** 부른다(`apply`의 `move`). 지나가는 것은 탈취가 아니다.
  *
+ * **적 군량고는 King만 탈취한다**(2026-11-30 기획자 — 판이 15행이 되자 AI끼리 둔 판이 거의 전부 군량고 탈취로 끝났다.
+ * 다른 장수가 군량고 칸에 서는 것은 그냥 서는 것이다).
+ *
  * **조종당한 장수의 이동은 세지 않는다**(2026-10-19 기획자 확정) — 「초선」 · 「유인」으로 적 장수를
  * 내 군량고로 걸어 넣어 상대에게 승리를 주는 수가 생긴다. 그 진영이 **제 손으로** 들어가야 한다.
  * 제 군량고 위에 아군이 서 있는 것은 허용이다 — 그 장수를 쓰러뜨려야 탈취할 수 있다.
  */
 export function checkSupplyTaken(state: BattleState, unit: UnitState, events: BattleEvent[]): void {
-  if (state.phase === 'finished' || unit.control || !unit.alive) return;
+  if (state.phase === 'finished' || unit.control || !unit.alive || unit.piece !== 'King') return;
   const depot = supplyDepotOf(state, other(unit.side));
   if (depot && samePos(unit.pos, depot)) endBattle(state, unit.side, 'supplyTaken', events);
 }

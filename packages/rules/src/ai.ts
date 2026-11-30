@@ -166,8 +166,8 @@ export function takeTurn(state: BattleState, opts: { duels?: boolean } = {}): { 
   const theirDepot = supplyDepotOf(s, other(me.side));
   const theirKing = aliveUnits(s).find((u) => u.side !== me.side && u.piece === 'King');
 
-  // 2. 지금 이길 수 있으면 이긴다
-  if (theirDepot && legalMovesFor(s, unitId).some((p) => samePos(p, theirDepot))) {
+  // 2. 지금 이길 수 있으면 이긴다 — 군량고는 King만 탈취한다
+  if (isKing && theirDepot && legalMovesFor(s, unitId).some((p) => samePos(p, theirDepot))) {
     act({ t: 'move', to: theirDepot });
     return done();
   }
@@ -240,13 +240,13 @@ export function takeTurn(state: BattleState, opts: { duels?: boolean } = {}): { 
   }
 
   /*
-   * 6. 다가간다 — 적 King과 적 군량고 중 가까운 쪽. King은 제자리를 지킨다.
+   * 6. 다가간다 — 적 King(홀로 남은 King은 적 King과 적 군량고 중 가까운 쪽 — 군량고는 King만 탈취한다). King은 제자리를 지킨다.
    * **다만 홀로 남은 King은 나선다** — 지키라고 남겨 두면 King 둘만 남은 판이 양쪽 다
    * 제자리에서 상한(time 6000)까지 서 있었다(3v3 자동 대전 7.6%가 무승부). 그때도
    * 노려지지 않는 칸을 먼저 고른다.
    */
   if (!isKing || alone) {
-    const goals = [theirKing?.pos, theirDepot ?? undefined]
+    const goals = [theirKing?.pos, isKing ? theirDepot ?? undefined : undefined]
       .filter((g): g is Vec2 => g !== undefined)
       .sort((a, b) => chebyshev(me.pos, a) - chebyshev(me.pos, b));
     const allow = alone ? safeFrom(s, me.side, unitId) : undefined;
@@ -290,7 +290,9 @@ function watchOf(state: BattleState, side: Side, keeper: UnitId): Watch {
     : [];
   const raiders = depot ? depotRaiders(state, side, depot, keeper) : [];
   const assets = [king?.pos, depot ?? undefined].filter((a): a is Vec2 => a !== undefined);
-  const near = (e: UnitState): boolean => assets.some((a) => chebyshev(e.pos, a) <= GUARD_RADIUS);
+  // 군량고는 적 King만 노릴 수 있다 — 다른 적은 군량고 곁에 와도 침입자가 아니다
+  const near = (e: UnitState): boolean => (king !== undefined && chebyshev(e.pos, king.pos) <= GUARD_RADIUS)
+    || (e.piece === 'King' && depot !== null && chebyshev(e.pos, depot) <= GUARD_RADIUS);
   const intruders = new Set<UnitId>([...enemies.filter(near).map((e) => e.id), ...kingThreats, ...raiders]);
   if (intruders.size === 0) return { depot, kingThreats, raiders, intruders, responders: [] };
 
@@ -351,7 +353,7 @@ function saferCell(state: BattleState, unitId: UnitId): Vec2 | undefined {
 }
 
 /**
- * 다음 걸음에 `side`의 군량고로 들어올 수 있는 적. **`keeper`가 비켜 섰다고 가정하고** 잰다 —
+ * 다음 걸음에 `side`의 군량고로 들어올 수 있는 **적 King**(군량고는 King만 탈취한다). **`keeper`가 비켜 섰다고 가정하고** 잰다 —
  * 지키고 서 있는 장수가 「노리는 적이 없다」로 읽혀 자리를 뜨면 바로 뚫린다.
  * 조종당하는 적은 넣지 않는다(그 이동은 탈취가 아니다).
  */
@@ -361,7 +363,7 @@ function depotRaiders(state: BattleState, side: Side, depot: Vec2, keeper: UnitI
     ? { ...state, units: { ...state.units, [keeper]: { ...k, alive: false } } }
     : state;
   return aliveUnits(probe)
-    .filter((u) => u.side !== side && !u.control)
+    .filter((u) => u.side !== side && !u.control && u.piece === 'King')
     .filter((u) => legalMovesFor(probe, u.id).some((p) => samePos(p, depot)))
     .map((u) => u.id);
 }
@@ -601,7 +603,7 @@ function unstick(state: BattleState, unitId: UnitId, allow?: (p: Vec2) => boolea
   const depot = supplyDepotOf(state, other(me.side));
   const enemies = aliveUnits(state).filter((u) => u.side !== me.side);
   const king = enemies.filter((u) => u.piece === 'King').map((u) => u.id);
-  const goal = (p: Vec2): boolean => (depot !== null && samePos(p, depot)) || hitsAny(state, unitId, new Set(king))(p);
+  const goal = (p: Vec2): boolean => (me.piece === 'King' && depot !== null && samePos(p, depot)) || hitsAny(state, unitId, new Set(king))(p);
   return pathStep(state, unitId, goal, allow) ?? pathStep(state, unitId, hitsAny(state, unitId, new Set(enemies.map((u) => u.id))), allow);
 }
 
