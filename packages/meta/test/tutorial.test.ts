@@ -4,11 +4,11 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { officerById } from '@samchess/data';
+import { OFFICERS, officerById } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
   ALL_TUTORIALS, BASIC_TUTORIALS, DUEL_TUTORIALS, SORTIE_TUTORIALS, S_TUTORIAL_HISTORY, S_TUTORIAL_OFFICERS, SERVER_OWNED_FIELDS,
-  applyTutorialDone, basicsDone, completeTutorial, sortieGate, createProfile, guardServerOwned, migrateProfile, ownedOfficers,
+  applyTutorialDone, basicsDone, completeTutorial, sortieGate, createProfile, guardServerOwned, migrateProfile, newInstance, ownedOfficers,
   sTutorialId, tutorialList, tutorialStatus,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
@@ -159,18 +159,53 @@ describe('저장', () => {
 });
 
 describe('첫 클리어 보상 (2026-11-11 기획자) — 군량 1 · 자재 1 · C~D급 카드 1장, 처음 한 번만', () => {
-  it('처음 끝내면 셋을 다 받고, 카드는 C 또는 D급이며 계정에 들어간다', () => {
+  it('처음 끝내면 셋을 다 받는다 — 첫 판은 덱에 없던 D급 장수가 계정에 든다 (2026-11-30 결정 4)', () => {
     const p = { ...fresh(), grain: 0 };
     const { profile, rewards } = completeTutorial(p, 'basic-1', 12345);
     assert.ok(rewards, '첫 클리어인데 보상이 없다');
     assert.equal(rewards.grain, 1);
     assert.equal(rewards.materials, 1);
     assert.equal(rewards.cards.length, 1);
-    assert.ok(['C', 'D'].includes(rewards.cards[0]!.grade), `카드 등급이 ${rewards.cards[0]!.grade}`);
+    assert.equal(rewards.cards[0]!.grade, 'D');
+    assert.ok(!ownedOfficers(p).includes(rewards.cards[0]!.officer), '이미 있던 장수다 — 덱에 없는 장수여야 한다');
+    assert.ok(profile.roster[rewards.cards[0]!.officer], '받은 장수가 궁궐에 없다');
     assert.equal(profile.grain, 1);
     assert.equal(profile.materials, p.materials + 1);
-    assert.ok(ownedOfficers(profile).includes(rewards.cards[0]!.officer), '받은 카드의 장수가 계정에 없다');
     assert.equal(tutorialStatus(profile, 'basic-1'), 'done');
+  });
+
+  it('전투 기초 다섯을 끝낸 차례대로 D → C → B → A → S 새 장수 — 시작 다섯 + 다섯 = 열 명, 모두 다른 장수', () => {
+    let p = fresh();
+    const start = ownedOfficers(p);
+    const got: string[] = [];
+    SORTIE_TUTORIALS.forEach((id, i) => {
+      const r = completeTutorial(p, id, 100 + i);
+      p = r.profile;
+      got.push(r.rewards!.cards[0]!.grade);
+      assert.ok(!start.includes(r.rewards!.cards[0]!.officer));
+    });
+    assert.deepEqual(got, ['D', 'C', 'B', 'A', 'S']);
+    assert.equal(ownedOfficers(p).length, 10);
+    assert.equal(Object.keys(p.cards).length, 0, '새 장수는 카드가 아니라 궁궐로 든다');
+  });
+
+  it('등급은 어느 판인가가 아니라 몇 번째인가로 정한다 — 일기토를 첫째로 끝내도 D', () => {
+    // 판이 열리는 순서는 정해져 있어 손으로 적어 둔 계정으로 본다(기본 셋을 끝낸 것으로 적되 보상은 안 받은 계정)
+    const p = finishBasics(fresh());
+    const { rewards } = completeTutorial(p, 'basic-duel', 3);
+    assert.equal(rewards!.cards[0]!.grade, 'A', '기본 셋 뒤의 넷째 판이다');
+  });
+
+  it('그 등급에 덱에 없는 장수가 없으면 그 등급의 보유 장수 카드 1장 (결정 대기 ③)', () => {
+    const p = fresh();
+    const allD = OFFICERS.filter((o) => o.grade === 'D').map((o) => o.id as OfficerId);
+    const full: PlayerProfile = { ...p, roster: { ...p.roster, ...Object.fromEntries(allD.map((id) => [id, newInstance(id)])) } };
+    const { profile, rewards } = completeTutorial(full, 'basic-1', 5);
+    const card = rewards!.cards[0]!;
+    assert.equal(card.grade, 'D');
+    assert.ok(allD.includes(card.officer));
+    assert.equal(profile.cards[card.officer], 1, '보유 장수라 카드 한 장으로 든다');
+    assert.equal(ownedOfficers(profile).length, ownedOfficers(full).length, '새 장수는 안 든다');
   });
 
   it('다시 끝내면 보상이 없고 계정도 그대로다 — 반복으로 카드를 모으지 못한다', () => {
@@ -180,10 +215,13 @@ describe('첫 클리어 보상 (2026-11-11 기획자) — 군량 1 · 자재 1 �
     assert.equal(again.profile, once);
   });
 
-  it('S급 판도 처음엔 보상을 준다', () => {
+  it('S급 판은 처음엔 그 장수의 카드 1장 (2026-11-30 결정 4)', () => {
     const p = finishBasics(fresh());
-    const { rewards } = completeTutorial(p, sTutorialId(starterS(p)), 7);
-    assert.ok(rewards && rewards.cards.length === 1);
+    const s = starterS(p);
+    const { profile, rewards } = completeTutorial(p, sTutorialId(s), 7);
+    assert.deepEqual(rewards!.cards, [{ officer: s, grade: 'S' }]);
+    assert.equal(profile.cards[s], (p.cards[s] ?? 0) + 1);
+    assert.equal(rewards!.grain + rewards!.materials > 0, true, '군량 · 자재도 함께(결정 대기 ②)');
   });
 
   it('잠긴 판은 여전히 던진다 — 보상으로 순서를 건너뛰지 못한다', () => {

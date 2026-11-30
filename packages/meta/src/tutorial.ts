@@ -10,16 +10,17 @@
  * - **해금은 저장하지 않고 계산한다.** S급 판이 보이는가 = `ownedOfficers()`(풀 + 보관함)에 그 장수가 있는가.
  *   카드를 얻는 길(가챠 · 전투 보상 · 우편 · 관리자 지급)마다 「해금」을 켜는 코드를 두면, 한 길이 빠졌을 때
  *   조용히 안 열린다.
- * - **완료 기록만 저장한다** — `PlayerProfile.tutorial`, 서버 소유(`SERVER_OWNED_FIELDS`). 보상이 없으므로
- *   재생 검증은 하지 않는다 — 건너뛰어 얻는 것은 [출정하기]가 일찍 열리는 것뿐이다.
+ * - **완료 기록만 저장한다** — `PlayerProfile.tutorial`, 서버 소유(`SERVER_OWNED_FIELDS`). 재생 검증은 하지 않는다 —
+ *   첫 클리어 보상(`completeTutorial`)의 ⚠ 참조.
  * - **판에 서는 장수는 데이터에 고정이다** — 계정의 카드와 무관하게 언제나 같은 연출(`tutorialBattles.ts`).
  *
  * 순수 함수다. 시계 · 난수를 들이지 않는다.
  */
 
 import { OFFICERS } from '@samchess/data';
-import type { OfficerId } from '@samchess/rules';
-import { ownedOfficers } from './profile.ts';
+import { hash32 } from '@samchess/rules';
+import type { Grade, OfficerId } from '@samchess/rules';
+import { addCard, ownedOfficers, poolSeatsFree } from './profile.ts';
 import { garrisonGate } from './garrison.ts';
 import { raidBlocksSortie } from './raid.ts';
 import { grantRewards } from './rewards.ts';
@@ -176,22 +177,53 @@ export function applyTutorialDone(profile: PlayerProfile, id: TutorialId): Playe
 }
 
 /**
- * **튜토리얼 첫 클리어 보상** (2026-11-11 기획자) — 군량 1 · 자재 1 · C~D급 장수 카드 1장(보유 · 미보유 가리지 않음).
+ * **튜토리얼 첫 클리어 보상** (2026-11-11 기획자 · 2026-11-30 부대 통합에서 장수 몫을 바꿨다 — 결정 4) —
+ * 군량 1 · 자재 1(이 몫, 남기기로 했다 — 결정 대기 ②) + 장수 하나(`tutorialOfficerReward`).
  * 전투 기초 · S급 모두, **처음 끝낼 때 한 번만**이다 — [다시 하기]로 반복해 카드를 모으는 길을 막는다.
- * 엑셀(`economy.json`)의 보상표에 줄이 없어 여기 적는다 — 엑셀은 읽기 전용이라 줄을 더하려면 기획 쪽에서 넣는다.
  */
 export const TUTORIAL_REWARD: RewardSpec = {
-  cards: [{ owned: ['C', 'D'], fresh: ['C', 'D'] }],
+  cards: [],
   materials: 1,
   grain: 1,
 };
+
+/**
+ * 전투 기초 다섯을 **끝낸 차례대로** 받는 새 장수의 등급 (2026-11-30 기획자 결정 4) — 첫째 D · 둘째 C · 셋째 B · 넷째 A · 다섯째 S.
+ * 어느 판을 먼저 끝냈는지가 아니라 **몇 번째로** 끝냈는지다. 시작 다섯 + 이 다섯 = 열 명이라 공격대 다섯 · 수비대 다섯을 겹침 없이 채운다.
+ */
+export const BASIC_REWARD_GRADES: readonly Grade[] = ['D', 'C', 'B', 'A', 'S'];
+
+/**
+ * 이 판을 처음 끝낸 순간 받는 장수 — **이미 끝냈다고 적은 계정**(`applyTutorialDone` 뒤)을 받는다. 시드는 서버가 만든다.
+ *
+ * - **전투 기초** — n번째로 끝냈으면 `BASIC_REWARD_GRADES[n − 1]` 등급에서 **보유하지 않은** 장수 하나(고르게).
+ *   그 등급에 보유하지 않은 장수가 없거나 궁궐이 가득 찼으면 **그 등급의 보유 장수 카드 1장**(결정 대기 ③), 그것도 없으면 없다.
+ * - **S급** — 그 장수의 카드 1장(「조금만 더 하면 레벨업」의 희망). S급 판은 그 장수를 보유해야 보인다.
+ */
+export function tutorialOfficerReward(done: PlayerProfile, id: TutorialId, seed: number): { officer: OfficerId; grade: Grade } | null {
+  if (isBasicsTab(id)) {
+    const n = BASICS_TAB.filter((b) => tutorialDone(done, b)).length;
+    const grade = BASIC_REWARD_GRADES[n - 1];
+    if (!grade) return null;
+    const owned = new Set<string>(ownedOfficers(done));
+    const ofGrade = OFFICERS.filter((o) => o.grade === grade);
+    const fresh = poolSeatsFree(done) > 0 ? ofGrade.filter((o) => !owned.has(o.id)) : [];
+    const pool = fresh.length > 0 ? fresh : ofGrade.filter((o) => owned.has(o.id));
+    const pick = pool[hash32(seed, 9173 + n) % Math.max(1, pool.length)];
+    return pick ? { officer: pick.id as OfficerId, grade } : null;
+  }
+  const officer = id.slice(2) as OfficerId;
+  const data = OFFICERS.find((o) => o.id === officer);
+  return data ? { officer, grade: data.grade as Grade } : null;
+}
 
 /**
  * 끝냈다고 적고, **처음이면** 보상을 준다 — 서버의 `POST /tutorial/complete`가 부른다(시드는 서버가 만든다).
  * 이미 끝낸 판이면 계정은 그대로이고 `rewards`는 `null`이다(화면은 승리 장면만 보이고 「이미 받았다」고 적는다).
  *
  * ⚠ 판을 재생해 검증하지 않는다 — 판을 안 두고 이 요청만 보내도 끝낸 것으로 적힌다. 얻는 것은 판마다 한 번의
- * 이 작은 보상과 [출정하기]가 일찍 열리는 것뿐이라(판은 서른셋), 재생 검증의 값보다 작다고 보고 남긴 공백이다.
+ * 보상과 [출정하기]가 일찍 열리는 것뿐이라 재생 검증의 값보다 작다고 보고 남긴 공백이다. **2026-11-30부터 전투 기초의 보상이
+ * D ~ S급 새 장수라 이 공백의 값이 커졌다**(계정마다 한 번씩, 다섯 판) — 막을지는 기획자에게 물었다(부대 통합 3단계 기록).
  */
 export function completeTutorial(
   profile: PlayerProfile, id: TutorialId, seed: number,
@@ -199,5 +231,8 @@ export function completeTutorial(
   const first = tutorialStatus(profile, id) !== 'done';
   const done = applyTutorialDone(profile, id);
   if (!first) return { profile: done, rewards: null };
-  return grantRewards(done, TUTORIAL_REWARD, seed);
+  const got = tutorialOfficerReward(done, id, seed);
+  const base = got ? addCard(done, got.officer) : done;
+  const out = grantRewards(base, TUTORIAL_REWARD, seed);
+  return { profile: out.profile, rewards: { ...out.rewards, cards: got ? [got] : [] } };
 }
