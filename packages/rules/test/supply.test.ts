@@ -44,9 +44,9 @@ test('군량고 자리 — 3v3 · 5v5 모두 가운데 열의 진영 끝줄, 도
   assert.equal(supplyDepotOf(raid, 'P2'), null);
 });
 
-test('적 King이 군량고에 들어가 멈추면 그 자리에서 이긴다 — 뒤의 공격은 막힌다', () => {
-  let s = place(battle(), { 'P1-King': { x: 12, y: 1 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 13, y: 2 } });
-  s = giveControl(s, U('P1-King'));
+test('적 군량고에 들어가 멈추면 그 자리에서 이긴다 — 뒤의 공격은 막힌다', () => {
+  let s = place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 13, y: 1 } });
+  s = giveControl(s, U('P1-Rock'));
   const r = apply(s, 'P1', { t: 'move', to: { x: 12, y: 0 } });
   assert.equal(r.state.phase, 'finished');
   assert.equal(r.state.winner, 'P1');
@@ -55,15 +55,11 @@ test('적 King이 군량고에 들어가 멈추면 그 자리에서 이긴다 �
   assert.equal(validate(r.state, 'P1', { t: 'attack', targets: [U('P2-Queen')] }).ok, false);
 });
 
-test('King이 아닌 장수는 군량고에 들어가 멈춰도 탈취가 아니다 (2026-11-30 기획자) · 지나가는 것도 아니다', () => {
-  let s = place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 } });
+test('지나가는 것은 탈취가 아니다', () => {
+  let s = place(battle(), { 'P1-Rock': { x: 14, y: 0 }, 'P2-Bishop': { x: 3, y: 3 } });
   s = giveControl(s, U('P1-Rock'));
-  let r = apply(s, 'P1', { t: 'move', to: { x: 12, y: 0 } });
-  assert.deepEqual(r.state.units[U('P1-Rock')]!.pos, { x: 12, y: 0 });
-  assert.equal(r.state.phase, 'control', 'Rock이 군량고에 섰을 뿐이다');
-
-  s = giveControl(place(battle(), { 'P1-Rock': { x: 14, y: 0 }, 'P2-Bishop': { x: 3, y: 3 } }), U('P1-Rock'));
-  r = apply(s, 'P1', { t: 'move', to: { x: 10, y: 0 } });
+  const r = apply(s, 'P1', { t: 'move', to: { x: 10, y: 0 } });
+  assert.deepEqual(r.state.units[U('P1-Rock')]!.pos, { x: 10, y: 0 });
   assert.equal(r.state.phase, 'control', '군량고를 가로질렀을 뿐이다');
 });
 
@@ -109,36 +105,26 @@ test('자유이동은 적 군량고의 5×5 필드에 내리지 못한다 — �
   assert.ok(moves.some((p) => p.x === 12 && p.y === 13));
 });
 
-test('AI — King은 적 군량고에 닿으면 들어간다, 다른 장수는 이기려고 들어가지 않는다', () => {
-  let s = place(battle(), { 'P1-King': { x: 12, y: 1 }, 'P2-Bishop': { x: 3, y: 3 } });
-  s = giveControl(s, U('P1-King'));
+test('AI — 적 군량고에 닿으면 들어간다', () => {
+  let s = place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 } });
+  s = giveControl(s, U('P1-Rock'));
   const r = takeTurn(s);
   assert.equal(r.state.outcome, 'supplyTaken');
   assert.equal(r.state.winner, 'P1');
-
-  s = giveControl(place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 } }), U('P1-Rock'));
-  const rock = takeTurn(s);
-  assert.notEqual(rock.state.phase, 'finished');
-  assert.notDeepEqual(rock.state.units[U('P1-Rock')]!.pos, { x: 12, y: 0 }, '이기지도 못하는 칸으로 갔다');
 });
 
-test('AI — 제 군량고를 노리는 적 King을 못 죽이면 군량고 칸에 올라서고, 서 있으면 떠나지 않는다', () => {
-  let s = place(battle(), { 'P1-King': { x: 13, y: 1 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 11, y: 1 } });
+test('AI — 제 군량고를 노리는 적을 못 죽이면 군량고 칸에 올라서고, 서 있으면 떠나지 않는다', () => {
+  let s = place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 11, y: 1 } });
   s = giveControl(s, U('P2-Queen'));
   let r = takeTurn(s);
   assert.deepEqual(r.state.units[U('P2-Queen')]!.pos, { x: 12, y: 0 });
   assert.notEqual(r.state.outcome, 'supplyTaken');
 
   // 이미 서 있으면 그대로 지킨다
-  s = place(battle(), { 'P1-King': { x: 13, y: 1 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 12, y: 0 } });
+  s = place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 12, y: 0 } });
   s = giveControl(s, U('P2-Queen'));
   r = takeTurn(s);
   assert.deepEqual(r.state.units[U('P2-Queen')]!.pos, { x: 12, y: 0 });
-
-  // 군량고에 닿는 것이 King이 아니면 지키러 올라서지 않는다 — 탈취할 수 없는 적이다
-  s = giveControl(place(battle(), { 'P1-Rock': { x: 12, y: 4 }, 'P2-Bishop': { x: 3, y: 3 }, 'P2-Queen': { x: 11, y: 1 } }), U('P2-Queen'));
-  r = takeTurn(s);
-  assert.notDeepEqual(r.state.units[U('P2-Queen')]!.pos, { x: 12, y: 0 }, 'Rock은 군량고를 못 뺏는데 올라섰다');
 });
 
 // ── 목표를 따라 걷는 AI (2026-10-19 기획자: 적 King · 적 군량고를 노리고, 내 King · 내 군량고를 지킨다) ──
@@ -185,13 +171,12 @@ test('AI — 위협이 없으면 King은 제자리를 지키고, 홀로 남은 K
   assert.ok(r.state.units[U('P1-King')]!.pos.y < 17, `홀로 남은 King이 안 나섰다 — ${JSON.stringify(r.state.units[U('P1-King')]!.pos)}`);
 });
 
-test('AI — 위협이 없을 때 장수는 적 King으로 간다 — 군량고가 더 가까워도 (King만 탈취한다, 2026-11-30)', () => {
+test('AI — 위협이 없을 때 장수는 적 King · 적 군량고 중 가까운 쪽으로 간다', () => {
   // 두 목표가 **다른 걸음**을 고르게 둔다(Rock은 십자로 걷는다) — 군량고(12, 0)면 위로(14, 6), 적 King이면 왼쪽으로(10, 10)
   const at = { 'P1-Rock': { x: 14, y: 10 }, 'P2-Bishop': { x: 22, y: 2 }, 'P2-Queen': { x: 24, y: 3 } };
   let s = giveControl(place(battle(), { ...at, 'P2-King': { x: 2, y: 2 } }), U('P1-Rock'));
   let to = takeTurn(s).state.units[U('P1-Rock')]!.pos;
-  assert.notDeepEqual(to, { x: 14, y: 6 }, '군량고로 갔다 — King이 아니면 탈취할 수 없다');
-  assert.ok(Math.max(Math.abs(to.x - 2), Math.abs(to.y - 2)) < 12, `적 King(2, 2)으로 안 다가갔다 — ${JSON.stringify(to)}`);
+  assert.deepEqual(to, { x: 14, y: 6 }, '군량고가 더 가깝다 — 위로');
 
   // 적 King이 더 가까우면(거리 8 < 군량고 10) 그쪽으로 — 왼쪽으로 곧게
   s = giveControl(place(battle(), { ...at, 'P2-King': { x: 6, y: 10 } }), U('P1-Rock'));
