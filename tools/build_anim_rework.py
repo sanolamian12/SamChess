@@ -44,11 +44,11 @@ ATTACK3 = """고패 공손월 곽가 곽도 곽사 곽적 관평 괴월 국의 �
 손견 손관 손환 송비 송충 송헌 순상 신명 악진 악취 안량 양앙 양임 양현 양회 엄강 엄안 엄준 여건 여광 여몽 여포 염포 오란 오반 왕찬 왕철 왕충
 왕해 요화 우금 우번 원소 위속 유기 유장 유종 유현 이각 이규 이이 이적 이전 이풍 이회 장기 장막 장무 장비 장소 장송 장수 장완 장위 장윤 장합
 장흠 저수 전풍 제갈근 제갈량 조범 조비 조성 조순 조잠 조조 조진 조홍 조휴 주강 주비 주연 주유 주태 진기 진등 진무 진식 진응 진진 차주 채모
-채중 초촉 축융 태사자 포륭 하후걸 하후덕 하후돈 하후은 학맹 학소 한맹 한영 한호 허유 허저 형도영 호진 황개 황충 후성 마연 유비 장획 마속""".split()
+채중 초촉 축융 태사자 포륭 하후걸 하후덕 하후돈 하후은 학맹 학소 한맹 한영 한호 허유 허저 형도영 호진 황개 황충 후성 마연 유비 장획 손권 관우""".split()
 WALK3 = "관우 고창 맹숙 미축 방통 동량 동소".split()
-WALK2 = "유비 이회 전풍 제갈근 제갈량 조루 조조 조홍 주태 진궁 진림 진손 한영 한현 한호 형도영 장윤 마속".split()
-REDO = {"마속": ["평상", "피격"]}            # 동작 통째로 (공격 · 이동은 위 목록에 함께 넣었다)
-CELLS = {("마등", 7), ("맹숙", 8), ("기령", 9), ("유현", 0), ("황개", 14)}
+WALK2 = "유비 이회 전풍 제갈근 제갈량 조루 조조 조홍 주태 진궁 진림 진손 한영 한현 한호 형도영 장윤".split()
+REDO: dict[str, list[str]] = {}            # 동작 통째로 (마속은 아래 FULL로 옮겼다)
+CELLS = {("마등", 7), ("맹숙", 8), ("기령", 9), ("유현", 0), ("황개", 14), ("관평", 14)}
 
 # 기획자가 준 까닭 — 작업판 머리에 보인다
 WHY: dict[str, list[str]] = {}
@@ -57,9 +57,10 @@ def why(names, text):
         WHY.setdefault(n, []).append(text)
 why(ATTACK3[:-4], "공격: 둘째 · 셋째 장이 거의 같다 → 연속 세 장으로")
 why("마연", "공격: 세 장 전부 쌍칼을 휘두르는 모션으로")
-why("유비", "공격: 쌍검을 둘 다 쓰는 모션으로")
+why("유비", "공격: 쌍검을 든다 → 오른손 검으로 베며 왼손 검으로 막는다 → 왼손 검으로 찌르며 오른손 검으로 막는다")
 why("장획", "공격: 쌍검을 교차로 휘두르는 모션으로")
-why("마속", "마법을 뺀 전부(평상 · 이동 · 공격 · 피격)에 훼손이 보인다 → 새로")
+why("장비", "공격: 장팔사모를 땅에 꽂는다 → 숨을 힘껏 들이마셔 가슴이 부푼다 → 사자후를 내뱉는다")
+why("마속", "옛 그림의 하체가 뭉개져 새로 받아도 따라 훼손됐다 → 새로 받은 평상 3칸만 보고 나머지를 전부 새로 (2026-11-30)")
 why("관우 고창 맹숙 미축 방통", "이동: 두 장이 거의 같다 → 연속 세 장으로")
 why("관우 동량 동소", "이동: 셋 다 비슷하다 → 새로")
 why(WALK2[:16], "이동: 걸음 두 장(5 · 6칸)을 새로")
@@ -69,16 +70,23 @@ why("맹숙", "공격: 둘째 장(8)을 타자가 직구를 맞추듯 도끼날�
 why("기령", "공격: 마지막 장(9)이 잘렸다 → 새로")
 why("유현", "평상 0칸만 머리가 너무 크다 → 다른 칸에 맞춰 새로")
 why("황개", "피격 14칸에 창날이 양쪽에 있다 → 한쪽만 있는 그림으로")
+why("관평", "피격 14칸만 두건이 흰색이다 → 다른 칸처럼 파란 두건으로")
 
 # ───────────────────────────── 공격 세 장 — 무기 갈래 ─────────────────────────────
 
 CATS = {   # 갈래 → (한국어, 세 장)
     "fist": ("주먹", (
         "HANDS UP — a boxer's guard: both fists raised in front of the face, elbows in, weight on the back foot",
-        "LEFT HOOK — the LEFT fist swings in a wide horizontal arc toward the enemy on the right, the shoulders "
-        "twisting into the punch, a short motion-blur arc behind the fist",
-        "RIGHT HOOK landing — the RIGHT fist fully extended toward the right at head height, the whole body rotated "
-        "forward into the blow, a motion-blur arc behind the fist")),
+        "LEFT-HAND JAB. Only the LEFT arm is extended: the left fist punches straight out to the right at full reach. "
+        "The RIGHT arm is NOT extended — the right fist stays tucked at the chin",
+        "RIGHT-HAND HOOK. Only the RIGHT arm attacks; the LEFT arm is NOT extended. "
+        "LEFT arm: pulled all the way back, elbow bent, left fist at the chin. "
+        "RIGHT arm: swung forward and around to the right in a horizontal hook, elbow bent about 90 degrees at "
+        "shoulder height, the right fist out in front at the enemy's head height — the right fist is the forward-most "
+        "point of the body. "
+        "Body: hips and shoulders twisted hard toward the right so the right shoulder is now in front, the right heel "
+        "lifted and pivoting, a curved motion-blur arc behind the right fist. "
+        "This is NOT a jab, NOT a guard pose and NOT a raised arm — the right fist must clearly hit forward")),
     "spear": ("창", (
         "READY — the polearm held firmly in both hands, the blade pointing to the right, the body coiled back, "
         "weight on the back foot",
@@ -124,10 +132,50 @@ SPECIAL_ATTACK = {
         "SECOND SLASH — the other blade sweeps horizontally toward the right, both arms now spread, both blades "
         "visible, a wide motion-blur arc"), "the character wields TWIN BLADES (two matching swords, one in each hand)"),
     "유비": ("쌍검(전용)", (
-        "READY — the twin swords raised, one in EACH hand, both blades pointing toward the right",
-        "LEFT SWORD — the left-hand sword slashes down toward the right while the right-hand sword is held high",
-        "RIGHT SWORD — the right-hand sword sweeps horizontally toward the right while the left-hand sword guards, "
-        "BOTH swords clearly in use"), "the character wields TWIN SWORDS, one in each hand, and uses both"),
+        "READY — holding the twin swords, one in EACH hand, both raised in front of the body with the blades "
+        "pointing toward the right, feet planted ready to strike",
+        "RIGHT-HAND SLASH + LEFT GUARD — the RIGHT-hand sword swings in a big slashing arc toward the right (the "
+        "attack), while the LEFT-hand sword is held up across the front of the body in a defensive guard, blade "
+        "angled to block. Only the right sword attacks in this frame",
+        "LEFT-HAND THRUST + RIGHT GUARD — the LEFT-hand sword thrusts straight forward toward the right with the "
+        "left arm fully extended and the sword tip as the forward-most point (the attack), while the RIGHT-hand "
+        "sword is pulled back and held up near the body in a defensive guard. Only the left sword attacks in this "
+        "frame"), "the character wields TWIN SWORDS, one in each hand. Frame 2 = RIGHT sword slashes, LEFT sword "
+        "guards. Frame 3 = LEFT sword thrusts, RIGHT sword guards. The two frames must look clearly different — "
+        "the attacking hand switches from right to left"),
+    # 2026-11-30 기획자 — 다른 장수들의 새 공격에 비해 움직임이 밋밋하다 → 언월도를 크게 쓰는 역동적인 세 장
+    "관우": ("언월도 · 역동(전용)", (
+        "POWER WIND-UP — the Green Dragon crescent glaive swung up and BACK over the shoulder with both hands, the "
+        "blade high behind the head, the body twisted far back and crouched low like a coiled spring, the front foot "
+        "lifted to step in, the long beard and the cloak flung back by the motion",
+        "OVERHEAD CLEAVE — a huge lunge toward the right: the front foot stamped far forward in a deep stance, the "
+        "glaive brought down from high above in a vertical arc, the crescent blade at chest height in front of the "
+        "body, a big motion-blur arc trailing from above, beard and cloak whipping forward",
+        "SPINNING SWEEP finish — the whole body rotated through the swing, the glaive at FULL reach toward the right "
+        "in a wide horizontal crescent, the blade the forward-most point, the back leg extended behind, a large "
+        "sweeping wind arc around the blade, beard and cloak streaming — the most powerful, heroic pose of all"),
+        "this attack must be MUCH more dynamic than a normal one: big lunges, deep stances, full-body rotation, the "
+        "whole body moving, not just the arms. The character wields the Green Dragon Crescent Blade (a long-handled "
+        "glaive with a big curved blade), with both hands"),
+    # 2026-11-30 기획자 — 무기를 휘두르지 않고 사자후(고함)로 친다
+    "장비": ("사자후(전용)", (
+        "PLANT THE SPEAR — he drives the Serpent Spear (a long spear with a wavy snake-shaped blade) point-down into "
+        "the ground beside him with one hand; the spear stands upright, stuck in the ground, and he lets go of it or "
+        "rests a hand on its shaft, feet planted wide, glaring toward the right",
+        "DEEP BREATH IN — he inhales as hard as he can: the chest and belly visibly SWOLLEN and puffed out, the "
+        "shoulders raised high, the head tilted slightly back, mouth closed or nostrils flared, fists clenched at "
+        "his sides, the whole body tense and bigger than normal like a drawn bow. The spear still stands in the "
+        "ground beside him",
+        "LION'S ROAR — he leans toward the right and ROARS with the mouth wide open, the jaw dropped, the eyes "
+        "blazing, the beard and hair blown back, the chest thrust forward, the arms flung out or fists pumped. A "
+        "powerful shockwave bursts from his mouth toward the right: several bold concentric sound-wave arcs and "
+        "speed lines spreading out wide, so the deafening, thunderous sound is felt at a glance — the most "
+        "impactful pose of all. The spear still stands in the ground beside him"),
+        "this attack is NOT a weapon swing — it is a LION'S ROAR (a battle shout that blasts the enemy). The Serpent "
+        "Spear is planted in the ground in frame 1 and STAYS standing there in frames 2 and 3, the same spear in "
+        "the same place (this replaces the usual rule that the weapon stays in the hands). Frame 2 = the big "
+        "in-breath with a swollen chest, frame 3 = the roar with the sound-wave effect. The sound waves are drawn "
+        "as clean effect lines in the colours of the character art (no text, no letters)"),
     "장획": ("쌍검 교차(전용)", (
         "READY — the twin hook swords crossed in an X in front of the chest",
         "ONE BLADE — one sword slashes diagonally from upper left to lower right, the other drawn back",
@@ -163,12 +211,26 @@ RIGHT = ("Facing: in EVERY frame the character faces RIGHT — face, chest and f
          "the image; the enemy is off-frame on the right. Never mirror or flip the character, never turn around "
          "between frames.")
 HEAD = ("IMPORTANT: the background must be solid pure BLACK (#000000) — never white, never grey, never transparent.")
+# 2026-11-30 기획자 — 손견 공격의 신발이 검게 뭉개져 나왔다(원래는 청록 · 금 정강이에 갈색 신발). 검은 바탕을 지우는 굽기가
+# 몸 안의 검은 덩어리까지 지우므로 발 · 신발을 참고 그림 색 그대로, 바탕보다 밝게 그리라고 모든 요청에 적는다.
+FEET = ("FEET: draw both feet and boots completely, with the SAME colours and details as in the attached image — do "
+        "not darken them. No part of the character (boots, soles, hair, armour, shadows) may be pure black or merge "
+        "into the black background: dark parts are dark brown / dark grey with visible highlights, inside a clean "
+        "outline. No holes, gaps or black patches inside the body.")
 
 
 def text(o, row, img_label, body, rows, cols, extra=""):
     return (f"Attached image: {img_label} of this character, cut from its finished animation sheet (black "
-            f"background).\n\n{HEAD}\n\n{style(o, row)}{(' ' + extra) if extra else ''}\n\n{body}\n\n{RIGHT}\n\n"
+            f"background).\n\n{HEAD}\n\n{style(o, row)}{(' ' + extra) if extra else ''}\n\n{body}\n\n{FEET}\n\n{RIGHT}\n\n"
             f"{grid(rows, cols)}\n\n{BG}")
+
+
+# 2026-11-30 기획자 — 맨손 장수의 둘째 · 셋째 장이 둘 다 레프트 잽으로 나왔다. 셋째는 반대 손의 라이트 훅으로 못 박는다.
+# 곽적은 셋째 장이 「오른손 가드를 머리로 올린 레프트 잽」으로 나왔다 → 셋째 장은 왼팔을 거두고 오른 주먹이 맨 앞.
+FIST_EXTRA = ("THE MOST IMPORTANT RULE: frame 2 = LEFT-HAND JAB, frame 3 = RIGHT-HAND HOOK. "
+              "In frame 2 the LEFT arm is the extended one. In frame 3 the LEFT arm is pulled back to the chin and the "
+              "RIGHT fist is the one thrown forward. Frame 3 must never show the left arm extended and must never "
+              "show the right arm only raised as a guard. If frame 3 has the left arm forward, redraw frame 3.")
 
 
 def attack3(o, row, cat):
@@ -176,7 +238,7 @@ def attack3(o, row, cat):
         _, (a, b, c), extra = SPECIAL_ATTACK[o["name"]]
     else:
         _, (a, b, c) = CATS[cat]
-        extra = ""
+        extra = FIST_EXTRA if cat == "fist" else ""
     body = (
         "ATTACK (3 frames, one continuous motion) — these 3 frames REPLACE the old attack pose shown on the right of "
         "the attached image (it is there only to show the weapon and grip; do not copy it). The game plays idle → "
@@ -261,6 +323,12 @@ def single(o, row, cell):
             "ONE FRAME — the plain IDLE standing pose, relaxed and calm, holding the same items. The head and body "
             "must be EXACTLY the same size and proportions as in the attached frames — the head must NOT be bigger. "
             "Facing the same way as the attached frames.")
+    elif n == "관평":   # 14 — 두건 색 (2026-11-30 기획자)
+        lab, body = "the OLD hit pose (left) and the idle pose (right)", (
+            "ONE FRAME — redraw the HIT pose (left of the attached image): flinching from a blow that came from the "
+            "right, still facing right, same pose and expression. Fix the HEADBAND: in the old hit pose it is WHITE, "
+            "which is wrong — it must be the same BLUE headband as in the idle pose (right of the attached image), "
+            "same colour, same knot and trailing ends. Everything else stays as in the old hit pose.")
     else:   # 14
         lab, body = "the OLD hit pose (left) and the next frame (right)", (
             "ONE FRAME — redraw the HIT pose (left of the attached image): flinching from a blow that came from the "
@@ -271,6 +339,88 @@ def single(o, row, cell):
 
 REF_CELLS = {"attack3": (0, 9), "walk3": (0, 4), "walk2": (4,), "idle3": (0,), "hurt3": (14,),
              7: (8, 9), 8: (7, 9), 9: (0, 7, 8), 0: (1, 2, 3), 14: (14, 15)}
+REF_FOR = {("관평", 14): (14, 0)}   # 이 장수의 칸 하나는 참고 그림을 따로 — 두건 색을 평상에서 보인다
+
+
+REF_BG = (0, 0, 0, 255)   # 검정 — 11-30에 잠깐 회색으로 했다가 기획자 요청으로 되돌림
+
+
+# 2026-11-30 기획자 — 마속은 옛 그림(이동 · 공격 · 피격)의 하체가 뭉개져, 그걸 참고로 주면 새로 받아도 하체가 훼손돼 왔다.
+# 새로 받은 평상 3칸(원본/마속_평상.jpg)만 참고 그림으로 주고 나머지 동작을 전부 새로 그리게 한다 — 옛 시트는 안 쓴다.
+FULL = {"마속": "마속_평상.jpg"}
+FULL_HOLD = {"마속": "a bamboo-slip scroll (a rolled bundle of bamboo strips)"}
+
+
+def full_ref(name: str) -> Image.Image:
+    im = Image.open(OUT / "원본" / FULL[name]).convert("RGB")
+    w = 1600
+    return im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if im.width > w else im
+
+
+def full_text(o, row, body, rows, cols):
+    hold = FULL_HOLD[o["name"]]
+    return (
+        "Attached image: this character's NEW idle animation (3 frames, black background). It is the ONLY reference — "
+        "there is no other picture of this character. Draw the SAME character exactly as in it: same face, hairstyle "
+        "and hair ornament, same green robe with gold trim, same sash, same trousers and boots, same colours, same "
+        f"chibi proportions and the same pixel-art style and outline. The character holds {hold}, as in the "
+        "attached image. Make the character the same size as in the attached image.\n\n"
+        f"{HEAD}\n\n{body}\n\n{FEET}\n\n{RIGHT}\n\n{grid(rows, cols)}\n\n{BG}")
+
+
+def full_stand(o, row):
+    return full_text(o, row, (
+        "STANDING POSE (1 frame) — the plain, calm idle stance the game shows while the character waits: standing "
+        "upright, relaxed, the scroll held at the chest as in the attached image, body turned slightly toward the "
+        "right. Not one of the three attached frames — the quiet base pose they start from and return to."), 1, 1)
+
+
+def full_walk(o, row):
+    return full_text(o, row, (
+        "WALK CYCLE (3 frames) — the game loops frame 1 → 2 → 3 → 2 → 1 … A strict SIDE VIEW walking toward the "
+        "right, walking in place (not travelling). Frame 1: CONTACT — the RIGHT leg stepped forward, heel down, the "
+        "other leg behind, arms swinging opposite to the legs. Frame 2: PASSING — the standing leg straight under the "
+        "body, the other leg lifted and passing it, the body at its highest point. Frame 3: CONTACT with the OTHER "
+        "foot — the LEFT leg now forward and the arm swing reversed. Both legs and both boots are clearly visible "
+        "below the robe in every frame. The head is the SAME size in every frame; only the body bobs a little. The "
+        "scroll is carried the same way in all three frames."), 1, 3)
+
+
+def full_attack(o, row):
+    _, (a, b, c) = CATS["scroll"]
+    return full_text(o, row, (
+        "ATTACK (3 frames, one continuous motion) — the game plays idle → frame 1 → frame 2 → frame 3, and frame 3 is "
+        "held the longest, so make it the strongest, most readable pose. The rolled bamboo scroll is used like a "
+        f"short club. Frame 1: {a}. Frame 2: {b}. Frame 3 (final attack pose): {c}. "
+        "The three frames must be clearly different — big, exaggerated game-animation movement, readable at a small "
+        "sprite size, with a wide stance so both legs and boots show. The scroll stays the same object in the same "
+        "hand(s); both arms keep natural shapes. The whole scroll and every motion effect stay inside the frame's own "
+        "cell with a margin. Fierce, focused expression; no hit sparks, no pained face."), 1, 3)
+
+
+def full_magic(o, row):
+    return full_text(o, row, (
+        "SPELL-CASTING LOOP (4 frames, a 2 × 2 grid) — the character stands firmly, the bamboo scroll raised and "
+        "unrolled a little in one hand, the other hand forming a sign in front of the chest, eyes half-closed in "
+        "concentration. A ring of soft GREEN magic light and small glowing glyphs circles the character. Across the "
+        "4 frames the character murmurs an incantation: mouth opening and closing, hands shifting slightly, sleeves "
+        "and hair lifted by a faint magical breeze. The ring and particles drift, rotate and twinkle — each frame "
+        "they move a little along the circle, some sparkle brighter while others fade. Frame 4 loops back into "
+        "frame 1. The body pose stays basically the same, feet planted, both boots visible. Keep the whole effect "
+        "compact around the character: every particle of a frame stays inside that frame's own cell."), 2, 2)
+
+
+def full_hurt(o, row):
+    k = fall_kind(o["grade"])
+    a, b = FALL_MID[k]
+    return full_text(o, row, (
+        "HIT AND GOING DOWN (4 frames) — the blow came from the RIGHT, so the character keeps facing right and falls "
+        "BACKWARD to the LEFT. Frame 1 (hit pose): struck — the body jolted back to the left, pained face with eyes "
+        "squeezed shut and teeth gritted, the arms thrown out, a small burst of impact dust on the right side of the "
+        "body; both legs still visible, the feet sliding back. "
+        f"Frame 2: {a}. Frame 3: {b}. Frame 4 (final pose): the character {FALL[k]}."
+        f"{FALL_HEIGHT[k].replace('frame 3', 'frame 4').replace('the three frames', 'frames 2 to 4')} If the "
+        "character lies down, the HEAD is on the LEFT and the feet on the right."), 1, 4)
 
 
 def ref_image(sheet: np.ndarray, cells) -> Image.Image:
@@ -282,7 +432,7 @@ def ref_image(sheet: np.ndarray, cells) -> Image.Image:
     x0, x1 = max(0, xs.min() - pad), min(CW, xs.max() + pad + 1)
     strip = np.concatenate([p[y0:y1, x0:x1] for p in parts], axis=1)
     im = Image.fromarray(strip, "RGBA")
-    bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
+    bg = Image.new("RGBA", im.size, REF_BG)
     bg.alpha_composite(im)
     out = bg.convert("RGB")
     return out.resize((int(out.width * REF_SCALE), int(out.height * REF_SCALE)), Image.LANCZOS)
@@ -294,7 +444,7 @@ def main() -> int:
         rd = csv.reader(f, delimiter="\t")
         next(rd)
         table = {r[0]: {"holds": r[1], "idle_en": r[3], "holds_ko": r[4] if len(r) > 4 else r[1]} for r in rd if r}
-    names = set(ATTACK3) | set(WALK3) | set(WALK2) | set(REDO) | {n for n, _ in CELLS}
+    names = set(ATTACK3) | set(WALK3) | set(WALK2) | set(REDO) | {n for n, _ in CELLS} | set(FULL)
     bad = sorted(n for n in names if n not in officers)
     if bad:
         print(f"명단에 없는 이름 — {bad}", file=sys.stderr)
@@ -308,10 +458,18 @@ def main() -> int:
 
         def add(key, save, kind, label, what, txt, variants=None, cat=None):
             img = f"ref2/{name}_{kind}.png"
-            ref_image(sheet, REF_CELLS[kind]).save(OUT / img)
+            ref = full_ref(name) if name in FULL else ref_image(sheet, REF_FOR.get((name, kind), REF_CELLS[kind]))
+            ref.save(OUT / img)
             reqs.append({"key": key, "save": save, "img": img, "imgLabel": label, "what": what, "text": txt,
                          **({"variants": variants, "cat": cat} if variants else {})})
 
+        if name in FULL:
+            lab = "새 평상 3칸 (이것만 참고)"
+            add("칸0", f"{name}_칸0", "full", lab, "<b>평상 기본 자세 1칸</b> — 0칸 (옛 액션 시트 칸을 대신한다)", full_stand(o, row))
+            add("이동", f"{name}_이동", "full", lab, "<b>이동 3칸</b> — 4 · 5 · 6칸 전부", full_walk(o, row))
+            add("공격", f"{name}_공격", "full", lab, "<b>공격 3칸</b> — 7 · 8 · 9칸 전부", full_attack(o, row))
+            add("마법", f"{name}_마법", "full", lab, "<b>마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부", full_magic(o, row))
+            add("피격", f"{name}_피격", "full", lab, "<b>피격 4칸</b> — 14칸(맞는 자세)부터 17칸까지 전부", full_hurt(o, row))
         if name in REDO and "평상" in REDO[name]:
             add("평상", f"{name}_평상", "idle3", "평상 자세", "<b>평상 3칸</b> — 평상 → 새 3칸 → 평상", idle3(o, row))
         if name in WALK3:
@@ -332,7 +490,8 @@ def main() -> int:
         for n, c in sorted(CELLS):
             if n == name:
                 add(f"칸{c}", f"{name}_칸{c}", c, {7: "공격 2 · 3칸", 8: "공격 1칸 · 공격 자세", 9: "평상 · 공격 1 · 2칸",
-                                                 0: "평상 1 · 2 · 3칸", 14: "옛 피격 · 다음 칸"}[c],
+                                                 0: "평상 1 · 2 · 3칸",
+                                                 14: "옛 피격 · 평상" if (name, c) in REF_FOR else "옛 피격 · 다음 칸"}[c],
                     f"<b>{c}칸 하나</b>", single(o, row, c))
         if name in REDO and "피격" in REDO[name]:
             add("피격", f"{name}_피격", "hurt3", "피격 자세",
