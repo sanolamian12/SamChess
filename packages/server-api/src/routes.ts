@@ -10,7 +10,7 @@ import type {
 } from '@samchess/meta';
 import type { RankBoard, ReasonParams } from '@samchess/meta';
 import { RANK_BOARDS } from '@samchess/meta';
-import { RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId } from '@samchess/meta';
+import { RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
 import type { RecordFilter, SiegeTab } from '@samchess/meta';
 import { officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
@@ -459,15 +459,22 @@ export function registerRoutes(app: FastifyInstance): void {
   });
 
   /**
-   * 튜토리얼을 끝냈다 (G3, 2026-10-22). 보내는 것은 판 id뿐이다 — 기본 셋이 [출정하기]를 연다.
-   * 잠긴 판(앞 판을 안 끝냈다) · 안 보이는 판(그 S급이 없다)은 409.
+   * 튜토리얼을 끝냈다 (G3, 2026-10-22). 보내는 것은 판 id와 **판마다 이긴 시도의 수**(`logs`, 2026-11-30 부대 통합 4단계) —
+   * 서버가 다시 두어(`replayTutorial`) 판마다 이겼을 때만 적는다. 못 이긴 기록은 422 `tutorial.replay`.
+   * 재생은 계정을 잠그기 **전에** 한다(계정과 무관한 계산이다). 잠긴 판(앞 판을 안 끝냈다) · 안 보이는 판(그 S급이 없다)은 409.
    * 돌려주는 것은 `{ profile, rewards }` — 처음 끝낸 판이면 받은 보상, 다시 한 판이면 `null` (2026-11-11).
    */
   app.post('/tutorial/complete', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const id = (req.body as { id?: unknown } | null)?.id;
+    const body = req.body as { id?: unknown; logs?: unknown } | null;
+    const id = body?.id;
     if (!isTutorialId(id)) return reply.code(400).send({ error: 'unknown tutorial' });
+    const replay = replayTutorial(id, body?.logs);
+    if (!replay.ok) {
+      req.log.warn({ tutorial: id, reason: replay.reason }, '튜토리얼 재생 검증 실패');
+      return reply.code(422).send(refusal({ reason: replay.reason, code: 'tutorial.replay' }));
+    }
     const r = await completeTutorial(user.uid, id, randomInt(1, 2 ** 31 - 1));
     if (!r.ok) return reply.code(r.status).send(refusal(r));
     return { profile: r.profile, rewards: r.rewards };

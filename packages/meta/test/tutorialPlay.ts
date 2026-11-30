@@ -26,7 +26,20 @@ export function untilHuman(s: BattleState, stage: TutorialStage): BattleState {
   throw new Error('사람 차례가 오지 않는다');
 }
 
-export const act = (s: BattleState, intent: Intent): BattleState => apply(s, TUTORIAL_HUMAN_SIDE, intent).state;
+/** 둔 수를 받아 적는 곳 — `record()`가 켠 동안만(서버 재생 검증 `replayTutorial`을 시험한다) */
+let tape: Intent[] | null = null;
+
+/** 사람이 **둔** 수 — 받아 적는다 */
+export const act = (s: BattleState, intent: Intent): BattleState => { tape?.push(intent); return apply(s, TUTORIAL_HUMAN_SIDE, intent).state; };
+/** 미리 보기만 하는 수(어디로 가면 칠 수 있나) — 적지 않는다 */
+const peek = (s: BattleState, intent: Intent): BattleState => apply(s, TUTORIAL_HUMAN_SIDE, intent).state;
+
+/** 판 하나를 두며 사람의 수를 받아 적는다 — 화면의 `LocalTransport.getIntentLog()`가 서버에 싣는 것과 같은 꼴 */
+export function record(run: () => BattleState): { end: BattleState; intents: Intent[] } {
+  const was = tape;
+  tape = [];
+  try { const end = run(); return { end, intents: tape }; } finally { tape = was; }
+}
 const turnKey = (s: BattleState): string => `${s.activeUnit}|${s.time}`;
 
 /** 명령 판의 켜짐 — 화면이 쓰는 것과 같은 읽기(`commandFlow.enabled`) */
@@ -77,7 +90,7 @@ function freeTurn(s: BattleState, hand: Hand = WEAKEST): BattleState {
   const direct = legalTargetsFor(s, me);
   if (direct.length) return act(s, { t: 'attack', targets: [hand.pick(s, direct)] });
   if (!s.activeTurn?.moved) {
-    const tiles = legalMovesFor(s, me).filter((to) => legalTargetsFor(act(s, { t: 'move', to }), me).length > 0);
+    const tiles = legalMovesFor(s, me).filter((to) => legalTargetsFor(peek(s, { t: 'move', to }), me).length > 0);
     if (tiles.length) {
       const moved = act(s, { t: 'move', to: hand.tile ? hand.tile(s, tiles) : tiles[0]! });
       return act(moved, { t: 'attack', targets: [hand.pick(moved, legalTargetsFor(moved, me))] });
@@ -135,7 +148,7 @@ function playPhase(s: BattleState, phase: GuidePhase, hand: Hand): BattleState {
     const t = phase.target;
     if (legalTargetsFor(s, me).includes(t)) return act(s, { t: 'attack', targets: [t] });
     const to = s.activeTurn?.moved ? undefined
-      : legalMovesFor(s, me).find((p) => legalTargetsFor(act(s, { t: 'move', to: p }), me).includes(t));
+      : legalMovesFor(s, me).find((p) => legalTargetsFor(peek(s, { t: 'move', to: p }), me).includes(t));
     assert.ok(to, `대본이 정한 대상 ${t}를 칠 수 없다`);
     return act(act(s, { t: 'move', to }), { t: 'attack', targets: [t] });
   }

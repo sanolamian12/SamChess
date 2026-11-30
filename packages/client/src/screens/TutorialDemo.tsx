@@ -4,10 +4,13 @@
  * `?demo=1`(DemoBattle)과 같은 결이다 — 계정 · 서버 없이 판과 안내 층만 띄운다. 완료는 서버에 안 적고
  * 새 계정 하나를 돌려준 셈 치며, 이기면 승리 두루마리(`TutorialResultScreen`)를 띄운다 — 보상은 그 새 계정에
  * meta의 `completeTutorial`을 그대로 부른 값이다(서버에는 아무것도 안 남는다). [튜토리얼 목록으로]를 누르면 같은 판을 처음부터.
+ *
+ * **판의 기록은 서버처럼 다시 둔다**(`replayTutorial`, 2026-11-30) — 못 이긴 기록이면 서버의 422처럼 저장 실패 창이 뜨고 콘솔에 남는다.
+ * 그래서 화면을 대본대로 누르는 도구(`tools/tutorial_ux.ts`)가 「화면이 적은 수 = 서버가 이기는 재생」을 함께 확인한다.
  */
 
 import { useRef, useState } from 'react';
-import { BASICS_TAB, completeTutorial, createProfile, isTutorialId, tutorialReady } from '@samchess/meta';
+import { BASICS_TAB, completeTutorial, createProfile, isTutorialId, replayTutorial, tutorialReady } from '@samchess/meta';
 import type { TutorialId } from '@samchess/meta';
 import { TutorialBattleScreen } from './TutorialBattleScreen.tsx';
 import { TutorialResultScreen } from './ResultScreen.tsx';
@@ -45,7 +48,11 @@ export function TutorialDemo({ params }: { params: URLSearchParams }): React.JSX
       <TutorialBattleScreen
         key={round}
         id={id}
-        save={() => Promise.resolve(fresh())}
+        save={(_, logs) => {
+          const replay = replayTutorial(id, logs);
+          if (!replay.ok) console.error(`[tutorial] 재생 검증 실패 — ${replay.reason}`);
+          return Promise.resolve(replay.ok ? fresh() : null);
+        }}
         onDone={(d) => setWon(d)}
         onExit={() => setRound((n) => n + 1)}
       />

@@ -406,7 +406,7 @@ export type TutorialCompleteResult =
 /**
  * **튜토리얼을 끝냈다고 적고, 처음이면 보상을 준다** (G3 2026-10-22 · 보상 2026-11-11, `meta/tutorial.ts`의 `completeTutorial`).
  * 시드는 서버가 만든다(가챠와 같은 결 — 고를 수 있으면 좋은 카드가 나오는 시드를 골라 온다). 순서(잠긴 판 · 안 보이는 판)는 meta가 본다.
- * 판을 재생해 검증하지 않는다 — 그 공백의 크기는 meta의 주석에 적었다.
+ * 판을 정말 이겼는지는 라우트가 잠그기 전에 본다(`replayTutorial`, 2026-11-30) — 여기 오면 이긴 판이다.
  */
 export async function completeTutorial(uid: string, id: TutorialId, seed: number): Promise<TutorialCompleteResult> {
   return mutateProfile<TutorialCompleteResult>(uid, (profile) => {

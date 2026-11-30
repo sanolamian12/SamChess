@@ -10,8 +10,8 @@
  * - **해금은 저장하지 않고 계산한다.** S급 판이 보이는가 = `ownedOfficers()`(풀 + 보관함)에 그 장수가 있는가.
  *   카드를 얻는 길(가챠 · 전투 보상 · 우편 · 관리자 지급)마다 「해금」을 켜는 코드를 두면, 한 길이 빠졌을 때
  *   조용히 안 열린다.
- * - **완료 기록만 저장한다** — `PlayerProfile.tutorial`, 서버 소유(`SERVER_OWNED_FIELDS`). 재생 검증은 하지 않는다 —
- *   첫 클리어 보상(`completeTutorial`)의 ⚠ 참조.
+ * - **완료 기록만 저장한다** — `PlayerProfile.tutorial`, 서버 소유(`SERVER_OWNED_FIELDS`). 끝냈다는 주장은 서버가
+ *   판마다 이긴 수를 다시 두어 확인한다(`tutorialReplay.ts`, 2026-11-30) — 이 파일은 「끝냈다」를 받은 뒤의 일이다.
  * - **판에 서는 장수는 데이터에 고정이다** — 계정의 카드와 무관하게 언제나 같은 연출(`tutorialBattles.ts`).
  *
  * 순수 함수다. 시계 · 난수를 들이지 않는다.
@@ -221,9 +221,8 @@ export function tutorialOfficerReward(done: PlayerProfile, id: TutorialId, seed:
  * 끝냈다고 적고, **처음이면** 보상을 준다 — 서버의 `POST /tutorial/complete`가 부른다(시드는 서버가 만든다).
  * 이미 끝낸 판이면 계정은 그대로이고 `rewards`는 `null`이다(화면은 승리 장면만 보이고 「이미 받았다」고 적는다).
  *
- * ⚠ 판을 재생해 검증하지 않는다 — 판을 안 두고 이 요청만 보내도 끝낸 것으로 적힌다. 얻는 것은 판마다 한 번의
- * 보상과 [출정하기]가 일찍 열리는 것뿐이라 재생 검증의 값보다 작다고 보고 남긴 공백이다. **2026-11-30부터 전투 기초의 보상이
- * D ~ S급 새 장수라 이 공백의 값이 커졌다**(계정마다 한 번씩, 다섯 판) — 막을지는 기획자에게 물었다(부대 통합 3단계 기록).
+ * 판을 정말 이겼는지는 **부르기 전에** 서버가 본다 — 판마다 이긴 수를 다시 둔다(`replayTutorial`, 2026-11-30 부대 통합 4단계 · 기획자 결정 17).
+ * 그 전에는 판 id만 보내도 끝낸 것으로 적혔다(보상이 D ~ S급 새 장수가 되며 값이 커져 막았다).
  */
 export function completeTutorial(
   profile: PlayerProfile, id: TutorialId, seed: number,

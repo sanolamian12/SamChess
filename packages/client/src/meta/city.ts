@@ -32,7 +32,7 @@
 import { migrateProfile } from '@samchess/meta';
 import type { BattleRewards, PlayerProfile, ReasonParams, TutorialId } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
-import type { OfficerId } from '@samchess/rules';
+import type { Intent, OfficerId } from '@samchess/rules';
 import { authedFetch, pendingSave } from './storage.ts';
 import { t } from '../i18n/index.ts';
 import { reasonText } from '../i18n/reason.ts';
@@ -278,8 +278,11 @@ export const devFinishResearchOnServer = (): Promise<PlayerProfile | null> =>
 /** 튜토리얼 완료 — 처음 끝낸 판이면 받은 보상(군량 · 자재 · C~D급 카드)이 함께 온다, 다시 한 판이면 `rewards: null` (2026-11-11) */
 export interface TutorialDone { profile: PlayerProfile; rewards: BattleRewards | null }
 
-export async function completeTutorialOnServer(id: TutorialId): Promise<TutorialDone | null> {
-  const raw = await send('/tutorial/complete', { id }) as { profile?: unknown; rewards?: BattleRewards | null } | null;
+/**
+ * `logs[i]`는 i번째 판에서 **이긴 시도**의 수(`LocalTransport.getIntentLog()`) — 서버가 다시 두어 이겼을 때만 적는다(2026-11-30).
+ */
+export async function completeTutorialOnServer(id: TutorialId, logs: readonly (readonly Intent[])[]): Promise<TutorialDone | null> {
+  const raw = await send('/tutorial/complete', { id, logs }) as { profile?: unknown; rewards?: BattleRewards | null } | null;
   if (raw === null) return null;
   const profile = migrateProfile(raw.profile);
   if (!profile) {

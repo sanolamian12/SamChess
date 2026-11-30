@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import type { Page } from 'playwright';
-import { S_TUTORIAL_OFFICERS, lineKey, sTutorialId, scenesOf, tutorialReady, tutorialStages } from '../packages/meta/src/index.ts';
+import { BASICS_TAB, BASIC_REWARD_GRADES, S_TUTORIAL_OFFICERS, lineKey, sTutorialId, scenesOf, tutorialReady, tutorialStages } from '../packages/meta/src/index.ts';
 import { apply, controllingSide, legalMovesFor, legalTargetsFor } from '../packages/rules/src/index.ts';
 import { play } from '../packages/meta/test/tutorialPlay.ts';
 import type { BattleState, UnitId } from '../packages/rules/src/index.ts';
@@ -235,8 +235,10 @@ async function run(id: string): Promise<void> {
           }));
           check(reward && got.back, `${id} — 보상 장 · [튜토리얼 목록으로] (${JSON.stringify(got)})`);
           if (id.startsWith('basic')) {
-            check(got.cards.length === 1 && ['C', 'D'].includes(got.cards[0]!) && gains.grain === '+1' && gains.materials === '+1',
-              `${id} — 첫 클리어 보상은 C~D급 카드 1장 · 군량 +1 · 자재 +1`);
+            // 데모 계정은 앞 판을 다 끝낸 새 계정이라 n번째 판 = n번째 등급(D → C → B → A → S, 2026-11-30 부대 통합 3단계)
+            const grade = BASIC_REWARD_GRADES[BASICS_TAB.indexOf(id as typeof BASICS_TAB[number])];
+            check(got.cards.length === 1 && got.cards[0] === grade && gains.grain === '+1' && gains.materials === '+1',
+              `${id} — 첫 클리어 보상은 ${grade}급 장수 하나 · 군량 +1 · 자재 +1`);
           }
         }
         break;

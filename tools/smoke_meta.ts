@@ -30,6 +30,7 @@ import { BattleRoom, QueueRoom, SERVER_PORT } from '@samchess/server';
 import { registerRoutes } from '../packages/server-api/src/routes.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { tutorialWinLogs } from './tutorialLogs.ts';
 
 const argv = process.argv.slice(2);
 const i = argv.indexOf('--url');
@@ -585,10 +586,10 @@ await expectBackdrop('.scr-place', 'place-1-barracks.jpg', '병영');
   console.log(`✓ 튜토리얼 목록 — ${rows.join(' ')}`);
 
   // 출정에 드는 판은 전투 기초 다섯이다(2026-11-14 — 일기토 · 설전까지 필수)
-  for (const id of ['basic-1', 'basic-2', 'basic-3', 'basic-duel', 'basic-debate']) {
+  for (const id of ['basic-1', 'basic-2', 'basic-3', 'basic-duel', 'basic-debate'] as const) {
     const res = await fetch(`${API}/tutorial/complete`, {
       method: 'POST', headers: { Authorization: `Bearer ${player.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id, logs: tutorialWinLogs(id) }),
     });
     if (!res.ok) fail(`POST /tutorial/complete ${id} — ${res.status}`);
   }

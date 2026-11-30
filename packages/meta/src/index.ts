@@ -37,6 +37,7 @@ export * from './collection.ts';
 export * from './milestone.ts';
 export * from './tutorial.ts';
 export * from './tutorialBattles.ts';
+export * from './tutorialReplay.ts';
 export * from './guide.ts';
 export * from './cityBonus.ts';
 export * from './mail.ts';

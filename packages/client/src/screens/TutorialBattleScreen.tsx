@@ -23,7 +23,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createBattle } from '@samchess/rules';
-import type { Vec2 } from '@samchess/rules';
+import type { Intent, Vec2 } from '@samchess/rules';
 import {
   TUTORIAL_HUMAN_SIDE, finaleOfficers, stewardTier, isBasicsTab, isSay, lineKey, tutorialDuelAi, tutorialDuelHold, tutorialDuelReveal, tutorialEnemyTurn, tutorialSceneHook, tutorialStages,
 } from '@samchess/meta';
@@ -107,8 +107,11 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
   onDone: (done: TutorialDone) => void;
   /** 끝내지 않고 목록으로 */
   onExit: () => void;
-  /** 완료를 적는 곳 — 기본은 서버. 로그인 없이 보는 통로(`?tutorial=`)만 바꿔 끼운다 */
-  save?: (id: TutorialId) => Promise<TutorialDone | null>;
+  /**
+   * 완료를 적는 곳 — 기본은 서버. 로그인 없이 보는 통로(`?tutorial=`)만 바꿔 끼운다.
+   * `logs[i]`는 i번째 판에서 이긴 시도의 수 — 서버가 다시 두어 검증한다(2026-11-30 부대 통합 4단계)
+   */
+  save?: (id: TutorialId, logs: readonly (readonly Intent[])[]) => Promise<TutorialDone | null>;
 }): React.JSX.Element {
   useLang();
   const stages = useMemo(() => tutorialStages(id), [id]);
@@ -131,6 +134,8 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
   const prevSpots = useRef('');
   /** 아직 안 세운 부표 — 그 칸을 비추는 안내가 뜰 때 세운다(`GuideTurn.buoys`) */
   const pendingBuoys = useRef<Vec2[]>([]);
+  /** 판마다 **이긴 시도**의 사람 수 — 마지막 판을 이기면 통째로 서버에 싣는다(진 시도는 다시 하며 덮인다) */
+  const wonLogs = useRef<Intent[][]>([]);
   done.current = onDone;
 
   useEffect(() => {
@@ -196,7 +201,7 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
     const close = (): void => setGuide(null);
 
     const complete = (): void => {
-      void save(id).then((result) => {
+      void save(id, wonLogs.current).then((result) => {
         if (result) done.current(result);
         else setSaveFailed(true);
       });
@@ -219,6 +224,7 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
         const scene = sceneOf(handle);
         scene?.setCommandLimit({ allow: new Set() });
         if (state.winner === TUTORIAL_HUMAN_SIDE) {
+          wonLogs.current[stageIdx] = [...transport.getIntentLog()];
           const finish = (): void => {
             close();
             if (last) complete(); else setStageIdx((i) => i + 1);
