@@ -631,7 +631,11 @@ export interface BattleState {
    * 읽는다** — `FORMULA.board`를 읽으면 도적떼 판에서 판 밖 5행으로 걸어 나간다.
    */
   readonly boardSize: Vec2;
-  readonly mode: BattleMode;
+  /**
+   * 옛 대전 규모의 이름표 — **엔진은 안 읽는다**(인원은 명단에서 센다). meta · 서버가 모드를 걷을 때까지 실려 다닐 뿐이다
+   * @deprecated 부대 통합 3 · 4단계에서 걷는다
+   */
+  readonly mode?: BattleMode;
   /** 대전이 아닌 판 (`BattleScenario`). 없으면 대전이다 */
   readonly scenario?: BattleScenario;
   /** 튜토리얼 판의 목표 (`ScenarioSetup.goals`). 없으면 대전과 같은 승패뿐이다 */
@@ -1081,11 +1085,12 @@ export interface RulesEngine {
 export interface BattleConfig {
   matchId: string;
   seed: number;
-  mode: BattleMode;
+  /** @deprecated 엔진은 안 읽는다 — 진영마다 명단 길이(3 ~ 5)가 인원이다. 주면 `BattleState.mode`로 그대로 실린다 */
+  mode?: BattleMode;
   rosters: Record<Side, RosterEntry[]>;
   /**
    * 도적떼 방어전이면 `'raid'` — 파수꾼(P1) 1~5명 · 도적(P2) 1~5명, 인원이 **달라도 된다.**
-   * 없으면 대전이고 양쪽이 `mode`의 인원이어야 한다.
+   * 없으면 대전이고 양쪽이 각각 3 ~ 5명이다(달라도 된다).
    */
   scenario?: BattleScenario;
   /** `scenario: 'tutorial'`이면 **반드시** 있다 — 판 크기 · 자리 · 시작 값 */

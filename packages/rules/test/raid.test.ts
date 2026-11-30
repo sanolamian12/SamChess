@@ -138,11 +138,11 @@ test('편성 규칙 — 1~5명, King 필수, 기물·장수 중복 금지', () =
   assert.throws(() => raid([...GUARDS_5, R('jo-jo', 'Bishop')], 1), /1~5명/);
   assert.throws(() => raid([R('gwan-u', 'Rock')], 1), /King은 필수/);
   assert.throws(() => raid([R('yu-bi', 'King'), R('gwan-u', 'King')], 1), /종류당 1개/);
-  // 대전은 여전히 인원이 딱 맞아야 한다
+  // 대전은 1명이 안 된다 — 3 ~ 5명
   assert.throws(() => createBattle({
-    matchId: 'x', seed: 1, mode: '3v3',
+    matchId: 'x', seed: 1,
     rosters: { P1: [R('yu-bi', 'King')], P2: banditRoster(1) },
-  }), /3명이어야/);
+  }), /3~5명/);
 });
 
 test('보상 등급 — 파수꾼 3명 이하는 3v3, 4명 이상은 5v5', () => {

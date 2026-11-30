@@ -12,7 +12,7 @@ import {
   advanceTime, apply, attackRange, createBattle, deployZone, forecastAttack, legalMovesFor,
   legalTargetsFor, validate,
 } from '../src/battle.ts';
-import { injuredValue, officerStats } from '../src/state.ts';
+import { defaultDeployPos, injuredValue, officerStats } from '../src/state.ts';
 import { floatAt, roll } from '../src/rng.ts';
 import { SKIP_TO_WIN } from '../src/timing.ts';
 import { FORMULA, type BattleState, type RosterEntry, type Side, type UnitId } from '../src/types.ts';
@@ -36,7 +36,7 @@ test('createBattle — 초기값과 기본 배치', () => {
     assert.equal(u.wt, u.wtBase);
     assert.equal(u.wtBase, FORMULA.wtBase(officerById.get(u.officer)!.leadership));
     assert.ok(u.alive);
-    const z = deployZone(s.mode, u.side);
+    const z = deployZone(u.side);
     assert.ok(u.pos.x >= z.x0 && u.pos.x <= z.x1 && u.pos.y >= z.y0 && u.pos.y <= z.y1, `${u.id} 진영 밖`);
   }
   // 같은 칸에 겹치지 않는다
@@ -44,10 +44,19 @@ test('createBattle — 초기값과 기본 배치', () => {
   assert.equal(cells.size, 6);
 });
 
-test('배치 구역 — 참여 수 × 5열을 25열 중앙에 정렬 (GDD §3.1)', () => {
-  assert.deepEqual(deployZone('3v3', 'P1'), { x0: 5, x1: 19, y0: 15, y1: 19 });
-  assert.deepEqual(deployZone('3v3', 'P2'), { x0: 5, x1: 19, y0: 0, y1: 4 });
-  assert.deepEqual(deployZone('5v5', 'P1'), { x0: 0, x1: 24, y0: 15, y1: 19 });
+test('배치 구역 — 인원과 무관하게 판의 가로 전체 × 진영 5행 (부대 통합)', () => {
+  assert.deepEqual(deployZone('P1'), { x0: 0, x1: 24, y0: 15, y1: 19 });
+  assert.deepEqual(deployZone('P2'), { x0: 0, x1: 24, y0: 0, y1: 4 });
+});
+
+test('기본 배치 — 가로를 인원 수만큼 고르게 나눈 가운데, 진영 가운데 행', () => {
+  const xs = (n: number, side: Side) => Array.from({ length: n }, (_, i) => defaultDeployPos(n, side, i).x);
+  assert.deepEqual(xs(3, 'P1'), [4, 12, 20]);
+  assert.deepEqual(xs(4, 'P1'), [3, 9, 15, 21]);
+  assert.deepEqual(xs(5, 'P1'), [2, 7, 12, 17, 22]);
+  assert.equal(defaultDeployPos(4, 'P1', 0).y, 17);
+  assert.equal(defaultDeployPos(4, 'P2', 0).y, 2);
+  assert.throws(() => defaultDeployPos(3, 'P1', 3));
 });
 
 test('편성 규칙 — 인원수 · 기물 중복 · King 필수', () => {
@@ -56,6 +65,8 @@ test('편성 규칙 — 인원수 · 기물 중복 · King 필수', () => {
     rosters: { P1: rosters, P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen')] },
   });
   assert.throws(cfg([R('yu-bi', 'King')]), /편성/);
+  assert.throws(cfg([R('yu-bi', 'King'), R('gwan-u', 'Rock')]), /3~5명/);
+  assert.throws(cfg([R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn'), R('jang-bi', 'Knight'), R('jo-un', 'Bishop'), R('je-gal-ryang', 'Queen')]), /3~5명/);
   assert.throws(cfg([R('yu-bi', 'King'), R('gwan-u', 'King'), R('jo-sik', 'Pawn')]), /종류당 1개/);
   assert.throws(cfg([R('yu-bi', 'Rock'), R('gwan-u', 'Bishop'), R('jo-sik', 'Pawn')]), /King은 필수/);
   assert.throws(cfg([R('yu-bi', 'King', 3, ['hp']), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')]), /능력 선택/);
@@ -154,7 +165,7 @@ test('forecastAttack — 「고육지책」 대신받기는 **맞는 쪽**을 �
 
 test('배치 → 준비 → 정찰 → 전투', () => {
   let s = battle();
-  const zone = deployZone(s.mode, 'P1');
+  const zone = deployZone('P1');
   const placements = [
     { unit: U('P1-King'), pos: { x: zone.x0, y: zone.y0 } },
     { unit: U('P1-Rock'), pos: { x: zone.x0 + 1, y: zone.y0 } },

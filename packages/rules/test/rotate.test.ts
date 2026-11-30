@@ -24,15 +24,15 @@ test('기물 마스크는 180° 회전에 대칭이다', () => {
 });
 
 test('배치 구역 · 기본 배치 · 군량고는 남군과 북군이 180° 맞물린다', () => {
-  for (const mode of ['3v3', '5v5'] as const) {
-    const p1 = deployZone(mode, 'P1');
-    const p2 = deployZone(mode, 'P2');
-    const a = rotate180({ x: p1.x0, y: p1.y0 });
-    const b = rotate180({ x: p1.x1, y: p1.y1 });
-    assert.deepEqual({ x0: b.x, x1: a.x, y0: b.y, y1: a.y }, p2, mode);
-    const n = mode === '3v3' ? 3 : 5;
+  const p1 = deployZone('P1');
+  const p2 = deployZone('P2');
+  const a = rotate180({ x: p1.x0, y: p1.y0 });
+  const b = rotate180({ x: p1.x1, y: p1.y1 });
+  assert.deepEqual({ x0: b.x, x1: a.x, y0: b.y, y1: a.y }, p2);
+  // 인원 3 · 4 · 5 모두 — 4명이 폭 20의 가운데 정렬이던 때는 여기서 깨졌다(부대 통합)
+  for (const n of [3, 4, 5]) {
     for (let i = 0; i < n; i += 1) {
-      assert.deepEqual(rotate180(defaultDeployPos(mode, 'P1', i)), defaultDeployPos(mode, 'P2', n - 1 - i), `${mode} ${i}`);
+      assert.deepEqual(rotate180(defaultDeployPos(n, 'P1', i)), defaultDeployPos(n, 'P2', n - 1 - i), `${n}명 ${i}`);
     }
   }
   const s = battle();

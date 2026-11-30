@@ -17,7 +17,7 @@ import { replayLocalMatch, replayPrefix, type ReplayInput } from '../src/replay.
 import { controllingSide } from '../src/state.ts';
 import { DATA_HASH, ENGINE_REVISION, REPLAY_VERSION, replayable } from '../src/replayVersion.ts';
 import { defaultSkillRules, defaultStances, defaultTacticRules } from '../src/policy.ts';
-import type { BattleState, DefensePolicy, DuelPick, Intent, RosterEntry, TacticId } from '../src/types.ts';
+import type { BattleState, DefensePolicy, DuelPick, Intent, RosterEntry, TacticId, UnitId } from '../src/types.ts';
 import { R } from './fixtures.ts';
 
 const T = (...ids: string[]): TacticId[] => ids as TacticId[];
@@ -39,7 +39,14 @@ const SIEGE_POLICY: DefensePolicy = {
   skills: defaultSkillRules(SIEGE_P2.map((r) => r.officer)),
 };
 
-const CASES: { seed: number; mode: '3v3' | '5v5'; P1: RosterEntry[]; P2: RosterEntry[]; siege?: DefensePolicy }[] = [
+const SIEGE_P2_4 = SIEGE_P2.slice(0, 4);
+const SIEGE_POLICY_4: DefensePolicy = {
+  stances: defaultStances(SIEGE_P2_4.map((r) => r.piece)),
+  tactics: defaultTacticRules(new Set(SIEGE_P2_4.flatMap((r) => r.tactics))),
+  skills: defaultSkillRules(SIEGE_P2_4.map((r) => r.officer)),
+};
+
+const CASES: { seed: number; mode?: '3v3' | '5v5'; P1: RosterEntry[]; P2: RosterEntry[]; siege?: DefensePolicy }[] = [
   { seed: 11, mode: '3v3', P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')], P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen')] },
   { seed: 29, mode: '3v3', P1: [R('jo-jo', 'King', 5, ['hp', 'at', 'hp', 'mp']), R('jang-hap', 'Knight'), R('yu-bi', 'Pawn')], P2: [R('gwan-u', 'King'), R('jo-sik', 'Queen'), R('heon-je', 'Rock')] },
   { seed: 7, mode: '5v5', P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn'), R('jang-bi', 'Knight'), R('jo-un', 'Bishop')], P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen'), R('ha-hu-don', 'Rock'), R('heo-jeo', 'Knight')] },
@@ -48,6 +55,12 @@ const CASES: { seed: number; mode: '3v3' | '5v5'; P1: RosterEntry[]; P2: RosterE
   {
     seed: 13, mode: '5v5', siege: SIEGE_POLICY, P2: SIEGE_P2,
     P1: [R('yu-bi', 'King', 5, LV5, T('hoe-bok')), R('gwan-u', 'Rock', 5, LV5), R('jo-sik', 'Pawn', 5, LV5), R('jang-bi', 'Knight', 5, LV5), R('jo-un', 'Bishop', 5, LV5)],
+  },
+  // 인원이 다른 판(부대 통합, 2026-11-30) — 3명 대 5명 야전 · 3명이 4명 수성군을 치는 수성전. 모드 이름표 없이 선다
+  { seed: 17, P1: [R('yu-bi', 'King', 5, LV5), R('gwan-u', 'Rock', 5, LV5), R('je-gal-ryang', 'Queen', 5, LV5)], P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen'), R('ha-hu-don', 'Rock'), R('heo-jeo', 'Knight')] },
+  {
+    seed: 19, siege: SIEGE_POLICY_4, P2: SIEGE_P2_4,
+    P1: [R('yu-bi', 'King', 5, LV5, T('hoe-bok')), R('gwan-u', 'Rock', 5, LV5), R('jang-bi', 'Knight', 5, LV5)],
   },
 ];
 
@@ -58,7 +71,11 @@ const CASES: { seed: number; mode: '3v3' | '5v5'; P1: RosterEntry[]; P2: RosterE
  */
 function scriptedHuman(seed: number): BattleState {
   const input: ReplayInput = {
-    matchId: `golden-human-${seed}`, mode: '3v3', seed, humanSide: 'P1', deploy: null, humanIntents: [],
+    matchId: `golden-human-${seed}`, mode: '3v3', seed, humanSide: 'P1', humanIntents: [],
+    // 옛 3명 기본 자리(7 · 12 · 17열)에 세운다 — 부대 통합(2026-11-30)이 기본 자리를 가로 전체로 벌린 뒤로는 거는 기물이
+    // 붙기 전에 King이 쓰러져 대결이 하나도 안 났다(`duels0`). 배치를 적어 두면 기본 자리가 또 바뀌어도 이 판은 그대로다
+    deploy: [{ unit: 'P1-King' as UnitId, pos: { x: 7, y: 17 } }, { unit: 'P1-Knight' as UnitId, pos: { x: 12, y: 17 } }, { unit: 'P1-Bishop' as UnitId, pos: { x: 17, y: 17 } }],
+    aiDeploy: [{ unit: 'P2-King' as UnitId, pos: { x: 7, y: 2 } }, { unit: 'P2-Bishop' as UnitId, pos: { x: 12, y: 2 } }, { unit: 'P2-Knight' as UnitId, pos: { x: 17, y: 2 } }],
     // 거는 기물(R25 — 일기토 Knight · 설전 Bishop)이 양쪽에 다 선다 — 없으면 대결 길이 지문에 안 든다(2026-11-12, `duels0`이 되어 알았다)
     rosters: { P1: [R('yu-bi', 'King'), R('gwan-u', 'Knight'), R('jang-bi', 'Bishop')], P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('ha-hu-don', 'Knight')] },
   };
@@ -97,7 +114,7 @@ function digest(): string {
   });
   return [...CASES.map((c) => {
     const r = autoBattle(createBattle({
-      matchId: `golden-${c.seed}`, seed: c.seed, mode: c.mode, rosters: { P1: c.P1, P2: c.P2 },
+      matchId: `golden-${c.seed}`, seed: c.seed, ...(c.mode ? { mode: c.mode } : {}), rosters: { P1: c.P1, P2: c.P2 },
       ...(c.siege ? { scenario: 'siege' as const, policy: { P2: c.siege } } : {}),
     }));
     const hp = Object.values(r.state.units).sort((a, b) => a.id.localeCompare(b.id)).map((u) => `${u.id}:${u.hp}`).join(',');
@@ -107,9 +124,9 @@ function digest(): string {
 
 /** 이 엔진 몫 · 데이터 몫에서 고정된 지문. 바뀌면 위 머리말대로 갈아 적는다 */
 const GOLDEN = {
-  engine: 7,
+  engine: 8,
   data: 'ee32912b',
-  digest: 'P1/kingDown/1122/54/18/P1-King:10,P1-Pawn:2,P1-Rock:6,P2-Bishop:0,P2-King:0,P2-Queen:0 | P1/kingDown/1930/93/38/P1-King:20,P1-Knight:0,P1-Pawn:10,P2-King:0,P2-Queen:0,P2-Rock:10 | P1/kingDown/1031/83/28/P1-Bishop:6,P1-King:10,P1-Knight:6,P1-Pawn:4,P1-Rock:4,P2-Bishop:0,P2-King:0,P2-Knight:8,P2-Queen:0,P2-Rock:5 | P1/kingDown/1364/107/38/P1-Bishop:4,P1-King:10,P1-Knight:2,P1-Queen:0,P1-Rock:6,P2-Bishop:0,P2-King:0,P2-Knight:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/514/43/27/P1-Bishop:20,P1-King:20,P1-Knight:20,P1-Pawn:20,P1-Rock:10,P2-Bishop:19,P2-King:20,P2-Knight:18,P2-Queen:15,P2-Rock:20 | P2/kingDown/1248/duels2/32/P1-Bishop:10,P1-King:0,P1-Knight:0,P2-Bishop:10,P2-King:10,P2-Knight:10',
+  digest: 'P2/supplyTaken/2089/82/14/P1-King:10,P1-Pawn:10,P1-Rock:0,P2-Bishop:0,P2-King:10,P2-Queen:10 | P1/kingDown/2130/88/44/P1-King:20,P1-Knight:0,P1-Pawn:2,P2-King:2,P2-Queen:0,P2-Rock:0 | P1/kingDown/1031/83/28/P1-Bishop:6,P1-King:10,P1-Knight:6,P1-Pawn:4,P1-Rock:4,P2-Bishop:0,P2-King:0,P2-Knight:8,P2-Queen:0,P2-Rock:5 | P1/kingDown/1364/107/38/P1-Bishop:4,P1-King:10,P1-Knight:2,P1-Queen:0,P1-Rock:6,P2-Bishop:0,P2-King:0,P2-Knight:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/514/43/27/P1-Bishop:20,P1-King:20,P1-Knight:20,P1-Pawn:20,P1-Rock:10,P2-Bishop:19,P2-King:20,P2-Knight:18,P2-Queen:15,P2-Rock:20 | P2/supplyTaken/1351/92/31/P1-King:20,P1-Queen:4,P1-Rock:0,P2-Bishop:0,P2-King:10,P2-Knight:3,P2-Queen:0,P2-Rock:3 | P2/supplyTaken/514/32/20/P1-King:20,P1-Knight:20,P1-Rock:16,P2-Bishop:19,P2-King:20,P2-Queen:19,P2-Rock:20 | P2/kingDown/1248/duels2/32/P1-Bishop:10,P1-King:0,P1-Knight:0,P2-Bishop:10,P2-King:10,P2-Knight:10',
 };
 
 test('황금 재생 — 엔진이 같은 수에서 같은 판을 낸다', () => {

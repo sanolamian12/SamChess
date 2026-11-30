@@ -10,9 +10,9 @@ import { defaultDeployPos } from '@samchess/rules';
 import { missionTarget, swapDone } from '../src/screens/deployMission.ts';
 import type { SwapGoal } from '../src/screens/deployMission.ts';
 
-const L = defaultDeployPos('3v3', 'P1', 0);
-const C = defaultDeployPos('3v3', 'P1', 1);
-const R = defaultDeployPos('3v3', 'P1', 2);
+const L = defaultDeployPos(3, 'P1', 0);
+const C = defaultDeployPos(3, 'P1', 1);
+const R = defaultDeployPos(3, 'P1', 2);
 const goal: SwapGoal = { center: C, left: L, other: 'Rock' };
 const start = (): SquadCell[] => [
   { piece: 'King', ...L }, { piece: 'Rock', ...C }, { piece: 'Queen', ...R },

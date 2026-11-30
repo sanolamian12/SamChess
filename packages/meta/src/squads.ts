@@ -347,7 +347,7 @@ export function defaultSquadCells(mode: BattleMode, side: Side, picks: readonly 
   const slot = (k: number): number => (k === 0 ? mid : k % 2 === 1 ? mid - (k + 1) / 2 : mid + k / 2);
   const order = [...picks.filter((p) => p.piece === 'King'), ...picks.filter((p) => p.piece !== 'King')];
   return order.map((pick, k) => {
-    const { x, y } = defaultDeployPos(mode, side, slot(k));
+    const { x, y } = defaultDeployPos(teamSize(mode), side, slot(k));
     return { piece: pick.piece, x, y };
   });
 }
@@ -382,7 +382,7 @@ export function squadDeployment(
   if (!validateSquad(profile, squad).ok) return null;
 
   const want = new Set(squad.picks.map((p) => p.piece));
-  const zone = deployZone(squad.mode, side);
+  const zone = deployZone(side);
   const seenPiece = new Set<PieceType>();
   const seenCell = new Set<string>();
   const out: { unit: UnitId; pos: Vec2 }[] = [];

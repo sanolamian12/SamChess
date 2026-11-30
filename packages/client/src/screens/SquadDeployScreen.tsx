@@ -146,7 +146,7 @@ const sameCells = (a: readonly SquadCell[], b: readonly SquadCell[]): boolean =>
   a.length === b.length && a.every((c) => b.some((d) => d.piece === c.piece && d.x === c.x && d.y === c.y));
 
 function enemyCells(mode: Squad['mode'], enemySide: Side): SquadCell[] {
-  return ENEMY_ORDER[mode].map((piece, i) => ({ piece, ...defaultDeployPos(mode, enemySide, i) }));
+  return ENEMY_ORDER[mode].map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
 export function SquadDeployScreen({ profile, onProfile, mission = false, squad, initial, isNew, doneLabel, onBack, onSave }: {
@@ -271,7 +271,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
    * 단검(`ui/turn/dagger.png` — 전투의 「내 차례」 표지). 계획은 `deployMission.ts`가 지금 자리 · 차례에서 매번 다시 낸다(2026-11-18)
    */
   const goal: SwapGoal = {
-    center: defaultDeployPos(mode, 'P1', 1), left: defaultDeployPos(mode, 'P1', 0),
+    center: defaultDeployPos(squad.picks.length, 'P1', 1), left: defaultDeployPos(squad.picks.length, 'P1', 0),
     other: squad.picks[1]?.piece ?? 'Rock',
   };
   const missionOn = mission && mode === '3v3' && side === 'P1';
@@ -360,8 +360,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
    * 덮는다(2026-11-18 기획자). 판 전체를 그리는 미션 끝 마디에는 안 얹는다
    */
   const miniAt: 'bottom' | 'top' = side === 'P1' || (win.x0 + win.w === cols && win.y0 + win.h === rows) ? 'top' : 'bottom';
-  const myZone = deployZone(mode, side);
-  const foeZone = deployZone(mode, other(side));
+  const myZone = deployZone(side);
+  const foeZone = deployZone(other(side));
   /** 미니맵의 성채 — 아홉 칸을 한 네모로 */
   const castleBox = defense ? {
     x0: SIEGE_CASTLE_CENTER.x - SIEGE_CASTLE_RADIUS, y0: SIEGE_CASTLE_CENTER.y - SIEGE_CASTLE_RADIUS,

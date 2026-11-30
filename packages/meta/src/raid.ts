@@ -418,7 +418,7 @@ export function resumeRaidState(profile: PlayerProfile, intents: readonly Intent
   { ok: true; state: BattleState } | { ok: false; reason: string } {
   const { humanSide, ...config } = raidBattleConfig(profile);
   return replayPrefix({
-    matchId: config.matchId, mode: config.mode, scenario: 'raid', seed: config.seed,
+    matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
     humanSide, rosters: config.rosters, deploy: null, humanIntents: intents,
   });
 }

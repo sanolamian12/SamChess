@@ -18,6 +18,7 @@ import {
   type StatusId,
   type UnitId,
   type UnitState,
+  type BattleMode,
   type Vec2,
 } from './types.ts';
 import { applyFinalDamage, heldEffectOf, heldOf } from './held.ts';
@@ -27,7 +28,18 @@ import { raidZone } from './raid.ts';
 import { SIEGE_DEFENDER } from './siege.ts';
 
 export const SIDES: readonly Side[] = ['P1', 'P2'];
-export const UNITS_PER_SIDE: Record<BattleConfig['mode'], number> = { '3v3': 3, '5v5': 5 };
+/**
+ * 대전 · 공성전 부대의 인원 — **3 ~ 5명**, 진영마다 달라도 된다(3 vs 5도 선다. 부대 통합, 2026-11-30 기획자).
+ * 엔진은 인원을 명단에서 센다 — `BattleMode`를 읽지 않는다.
+ */
+export const SQUAD_MIN = 3;
+export const SQUAD_MAX = 5;
+
+/**
+ * 옛 모드의 인원 — **엔진은 안 읽는다.** meta · 서버가 모드를 걷을 때까지(부대 통합 3 · 4단계) 남겨 둔 다리다.
+ * @deprecated 인원은 명단 길이로 센다
+ */
+export const UNITS_PER_SIDE: Record<BattleMode, number> = { '3v3': 3, '5v5': 5 };
 
 export const other = (side: Side): Side => (side === 'P1' ? 'P2' : 'P1');
 
@@ -226,17 +238,17 @@ export interface DeployZone {
 }
 
 /**
- * 맵은 언제나 20행 × 25열이고, 진영 폭만 `참여 수 × 5`로 잡아 **중앙 정렬**한다.
- * P1은 아래쪽 5행, P2는 위쪽 5행.
+ * 진영 — **인원과 무관하게** 판의 가로 전체 × 진영 깊이(5행)다 (부대 통합, 2026-11-30 기획자).
+ * P1(남군)은 아래쪽 5행, P2(북군)는 위쪽 5행. 열 수가 홀수(25)라 13열을 축으로 언제나 좌우 대칭이고,
+ * 그래서 남군 배치를 180° 돌린 것이 언제나 북군 구역 안이다(`rotate180`).
+ *
+ * (그 전에는 폭이 「인원 × 5」의 가운데 정렬이었다 — 4명이면 폭 20이 25열에 대칭으로 안 놓여 회전이 구역 밖으로 나갔다.)
  */
-export function deployZone(mode: BattleConfig['mode'], side: Side): DeployZone {
-  const n = UNITS_PER_SIDE[mode];
-  const width = n * FORMULA.board.deployWidthPerUnit;
-  const x0 = Math.floor((FORMULA.board.cols - width) / 2);
-  const depth = FORMULA.board.campDepth;
+export function deployZone(side: Side): DeployZone {
+  const { cols, rows, campDepth: depth } = FORMULA.board;
   return side === 'P1'
-    ? { x0, x1: x0 + width - 1, y0: FORMULA.board.rows - depth, y1: FORMULA.board.rows - 1 }
-    : { x0, x1: x0 + width - 1, y0: 0, y1: depth - 1 };
+    ? { x0: 0, x1: cols - 1, y0: rows - depth, y1: rows - 1 }
+    : { x0: 0, x1: cols - 1, y0: 0, y1: depth - 1 };
 }
 
 /**
@@ -246,28 +258,31 @@ export function deployZone(mode: BattleConfig['mode'], side: Side): DeployZone {
  * (§5.11)에서 20행 판의 구역이 나온다. 부대 배치 편집기처럼 **대전만 다루는 자리**는
  * 그대로 `deployZone`을 쓴다.
  */
-export function deployZoneOf(state: Pick<BattleState, 'mode' | 'scenario' | 'boardSize'>, side: Side): DeployZone {
+export function deployZoneOf(state: Pick<BattleState, 'scenario' | 'boardSize'>, side: Side): DeployZone {
   if (state.scenario === 'raid') return raidZone(side);
   // 튜토리얼에는 배치가 없다 — 자리는 `ScenarioSetup`이 정한다. 묻는 자리가 생기면 판 전체를 준다
   if (state.scenario === 'tutorial') return { x0: 0, x1: state.boardSize.x - 1, y0: 0, y1: state.boardSize.y - 1 };
-  return deployZone(state.mode, side);
+  return deployZone(side);
 }
 
 export const inZone = (z: DeployZone, p: Vec2): boolean =>
   p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
 
 /**
- * 기본 배치 — 각 유닛에게 `5×5` 필드를 하나씩 주고 그 **중앙**에 세운다 (GDD §3.1).
+ * 기본 배치 — 진영의 가로를 **인원 수만큼 고르게** 나눠 그 가운데에 한 명씩, 진영 깊이의 가운데 행에 세운다
+ * (부대 통합, 2026-11-30 기획자 — 첫 부대배치 안내가 이 자리로 이끈다). 북군은 남군 자리를 180° 돌린 것과 같다.
  *
  * `createBattle`이 유닛을 세울 때 쓰고, **부대의 배치 프리셋 편집기가
  * 「기본 배치로」를 그릴 때도 같은 함수를 부른다**(E · 42쪽) — 화면이 이 식을 다시
  * 적으면 배치 구역 규칙이 바뀌었을 때 **미리보기만** 조용히 어긋난다.
  */
-export function defaultDeployPos(mode: BattleConfig['mode'], side: Side, index: number): Vec2 {
-  const z = deployZone(mode, side);
-  const w = FORMULA.board.deployWidthPerUnit;
+export function defaultDeployPos(size: number, side: Side, index: number): Vec2 {
+  if (!Number.isInteger(size) || size < 1 || index < 0 || index >= size) throw new Error(`기본 배치: ${size}명 중 ${index}번째`);
+  const z = deployZone(side);
+  const cols = z.x1 - z.x0 + 1;
   return {
-    x: z.x0 + index * w + Math.floor(w / 2),
+    // 가로를 인원 수만큼 고르게 나눈 칸의 가운데 — 5명이면 3 · 8 · 13 · 18 · 23열, 4명이면 4 · 10 · 16 · 22열, 3명이면 5 · 13 · 21열(1부터)
+    x: z.x0 + Math.round(((2 * index + 1) * cols) / (2 * size) - 0.5),
     y: side === 'P1'
       ? z.y1 - Math.floor(FORMULA.board.campDepth / 2)
       : z.y0 + Math.floor(FORMULA.board.campDepth / 2),

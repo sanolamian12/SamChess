@@ -160,8 +160,9 @@ test('AI — 노려지는 King은 덜 노려지는 칸으로 물러난다', () =
 
 test('AI — 위협이 없으면 King은 제자리를 지키고, 홀로 남은 King은 나선다', () => {
   let s = giveControl(battle(), U('P1-King'));
+  const home = { ...s.units[U('P1-King')]!.pos };
   let r = takeTurn(s);
-  assert.deepEqual(r.state.units[U('P1-King')]!.pos, { x: 7, y: 17 }, '아군이 있으면 King은 나서지 않는다');
+  assert.deepEqual(r.state.units[U('P1-King')]!.pos, home, '아군이 있으면 King은 나서지 않는다');
 
   s = battle();
   for (const id of ['P1-Rock', 'P1-Pawn', 'P2-Bishop', 'P2-Queen']) s.units[U(id)]!.alive = false;

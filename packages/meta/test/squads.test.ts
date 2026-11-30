@@ -308,7 +308,7 @@ describe('배치 프리셋', () => {
     const { profile, squad } = made();
     for (const side of ['P1', 'P2'] as Side[]) {
       const cells = defaultSquadCells(squad.mode, side, squad.picks);
-      const zone = deployZone(squad.mode, side);
+      const zone = deployZone(side);
       for (const c of cells) assert.ok(inZone(zone, { x: c.x, y: c.y }), `${side} ${c.piece}`);
       assert.ok(isDeployable(profile, squad, side, cells));
     }
@@ -359,11 +359,11 @@ describe('배치 프리셋', () => {
     const pk = (piece: PieceType) => ({ piece, officer: 'x' as OfficerId });
     // King이 첫째가 아니어도 가운데 — 나머지 차례는 고른 차례
     const three = defaultSquadCells('3v3', 'P2', [pk('Rock'), pk('King'), pk('Queen')]);
-    assert.deepEqual(three.map((c) => `${c.piece}@${col(c.x)}${c.y + 1}`), ['King@M3', 'Rock@H3', 'Queen@R3']);
+    assert.deepEqual(three.map((c) => `${c.piece}@${col(c.x)}${c.y + 1}`), ['King@M3', 'Rock@E3', 'Queen@U3']);
     const five = defaultSquadCells('5v5', 'P2', [pk('King'), pk('Rock'), pk('Queen'), pk('Bishop'), pk('Knight')]);
     assert.deepEqual(five.map((c) => `${c.piece}@${col(c.x)}${c.y + 1}`), ['King@M3', 'Rock@H3', 'Queen@R3', 'Bishop@C3', 'Knight@W3']);
     const south = defaultSquadCells('3v3', 'P1', [pk('King'), pk('Rock'), pk('Queen')]);
-    assert.deepEqual(south.map((c) => `${col(c.x)}${c.y + 1}`), ['M18', 'H18', 'R18']);
+    assert.deepEqual(south.map((c) => `${col(c.x)}${c.y + 1}`), ['M18', 'E18', 'U18']);
   });
 
   it('**남군 좌표를 북군에 쓸 수 없다** — 구역이 위아래로 다르다(수비대 — 북군 자리를 그대로 편집한다)', () => {

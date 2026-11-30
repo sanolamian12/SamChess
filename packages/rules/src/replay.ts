@@ -36,7 +36,8 @@ import type {
 
 export interface ReplayInput {
   matchId: string;
-  mode: BattleMode;
+  /** @deprecated 엔진은 안 읽는다 */
+  mode?: BattleMode;
   /** 도적떼 방어전이면 `'raid'` — 도적은 부르는 쪽이 `banditRoster()`로 다시 만들어 넘긴다 */
   scenario?: BattleScenario;
   seed: number;
@@ -94,7 +95,7 @@ export function replayPrefix(input: ReplayInput): ReplayResult {
 export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleState {
   const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy } = input;
   let state = createBattle({
-    matchId, seed, mode, rosters, ...(scenario ? { scenario } : {}),
+    matchId, seed, rosters, ...(mode ? { mode } : {}), ...(scenario ? { scenario } : {}),
     ...(aiPolicy ? { policy: { [other(humanSide)]: aiPolicy } } : {}),
   });
   if (deploy && validate(state, humanSide, { t: 'deploy', placements: deploy }).ok) {

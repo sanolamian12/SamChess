@@ -45,7 +45,7 @@ import { getPiece, inBounds } from './pieces.ts';
 import { SKIP_TO_WIN } from './timing.ts';
 import { roll, shuffle } from './rng.ts';
 import {
-  SIDES, UNITS_PER_SIDE,
+  SIDES, SQUAD_MAX, SQUAD_MIN,
   actingAs, aliveUnits, baseStats, byTurnRank, duelRulesOn, checkEnd, checkGoals, checkSupplyTaken, consumeCharge, controllingSide, damageUnit, effectSide, endBattle, findStatus, hasStatus, healUnit,
   checkTimeLimit, defaultDeployPos, deployZoneOf, inZone, injuredValue, isOver, legalMovesFor, legalTargetsFor,
   maskMovesFor, officerStats, other,
@@ -151,7 +151,7 @@ export function bonusActive(
 }
 
 /**
- * 한 진영의 인원 규칙. 대전은 `mode`의 인원 **정확히**, 도적떼 방어전은 1~5명이다
+ * 한 진영의 인원 규칙. 대전 · 공성전은 **3 ~ 5명**(진영마다 달라도 된다 — 부대 통합), 도적떼 방어전 · 튜토리얼은 1~5명이다
  * (파수꾼은 농지 레벨까지 **다 채우지 않아도 된다** — 「≤ 농지 레벨」은 계정 쪽 규칙이라
  * 엔진은 모른다. GDD §5.11).
  */
@@ -160,8 +160,7 @@ function checkRosterSize(config: BattleConfig, side: Side, size: number): void {
     if (size < 1 || size > MAX_BANDITS) throw new Error(`${side} 편성 ${size}명 — 도적떼 방어전 · 튜토리얼은 1~${MAX_BANDITS}명이다`);
     return;
   }
-  const expected = UNITS_PER_SIDE[config.mode];
-  if (size !== expected) throw new Error(`${side} 편성 ${size}명 — ${config.mode}은 ${expected}명이어야 한다`);
+  if (size < SQUAD_MIN || size > SQUAD_MAX) throw new Error(`${side} 편성 ${size}명 — 부대는 ${SQUAD_MIN}~${SQUAD_MAX}명이다`);
 }
 
 /**
@@ -244,7 +243,7 @@ export function createBattle(config: BattleConfig): BattleState {
       ? setup.positions[side]
       : raid
         ? raidDefaultPositions(side, roster.map((r) => r.piece))
-        : roster.map((_, i) => defaultDeployPos(config.mode, side, i));
+        : roster.map((_, i) => defaultDeployPos(roster.length, side, i));
     const theirs = config.rosters[other(side)];
     roster.forEach((entry, i) => {
       const on = (entry.bonuses ?? []).filter((b) => bonusActive(b, roster, theirs));
@@ -280,7 +279,7 @@ export function createBattle(config: BattleConfig): BattleState {
     seed: config.seed,
     rngCursor: rng.rngCursor,
     boardSize: setup ? { ...setup.board } : raid ? { ...RAID_BOARD } : { x: FORMULA.board.cols, y: FORMULA.board.rows },
-    mode: config.mode,
+    ...(config.mode ? { mode: config.mode } : {}),
     ...(config.scenario ? { scenario: config.scenario } : {}),
     ...(setup?.goals ? { goals: setup.goals } : {}),
     ...(duels ? { duels: true as const } : {}),

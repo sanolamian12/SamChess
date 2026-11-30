@@ -116,7 +116,7 @@ export async function settleRaidAction(uid: string, humanIntents: readonly Inten
     }
     const { humanSide, ...config } = raidBattleConfig(profile);
     const replay = replayLocalMatch({
-      matchId: config.matchId, mode: config.mode, scenario: 'raid', seed: config.seed,
+      matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
       humanSide, rosters: config.rosters, deploy: null, humanIntents,
     });
     if (!replay.ok) {
