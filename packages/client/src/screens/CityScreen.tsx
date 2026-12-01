@@ -60,6 +60,7 @@
  * 먼저 정산한다 — 그래서 이 화면이 유일하게 시각을 넣는다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useRef, useState } from 'react';
 import { CityUpgrade } from './CityUpgrade.tsx';
 import { buildingRows, growthCue, pendingGuide, upgradeChecklist } from '@samchess/meta';
@@ -140,12 +141,7 @@ export function CityScreen({ profile, onBack, onChange }: {
       className="scr-city"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="city" data-city-level={profile.cityLevel}>
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('city.back'))}
-        </button>
-        <span className="place-nm">{t('palace.city')}</span>
-      </div>
+      <PlaceBar title={t('palace.city')} data={{ 'data-screen': 'city', 'data-city-level': profile.cityLevel }} />
 
       <div className="place-body">
         <section className="place-panel cty-info" ref={infoRef}>

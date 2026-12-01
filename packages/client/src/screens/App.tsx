@@ -34,7 +34,7 @@
  * 이 프레임 안에서 만들어진다 — 전투 UI는 id로 그 자리를 찾는다.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RECONNECT_GRACE_MS } from '@samchess/rules';
 import type { BattleMode, OfficerId } from '@samchess/rules';
 import type {
@@ -48,6 +48,7 @@ import {
 import { ScreenGuide } from './useGuide.tsx';
 import { setSayLevel, setSayVisit } from './Steward.tsx';
 import { HeadToolsLayer } from './HeadTools.tsx';
+import { HomeContext } from './PlaceBar.tsx';
 import { officerById } from '@samchess/data';
 import { playBgm, trackForRaid, trackForResult, trackForScreen } from '../audio/bgm.ts';
 import { playSfx } from '../audio/sfx.ts';
@@ -850,6 +851,7 @@ export function App(): React.JSX.Element {
   );
 
   const guideAt = guideScreenOf(screen);
+  const goHome = useCallback(() => setScreen({ name: 'main' }), []);
 
   return (
     <div
@@ -863,6 +865,8 @@ export function App(): React.JSX.Element {
       {/* 머리 줄의 우편함 · 사용 안내 — 기어 옆에 늘 떠 있다(2026-10-23 기획자). 목록 · 팝업 · 다시 듣기는 여기 한 벌이고,
           단추는 `ScreenChrome`이 문맥으로 받아 세운다(`HeadTools.tsx`). 전투 · 매칭 · 결과에서는 안 선다 */}
       <HeadToolsLayer profile={booting ? null : profile} onChange={setProfile} on={!booting && !!profile && !TOOLS_OFF.includes(screen.name)} refreshKey={screen.name === 'main' ? 'main' : 'away'} chapter={guideChapterOf(screen)}>
+      {/* 화면 머리의 [도시로] — 어느 화면이든 메인으로(`PlaceBar.tsx`) */}
+      <HomeContext.Provider value={goHome}>
       {booting ? <EnterLoading phase={bootPhase} solo /> : screen.name === 'title' ? (
         <TitleScreen onSignedIn={afterSignIn} />
       ) : screen.name === 'newgame' || !profile ? (
@@ -1115,6 +1119,7 @@ export function App(): React.JSX.Element {
           onHome={() => setScreen({ name: 'main' })}
         />
       )}
+      </HomeContext.Provider>
       </HeadToolsLayer>
 
       {/* 대장간 완성 부름 — 어느 화면에서든(전투 · 매칭 · 결과 · 대장간 안은 빼고) 대장장이가 아래에서 한 번 부른다 (2026-11-23 기획자) */}

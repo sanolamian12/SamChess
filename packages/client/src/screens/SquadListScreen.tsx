@@ -28,6 +28,7 @@
  * 완성(`mk-done-blue`) · 덜 참(`mk-warn`) 표지. 줄 하나(`SquadLine`)와 단 머리(`SquadHead`)는 부대 편집의 맨 위 판이 그대로 빌린다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
 import { legacyModeOf } from '../meta/legacyMode.ts';
 import { guidesEnabled } from './guideScript.ts';
@@ -65,14 +66,7 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill }: {
       className="scr-squads"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="squads" data-squad-count={profile.squads.length}>
-        {/* 그림 화살표(`::before`)를 입혔으므로 문구의 「← 」는 뗀다(`RankingCommon.tsx`의 `stripBackArrow` 머리말) */}
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('squads.back'))}
-        </button>
-        {/* 제목은 병영의 문 이름 그대로 — 「부대 관리」(2026-11-14 기획자) */}
-        <span className="place-nm">{t('barracks.squads')}</span>
-      </div>
+      <PlaceBar title={t('barracks.squads')} data={{ 'data-screen': 'squads', 'data-squad-count': profile.squads.length }} />
 
       <div className="place-body">
         {/*

@@ -40,6 +40,7 @@
  * 화면 모양은 출정하기의 장부 판을 그대로 입는다(`scr-sortie`) — 고르는 화면이 둘이라도 손이 한 모양을 기억한다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   SIEGE_TABS, rosterPower, canDeclineMatch, grainCost, opponentMembers, rewardTier, toRosterEntries, winChance,
@@ -135,12 +136,7 @@ export function SiegeScreen({ profile, mode, squad, onBack, onAuto, onReady, onW
       className="scr-sortie scr-siege"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="siege" data-tab={tab} data-load={load.state}>
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('siege.back'))}
-        </button>
-        <span className="place-nm">{t('siege.title')}</span>
-      </div>
+      <PlaceBar title={t('siege.title')} data={{ 'data-screen': 'siege', 'data-tab': tab, 'data-load': load.state }} />
 
       <div className="place-body">
         <section className="place-panel srt-modes sge-tabs">

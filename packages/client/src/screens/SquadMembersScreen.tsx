@@ -38,7 +38,8 @@
  * (장수는 제 줄에 남는다 — 농지와 같다), 다른 줄에 있는 장수를 고르면 **두 줄이 장수를 맞바꾼다.**
  */
 
-import { useMemo, useState } from 'react';
+import { HomeContext, PlaceBar } from './PlaceBar.tsx';
+import { useContext, useMemo, useState } from 'react';
 import { itemById, officerById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
@@ -197,6 +198,9 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   /** 카드의 [아이템]으로 연 고르기 팝업 — 그 장수 */
   /** 바꾼 채 [← 목록으로]를 눌렀다 */
   const [leaving, setLeaving] = useState(false);
+  /** 머리의 [도시로] — 고친 것이 있으면 [나가기]를 묻고 간다. 배치 · 방침 걸음에서 누르면 본판으로 돌아와 언제나 묻는다(그 걸음의 고친 것도 버려진다) */
+  const home = useContext(HomeContext);
+  const homeFromStep = (): void => { setView('main'); setLeaving(true); };
   /** 배치 편집에서 돌아왔다 — 첫 편성이면 [저장]이 빛난다 */
   const [deployed, setDeployed] = useState(false);
 
@@ -254,6 +258,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         isNew={draft.deployFor.length === 0}
         doneLabel={t('squad.deploy.done')}
         onBack={() => setView('main')}
+        onHome={homeFromStep}
         onSave={(deploy) => { setDraft((d) => ({ ...d, deployFor: picks, deploy })); setDeployed(true); setView('main'); }}
       />
     );
@@ -266,6 +271,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         profile={work}
         squad={workSquad}
         onBack={() => setView('main')}
+        onHome={homeFromStep}
         onChange={(next) => {
           const policy = squadById(next, squad.id)?.policy;
           if (JSON.stringify(policy) !== JSON.stringify(workSquad.policy)) setDraft((d) => ({ ...d, policy }));
@@ -287,12 +293,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       className="scr-squad-edit scr-squad-members"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="squadEdit" data-squad={squad.id} data-new={isNew ? '1' : '0'} data-dirty={dirty ? '1' : '0'}>
-        <button className="btn ghost sm" data-action="back" onClick={() => (dirty ? setLeaving(true) : onBack())}>
-          {stripBackArrow(t('squad.cancel'))}
-        </button>
-        <span className="place-nm">{t('squad.edit.title')}</span>
-      </div>
+      <PlaceBar title={t('squad.edit.title')} onHome={() => (dirty ? setLeaving(true) : home?.())}
+        data={{ 'data-screen': 'squadEdit', 'data-squad': squad.id, 'data-new': isNew ? '1' : '0', 'data-dirty': dirty ? '1' : '0' }} />
 
       <div className="place-body sqe-body">
         {/* 맨 위 판 — 부대 관리에서 누른 그 줄을 단 머리째로, 초안대로 */}
@@ -458,7 +460,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
             <button className="btn wide" data-action="leaveStay" onClick={() => setLeaving(false)}>
               <span className="lbl">{t('squad.leave.no')}</span>
             </button>
-            <button className="btn wide sqe-leave-go" data-action="leaveYes" onClick={onBack}>
+            <button className="btn wide sqe-leave-go" data-action="leaveYes" onClick={() => { setLeaving(false); home?.(); }}>
               <span className="lbl">{t('squad.leave.yes')}</span>
             </button>
           </div>

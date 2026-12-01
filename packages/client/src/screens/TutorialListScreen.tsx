@@ -1,24 +1,26 @@
 /**
- * 튜토리얼 목록 — 병영의 [튜토리얼] (G3, 2026-10-22 기획자 · 2026-11-11 갈래 둘로 다시 짬).
+ * 튜토리얼 목록 — 병영의 [튜토리얼] (G3, 2026-10-22 기획자 · 2026-11-11 갈래 둘 · 2026-12-01 한 목록으로 다시 합침, 부대 통합 5단계).
  *
  * | 자리 | 무엇 |
  * |---|---|
  * | 제목 판 | 「튜토리얼」 |
- * | 목록 판(`.tut-list`) | 고른 갈래의 판들 — 한 줄에 표(클리어 · 다음 목표 · 잠김) · 이름 · 한 줄 설명 |
- * | 아래 명령 판(`.tut-tabs`) | [전투 기초] [S급 장수 튜토리얼] [뒤로 가기] — [전투 기초]가 처음 골린 칸이다 |
+ * | 머리 판(`.tut-prog`) | 「튜토리얼 진행」 + 기본 n/5 · S급 n — 병영 중단 판과 같은 셈 |
+ * | 목록 판(`.tut-list`) | 쪽 0은 전투 기초 다섯, 쪽 1부터 S급 — 줄마다 대자보 종이 한 장, 판 위아래 꺾쇠로 넘긴다 |
+ * | 아래 명령 판(`.tut-cmds`) | [뒤로 가기] |
  *
  * **무엇이 보이고 켜지는지는 규칙이 정한다**(`tutorialList` — 기본 1 → 2 → 3 차례로 열리고, 일기토 → 설전은 기본 셋 뒤에 차례로 켜지고,
- * S급은 보유해야 보이고 기본 셋 뒤에 켜지며 **그 전투의 역사 순서**로 선다). 화면은 그리기만 한다. 클리어 여부는 단추 그림이 아니라 **줄 왼쪽의 표**로 가른다 —
- * 끝낸 판은 파란 체크(소개 패널의 「깼으면 파랗다」와 같은 그림), 그 갈래에서 다음에 할 판은 가리키는 손 + 「다음 목표」.
+ * S급은 보유해야 보이고 기본 셋 뒤에 켜지며 **그 전투의 역사 순서**로 선다). 화면은 그리기만 한다. 클리어 여부는 줄 오른쪽의 표로 가른다 —
+ * 끝낸 판은 승리 메달 「완료」, 그 갈래에서 다음에 할 판은 투구 메달 「다음」, 잠긴 판은 자물쇠 「잠김」.
  *
- * 일기토 · 설전은 전투 기초의 넷째 · 다섯째 자리다(2026-11-12 — 그 전까지 「준비 중」으로 잠가 두던 자리). 2026-11-14부터 출정에 필수다(`SORTIE_TUTORIALS`).
+ * 일기토 · 설전은 전투 기초의 넷째 · 다섯째 자리다. 2026-11-14부터 출정에 필수다(`SORTIE_TUTORIALS`).
  * S급 판 가운데 아직 판이 없는 것만 「준비 중」(`data-status="soon"`)이다.
  *
  * 줄은 여전히 `data-action="tutorial"` · `data-tutorial` · `data-status`를 단다(스모크 · 내관 안내가 이것으로 찾는다).
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { isBasicsTab, tutorialList, tutorialReady } from '@samchess/meta';
+import { isBasicsTab, sortieTutorialsDone, tutorialList, tutorialReady } from '@samchess/meta';
 import type { PlayerProfile, TutorialId } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
@@ -29,19 +31,14 @@ import { placeBackdrop } from './backdrop.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { tutorialIntro } from './tutorialIntro.ts';
-import { Pager } from './PagerButton.tsx';
+import { PageArrow } from './PageArrow.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 
-/**
- * S급 갈래의 한 쪽에 놓는 판 수 — **넷** (2026-11-13 기획자, 다섯에서 줄임). 칸 높이를 열 언어 가운데 가장 높은 줄에 맞추는데
- * (포르투갈 포르투갈어 제갈량 줄 — 해 · 곳이 둘째 줄로 내려가고 아랫줄도 두 줄), 그 높이로 다섯 칸 + 쪽 줄은 화면에 다 안 들어가
- * 쪽 줄이 판 밖으로 밀렸다. 전투 기초는 다섯 판 그대로다(쪽 줄이 없어 다섯 칸이 들어간다).
- */
-const S_PAGE = 4;
+/** S급 한 쪽의 판 수 — 전투 기초 쪽과 같은 다섯(2026-12-01 기획자: 두 갈래를 한 목록으로 합쳤다) */
+const PAGE_ROWS = 5;
 import { portraitUrl } from '../ui/art.ts';
 import type { GameIconName } from '../ui/gameIcon.ts';
 
-type Tab = 'basic' | 's';
 /** 줄 왼쪽의 표 — 끝냄 · 다음 목표 · 잠김 · 준비 중. 빈 값은 표 없음(열려 있지만 다음 목표는 아니다) */
 type Mark = 'done' | 'next' | 'locked' | 'soon' | '';
 
@@ -135,42 +132,81 @@ function RowBody({ r }: { r: Row }): React.JSX.Element {
   );
 }
 
+/**
+ * 튜토리얼 진행 — 기본(마친 수 / 모든 수) · S급(마친 수)과 다음 판. 다음 판은 끝내지 않은 열린 판 가운데 맨 앞이다 —
+ * 전투 기초 다섯이 먼저, 그다음 S급은 **그 전투의 역사 순서**(`tutorialList`가 그 순서로 준다, 2026-12-01 기획자 확인).
+ * 병영 중단 판과 튜토리얼 목록의 머리 판이 같은 셈을 본다
+ */
+export function tutorialProgress(profile: PlayerProfile): { basicDone: number; basicAll: number; sDone: number; next: TutorialId | null } {
+  const rows = tutorialList(profile).filter((r) => !r.id.startsWith('s-') || tutorialReady(r.id));
+  const basic = rows.filter((r) => !r.id.startsWith('s-'));
+  return {
+    basicDone: basic.filter((r) => r.status === 'done').length,
+    basicAll: basic.length,
+    sDone: rows.filter((r) => r.id.startsWith('s-') && r.status === 'done').length,
+    next: rows.find((r) => r.status === 'open')?.id ?? null,
+  };
+}
+
+/** 진행 수 — 두루마리 「기본 n / 모두」 · 관우 메달 「S급 n」 (병영 중단 판 · 튜토리얼 목록 머리 판) */
+export function TutorialCounts({ profile }: { profile: PlayerProfile }): React.JSX.Element {
+  const { basicDone, basicAll, sDone } = tutorialProgress(profile);
+  return (
+    <span className="bar-tut-cnt">
+      <span className="bar-tut-n" data-k="basic"><GameIcon name="cel-scroll" label={t('tut.tab.basic')} /><b>{basicDone} / {basicAll}</b></span>
+      <span className="bar-tut-n" data-k="s"><GameIcon name="rec-collection" label={t('tut.tab.s')} /><b>{sDone}</b></span>
+    </span>
+  );
+}
+
+/**
+ * 튜토리얼 목록 (2026-12-01 기획자, 부대 통합 5단계 — 전투 기초 · S급 두 갈래를 한 목록으로 합쳤다)
+ *
+ * ```
+ * ┌ 머리 판 ─────────────────────────┐
+ * │ 튜토리얼 진행        📜 2 / 5  🏅 1 │   ← 병영 중단 판의 진행과 같은 셈(`TutorialCounts`)
+ * └────────────── ˄ ─────────────────┘
+ * ┌ 목록 판 ──────────────────────────┐
+ * │ [종이] ♜ 기물 여섯 · 설명      완료 │   ← 줄마다 대자보 종이 한 장(병영의 「다음 튜토리얼」과 같은 그림)
+ * │ [종이] …                          │
+ * └────────────── ˅ ─────────────────┘
+ * [뒤로 가기]                               ← 바닥 명령 판(`cmd-panel`)
+ * ```
+ *
+ * 쪽 0은 전투 기초 다섯, 쪽 1부터 S급(역사 순서, 한 쪽 `PAGE_ROWS`줄). 판 위아래 꺾쇠(`PageArrow`)로 넘기고,
+ * **전투 기초 다섯을 끝내야 꺾쇠가 켜진다**(`sortieTutorialsDone` — [출진 준비]와 같은 문). 처음 열면 「다음」 표가 있는 쪽부터.
+ */
 export function TutorialListScreen({ profile, onBack, onPlay }: {
   profile: PlayerProfile;
   onBack: () => void;
   onPlay: (id: TutorialId) => void;
 }): React.JSX.Element {
   useLang();
-  const [tab, setTab] = useState<Tab>('basic');
   /** 판을 누르면 곧장 들어가지 않고 **소개 패널**을 띄운다(2026-10-26 기획자) — 한 줄 이야기 · 클리어 목표 · 클리어 여부 ·
       [입장하기] [돌아가기] */
   const [intro, setIntro] = useState<{ id: TutorialId; title: string; done: boolean } | null>(null);
 
   const { basics, sRows } = listRows(profile);
-  /**
-   * S급 갈래는 네 줄씩 쪽을 넘긴다 (2026-11-11 기획자 — S급은 서른까지 는다. 2026-11-13 다섯 → 넷, 위 `S_PAGE`). 처음 열면 「다음 목표」가 있는 쪽부터.
-   * 전투 기초는 다섯 줄 그대로라 쪽이 없다.
-   */
-  const pageCount = Math.max(1, Math.ceil(sRows.length / S_PAGE));
-  const [sPage, setSPage] = useState(() => Math.max(0, Math.floor(sRows.findIndex((r) => r.mark === 'next') / S_PAGE)));
-  const page = Math.min(sPage, pageCount - 1);
-  /*
-   * 판 높이는 쪽을 넘겨도 · **갈래를 바꿔도** 그대로 — 둘 중 큰 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자).
-   * 훅이 돌려 보는 「쪽」을 S급 쪽 0 … n−1 에 전투 기초 하나(n번)를 더한 n+1개로 잡는다 — 그래서 재는 동안에는 갈래가 아니라
-   * 훅이 고른 쪽(`view`)이 무엇을 그릴지 정한다. 갈래 단추의 켜짐은 여전히 `tab`이다.
-   */
+  const open = sortieTutorialsDone(profile);
+  const sPages = Math.ceil(sRows.length / PAGE_ROWS);
+  const pageCount = 1 + sPages;
+  const [page, setPage] = useState(() => {
+    const i = sRows.findIndex((r) => r.mark === 'next');
+    return open && i >= 0 ? 1 + Math.floor(i / PAGE_ROWS) : 0;
+  });
+  /* 판 높이는 쪽을 넘겨도 그대로 — 가장 긴 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자). 재는 동안에는 훅이 고른 쪽(`shown`)을 그린다 */
   const listRef = useRef<HTMLElement>(null);
-  const shown = useSteadyPage(listRef, tab === 'basic' ? pageCount : page, pageCount + 1, [sRows.length]);
-  const view: Tab = shown === pageCount ? 'basic' : 's';
-  const rows = view === 'basic' ? basics : sRows.slice(shown * S_PAGE, (shown + 1) * S_PAGE);
+  /** 잰 줄 높이 — 판 높이 재기(`useSteadyPage`)가 줄 높이가 자리 잡은 뒤에 다시 재도록 넘긴다(먼저 재면 옛 높이가 박힌다) */
+  const [rowH, setRowH] = useState(0);
+  const shown = useSteadyPage(listRef, Math.min(page, pageCount - 1), pageCount, [sRows.length, rowH]);
+  const rows = shown === 0 ? basics : sRows.slice((shown - 1) * PAGE_ROWS, shown * PAGE_ROWS);
 
   /**
    * **모든 칸의 높이를 하나로 — 열 언어 가운데 가장 높은 줄에 맞춘다** (2026-11-13 기획자 — 「언어가 바뀔 때마다 패널 높이가 왔다갔다
-   * 하지 않게, 모든 칸이 같은 높이라 정돈되어 보이게」). 두 갈래 · 모든 쪽의 줄을 **열 언어로 하나씩** 판 폭 그대로 숨은 칸
+   * 하지 않게, 모든 칸이 같은 높이라 정돈되어 보이게」). 모든 줄을 **열 언어로 하나씩** 판 폭 그대로 숨은 칸
    * (`.tut-measure`, 높이 0)에 깔아 두고, 그 가운데 가장 높은 줄의 높이를 `--tut-row-h`로 판에 건다 — 보이는 줄은 전부 그 높이로 선다.
-   * 그래서 어느 언어로 보든 칸 높이 · 판 높이가 같다. 언어마다 글꼴이 다르므로(몽골어는 PT Serif) 숨은 칸도 언어마다 제 글꼴을 쓴다.
-   * 그리기 전에(`useLayoutEffect`) 재서 깜빡이지 않는다. 다시 재는 때 — 들어올 때 · 판 폭이 바뀔 때 · 글꼴을 다 받았을 때
-   * (브라우저는 쓰이기 전까지 글꼴을 안 받아, 첫 재기는 물러난 글꼴일 수 있다).
+   * 언어마다 글꼴이 다르므로(몽골어는 PT Serif) 숨은 칸도 언어마다 제 글꼴을 쓴다.
+   * 그리기 전에(`useLayoutEffect`) 재서 깜빡이지 않는다. 다시 재는 때 — 들어올 때 · 판 폭이 바뀔 때 · 글꼴을 다 받았을 때.
    * 숨은 줄에는 `data-action`을 안 단다 — 스모크가 `[data-action="tutorial"]`로 줄을 집는다.
    */
   const measureRef = useRef<HTMLDivElement>(null);
@@ -186,7 +222,7 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
     if (!list || !box) return;
     let max = 0;
     for (const el of box.querySelectorAll<HTMLElement>('.tut-row')) max = Math.max(max, el.getBoundingClientRect().height);
-    if (max > 0) list.style.setProperty('--tut-row-h', `${Math.ceil(max)}px`);
+    if (max > 0) { list.style.setProperty('--tut-row-h', `${Math.ceil(max)}px`); setRowH(Math.ceil(max)); }
   }, [measureSets, listWidth, fontsTick]);
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -208,18 +244,25 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
     return () => { live = false; fonts.removeEventListener('loadingdone', bump); };
   }, []);
 
+  const { basicDone, basicAll, sDone } = tutorialProgress(profile);
   return (
     <ScreenChrome
       backdrop={placeBackdrop('barracks', profile.cityLevel)}
       className="scr-place scr-place-barracks scr-tutorials"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="tutorials">
-        <span className="place-nm">{t('tut.title')}</span>
-      </div>
+      <PlaceBar title={t('tut.title')} data={{ 'data-screen': 'tutorials' }} />
 
-      <section ref={listRef} className="place-panel tut-list" data-tab={view}>
-        {/* 높이를 재는 숨은 칸 — 열 언어 × 두 갈래의 모든 줄(위 `--tut-row-h` 참조) */}
+      {/* 머리 판 — 병영 중단 판의 「튜토리얼 진행」 줄을 그대로 한 줄로 (2026-12-01 기획자) */}
+      <section className="place-panel mkt-status tut-prog" data-field="tutorial"
+        data-basic-done={basicDone} data-basic-all={basicAll} data-s-done={sDone}>
+        <span className="bar-ttl">{t('barracks.tutorial.progress')}</span>
+        <TutorialCounts profile={profile} />
+      </section>
+
+      <section ref={listRef} className="place-panel tut-list" data-page={shown} data-tab={shown === 0 ? 'basic' : 's'}>
+        <PageArrow dir="prev" show={pageCount > 1} disabled={!open || shown <= 0} onClick={() => setPage(shown - 1)} />
+        {/* 높이를 재는 숨은 칸 — 열 언어 × 모든 줄(위 `--tut-row-h` 참조) */}
         <div ref={measureRef} className="tut-measure" aria-hidden>
           {measureSets.map((set) => (
             <div key={set.lang} data-lang={set.lang}>
@@ -227,7 +270,6 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
             </div>
           ))}
         </div>
-        {rows.length === 0 && <p className="hint tut-empty">{t('tut.s.empty')}</p>}
         {rows.map((r) => (
           <button
             key={r.key}
@@ -242,23 +284,12 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
             <RowBody r={r} />
           </button>
         ))}
-        {view === 's' && pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setSPage} ends field="tutPager" />}
+        <PageArrow dir="next" show={pageCount > 1} disabled={!open || shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />
       </section>
 
       <div className="place-body">
-        <section className="place-panel bar-doors tut-tabs">
-          {(['basic', 's'] as const).map((k) => (
-            <button
-              key={k}
-              className={`btn wide${tab === k ? ' on' : ''}`}
-              data-action="tutTab" data-tab={k} aria-pressed={tab === k}
-              onClick={() => setTab(k)}
-            >
-              <span className="lbl">{t(k === 'basic' ? 'tut.tab.basic' : 'tut.tab.s')}</span>
-              {/* 고른 갈래는 오른쪽에 큰 확인 체크 — 고른 것과 안 고른 것이 한눈에 갈린다 (2026-11-11 기획자) */}
-              {tab === k && <GameIcon name="tut-picked" label="" className="tut-picked" />}
-            </button>
-          ))}
+        {/* 바닥 명령 판 — [뒤로 가기] 하나, 병영 명령 판과 같은 글자(`cmd-panel`) */}
+        <section className="place-panel cmd-panel tut-cmds">
           <button className="btn wide" data-action="back" onClick={onBack}>
             <span className="lbl">{t('tut.back')}</span>
           </button>

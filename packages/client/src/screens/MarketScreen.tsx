@@ -22,6 +22,7 @@
  * 말한다**(물러나면 금화만 사라진다).
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useState } from 'react';
 import {
   MARKET_ITEM_MIN_LEVEL, marketCapacity, marketLevel, marketOwnedCount, pendingGuide,
@@ -34,7 +35,6 @@ import { Celebrate } from './Celebrate.tsx';
 import { BusyVeil } from './BusyVeil.tsx';
 import { placeBackdrop } from './backdrop.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { stripBackArrow } from './RankingCommon.tsx';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { Layer, LayerContext, useServerCall } from './market/parts.tsx';
@@ -125,10 +125,7 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
           그 안의 팝업이 통째로 다시 만들어진다(초심의 서 도입부가 무대가 열리는 순간 처음부터 다시 돌았다, 2026-11-26). 비우지 않는다 */}
       <i hidden ref={(el) => { const p = el?.parentElement ?? null; if (p && p !== layer) setLayer(p); }} />
       <LayerContext.Provider value={layer}>
-      <div className="place-bar" data-screen="market">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>{stripBackArrow(t('place.back'))}</button>
-        <span className="place-nm" data-view={view}>{t(TITLE[view] as Parameters<typeof t>[0])}</span>
-      </div>
+      <PlaceBar title={t(TITLE[view] as Parameters<typeof t>[0])} data={{ 'data-screen': 'market' }} nmData={{ 'data-view': view }} />
 
       {/* 현황판은 홈 · 용병 시장 · 도시 물자 모두 제목 바 바로 밑 같은 자리 · 같은 높이 (2026-11-24 기획자) */}
       {view === 'home' && <MarketStatus profile={profile} />}

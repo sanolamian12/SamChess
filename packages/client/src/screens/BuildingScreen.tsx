@@ -17,6 +17,7 @@
  * 조립하면 하나가 낡는다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { buildingRows } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
@@ -67,12 +68,7 @@ export function BuildingScreen({ profile, building, onBack, onChange, onRaidFigh
       className={`scr-place scr-building-${building}`}
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {t('place.back')}
-        </button>
-        <span className="place-nm">{t(`place.${building}` as StringKey)}</span>
-      </div>
+      <PlaceBar title={t(`place.${building}` as StringKey)} onHome={onBack} />
 
       <div className="place-body">
         <section className="place-panel">

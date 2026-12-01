@@ -27,6 +27,7 @@
  * 위 판의 줄 꼴(`SummaryLine`)은 대자보(`BoardScreen`)도 그대로 쓴다 — 「이름 : 순위 … 점수」가 두 화면에서 같아야 한다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { battleRankRow, cityRankRow, collectionPoints } from '@samchess/meta';
 import type { MyRank, MyRanks, PlayerProfile, RankBoard } from '@samchess/meta';
@@ -112,12 +113,7 @@ export function RankingScreen({ profile, from, onBack, onBoard }: {
       className="scr-ranking scr-ranking-menu"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="ranking">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {backLabel}
-        </button>
-        <span className="place-nm">{t('board.ranking')}</span>
-      </div>
+      <PlaceBar title={t('board.ranking')} data={{ 'data-screen': 'ranking' }} />
 
       <div className="place-body">
         <section className="place-panel rk-summary" data-field="mine">

@@ -28,6 +28,7 @@
  * **응답이 올 때까지** 랭킹 화면과 같은 로딩 판이 덮는다 — 한 줄만 먼저 차면 판이 들썩인다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useState } from 'react';
 import { RANK_BOARDS } from '@samchess/meta';
 import type { MyRanks, PlayerProfile } from '@samchess/meta';
@@ -68,12 +69,7 @@ export function BoardScreen({ profile, onBack, onRanking, onCollection }: {
       className="scr-ranking scr-ranking-menu scr-board"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="board">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {backLabel}
-        </button>
-        <span className="place-nm">{t('main.ranking')}</span>
-      </div>
+      <PlaceBar title={t('main.ranking')} data={{ 'data-screen': 'board' }} />
 
       <div className="place-body">
         <section className="place-panel rk-summary" data-field="board">

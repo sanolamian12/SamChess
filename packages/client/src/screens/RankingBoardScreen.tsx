@@ -18,6 +18,7 @@
  * 점수 열의 머리를 누르면 그 바로 밑에 셈이 펼쳐진다(`InfoHeadCell` / `NoteRow`).
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { Fragment, useState } from 'react';
 import { CITY_RANK_WEIGHTS } from '@samchess/meta';
 import type { PlayerProfile, RankBoard } from '@samchess/meta';
@@ -63,10 +64,7 @@ export function RankingBoardScreen<B extends RankBoard>({ profile, board, onBack
       className={`scr-ranking scr-ranking-${board}`}
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="rankingBoard" data-board={board}>
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>{stripBackArrow(t('ranking.back'))}</button>
-        <span className="place-nm">{title}</span>
-      </div>
+      <PlaceBar title={title} data={{ 'data-screen': 'rankingBoard', 'data-board': board }} />
 
       <div className="place-body rk-body">
         <div className="rk-top">

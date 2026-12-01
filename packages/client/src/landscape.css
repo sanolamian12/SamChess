@@ -135,7 +135,7 @@
   flex-direction: row; align-items: center; justify-content: center; position: relative;
   margin-top: 0; min-height: 2.6rem;
 }
-:root[data-orient="landscape"] .scr-bg:not(:has(> .place-panel)) > .place-bar .btn[data-action="back"] {
+:root[data-orient="landscape"] .scr-bg:not(:has(> .place-panel)) > .place-bar .btn.place-home {
   position: absolute; left: .75rem; top: 50%; transform: translateY(-50%);
 }
 

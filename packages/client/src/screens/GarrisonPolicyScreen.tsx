@@ -21,7 +21,8 @@
  * 손대지 않은 칸은 넘기지 않는다 — 그래야 기본이 그때그때 따라온다(레벨업으로 배운 책략이 저절로 든다).
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { HomeContext, PlaceBar } from './PlaceBar.tsx';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { combatantById, officerById, skillById, tacticById } from '@samchess/data';
 import {
   acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen, squadPolicyTactics,
@@ -38,7 +39,6 @@ import { currentSession } from '../meta/auth.ts';
 import { placeBackdrop } from './backdrop.ts';
 import { Pager } from './PagerButton.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
-import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
 import { modeText } from './SquadViewScreen.tsx';
@@ -68,10 +68,12 @@ type Picker =
   | { kind: 'addSkill'; step: 'officer' | 'when'; officer?: OfficerId }
   | { kind: 'leave' };
 
-export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
+export function GarrisonPolicyScreen({ profile, squad, onBack, onHome, onChange }: {
   profile: PlayerProfile;
   squad: Squad;
   onBack: () => void;
+  /** 머리의 [도시로] — 부대 편집 안에서 열리면 편집기가 넘긴다(그쪽이 묻는다). 없으면 문맥의 길 */
+  onHome?: () => void;
   /** 저장한 계정 — 저장은 계정 큐가 보낸다(부대는 클라이언트 소유) */
   onChange: (next: PlayerProfile) => void;
 }): React.JSX.Element {
@@ -156,7 +158,10 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
   const custom = (k: 'tactic' | 'skill'): boolean =>
     dirty[k] === 'edit' || (dirty[k] === 'clean' && !!(k === 'tactic' ? squad.policy?.tactics : squad.policy?.skills));
 
-  const tryLeave = (): void => { if (anyDirty) setPicker({ kind: 'leave' }); else onBack(); };
+  /** 고친 것이 있으면 먼저 묻고 `to`로 — 바닥 [뒤로 가기]는 `onBack`, 머리 [도시로]는 도시로 */
+  const home = useContext(HomeContext) ?? (() => {});
+  const leaveTo = useRef<() => void>(onBack);
+  const tryLeave = (to: () => void = onBack): void => { leaveTo.current = to; if (anyDirty) setPicker({ kind: 'leave' }); else to(); };
 
   return (
     <ScreenChrome
@@ -164,12 +169,8 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
       className="scr-squad-edit scr-garrison-policy"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="garrisonPolicy" data-squad={squad.id} data-tab={tab} data-dirty={anyDirty ? '1' : '0'}>
-        <button className="btn ghost sm" data-action="back" onClick={tryLeave}>
-          {stripBackArrow(t('gp.back'))}
-        </button>
-        <span className="place-nm">{t('gp.title')}</span>
-      </div>
+      <PlaceBar title={t('gp.title')} onHome={() => tryLeave(onHome ?? home)}
+        data={{ 'data-screen': 'garrisonPolicy', 'data-squad': squad.id, 'data-tab': tab, 'data-dirty': anyDirty ? '1' : '0' }} />
 
       <div className="place-body">
         <section className="place-panel gpl-head">
@@ -262,6 +263,9 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
           <button className="btn primary wide" data-action="savePolicy" data-guide-cue={mission && anyDirty ? '' : undefined} disabled={!anyDirty} onClick={save}>
             <span className="lbl">{t('gp.save')}</span>
           </button>
+          <button className="btn wide" data-action="backBottom" onClick={() => tryLeave()}>
+            <span className="lbl">{t('tut.back')}</span>
+          </button>
           {/* 「저장했다」 줄은 걷었다(2026-11-19 기획자) — 저장하면 [저장]이 다시 잠겨 빤하다 */}
         </section>
       </div>
@@ -300,7 +304,7 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onChange }: {
                 setSkills(next); touch('skill'); setPicker(null);
                 setSel(next.length - 1); setPage(Math.floor((next.length - 1) / POLICY_PAGE));
               }}
-              onLeave={onBack}
+              onLeave={() => leaveTo.current()}
             />
           </div>
         </div>

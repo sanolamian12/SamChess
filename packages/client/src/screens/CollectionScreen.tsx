@@ -16,6 +16,7 @@
  * `data-slot-state="done | ready | blocked"` — 글자가 아니라 속성으로 건다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COLLECTIONS, equipmentById, marketItemById, officerById } from '@samchess/data';
 import type { CollectionData, CollectionSlotData } from '@samchess/data';
@@ -36,7 +37,7 @@ import { BusyVeil } from './BusyVeil.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
 import { Pager } from './PagerButton.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
-import { SortMenu, stripBackArrow } from './RankingCommon.tsx';
+import { RankingBackPanel, SortMenu } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { useFitText } from './useFitText.ts';
 import { currentLang, t } from '../i18n/index.ts';
@@ -148,11 +149,7 @@ export function CollectionScreen({ profile, onBack, onChange }: {
       className="scr-collection"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="collection">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>{stripBackArrow(t('board.back'))}</button>
-        {/* 백버튼 · 제목 판 · [정렬 필터] 목판 · 글꼴은 장수 일람(`.scr-officers`)의 규칙을 함께 쓴다(style.css) */}
-        <span className="place-nm">{t('collection.title')}</span>
-      </div>
+      <PlaceBar title={t('collection.title')} data={{ 'data-screen': 'collection' }} />
 
       <div className="place-body">
         {/* 상단 판 (2026-10-13 지정) — 첫 줄 왼쪽 순위 · 점수, 오른쪽 벽 [랭킹 보기] / 둘째 줄 왼쪽 넣은 것, 오른쪽 벽 완성.
@@ -212,6 +209,8 @@ export function CollectionScreen({ profile, onBack, onChange }: {
         </section>
         {/* 쪽 넘김은 **종이 바깥**, 판 아래에 (2026-10-14 지정 — 종이 한 장 안에는 글만 둔다). [처음]·[끝]까지 — 117개라 24쪽이다 */}
         {pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setPage} ends field="collection-pager" />}
+        {/* 머리의 [도시로]와 짝 — 한 걸음 뒤(대자보)는 바닥에서 (2026-12-02 기획자) */}
+        <RankingBackPanel onBack={onBack} />
       </div>
 
       {rankOpen && (

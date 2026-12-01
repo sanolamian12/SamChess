@@ -93,6 +93,7 @@
  * 장수 전적은 카드 맨 윗줄의 출전 · 승 · 무 · 패 · 격파뿐이다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
@@ -604,10 +605,7 @@ export function OfficerListScreen({ profile, onBack, onChange, openOfficer }: {
       className="scr-officers"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="officer-list">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>{stripBackArrow(t('officers.back'))}</button>
-        <span className="place-nm">{t('officers.title')}</span>
-      </div>
+      <PlaceBar title={t('officers.title')} data={{ 'data-screen': 'officer-list' }} />
       <OfficerListPanel profile={profile} onChange={onChange} onBack={onBack} {...(openOfficer ? { openOfficer } : {})} />
     </ScreenChrome>
   );

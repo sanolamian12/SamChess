@@ -27,6 +27,7 @@
  * 정한다. 보초병은 클라이언트 소유라 `PUT`으로 저장된다 — 서버는 전투를 시작할 때 `guardsOf()`로 다시 거른다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
@@ -189,12 +190,7 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
       className="scr-place scr-building-farm"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('place.back'))}
-        </button>
-        <span className="place-nm">{t('place.farm')}</span>
-      </div>
+      <PlaceBar title={t('place.farm')} onHome={onBack} />
 
       {/* 현황판 — 두 칸(레벨 | 🌾 +n/시간) 아래 「도적단 출현」, 그 아래 「파수꾼 배치」와 자리 다섯 */}
       <div className="place-panel frm-status" data-field="status">

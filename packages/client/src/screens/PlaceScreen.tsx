@@ -41,6 +41,7 @@
  * 유일한 신호다(`RankingCommon.tsx`의 같은 함수 머리말 참조).
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import {
   SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, hasEmperor,
   growthCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally,
@@ -66,15 +67,11 @@ import { guidesEnabled } from './guideScript.ts';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel, CityLevelBadge } from './LevelBadge.tsx';
 import { BlinkGlow } from './BlinkGlow.tsx';
-import { BASIC_ICON, IntroPanel } from './TutorialListScreen.tsx';
+import { BASIC_ICON, IntroPanel, TutorialCounts, tutorialProgress } from './TutorialListScreen.tsx';
 import { pickOfficerNameById } from '../i18n/story.ts';
 import { portraitUrl } from '../ui/art.ts';
 import { OfficerArt } from './OfficerArt.tsx';
 
-
-/** 그림 화살표(`::before`)를 입힌 자리 — 거기서만 문구의 「← 」를 뗀다.
-    장터는 아직 리스킨 전이라 글자 화살표가 유일한 신호다(머리말 참조). */
-const RESKINNED: readonly PlaceId[] = ['palace', 'barracks'];
 
 export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTutorial, onPlayTutorial, onEditSquad, onOfficers, onCity }: {
   profile: PlayerProfile;
@@ -102,12 +99,7 @@ export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTut
       className={`scr-place scr-place-${place}`}
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {RESKINNED.includes(place) ? stripBackArrow(t('place.back')) : t('place.back')}
-        </button>
-        <span className="place-nm">{t(`place.${place}`)}</span>
-      </div>
+      <PlaceBar title={t(`place.${place}`)} onHome={onBack} />
 
       {/* 병영의 현황 판은 **`.place-body` 밖**, 제목 바 바로 밑이다 — 대장간의
           `.frg-status`와 같은 자리다. `.place-body`가 `margin-top: auto`로 문
@@ -278,18 +270,6 @@ function BarracksBoard({ profile, onPlayTutorial, onEditSquad }: {
   );
 }
 
-/** 진행 — 기본(마친 수 / 모든 수) · S급(마친 수)과 다음 판(끝내지 않은 열린 판 가운데 맨 앞, 전투 기초 → S급 역사 순서 — 튜토리얼 목록의 「다음」 표와 같은 셈) */
-function tutorialProgress(profile: PlayerProfile): { basicDone: number; basicAll: number; sDone: number; next: TutorialId | null } {
-  const rows = tutorialList(profile).filter((r) => !r.id.startsWith('s-') || tutorialReady(r.id));
-  const basic = rows.filter((r) => !r.id.startsWith('s-'));
-  return {
-    basicDone: basic.filter((r) => r.status === 'done').length,
-    basicAll: basic.length,
-    sDone: rows.filter((r) => r.id.startsWith('s-') && r.status === 'done').length,
-    next: rows.find((r) => r.status === 'open')?.id ?? null,
-  };
-}
-
 function TutorialProgress({ profile, onPlay }: { profile: PlayerProfile; onPlay: (id: TutorialId) => void }): React.JSX.Element {
   const { basicDone, basicAll, sDone, next } = tutorialProgress(profile);
   /** 소개 패널을 띄울 자리(`.scr`) — 판(`.place-panel`)이 넘친 것을 잘라 내므로 화면에 포털로 띄운다(컬렉션 인장 팝업과 같은 결) */
@@ -302,10 +282,7 @@ function TutorialProgress({ profile, onPlay }: { profile: PlayerProfile; onPlay:
     <div className="bar-sect" data-field="tutorial" data-basic-done={basicDone} data-basic-all={basicAll} data-s-done={sDone} data-next={next ?? ''}>
       <div className="bar-row">
         <span className="bar-ttl">{t('barracks.tutorial.progress')}</span>
-        <span className="bar-tut-cnt">
-          <span className="bar-tut-n" data-k="basic"><GameIcon name="cel-scroll" label={t('tut.tab.basic')} /><b>{basicDone} / {basicAll}</b></span>
-          <span className="bar-tut-n" data-k="s"><GameIcon name="rec-collection" label={t('tut.tab.s')} /><b>{sDone}</b></span>
-        </span>
+        <TutorialCounts profile={profile} />
       </div>
       {/* 지금 차례의 판은 대자보 종이 한 장 위에 (2026-12-01 기획자 셋째). 누르면 튜토리얼 목록에서 판을 누른 것과 같이
           소개 패널 → [입장하기] (기획자 넷째). 다 끝냈으면 누를 것이 없다 */}

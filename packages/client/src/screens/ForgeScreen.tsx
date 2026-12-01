@@ -14,6 +14,7 @@
  * 안 바뀌었다고 말한다(`server.offline`). 옛 제조 · 지급 화면(2026-09-09 ~ 11-27)은 이 개편으로 걷었다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
@@ -33,7 +34,6 @@ import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
 import { BlinkGlow, equipBlink } from './BlinkGlow.tsx';
-import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { CityBonusMark, Sentence, Span } from './CityBonus.tsx';
 import { GameIcon } from './GameIcon.tsx';
@@ -208,12 +208,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
       className="scr-place scr-building-forge"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('place.back'))}
-        </button>
-        <span className="place-nm">{t('place.forge')}</span>
-      </div>
+      <PlaceBar title={t('place.forge')} onHome={onBack} />
 
       {/* 현황판 — 대장간 레벨 · 연구한 병기 · 연구 중 (태학과 같은 세 줄) */}
       <div className="place-panel frg-status frg-rs-status" data-field="status" ref={statusRef}>

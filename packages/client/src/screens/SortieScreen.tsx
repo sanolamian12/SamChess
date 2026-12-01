@@ -82,6 +82,7 @@
  * 한 눈금으로 읽힌다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   canStartMatch, grainCost, poolUsed, squadAt, squadRow,
@@ -153,15 +154,7 @@ export function SortieScreen({ profile, onBack, onNewSquad, onSeek }: {
       className="scr-sortie"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="sortie" data-step={mode ? 'squad' : 'mode'}>
-        {/* 그림 화살표(`::before`)를 입혔으므로 문구의 「← 」는 뗀다 — 병영·부대 목록과
-            같은 자리·같은 이유(`RankingCommon.tsx`의 `stripBackArrow` 머리말) */}
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('sortie.back'))}
-        </button>
-        {/* 제목은 문의 이름 그대로 — 안내문은 판 안으로 내려갔다 */}
-        <span className="place-nm">{t('barracks.sortie')}</span>
-      </div>
+      <PlaceBar title={t('barracks.sortie')} data={{ 'data-screen': 'sortie', 'data-step': mode ? 'squad' : 'mode' }} />
 
       <div className="place-body">
         <ModeStep

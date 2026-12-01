@@ -23,6 +23,7 @@
  * 시간 표기는 **분 단위**(올림)이고 1분이 안 남으면 「1분 이내」다(기획자 지정).
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
@@ -37,7 +38,6 @@ import { pickOfficerNameById } from '../i18n/story.ts';
 import { Say } from './Steward.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
-import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { CityBonusMark, Sentence, Span, formatSpan } from './CityBonus.tsx';
 import { formatHealLeft } from './healTime.ts';
@@ -142,12 +142,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
       className="scr-place scr-building-hospital"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('place.back'))}
-        </button>
-        <span className="place-nm">{t('place.hospital')}</span>
-      </div>
+      <PlaceBar title={t('place.hospital')} onHome={onBack} />
 
       {/* 운영 현황판 — 제목 바 바로 밑(대장간의 `.frg-status`와 같은 자리) */}
       <div className="place-panel hsp-status" data-field="status">

@@ -83,6 +83,7 @@
  * 창은 칸을 **잘라 그릴 뿐** 좌표는 판 그대로다(`data-x` · `data-y`) — 스모크가 고른 칸이 창 밖이면 안 보일 뿐이다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import { PIECE_TYPES, defaultSquadCells, isDeployable, pendingGuide } from '@samchess/meta';
@@ -97,7 +98,6 @@ import { currentSession } from '../meta/auth.ts';
 import { BOARD_MAP_URL } from '../ui/art.ts';
 import { SUPPLY_ART, terrainArt, terrainUrl } from '../battle/terrain.ts';
 import { placeBackdrop } from './backdrop.ts';
-import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
 import { cellName, josaOf } from '../ui/eventText.ts';
@@ -150,7 +150,7 @@ function enemyCells(mode: BattleMode, enemySide: Side): SquadCell[] {
   return ENEMY_ORDER[mode].map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
-export function SquadDeployScreen({ profile, onProfile, mission = false, squad, initial, isNew, doneLabel, onBack, onSave }: {
+export function SquadDeployScreen({ profile, onProfile, mission = false, squad, initial, isNew, doneLabel, onBack, onHome, onSave }: {
   profile: PlayerProfile;
   /** 안내 무관의 「들었다」를 적는다 */
   onProfile: (next: PlayerProfile) => void;
@@ -165,6 +165,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   /** 마지막 단추 글자 — 부대 편집은 「배치 완료」(저장은 [부대 저장]이 한다, 2026-11-17). 없으면 옛 「편성 완료」 · 「수정 완료」 */
   doneLabel?: string;
   onBack: () => void;
+  /** 머리의 [도시로] — 부대 편집기가 넘긴다(본판으로 돌아가 묻는다). 없으면 문맥의 길 */
+  onHome?: () => void;
   onSave: (deploy: Squad['deploy']) => void;
 }): React.JSX.Element {
   useLang();
@@ -302,8 +304,6 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
     if (isNew && !touched[side] && !missionOn) { setAsking(true); return; }
     onSave(result());
   };
-  /** 머리 막대의 [뒤로 가기]도 배치를 저장하고 돌아간다(2026-11-18 기획자 — [배치 완료]가 뒤로 가기를 겸한다). 저장할 수 없는 배치면 그냥 돌아간다 */
-  const leave = (): void => { if (ok) finish(); else onBack(); };
 
   const rows = FORMULA.board.rows;
   const cols = FORMULA.board.cols;
@@ -397,12 +397,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
       className="scr-squad-edit scr-squad-deploy"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar" data-screen="squadDeploy" data-side={side} data-mode={mode} data-role={defense ? 'defense' : 'attack'}>
-        <button className="btn ghost sm" data-action="back" onClick={leave}>
-          {stripBackArrow(t('match.back'))}
-        </button>
-        <span className="place-nm">{t('deploy.editTitle')}</span>
-      </div>
+      <PlaceBar title={t('deploy.editTitle')} {...(onHome ? { onHome } : {})}
+        data={{ 'data-screen': 'squadDeploy', 'data-side': side, 'data-mode': mode, 'data-role': defense ? 'defense' : 'attack' }} />
 
       <div className="place-body">
         {/* 머리 판 — 왼쪽 위 제목 「장수 배치」, 그 밑에 안내 한 줄(왼쪽 정렬), 장수 카드 다섯 칸 (2026-11-18 기획자) */}

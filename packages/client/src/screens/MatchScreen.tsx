@@ -45,6 +45,7 @@
  * 받는다 — 예전처럼 라운드를 세어 매번 새 접속을 여는 것이 아니다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   MATCH_DECLINE_GRAIN, rosterPower, canDeclineMatch, declineMatch, grainCost,
@@ -256,20 +257,8 @@ export function MatchScreen({ profile, mode, squad, seed, onBack, onChange, onRe
           그림 층(0)과 내용(2) 사이에 눕는다. 상대가 정해지면 걷힌다. */}
       <div className="mtc-veil" data-on={waiting ? '1' : '0'} aria-hidden="true" />
 
-      <div
-        className="place-bar"
-        data-screen="match"
-        data-state={phase}
-        data-kind={opponent?.kind ?? ''}
-        data-grain={profile.grain}
-      >
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('match.back'))}
-        </button>
-        {/* 제목은 **고정** — 출정하기에서 누른 단추의 이름 그대로다. 단계 글자
-            (「찾고 있습니다..」·「찾았습니다!」)는 판 안으로 내려갔다(출정하기와 같은 결) */}
-        <span className="place-nm">{t('sortie.seek')}</span>
-      </div>
+      <PlaceBar title={t('sortie.seek')}
+        data={{ 'data-screen': 'match', 'data-state': phase, 'data-kind': opponent?.kind ?? '', 'data-grain': profile.grain }} />
 
       <div className="place-body">
         {waiting ? (

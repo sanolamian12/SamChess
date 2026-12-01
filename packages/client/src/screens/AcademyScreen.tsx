@@ -30,6 +30,7 @@
  * (`AcademyNotice`). 되돌린 뒤의 즉시 연구도 그 팝업으로 알린다.
  */
 
+import { PlaceBar } from './PlaceBar.tsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { tacticById } from '@samchess/data';
 import type { TacticData } from '@samchess/data';
@@ -48,7 +49,6 @@ import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
-import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { CityBonusMark, Sentence, Span } from './CityBonus.tsx';
 import { diffText } from './tacticDiff.ts';
@@ -194,12 +194,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
       className="scr-place scr-building-academy"
       account={currentSession()?.email ?? null}
     >
-      <div className="place-bar">
-        <button className="btn ghost sm" data-action="back" onClick={onBack}>
-          {stripBackArrow(t('place.back'))}
-        </button>
-        <span className="place-nm">{t('place.academy')}</span>
-      </div>
+      <PlaceBar title={t('place.academy')} onHome={onBack} />
 
       {/* 현황판 — 태학 레벨 · 연구된 책략 · 연구 중 (기획자 지정 세 줄) */}
       <div className="place-panel acd-status" data-field="status" ref={statusRef}>
