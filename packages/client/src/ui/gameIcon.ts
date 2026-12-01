@@ -49,6 +49,11 @@ export const GAME_ICONS = {
   // 북군 색 한 벌 — 수성군 줄 (2026-11-17, `build_icons_composed.py`의 `ic_mode_*_foe`)
   'mode-3v3-foe': 'icons/officer/mode-3v3-foe.png',
   'mode-5v5-foe': 'icons/officer/mode-5v5-foe.png',
+  // 병영 부대 판의 공격군 표 — 교차한 칼 금테 메달(2026-12-01 기획자, `build_icons_composed.py`)
+  'mode-attack-badge': 'icons/officer/mode-attack-badge.png',
+  // 병영 부대 판의 전투력 표 — 레벨업 축하 그림 금테 메달(2026-12-01 기획자, `build_icons_composed.py`)
+  'stat-power-badge': 'icons/stat/stat-power-badge.png',
+  'stat-crit-badge': 'icons/stat/stat-crit-badge.png',
   'opp-ai': 'icons/officer/opp-ai.png',
   'opp-online': 'icons/officer/opp-online.png',
   'st-healthy': 'icons/officer/st-healthy.png',
@@ -123,6 +128,7 @@ export const GAME_ICONS = {
   'set-language': 'icons/control/set-language.png',
   'set-voice': 'icons/control/set-voice.png',
   'skill-preview': 'icons/control/skill-preview.png',
+  'skill-preview-badge': 'icons/control/skill-preview-badge.png',
   'mk-claim': 'icons/mark/mk-claim.png',
   'mk-done': 'icons/mark/mk-done.png',
   'mk-done-blue': 'icons/mark/mk-done-blue.png',

@@ -11,7 +11,7 @@
  *
  * | 자리 | 지금 |
  * |---|---|
- * | **병영** | 42·45쪽의 셋 — `[부대 편성]` · `[출정하기]` · `[튜토리얼 시나리오]`(잠김) |
+ * | **병영** | 머리 판(병영 Lv · 군량) · 중단 판(튜토리얼 진행 · 부대) · `[튜토리얼]` · `[출진 준비]` (2026-12-01, 부대 통합 5단계) |
  * | **궁궐** | 장수 일람(37~40쪽)과 도시 관리(41쪽) 두 갈래 |
  * | **장터** | 아직 없다. 상점·가챠가 붙을 자리다 |
  *
@@ -42,15 +42,14 @@
  */
 
 import {
-  SQUAD_MAX, SQUAD_MIN, buildingLevel, grainCap, grainCost, hasEmperor,
-  growthCue, guideSeen, poolCap, poolUsed, SORTIE_TUTORIALS, S_TUTORIAL_OFFICERS, sTutorialId, squadAt, squadSlot, squadStateAt, sumTally,
-  tutorialDone, tutorialStatus,
+  SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, hasEmperor,
+  growthCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally,
+  tutorialList, tutorialReady,
 } from '@samchess/meta';
-import type { MetaResult, PlayerProfile } from '@samchess/meta';
-import type { BattleMode } from '@samchess/rules';
+import type { DefenseSummary, PlayerProfile, SquadRole, TutorialId } from '@samchess/meta';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { fetchDefense } from '../meta/defense.ts';
-import type { GameIconName } from '../ui/gameIcon.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { currentSession } from '../meta/auth.ts';
 import { Say } from './Steward.tsx';
@@ -59,32 +58,38 @@ import { placeBackdrop } from './backdrop.ts';
 import type { PlaceId } from './backdrop.ts';
 import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { GameIcon, ModeIcon } from './GameIcon.tsx';
+import { GameIcon } from './GameIcon.tsx';
 import { t } from '../i18n/index.ts';
+import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { guidesEnabled } from './guideScript.ts';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel, CityLevelBadge } from './LevelBadge.tsx';
 import { BlinkGlow } from './BlinkGlow.tsx';
-import { legacyModeOf } from '../meta/legacyMode.ts';
+import { BASIC_ICON, IntroPanel } from './TutorialListScreen.tsx';
+import { pickOfficerNameById } from '../i18n/story.ts';
+import { portraitUrl } from '../ui/art.ts';
+import { OfficerArt } from './OfficerArt.tsx';
 
 
 /** 그림 화살표(`::before`)를 입힌 자리 — 거기서만 문구의 「← 」를 뗀다.
     장터는 아직 리스킨 전이라 글자 화살표가 유일한 신호다(머리말 참조). */
 const RESKINNED: readonly PlaceId[] = ['palace', 'barracks'];
 
-export function PlaceScreen({ profile, place, onBack, onChange, sortieBlocked, onSortie, onSquads, onTutorial, onOfficers, onCity }: {
+export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTutorial, onPlayTutorial, onEditSquad, onOfficers, onCity }: {
   profile: PlayerProfile;
   place: PlaceId;
   onBack: () => void;
   /** 궁궐 현황 판의 [이름 변경]이 서버에서 받은 계정을 갈아 끼우는 자리 (2026-09-18) */
   onChange: (next: PlayerProfile) => void;
-  /** 출정이 막히는가 — 기본 튜토리얼 · 도적떼(GDD §5.11). 규칙(`sortieGate`)이 정하고 여기는 받기만 한다 */
-  sortieBlocked?: MetaResult;
-  onSortie: () => void;
-  onSquads: () => void;
+  /** 병영의 [출진 준비] (2026-12-01 부대 통합 5단계) — [출정하기]는 그 뒤 화면으로 옮긴다 */
+  onPrepare: () => void;
   /** 튜토리얼 목록 (G3, 2026-10-22) */
   onTutorial: () => void;
+  /** 병영 중단 판의 「다음 튜토리얼」 종이 → 소개 패널 → [입장하기] — 튜토리얼 목록에서 판을 누른 것과 같은 길 (2026-12-01) */
+  onPlayTutorial: (id: TutorialId) => void;
+  /** 병영 중단 판의 부대 줄 → 그 칸의 부대 편집(빈 칸이면 새 부대) (2026-12-01 기획자) */
+  onEditSquad: (role: SquadRole) => void;
   onOfficers: () => void;
   onCity: () => void;
 }): React.JSX.Element {
@@ -108,12 +113,13 @@ export function PlaceScreen({ profile, place, onBack, onChange, sortieBlocked, o
           `.frg-status`와 같은 자리다. `.place-body`가 `margin-top: auto`로 문
           판을 바닥에 붙이므로(궁궐과 같은 결) 그 안에 넣으면 현황도 함께 내려와
           그림이 통째로 가려진다. */}
-      {place === 'barracks' && <BarracksStatus profile={profile} />}
+      {place === 'barracks' && <BarracksHead profile={profile} />}
+      {place === 'barracks' && <BarracksBoard profile={profile} onPlayTutorial={onPlayTutorial} onEditSquad={onEditSquad} />}
       {place === 'palace' && <PalaceStatus profile={profile} />}
 
       <div className="place-body">
         {place === 'barracks' && (
-          <BarracksDoors onSortie={onSortie} onSquads={onSquads} onTutorial={onTutorial} blocked={sortieBlocked} level={profile.cityLevel} />
+          <BarracksDoors profile={profile} onPrepare={onPrepare} onTutorial={onTutorial} />
         )}
         {place === 'palace' && (
           /* 37쪽의 두 갈래. **[도시 관리]는 C2(41쪽)가 열었다** — 잠겨 있던 동안
@@ -200,220 +206,218 @@ function PalaceStatus({ profile }: {
 }
 
 /**
- * 병영의 현황 판 — 「문 앞에서 말한다」 (2026-09-16, 트랙 10d).
- *
- * ────────────────────────────────────────────────────────────────
- * 왜 여기에 숫자를 세우나 ★
- * ────────────────────────────────────────────────────────────────
- *
- * [출정하기]가 **왜 안 되는지를 지금은 안쪽에 들어가야만 알았다** — 문을 열고
- * `SortieScreen`의 「구성을 선택해주세요.」까지 가야 모드마다 군량이 모자란다는
- * 말이 나온다. 가진 군량을 문 앞에 세우면 그 걸음이 사라진다.
- *
- * **숫자는 전부 이미 있는 함수가 낸다** — `grainCap()`·`grainCost()`·
- * `squadCap()`·`accountTally()`. 화면이 상한이나 참가비를 다시 적으면(예: 3·5를
- * 글자로 박으면) 정원이 바뀌는 날 **표시만** 조용히 어긋난다. 참가비를 **글자로
- * 보여 주는 줄은 2026-09-16에 뺐지만**(기획자 지정) `grainCost()`는 여전히
- * 여기서 부른다 — 「모자란다」의 경계가 그 값이기 때문이다.
- *
- * **[출정하기]는 여전히 안 잠근다** — 잠기는 이유가 둘이고(군량 · 장수 수) 모드마다
- * 갈려서, 여기서 막으면 「3v3은 되는데 5v5는 안 된다」를 말할 자리가 없다. 대신
- * 모자랄 때 **그 사실만** 한 줄로 적는다(`data-low`).
- *
- * 전적은 모드마다 한 줄씩이다(2026-11-16 기획자) — 「전적」 제목 줄 아래 3vs3 · 5vs5 줄, 줄마다 승 · 무 · 패 · 적격파 · 막은 판.
- * 승 · 무 · 패 · 적격파는 그 모드 **공격대의 부대 전적**, 막은 판은 그 모드 수성전에서 막은 판(방어 기록, 서버 — 수성은 AI가 한다).
- * 총합 줄과 따로 서던 「수비」 줄은 걷었다. 그 아래 튜토리얼 현황 한 줄, 맨 아래 부대 현황(왼쪽 단 돌격대 · 오른쪽 단 수성군,
- * 단마다 3vs3 · 5vs5의 「편성 완료」 · 「미편성」) — 꼬마 명단과 기물 칸은 부대 관리 화면으로 옮겼다(병영이 빼곡해 보여 두 화면의 정보를 맞바꿨다).
+ * 병영의 머리 판 — 장터 홈의 머리 판(`MarketScreen`의 `.mkt-status`)과 같은 꼴 (2026-12-01 기획자, 부대 통합 5단계).
+ * 왼쪽에 병영 메달 + 레벨 배지, 오른쪽에 군량 `n / 상한`. 상자 · 칸은 장터의 것을 그대로 쓴다(`mkt-status` · `mkt-lv` · `mkt-cur`) —
+ * 「상단 판의 레벨 배지는 하나의 크기」(`--top-lv-h`)도 그 목록에 이미 들어 있다.
  */
-function BarracksStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element {
-  // 부대 통합(2026-11-30) — 공격대는 하나고 전적 줄도 하나다. 줄의 모드 아이콘은 화면 단계(5단계)에서 걷는다(`legacyModeOf`)
+function BarracksHead({ profile }: { profile: PlayerProfile }): React.JSX.Element {
   const atk = squadAt(profile, 'attack');
-  const atkMode = legacyModeOf(atk?.picks.length ?? SQUAD_MAX);
-  // 공격대의 참가비(인원수)도 못 내면 못 나간다 — 그때만 모자라다고 적는다
+  // 공격군의 참가비(인원수)도 못 내면 못 나간다 — 그때만 숫자를 붉게 · 무관이 말한다
   const low = profile.grain < grainCost(atk?.picks.length ?? SQUAD_MIN);
-  const attack = sumTally(atk?.record ?? {});
-  // 수성전에서 막은 판 — 방어 기록은 서버에만 있다(`GET /defense`의 `summary.held`). 못 닿으면 「—」
-  const [held, setHeld] = useState<number | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void fetchDefense().then((d) => { if (alive && d) setHeld(d.summary.held); });
-    return () => { alive = false; };
-  }, []);
   return (
-    <section className="place-panel bar-status">
-      <div className="bar-stats">
-        {/* 건물 레벨을 맨 앞에 — 병원·대장간 현황판의 「{건물} Lv{n}」과 같은 꼴(2026-09-18 지정).
-            군량 상한이 곧 병영 레벨에서 나오므로 바로 옆 숫자의 까닭이기도 하다 */}
-        <span className="bar-stat bar-level" data-field="level">
-          <BuildingLevel id="barracks" name={buildingNameText('barracks')} level={buildingLevel(profile, 'barracks')} />
-        </span>
-        <span className="bar-stat" data-field="grain" data-low={low ? '1' : '0'}>
-          <img className="bar-icon" src="market/grain.png" alt={t('main.grain')} title={t('main.grain')} />
-          <b className="v">{profile.grain}</b>
-          <span className="cap">/ {grainCap(profile)}</span>
-          {/* 최대 군량을 늘린 컬렉션이 있으면 인장 — 도시 관리 · 농지와 같은 표지 (2026-10-15) */}
-          <CityBonusMark profile={profile} keys={['grainCap']} />
-        </span>
-      </div>
-      {/* 「전적」은 제목만 — 값은 아래 모드 줄이 말한다 (2026-11-16 기획자) */}
-      <div className="bar-row bar-record-ttl" data-field="record"
-        data-plays={attack.plays} data-w={attack.wins} data-d={attack.draws} data-l={attack.losses} data-k={attack.kills}>
-        <span className="bar-ttl">{t('barracks.col.record')}</span>
-      </div>
-      <RecordLine mode={atkMode} tally={attack} held={held} />
-      <TutorialLine profile={profile} />
-      {/* 참가비 줄은 2026-09-16에 뺐다(기획자 지정). **모자랄 때 말하는 것은 남는다** — 그쪽이 「왜 안 되는가」의 답이다 */}
-      {/* 모자랄 때는 무관이 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */}
+    <section className="place-panel mkt-status bar-head" data-field="status">
+      <span className="mkt-lv" data-field="level">
+        <BuildingLevel id="barracks" name={buildingNameText('barracks')} level={buildingLevel(profile, 'barracks')} />
+      </span>
+      <span className="mkt-cur bar-grain" data-field="grain" data-low={low ? '1' : '0'} data-grain={profile.grain}>
+        <img src="market/grain.png" alt={t('main.grain')} title={t('main.grain')} />
+        <b className="v">{profile.grain}</b>
+        <span className="cap">/ {grainCap(profile)}</span>
+        {/* 최대 군량을 늘린 컬렉션이 있으면 인장 — 도시 관리 · 농지와 같은 표지 (2026-10-15) */}
+        <CityBonusMark profile={profile} keys={['grainCap']} />
+      </span>
       <Say text={low ? t('barracks.lowGrain') : null} who="army" level={profile.cityLevel} name="lowGrain" />
-      <SquadStatus profile={profile} />
     </section>
   );
 }
 
-
 /**
- * 모드 전적 한 줄 — 왼쪽 벽에 들여 쓴 3vs3 · 5vs5 아이콘, 오른쪽 벽에 승 · 무 · 패 · 적격파 · 막은 판 (2026-11-16 기획자).
- * 줄 사이 차이는 그 모드뿐이다 — 수비대의 막은 판도 같은 줄 맨 끝에 선다.
- */
-function RecordLine({ mode, tally, held }: { mode: BattleMode; tally: ReturnType<typeof sumTally>; held: number | null }): React.JSX.Element {
-  return (
-    <div className="bar-row bar-line bar-record bar-sub" data-field="recordMode" data-sub={mode}
-      data-plays={tally.plays} data-w={tally.wins} data-d={tally.draws} data-l={tally.losses} data-k={tally.kills} data-held={held ?? ''}>
-      <span className="bar-hd"><ModeIcon mode={mode} /></span>
-      <span className="bar-vals">
-        <RecordCell icon="rec-win" label={t('records.result.win')} n={tally.wins} k="w" />
-        <RecordCell icon="rec-draw" label={t('records.result.draw')} n={tally.draws} k="d" />
-        <RecordCell icon="rec-lose" label={t('records.result.lose')} n={tally.losses} k="l" />
-        <RecordCell icon="rec-kills" label={t('ranking.col.kills')} n={tally.kills} k="k" />
-        <RecordCell icon="tut-next" label={t('barracks.held')} n={held} k="held" />
-      </span>
-    </div>
-  );
-}
-
-/** 전적 칸의 자릿수 — 네 자리(9999)까지 자리를 잡고, 안 찬 앞자리는 옅은 0으로 채운다 (2026-11-16 기획자) */
-const RECORD_DIGITS = 4;
-
-/**
- * 전적 한 칸 — 아이콘 + 오른쪽 정렬 숫자. 안 찬 앞자리는 옅은 회색 0(`.pad`)이라 「0012」로 읽히되 12가 도드라진다.
- * 값을 모르면(방어 기록에 못 닿음) 「—」 하나만(앞자리 0 없이). 낱말은 `title`로
- */
-function RecordCell({ icon, label, n, k }: { icon: GameIconName; label: string; n: number | null; k: string }): React.JSX.Element {
-  const text = n === null ? '—' : String(n);
-  return (
-    <span className="bar-rec" data-k={k}>
-      <GameIcon name={icon} label={label} />
-      <b className="v" data-n={n ?? ''}>
-        {/* 값을 모르면 「—」 하나만 — 옅은 0을 앞에 붙이면 「000—」로 읽혔다 (2026-11-18 기획자) */}
-        {n !== null && <span className="pad">{'0'.repeat(Math.max(0, RECORD_DIGITS - text.length))}</span>}{text}
-      </b>
-    </span>
-  );
-}
-
-/**
- * 튜토리얼 클리어 현황 — 관리자 계정 상세의 요약과 같은 셈(2026-11-14 기획자): 출정 필수 판 끝낸 수 / 전부,
- * S급 판 끝낸 수 / 보유해서 열린 수(끝낸 것 포함). 판정은 meta의 `tutorialDone` · `tutorialStatus`
- */
-function TutorialLine({ profile }: { profile: PlayerProfile }): React.JSX.Element {
-  const basic = SORTIE_TUTORIALS.filter((id) => tutorialDone(profile, id)).length;
-  const sStatus = S_TUTORIAL_OFFICERS.map((o) => tutorialStatus(profile, sTutorialId(o)));
-  const sDone = sStatus.filter((x) => x === 'done').length;
-  const sOpen = sStatus.filter((x) => x !== 'hidden').length;
-  return (
-    <div className="bar-row bar-line bar-tut" data-field="tutorial" data-basic={basic} data-s-done={sDone} data-s-open={sOpen}>
-      <span className="bar-ttl">{t('barracks.col.tutorial')}</span>
-      {/* 값은 오른쪽 벽에 붙인다 (2026-11-14 기획자) */}
-      <span className="bar-vals bar-tut-v">
-        <GameIcon name="tut-unique" label={t('barracks.tutorial')} />
-        {t('barracks.tutorial.sum', { basic, basicAll: SORTIE_TUTORIALS.length, s: sDone, sOpen })}
-      </span>
-    </div>
-  );
-}
-
-/**
- * 부대 현황 — 간략하게 (2026-11-16 기획자). 왼쪽 단 돌격대(공격대) · 오른쪽 단 수성군(수비대), 단마다 머리 → 3vs3 줄 → 5vs5 줄.
- * 칸이 차 있으면 옥색 획 「편성 완료」, 비면 주홍 획 「미편성」 — 획 그림 · 글자 꼴은 농지 보초병 배치의 빈 자리 · 잠긴 자리(`.frm-stroke`)와 같다.
- * 꼬마 명단은 부대 관리 화면에 있다.
- */
-function SquadStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element {
-  return (
-    <div className="bar-squads" data-field="squads">
-      {(['attack', 'defense'] as const).map((role) => (
-        <div key={role} className="bar-sq-col" data-role={role}>
-          <span className="bar-sq-head">
-            <img className="bar-sq-role" src={role === 'attack' ? 'icons/battle.png' : 'icons/tutorial/next.png'} alt="" draggable={false} />
-            <span className="bar-ttl" data-field="squadHead">{t(role === 'attack' ? 'barracks.squad.attack' : 'barracks.squad.defense')}</span>
-          </span>
-          {[legacyModeOf(squadAt(profile, role)?.picks.length ?? SQUAD_MAX)].map((mode) => {
-            // 덜 찬 부대도 저장된다(2026-11-17) — 완성만 옥색 「편성 완료」, 덜 찼으면 주홍 「편성 미완료」, 비면 주홍 「미편성」
-            const state = squadStateAt(profile, role);
-            const filled = state === 'done';
-            return (
-              <span key={mode} className="bar-sq" data-slot={squadSlot(role)} data-filled={filled ? '1' : '0'} data-state={state}>
-                <ModeIcon mode={mode} foe={role === 'defense'} />
-                <span className={`frm-stroke ${filled ? 'frm-stroke-open' : 'frm-stroke-locked'} bar-sq-mark`}>
-                  {t(filled ? 'barracks.squad.formed' : state === 'partial' ? 'barracks.squad.partial' : 'barracks.squad.unformed')}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * 병영의 문 셋 — 42·45쪽.
+ * 병영의 중단 판 — 튜토리얼 진행 · 부대 (2026-12-01 기획자, 부대 통합 5단계)
  *
- * **차례는 [튜토리얼 시나리오] · [부대 편성] · [출정하기]다** (2026-09-16 기획자
- * 지정). 처음 온 사람이 밟을 차례대로 위에서 아래이고, 맨 아래의 [출정하기]만
- * 옥색이라 **「오늘 누를 단추」가 눈의 끝에 온다.**
+ * ```
+ * 튜토리얼 진행                    📜 2 / 5   🏅 1   ← 기본은 마친 수 / 모든 수, S급은 마친 수만
+ * ┌ 대자보 종이 ─────────────┐
+ * │ 🎖 책략과 아이템            │                    ← 지금 차례의 판(아이콘 + 이름). 다 끝냈으면 「모든 튜토리얼을 마쳤습니다」
+ * └─────────────────────────┘
+ * ─────────────────────────────
+ * 부대
+ * ⚔ (King) ♜♚♝ 3 💪 1,234 ✔   🏅   12 (57%)   ← 공격군 — 부대정보 여섯 칸(`ForceLine`) · 승리 수 (승률)
+ * 🪖 (?) ━━━━ 미편성 ━━━━━━━━   🏅    3 (75%)   ← 수성군 — 비었으면 검은 장수 + 붓 획 · 수성 성공 (방어율)
+ * ```
  *
- * **단추는 판때기의 직계 자식이어야 한다** — 스모크가
- * `.scr-place-barracks .place-panel > .btn`으로 문을 센다(`tools/smoke_meta.ts`).
- * 대장간처럼 `<div>`로 감싸면 검사가 조용히 빈 목록을 보고, 그러면 「문이 없다」가
- * 아니라 **아무 말도 안 하게** 된다.
+ * 부대 두 줄은 한 그리드라 칸이 세로로 맞는다. 이름 글자 대신 메달이라(2026-12-01 기획자 셋째 — 몽골어에서 이름이 접혔다) 언어마다 폭이 같다.
  *
- * ⚠ **안내문 둘을 뺐다** (2026-09-16 기획자 지정) — [출정하기] 밑의 「상대가
- * 사람인지 AI인지는 고를 수 없다」(`barracks.aiNote`)와 [튜토리얼] 밑의 「아직
- * 열리지 않았다」(`place.soon`)다. 뒤엣것은 **§5-20**(「잠긴 자리는 왜인지
- * 적는다 — 아무 말이 없으면 「고장인가」가 남는다」)와 부딪히는데, 잠긴 단추가
- * **눌리지 않는 것 자체로** 말한다는 판단이다. 되살릴 자리는 여기 한 곳이고
- * 문구는 열 언어에 그대로 남아 있다.
+ * 튜토리얼 수는 보이는 판(`tutorialList`, 안 보이는 S급은 빠진다) 중 준비된 것.
+ * 공격군의 승률은 그 칸의 부대 전적(`Squad.record`)에서 승 ÷ 판(무승부 포함), 수성군의 수성 성공 · 방어율은 방어 기록(서버, `GET /defense`) —
+ * 못 닿으면 「—」.
  */
-function BarracksDoors({ onSortie, onSquads, onTutorial, blocked, level }: {
-  level: number;
-  onSortie: () => void;
-  onSquads: () => void;
-  onTutorial: () => void;
-  blocked?: MetaResult | undefined;
+function BarracksBoard({ profile, onPlayTutorial, onEditSquad }: {
+  profile: PlayerProfile; onPlayTutorial: (id: TutorialId) => void; onEditSquad: (role: SquadRole) => void;
 }): React.JSX.Element {
-  const why = blocked && !blocked.ok ? reasonText(blocked) : null;
-  const code = blocked && !blocked.ok ? blocked.code ?? '' : '';
-  // 수비군이 없어 막힌 것은 단추 밑에 안 적는다 — 내관이 병영 안내에서 말한다(2026-11-12 기획자). 단추는 그대로 잠긴다
-  const said = why !== null && code !== 'sortie.noGarrison';
+  const [defense, setDefense] = useState<DefenseSummary | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetchDefense().then((d) => { if (alive && d) setDefense(d.summary); });
+    return () => { alive = false; };
+  }, []);
+  const atk = sumTally(squadAt(profile, 'attack')?.record ?? {});
+  const open = sortieTutorialsDone(profile);
+  return (
+    <section className="place-panel bar-status bar-board" data-field="board">
+      <TutorialProgress profile={profile} onPlay={onPlayTutorial} />
+      <div className="bar-sect" data-field="squads">
+        <div className="bar-row"><span className="bar-ttl">{t('barracks.col.squads')}</span></div>
+        <div className="bar-forces">
+          <ForceLine profile={profile} role="attack" iconLabel={t('records.result.win')} open={open} onEdit={onEditSquad}
+            n={atk.wins} rate={atk.plays === 0 ? null : atk.wins / atk.plays} />
+          <ForceLine profile={profile} role="defense" iconLabel={t('barracks.held')} open={open} onEdit={onEditSquad}
+            n={defense?.held ?? null} rate={defense ? defenseRate(defense) : null} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** 진행 — 기본(마친 수 / 모든 수) · S급(마친 수)과 다음 판(끝내지 않은 열린 판 가운데 맨 앞, 전투 기초 → S급 역사 순서 — 튜토리얼 목록의 「다음」 표와 같은 셈) */
+function tutorialProgress(profile: PlayerProfile): { basicDone: number; basicAll: number; sDone: number; next: TutorialId | null } {
+  const rows = tutorialList(profile).filter((r) => !r.id.startsWith('s-') || tutorialReady(r.id));
+  const basic = rows.filter((r) => !r.id.startsWith('s-'));
+  return {
+    basicDone: basic.filter((r) => r.status === 'done').length,
+    basicAll: basic.length,
+    sDone: rows.filter((r) => r.id.startsWith('s-') && r.status === 'done').length,
+    next: rows.find((r) => r.status === 'open')?.id ?? null,
+  };
+}
+
+function TutorialProgress({ profile, onPlay }: { profile: PlayerProfile; onPlay: (id: TutorialId) => void }): React.JSX.Element {
+  const { basicDone, basicAll, sDone, next } = tutorialProgress(profile);
+  /** 소개 패널을 띄울 자리(`.scr`) — 판(`.place-panel`)이 넘친 것을 잘라 내므로 화면에 포털로 띄운다(컬렉션 인장 팝업과 같은 결) */
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  const officer = next?.startsWith('s-') ? next.slice(2) : null;
+  const name = next === null ? t('barracks.tutorial.allDone')
+    : officer ? t('tut.s.row', { name: pickOfficerNameById(officer, officer) })
+    : t(`tut.${next}` as StringKey);
+  return (
+    <div className="bar-sect" data-field="tutorial" data-basic-done={basicDone} data-basic-all={basicAll} data-s-done={sDone} data-next={next ?? ''}>
+      <div className="bar-row">
+        <span className="bar-ttl">{t('barracks.tutorial.progress')}</span>
+        <span className="bar-tut-cnt">
+          <span className="bar-tut-n" data-k="basic"><GameIcon name="cel-scroll" label={t('tut.tab.basic')} /><b>{basicDone} / {basicAll}</b></span>
+          <span className="bar-tut-n" data-k="s"><GameIcon name="rec-collection" label={t('tut.tab.s')} /><b>{sDone}</b></span>
+        </span>
+      </div>
+      {/* 지금 차례의 판은 대자보 종이 한 장 위에 (2026-12-01 기획자 셋째). 누르면 튜토리얼 목록에서 판을 누른 것과 같이
+          소개 패널 → [입장하기] (기획자 넷째). 다 끝냈으면 누를 것이 없다 */}
+      <button type="button" className="bar-tut-next" data-action="tutorialNext" disabled={next === null}
+        onClick={(e) => { if (next !== null) setLayer(((e.currentTarget as HTMLElement).closest('.scr') as HTMLElement | null) ?? document.body); }}>
+        {next !== null && !officer && <GameIcon name={BASIC_ICON[next] ?? 'tut-unique'} label={name} />}
+        {officer && <img className="bar-tut-face" src={portraitUrl(officer)} alt="" draggable={false} />}
+        <span className="bar-tut-name">{name}</span>
+        {next !== null && <GameIcon name="skill-preview-badge" label={t('barracks.tutorial.progress')} className="bar-tut-go" />}
+      </button>
+      {layer && next !== null && createPortal(
+        <IntroPanel
+          id={next} done={false}
+          title={officer ? t('tut.s', { name: pickOfficerNameById(officer, officer) }) : name}
+          onEnter={() => { setLayer(null); onPlay(next); }}
+          onClose={() => setLayer(null)}
+        />,
+        layer,
+      )}
+    </div>
+  );
+}
+
+/**
+ * 부대 한 줄 (2026-12-01 기획자 넷째) — 상대 도시의 군사 목록 한 줄과 같은 결.
+ *
+ * ```
+ * [메달] │ 부대정보 ────────────────────────────────────────── │ [승리 수 (비율)]
+ *  ⚔    │ (King 얼굴) ♜♚♝ 3  💪 1,234  ✔(옥색 체크 · 덜 차면 ⚠)    │ 🏅    12 (57%)
+ *  🪖   │ (검은 장수 ?) ━━━━━━━━━━ 미편성 ━━━━━━━━━━━━━━━━━━━━━━━━ │ 🏅     0 (—)
+ * ```
+ *
+ * 메달은 공격군 교차한 칼 · 수성군 투구, 기물 수 아이콘은 공격군 청색 · 수성군 적색. 전투력은 성립한 부대만(`squadPower`) — 덜 찬 부대는 「—」.
+ * 승리 수는 네 자리를 미리 잡고 오른쪽 정렬, 비율은 소수 첫째 자리에서 반올림한 퍼센트. 수성군의 수는 수성 성공 · 방어율(서버 `GET /defense`).
+ *
+ * 줄은 부모 그리드(`.bar-forces`)의 열을 그대로 받는 단추(`subgrid`)라 두 줄의 칸이 세로로 맞는다. **전투 기초 다섯을 끝내야 눌린다**
+ * (`sortieTutorialsDone` — [출진 준비]와 같은 문) — 누르면 그 칸의 부대 편집으로 곧장(빈 칸이면 새 부대).
+ */
+function ForceLine({ profile, role, iconLabel, n, rate, open, onEdit }: {
+  profile: PlayerProfile; role: SquadRole; iconLabel: string; n: number | null; rate: number | null;
+  open: boolean; onEdit: (role: SquadRole) => void;
+}): React.JSX.Element {
+  const pct = rate === null ? '—%' : `${Math.round(rate * 100)}%`;
+  const state = squadStateAt(profile, role);
+  const squad = squadAt(profile, role);
+  const attack = role === 'attack';
+  const king = squad?.picks.find((p) => p.piece === 'King' && p.officer)?.officer ?? null;
+  const power = squad && state === 'done' ? squadPower(profile, squad) : null;
+  return (
+    <button type="button" className="bar-force" data-action="editSquad" data-role={role} data-state={state}
+      data-n={n ?? ''} data-rate={rate ?? ''} data-power={power ?? ''} disabled={!open} onClick={() => onEdit(role)}>
+      <GameIcon name={attack ? 'mode-attack-badge' : 'tut-next'}
+        label={t(attack ? 'barracks.force.attack' : 'barracks.squad.defense')} className="bar-force-badge" />
+      {state === 'empty' || !king ? (
+        <span className="bar-king bar-king-unknown" data-field="king">
+          <OfficerArt officer={UNKNOWN_STAND} primary="portrait" className="bar-king-img bar-king-shadow" />
+          <b className="bar-king-q">?</b>
+        </span>
+      ) : (
+        <span className="bar-king" data-field="king" title={pickOfficerNameById(king, king)}>
+          <OfficerArt officer={king} primary="portrait" className="bar-king-img" />
+        </span>
+      )}
+      {state === 'empty' ? (
+        <span className="frm-stroke frm-stroke-locked bar-force-mark" data-field="unformed">
+          <span className="bar-mark-t">{t('barracks.squad.unformed')}</span>
+        </span>
+      ) : (
+        <>
+          <GameIcon name={attack ? 'mode-3v3' : 'mode-3v3-foe'} label={t('barracks.force.count')} className="bar-force-ic" />
+          <b className="bar-force-num" data-field="count">{squad?.picks.filter((p) => p.officer).length ?? 0}</b>
+          <GameIcon name="stat-power-badge" label={t('barracks.force.power')} className="bar-force-badge bar-force-pwic" />
+          <b className="bar-force-num bar-force-pw" data-field="power">{power === null ? '—' : power.toLocaleString()}</b>
+          <GameIcon name={state === 'done' ? 'mk-done-blue' : 'mk-warn'}
+            label={t(state === 'done' ? 'barracks.squad.formed' : 'barracks.squad.partial')} className="bar-force-badge bar-force-ok" />
+        </>
+      )}
+      <span className="bar-force-v">
+        <GameIcon name="rec-win" label={iconLabel} />
+        {/* 수와 괄호를 붙이고 괄호 안은 「100%」 폭을 미리 잡아 오른쪽 정렬 — 「0(  0%)」 (2026-12-01 기획자) */}
+        <span className="bar-force-vr"><b className="v">{n ?? '—'}</b><span className="rate">(<span className="pct">{pct}</span>)</span></span>
+      </span>
+    </button>
+  );
+}
+
+/** 미편성 자리의 검은 장수 — 장수 모집 카드의 실루엣과 같은 그림(`brightness(0)`)이고 누구인지는 뜻이 없다 */
+const UNKNOWN_STAND = 'gwan-u';   // 장수로 바로 읽히는 실루엣(2026-12-01 기획자 — 관우)
+
+/**
+ * 병영의 명령 판 — [튜토리얼] · [출진 준비] 둘 (2026-12-01 기획자, 부대 통합 5단계).
+ * [부대 관리] · [출정하기]는 [출진 준비] 뒤 화면으로 들어간다. [출진 준비]는 전투 기초 다섯을 끝내야 열린다(`sortieTutorialsDone`) —
+ * 막혀 있으면 무관이 그 까닭을 말한다(판 안에 숨었다 나타나는 줄을 두지 않는다).
+ *
+ * **단추는 판때기의 직계 자식이다** — 스모크가 `.scr-place-barracks .place-panel > .btn`으로 문을 센다.
+ */
+function BarracksDoors({ profile, onPrepare, onTutorial }: {
+  profile: PlayerProfile;
+  onPrepare: () => void;
+  onTutorial: () => void;
+}): React.JSX.Element {
+  const open = sortieTutorialsDone(profile);
+  const why = open ? null : reasonText({ reason: '', code: 'tutorial.required' });
   return (
     <section className="place-panel cmd-panel bar-doors">
-      {/* 튜토리얼이 열렸다 (G3, 2026-10-22) — 기본 셋을 끝내야 [출정하기]가 열린다(`sortieGate`) */}
       <button className="btn wide" data-action="tutorial" onClick={onTutorial}>
         <span className="lbl">{t('barracks.tutorial')}</span>
       </button>
-
-      <button className="btn wide" data-action="squads" onClick={onSquads}>
-        <span className="lbl">{t('barracks.squads')}</span>
+      <button className="btn wide" data-action="prepare" disabled={!open} data-blocked={open ? undefined : 'tutorial.required'} onClick={onPrepare}>
+        <span className="lbl">{t('barracks.prepare')}</span>
       </button>
-
-      <button className="btn wide primary" data-action="sortie" disabled={why !== null} data-blocked={code || undefined} onClick={onSortie}>
-        <span className="lbl">{t('barracks.sortie')}</span>
-      </button>
-      {/* 안 되는 이유는 제 단추 바로 밑에 — 기본 튜토리얼을 안 끝냈거나 도적떼가 농지를 노리는 동안이다 */}
-      {/* `data-code` — 막은 쪽(튜토리얼 · 도적떼). 스모크가 글자가 아니라 이것으로 누가 막았는지 본다 */}
-      {/* 막은 쪽은 글자가 없어도 단추의 `data-blocked`가 말한다 */}
-      {/* 판 안의 줄 대신 무관이 말한다(2026-11-19 기획자). 누가 막았는지는 단추의 `data-blocked`가 말한다 */}
-      <Say text={said ? why : null} who="army" level={level} name="sortieBlocked" code={code} />
+      <Say text={why} who="army" level={profile.cityLevel} name="sortieBlocked" code={open ? '' : 'tutorial.required'} />
     </section>
   );
 }

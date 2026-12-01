@@ -28,8 +28,9 @@ export const SPOT_SELECTOR = {
   barracks: '.city-hot[data-place="barracks"]',
   // 병영 · 궁궐(`PlaceScreen`) — 튜토리얼 목록의 단추도 `data-action="tutorial"`이라 `data-tutorial`이 없는 것만
   tutorialDoor: '[data-action="tutorial"]:not([data-tutorial])',
-  sortieDoor: '[data-action="sortie"]',
-  squadsDoor: '[data-action="squads"]',
+  // 병영의 [출진 준비](2026-12-01) — 옛 [출정하기] · [부대 관리]가 그 뒤로 들어갔다. 안내 글은 UI가 끝난 뒤 다시 쓴다
+  sortieDoor: '[data-action="prepare"]',
+  squadsDoor: '[data-action="prepare"]',
   grain: '[data-field="grain"]',
   officersDoor: '[data-action="officers"]',
   cityDoor: '[data-action="city"]',

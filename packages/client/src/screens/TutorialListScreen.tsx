@@ -49,7 +49,7 @@ type Mark = 'done' | 'next' | 'locked' | 'soon' | '';
  * 전투 기초 다섯 판의 얼굴 (2026-11-11 기획자) — 기물 여섯은 3v3 · 5v5의 기물 그림, 책략과 아이템은 전투 명령 판의 [책략],
  * 고유기술은 새로 그린 그림, 일기토 · 설전은 대결 신청 단추의 그림. S급 판은 그 장수의 초상이 얼굴이다.
  */
-const BASIC_ICON: Record<string, GameIconName> = {
+export const BASIC_ICON: Record<string, GameIconName> = {
   'basic-1': 'mode-5v5', 'basic-2': 'tut-tactic', 'basic-3': 'tut-unique', 'basic-duel': 'cmd-duel', 'basic-debate': 'cmd-debate',
 };
 
@@ -276,9 +276,9 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
   );
 }
 
-/** 소개 패널 — 판 이름 · 한 줄 이야기 · 승리 조건 · 패배 조건(메달 + 짧은 글) · 클리어 표 + [입장하기]/[다시하기] · [돌아가기].
+/** 소개 패널(병영 중단 판의 「다음 튜토리얼」 종이도 띄운다, 2026-12-01) — 판 이름 · 한 줄 이야기 · 승리 조건 · 패배 조건(메달 + 짧은 글) · 클리어 표 + [입장하기]/[다시하기] · [돌아가기].
     가리개를 누르면 [돌아가기]와 같다 */
-function IntroPanel({ id, title, done, onEnter, onClose }: {
+export function IntroPanel({ id, title, done, onEnter, onClose }: {
   id: TutorialId; title: string; done: boolean; onEnter: () => void; onClose: () => void;
 }): React.JSX.Element {
   const info = tutorialIntro(id);
@@ -301,7 +301,8 @@ function IntroPanel({ id, title, done, onEnter, onClose }: {
           {/* [입장하기] / [다시하기] — 단추 안 글자 왼쪽에 클리어 표(글자만 한 크기): 안 깼으면 붉은 체크 인장, 깼으면 파랗다(기획자 2026-10-26).
               「한 번이라도 해 봤나」는 기록이 없다(서버는 깬 판만 적는다) — 깬 판이면 [다시하기] */}
           <button className="btn primary wide tut-intro-go" data-action="introEnter" data-field="cleared" data-done={done ? '1' : '0'} onClick={onEnter}>
-            <GameIcon name={done ? 'mk-done-blue' : 'mk-done'} label={t(done ? 'tut.intro.retry' : 'tut.intro.enter')} text />
+            {/* [입장하기]는 글자만(2026-12-01 기획자) — 깬 판의 [다시하기]만 파란 체크를 단다 */}
+            {done ? <GameIcon name="mk-done-blue" label={t('tut.intro.retry')} text /> : t('tut.intro.enter')}
           </button>
           <button className="btn wide" data-action="introBack" onClick={onClose}>{t('tut.intro.back')}</button>
         </div>

@@ -20,9 +20,9 @@ export interface TutorialIntro { story: string; win: IntroLine[]; lose: IntroLin
 
 const days = (time: number): string => String(Number((time / 100).toFixed(1)));
 
-/** 전투 기초의 목표 그림 — 기본 1 · 2는 도적을 여럿 치고, 기본 3 · 일기토 · 설전은 도적 두목 하나 */
+/** 전투 기초의 목표 그림 — 기본 1 · 2는 도적을 여럿 치고, 기본 3 · 일기토 · 설전은 도적 두목 하나. 기본 1은 크리티컬 금테 메달(2026-12-01 기획자) */
 const BASIC_ICON: Record<string, GameIconName> = {
-  'basic-1': 'goal-killcount', 'basic-2': 'goal-killcount', 'basic-3': 'goal-killtarget',
+  'basic-1': 'stat-crit-badge', 'basic-2': 'goal-killcount', 'basic-3': 'goal-killtarget',
   'basic-duel': 'goal-killtarget', 'basic-debate': 'goal-killtarget',
 };
 

@@ -42,7 +42,7 @@ import type {
 } from '@samchess/meta';
 import {
   PRESENCE_PING_MS, aiOpponentOf, spendGrain, applyAckResearch, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
-  raidDeadline, buildingLevel, guardsTakenBy, raidDay, raidLastCall, sortieGate,
+  raidDeadline, buildingLevel, guardsTakenBy, raidDay, raidLastCall,
   raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, pendingGuide,
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
@@ -912,10 +912,15 @@ export function App(): React.JSX.Element {
           place={screen.place}
           onBack={() => setScreen({ name: 'main' })}
           onChange={setProfile}
-          sortieBlocked={sortieGate(profile)}
-          onSortie={() => setScreen({ name: 'sortie' })}
-          onSquads={() => setScreen({ name: 'squads' })}
+          // [출진 준비] — 그 뒤 화면은 다음 걸음에서 정한다(부대 통합 5단계). 그때까지는 부대 관리로
+          onPrepare={() => setScreen({ name: 'squads' })}
           onTutorial={() => setScreen({ name: 'tutorials' })}
+          onPlayTutorial={(id) => setScreen({ name: 'tutorialBattle', id })}
+          // 부대 줄 — 그 칸의 부대 편집으로 곧장(빈 칸이면 새 부대). 편집을 마친 뒤 어디로 오는지는 뒷 화면을 만든 뒤 정한다
+          onEditSquad={(role) => {
+            const ex = squadById(profile, squadSlot(role));
+            setScreen(ex ? { name: 'squadEdit', draft: ex, base: ex } : { name: 'squadEdit', draft: emptySquad(role), base: null });
+          }}
           onOfficers={() => setScreen({ name: 'officers' })}
           onCity={() => setScreen({ name: 'city' })}
         />

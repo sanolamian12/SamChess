@@ -470,6 +470,14 @@ def build() -> dict[str, Image.Image]:
         # 북군 색 한 벌 — 병영 현황판 · 부대 관리의 수성군 줄 (2026-11-17 기획자). 모양은 위와 같고 기물 색만 다르다
         "ic_mode_3v3_foe": pieces_row(["rock", "king", "bishop"], [0, .06, 0], .62, .78, side="foe"),
         "ic_mode_5v5_foe": pieces_w(["pawn", "king", "knight"], ["rock", "bishop"], side="foe"),
+        # 병영 부대 판의 공격군 표 (2026-12-01 기획자) — 교차한 칼(`button_sword-cross.png`)을 금테 메달에. 수성군 표(튜토리얼 「다음」 투구 메달)와 짝
+        "ic_mode_attack_badge": medal(trim(Image.open(ICONS / "button_sword-cross.png").convert("RGBA")), bg=DARK, fill=.84),
+        # 병영 부대 판의 전투력 표 (2026-12-01 기획자) — 레벨업 축하 그림(`celebrate_levelup.png`)을 같은 금테 메달에
+        "ic_stat_power_badge": medal(trim(Image.open(ICONS / "celebrate_levelup.png").convert("RGBA")), bg=DARK, fill=.86),
+        # 기본 1(기물 여섯)의 승리 조건 표 (2026-12-01 기획자) — 크리티컬(`stat/ic_stat_crit.png`)을 같은 금테 메달에
+        "ic_stat_crit_badge": medal(trim(Image.open(ICONS / "stat" / "ic_stat_crit.png").convert("RGBA")), bg=DARK, fill=.8),
+        # 병영 튜토리얼 종이의 「눌러서 시작」 표 (2026-12-01 기획자) — 스킬 미리보기(`control/ic_skill_preview.png`)를 같은 금테 메달에
+        "ic_skill_preview_badge": medal(trim(Image.open(ICONS / "control" / "ic_skill_preview.png").convert("RGBA")), bg=DARK, fill=.8),
         # 그 밖
         "ic_grade_score": on_canvas(*[(fit(trim(pub(f"icons/grade-{g}.png")), 120), (8 + i * 32, 68 - (2 - abs(i - 2)) * 14))
                                       for i, g in enumerate(["d", "c", "b", "a", "s"])]),
