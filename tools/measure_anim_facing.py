@@ -4,6 +4,7 @@
 
     python tools/measure_anim_facing.py            # 구운 시트(anims-hd) 전원을 재서 표를 고친다
     python tools/measure_anim_facing.py 간옹 감녕   # 그 장수만
+    python tools/measure_anim_facing.py --cells     # 공격 7 · 8 · 9 · 피격 14 ~ 17을 칸 하나씩 → anim_cell_facing.json (2026-12-01)
 
 **규칙(기획자)** — 이동은 오른쪽으로 걷고, 공격은 준비 동작(7 · 8칸)과 공격 자세(9칸)가 모두 오른쪽의 적을 보며, 피격은
 **오른쪽을 본 채 맞고 뒤(왼쪽)로 넘어진다** — 누운 칸은 머리가 왼쪽 · 발이 오른쪽, 무릎 꿇는 장수는 오른쪽을 본다.
@@ -122,8 +123,72 @@ def decide(sheet: np.ndarray) -> dict[str, list[str]]:
     return out
 
 
+CELL_TABLE = ROOT / "tools" / "anim_cell_facing.json"
+# 칸마다 — 공격 7 · 8 · 9, 피격 14 ~ 17 (2026-12-01 기획자 「공격 · 피격 방향을 한쪽으로 통일」)
+CELL_CHECK = [7, 8, 9, 14, 15, 16, 17]
+
+
+CELL_DIR_MIN = 5.0   # 칸 하나는 장 평균보다 흔들린다 — 3px로 재니 오른쪽을 보는 칸이 절반 넘게 걸렸다(2026-12-01 눈 확인)
+
+
+def decide_cells(sheet: np.ndarray, hand: set[int]) -> list[int]:
+    """이 시트에서 더 뒤집을 칸 — 공격은 오른쪽을 보고, 피격은 선 칸은 오른쪽 · 누운 칸(17)은 머리가 왼쪽.
+    공격 칸은 눕힘 판정을 안 쓴다(휘두른 무기 · 망토로 몸통이 넓어 「누운 칸」이 되고 돌린 얼굴로 엉뚱한 쪽을 냈다).
+    `hand` — 기획자가 눈으로 정한 칸(`build_anim_frames.CELL_FLIP`)은 재지 않는다(맞는 순간 고개를 돌린 칸을 거꾸로 쟀다)."""
+    import cv2  # noqa: F401
+    cell = lambda c: sheet[:, c * CW:(c + 1) * CW]   # noqa: E731
+    out = []
+    for c in CELL_CHECK:
+        if c in hand:
+            continue
+        im = cell(c)
+        lying = is_lying(im[..., 3])
+        if c < 14 and lying:
+            continue
+        if lying and c != 17:
+            continue
+        v = facing(im)
+        if v is not None and v <= -CELL_DIR_MIN:
+            out.append(c)
+    return out
+
+
+def main_cells(only: list[str]) -> int:
+    """`--cells` — 칸 하나씩 재서 `anim_cell_facing.json`({이름: [칸]})에 XOR로 더한다. 굽기가 다 놓인 칸을 마지막에 뒤집는다.
+    재작업으로 한 동작 안에 옛 칸(4 · 9 · 14)과 새 칸이 섞여 장째 뒤집기(`anim_facing.json`)로는 못 맞춘다."""
+    from PIL import Image
+    officers = {o["id"]: o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))} | EXTRA
+    by_name = {v: k for k, v in officers.items()}
+    ids = [by_name[n] for n in only] if only else sorted(officers)
+    table: dict[str, list[int]] = json.loads(CELL_TABLE.read_text(encoding="utf-8")) if CELL_TABLE.exists() else {}
+    sys.path.insert(0, str(ROOT / "tools"))
+    from build_anim_frames import CELL_FLIP as hand
+    changed = []
+    for i, oid in enumerate(ids):
+        path = SHEETS / f"{oid}.webp"
+        if not path.exists():
+            continue
+        name = officers[oid]
+        more = decide_cells(np.asarray(Image.open(path).convert("RGBA")), hand.get(name, set()))
+        now = sorted(set(table.get(name, [])) ^ set(more))
+        if now:
+            table[name] = now
+        else:
+            table.pop(name, None)
+        if more:
+            changed.append(f"{name} {' · '.join(map(str, more))}")
+        print(f"{i + 1}/{len(ids)} {name} {more or ''}", file=sys.stderr, flush=True)
+    CELL_TABLE.write_text(json.dumps(dict(sorted(table.items())), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"바뀐 장수 {len(changed)} — 표 {len(table)}명 → {CELL_TABLE.relative_to(ROOT)}")
+    for c in changed:
+        print(" ", c)
+    return 0
+
+
 def main() -> int:
     from PIL import Image
+    if "--cells" in sys.argv:
+        return main_cells([a for a in sys.argv[1:] if a != "--cells"])
     if not MODEL.exists():
         print(f"모델이 없다 — {MODEL} (measure_faces.py의 MODEL_URL)", file=sys.stderr)
         return 1
