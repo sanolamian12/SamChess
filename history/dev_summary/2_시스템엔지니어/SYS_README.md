@@ -69,3 +69,15 @@ TypeScript, 순수 함수 설계, 결정적 시뮬레이션, 테스트 습관. �
 | W11 | 10-11 ~ 10-17 | `extract_collections()` · `collection.ts` · `cityBonus.ts`(판정 시각은 「시작한 때」) · `RosterEntry.bonuses` · `uniqueSkillCost()` · `replayPrefix()` · `intentLog.ts` · AI 대전 시작을 서버가 굳히는 `aiBattle.ts` · SP 바닥 · 격언 추출 |
 | W12 | 10-18 ~ 10-24 | 군량고 탈취 · 목표 AI · 막힘 풀기 BFS · `POWER_MODELS` 재반영 · King 없는 판 · `ScenarioSetup` · 판 목표 `goals` · `admin.ts` · `mail.ts` · `CarriedBattle` · `sortieGate` · `guide.ts` · 컬렉션 중복 검사 |
 | W13 | 10-25 ~ 10-31 | `garrison` · `siege` · `war` · `defense` · `garrisonPolicy` 신설 · 공성전 = AI 대전 + `defender` · `openReplay()` · `REPLAY_VERSION`과 황금 재생 · 수성전 판 · 방침 AI · 보상 네 줄 `rewardTier()` · 승점 `winPoints()` · 저장 형식 v7 · `balance:siege` · `ENGINE_REVISION` 2 |
+
+### 2026년 11월 (W14~W18)
+
+> 일기토 · 설전 엔진과 대결 AI, 기록만으로 같은 판을 다시 두는 재생을 세웠다. 저장 형식이 v8(칸 넷) → v9(모드 없음)로 두 번 바뀌었고, 장터 · 대장간 · 도시 규칙이 meta에서 새로 섰다. `ENGINE_REVISION`은 3에서 8까지 올랐다.
+
+| 주차 | 기간 | 주요 업무 |
+|---|---|---|
+| W14 | 11-01 ~ 11-07 | `duel.ts` · `duelAi.ts` · 기록만으로 같은 판 · `countWounded` · `ENGINE_REVISION` 3 · 4 · `POWER_MODELS` 재측정 |
+| W15 | 11-08 ~ 11-14 | R25 · `ENGINE_REVISION` 5 · 장부 판정 · `starterProfile` · `fitCarry` · `gachaPool` 되접기 · 저장 형식 v8 |
+| W16 | 11-15 ~ 11-21 | 덜 찬 부대 저장 문 · `defaultSquadCells` · `deployCells` · `rotate180` · 장수 전적 칸 걷음 · 랭킹 세 분야 |
+| W17 | 11-22 ~ 11-28 | `applyCityUpgrade` 건물 셋 · `surplus.ts` · `ItemData` 한 꼴 · `forge.ts` 연구 · `RuleRejected` · `WIN_CARDS` · `ENGINE_REVISION` 6 · 7 |
+| W18 | 11-29 ~ 11-30 | 엔진 인원 3 ~ 5 · 15행 · `rosterPower`와 가드 · meta 모드 걷기(v9) · `tutorialReplay` |
