@@ -132,6 +132,15 @@ for _n in _FULL:
 TRUST: set[tuple[str, str]] = ({(n, "공격") for n in _ATK3} | {(n, "이동") for n in [*_WALK3, *_WALK2]}
                                | {(n, m) for n in _FULL for m in GRID})
 FULL_IDLE0 = set(_FULL)          # 평상 첫 칸이 0칸(지금 자세)도 대신한다
+# 2차(검토 문서 G) — 1차 꼴이 아니던 장수가 새 꼴로 다시 온다. 받기 전(`R2_SINCE`보다 옛 파일)은 옛 꼴로 자른다
+from build_anim_rework import R2_ATTACK3 as _R2A, R2_HURT4 as _R2H, R2_SINCE, R2_WALK3 as _R2W  # noqa: E402
+R2_PENDING: set[tuple[str, str]] = set()
+for _ns, _m, _g in ((_R2A, "공격", (1, 3)), (_R2W, "이동", (1, 3)), (_R2H, "피격", (1, 4))):
+    for _n in _ns:
+        if (_n, _m) not in GRID_FOR:
+            R2_PENDING.add((_n, _m))
+            GRID_FOR[(_n, _m)] = _g
+            TRUST.add((_n, _m))
 
 # 칸 번호 → 그 칸이 속한 동작(칸 하나만 받은 그림 `{이름}_칸{N}`의 크기 기준)
 CELL_MOTION = {0: "평상", 1: "평상", 2: "평상", 3: "평상", 4: "이동", 5: "이동", 6: "이동", 7: "공격", 8: "공격",
@@ -146,17 +155,34 @@ CELL_FLIP: dict[str, set[int]] = {
     "뇌동": {9}, "동소": {9},
     "송비": {14}, "송헌": {14}, "여광": {14}, "장완": {14}, "장임": {14}, "저수": {14}, "정봉": {14}, "정욱": {14},
     "주창": {14}, "주태": {14}, "학소": {14}, "허사": {14},
-    "왕위": {15, 16}, "후류": {8},
+    "왕위": {15, 16}, "후루": {8},
+}
+# 2차(검토 문서 H, 2026-12-01) — **1차를 구운 그림을 보고** 짚은 칸이라 위 표와 XOR(1차에 뒤집은 칸을 다시 짚으면 되돌아간다).
+# 후루 8은 1차 표에 「후류」로 잘못 적혀 한 번도 안 걸렸다 — 위 표의 이름을 고쳤으니 여기 다시 적지 않는다
+CELL_FLIP2: dict[str, set[int]] = {
+    "기령": {7, 8, 9, 14, 15, 16, 17}, "동소": {7, 8, 9, 14, 15}, "서서": {7},
+    "방덕": {15}, "법정": {14, 15, 16, 17}, "서영": {14, 15, 16}, "장료": {15, 16, 17}, "장임": {14, 15, 16, 17},
+    "장획": {14}, "정욱": {14, 15, 16, 17}, "학소": {14, 15, 16, 17}, "후성": {14},
 }
 # 칸 하나씩 오른쪽 보기 — `measure_anim_facing.py --cells`가 구운 시트를 재서 적는다(위 `CELL_FLIP`과 XOR, 2026-12-01 기획자
 # 「공격 · 피격 방향을 한쪽으로」). 다시 굽기 전에 또 재지 않는다 — 같은 칸을 또 「왼쪽」으로 재 표가 되돌아간다
 CELL_FACING = ROOT / "tools" / "anim_cell_facing.json"
 CELL_TURN: dict[str, list[int]] = json.loads(CELL_FACING.read_text(encoding="utf-8")) if CELL_FACING.exists() else {}
 # 공격 8 ↔ 9 — 사이 칸이 공격 자세보다 더 「친」 그림인 장수 (검토 문서 E2)
-SWAP_89 = {"장료", "정보", "주창"}
+SWAP_89 = {"장료", "정보", "주창", "모개"}   # 모개는 2차(검토 문서 H)
 # 발밑에 그려진 땅(물웅덩이 · 마법진 바닥)을 지우는 칸 — 발 언저리 띠에서 푸른빛이 도는 픽셀만 (검토 문서 F — 마량 마법 13)
 GROUND_ERASE = {("마량", 13)}
 GROUND_BAND = (40, 12)   # 발(`FOOT`) 위 · 아래로 이만큼(굽는 해상도)
+
+
+def check_names() -> None:
+    """손으로 적은 표의 이름이 명단에 있는가 — 「후류」(후루)처럼 틀린 이름은 아무 말 없이 안 걸렸다(2026-12-01)."""
+    names = {o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
+    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
+            *(n for n, _ in DROP_BOTTOM), *(s.split("_")[0] for s in TINT_KEEP | SPLIT_BY_PART)}
+    bad = sorted(used - names)
+    if bad:
+        raise SystemExit(f"굽기 표에 명단에 없는 이름 — {bad}")
 
 
 def load_fix() -> dict[tuple[str, str], float]:
@@ -228,8 +254,18 @@ def signature(rgba: np.ndarray) -> np.ndarray:
 
 # ───────────────────────────── 원본 자르기 ─────────────────────────────
 
-def foreground(rgb: np.ndarray, area: float = 1.0) -> np.ndarray:
-    """area — 원본을 줄여 읽었을 때 넓이 비(`SRC_MAX`). 넓이 문턱(`HOLE_MIN` · `SPECK_MIN`)이 원본 픽셀로 적혀 있어서"""
+# 바탕(0 ~ 1)보다 조금 밝은 **빛깔 있는** 어둠(검은 남색 머리 (1, 3, 18) — 염포 공격)을 몸으로 남기는 장 — `{이름}_{동작}`.
+# 모든 장에 걸지 않는 것은 JPEG 테두리 번짐까지 몸으로 남아 칸마다 어두운 테두리가 달라질 수 있어서다(검토 문서 H, 2026-12-01)
+TINT_KEEP = {"염포_공격", "장완_공격", "민순_공격", "장막_이동", "주령_이동", "한맹_이동", "법정_마법"}
+# 칸을 세로줄로 자르지 않고 **덩어리째** 나누는 장 — 한 칸의 창날이 옆 칸 자리까지 뻗은 그림(주창 평상: 3칸의 창날이 2칸 쪽에
+# 딸려 오고 3칸에는 없었다, 검토 문서 H, 2026-12-01)
+SPLIT_BY_PART = {"주창_평상"}
+TINT = 10           # 이만큼 넘게 빛깔(최댓값 − 최솟값 채널)이 있으면 어두워도 바탕이 아니다
+
+
+def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False) -> np.ndarray:
+    """area — 원본을 줄여 읽었을 때 넓이 비(`SRC_MAX`). 넓이 문턱(`HOLE_MIN` · `SPECK_MIN`)이 원본 픽셀로 적혀 있어서.
+    tint — `TINT_KEEP`"""
     mx = rgb.max(-1)
     # 바탕이 순검정이 아닌 장 — 가장자리의 밝기만큼 문턱을 올린다(2026-11-25, 왕평 피격: 바탕이 38~39의 짙은 회색이라
     # 네모 판째 몸으로 잡혔다). 무채색 바탕일 때만(가장자리까지 그린 장은 안 건드린다)
@@ -239,6 +275,12 @@ def foreground(rgb: np.ndarray, area: float = 1.0) -> np.ndarray:
     if BLACK - 8 < bmx < 70 and np.median(border.max(-1) - border.min(-1)) <= 6:
         lift = int(bmx) + 12 - BLACK
     dark = mx <= BLACK + lift
+    # 바탕이 순검정이 아니면(가장자리 밝기 12 이상) 바탕보다 **더 검은** 것은 바탕이 아니다 — 검은 머리(0 ~ 5)가 짙은 바탕(14 ~ 17)과
+    # 함께 지워졌다(장막 이동, 검토 문서 H, 2026-12-01)
+    floor = mx >= int(bmx) - 8 if bmx >= 12 else True
+    dark &= floor
+    if tint:
+        dark &= (mx.astype(int) - rgb.min(-1)) <= TINT
     # 가장자리에서 **원(`LINE_HALF`)이 지나갈 수 있는 길로만** 바탕을 넓힌다 — 어두운 곳을 통째로 이어 보면 검은 수염 · 눈썹이
     # 가는 외곽선을 타고 바깥 바탕과 이어져 함께 지워졌다(검토 문서 B — 고람 · 동탁 얼굴, 2026-12-01)
     r0 = rgb.shape[0] * LINE_HALF
@@ -251,7 +293,7 @@ def foreground(rgb: np.ndarray, area: float = 1.0) -> np.ndarray:
     bg |= np.isin(lab2, edge2[edge2 > 0])
     # 안쪽에 갇힌 넓고 **두꺼운** 순검정(팔과 몸 사이의 틈). 두께를 안 보면 검은 수염 · 눈 · 갑옷 줄이 넓이만으로 틈이 되어
     # 뚫렸다(검토 문서 B — 고람 · 고순 · 강유 …, 2026-12-01). 실측: 진짜 틈 두께 45~50px · 뚫린 곳 21px 이하(원본 픽셀)
-    hole_lab, hn = ndimage.label((mx <= HOLE_BLACK + lift) & ~bg)
+    hole_lab, hn = ndimage.label((mx <= HOLE_BLACK + lift) & ~bg & floor)
     if hn:
         sizes = ndimage.sum(np.ones_like(hole_lab), hole_lab, range(1, hn + 1))
         thick = 2 * np.asarray(ndimage.maximum(ndimage.distance_transform_edt(hole_lab > 0), hole_lab, range(1, hn + 1)))
@@ -305,12 +347,26 @@ def split_cells(path: Path, rows: int, cols: int) -> list[np.ndarray]:
     f = min(1.0, SRC_MAX / max(rgb.shape[:2]))
     if f < 1.0:   # 큰 원본(2752 × 1536 …)은 줄여 읽는다 — 칸은 결국 240으로 줄고, 배경 지우기가 원본 크기로는 장수 하나에 1분이 넘었다
         rgb = np.asarray(Image.fromarray(rgb).resize((round(rgb.shape[1] * f), round(rgb.shape[0] * f)), Image.LANCZOS))
-    fg = foreground(rgb, f * f)
+    fg = foreground(rgb, f * f, path.stem in TINT_KEEP)
     ys = cuts(fg.sum(1), rows)
     cells = []
     for r in range(rows):
         band = fg[ys[r]:ys[r + 1]]
         xs = cuts(band.sum(0), cols)
+        if path.stem in SPLIT_BY_PART:
+            # 덩어리째 칸에 — 덩어리마다 픽셀이 가장 많이 든 칸으로(옆 칸까지 뻗은 창날이 그 칸에 딸려 가지 않게)
+            lab, n = ndimage.label(band, structure=np.ones((3, 3)))
+            home = np.zeros(n + 1, int)
+            for k in range(1, n + 1):
+                cnt = [int((lab[:, xs[c]:xs[c + 1]] == k).sum()) for c in range(cols)]
+                home[k] = int(np.argmax(cnt))
+            im = rgb[ys[r]:ys[r + 1]]
+            for c in range(cols):
+                m = (lab > 0) & (home[lab] == c)
+                yy, xx = np.nonzero(m)
+                rgba = np.dstack([im, (m * 255).astype(np.uint8)])
+                cells.append(rgba[yy.min():yy.max() + 1, xx.min():xx.max() + 1])
+            continue
         for c in range(cols):
             m = fg[ys[r]:ys[r + 1], xs[c]:xs[c + 1]]
             im = rgb[ys[r]:ys[r + 1], xs[c]:xs[c + 1]]
@@ -464,8 +520,15 @@ def mirror_about(img: np.ndarray, cx: float) -> np.ndarray:
     return out
 
 
+# 칸 바닥까지 내리는 칸 — (이름, 동작) → 그 장의 칸 자리들. 몸 대신 **가장 낮은 것**(땅을 짚은 창끝)을 칸 바닥에 —
+# 창끝이 발보다 아래로 그려져 창끝을 바닥에 놓으면 창을 타고 떠 있는 듯했다(축융 평상 3, 검토 문서 H, 2026-12-01)
+# 한 장 안에서 칸마다 크기를 맞추는 장 — 보통은 한 장에 배율 하나(동작의 몸짓으로 키가 바뀌어도 그대로 둔다)
+EVEN_SIZE = {("경무", "마법"), ("기령", "마법"), ("맹달", "마법")}
+DROP_BOTTOM: dict[tuple[str, str], set[int]] = {("축융", "평상"): {2}}
+
+
 def place(cell: np.ndarray, scale: float, anchor_x: float, foot: float, rec: dict, shadow_x: float, shadow_w: float,
-          head_anchor: tuple[float, float] | None = None, floor_all: bool = False) -> np.ndarray:
+          head_anchor: tuple[float, float] | None = None, floor_all: bool = False, drop: bool = False) -> np.ndarray:
     """원본 칸을 배율대로 줄여 칸에 — 몸 바닥은 기준 자세의 발 자리, **몸통 중심은 기준 자세의 몸통 중심**(2026-11-29 — 휘두른
     무기로 몸이 밀리지 않게, 쓰러지는 칸도 제자리에서). 칸 밖으로 나가는 것은 잘리고 그 양을 rec에 남긴다 — 안쪽으로 밀어
     넣지 않는다(밀면 몸이 옆으로 튄다)."""
@@ -479,6 +542,8 @@ def place(cell: np.ndarray, scale: float, anchor_x: float, foot: float, rec: dic
     big = np.isin(lab, np.nonzero(sizes >= sizes.max() * (0.01 if floor_all else 0.08))[0] + 1)
     bottom = float(np.nonzero(big.any(1))[0].max())
     ox, oy = round(anchor_x - p["cx"]), round(foot - bottom)
+    if drop:
+        oy = CELL_H - 1 - int(np.nonzero((a[..., 3] > 24).any(1))[0].max())
     if head_anchor is not None:   # `ANCHOR_HEAD` — 주인공 꼭대기를 (평상 자세의) 그 자리에
         tx, ty = top_of(a[..., 3])
         ox, oy = round(head_anchor[0] - tx), round(head_anchor[1] - ty)
@@ -517,8 +582,11 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     if path is None:
         return None
     rows, cols = grid or GRID_FOR.get((name, motion), GRID[motion])
-    cells = split_cells(path, rows, cols)
     trust = grid is not None or (name, motion) in TRUST
+    if grid is None and (name, motion) in R2_PENDING and path.stat().st_mtime < R2_SINCE:
+        rows, cols = GRID[motion]   # 2차 그림이 아직 안 왔다 — 옛 그림을 옛 꼴로
+        trust = False
+    cells = split_cells(path, rows, cols)
     # 방향 — 기준 자세와 견줘 반전이 더 닮은 칸이 많으면 그 장 전체를 뒤집는다(재작업 그림은 안 건다 — `TRUST`)
     sig = signature(base_rgba if sig_rgba is None else sig_rgba)   # 뒤집기 전 기준 자세 — `TURN`은 그 결과에 더하는 표다
     flips = sum(float((signature(c) * sig).mean()) < float((signature(c[:, ::-1]) * sig).mean()) for c in cells)
@@ -566,9 +634,23 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
                pool=len(pool), cell=[{} for _ in cells])
     foot = float(np.nonzero(body_of(base_rgba[..., 3]).any(1))[0].max())
     shadow_x = measure(body_of(base_rgba[..., 3]))[1]   # 지금 자세에 구워진 그림자와 같은 자리
+    anchor_x = base["cx"]
+    if motion == "공격" and grid is None and trust and idle_rgba is not None:
+        # 새 공격 세 장은 평상 자세의 몸통 중심에 — 옛 공격 자세(앞으로 뛰어든 자세)에 맞추면 평상 → 공격 첫 칸에서 몸이
+        # 뒤로 30 ~ 66px 물러났다(창 장수, 검토 문서 H 「창 공격이 뒤로 밀린다」, 2026-12-01). 셋째 칸이 그 자세를 대신하니 옛 자리를 따를 까닭이 없다
+        anchor_x = person(idle_rgba[..., 3])["cx"]
+        shadow_x = measure(body_of(idle_rgba[..., 3]))[1]
+        rec["anchor"] = "평상"
     if head_anchor is not None:
         shadow_x = head_anchor[0]
-    return [place(c, scale, base["cx"], foot, rec["cell"][i], shadow_x, shadow_w, head_anchor, motion == "피격")
+    drops = DROP_BOTTOM.get((name, motion), set()) if grid is None else set()
+    each = [1.0] * len(cells)
+    if (name, motion) in EVEN_SIZE and grid is None:
+        # 칸마다 키를 가운데값에 — Gemini가 마법 앞 두 장을 크게 그렸다(경무 · 기령 · 맹달, 검토 문서 H, 2026-12-01)
+        med = float(np.median([q["h"] for q in ps]))
+        each = [med / q["h"] for q in ps]
+        rec["each"] = [round(e, 3) for e in each]
+    return [place(c, scale * each[i], anchor_x, foot, rec["cell"][i], shadow_x, shadow_w, head_anchor, motion == "피격", i in drops)
             for i, c in enumerate(cells)]
 
 # ───────────────────────────── 장수 하나 ─────────────────────────────
@@ -740,7 +822,7 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
     if o["name"] in SWAP_89:
         frames[8], frames[9] = frames[9], frames[8]
         report["swap89"] = True
-    for n in sorted(set(CELL_FLIP.get(o["name"], ())) ^ set(CELL_TURN.get(o["name"], ()))):
+    for n in sorted(set(CELL_FLIP.get(o["name"], ())) ^ set(CELL_TURN.get(o["name"], ())) ^ CELL_FLIP2.get(o["name"], set())):
         frames[n] = mirror_about(frames[n], person(frames[n][..., 3])["cx"])
         report.setdefault("cell_flip", []).append(n)
     return np.concatenate(frames, axis=1), report, sorted(set(real), key=list(GRID).index)
@@ -821,6 +903,7 @@ def main() -> int:
     ap.add_argument("--new", action="store_true", help="원본/에 들어 있는 장수만 굽는다")
     ap.add_argument("--archive", action="store_true", help="원본/의 그림을 반영됨/으로 옮긴다(굽지 않는다)")
     a = ap.parse_args()
+    check_names()
     if a.archive:
         return archive()
     if a.new:

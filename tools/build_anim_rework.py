@@ -50,6 +50,20 @@ WALK2 = "이회 전풍 제갈근 조루 조조 조홍 주태 진궁 진림 진�
 REDO: dict[str, list[str]] = {}            # 동작 통째로 (마속은 아래 FULL로 옮겼다)
 CELLS = {("맹숙", 8), ("기령", 9), ("유현", 0), ("황개", 14), ("관평", 14)}
 
+# ── 2차(2026-12-01, 새 그림을 구운 뒤 — 검토 문서 G). 작업판은 2차만 보인다. 굽기는 1차 + 2차를 함께 읽는다
+R2_ATTACK3 = ("고람 고순 곽준 동량 두습 마량 마초 법정 사마사 사마소 사마의 서상 손건 악진 오조 조성 조운 진림 "
+              "화웅").split()
+R2_WALK3 = "감녕 곽적 관우 관흥 장송 장윤 조조".split()
+R2_HURT4 = ["동탁"]
+R2_MAGIC4 = ["법정"]          # 원본부터 허리 아래가 잘려 발이 없다
+R2_CELLS = {("황권", 14)}     # 액션 시트 칸부터 다리 한쪽이 상했다
+# 마속 — 초록 옷 · 검은 머리가 배경 지우기에 상해(머리 테두리 · 마법 칸에 구멍) 색을 바꿔 다시 그린다. 평상을 먼저 받고
+# 그 평상을 참고로 나머지 넷(FULL)을 받는다
+R2_REDESIGN = {"마속"}
+# 굽기가 이 시각 뒤에 놓인 그림만 2차 꼴(공격 셋 · 이동 셋 · 피격 넷)로 자른다 — 그 전 그림은 옛 꼴(공격 둘 · 이동 둘 · 피격 셋)이다
+R2_SINCE = 1796119246
+R2_NAMES = set(R2_ATTACK3) | set(R2_WALK3) | set(R2_HURT4) | R2_REDESIGN | set(R2_MAGIC4) | {n for n, _ in R2_CELLS}
+
 # 기획자가 준 까닭 — 작업판 머리에 보인다
 WHY: dict[str, list[str]] = {}
 def why(names, text):
@@ -76,6 +90,19 @@ why("황개", "피격 14칸에 창날이 양쪽에 있다 → 한쪽만 있는 �
 why("여포", "공격: 방천화극을 머리 위에서 헬리콥터처럼 돌린다 → 망치질처럼 양손으로 치켜든다 → 땅을 내리쳐 번개 (전용 음원 여포_공격)")
 why("태사자", "공격: 평상이 쌍창인데 창 하나로 적혀 있었다 → 쌍창 二자 자세 > 가로로 휘둘러 X자 검격 > 오른손 창으로 막고 왼손 창으로 찌르기")
 why("관평", "피격 14칸만 두건이 흰색이다 → 다른 칸처럼 파란 두건으로")
+
+# 2차 까닭 — 1차 까닭은 작업판에 안 보인다(WHY2만)
+WHY2: dict[str, list[str]] = {}
+def why2(names, text):
+    for n in (names.split() if isinstance(names, str) else names):
+        WHY2.setdefault(n, []).append(text)
+why2(R2_ATTACK3, "2차 — 공격 세 장을 다시")
+why2(R2_WALK3, "2차 — 이동 세 장을 다시")
+why2("법정", "2차 — 마법 네 장을 다시 — 원본부터 허리 아래가 잘려 발이 없다")
+why2("황권", "2차 — 피격 14칸 하나를 다시 — 다리 한쪽이 상했다")
+why2("동탁", "2차 — 피격 네 장(14 ~ 17칸)을 다시 — 얼굴이 상했다")
+why2("마속", "2차 — 초록 옷 · 검은 머리가 지우기에 상한다 → 머리는 짙은 갈색, 옷은 밝은 비취색으로 다시 그린다. "
+     "① 평상을 먼저 받아 원본/에 저장 → 알려 주시면 그 평상으로 나머지 넷의 참고 그림을 다시 만든다")
 
 # ───────────────────────────── 공격 세 장 — 무기 갈래 ─────────────────────────────
 
@@ -436,6 +463,12 @@ def single(o, row, cell):
             "right, still facing right, same pose and expression. Fix the HEADBAND: in the old hit pose it is WHITE, "
             "which is wrong — it must be the same BLUE headband as in the idle pose (right of the attached image), "
             "same colour, same knot and trailing ends. Everything else stays as in the old hit pose.")
+    elif n == "황권":   # 14 — 다리 (2026-12-01 기획자)
+        lab, body = "the OLD hit pose (left) and the next frame (right)", (
+            "ONE FRAME — redraw the HIT pose (left of the attached image): flinching from a blow that came from the "
+            "right, still facing right, same pose, expression, robe and colours. Fix the LEGS: in the old hit pose one "
+            "leg is broken off — draw BOTH legs and both boots completely, standing and sliding back a little, the "
+            "whole body inside the image with a margin.")
     else:   # 14
         lab, body = "the OLD hit pose (left) and the next frame (right)", (
             "ONE FRAME — redraw the HIT pose (left of the attached image): flinching from a blow that came from the "
@@ -444,7 +477,7 @@ def single(o, row, cell):
     return text(o, row, lab, body, 1, 1)
 
 
-REF_CELLS = {"attack3": (0, 9), "walk3": (0, 4), "walk2": (4,), "idle3": (0,), "hurt3": (14,),
+REF_CELLS = {"attack3": (0, 9), "hurt4": (0, 14), "magic4": (0, 10), "walk3": (0, 4), "walk2": (4,), "idle3": (0,), "hurt3": (14,),
              7: (8, 9), 8: (7, 9), 9: (0, 7, 8), 0: (1, 2, 3), 14: (14, 15)}
 REF_FOR = {("관평", 14): (14, 0)}   # 이 장수의 칸 하나는 참고 그림을 따로 — 두건 색을 평상에서 보인다
 
@@ -459,7 +492,10 @@ FULL_HOLD = {"마속": "a bamboo-slip scroll (a rolled bundle of bamboo strips)"
 
 
 def full_ref(name: str) -> Image.Image:
-    im = Image.open(OUT / "원본" / FULL[name]).convert("RGB")
+    # 평상 그림 — 원본/ · 반영됨/ 중 가장 최근 것(2차에 마속 평상을 다시 받으면 그것이 참고가 된다)
+    stem = Path(FULL[name]).stem
+    cand = [p for d in ("원본", "반영됨") for e in ("png", "jpg", "jpeg", "webp") for p in [OUT / d / f"{stem}.{e}"] if p.exists()]
+    im = Image.open(max(cand, key=lambda p: p.stat().st_mtime)).convert("RGB")
     w = 1600
     return im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if im.width > w else im
 
@@ -469,7 +505,7 @@ def full_text(o, row, body, rows, cols):
     return (
         "Attached image: this character's NEW idle animation (3 frames, black background). It is the ONLY reference — "
         "there is no other picture of this character. Draw the SAME character exactly as in it: same face, hairstyle "
-        "and hair ornament, same green robe with gold trim, same sash, same trousers and boots, same colours, same "
+        "and hair ornament, same robe with gold trim, same sash, same trousers and boots, EXACTLY the same colours, same "
         f"chibi proportions and the same pixel-art style and outline. The character holds {hold}, as in the "
         "attached image. Make the character the same size as in the attached image.\n\n"
         f"{HEAD}\n\n{body}\n\n{FEET}\n\n{RIGHT}\n\n{grid(rows, cols)}\n\n{BG}")
@@ -530,6 +566,53 @@ def full_hurt(o, row):
         "character lies down, the HEAD is on the LEFT and the feet on the right."), 1, 4)
 
 
+def magic4(o, row):
+    """2차 — 마법 네 장(10 ~ 13칸). 법정: 원본부터 허리 아래가 잘렸다."""
+    body = (
+        "SPELL-CASTING LOOP (4 frames, a 2 × 2 grid) — redraw the attached spell-casting animation (right of the "
+        "attached image): the same pose, held item, magic effect and colours, looping frame 1 → 4 → 1 with small "
+        "changes (mouth, hands, sleeves, the effect drifting and twinkling). IMPORTANT: the WHOLE character must be "
+        "visible in every frame, from the top of the head down to the FEET — both legs and both boots fully drawn "
+        "and standing on the ground, with a little empty space below the feet. The old frames cut the body off at "
+        "the waist; that must not happen. The held item and the effect may not hide the legs. Every particle of a "
+        "frame stays inside that frame's own cell.")
+    return text(o, row, "the idle pose (left) and the OLD spell-casting pose (right)", body, 2, 2)
+
+
+def hurt4(o, row):
+    """2차 — 피격 네 장(14 ~ 17칸 전부). 동탁: 옛 피격 그림의 얼굴이 상해 맞는 자세부터 새로."""
+    k = fall_kind(o["grade"])
+    a, b = FALL_MID[k]
+    body = (
+        "HIT AND GOING DOWN (4 frames) — these 4 frames REPLACE the old hit pose shown on the right of the attached "
+        "image (it is there only to show the character; do not copy its face). The blow came from the RIGHT, so the "
+        "character keeps facing right and falls BACKWARD to the LEFT. Frame 1 (hit pose): struck — the body jolted "
+        "back to the left, a pained face with eyes squeezed shut and teeth gritted, drawn cleanly with the SAME face "
+        "as in the idle pose, the arms thrown out, a small burst of impact dust on the right side of the body. "
+        f"Frame 2: {a}. Frame 3: {b}. Frame 4 (final pose): the character {FALL[k]}."
+        f"{FALL_HEIGHT[k].replace('frame 3', 'frame 4').replace('the three frames', 'frames 2 to 4')} If the "
+        "character lies down, the HEAD is on the LEFT and the feet on the right. The face, beard and hair must be "
+        "complete in every frame — no holes, no missing pieces.")
+    return text(o, row, "the idle pose (left) and the OLD hit pose (right)", body, 1, 4)
+
+
+# 2차 — 마속을 지우기에 덜 상하는 색으로 다시 그린다. 옛 평상(3칸)을 참고로 주고 같은 평상 3칸을 색만 바꿔 받는다
+REDESIGN_TEXT = {"마속": (
+    "the HAIR is DARK BROWN (not black) with clearly visible lighter brown highlight strands, the topknot ornament "
+    "gold; the robe is a BRIGHT JADE GREEN (a light, clear green, clearly lighter than now) with pale green "
+    "highlights and gold trim; the sash and trousers a warm mid brown; no part of the character is near-black")}
+
+
+def redesign_idle(o, row):
+    body = (
+        "IDLE (3 frames) — redraw the attached 3 idle frames: the SAME character, the SAME three poses, the same face, "
+        "hairstyle, bamboo-slip scroll, proportions, size and pixel-art style. ONLY the colours change, so the "
+        f"character separates cleanly from a black background: {REDESIGN_TEXT[o['name']]}. Every outline is clean "
+        "and closed, with no gaps in the hair or the robe.")
+    return (f"Attached image: this character's idle animation (3 frames, black background).\n\n{HEAD}\n\n{body}\n\n"
+            f"{FEET}\n\n{RIGHT}\n\n{grid(1, 3)}\n\n{BG}")
+
+
 def ref_image(sheet: np.ndarray, cells) -> Image.Image:
     # 칸들의 몸이 든 자리(합)만 남긴다 — 408 × 360 칸은 여백이 커서 그대로 붙이면 Gemini가 꼬마를 작게 그린다
     parts = [sheet[:, c * CW:(c + 1) * CW] for c in cells]
@@ -551,7 +634,7 @@ def main() -> int:
         rd = csv.reader(f, delimiter="\t")
         next(rd)
         table = {r[0]: {"holds": r[1], "idle_en": r[3], "holds_ko": r[4] if len(r) > 4 else r[1]} for r in rd if r}
-    names = set(ATTACK3) | set(WALK3) | set(WALK2) | set(REDO) | {n for n, _ in CELLS} | set(FULL)
+    names = R2_NAMES
     bad = sorted(n for n in names if n not in officers)
     if bad:
         print(f"명단에 없는 이름 — {bad}", file=sys.stderr)
@@ -570,41 +653,39 @@ def main() -> int:
             reqs.append({"key": key, "save": save, "img": img, "imgLabel": label, "what": what, "text": txt,
                          **({"variants": variants, "cat": cat} if variants else {})})
 
-        if name in FULL:
-            lab = "새 평상 3칸 (이것만 참고)"
-            add("칸0", f"{name}_칸0", "full", lab, "<b>평상 기본 자세 1칸</b> — 0칸 (옛 액션 시트 칸을 대신한다)", full_stand(o, row))
-            add("이동", f"{name}_이동", "full", lab, "<b>이동 3칸</b> — 4 · 5 · 6칸 전부", full_walk(o, row))
-            add("공격", f"{name}_공격", "full", lab, "<b>공격 3칸</b> — 7 · 8 · 9칸 전부", full_attack(o, row))
-            add("마법", f"{name}_마법", "full", lab, "<b>마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부", full_magic(o, row))
-            add("피격", f"{name}_피격", "full", lab, "<b>피격 4칸</b> — 14칸(맞는 자세)부터 17칸까지 전부", full_hurt(o, row))
-        if name in REDO and "평상" in REDO[name]:
-            add("평상", f"{name}_평상", "idle3", "평상 자세", "<b>평상 3칸</b> — 평상 → 새 3칸 → 평상", idle3(o, row))
-        if name in WALK3:
-            add("이동", f"{name}_이동", "walk3", "평상 · 옛 이동 자세",
+        if name in R2_REDESIGN:
+            add("2차 평상", f"{name}_평상", "full", "옛 평상 3칸",
+                "<b>① 평상 3칸</b> — 같은 자세, 색만 바꿔서 (먼저 받는다)", redesign_idle(o, row))
+            lab = "평상 3칸 (이것만 참고 — ①을 받은 뒤 다시 만든다)"
+            add("2차 칸0", f"{name}_칸0", "full", lab, "<b>② 평상 기본 자세 1칸</b> — 0칸", full_stand(o, row))
+            add("2차 이동", f"{name}_이동", "full", lab, "<b>② 이동 3칸</b> — 4 · 5 · 6칸 전부", full_walk(o, row))
+            add("2차 공격", f"{name}_공격", "full", lab, "<b>② 공격 3칸</b> — 7 · 8 · 9칸 전부", full_attack(o, row))
+            add("2차 마법", f"{name}_마법", "full", lab, "<b>② 마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부", full_magic(o, row))
+            add("2차 피격", f"{name}_피격", "full", lab, "<b>② 피격 4칸</b> — 14 ~ 17칸 전부", full_hurt(o, row))
+        if name in R2_WALK3:
+            add("2차 이동", f"{name}_이동", "walk3", "평상 · 옛 이동 자세",
                 "<b>이동 3칸</b> — 4 · 5 · 6칸을 모두 대신한다 (옆모습, 오른쪽으로)", walk3(o, row))
-        elif name in WALK2:
-            add("이동", f"{name}_이동", "walk2", "이동 자세",
-                "<b>이동 2칸</b> — 이동 → 새1 → 새2 → 새1 (5 · 6칸)", walk2(o, row))
-        if name in ATTACK3:
+        if name in R2_ATTACK3:
             if name in SPECIAL_ATTACK:
                 lab = SPECIAL_ATTACK[name][0]
                 variants, cat = {lab: attack3(o, row, None)}, lab
             else:
-                cat = CATS[weapon_cat(row["holds"], name)][0]
-                variants = {CATS[c][0]: attack3(o, row, c) for c in CATS}
-            add("공격", f"{name}_공격", "attack3", "평상 · 옛 공격 자세",
+                cs = cats_for(name)
+                cat = cs[weapon_cat(row["holds"], name)][0]
+                variants = {cs[c][0]: attack3(o, row, c) for c in cs}
+            add("2차 공격", f"{name}_공격", "attack3", "평상 · 옛 공격 자세",
                 "<b>공격 3칸</b> — 평상 → 새 3칸, <b>셋째 칸이 공격 자세(9칸)를 대신한다</b>", variants[cat], variants, cat)
-        for n, c in sorted(CELLS):
+        if name in R2_MAGIC4:
+            add("2차 마법", f"{name}_마법", "magic4", "평상 · 옛 마법 자세",
+                "<b>마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부, <b>발까지</b>", magic4(o, row))
+        for n, c in sorted(R2_CELLS):
             if n == name:
-                add(f"칸{c}", f"{name}_칸{c}", c, {7: "공격 2 · 3칸", 8: "공격 1칸 · 공격 자세", 9: "평상 · 공격 1 · 2칸",
-                                                 0: "평상 1 · 2 · 3칸",
-                                                 14: "옛 피격 · 평상" if (name, c) in REF_FOR else "옛 피격 · 다음 칸"}[c],
-                    f"<b>{c}칸 하나</b>", single(o, row, c))
-        if name in REDO and "피격" in REDO[name]:
-            add("피격", f"{name}_피격", "hurt3", "피격 자세",
-                "<b>피격 다음 3칸</b> — 오른쪽을 본 채 뒤(왼쪽)로, 누우면 머리가 왼쪽", hurt3(o, row))
+                add(f"2차 칸{c}", f"{name}_칸{c}", c, "옛 피격 · 다음 칸", f"<b>{c}칸 하나</b>", single(o, row, c))
+        if name in R2_HURT4:
+            add("2차 피격", f"{name}_피격", "hurt4", "평상 · 옛 피격 자세",
+                "<b>피격 4칸</b> — 14칸(맞는 자세)부터 17칸까지 전부, 오른쪽을 본 채 뒤(왼쪽)로", hurt4(o, row))
         data.append({"name": name, "en": o["nameI18n"]["en"], "grade": o["grade"], "id": o["id"],
-                     "holdsKo": row["holds_ko"], "why": WHY.get(name, []), "req": reqs})
+                     "holdsKo": row["holds_ko"], "why": WHY2.get(name, []), "req": reqs})
     page = PAGE.read_text(encoding="utf-8").replace(
         "/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     (OUT / "rework.html").write_text(page, encoding="utf-8")
