@@ -14,6 +14,10 @@
  * 그림을 새로 구우면 이 표도 다시 본다 — 회귀(`attackSfx.test.ts`)는 「표의 id가 실제 장수인가」만 지킨다.
  *
  * 열쇠는 장수 id가 아니라 **그림 열쇠(`artKey`)**다 — 도적 다섯이 `bandit` 한 벌을 함께 쓴다.
+ *
+ * **전용 공격음**(2026-12-01 기획자) — 여포 · 관우 · 장비는 공격 그림이 전용 동작(번개 · 청룡 · 사자후)이라 무기 소리 대신
+ * 제 소리를 낸다(`SIGNATURE`). 원본은 `assets/Audio/new/{여포 · 관우 · 장비}_공격.mp3`이고 `effects/signature_{그림 열쇠}.mp3`로
+ * 옮겼다. 트는 시각은 다른 평타와 같은 `attackHit` — 공격 마지막 칸(공격 자세)이 뜨는 순간이다(`battle/poses.ts`).
  */
 
 import { artKey } from '../ui/art.ts';
@@ -65,8 +69,18 @@ export const ATTACK_WEAPON: ReadonlyMap<string, AttackWeapon> = new Map<string, 
   ...CHAIN.map((k) => [k, 'chain'] as const),
 ]);
 
-/** 이 장수가 평타를 칠 때 낼 소리. 표에 없으면 예전 소리(`battle_attack`)다. */
+/** 무기 소리 대신 제 소리를 내는 장수 — 그림 열쇠 → 효과음 */
+export const SIGNATURE: ReadonlyMap<string, SfxId> = new Map<string, SfxId>([
+  ['yeo-po', 'signature_yeo-po'],
+  ['gwan-u', 'signature_gwan-u'],
+  ['jang-bi', 'signature_jang-bi'],
+]);
+
+/** 이 장수가 평타를 칠 때 낼 소리. 전용 소리가 먼저, 표에 없으면 예전 소리(`battle_attack`)다. */
 export function attackSfxFor(officerId: string): SfxId {
-  const w = ATTACK_WEAPON.get(artKey(officerId));
+  const key = artKey(officerId);
+  const own = SIGNATURE.get(key);
+  if (own) return own;
+  const w = ATTACK_WEAPON.get(key);
   return w ? `attack_${w}` : 'battle_attack';
 }

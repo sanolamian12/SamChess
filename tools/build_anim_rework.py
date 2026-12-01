@@ -45,8 +45,8 @@ ATTACK3 = """고패 공손월 곽가 곽도 곽사 곽적 관평 괴월 국의 �
 왕해 요화 우금 우번 원소 위속 유기 유장 유종 유현 이각 이규 이이 이적 이전 이풍 이회 장기 장막 장무 장비 장소 장송 장수 장완 장위 장윤 장합
 장흠 저수 전풍 제갈근 제갈량 조범 조비 조성 조순 조잠 조조 조진 조홍 조휴 주강 주비 주연 주유 주태 진기 진등 진무 진식 진응 진진 차주 채모
 채중 초촉 축융 태사자 포륭 하후걸 하후덕 하후돈 하후은 학맹 학소 한맹 한영 한호 허유 허저 형도영 호진 황개 황충 후성 마연 유비 장획 손권 관우""".split()
-WALK3 = "관우 고창 맹숙 미축 방통 동량 동소".split()
-WALK2 = "유비 이회 전풍 제갈근 제갈량 조루 조조 조홍 주태 진궁 진림 진손 한영 한현 한호 형도영 장윤".split()
+WALK3 = "관우 고창 맹숙 미축 방통 동량 동소 제갈량".split()
+WALK2 = "유비 이회 전풍 제갈근 조루 조조 조홍 주태 진궁 진림 진손 한영 한현 한호 형도영 장윤".split()
 REDO: dict[str, list[str]] = {}            # 동작 통째로 (마속은 아래 FULL로 옮겼다)
 CELLS = {("마등", 7), ("맹숙", 8), ("기령", 9), ("유현", 0), ("황개", 14), ("관평", 14)}
 
@@ -63,13 +63,16 @@ why("장비", "공격: 장팔사모를 땅에 꽂는다 → 숨을 힘껏 들이
 why("마속", "옛 그림의 하체가 뭉개져 새로 받아도 따라 훼손됐다 → 새로 받은 평상 3칸만 보고 나머지를 전부 새로 (2026-11-30)")
 why("관우 고창 맹숙 미축 방통", "이동: 두 장이 거의 같다 → 연속 세 장으로")
 why("관우 동량 동소", "이동: 셋 다 비슷하다 → 새로")
-why(WALK2[:16], "이동: 걸음 두 장(5 · 6칸)을 새로")
+why("관우", "공격: 골프 준비 자세(두 손을 어깨너비로) → 땅을 쓸며 스윙, 마찰 자리에 용머리 → 올려치기, 청룡이 앞으로 (전용 음원 관우_공격)")
+why(WALK2[:15], "이동: 걸음 두 장(5 · 6칸)을 새로")
+why("제갈량", "이동: 몇 번을 뽑아도 걸음이 같다 → 걷지 않고 바퀴 의자(사륜거)를 타고 가는 세 장으로")
 why("장윤", "이동: 걸음 사이 얼굴 크기가 출렁인다 → 얼굴 크기 고정, 키 높이만 칸마다 다르게")
 why("마등", "공격: 첫 장(7)이 셋째(9)와 같다 → 첫 장만 새로")
 why("맹숙", "공격: 둘째 장(8)을 타자가 직구를 맞추듯 도끼날이 앞에 있는 그림으로")
 why("기령", "공격: 마지막 장(9)이 잘렸다 → 새로")
 why("유현", "평상 0칸만 머리가 너무 크다 → 다른 칸에 맞춰 새로")
 why("황개", "피격 14칸에 창날이 양쪽에 있다 → 한쪽만 있는 그림으로")
+why("여포", "공격: 방천화극을 머리 위에서 헬리콥터처럼 돌린다 → 망치질처럼 양손으로 치켜든다 → 땅을 내리쳐 번개 (전용 음원 여포_공격)")
 why("관평", "피격 14칸만 두건이 흰색이다 → 다른 칸처럼 파란 두건으로")
 
 # ───────────────────────────── 공격 세 장 — 무기 갈래 ─────────────────────────────
@@ -143,20 +146,41 @@ SPECIAL_ATTACK = {
         "frame"), "the character wields TWIN SWORDS, one in each hand. Frame 2 = RIGHT sword slashes, LEFT sword "
         "guards. Frame 3 = LEFT sword thrusts, RIGHT sword guards. The two frames must look clearly different — "
         "the attacking hand switches from right to left"),
-    # 2026-11-30 기획자 — 다른 장수들의 새 공격에 비해 움직임이 밋밋하다 → 언월도를 크게 쓰는 역동적인 세 장
-    "관우": ("언월도 · 역동(전용)", (
-        "POWER WIND-UP — the Green Dragon crescent glaive swung up and BACK over the shoulder with both hands, the "
-        "blade high behind the head, the body twisted far back and crouched low like a coiled spring, the front foot "
-        "lifted to step in, the long beard and the cloak flung back by the motion",
-        "OVERHEAD CLEAVE — a huge lunge toward the right: the front foot stamped far forward in a deep stance, the "
-        "glaive brought down from high above in a vertical arc, the crescent blade at chest height in front of the "
-        "body, a big motion-blur arc trailing from above, beard and cloak whipping forward",
-        "SPINNING SWEEP finish — the whole body rotated through the swing, the glaive at FULL reach toward the right "
-        "in a wide horizontal crescent, the blade the forward-most point, the back leg extended behind, a large "
-        "sweeping wind arc around the blade, beard and cloak streaming — the most powerful, heroic pose of all"),
-        "this attack must be MUCH more dynamic than a normal one: big lunges, deep stances, full-body rotation, the "
-        "whole body moving, not just the arms. The character wields the Green Dragon Crescent Blade (a long-handled "
-        "glaive with a big curved blade), with both hands"),
+    # 2026-11-30 기획자 — 다른 장수들의 새 공격에 비해 움직임이 밋밋하다. 2026-12-01 — 골프 스윙으로 땅을 긁어 청룡을 불러낸다
+    "관우": ("언월도 · 청룡(전용)", (
+        "GOLF ADDRESS — he holds the Green Dragon Crescent Blade with BOTH hands like a golfer addressing a ball on "
+        "the ground: the HANDS ARE SPREAD APART about shoulder-width on the long shaft (NOT together), the blade "
+        "resting low near the ground in front of his feet, the knees slightly bent, the upper body bent forward "
+        "over the blade, eyes down on the ground, perfectly still and focused",
+        "GROUND SWEEP — he swings the glaive low along the ground toward the right as if sweeping the earth, the "
+        "blade scraping the ground: sparks, dust and a streak of friction fly where the blade touches the ground, "
+        "and from that friction point the HEAD of a green dragon begins to appear (just the dragon's head emerging "
+        "from the sparks at the blade), the body twisted into the swing, the hands still spread on the shaft",
+        "RISING UPPERCUT SWING — he follows through, swinging the glaive UP from low to high toward the right, the "
+        "blade now high above in front, the body stretched upward, the beard and robe streaming. The GREEN DRAGON "
+        "born from the friction charges FORWARD toward the right: its fierce face, its front claws reaching "
+        "forward and a little of its scaly body are visible, rising out of a trail of sparks and wind along the "
+        "ground — the most powerful, heroic pose of all"),
+        "this is a SPECIAL attack. The character wields the Green Dragon Crescent Blade (a long-handled glaive with "
+        "a big curved blade) with BOTH hands spread about shoulder-width apart in every frame. The green dragon is "
+        "a glowing green spirit effect with clean outlines, drawn in the same art style — only its head in frame 2; "
+        "head, front claws and a little of the body in frame 3. The dragon and all effects stay inside each cell "
+        "with a margin"),
+    # 2026-12-01 기획자 — 방천화극을 머리 위에서 돌리고, 망치 게임처럼 내리쳐 번개를 부른다
+    "여포": ("방천화극 · 번개(전용)", (
+        "HELICOPTER SPIN — he spins the Sky Piercer halberd (a long halberd with a crescent side blade) above his "
+        "head like a helicopter rotor, one hand high on the shaft, the halberd horizontal over his head with "
+        "circular motion-blur rings around it, the feet planted wide, a fierce grin",
+        "HAMMER WIND-UP — he grips the halberd with BOTH hands near the end of the shaft like a hoe or a carnival "
+        "high-striker hammer, swung up and BACK over his head, the blade high behind him, the body arched back, "
+        "ready to smash down with full force",
+        "GROUND SMASH + LIGHTNING — he slams the halberd straight DOWN onto the ground in front of him toward the "
+        "right like a hammer blow, the body bent forward over it, the blade striking the ground; at the impact "
+        "point a bolt of LIGHTNING strikes: jagged bright lightning bolts flash down and burst outward, cracks and "
+        "dust explode from the ground — the most powerful pose of all"),
+        "this is a SPECIAL attack. The character wields the Sky Piercer halberd (Fang Tian Hua Ji) in all 3 frames. "
+        "The lightning is a bright yellow-white and electric-blue effect with clean outlines, drawn in the same art "
+        "style, and stays inside the cell with a margin. No text or letters"),
     # 2026-11-30 기획자 — 무기를 휘두르지 않고 사자후(고함)로 친다
     "장비": ("사자후(전용)", (
         "PLANT THE SPEAR — he drives the Serpent Spear (a long spear with a wavy snake-shaped blade) point-down into "
@@ -233,9 +257,55 @@ FIST_EXTRA = ("THE MOST IMPORTANT RULE: frame 2 = LEFT-HAND JAB, frame 3 = RIGHT
               "show the right arm only raised as a guard. If frame 3 has the left arm forward, redraw frame 3.")
 
 
+# 2026-12-01 기획자 — 100명쯤 받고 보니 같은 갈래의 공격이 거의 다 비슷하다. 장합부터(가나다순 — 작업판 순서) 창 · 칼 · 주먹은
+# 다른 세 장으로: 창 = 양손으로 쥠 > 다리 찌르기 > 머리 찌르기 · 칼 = 한 손으로 쥠 > 다리 베기 > 머리 베기 · 주먹 = 소림 준비 > 정권 > 발차기.
+CATS2_FROM = "장합"
+CATS2 = {
+    "fist": ("주먹", (
+        "SHAOLIN READY STANCE — a kung-fu ready stance: a low, wide horse-riding stance (knees bent, feet planted "
+        "wide), the front hand open and held forward at chest height like a blade, the rear fist chambered at the "
+        "hip, eyes fixed on the enemy on the right",
+        "STRAIGHT PUNCH — a kung-fu straight punch: one fist driven straight forward to the right at shoulder height "
+        "with the arm fully extended, the fist the forward-most point, the other fist pulled back to the hip, a "
+        "deep forward bow stance (front knee bent, back leg straight), a straight motion streak behind the fist",
+        "KICK — a high side kick: standing on ONE leg, the other leg lifted and kicked straight out to the right at "
+        "full extension with the foot at the enemy's chest or head height, the sole or heel of the foot the "
+        "forward-most point, the arms held up for balance, a motion-blur arc along the kicking leg")),
+    "spear": ("창", (
+        "BOTH-HANDS GRIP — the polearm held firmly in BOTH hands at waist height, the blade pointing to the right, "
+        "the knees bent, the body coiled back, ready to thrust",
+        "LOW THRUST AT THE LEGS — the polearm thrust forward and DOWNWARD to the right at full reach, aimed at the "
+        "enemy's legs: the blade low, near knee height, the body leaning forward and low, the front foot stepping "
+        "in, a straight motion streak behind the blade",
+        "HIGH THRUST AT THE HEAD — the polearm thrust forward and UPWARD to the right at full reach, aimed at the "
+        "enemy's head: the blade high, above head height, the body stretched up and forward, the back leg pushing "
+        "off, a straight motion streak behind the blade")),
+    "blade": ("도검 · 도끼", (
+        "ONE-HAND GRIP — the weapon held in ONE hand in front of the body, the blade pointing forward to the "
+        "right, the other hand free at the side or held up for balance, the knees bent, ready to strike",
+        "LOW SLASH AT THE LEGS — the weapon swung LOW in a sweeping arc toward the right, aimed at the enemy's "
+        "legs: the blade near knee height, the body crouched low and leaning forward, a low motion-blur arc",
+        "HIGH SLASH AT THE HEAD — the weapon swung HIGH in a big arc toward the right, aimed at the enemy's head: "
+        "the blade at head height or above, the body rising and stretched into the swing, a high motion-blur arc")),
+}
+FIST2_EXTRA = ("THE MOST IMPORTANT RULE: frame 2 is a PUNCH (an arm extended, both feet on the ground), frame 3 is a "
+               "KICK (one leg kicked out to the right, standing on the other leg). Frame 3 must never be another "
+               "punch.")
+LOWHIGH_EXTRA = ("THE MOST IMPORTANT RULE: frame 2 attacks LOW (at the enemy's legs, the weapon near knee height), "
+                 "frame 3 attacks HIGH (at the enemy's head, the weapon at head height or above). The weapon's height "
+                 "must be clearly different between frame 2 and frame 3.")
+
+
+def cats_for(name: str) -> dict:
+    return CATS | CATS2 if name >= CATS2_FROM else CATS
+
+
 def attack3(o, row, cat):
     if o["name"] in SPECIAL_ATTACK:
         _, (a, b, c), extra = SPECIAL_ATTACK[o["name"]]
+    elif o["name"] >= CATS2_FROM and cat in CATS2:
+        _, (a, b, c) = CATS2[cat]
+        extra = FIST2_EXTRA if cat == "fist" else LOWHIGH_EXTRA
     else:
         _, (a, b, c) = CATS[cat]
         extra = FIST_EXTRA if cat == "fist" else ""
@@ -252,7 +322,26 @@ def attack3(o, row, cat):
     return text(o, row, "the idle pose (left) and the OLD attack pose (right)", body, 1, 3, extra)
 
 
+# 2026-12-01 기획자 — 제갈량은 몇 번을 뽑아도 걸음이 같게 나온다 → 걷지 않고 제갈량의 바퀴 의자(사륜거)를 타고 간다.
+WHEELCHAIR = {"제갈량"}
+
+
 def walk3(o, row):
+    if o["name"] in WHEELCHAIR:
+        body = (
+            "MOVE CYCLE (3 frames) — these REPLACE the old walk poses; the game loops frame 1 → 2 → 3 → 2 → 1 … "
+            "This character does NOT walk: he travels SEATED in his famous wooden WHEELED CHAIR (the small "
+            "four-wheeled carriage-chair of the Three Kingdoms strategist — a wooden armchair on two large spoked "
+            "wheels with a low back rest, in a SIDE VIEW so the big wheel is clearly visible), rolling toward the "
+            "right, in place (not travelling). He sits upright and calm in the chair, legs tucked inside, holding "
+            "his feather fan in one hand. Frame 1: the chair at rest, the wheel spokes in one position, the fan held "
+            "at the chest. Frame 2: the chair rolling forward, the wheel spokes clearly ROTATED a third of a turn, "
+            "a small bump of the chair, the robe and sleeves swaying back, a few short speed lines behind the "
+            "wheel. Frame 3: the spokes rotated another third of a turn, the fan waved gently forward, the sleeves "
+            "and robe streaming back. The three frames must differ in the wheel spokes, the fan and the robe. The "
+            "chair and the character keep the SAME size and position in every frame; the whole chair and both "
+            "wheels stay inside each cell with a margin. The chair is warm wood with clean outlines — not black.")
+        return text(o, row, "the idle pose (left) and the OLD walk pose (right)", body, 1, 3)
     body = (
         "WALK CYCLE (3 frames) — these REPLACE the old walk poses; the game loops frame 1 → 2 → 3 → 2 → 1 … A strict "
         "SIDE VIEW walking toward the right, walking in place (not travelling). "

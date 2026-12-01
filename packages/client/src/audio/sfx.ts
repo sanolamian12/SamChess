@@ -54,7 +54,9 @@ export type SfxId =
   // 승리 곡 0.5초 뒤의 환호(원본 `assets/Audio/new/승리_환호성.mp3`)
   | 'result_pop' | 'victory_cheer'
   // 전투 아이템 구매의 금화 분수(2026-11-27 — 임시로 합성한 금속음, `Celebrate`의 `coins`)
-  | 'coin_clink';
+  | 'coin_clink'
+  // 전용 공격음 (2026-12-01 기획자 — 원본 `assets/Audio/new/{여포 · 관우 · 장비}_공격.mp3`, `attackSfx.ts`의 `SIGNATURE`)
+  | 'signature_yeo-po' | 'signature_gwan-u' | 'signature_jang-bi';
 
 const VOLUME = 0.8;
 

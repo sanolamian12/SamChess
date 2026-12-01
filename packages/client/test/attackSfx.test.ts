@@ -9,21 +9,27 @@ import test from 'node:test';
 
 import { combatantById } from '@samchess/data';
 
-import { ATTACK_WEAPON, attackSfxFor } from '../src/audio/attackSfx.ts';
+import { ATTACK_WEAPON, SIGNATURE, attackSfxFor } from '../src/audio/attackSfx.ts';
 import { artKey } from '../src/ui/art.ts';
 
 const COMBATANTS = [...combatantById.values()];
 
 test('표의 열쇠는 전부 실제 그림 열쇠다', () => {
   const keys = new Set(COMBATANTS.map((o) => artKey(o.id)));
-  for (const k of ATTACK_WEAPON.keys()) assert.ok(keys.has(k), `없는 그림 열쇠: ${k}`);
+  for (const k of [...ATTACK_WEAPON.keys(), ...SIGNATURE.keys()]) assert.ok(keys.has(k), `없는 그림 열쇠: ${k}`);
 });
 
 test('기획자가 이름으로 짚은 자리', () => {
   assert.equal(attackSfxFor('gam-nyeong'), 'attack_chain');
   assert.equal(attackSfxFor('ha-hu-yeon'), 'attack_arrow');
-  assert.equal(attackSfxFor('gwan-u'), 'attack_sword');
+  assert.equal(attackSfxFor('ma-cho'), 'attack_sword');
   assert.equal(attackSfxFor('je-gal-ryang'), 'attack_fist'); // 부채
+});
+
+test('여포 · 관우 · 장비는 전용 공격음', () => {
+  assert.equal(attackSfxFor('yeo-po'), 'signature_yeo-po');
+  assert.equal(attackSfxFor('gwan-u'), 'signature_gwan-u');
+  assert.equal(attackSfxFor('jang-bi'), 'signature_jang-bi');
 });
 
 test('표에 없는 무기는 예전 소리 그대로', () => {
