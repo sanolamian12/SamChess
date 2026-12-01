@@ -9,8 +9,8 @@
  * 그 밖(두루마리 · 붓 · 지팡이 · 몽둥이 · 채찍 · 방패 · 옥새 …) → battle_attack 그대로
  * ```
  *
- * **정본은 그림이다** — 사서(史書)의 무기가 아니다. 황충은 활을 등에 메고 있지만 공격 칸은 단검 둘이라
- * 칼 소리다. 표는 `public/actions-hd/*.webp`의 공격 칸(셋째)을 눈으로 하나씩 보고 적었다.
+ * **정본은 그림이다** — 사서(史書)의 무기가 아니다. 황충은 활을 등에 메고 있지만 옛 공격 칸은 단검 둘이라
+ * 칼 소리였다(새 공격 그림을 활로 받으며 2026-12-01에 활 소리로 옮겼다). 표는 `public/actions-hd/*.webp`의 공격 칸(셋째)을 눈으로 하나씩 보고 적었다.
  * 그림을 새로 구우면 이 표도 다시 본다 — 회귀(`attackSfx.test.ts`)는 「표의 id가 실제 장수인가」만 지킨다.
  *
  * 열쇠는 장수 id가 아니라 **그림 열쇠(`artKey`)**다 — 도적 다섯이 `bandit` 한 벌을 함께 쓴다.
@@ -46,7 +46,7 @@ const SWORD = [
   'chae-yang', 'chuk-yung', 'dong-so', 'eom-an', 'eom-jun', 'eom-ssang', 'gang-yu', 'gi-ryeong',
   'gong-son-chan', 'guk-ui', 'gwak-jun', 'gwan-hae', 'gwan-heung', 'gwan-u', 'gyeong-mu', 'ha-hu-don',
   'ha-hu-eun', 'ha-hu-ran', 'hak-maeng', 'han-dang', 'han-yeong', 'hu-seong', 'hwa-ung',
-  'hwang-chung', 'hwang-gae', 'hyeong-do-yeong', 'i-gyu', 'i-hoe', 'i-jeon', 'i-myeong', 'i-ung',
+  'hwang-gae', 'hyeong-do-yeong', 'i-gyu', 'i-hoe', 'i-jeon', 'i-myeong', 'i-ung',
   'jang-bi', 'jang-hap', 'jang-hoek', 'jang-im', 'jang-mu', 'jang-po', 'jang-ryo', 'jang-su',
   'jang-yun', 'jeong-bo', 'jeong-deok', 'jin-eung', 'jin-gi', 'jin-jang', 'jin-jin', 'jin-mu',
   'jin-son', 'jo-chang', 'jo-ha', 'jo-hong', 'jo-hyu', 'jo-in', 'jo-jam', 'jo-jin', 'jo-jo', 'jo-pyo',
@@ -58,7 +58,8 @@ const SWORD = [
   'yu-sun',
 ];
 
-const ARROW = ['ha-hu-yeon', 'ju-yu', 'ma-chung'];
+// 황충은 2026-12-01 칼 → 활 (기획자) — 새 공격 그림을 활 쏘기(뽑기 > 먹이기 > 쏜 직후)로 받는다
+const ARROW = ['ha-hu-yeon', 'ju-yu', 'ma-chung', 'hwang-chung'];
 
 const CHAIN = ['gam-nyeong'];
 

@@ -73,6 +73,7 @@ why("기령", "공격: 마지막 장(9)이 잘렸다 → 새로")
 why("유현", "평상 0칸만 머리가 너무 크다 → 다른 칸에 맞춰 새로")
 why("황개", "피격 14칸에 창날이 양쪽에 있다 → 한쪽만 있는 그림으로")
 why("여포", "공격: 방천화극을 머리 위에서 헬리콥터처럼 돌린다 → 망치질처럼 양손으로 치켜든다 → 땅을 내리쳐 번개 (전용 음원 여포_공격)")
+why("태사자", "공격: 평상이 쌍창인데 창 하나로 적혀 있었다 → 쌍창 二자 자세 > 가로로 휘둘러 X자 검격 > 오른손 창으로 막고 왼손 창으로 찌르기")
 why("관평", "피격 14칸만 두건이 흰색이다 → 다른 칸처럼 파란 두건으로")
 
 # ───────────────────────────── 공격 세 장 — 무기 갈래 ─────────────────────────────
@@ -200,6 +201,22 @@ SPECIAL_ATTACK = {
         "the same place (this replaces the usual rule that the weapon stays in the hands). Frame 2 = the big "
         "in-breath with a swollen chest, frame 3 = the roar with the sound-wave effect. The sound waves are drawn "
         "as clean effect lines in the colours of the character art (no text, no letters)"),
+    # 2026-12-01 기획자 — 평상 그림이 쌍창인데 창 갈래 프롬프트는 창 하나였다
+    "태사자": ("쌍창(전용)", (
+        "TWIN SPEAR STANCE — he holds TWO short spears, one in EACH hand, both pointing toward the right and held "
+        "horizontally PARALLEL like the Chinese character 二 (two level lines, one above the other): the RIGHT hand "
+        "holds the UPPER spear at shoulder height, the LEFT hand holds the LOWER spear at waist height, the knees "
+        "bent in a ready combat stance",
+        "CROSSING SWING — he swings BOTH spears sideways in wide horizontal arcs toward the right at the same time, "
+        "the two arcs crossing each other, so a big glowing X-shaped slash trail appears in the air right in front "
+        "of him (two crossing motion-blur slash lines forming an X), the body twisted into the swing",
+        "GUARD + THRUST — the RIGHT hand holds its spear up across the front of the body as a defensive guard "
+        "(the shaft angled to block), while the LEFT hand drives the other spear straight forward toward the right "
+        "in a thrust at full reach, the left spear tip the forward-most point, a straight motion streak behind it, "
+        "a deep forward stance"),
+        "the character wields TWIN SPEARS, one in EACH hand, in all 3 frames — never a single spear and never both "
+        "spears in one hand. Frame 1 = the two spears level and parallel (二), right hand upper, left hand lower. "
+        "Frame 2 = an X-shaped slash trail in front of him. Frame 3 = RIGHT spear guards, LEFT spear thrusts"),
     "장획": ("쌍검 교차(전용)", (
         "READY — the twin hook swords crossed in an X in front of the chest",
         "ONE BLADE — one sword slashes diagonally from upper left to lower right, the other drawn back",

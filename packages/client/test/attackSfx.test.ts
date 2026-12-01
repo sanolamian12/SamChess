@@ -22,6 +22,7 @@ test('표의 열쇠는 전부 실제 그림 열쇠다', () => {
 test('기획자가 이름으로 짚은 자리', () => {
   assert.equal(attackSfxFor('gam-nyeong'), 'attack_chain');
   assert.equal(attackSfxFor('ha-hu-yeon'), 'attack_arrow');
+  assert.equal(attackSfxFor('hwang-chung'), 'attack_arrow'); // 새 공격 그림이 활 (2026-12-01)
   assert.equal(attackSfxFor('ma-cho'), 'attack_sword');
   assert.equal(attackSfxFor('je-gal-ryang'), 'attack_fist'); // 부채
 });
