@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>죽간 그림 주문서</title>
+<style>
+:root {
+  --bg: #f6f1e7; --card: #fffdf8; --ink: #2b2620; --sub: #6b6257; --line: #e2d8c6;
+  --accent: #8a5a2b; --code-bg: #2a2520; --code-ink: #f3ead9; --mag: #ff00ff; --ok: #3f7a3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1815; --card: #24201c; --ink: #ece4d6; --sub: #a99d8c; --line: #3a332b;
+    --accent: #d9a46a; --code-bg: #12100e; --code-ink: #efe6d6; --ok: #7fbf78; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.65 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 1.7rem; margin: 0 0 4px; }
+.meta { color: var(--sub); font-size: .92rem; margin-bottom: 28px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 1.08rem; margin: 0; }
+p, li { margin: 6px 0; }
+ul { padding-left: 1.2em; }
+code { font-family: "D2Coding", Consolas, monospace; font-size: .9em; background: var(--line); padding: 1px 5px; border-radius: 4px; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--sub); font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; margin: 18px 0; }
+.card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.tag { font-size: .8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); }
+.tag.opt { border-color: var(--sub); color: var(--sub); }
+.prompt { position: relative; margin: 10px 0; }
+.prompt pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 16px; border-radius: 8px;
+  font: .88rem/1.55 Consolas, "D2Coding", monospace; white-space: pre-wrap; word-break: break-word; }
+.copy { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: .85rem; font-family: inherit; }
+.copy.done { background: var(--ok); }
+.check { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; color: var(--sub); font-size: .95rem; }
+.rules li::marker { color: var(--mag); }
+.swatch { display: inline-block; width: .9em; height: .9em; background: var(--mag); border-radius: 3px; vertical-align: -1px; }
+.flow { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: start; }
+.flow svg { width: 100%; height: auto; }
+@media (max-width: 600px) { .flow { grid-template-columns: 1fr; } .flow svg { max-width: 220px; margin: 0 auto; display: block; } }
+.order { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-weight: 700; margin: 8px 0; }
+.order span { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; }
+.note { background: var(--card); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>고유기술 연출 — 세로로 펼쳐지는 죽간</h1>
+<div class="meta">2026-12-02 · Gemini 그림 주문서 · 가로 두루마리(<code>skillFx.ts</code>)를 바꾸기 위한 것</div>
+
+<h2>크기는 고정 — 화면 가로 94% × 세로 80%, 가운데</h2>
+<div class="flow">
+  <svg viewBox="0 0 200 400" aria-label="게임 프레임 안의 죽간 배치">
+    <defs>
+      <pattern id="slip" width="200" height="11" patternUnits="userSpaceOnUse">
+        <rect x="6" y=".5" width="188" height="10" rx="2" fill="#d8c48a" stroke="#8a6d3b" stroke-width=".8"/>
+      </pattern>
+    </defs>
+    <rect x="0" y="0" width="200" height="400" fill="#15171b"/>
+    <rect x="6" y="40" width="188" height="320" fill="url(#slip)"/>
+    <line x1="22" y1="40" x2="22" y2="360" stroke="#4a3320" stroke-width="2.5"/>
+    <line x1="178" y1="40" x2="178" y2="360" stroke="#4a3320" stroke-width="2.5"/>
+    <rect x="29" y="54" width="142" height="292" fill="#fbfaf6" stroke="#c9c2b4"/>
+    <rect x="44" y="66" width="112" height="23" fill="#b9935c" opacity=".75"/>
+    <text x="100" y="82" font-size="10" text-anchor="middle" fill="#3a2a18">라벨</text>
+    <rect x="35" y="100" width="130" height="73" fill="#9a9389"/>
+    <text x="100" y="140" font-size="11" text-anchor="middle" fill="#fff">장면 16:9</text>
+    <g fill="#bbb"><rect x="44" y="188" width="112" height="7"/><rect x="44" y="202" width="104" height="7"/>
+      <rect x="44" y="216" width="110" height="7"/><rect x="44" y="230" width="96" height="7"/><rect x="44" y="244" width="106" height="7"/></g>
+    <text x="100" y="275" font-size="10" text-anchor="middle" fill="#6b6257">설명 (언어별 글자 크기)</text>
+    <circle cx="138" cy="316" r="15" fill="none" stroke="#b33" stroke-width="3"/>
+    <g stroke="#ff7ad9" stroke-width="1" fill="none" stroke-dasharray="3 3">
+      <line x1="6" y1="372" x2="194" y2="372"/><line x1="196" y1="40" x2="196" y2="360"/>
+    </g>
+    <text x="100" y="388" font-size="10" text-anchor="middle" fill="#ff7ad9">94%</text>
+    <text x="191" y="205" font-size="10" text-anchor="end" fill="#ff7ad9">80%</text>
+  </svg>
+  <div>
+    <p>게임 프레임은 기기와 상관없이 <b>가로 : 세로 = 1 : 2 고정</b>이다(<code>#frame</code>). 그래서 「가로 94% × 세로 80%」 상자는
+      어느 기기에서나 <b>1 : 1.70</b>으로 같은 모양이고, 크기만 프레임에 따라 커지고 작아진다.
+      → 길이를 바꾸며 쪽을 이어 붙일 필요가 없다. <b>다 펼친 죽간 한 장</b>으로 받는다.</p>
+    <ul>
+      <li>죽간 쪽은 <b>가로로 눕혀 위에서 아래로 쌓고</b>, 끈 두 줄이 세로로 엮는다.</li>
+      <li>그 위에 <b>흰 화선지</b>를 얹는다. 끈 안쪽에 앉혀 끈이 종이 양옆으로 보이게 한다.</li>
+      <li>종이 위에 위에서부터 <b>라벨 → 장면(가운데) → 설명 · 도장</b>.</li>
+      <li>펼치기 연출: 말린 뭉치가 위에서 아래로 내려가는 동안 그 위쪽만 잘라 보인다. 코드가 하므로 속도 · 거꾸로(말기)가 자유롭다.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>다 들어가는가 — 잰 값</h2>
+<p>프레임 폭을 W라 하면 상자는 0.94W × 1.6W. 종이를 끈 안쪽(폭 약 0.82W, 높이 약 1.45W)에 두면:</p>
+<table>
+  <tr><th>칸</th><th>지금 (가로 두루마리)</th><th>죽간</th></tr>
+  <tr><td>장면 폭</td><td class="num">약 0.62W</td><td class="num">약 0.78W — <b>1.26배</b> (면적 1.6배)</td></tr>
+  <tr><td>설명이 쓰는 칸</td><td class="num">약 0.69W × 0.53W (장면이 사라진 뒤 종이 전체)</td><td class="num">약 0.75W × 0.65W (장면 밑) — <b>약 1.3배</b></td></tr>
+  <tr><td>라벨</td><td>두루마리 바깥 위</td><td>종이 맨 위 (약 0.15W)</td></tr>
+</table>
+<p>설명 최장 길이(글자 수): 한국어 63 · 일본어 52 · 중국어 48 · 영어 155 · 스페인어 157 · 이탈리아어 153 · 몽골어 152 · 포르투갈어 <b>170</b>.
+  지금 좁은 칸에서도 포르투갈어 170자가 들어가고 있으므로, 칸이 넓어지는 죽간에서는 <b>더 큰 글자로 다 들어간다</b>
+  (iPhone 15 기준 설명 칸 약 295 × 255px — 16px 붓글씨로 170자가 5~6줄).
+  그리고 칸이 따로 있어 <b>장면을 띄운 채 설명을 함께 보여 줄 수도</b> 있다.</p>
+
+<h2>받을 그림 — 세 장</h2>
+<table>
+  <tr><th>그림</th><th>쓰임</th></tr>
+  <tr><td>① 다 펼친 죽간 (종이 없이)</td><td>상자를 채우는 바탕</td></tr>
+  <tr><td>② 흰 종이</td><td>죽간 위에 코드가 얹는다 — 따로 받아야 종이가 깨끗하고 크기를 맞출 수 있다</td></tr>
+  <tr><td>③ 말린 뭉치</td><td>펼쳐지는 동안 아래로 내려가는 원통</td></tr>
+</table>
+<p><b>Gemini의 한 대화창에서 이 순서로</b> 받는다 — 앞 그림을 보고 이어 그려야 대나무 색 · 끈 굵기가 맞는다.</p>
+<div class="order"><span>①</span>→<span>②</span>→<span>③</span></div>
+<div class="note">Gemini는 정확히 1 : 1.70으로 못 그린다 — 9 : 16(1 : 1.78)으로 받고, 도구가 물체만 잘라 상자에 맞춘다.
+  몇 % 어긋나면 죽간을 그만큼 위아래로 늘린다(가로 쪽이 쌓인 모양이라 늘려도 티가 안 난다).</div>
+
+<h2>Gemini에서 지킬 것 — 투명 배경이 안 된다</h2>
+<p>투명 대신 <span class="swatch"></span> <b>단색 마젠타(#FF00FF)</b> 바탕으로 받고 도구가 지운다. 대나무 · 끈 · 흰 종이는 지우기 판정에 안 걸린다.</p>
+<ul class="rules">
+  <li>바탕은 그라데이션 · 비네팅 · 질감 없는 <b>평평한 #FF00FF 한 색</b></li>
+  <li><b>그림자 금지</b> — 마젠타 위 그림자는 「짙은 분홍」으로 남아 안 지워진다 (그림자는 CSS로 준다)</li>
+  <li>물체에 <b>분홍 · 보라 · 자주 금지</b>(끈 · 얼룩 포함), 둘레 빛 번짐 금지</li>
+  <li><b>쪽 사이로 바탕이 비치지 않게</b> — 틈은 가는 짙은 선. 비치면 분홍 실이 남는다</li>
+  <li><b>오른쪽 아래 구석을 비운다</b> — Gemini ✦ 워터마크 자리. 마젠타 위에 떨어지면 함께 지워진다</li>
+  <li>정면에서 똑바로 본 평면, 글자 · 그림 없이 빈 것으로</li>
+</ul>
+
+<h2>프롬프트</h2>
+
+<div class="card">
+  <div class="card-head"><h3>① 다 펼친 죽간</h3><span class="tag">필수 · 화풍 기준</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>A fully unrolled ancient Chinese bamboo slip book (jiandu), laid completely flat and viewed
+perfectly straight-on from directly above — no perspective, no tilt, no rotation. Centered.
+
+The bamboo slips are laid HORIZONTALLY and stacked from top to bottom: about 24 long, thin,
+identical-width bamboo slips forming one tall rectangular mat. Each slip is a long horizontal
+strip about 14 times longer than it is tall. The slips are tightly butted edge to edge, separated
+only by thin dark seams — no background shows between them. Natural aged bamboo: pale straw
+yellow with a slight green-brown tint, subtle lengthwise fiber grain, small natural nodes, gentle
+variation between slips, slightly rounded ends.
+
+Two thin dark brown hemp cords run perfectly VERTICALLY from the top slip to the bottom slip,
+binding all of them — one cord at about 8% from the left end and one at about 8% from the right
+end, straight and parallel, wrapping over every slip in the same way, with a small knot at the
+top and bottom of each cord.
+
+The whole mat is about 1 wide by 1.7 tall. The slips are completely blank — no characters, no
+writing, no drawings.
+
+Style: realistic, finely detailed, soft even lighting, for an East Asian historical game UI.
+
+Background: perfectly flat, solid, pure magenta (#FF00FF) filling the entire canvas — no gradient,
+no texture, no vignette. Absolutely no drop shadow, no cast shadow, no glow. No pink, purple or
+magenta tones anywhere on the bamboo or cords.
+
+Leave at least 5% empty magenta margin on every side; keep the bottom-right corner empty.
+Portrait canvas, aspect ratio 9:16, high resolution.</pre></div>
+  <div class="check">받은 뒤 — 끈 두 줄이 위에서 아래까지 곧게 세로인가 · 쪽 두께가 고른가 · 쪽 사이에 분홍이 비치지 않는가 · 네 변이 반듯한가(기울면 종이를 똑바로 못 얹는다).
+    쪽 수는 24개가 아니어도 된다(20~30이면 충분).</div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>② 흰 종이</h3><span class="tag">필수</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>A single sheet of plain white Chinese xuan rice paper, laid perfectly flat, viewed straight-on from
+directly above, no perspective, no tilt, no curl, no folds. Soft natural white with a very subtle
+fibrous texture; all four edges are softly deckled (gently uneven, torn-looking) in an even,
+consistent way all around, with no single feature that stands out. The paper is completely blank —
+no text, no stamps, no drawings, no border lines.
+
+Portrait sheet, about 1 wide by 1.75 tall, centered.
+
+Solid flat pure magenta (#FF00FF) background — no gradient, no texture. Absolutely no drop shadow,
+no cast shadow, no glow. Leave at least 5% magenta margin on every side; keep the bottom-right
+corner empty. Portrait canvas, aspect ratio 9:16, high resolution.</pre></div>
+  <div class="check">받은 뒤 — 네 변의 찢긴 결이 고른가 · 흰색이 회색 · 누런빛으로 기울지 않았는가.</div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>③ 말린 뭉치</h3><span class="tag">필수</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>Using exactly the same bamboo slips and cords as the first image, show the bamboo slip book
+ROLLED UP into a tight horizontal cylinder: the slips wrap around a horizontal axis, so from the
+front you see a horizontal log-like bundle exactly as wide as the unrolled mat, the slip ends
+visible in a spiral at the left and right ends, and the two dark brown cords wrapping around the
+bundle at the same left and right positions as before. Straight-on front view, perfectly
+horizontal, no tilt.
+
+Solid flat pure magenta (#FF00FF) background, no shadow, no glow, no pink or purple on the object.
+Wide margins, bottom-right corner empty. Aspect ratio 16:9.</pre></div>
+</div>
+
+<h2>받은 그림을 넣을 자리</h2>
+<p><code>assets/icons/skills/scroll/jiandu/</code> 에 ① <code>mat.png</code> · ② <code>paper.png</code> · ③ <code>roll.png</code></p>
+<p>넣으면 굽는 도구(<code>build_portraits.py</code>의 <code>build_skill_scroll</code>)에서 마젠타 지우기 · 물체 자르기를 하고,
+  연출(<code>skillFx.ts</code> · <code>.fx-stage</code>)을 「94% × 80% 고정 상자 + 라벨 · 장면 · 설명 세로 배치」로 다시 짠다. 장면 160장 · 라벨은 그대로 쓴다.</p>
+</main>
+<script>
+document.querySelectorAll('.copy').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var text = b.nextElementSibling.textContent;
+    var done = function () { b.textContent = '복사됨'; b.classList.add('done');
+      setTimeout(function () { b.textContent = '복사'; b.classList.remove('done'); }, 1500); };
+    function fallback() { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+      t.select(); try { document.execCommand('copy'); done(); } catch (e) {} t.remove(); }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  });
+});
+</script>
+</body>
+</html>

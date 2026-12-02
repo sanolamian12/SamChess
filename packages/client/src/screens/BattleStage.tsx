@@ -73,7 +73,6 @@ export function BattleStage(): React.JSX.Element {
           <div id="ctx-flow" />
         </div>
         <div id="unitpop" />  {/* 장수 팝업 — 판 오른쪽 가운데 (pptx 98쪽, `ui/unitPopup.ts`) */}
-        <div id="fx" />       {/* 고유기술 발동 연출 (pptx 24쪽) */}
         <div id="dice" />     {/* 동점 추첨 주사위 — 배치 화면이 열릴 때 한 번 (pptx 90쪽) */}
         <div id="cfx" />      {/* 컬렉션 발동 알림 — 전투로 넘어가는 순간 한 번 (`ui/collectionFx.ts`) */}
         <div id="intel" />    {/* 적 책략 팝업 — 배치 판의 [책략 확인] (pptx 91쪽, `ui/deployPanel.ts`) */}
@@ -89,6 +88,8 @@ export function BattleStage(): React.JSX.Element {
       {/* 고유기술 팝업 — 고유기술 패널의 라벨 (100쪽, `ui/skillPanel.ts`).
           판이 아니라 프레임 전체를 덮는다 — 판(정사각) 안에서는 유래가 긴 기술의 [뒤로]가 스크롤 밖으로 밀렸다 */}
       <div id="skillpop" className="modal-back" />
+      {/* 고유기술 발동 연출 — 죽간 (2026-12-02부터 판이 아니라 프레임 전체를 덮는다 — 프레임의 94% × 80%, `ui/skillFx.ts`) */}
+      <div id="fx" />
       {/* 일기토 · 설전 — 받는 팝업 · 합 화면 (`ui/duelLayer.ts`, GDD §3.11). 프레임 전체를 덮는다 */}
       <div id="duel" />
       {settings && <SettingsModal signedIn={currentSession()?.email ?? null} onClose={() => setSettings(false)} />}

@@ -1,5 +1,12 @@
 /**
- * 고유기술 발동 연출 — 두루마리 (2026-09-15 전면 개편, 기획자 지정)
+ * 고유기술 발동 연출 — 죽간 (2026-09-15 두루마리로 전면 개편 → **2026-12-02 세로로 펼치는 죽간**, 기획자 지정)
+ *
+ * **2026-12-02** — 가로 두루마리는 크기가 화면 폭에 묶였다. 이제 프레임(1:2 고정)의 **가로 94% × 세로 80%,
+ * 가운데**에 죽간 상자를 고정하고(어느 기기에서나 같은 모양), 죽간 위 흰 종이에 위에서부터 **라벨 → 장면 →
+ * 설명 · 도장**을 겹치지 않게 쌓는다. 떠오르기 · 가라앉기는 「말린 뭉치가 위에서 아래로 굴러 내려가며 펼쳐지기 ·
+ * 거꾸로 말려 올라가기」가 됐다(`reveal`). 그림은 `skills/jiandu-{mat,paper,roll}.webp`(`build_skill_jiandu`).
+ * 라벨 · 설명은 **처음부터** 종이와 함께 펼쳐져 내내 떠 있고, 4번 장면이 끝나고 1초 뒤 도장, 찍히고 1초 뒤 말린다 —
+ * 합계 **7.8초**(펼치기 0.5 + 장면 4.5 + 도장 단 2.3 + 말기 0.5). 아래 표의 「두루마리」 · 8초는 그 앞의 기록이다.
  *
  * **4단으로 이어지고, 도는 동안 내내 판이 멈춘다** — 시간도 흐르지 않고 입력도
  * 받지 않는다. 고유기술은 턴을 소비하지 않아서(GDD §3.4) 연출 직후 곧바로
@@ -54,18 +61,17 @@
  * 그래서 `active`인 동안에는 씬이 `SystemLog`를 갱신하지 않는다.
  */
 
-import { scrollSheetUrl, sealUrl, skillActionUrl, skillArtUrl } from './art.ts';
+import { jianduUrl, sealUrl, skillActionUrl, skillArtUrl } from './art.ts';
 import { currentLang } from '../i18n/index.ts';
+import { fontFloorPx } from '../screens/fontFloor.ts';
 
-/** 두루마리 칸 수. `tools/build_portraits.py`의 `SCROLL_FRAMES`와 같아야 한다 */
-export const SCROLL_FRAMES = 16;
 /**
- * 나타나기 · 사라지기 — 다 펴진 두루마리가 살짝 떠오르며 · 가라앉으며 (2026-10-23 기획자 지정 «0.5초»)
+ * 나타나기 · 사라지기 (2026-10-23 기획자 지정 «0.5초») — 2026-12-02부터 죽간이 위에서 아래로 펼쳐지고 · 말려 올라간다
  */
 export const RISE_MS = 500;
 export const SINK_MS = 500;
-/** 떠오르고 가라앉는 거리 — 두루마리 상자 높이에 대한 비율(`translateY`의 %) */
-export const DRIFT = 0.06;
+/** 어둠(과 연출 전체)이 짙어지는 · 옅어지는 몫 — 펼치기 앞머리 · 말기 뒷머리 */
+export const DIM_SHARE = 0.4;
 /**
  * 기술 장면 넉 장이 **온전히** 보이는 길이 (기획자 지정 «1초 · 0.5초 · 0.5초 · 1초»).
  * 떠오르고 바뀌고 사라지는 시간은 여기 들지 않는다 — 아래 둘과 떠오르기가 따로 맡는다.
@@ -74,23 +80,17 @@ export const ACTION_MS = [1000, 500, 500, 1000] as const;
 /** 장면 사이 겹쳐 바뀌는 시간 — 1→2 · 2→3 · 3→4 (2026-09-18 기획자 지정 «0.5초 정도») */
 export const CROSSFADE_MS = 500;
 /**
- * 4번 장면이 사라지며 라벨·효과 설명이 떠오르는 시간 (2026-09-18 기획자 지정 «동시에»).
- * `caption` 단의 앞머리다 — 설명이 다 뜬 뒤에 `CAPTION_MS`가 온전히 남는다.
- */
-export const CAPTION_FADE_MS = 1000;
-/**
- * 도장 — `caption` 단 시작부터 `SEAL_AT_MS`에 찍히기 시작해 `SEAL_MS` 동안 「꾹」. CSS(`.fx-seal`)는 이 두 값을
+ * 도장 — 마지막 장면(4번)이 끝나고 `SEAL_AT_MS` 뒤에 찍히기 시작해 `SEAL_MS` 동안 「꾹」(2026-12-02 기획자 지정 «1초 뒤»).
+ * `caption` 단은 이 기다림 · 도장 · 그 뒤 한 박자다. CSS(`.fx-seal`)는 이 두 값을
  * `--fx-seal-at` · `--fx-seal-ms`로 받는다 — 숫자를 CSS에 다시 적으면 한쪽만 낡는다
  */
-export const SEAL_AT_MS = 1200;
+export const SEAL_AT_MS = 1000;
 export const SEAL_MS = 300;
-/** 도장이 찍히고 사라지기 시작할 때까지 (2026-10-23 기획자 지정 «0.5초» → 같은 날 «살짝 급하다» 1초) */
+/** 도장이 다 찍히고 말기 시작할 때까지 (2026-10-23 «0.5초» → 같은 날 «살짝 급하다» 1초 → 2026-12-02에도 1초) */
 export const AFTER_SEAL_MS = 1000;
-/** 설명이 다 뜬 뒤 온전히 보이는 시간 — 도장에서 거꾸로 잰다(2026-10-23. 옛 값은 3초) */
-export const CAPTION_MS = SEAL_AT_MS + SEAL_MS + AFTER_SEAL_MS - CAPTION_FADE_MS;
 
 const ACTION_TOTAL_MS = ACTION_MS.reduce((a, b) => a + b, 0) + CROSSFADE_MS * (ACTION_MS.length - 1);
-const CAPTION_TOTAL_MS = CAPTION_FADE_MS + CAPTION_MS;
+const CAPTION_TOTAL_MS = SEAL_AT_MS + SEAL_MS + AFTER_SEAL_MS;
 /** 연출 전체 — 이만큼 판이 멈춘다 */
 export const SKILL_FX_MS = RISE_MS + ACTION_TOTAL_MS + CAPTION_TOTAL_MS + SINK_MS;
 
@@ -105,11 +105,14 @@ export interface SkillFxFrame {
    * 함께 0보다 크다 — 나가는 장이 `1 − p`, 들어오는 장이 `p`.
    */
   actions: ActionOpacities;
-  /** 두루마리 상자의 세로 밀림 — 상자 높이 비율, 아래가 +. 떠오를 때 `DRIFT` → 0, 가라앉을 때 0 → `DRIFT` */
-  lift: number;
-  /** 효과 설명·도장의 불투명도 */
+  /** 죽간이 위에서부터 펼쳐진 몫(0 ~ 1). 펼칠 때 0 → 1, 말 때 1 → 0. 그 경계에 말린 뭉치가 선다 */
+  reveal: number;
+  /**
+   * 효과 설명 칸의 불투명도 — 2026-12-02부터 처음부터 1(첫 장면과 함께 펼쳐져 내내 떠 있다, 기획자 지정).
+   * 도장은 이 칸 안에 있되 제 애니메이션(`caption` 단)으로만 나타난다
+   */
   caption: number;
-  /** 라벨의 불투명도 — 설명과 함께 떠오른다 */
+  /** 라벨의 불투명도 — 2026-12-02부터 처음부터 1(종이와 함께 펼쳐진다, 기획자 지정). 그 전에는 설명과 함께 떠올랐다 */
   label: number;
   /** 연출 전체의 불투명도. `rise`에서 0 → 1, `sink`에서 1 → 0 */
   opacity: number;
@@ -132,14 +135,14 @@ function actionsOf(n: number, op: number, m = -1, op2 = 0): ActionOpacities {
 export function skillFxFrame(elapsedMs: number): SkillFxFrame | null {
   let t = Math.max(0, elapsedMs);
   if (t < RISE_MS) {
-    // 다 펴진 두루마리가 1번 장면을 얹은 채 떠오른다 — 위로 올라오다 닿는 자리에서 느려진다
+    // 1번 장면을 얹은 죽간이 위에서 아래로 펼쳐진다 — 끝에 닿으며 느려진다. 어둠은 앞머리에 짙어진다
     const p = t / RISE_MS;
-    return { stage: 'rise', actions: actionsOf(0, 1), lift: DRIFT * (1 - easeOut(p)), caption: 0, label: 0, opacity: p };
+    return { stage: 'rise', actions: actionsOf(0, 1), reveal: easeOut(p), caption: 1, label: 1, opacity: Math.min(1, p / DIM_SHARE) };
   }
   t -= RISE_MS;
   if (t < ACTION_TOTAL_MS) {
     const frame = (actions: ActionOpacities): SkillFxFrame =>
-      ({ stage: 'action', actions, lift: 0, caption: 0, label: 0, opacity: 1 });
+      ({ stage: 'action', actions, reveal: 1, caption: 1, label: 1, opacity: 1 });
     // 온전히 · 겹쳐 바뀜 · 온전히 · … 순서로 훑는다. 마지막 장 뒤에는 겹침이 없다
     let u = t;
     for (let n = 0; n < ACTION_MS.length; n++) {
@@ -154,20 +157,25 @@ export function skillFxFrame(elapsedMs: number): SkillFxFrame | null {
   }
   t -= ACTION_TOTAL_MS;
   if (t < CAPTION_TOTAL_MS) {
-    // 앞머리 1초 — 4번이 사라지는 **동시에** 라벨·설명이 떠오른다
-    const p = Math.min(1, t / CAPTION_FADE_MS);
-    return { stage: 'caption', actions: actionsOf(ACTION_MS.length - 1, 1 - p), lift: 0, caption: p, label: p, opacity: 1 };
+    // 4번 장면이 끝난 모습 그대로 1초 → 도장 → 1초. 장면 · 라벨 · 설명은 **남는다**(2026-12-02 — 죽간은 칸이 따로라
+    // 4번을 걷으면 종이 한가운데가 빈다. 그 전 두루마리는 같은 칸이라 4번이 사라지며 설명과 맞바뀌었다)
+    return { stage: 'caption', actions: actionsOf(ACTION_MS.length - 1, 1), reveal: 1, caption: 1, label: 1, opacity: 1 };
   }
   t -= CAPTION_TOTAL_MS;
   if (t < SINK_MS) {
-    // 설명 · 도장 · 라벨까지 **그 모습 그대로** 가라앉으며 사라진다 — 떠날 때 느리다가 빨라진다
+    // 설명 · 도장 · 라벨까지 **그 모습 그대로** 아래에서 위로 말려 올라간다 — 떠날 때 느리다가 빨라진다.
+    // 어둠은 뒷머리에 걷힌다
     const p = t / SINK_MS;
-    return { stage: 'sink', actions: actionsOf(-1, 0), lift: DRIFT * easeIn(p), caption: 1, label: 1, opacity: 1 - p };
+    const fade = Math.max(0, (p - (1 - DIM_SHARE)) / DIM_SHARE);
+    return { stage: 'sink', actions: actionsOf(ACTION_MS.length - 1, 1), reveal: 1 - easeIn(p), caption: 1, label: 1, opacity: 1 - fade };
   }
   return null;
 }
 
 const easeOut = (p: number): number => 1 - (1 - p) * (1 - p);
+/** 다 펼쳐질 때 뭉치의 굵기(처음 대비) · 사라지기 시작하는 남은 몫 */
+const ROLL_MIN = 0.35;
+const ROLL_FADE = 0.12;
 const easeIn = (p: number): number => p * p;
 
 /** 단이 바뀌는 순간 씬이 소리를 틀 자리 */
@@ -190,9 +198,10 @@ export class SkillFx {
   private stage: SkillFxStage | null = null;
 
   private readonly stageEl: HTMLElement;
-  /** 두루마리 — 띠 한 장의 끝 칸(다 펴진 모습)만 보인다
-   */
-  private readonly scroll: HTMLElement;
+  /** 죽간 + 종이 — 위에서부터 `reveal`만큼만 잘라 보인다 */
+  private readonly sheet: HTMLElement;
+  /** 말린 뭉치 — 펼쳐진 경계에 선다 */
+  private readonly roll: HTMLElement;
   private readonly actions: HTMLImageElement[] = [];
   /** 라벨 칸(두루마리 위) · 설명 칸(종이 위) — 불투명도를 시간표가 쥔다 */
   private readonly head: HTMLElement;
@@ -215,22 +224,16 @@ export class SkillFx {
 
     root.classList.add('fx-root');
     this.stageEl = el('div', 'fx-stage');
-    // 띠가 없으면(에셋은 리포에 없다) 배경만 비고 시간은 그대로 간다 — 오류 처리가 필요 없다
-    this.scroll = el('div', 'fx-scroll');
-    this.scroll.style.backgroundImage = `url(${scrollSheetUrl})`;
-    // 띠 16칸 중 끝 칸 — `background-size: 1600%`에서 100%가 끝 칸이다
-    this.scroll.style.backgroundPositionX = '100%';
-    this.scroll.dataset.frame = String(SCROLL_FRAMES);   // 스모크가 「다 펴진 칸」을 읽는 자리
-
+    // 그림이 없으면(에셋은 리포에 없다) 배경만 비고 시간은 그대로 간다 — 오류 처리가 필요 없다
+    this.sheet = el('div', 'fx-sheet');
+    const mat = el('div', 'fx-mat');
+    mat.style.backgroundImage = `url(${jianduUrl.mat})`;
     const paper = el('div', 'fx-paper');
-    for (let n = 1; n <= ACTION_MS.length; n++) {
-      const img = hideOnError(el('img', 'fx-action'));
-      img.alt = '';
-      img.hidden = true;
-      this.actions.push(img);
-    }
-    // 3단 (2026-09-18 기획자 지정) — **라벨은 두루마리 바깥 위**(`.fx-head`, 종이가 아니라
-    // 두루마리 상자에 붙는다), **효과 설명은 종이 한가운데**, **도장은 종이 오른쪽 아래**
+    paper.style.backgroundImage = `url(${jianduUrl.paper})`;
+    this.roll = el('div', 'fx-roll');
+    this.roll.style.backgroundImage = `url(${jianduUrl.roll})`;
+
+    // 종이 위 세 칸 (2026-12-02) — 위 라벨 · 가운데 장면 · 아래 효과 설명(도장은 그 오른쪽 아래)
     const head = el('div', 'fx-head');
     this.head = head;
     this.label = el('img', 'fx-label');
@@ -239,6 +242,14 @@ export class SkillFx {
     this.label.onerror = () => { head.dataset.noart = '1'; };
     this.name = el('div', 'fx-name');
     head.append(this.label, this.name);
+    const scene = el('div', 'fx-scene');
+    for (let n = 1; n <= ACTION_MS.length; n++) {
+      const img = hideOnError(el('img', 'fx-action'));
+      img.alt = '';
+      img.hidden = true;
+      this.actions.push(img);
+    }
+    scene.append(...this.actions);
     const caption = el('div', 'fx-card');
     this.card = caption;
     this.desc = el('p', 'fx-desc');
@@ -248,9 +259,10 @@ export class SkillFx {
     seal.style.setProperty('--fx-seal-at', `${SEAL_AT_MS}ms`);
     seal.style.setProperty('--fx-seal-ms', `${SEAL_MS}ms`);
     caption.append(this.desc, seal);
-    paper.append(...this.actions, caption);
+    paper.append(head, scene, caption);
+    this.sheet.append(mat, paper);
 
-    this.stageEl.append(this.scroll, paper, head);
+    this.stageEl.append(this.sheet, this.roll);
     root.replaceChildren(this.stageEl);
   }
 
@@ -266,11 +278,11 @@ export class SkillFx {
   /**
    * 이번 판에 나올 수 있는 기술의 그림을 미리 받는다. 전투를 열 때 한 번 부른다.
    *
-   * 시전하는 순간에 받으면 첫 재생에서 두루마리가 빈 채로 떠오른다.
-   * 두루마리 띠는 `background-image`라 화면에 뜨기 전에는 안 받으므로 여기서 함께 받는다.
+   * 시전하는 순간에 받으면 첫 재생에서 죽간이 빈 채로 펼쳐진다.
+   * 죽간 · 종이 · 뭉치는 `background-image`라 화면에 뜨기 전에는 안 받으므로 여기서 함께 받는다.
    */
   preload(skillIds: Iterable<string>): void {
-    const urls = [scrollSheetUrl, sealUrl];
+    const urls = [jianduUrl.mat, jianduUrl.paper, jianduUrl.roll, sealUrl];
     for (const id of new Set(skillIds)) {
       urls.push(skillArtUrl(id));
       for (let n = 1; n <= ACTION_MS.length; n++) urls.push(skillActionUrl(id, n));
@@ -318,6 +330,7 @@ export class SkillFx {
     void this.root.offsetWidth;          // 도장 애니메이션을 다시 재생시킨다
     this.root.classList.add('play');
     this.render();
+    this.fitDesc();
   }
 
   /**
@@ -346,7 +359,7 @@ export class SkillFx {
       if (f.stage === 'rise') this.cues?.start(this.skillId);
       if (f.stage === 'action') this.cues?.action(this.skillId);
     }
-    this.stageEl.style.transform = f.lift ? `translateY(${f.lift * 100}%)` : '';
+    this.place(f.reveal);
     // 페이드는 프레임마다 이어서
     f.actions.forEach((op, i) => {
       const img = this.actions[i]!;
@@ -358,6 +371,37 @@ export class SkillFx {
     this.root.style.opacity = String(f.opacity);
   }
 
+  /**
+   * 설명이 칸(장면 밑)을 넘치면 글자를 줄인다 — 하한(`fontFloorPx`)에서 멈춘다(2026-12-02). 칸 크기가 죽간 상자에
+   * 고정이라 언어마다 길이(한국어 최장 63자 · 포르투갈어 170자)만 다르다. 시작 크기는 `data-len`과 언어가 정한다.
+   * 연출이 뜬 뒤 칸이 자리를 잡은 상태에서 잰다 — 투명해도 자리는 차지한다.
+   */
+  private fitDesc(): void {
+    const box = this.card;
+    const desc = this.desc;
+    desc.style.fontSize = '';
+    const floor = fontFloorPx();
+    let size = parseFloat(getComputedStyle(desc).fontSize);
+    // 칸의 아래 여백은 도장 자리다 — 그 몫을 빼고 잰다
+    const cs = getComputedStyle(box);
+    const room = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    while (desc.offsetHeight > room && size > floor) {
+      size = Math.max(floor, size * 0.94);
+      desc.style.fontSize = `${size}px`;
+    }
+  }
+
+  /**
+   * 죽간을 위에서부터 `reveal`만큼 보이고, 그 경계에 말린 뭉치를 세운다. 뭉치는 덜 펼쳐졌을수록 굵고
+   * (감긴 쪽이 많다) 다 펼쳐지는 끝에서 사라진다 — 다 펼친 죽간 그림 맨 아래에 끈 매듭이 이미 있다.
+   */
+  private place(reveal: number): void {
+    this.sheet.style.clipPath = reveal >= 1 ? '' : `inset(0 0 ${((1 - reveal) * 100).toFixed(2)}% 0)`;
+    this.roll.style.top = `${(reveal * 100).toFixed(2)}%`;
+    this.roll.style.setProperty('--fx-roll-k', (ROLL_MIN + (1 - ROLL_MIN) * (1 - reveal)).toFixed(3));
+    this.roll.style.opacity = String(Math.min(1, Math.max(0, (1 - reveal) / ROLL_FADE)));
+  }
+
   /** @param notify 연출이 **끝까지 돌아** 걷힐 때만 `end`를 알린다 — 새 연출이 덮을 때는 안 알린다 */
   private finish(notify: boolean): void {
     const was = this.running;
@@ -366,7 +410,7 @@ export class SkillFx {
     this.root.classList.add('hidden');
     this.root.classList.remove('play');
     delete this.root.dataset.stage;
-    this.stageEl.style.transform = '';
+    this.place(1);
     for (const img of this.actions) img.hidden = true;
     if (was && notify) this.cues?.end(this.skillId);
   }

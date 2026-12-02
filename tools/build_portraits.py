@@ -385,6 +385,111 @@ def build_skill_scroll(force: bool) -> None:
     print(f"  · 두루마리 {note} — 띠 {OUT_SCROLL.stat().st_size // 1024}KB")
 
 
+JIANDU_SRC = SKILL_SCROLL / "jiandu"
+JIANDU_WIDTH = {"mat": 1000, "paper": 900, "roll": 1000}
+"""굽는 폭(px). 프레임이 가장 클 때(700px) 죽간이 약 660px이라 2배 화면까지 버틴다."""
+JIANDU_RATIO = 1.6 / 0.94
+"""죽간 상자의 세로 / 가로 — 프레임(1:2 고정)의 가로 94% × 세로 80% (2026-12-02 기획자 지정)."""
+MAGENTA_SOLID = 110
+"""「R · B 중 작은 쪽 − G」가 이 값 이상이면 바탕. 대나무 · 끈은 음수, 흰 종이는 0 근처다."""
+MAGENTA_EDGE = 25
+"""이 값부터 `MAGENTA_SOLID`까지는 가장자리 — 반투명으로 두고 마젠타를 빼낸 색을 남긴다."""
+
+
+def _unmagenta(src: Path):
+    """
+    마젠타 바탕(#FF00FF) → 투명. Gemini가 투명 바탕을 못 그려 단색 마젠타로 받는다.
+
+    **가장자리와 이어진 것만 지우지 않는다** — 죽간은 쪽 사이 틈이 두 끈에 막혀 바깥과 안 이어진다.
+    물체에 마젠타가 없어(대나무 · 끈 · 종이) 전부 지워도 된다. 가장자리는 「바탕이 섞인 정도」로
+    반투명을 정하고 그만큼 마젠타를 빼 분홍 테를 없앤다. 생성 도구의 워터마크 같은 작은 섬은 버린다.
+    """
+    import numpy as np
+    from scipy import ndimage
+
+    rgb = np.asarray(Image.open(src).convert("RGB")).astype(np.float32)
+    m = np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1]
+    a = np.clip((MAGENTA_SOLID - m) / (MAGENTA_SOLID - MAGENTA_EDGE), 0, 1)
+    lab, n = ndimage.label(a > 0.5)
+    if n:
+        sizes = ndimage.sum(np.ones_like(a), lab, range(1, n + 1))
+        keep = np.isin(lab, 1 + np.flatnonzero(sizes >= sizes.max() * 0.002))
+        a = np.where(ndimage.binary_dilation(keep, iterations=2), a, 0)
+    mag = np.array([255, 0, 255], np.float32)
+    safe = np.maximum(a, 1e-3)[..., None]
+    col = np.clip((rgb - (1 - a)[..., None] * mag) / safe, 0, 255)
+    # JPEG 색 번짐으로 가장자리에 남는 붉은 · 보랏빛 — 반투명한 곳은 R · B가 G를 크게 못 넘게 누른다
+    edge = a < 0.999
+    cap = col[..., 1] + 24
+    col[..., 0] = np.where(edge, np.minimum(col[..., 0], cap), col[..., 0])
+    col[..., 2] = np.where(edge, np.minimum(col[..., 2], cap), col[..., 2])
+    out = np.dstack([col, a * 255]).round().astype(np.uint8)
+    im = Image.fromarray(out, "RGBA")
+    return im.crop(im.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox())
+
+
+def _drop_slips(mat: Image.Image) -> Image.Image:
+    """
+    죽간 쪽을 가운데에서 빼 세로 / 가로를 `JIANDU_RATIO`에 맞춘다 — 늘리면 쪽 두께가 바뀐다.
+    끈이 모든 쪽에서 같은 가로 자리라 틈에서 잘라 붙이면 이음매가 안 보인다.
+    """
+    import numpy as np
+
+    a = np.asarray(mat.getchannel("A")).astype(np.float32) / 255
+    w, h = mat.size
+    band = a[:, int(w * 0.3):int(w * 0.7)].mean(axis=1)      # 끈이 안 지나는 가운데 띠
+    rows = np.flatnonzero(band < 0.85)
+    seams: list[int] = []
+    for r in rows:                                          # 이어진 줄은 가운데 하나로
+        if seams and r - seams[-1][-1] <= 2:
+            seams[-1].append(r)
+        else:
+            seams.append([r])
+    mids = [int(sum(s) / len(s)) for s in seams if 0.03 * h < s[0] < 0.97 * h]
+    if len(mids) < 4:
+        print(f"    죽간 — 쪽 틈을 {len(mids)}개만 찾았다, 쪽을 안 뺀다", file=sys.stderr)
+        return mat
+    pitch = (mids[-1] - mids[0]) / (len(mids) - 1)
+    drop = max(0, round((h - w * JIANDU_RATIO) / pitch))
+    if drop == 0:
+        return mat
+    i = (len(mids) - drop) // 2
+    top, bottom = mids[i], mids[i + drop]
+    out = Image.new("RGBA", (w, h - (bottom - top)), (0, 0, 0, 0))
+    out.paste(mat.crop((0, 0, w, top)), (0, 0))
+    out.paste(mat.crop((0, bottom, w, h)), (0, top))
+    print(f"    죽간 — 쪽 간격 {pitch:.0f}px, 가운데 쪽 {drop}개를 뺐다 (세로/가로 {h / w:.3f} → {out.height / w:.3f})")
+    return out
+
+
+def build_skill_jiandu(force: bool) -> None:
+    """
+    고유기술 연출의 죽간 (2026-12-02) — 다 펼친 죽간 · 흰 종이 · 말린 뭉치 세 장을 투명 WebP로.
+
+    원본은 `assets/icons/skills/scroll/jiandu/{mat,paper,roll}.jpg`(Gemini, 마젠타 바탕). 죽간은 쪽을 빼
+    프레임의 94% × 80% 상자 비율에 맞추고, 종이 · 뭉치는 물체만 잘라 둔다 — 자리는 CSS가 정한다.
+    """
+    if not JIANDU_SRC.is_dir():
+        print(f"  · 죽간 — {JIANDU_SRC.relative_to(ROOT)} 없음, 건너뛴다")
+        return
+    OUT_SKILL.mkdir(parents=True, exist_ok=True)
+    for name, width in JIANDU_WIDTH.items():
+        src = next((p for p in JIANDU_SRC.glob(f"{name}.*") if p.suffix.lower() in IMAGE_EXTS), None)
+        dst = OUT_SKILL / f"jiandu-{name}.webp"
+        if src is None:
+            print(f"  · 죽간 {name} — 원본 없음, 건너뛴다", file=sys.stderr)
+            continue
+        if dst.is_file() and not force and dst.stat().st_mtime >= src.stat().st_mtime:
+            continue
+        im = _unmagenta(src)
+        if name == "mat":
+            im = _drop_slips(im)
+        h = round(im.height * width / im.width)
+        im.convert("RGBa").resize((width, h), Image.LANCZOS).convert("RGBA") \
+          .save(dst, "WEBP", quality=88, alpha_quality=95, method=6)
+        print(f"  · 죽간 {name} {width}×{h} (세로/가로 {h / width:.3f}) — {dst.stat().st_size // 1024}KB")
+
+
 def build_skill_action(force: bool) -> None:
     """
     기술 장면 → `action/{기술id}/{1..4}.jpg`. 연출 2단이 1초·0.5초·0.5초·1초로 넘긴다.
@@ -511,6 +616,7 @@ def main() -> int:
     build_face_strips(by_name, args.force)
     build_skill_art(args.skill_width, args.force)
     build_skill_scroll(args.force)
+    build_skill_jiandu(args.force)
     build_skill_action(args.force)
 
     if missing:

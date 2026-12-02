@@ -46,6 +46,12 @@ export const faceStripUrl = (officerId: string): string => `faces/${artKey(offic
 export const skillArtUrl = (skillId: string): string => `skills/${skillId}.jpg`;
 /** 두루마리 16칸 가로 띠 — 왼쪽부터 1(말린 것)~16(다 편 것) */
 export const scrollSheetUrl = 'skills/scroll.webp';
+/** 고유기술 연출의 죽간 (2026-12-02) — 다 펼친 죽간 · 흰 종이 · 말린 뭉치. 원본 `assets/icons/skills/scroll/jiandu/` */
+export const jianduUrl = {
+  mat: 'skills/jiandu-mat.webp',
+  paper: 'skills/jiandu-paper.webp',
+  roll: 'skills/jiandu-roll.webp',
+} as const;
 /** 붉은 도장 — 「내 정보」 인장과 같은 그림(`tools/build_ui.py`의 `seal_mine2` → `seal-mine`). 고유기술 연출 3단이 효과 설명 옆에 찍는다 */
 export const sealUrl = 'icons/seal-mine.png';
 /** 기술 장면 한 칸 — `n`은 1~4 */
