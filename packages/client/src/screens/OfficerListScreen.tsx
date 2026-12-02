@@ -204,6 +204,8 @@ interface PickMode {
    * 못 고르는 장수(`blocked`)는 줄째로 눌리지 않는다 — 카드도 안 열린다
    */
   cardPick?: boolean;
+  /** 카드의 [선택하기]에 초록 네온 — 부대 편집 → 대원 지정 (2026-12-02 기획자) */
+  selectGlow?: boolean;
   /** 카드의 [선택하기]를 [강화] 자리에 둔다(`CardAction.inLevelsSlot`) — 농지 보초병 고르기 (2026-11-27 기획자) */
   cardPickInLevels?: boolean;
   /**
@@ -266,7 +268,9 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
    * 장수를 고르는 자리에서 「S급 몇 명」은 고를 때 안 쓰는 값이다.
    */
   chrome?: {
-    title: string; onClose: () => void; pageSize?: number;
+    title: React.ReactNode; onClose: () => void; pageSize?: number;
+    /** 쪽 넘김을 판 가운데 위아래 꺾쇠로(`PageArrow`) — 옛 [처음] · [이전] · [다음] · [끝] 대신 (2026-12-02 기획자, 부대 편집) */
+    arrows?: boolean;
   };
 }): React.JSX.Element {
   const lang = useLang();
@@ -291,6 +295,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
    * 옛 체크 칸 · 맨 아래 [선택하기](2026-09-11 다섯 번째 지정)는 걷었다 — 바로 고르기 · 카드에서 고르기 · 성장치 고르기가 아닌 고르기는 이것뿐이다
    */
   const assign = !!equipPick && !direct && !cardPick && !growth;
+  /** 꺾쇠 쪽 넘김 — 전면 화면 · 아이템 지급 고르기 · 부대 편집의 장수 고르기 */
+  const arrows = !chrome || assign || !!chrome.arrows;
   const rowMod = `${equipPick ? ' ofc-row-equip' : ''}${health ? ' ofc-row-health' : ''}${growth ? ' ofc-row-growth' : ''}${direct || cardPick || growth || assign ? ' ofc-row-direct' : ''}${assign ? ' ofc-row-assign' : ''}`;
   // 부상은 시각으로 풀린다 — 화면 층이 시계를 읽는다(meta는 시계를 안 든다).
   // 카드가 열려 있는 동안 남은 시간이 흘러야 하므로 상태로 들고 주기적으로 다시 읽는다(아래 effect)
@@ -391,8 +397,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
           </section>
         )}
         {/* 중단 판 — 표. 전면 화면은 한 쪽 여섯 줄 · 판 가운데 위아래 꺾쇠로 넘긴다(`PageArrow`, 2026-11-27 기획자 — 옛 `Pager`를 걷었다) */}
-        <section className={`place-panel block ofc-table${fill ? ' ofc-fill' : ''}${assign ? ' ofc-assign' : ''}`}>
-          {(fill || assign) && <PageArrow dir="prev" show={pageCount > 1} disabled={shown <= 0} onClick={() => setPage(shown - 1)} />}
+        <section className={`place-panel block ofc-table${fill ? ' ofc-fill' : ''}${assign ? ' ofc-assign' : ''}${chrome?.arrows ? ' ofc-arrows' : ''}`}>
+          {arrows && <PageArrow dir="prev" show={pageCount > 1} disabled={shown <= 0} onClick={() => setPage(shown - 1)} />}
           {chrome && (
             <>
               {/* 첫 줄 — 왼쪽 벽에 제목, 오른쪽 벽 맨 위에 [X](지정 그대로) */}
@@ -539,8 +545,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
               (`Pager`, 2026-09-14). 장수는 계속 늘어나는 목록이라 [처음]·[끝]을
               켠다 — [이전]·[다음] **바깥쪽**이다(안쪽에 두면 「한 칸」과
               「끝까지」가 섞여 잘못 누른다). */}
-          {!fill && !assign && pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setPage} ends />}
-          {(fill || assign) && <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />}
+          {!arrows && pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setPage} ends />}
+          {arrows && <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />}
 
           {/* [선택하기] — **목록 맨 아래 한 곳**(2026-09-11 다섯 번째 지정).
               레벨업의 [확정]과 같은 옥색 목판(`.lv-acts .btn.primary`와 같은
@@ -581,6 +587,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
             ? { action: {
               kind: 'select' as const, label: t('officers.equip.confirm'),
               ...(equipPick?.cardPickInLevels ? { inLevelsSlot: true } : {}),
+              ...(equipPick?.selectGlow ? { glow: true } : {}),
               onPress: () => { const id = cardOf; setCardOf(null); equipPick!.onPick(id); },
             } }
             : {})}
@@ -629,11 +636,15 @@ export function OfficerListScreen({ profile, onBack, onChange, openOfficer }: {
  * 좁혀진 규칙 예순 몇 줄이라(style.css), 값을 대장간 쪽으로 옮겨 적는 대신
  * 팝업 뿌리에 같은 이름을 준다. 두 번째로 같은 값을 눈대중으로 잡지 않는다.
  */
-export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className }: {
+export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow }: {
   profile: PlayerProfile;
   onChange: (p: PlayerProfile) => void;
-  /** 판 안 첫 줄의 제목 — 대장간은 「지급할 장수 선택」, 부대는 「{기물} 자리에 넣을 장수」 */
-  title: string;
+  /** 판 안 첫 줄의 제목 — 대장간은 「지급할 장수 선택」, 부대는 [부대 메달][기물] 「장수를 선택해주세요」 */
+  title: React.ReactNode;
+  /** 쪽 넘김을 꺾쇠로 — `chrome.arrows` */
+  arrows?: boolean;
+  /** 카드의 [선택하기]에 초록 네온 — `PickMode.selectGlow` */
+  selectGlow?: boolean;
   onPick: (officer: OfficerId) => void;
   /** 못 고르는 장수와 그 이유 — `PickMode.blocked` */
   blocked?: (officer: OfficerId) => string | null;
@@ -672,8 +683,8 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
         <OfficerListPanel
           profile={profile}
           onChange={onChange}
-          equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}) }}
-          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}) }}
+          equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}) }}
+          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}) }}
         />
         {/* [뒤로 가기] — 오른쪽 위 [X]와 **같은 일**을 하는 둘째 문이다
             (2026-09-11 지정). 대장간의 다른 화면들이 판 아래에 같은 단추를

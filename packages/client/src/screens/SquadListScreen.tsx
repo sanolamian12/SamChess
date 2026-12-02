@@ -1,11 +1,9 @@
 /**
- * 부대 관리 — 공격대 · 수성군 두 칸 (2026-12-02 기획자, 부대 통합 5단계 — 병영 [출진 준비] 뒤 화면)
+ * 부대 관리 — 공격대 · 수성군 두 칸 (2026-12-02 기획자, 부대 통합 5단계 — 병영 [출진 준비] 뒤 화면).
+ * 머리 판(두 칸 요약)은 아래 칸과 겹쳐 걷었다(같은 날 기획자 확정)
  *
  * ```
  * [← 도시로]            부대 관리
- * ┌ 머리 판 ─────────────────────────────────────┐
- * │ ⚔ ♟5 💪1,234        │ 🪖 ━━ 미편성 ━━        │  ← 병영의 부대 메달 + 편성이면 기물 수 · 전투력, 아니면 주홍 붓 획
- * └──────────────────────────────────────────────┘
  * ┌ 공격대 판 ───────────────────────────────────┐
  * │ ⚔  ♚꼬마 ♜꼬마 ♟꼬마 …                  [✔] │  ← 메달(왼쪽) · 꼬마 또는 미편성 붓 획 · 정상(파란 도장) / 이슈(경고) 표(오른쪽)
  * │ [          편성하기 / 관리하기          ]   │  ← 금빛 두루마리, 바닥 명령 판 단추와 같은 크기
@@ -21,7 +19,7 @@
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
-import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadPower, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
 import { legacyModeOf } from '../meta/legacyMode.ts';
 import { guidesEnabled } from './guideScript.ts';
 import type { PlayerProfile, Squad, SquadRole, SquadState } from '@samchess/meta';
@@ -64,11 +62,6 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
     >
       <PlaceBar title={t('barracks.squads')} data={{ 'data-screen': 'squads', 'data-squad-count': profile.squads.length }} />
 
-      {/* 머리 판 — 한 줄 두 단: 왼쪽 공격대 · 오른쪽 수성군 (2026-12-02 기획자) */}
-      <section className="place-panel mkt-status sql-top" data-field="squads-status">
-        {ROLES.map((role) => <SquadBrief key={role} profile={profile} role={role} />)}
-      </section>
-
       <div className="place-body">
         <div className="sql-pair">
           {ROLES.map((role) => {
@@ -107,48 +100,6 @@ const ROLES = ['attack', 'defense'] as const;
 
 /** 병영의 부대 메달 — 공격대 교차한 칼 · 수성군 투구 */
 export const ROLE_BADGE: Record<SquadRole, GameIconName> = { attack: 'mode-attack-badge', defense: 'tut-next' };
-
-/**
- * 머리 판의 한 단 — 메달 + (편성이면 기물 수 · 전투력, 비었으면 주홍 붓 획 「미편성」). 병영 부대 줄과 같은 그림 · 같은 셈
- * (전투력은 성립한 부대만 — 덜 찬 부대는 「—」)
- */
-function SquadBrief({ profile, role }: { profile: PlayerProfile; role: SquadRole }): React.JSX.Element {
-  const squad = squadAt(profile, role) ?? null;
-  const state = squadStateOf(profile, squad);
-  const power = squad && state === 'done' ? squadPower(profile, squad) : null;
-  const attack = role === 'attack';
-  return (
-    <span className="sql-brief" data-role={role} data-state={state}>
-      <GameIcon name={ROLE_BADGE[role]} label={t(attack ? 'barracks.force.attack' : 'barracks.squad.defense')} className="sql-brief-badge" />
-      {state === 'empty' ? (
-        <span className="frm-stroke frm-stroke-locked sql-brief-mark" data-field="unformed">{t('barracks.squad.unformed')}</span>
-      ) : (
-        <>
-          <GameIcon name={attack ? 'mode-3v3' : 'mode-3v3-foe'} label={t('barracks.force.count')} className="sql-brief-ic" />
-          <b className="sql-brief-n" data-field="count">{squad?.picks.filter((p) => p.officer).length ?? 0}</b>
-          <GameIcon name="stat-power-badge" label={t('barracks.force.power')} className="sql-brief-badge sql-brief-pw" />
-          <b className="sql-brief-n" data-field="power">{power === null ? '—' : power.toLocaleString()}</b>
-        </>
-      )}
-    </span>
-  );
-}
-
-/**
- * 단 머리 — 쌍칼 「돌격대」 · 투구 「수성군」, 오른쪽 표지 열 위에 열 제목 「준비」. 부대 편집의 맨 위 판도 이것을 쓴다.
- * (2026-11-17 기획자 — 「돌격대 구성」은 몽골어가 너무 길어 되돌렸다.) 머리도 줄과 같은 격자라 「준비」가 표지 바로 위에 선다
- */
-export function SquadHead({ role }: { role: SquadRole }): React.JSX.Element {
-  return (
-    <span className="sql-head">
-      <span className="sql-head-ttl">
-        <img className="sql-role" src={role === 'attack' ? 'icons/battle.png' : 'icons/tutorial/next.png'} alt="" draggable={false} />
-        <span className="bar-ttl" data-field="squadHead">{t(role === 'attack' ? 'barracks.squad.attack' : 'barracks.squad.defense')}</span>
-      </span>
-      <span className="bar-ttl sql-ready" data-field="readyHead">{t('squads.col.ready')}</span>
-    </span>
-  );
-}
 
 /** 칸의 상태 — 부대원이 없으면 빈 칸, 성립하면 완성, 아니면 덜 참 (`squadStateAt`과 같은 셈 — 부대 편집은 저장 전의 부대를 넘긴다) */
 export function squadStateOf(profile: PlayerProfile, squad: Squad | null): SquadState {

@@ -64,7 +64,7 @@ import { SquadDeployScreen } from './SquadDeployScreen.tsx';
 import { Pager } from './PagerButton.tsx';
 import { GarrisonPolicyScreen } from './GarrisonPolicyScreen.tsx';
 import { SQUAD_ROWS } from './SquadViewScreen.tsx';
-import { SquadHead, SquadLine } from './SquadListScreen.tsx';
+import { ROLE_BADGE, SquadLine } from './SquadListScreen.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
 import { BlinkGlow, STAND_GLOW, equipBlink, itemBlink } from './BlinkGlow.tsx';
 import type { BlinkTone } from './BlinkGlow.tsx';
@@ -297,17 +297,13 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         data={{ 'data-screen': 'squadEdit', 'data-squad': squad.id, 'data-new': isNew ? '1' : '0', 'data-dirty': dirty ? '1' : '0' }} />
 
       <div className="place-body sqe-body">
-        {/* 맨 위 판 — 부대 관리에서 누른 그 줄을 단 머리째로, 초안대로 */}
+        {/* 맨 위 판 — 부대 관리의 그 칸 한 줄 그대로(메달 · 꼬마 또는 미편성 · 정상/이슈 표), 초안대로 (2026-12-02 기획자) */}
         <section className="place-panel sqd-list sqe-top" data-field="line">
-          <SquadHead role={squad.role} />
-          <SquadLine profile={work} mode={legacyModeOf(Math.max(picks.length, 3))} role={squad.role} squad={workSquad} />
+          <SquadLine profile={work} mode={legacyModeOf(Math.max(picks.length, 3))} role={squad.role} squad={workSquad} badge />
         </section>
 
         {/* 구성원 변경 — 농지 보초병 배치와 같은 줄(기물 · 명단 · 레벨 · 상태 · 병기구), 자리는 늘 다섯 */}
         <section className="place-panel sqe-members" data-field="members">
-          <h2 className="cap sqe-ttl" data-field="count" data-count={picks.length}>
-            {t('squad.members.title', { n: picks.length, max: size })}
-          </h2>
           <div className="frm-grow frm-thead" aria-hidden="true">
             <span className="pc">{t('squad.col.piece')}</span>
             <span className="nm">{t('squads.col.members')}</span>
@@ -383,15 +379,19 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           {/* 다 채운 뒤에만 무관이 말한다(2026-11-19 기획자 — 판 안의 줄을 걷었다) */}
           <Say text={picks.length === size && !check.ok ? reasonText(check) : null} who="army" level={profile.cityLevel} name="why" />
           <div className="sqe-grid">
-            {/* [부대 배치] · [AI 수비 방침]은 미색 판(부대 관리의 [뒤로 가기]와 같은 그림), [저장 및 뒤로가기]만 옥색 — 이 화면의 한 수 (2026-11-17 기획자) */}
-            <button className="btn" data-action="toDeploy" disabled={!complete}
-              data-guide-cue={mission && cueRow === null && complete && !deployed ? '' : undefined} onClick={() => setView('deploy')}>
-              <FitLabel text={t('squad.cmd.deploy')} />
-            </button>
-            <button className="btn" data-action="garrisonPolicy" disabled={squad.role !== 'defense' || !complete}
-              data-guide-cue={policyMission && complete ? '' : undefined} onClick={() => setView('policy')}>
-              <FitLabel text={t('squad.cmd.policy')} />
-            </button>
+            {/* 단추 둘(2026-12-02 기획자) — 공격대는 [부대 배치], 수성군은 [AI 수비 방침](배치도 그 안에서 정한다) + [저장 및 뒤로가기].
+                미색 판 · 옥색 판(이 화면의 한 수) */}
+            {squad.role === 'attack' ? (
+              <button className="btn" data-action="toDeploy" disabled={!complete}
+                data-guide-cue={mission && cueRow === null && complete && !deployed ? '' : undefined} onClick={() => setView('deploy')}>
+                <FitLabel text={t('squad.cmd.deploy')} />
+              </button>
+            ) : (
+              <button className="btn" data-action="garrisonPolicy" disabled={!complete}
+                data-guide-cue={policyMission && complete ? '' : undefined} onClick={() => setView('policy')}>
+                <FitLabel text={t('squad.cmd.policy')} />
+              </button>
+            )}
             <button className="btn primary" data-action="saveSquad" data-guide-cue={mission && deployed ? '' : undefined} onClick={save}>
               <FitLabel text={t('squad.cmd.save')} />
             </button>
@@ -403,7 +403,17 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         <OfficerPickModal
           profile={profile}
           onChange={onChange}
-          title={t('squad.pickTitle', { piece: draft.slots[picking]!.piece })}
+          // 첫 줄 — [부대 메달][그 자리의 기물] 「장수를 선택해주세요」 (2026-12-02 기획자)
+          title={
+            <span className="sqe-pick-ttl">
+              <GameIcon name={ROLE_BADGE[squad.role]} label={t(squad.role === 'attack' ? 'barracks.force.attack' : 'barracks.squad.defense')} />
+              <PieceArt piece={draft.slots[picking]!.piece} side={squad.role} />
+              <span>{t('squad.pickPrompt')}</span>
+            </span>
+          }
+          pageSize={6}
+          arrows
+          selectGlow
           cardPick
           cardPickInLevels
           onPick={(officer) => { assign(picking, officer); setPicking(null); }}

@@ -377,6 +377,8 @@ export interface CardAction {
    * 장수 열전 칸이 같은 높이로 남는다 — 단추 넷이면 일곱 언어에서 열전이 690건 잘렸다(`tools/officer_lore_fit.ts`)
    */
   inLevelsSlot?: boolean;
+  /** 초록 네온 — 「여기를 누르라」 (2026-12-02 기획자: 부대 편집 → 대원 지정 → 장수 상세의 [선택하기]) */
+  glow?: boolean;
 }
 
 /**
@@ -769,7 +771,7 @@ function ActionButton({ action }: { action: CardAction }): React.JSX.Element {
   return (
     <>
       <button
-        className={`btn primary wide ofcard-${action.kind}`}
+        className={`btn primary wide ofcard-${action.kind}${action.glow ? ' ofcard-cue' : ''}`}
         data-action={action.kind === 'select' ? 'cardSelect' : 'cardRelease'}
         disabled={!!action.blocked}
         title={action.blocked ?? undefined}

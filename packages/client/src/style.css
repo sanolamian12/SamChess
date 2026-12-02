@@ -5455,6 +5455,18 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .scr-officers .place-panel.ofc-table.ofc-assign { position: relative; }
 .ofc-assign .ofcpick-title { font-size: 1.3rem; font-weight: 800; line-height: 1.25; }
 .ofc-assign .ofcpick-titlerow { min-height: 1.9rem; align-items: center; }
+/* 부대 편집의 장수 고르기 (2026-12-02 기획자) — 쪽 넘김은 판 가운데 위아래 꺾쇠, 첫 줄은 [부대 메달][기물] 「장수를 선택해주세요」 */
+.scr-officers .place-panel.ofc-table.ofc-arrows { position: relative; }
+.sqe-pick-ttl { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 800; }
+.sqe-pick-ttl .gic img { height: 1.9rem; width: auto; }
+.sqe-pick-ttl .frm-piece { height: 1.9rem; width: auto; filter: drop-shadow(0 1px 1px #0006); }
+/* 장수 상세의 [선택하기] 초록 네온 — 「여기를 누르라」 (부대 편집 → 대원 지정). 튜토리얼 종이 · 병영 줄과 같은 빛, 천천히 숨 쉰다 */
+.ofcard-cue:not(:disabled) { animation: ofcard-cue 1.6s ease-in-out infinite; }
+@keyframes ofcard-cue {
+  0%, 100% { filter: drop-shadow(0 0 .25rem rgba(90, 255, 150, .75)) drop-shadow(0 0 .5rem rgba(40, 220, 110, .4)); }
+  50% { filter: drop-shadow(0 0 .4rem rgba(90, 255, 150, .95)) drop-shadow(0 0 .8rem rgba(40, 220, 110, .65)); }
+}
+@media (prefers-reduced-motion: reduce) { .ofcard-cue:not(:disabled) { animation: none; filter: drop-shadow(0 0 .3rem rgba(90, 255, 150, .95)) drop-shadow(0 0 .7rem rgba(40, 220, 110, .6)); } }
 .ofc-row.ofc-row-equip.ofc-row-health.ofc-row-assign { grid-template-columns: minmax(0, 1fr) 3.6rem 2.8rem 2.8rem; }
 .ofc-row-assign .c-af, .ofc-row-assign .c-hs, .ofc-row-assign .c-eq { display: flex; align-items: center; justify-content: center; min-width: 0; }
 .ofc-thead.ofc-row-assign .c-af { font-size: inherit; font-weight: inherit; white-space: nowrap; }
@@ -6289,14 +6301,6 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .sql-rows { display: flex; flex-direction: column; gap: .3rem; }
 .sql-group { display: flex; flex-direction: column; min-width: 0; }
 .sql-group + .sql-group { border-top: 2px solid #3a2c1e44; padding-top: .25rem; }
-/* 단 머리 — 줄(`.sql-row`)과 같은 격자: 제목이 앞 두 칸, 「준비」가 표지 칸 (2026-11-17) */
-.sql-head { display: grid; grid-template-columns: 2.6rem minmax(0, 5fr) minmax(0, 1fr); align-items: center; }
-.sql-head-ttl { grid-column: 1 / 3; display: flex; align-items: center; gap: .3rem; min-width: 0; }
-.sql-head .sql-ready { justify-self: center; white-space: nowrap; font-size: .9rem; }
-.sql-role { flex: none; width: 1.4rem; height: 1.4rem; object-fit: contain; filter: drop-shadow(0 1px 1px #0005); }
-.sql-head .bar-ttl { font-size: .9rem; }
-/* 판 맨 윗줄 안내 — 단 머리(`.sql-head .bar-ttl`)와 같은 글꼴 · 크기, 왼쪽 정렬 */
-.sql-hint { margin: 0 0 .3rem; font-size: .9rem; text-align: left; }
 /* [모드][꼬마 다섯 자리 = 5fr][표지 = 1fr] — 표지 칸이 꼬마 한 자리만큼이라 꼬마는 조금 촘촘해진다 (2026-11-17 기획자) */
 .sql-row {
   position: relative; display: grid; grid-template-columns: 2.6rem minmax(0, 5fr) minmax(0, 1fr); align-items: center;
@@ -6327,15 +6331,6 @@ button.sql-row:hover { background: #3a2c1e14; }
 .sql-fill .sql-unformed { min-width: 80%; font-size: .9rem; }
 
 /* ── 부대 관리 (2026-12-02 기획자, 부대 통합 5단계) ── */
-/* 머리 판 — 한 줄 두 단(왼쪽 공격대 · 오른쪽 수성군): 병영의 부대 메달 + 기물 수 · 전투력, 비었으면 주홍 붓 획 */
-.place-panel.mkt-status.sql-top { grid-template-columns: 1fr 1fr; gap: 0 .6rem; }
-.sql-brief { display: flex; align-items: center; gap: .25rem; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sql-brief + .sql-brief { border-left: 2px solid #3a2c1e33; padding-left: .6rem; }
-.sql-brief .sql-brief-badge img { height: 1.9rem; width: auto; }
-.sql-brief .sql-brief-ic img { height: 1.5rem; width: auto; }
-.sql-brief .sql-brief-pw { margin-left: .2rem; }
-.sql-brief-n { font-size: 1rem; font-weight: 700; color: #221407; }
-.sql-brief-mark { flex: 1; min-width: 0; font-size: .9rem; text-align: center; }
 /* 칸 판 — [메달][꼬마 또는 미편성 붓 획][정상 · 이슈 표], 그 아래 폭을 다 쓰는 [편성하기] · [관리하기] */
 .scr-squads .sqd-list { gap: .35rem; }
 .sql-fill[data-badge] { grid-column: 2 / 3; }
@@ -6615,7 +6610,6 @@ button.sql-row:hover { background: #3a2c1e14; }
 .scr-squad-edit .sqe-top { padding-top: .35rem; padding-bottom: .5rem; }
 .scr-squad-edit .sqe-top .sql-row { min-height: 3.1rem; }
 /* 제목 「구성원 변경 (n/m 명)」 — 왼쪽 벽, 농지 「보초병 배치 (n/m 명)」와 같은 글꼴 */
-.scr-squad-edit .sqe-ttl { text-align: left; margin: 0 0 .3rem .2rem; font-size: .9rem; font-weight: 700; color: #5a4128; }
 .scr-squad-edit .sqe-hint { margin: 0 0 .3rem .2rem; font-size: .9rem; text-align: left; }
 /* 기물 바꾸기 단추 — 금빛 밧줄 액자(`ui/frame-gold-1.png`)를 투명 바탕에 깔고, 기물 아이콘은 크기 그대로 그 위에 (2026-11-17 기획자).
    농지의 옅은 금빛 테(`.frm-pc-btn`)는 이 화면에서만 걷는다 */
@@ -6892,9 +6886,10 @@ button.sql-row:hover { background: #3a2c1e14; }
   margin: 0; padding: .1rem .15rem; border: 0; border-radius: .5rem; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
 .bar-force:disabled { cursor: default; }
+/* 누를 수 있는 줄에 올리거나 포커스 — 둥근 테두리 · 바탕 없이 초록 네온만(2026-12-02 기획자). 「다음 튜토리얼」 종이와 같은 빛 */
 .bar-force:not(:disabled):hover, .bar-force:focus-visible {
-  outline: none; background: rgba(60, 230, 120, .12);
-  box-shadow: 0 0 0 .1rem rgba(90, 255, 150, .9), 0 0 .6rem rgba(40, 220, 110, .65);
+  outline: none;
+  filter: drop-shadow(0 0 .3rem rgba(90, 255, 150, .95)) drop-shadow(0 0 .7rem rgba(40, 220, 110, .6));
 }
 .bar-forces .bar-force-badge img, .bar-forces .bar-force-ic img { height: 1.9rem; width: 1.9rem; display: block; object-fit: contain; }
 .bar-force > .bar-king, .bar-force > .bar-force-ic, .bar-force > .bar-force-pwic { margin-left: .3rem; }
