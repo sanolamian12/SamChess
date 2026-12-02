@@ -267,6 +267,15 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False) -> np.nda
     """area — 원본을 줄여 읽었을 때 넓이 비(`SRC_MAX`). 넓이 문턱(`HOLE_MIN` · `SPECK_MIN`)이 원본 픽셀로 적혀 있어서.
     tint — `TINT_KEEP`"""
     mx = rgb.max(-1)
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(int)
+    bmed = np.median(border, 0)
+    if bmed[0] > 170 and bmed[2] > 170 and bmed[1] < 90:
+        # 마젠타 바탕(2026-12-02 기획자 — 황권 칸14: 검은 머리가 검정 바탕과 함께 지워질까 봐) — 빛깔로 가른다.
+        # 「R · B 중 작은 쪽 − G」가 바탕 ~250 · 몸 0 이하로 둘로 갈린다. 검은 외곽선은 0이라 남고, 피(붉은빛)도 B가 낮아 남는다
+        key = (np.minimum(rgb[..., 0], rgb[..., 2]).astype(int) - rgb[..., 1]) > 100
+        lab, _ = ndimage.label(key)
+        edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+        return _clean(~np.isin(lab, edge[edge > 0]), rgb, area)
     # 바탕이 순검정이 아닌 장 — 가장자리의 밝기만큼 문턱을 올린다(2026-11-25, 왕평 피격: 바탕이 38~39의 짙은 회색이라
     # 네모 판째 몸으로 잡혔다). 무채색 바탕일 때만(가장자리까지 그린 장은 안 건드린다)
     border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(int)
@@ -303,7 +312,11 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False) -> np.nda
     r = rgb.shape[0] * LINE_HALF
     core = ndimage.distance_transform_edt(bg) > r
     bg = ndimage.distance_transform_edt(~core) <= r
-    fg = ~bg
+    return _clean(~bg, rgb, area)
+
+
+def _clean(fg: np.ndarray, rgb: np.ndarray, area: float) -> np.ndarray:
+    """잡티 덩어리를 떼어 낸다 — 작은 것 · 몸과 떨어진 가늘고 긴 것."""
     lab, n = ndimage.label(fg)
     if n:
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
