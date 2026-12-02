@@ -90,7 +90,8 @@ const LIT_BLINK_MS = 2 * 1100;
 const LIT_MS = LIT_FADE_MS * 2 + LIT_BLINK_MS;
 /** 깜빡일 자리 → 그 자리가 든 판때기 */
 const SPOT_PANEL: Record<TutorialSpot, string> = {
-  order: '#order', day: '#gameinfo', sp: '#gameinfo', leadership: '#ctx', skillSp: '#ctx',
+  // 전투 화면 개편 2(2026-12-02) — 순서는 순서 트랙, 일 수는 정보 줄, SP는 판 안(꾸러미 왼쪽)
+  order: '#race', day: '#infobar', sp: '#bsp', leadership: '#ctx', skillSp: '#ctx',
 };
 interface LitRect { x: number; y: number; w: number; h: number }
 const spotsOf = (line: GuideLine | undefined): readonly TutorialSpot[] =>

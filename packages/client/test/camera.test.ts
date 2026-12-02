@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { BattleEvent, BattleState, UnitId, Vec2 } from '@samchess/rules';
-import { CameraRig, SCALE_FIT, SCALE_FOCUS, viewOf } from '../src/battle/camera.ts';
-import { DUEL_BOARD, boardDims, cellCenter } from '../src/battle/layout.ts';
+import { CameraRig, EDGE_PAD, SCALE_FIT, SCALE_FOCUS, viewOf } from '../src/battle/camera.ts';
+import { CELL_H, DUEL_BOARD, boardDims, cellCenter } from '../src/battle/layout.ts';
 
 const BOARD_W = DUEL_BOARD.w;
 const BOARD_H = DUEL_BOARD.h;
@@ -39,14 +39,18 @@ test('포커스 — 배율이 정확히 SCALE_FOCUS배이고 지정한 칸을 �
   assert.deepEqual({ x: v.x, y: v.y }, cellCenter(cell.x, cell.y, DUEL_BOARD));
 });
 
-test('포커스 — 가장자리를 비춰도 화면이 판 밖으로 나가지 않는다', () => {
-  // 이걸 안 가두면 절반이 빈 공간이 되고 좌표 눈금(첫 행·첫 열)까지 밀려 나간다
+test('포커스 — 가장자리를 비추면 판 밖 여유(좌우 한 열 · 아래 한 줄)까지만 나간다', () => {
+  // 이걸 안 가두면 절반이 빈 공간이 되고 좌표 눈금(첫 행·첫 열)까지 밀려 나간다.
+  // 여유는 명령 돌림판(장수 밑 한 칸)의 자리다 (전투 화면 개편 2 · 2단계) — 위로는 안 나간다
   const span = VIEW / (FIT * SCALE_FOCUS);             // 보이는 월드 폭
   const corner = viewOf({ from: 0, scale: SCALE_FOCUS, cell: { x: 0, y: 0 } }, FIT, VIEW, VIEW);
-  assert.deepEqual({ x: corner.x, y: corner.y }, { x: span / 2, y: span / 2 });
+  assert.deepEqual({ x: corner.x, y: corner.y }, { x: -EDGE_PAD.side + span / 2, y: span / 2 });
 
   const far = viewOf({ from: 0, scale: SCALE_FOCUS, cell: { x: 24, y: 19 } }, FIT, VIEW, VIEW);
-  assert.deepEqual({ x: far.x, y: far.y }, { x: BOARD_W - span / 2, y: BOARD_H - span / 2 });
+  assert.deepEqual({ x: far.x, y: far.y }, { x: BOARD_W + EDGE_PAD.side - span / 2, y: BOARD_H + EDGE_PAD.bottom - span / 2 });
+  // 맨 아래 줄 장수의 밑 한 칸이 화면 안에 든다
+  const below = cellCenter(DUEL_BOARD.cols - 1, DUEL_BOARD.rows - 1, DUEL_BOARD).y + CELL_H;
+  assert.ok(below <= far.y + span / 2, '맨 아래 줄 장수 밑 한 칸이 화면 밖이다');
 });
 
 test('도적떼 판(25×15) — 가두는 경계가 그 판의 아래 끝이다', () => {
@@ -54,7 +58,7 @@ test('도적떼 판(25×15) — 가두는 경계가 그 판의 아래 끝이다'
   const raid = boardDims({ x: 25, y: 15 });
   const span = VIEW / (FIT * SCALE_FOCUS);
   const far = viewOf({ from: 0, scale: SCALE_FOCUS, cell: { x: 24, y: 14 } }, FIT, VIEW, VIEW, raid);
-  assert.deepEqual({ x: far.x, y: far.y }, { x: raid.w - span / 2, y: raid.h - span / 2 });
+  assert.deepEqual({ x: far.x, y: far.y }, { x: raid.w + EDGE_PAD.side - span / 2, y: raid.h + EDGE_PAD.bottom - span / 2 });
   const fit = viewOf({ from: 0, scale: SCALE_FIT, cell: null }, FIT, VIEW, VIEW, raid);
   assert.deepEqual({ x: fit.x, y: fit.y }, { x: raid.w / 2, y: raid.h / 2 });
 });
@@ -67,9 +71,9 @@ test('비켜 세우기(lean) — 칸이 화면 왼쪽 가운데에 오고, 판 �
   const screenX = (cellCenter(cell.x, cell.y, DUEL_BOARD).x - (v.x - span / 2)) / span;
   assert.ok(Math.abs(screenX - 0.25) < 1e-9, `칸이 화면 ${screenX.toFixed(3)} 자리에 있다`);
   assert.equal(v.y, cellCenter(cell.x, cell.y, DUEL_BOARD).y);           // 세로는 그대로
-  // 오른쪽 끝의 칸은 못 민다 — 판 밖을 비추지 않는다
+  // 오른쪽 끝의 칸은 못 민다 — 판 밖 여유(한 열) 너머는 비추지 않는다
   const far = viewOf({ from: 0, scale: SCALE_FOCUS, cell: { x: 24, y: 10 }, lean: 0.25 }, FIT, VIEW, VIEW);
-  assert.equal(far.x, BOARD_W - span / 2);
+  assert.equal(far.x, BOARD_W + EDGE_PAD.side - span / 2);
 });
 
 // ── 부드러운 전환 ────────────────────────────────────────────

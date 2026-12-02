@@ -312,7 +312,10 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
     if (first?.phase === 'finished') { void finish(first, null); return () => { uploader?.stop(); }; }
 
     // 공성전은 제 곡이다 — 서버에 굳힌 판에 방어자가 있는가로 가른다(전적 갈래 `siege`와 같은 잣대)
-    const handle = bootBattle({ transport, onFinish: finish, ...(ai?.defender ? { bgm: 'siege' as const } : {}) });
+    // 정보 줄의 도시 이름 — 나는 내 도시, 상대는 매칭이 물어 온 이름(AI는 없다 → 진영 이름)
+    const mySide = transport.humanSide ?? 'P1';
+    const sideNames = { [mySide]: profile.cityName, ...(opponent.squadName ? { [mySide === 'P1' ? 'P2' : 'P1']: opponent.squadName } : {}) };
+    const handle = bootBattle({ transport, onFinish: finish, sideNames, ...(ai?.defender ? { bgm: 'siege' as const } : {}) });
     return () => { uploader?.stop(); handle.destroy(); };
     // 전투는 한 번 시작하면 끝까지 간다. 프로필이 바뀌어도 다시 만들지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps

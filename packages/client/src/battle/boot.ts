@@ -11,7 +11,7 @@
 
 import Phaser from 'phaser';
 import { STATUS_META } from '@samchess/rules';
-import type { BattleState, Vec2 } from '@samchess/rules';
+import type { BattleState, Side, Vec2 } from '@samchess/rules';
 import { BattleScene } from './BattleScene.ts';
 import { boardFlipFor } from './layout.ts';
 import { Playback } from './playback.ts';
@@ -50,6 +50,8 @@ export function bootBattle(opts: {
   buoyArt?: boolean;
   /** 그리지 않을 장수 — 장면이 처음 옮기는 순간 나타난다(튜토리얼 `hidden`) */
   hiddenUnits?: readonly string[];
+  /** 진영의 도시 이름 — 정보 줄이 지금 차례인 쪽의 것을 적는다(`ui/infoBar.ts`). 모르는 쪽은 진영 이름 */
+  sideNames?: Partial<Record<Side, string>>;
 }): BattleHandle {
   const scene = new BattleScene(
     (self) => new Playback(opts.transport, {
@@ -80,6 +82,7 @@ export function bootBattle(opts: {
   game.registry.set('buoys', opts.buoys ?? []);
   game.registry.set('buoyArt', !!opts.buoyArt);
   game.registry.set('hiddenUnits', opts.hiddenUnits ?? []);
+  game.registry.set('sideNames', opts.sideNames ?? {});
   game.registry.set('officerIds', [...new Set([
     ...Object.values(opts.transport.initial.units).map((u) => u.officer as string),
     ...(opts.extraOfficers ?? []),

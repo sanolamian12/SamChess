@@ -8,16 +8,17 @@
  *
  * 실전(`BattleScreen`)과 데모(`DemoBattle`)가 같은 자리를 쓰므로 여기 한 곳에 둔다.
  *
- * **세 칸 무대** (전투 UI 개편, pptx 89~98쪽 — `docs/전투UI개편/설계.md` §0 · §3).
- * 판 위아래의 카드 줄과 판 위에 떠서 판을 가리던 판들을 걷고, 위 · 판 · 아래로 갈랐다.
+ * **세 칸 무대** (전투 UI 개편, pptx 89~98쪽 — `docs/전투UI개편/설계.md` §0 · §3) → **개편 2** (2026-12-02, `docs/전투UI개편2/설계.md`).
  *
  * ```
  * ┌──────────────────────────────────┐
- * │ #top    ┌#order 순서 판─┐┌#gameinfo┐   │
+ * │ #bhead  만인의 삼국지      [나가기][기어] │  머리 줄 — 메타 화면과 같은 것
+ * │ #top    #infobar 정보 줄                 │  일 수 · 차례인 도시 · 타이머/턴 스틸
+ * │         #race    순서 트랙               │  WT 달리기 (배치 · 정찰에는 #order)
  * ├──────────────────────────────────┤
- * │ #board  판 + #log · #unitpop · #fx …     │  정사각 — 가리는 판이 없다
+ * │ #board  판 + #bsp(SP) · #log · #unitpop …│
  * ├──────────────────────────────────┤
- * │ #bottom ┌#cmd 명령 판─┐┌#ctx 맥락 판─┐  │
+ * │ #bottom ┌#cmd 명령 판─┐┌#ctx 맥락 판─┐  │  (개편 2의 3 ~ 5단계가 다시 짠다)
  * └──────────────────────────────────┘
  * ```
  *
@@ -29,20 +30,43 @@
  * (`#ctx-prep`이 `#order` 안에 있는 이유), 판 한가운데 = 카운트(`#countdown`). `ui/deployPanel.ts` 머리 참조.
  */
 
+import { useState } from 'react';
+import { t } from '../i18n/index.ts';
+import { currentSession } from '../meta/auth.ts';
+import { SettingsModal } from './SettingsModal.tsx';
+
 export function BattleStage(): React.JSX.Element {
+  const [settings, setSettings] = useState(false);
+  const [gearArt, setGearArt] = useState(true);
   return (
     <>
-      <header id="top">
-        <div id="order">      {/* 순서 판 (pptx 90·92·100쪽, `ui/orderPanel.ts`) */}
+      {/* 머리 줄 — 메타 화면과 같은 것, 우편 · 안내 없이 [나가기] + 기어 (전투 화면 개편 2, 2026-12-02 기획자).
+          [나가기]는 씬이 붙인다(`ui/infoBar.ts`) */}
+      <header id="bhead" className="scr-head">
+        <h1 className="brand">{t('game.title')}</h1>
+        <button id="bexit" className="head-tool" data-action="exit" disabled>
+          <img src="icons/mark/mk-logout.png" alt="" />
+        </button>
+        <button className="gear" data-action="settings" aria-label={t('settings.title')} onClick={() => setSettings(true)}>
+          {gearArt ? <img src="icons/settings.png" alt="" onError={() => setGearArt(false)} /> : '⚙'}
+        </button>
+      </header>
+      <section id="top">
+        <div id="infobar" />  {/* 정보 줄 — 일 수 · 차례인 도시 · 타이머/턴 스틸 (`ui/infoBar.ts`) */}
+        <div id="race" />     {/* 순서 트랙 — WT 달리기 (`ui/raceTrack.ts`) */}
+        <div id="order">      {/* 순서 판 — 이제 배치 · 정찰에서만 (pptx 90·100쪽, `ui/orderPanel.ts`) */}
           <div id="ctx-prep" /> {/* 배치 · 정찰의 단추 줄 — [책략 확인] [준비완료] (100쪽, `ui/deployPanel.ts`) */}
         </div>
-        <div id="gameinfo" /> {/* 게임 정보 (pptx 93쪽, `ui/gameInfo.ts`) — 배치 중엔 숨는다 */}
-      </header>
+      </section>
       <main id="board">
         <div id="app" />
+        <div id="wheel" />    {/* 명령 돌림판 — 내 장수 밑 한 칸 (`ui/commandWheel.ts`) */}
+        <div id="bsp" />      {/* 양쪽 SP · 일기토/설전 — 컬렉션 꾸러미 왼쪽 (`ui/boardSp.ts`) */}
         <div id="log" />      {/* 시스템 메시지 — 판 왼쪽 위 3줄 + [...] (pptx 98쪽, `ui/systemLog.ts`) */}
-        <div id="focus" />    {/* 자동 포커싱 토글 — 판 왼쪽 아래 (6단계에서 메시지와 자리를 맞바꿨다) */}
         <div id="countdown" /> {/* 배치 · 정찰 — 「게임 시작 / N초」 판 한가운데 (100쪽, `ui/deployPanel.ts`) */}
+        <div id="askpop">     {/* 물음 팝업 — 묻는 것 · 고르는 것 · 확인창 (전투 화면 개편 2 · 4단계, `ui/contextPanel.ts`) */}
+          <div id="ctx-flow" />
+        </div>
         <div id="unitpop" />  {/* 장수 팝업 — 판 오른쪽 가운데 (pptx 98쪽, `ui/unitPopup.ts`) */}
         <div id="fx" />       {/* 고유기술 발동 연출 (pptx 24쪽) */}
         <div id="dice" />     {/* 동점 추첨 주사위 — 배치 화면이 열릴 때 한 번 (pptx 90쪽) */}
@@ -54,7 +78,11 @@ export function BattleStage(): React.JSX.Element {
       <footer id="bottom">
         <div id="cmd" />      {/* 명령 판 (pptx 94~97쪽, `ui/commandPanel.ts`) */}
         <div id="ctx">        {/* 맥락 판 (pptx 90·94~97쪽) */}
-          <div id="ctx-flow" /> {/* 전투 — 물음 · 조준 · 확인 · 대상 카드 (`ui/contextPanel.ts`) */}
+          <div id="ctx-card" /> {/* 장수 카드 — 지금 차례 · 움직이는 적 · 적이 겨눈 장수 (`ui/contextPanel.ts`) */}
+        </div>
+        <div id="bside">      {/* 아래 칸 오른쪽 1/4 — 미니맵 + 자동 포커싱 (전투 화면 개편 2 · 5단계) */}
+          <div id="minimap" />  {/* `ui/miniMap.ts` */}
+          <div id="focus" />    {/* 자동 포커싱 토글 (`ui/focusToggle.ts`) */}
         </div>
       </footer>
       {/* 고유기술 팝업 — 고유기술 패널의 라벨 (100쪽, `ui/skillPanel.ts`).
@@ -62,6 +90,7 @@ export function BattleStage(): React.JSX.Element {
       <div id="skillpop" className="modal-back" />
       {/* 일기토 · 설전 — 받는 팝업 · 합 화면 (`ui/duelLayer.ts`, GDD §3.11). 프레임 전체를 덮는다 */}
       <div id="duel" />
+      {settings && <SettingsModal signedIn={currentSession()?.email ?? null} onClose={() => setSettings(false)} />}
     </>
   );
 }

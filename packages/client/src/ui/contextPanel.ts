@@ -15,6 +15,12 @@
  * | 확인 | 공격(데미지 · 치명타) · 책략(성공확률) · 아이템 · 명상(회복량) · 대기 + [취소][확인] (`confirm`) |
  * | 적 차례 | 비어 있음 → 적이 겨눈 장수의 카드 (`target`) |
  *
+ * **전투 화면 개편 2 · 4단계 (2026-12-02 기획자)** — 묻는 것 · 고르는 것은 **판 위 팝업**(`#askpop` 안의 `#ctx-flow`)으로 갔다.
+ * 장수 팝업처럼 그 상황이 생길 때 뜬다(위 · 아래 가운데 — 카메라가 장수를 판 가운데에 두므로, 장수가 없는 쪽을 씬이 `place`로 알려 준다). 아래 칸에는 장수 카드
+ * (`self` · `target`)만 남는다(`#ctx-card`). 팝업에 뜨는 것: 고육지책 물음 · 책략/아이템 목록 · 조준 · 대결 상대 고르기 · 확인창 ·
+ * 「공격 범위 안에 적이 없습니다」. **안 뜨는 것**: 고유기술 · 일기토/설전 물음(명령 돌림판의 맨 앞 칸이 갈음한다) ·
+ * 이동 · 공격의 「…을 선택해주세요」(돌림판이 미리보기로 후보를 깔고, 다른 명령으로 돌리면 물러난다).
+ *
  * **숫자는 엔진이 낸다** — `forecastAttack` · `illusionChance` · `meditateGain` · `tacticMpCost`.
  * 화면이 공식을 다시 적으면 표시만 조용히 어긋난다(CLAUDE.md).
  */
@@ -53,15 +59,32 @@ export interface ContextHandlers {
 
 export class ContextPanel {
   private lastKey = '';
+  private cardKey = '';
 
   constructor(
+    /** 팝업 속 — 물음 · 목록 · 조준 · 확인 */
     private readonly root: HTMLElement,
     private readonly tip: StatusPopup,
     private readonly flow: CommandFlow,
     private readonly on: ContextHandlers,
+    /** 아래 칸 — 장수 카드(지금 차례 · 적이 겨눈 장수) */
+    private readonly card: HTMLElement,
+    /** 팝업 틀 — 띄울 것이 없으면 숨는다 */
+    private readonly pop: HTMLElement,
   ) {
     root.replaceChildren();
     root.dataset.view = 'empty';
+    card.replaceChildren();
+    card.dataset.view = 'empty';
+    pop.classList.add('hidden');
+  }
+
+  /** 팝업이 떠 있는가 — 씬이 자리를 정할 때 본다 */
+  get open(): boolean { return !this.pop.classList.contains('hidden'); }
+
+  /** 팝업 자리 — 판의 위 · 아래 가운데, 지금 차례 장수 · 겨눈 장수가 없는 쪽 */
+  place(pos: 'top' | 'bottom'): void {
+    if (this.pop.dataset.pos !== pos) this.pop.dataset.pos = pos;
   }
 
   /**
@@ -70,22 +93,34 @@ export class ContextPanel {
    */
   refresh(
     state: BattleState, side: Side | null, phase: PlaybackPhase, busy: boolean, aimedAt: UnitId | null,
+    /** 지금(또는 방금) 차례인 장수 — 적 차례에 아래 칸이 그 적의 카드를 그린다(옛 명령 판의 `card`가 하던 일, 5단계) */
+    actor: UnitId | null = null,
   ): void {
     const unit = state.activeUnit ? state.units[state.activeUnit] : undefined;
     const mine = phase === 'awaitingInput' && !busy && !!unit && !!side;
     const target = phase === 'aiThinking' && aimedAt ? state.units[aimedAt] : undefined;
     const step = this.flow.step;
-    const asking = mine && this.flow.asking(state, side);
-    const view = asking ? 'ask'
-      : mine && step.k !== 'menu' ? step.k
-      : mine ? 'self'
-      : cardStanding(target) ? 'target'
-      : 'empty';
+    // 아래 칸의 장수 카드 — 내 차례면 그 장수, 적 차례면 **움직이는 적**(5단계 — 옛 명령 판이 따로 그리던 것을 한 칸으로),
+    // 그 적이 아직 없으면 적이 겨눈 장수
+    const enemy = phase === 'aiThinking' && actor ? state.units[actor] : undefined;
+    const cardView = mine ? 'self' : cardStanding(enemy) ? 'actor' : cardStanding(target) ? 'target' : 'empty';
+    const shown = cardView === 'self' ? unit : cardView === 'actor' ? enemy : cardView === 'target' ? target : undefined;
+    const cardKey = `${cardView}|${shown ? officerCardKey(state, shown) : ''}`;
+    if (cardKey !== this.cardKey) {
+      this.cardKey = cardKey;
+      this.card.dataset.view = cardView;
+      this.card.replaceChildren(...(shown ? [renderOfficerCard(state, shown, this.tip)] : []));
+    }
+
+    // 팝업 — 묻는 것 · 고르는 것만. 이동 · 공격의 안내와 고유기술 · 대결 물음은 명령 돌림판이 갈음한다(파일 머리)
+    const attackNone = step.k === 'attack' && (this.flow.commands(state, side)?.attack ?? false) === false;
+    const view = !mine ? 'empty'
+      : step.k === 'menu' ? (this.flow.bitterAsking(state, side) ? 'ask' : 'empty')
+      : step.k === 'move' || (step.k === 'attack' && !attackNone) ? 'empty'
+      : step.k;
 
     const key = `${view}|${this.flow.version}|${state.time}|${JSON.stringify(state.activeTurn)}`
-      + `|${unit ? `${unit.mp}/${unit.hp}/${unit.itemUsed}` : ''}|${state.sp.P1}|${state.sp.P2}`
-      + `|${target ? officerCardKey(state, target) : ''}`
-      + `|${view === 'self' ? officerCardKey(state, unit!) : ''}`;
+      + `|${unit ? `${unit.mp}/${unit.hp}/${unit.itemUsed}` : ''}|${state.sp.P1}|${state.sp.P2}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
 
@@ -93,10 +128,10 @@ export class ContextPanel {
     delete this.root.dataset.kind;
     const out: HTMLElement[] = [];
     if (view === 'ask') this.ask(out, state, side!, unit!);
-    else if (view === 'target') out.push(renderOfficerCard(state, target!, this.tip));
-    else if (view === 'self') out.push(renderOfficerCard(state, unit!, this.tip));
     else if (view !== 'empty') this.stepView(out, state, side!, unit!, step);
     this.root.replaceChildren(...out);
+    this.pop.classList.toggle('hidden', view === 'empty');
+    this.pop.dataset.view = view;
   }
 
   // ── 고유기술 물음 (확정 5) ─────────────────────────────────────
@@ -108,7 +143,7 @@ export class ContextPanel {
    */
   private ask(out: HTMLElement[], state: BattleState, side: Side, unit: UnitState): void {
     // 주유 「고육지책」 — 차례마다 묻는다(고유기술 · 대결 물음이 먼저다)
-    if (!this.flow.askingSkill(state, side)) {
+    if (this.flow.bitterAsking(state, side)) {
       this.root.dataset.kind = 'bitter';
       out.push(text('div', 'cx-q', t('bitter.ask.q')));
       out.push(text('div', 'cx-delay', t('bitter.ask.note')));

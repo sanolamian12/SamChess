@@ -479,6 +479,14 @@ export class CommandFlow {
     this.go(targets.length === 1 ? { k: 'confirm', c: { k: 'challenge', kind, target: targets[0]! }, back: MENU } : aim);
   }
 
+  /**
+   * 명령 선택으로 돌아간다 — 명령 돌림판을 돌려 다른 명령으로 넘어갈 때(전투 화면 개편 2 · 3단계).
+   * [취소]와 달리 한 단계가 아니라 곧장 처음으로 간다. 고유기술 물음을 닫은 것(`dismissed`)은 그대로다.
+   */
+  toMenu(): void {
+    if (this.stepNow.k !== 'menu') this.go(MENU);
+  }
+
   /** 고유기술 [미사용] — 안내가 쓰라고 한 단계에서는 안 받는다(`skipLocked`) */
   skipUnique(): void {
     if (this.skipLocked) return;

@@ -44,7 +44,11 @@ import { CollectionFx, type DeckCard } from '../ui/collectionFx.ts';
 import { configureCollectionBadge } from '../ui/collectionBadge.ts';
 import { collectionTitle, effectLine } from '../screens/collectionText.ts';
 import { OrderPanel } from '../ui/orderPanel.ts';
-import { GameInfo } from '../ui/gameInfo.ts';
+import { InfoBar } from '../ui/infoBar.ts';
+import { CommandWheel } from '../ui/commandWheel.ts';
+import { MiniMap } from '../ui/miniMap.ts';
+import { RaceTrack } from '../ui/raceTrack.ts';
+import { BoardSp } from '../ui/boardSp.ts';
 import { UnitPopup, type PopupSide } from '../ui/unitPopup.ts';
 import { SkillPanel } from '../ui/skillPanel.ts';
 import { SystemLog } from '../ui/systemLog.ts';
@@ -216,7 +220,11 @@ export class BattleScene extends Phaser.Scene {
   /** 순서 판 — 위 칸 왼쪽 (pptx 90·92쪽) */
   private order!: OrderPanel;
   /** 게임 정보 — 위 칸 오른쪽 (pptx 93쪽). 옛 상단 HUD를 갈음한다 */
-  private info!: GameInfo;
+  private info!: InfoBar;
+  private race!: RaceTrack;
+  private wheel!: CommandWheel;
+  private minimap!: MiniMap;
+  private boardSp!: BoardSp;
   /** 명령 흐름 — 「명령 → 조준 → 확인 → 제출」 (전투 UI 개편 4단계). 그리기는 아래 두 판이 한다 */
   private readonly flow = new CommandFlow();
   /** 명령 판 — 아래 칸 왼쪽 `#cmd` (pptx 94~97쪽) */
@@ -459,6 +467,8 @@ export class BattleScene extends Phaser.Scene {
       },
       openSkill: (skillId) => { this.tip.hide(); this.skillPop.show(skillId); },
     });
+    // 명령 돌림판 — 내 장수 밑 한 칸 (전투 화면 개편 2 · 3단계). 흐름은 명령 판과 같은 것을 쓴다
+    this.wheel = new CommandWheel(document.getElementById('wheel')!, this.flow, { redraw, submit });
     this.skillPop = new SkillPanel(document.getElementById('skillpop')!);
     // 일기토 · 설전 — 답 · 패 · 도망은 상대 차례에도 내는 의도다(재생기의 `answering` · `dueling` 걸음이 받는다)
     this.duel = new DuelLayer(document.getElementById('duel')!, {
@@ -466,6 +476,7 @@ export class BattleScene extends Phaser.Scene {
       pick: (pick) => { this.playback.submit({ t: 'duelPick', pick }); this.syncUnits(); },
       flee: () => { this.playback.submit({ t: 'duelFlee' }); this.syncUnits(); },
     }, (ms) => this.playback.hold(ms));
+    // 묻는 것 · 고르는 것은 판 위 팝업(`#askpop`), 장수 카드는 아래 칸(`#ctx-card`) — 전투 화면 개편 2 · 4단계
     this.ctx = new ContextPanel(document.getElementById('ctx-flow')!, this.tip, this.flow, {
       cancel: () => { this.flow.cancel(); redraw(); },
       commit: () => submit(this.flow.commit()),
@@ -475,16 +486,22 @@ export class BattleScene extends Phaser.Scene {
       startChallenge: (kind) => { this.flow.startChallenge(this.state, side, kind); redraw(); },
       pickTactic: (id) => { this.flow.pickTactic(this.state, side, id as TacticId); redraw(); },
       pickItem: () => { this.flow.pickItem(this.state, side); redraw(); },
-    });
+    }, document.getElementById('ctx-card')!, document.getElementById('askpop')!);
     this.topEl = document.getElementById('top')!;
     this.order = new OrderPanel(document.getElementById('order')!, side, {
       focus: (unitId) => this.focusFromOrder(unitId),
     }, this.playback.viewSide);
-    this.info = new GameInfo(document.getElementById('gameinfo')!, side, {
+    // 정보 줄 · 순서 트랙 · 판 안 SP (전투 화면 개편 2, 2026-12-02) — 옛 게임 정보 판을 갈음한다. 순서 판은 배치 · 정찰에만 선다
+    this.race = new RaceTrack(document.getElementById('race')!, this.playback.viewSide, {
+      focus: (unitId) => this.focusFromOrder(unitId),
+    });
+    this.boardSp = new BoardSp(document.getElementById('bsp')!);
+    const sideNames = (this.registry.get('sideNames') ?? {}) as Partial<Record<Side, string>>;
+    this.info = new InfoBar(document.getElementById('infobar')!, document.getElementById('bexit') as HTMLButtonElement | null, side, sideNames, {
       surrender: () => { this.playback.submit({ t: 'surrender' }); this.syncUnits(); },
       // 상대 차례에 내는 유일한 의도 — 켜짐은 마감(판정 주체)과 엔진이 정한다
       takeTurn: () => { this.playback.submit({ t: 'forceSkipTurn' }); this.syncUnits(); },
-    }, { tutorial: this.registry.get('scenario') === 'tutorial', view: this.playback.viewSide });
+    }, { tutorial: this.registry.get('scenario') === 'tutorial' });
     // 장수 팝업 (98쪽, 6단계) — 닫는 길은 판을 누르는 것 하나라 닫기 콜백이 없다
     this.popup = new UnitPopup(document.getElementById('unitpop')!, this.tip);
     // 장수 카드(네 곳이 함께 쓴다)의 기물 색 · 고유기술 라벨 → 고유기술 팝업(발동 영상 없음, 105쪽)
@@ -497,6 +514,12 @@ export class BattleScene extends Phaser.Scene {
     });
     // 자동 포커싱을 껐다 켜는 통로. 화면을 한 번 건드리면 수동으로 넘어가는데,
     // 그 사실과 돌아가는 길이 화면에 없으면 "그 뒤로 줌인이 안 된다"로만 보인다.
+    // 미니맵 — 아래 칸 오른쪽 위 (전투 화면 개편 2 · 5단계). 누르면 그 자리로 — 손으로 끈 것과 같아 자동 포커싱이 꺼진다
+    this.minimap = new MiniMap(document.getElementById('minimap')!, (wx, wy) => {
+      this.manual = true;
+      this.cameras.main.centerOn(wx, wy);
+      this.syncScreenScale();
+    });
     this.focus = new FocusToggle(document.getElementById('focus')!, () => {
       if (this.manual) this.resetView();      // 자동으로 되돌리고 판 전체부터 다시 잡는다
       else this.manual = true;                // 화면을 사용자에게 넘긴다 (지금 자리 그대로)
@@ -526,6 +549,37 @@ export class BattleScene extends Phaser.Scene {
   private hiddenUnits = new Set<UnitId>();
   /** 순서 판에 넘길 판 — 숨긴 장수를 뺀 것(상태가 바뀔 때만 다시 만든다) */
   private orderView: { from: BattleState; view: BattleState } | null = null;
+  /** 미니맵 — 장수는 그려진 자리(걸음 · 미리보기 포함), 화면은 카메라가 지금 비추는 월드 구간 */
+  private drawMiniMap(): void {
+    const view = this.playback.viewSide;
+    const units = Object.values(this.state.units).flatMap((u) => {
+      const c = u.alive && !this.hiddenUnits.has(u.id as UnitId) ? this.views.get(u.id as UnitId)?.container : undefined;
+      return c?.visible ? [{ x: c.x, y: c.y, mine: u.side === view, active: u.id === this.state.activeUnit }] : [];
+    });
+    const v = this.cameras.main.worldView;
+    this.minimap.draw(this.board, units, { x: v.x, y: v.y, w: v.width, h: v.height });
+  }
+
+  /** 명령 돌림판의 자리 — 지금 차례 장수(미리 걸어간 자리 포함) 칸의 아래 끝, `#board` 기준 픽셀. 화면 밖이면 `null` */
+  private wheelAnchor(): { x: number; y: number } | null {
+    const id = this.state.activeUnit;
+    const view = id ? this.views.get(id) : undefined;
+    if (!view) return null;
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const x = (view.container.x - v.x) * cam.zoom;
+    const y = (view.container.y + CELL_H / 2 - v.y) * cam.zoom;
+    if (x < 0 || x > cam.width || y < 0 || y > cam.height) return null;
+    // `#wheel`은 `#board`의 안쪽(테두리 안)을 기준으로 선다 — 판의 투명 테두리(나무 띠 자리)만큼 뺀다
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const board = document.getElementById('board')!;
+    const host = board.getBoundingClientRect();
+    return {
+      x: x * (canvas.width / cam.width) + canvas.left - host.left - board.clientLeft,
+      y: y * (canvas.height / cam.height) + canvas.top - host.top - board.clientTop,
+    };
+  }
+
   private stateForOrder(): BattleState {
     if (this.hiddenUnits.size === 0) return this.state;
     if (this.orderView?.from !== this.state) {
@@ -558,7 +612,8 @@ export class BattleScene extends Phaser.Scene {
       // 아래 두 판은 「연출 중」으로 다시 그린다 — 안 그리면 [확인]을 누르기 직전의 확인창([사용] · [취소])이 연출 내내
       // 굳어 남아 아직 누를 수 있는 것처럼 보였다(2026-10-27 기획자). 둘 다 바뀐 것이 없으면 안 그린다
       this.cmd.refresh(this.state, this.playback.humanSide, this.playback.phase, true, this.striker ?? this.state.activeUnit ?? this.actor);
-      this.ctx.refresh(this.state, this.playback.humanSide, this.playback.phase, true, this.aimedAt);
+      this.ctx.refresh(this.state, this.playback.humanSide, this.playback.phase, true, this.aimedAt,
+        this.striker ?? this.state.activeUnit ?? this.actor);
       this.paintTutorialHint(true);
       this.paintGuideSpots();
       return;
@@ -657,6 +712,9 @@ export class BattleScene extends Phaser.Scene {
     this.refreshStatus();
     // 카메라는 마지막에 — 이 프레임의 선택·연출 상태를 다 반영한 뒤에 목표를 정한다
     this.syncCamera(delta);
+    // 명령 돌림판은 카메라가 옮긴 뒤 — 장수 칸의 아래 끝을 화면 자리로
+    this.wheel.place(this.wheelAnchor());
+    this.drawMiniMap();
     // 링의 숨쉬기는 **이 프레임의 맨 끝**이다 (2026-10-09 기획자 지적) — 앞에서 얹으면 뒤따르는 다시 그리기
     // (`syncRing`이 바탕 불투명도 · 크기로 되돌린다)가 덮어, 흐려지던 링이 그 프레임만 원래 색으로 튀었다
     this.breatheRings();
@@ -1849,6 +1907,21 @@ export class BattleScene extends Phaser.Scene {
    * 지금 카메라가 아니라 **카메라가 가려는 자리**로 잰다 — 다가가는 도중에 재면 팝업이 좌우로 한 번 튄다.
    * 손으로 잡은 화면이면 그 화면 그대로다.
    */
+  /**
+   * 물음 팝업의 자리 — **판의 위 가운데, 장수가 위쪽에 있으면 아래 가운데** (전투 화면 개편 2 · 4단계). 카메라가 지금 차례 장수 ·
+   * 확인창이 겨눈 장수를 판 가운데에 두므로 대개 위가 빈다. 판 끝이라 카메라가 못 밀어 장수가 위쪽 절반에 있으면 아래로 간다 —
+   * 팝업이 판 높이의 45%까지 내려오므로 장수 칸 가운데가 위에서 45% 안이면 「위쪽」으로 본다.
+   */
+  private askSide(): 'top' | 'bottom' {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const ys = [this.flow.cameraFocus, this.state.activeUnit].flatMap((id) => {
+      const c = id ? this.views.get(id)?.container : undefined;
+      return c ? [(c.y - v.y) / v.height] : [];
+    });
+    return ys.some((y) => y < 0.45) ? 'bottom' : 'top';
+  }
+
   private popupSide(): PopupSide {
     // 배치 화면의 고유기술 패널에서 연 팝업은 판 한가운데 (100쪽 4) — 판의 장수를 가리킬 일이 없다
     if (this.popupCenter) return 'center';
@@ -1902,6 +1975,8 @@ export class BattleScene extends Phaser.Scene {
       this.selected, this.dice.active ? this.diceTied : NO_UNITS);
     this.info.refresh(this.state, this.playback.displayTime, this.playback.phase, this.playback.busy,
       this.state.phase === 'control' ? this.playback.remainingSec : null);
+    if (!deploy) this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy, this.selected);
+    this.boardSp.refresh(this.state);
 
     // 장수 팝업 (6단계) — 판 오른쪽 가운데. 그 장수가 화면 오른쪽 절반에 있으면 왼쪽 가운데로 비켜 선다
     this.popup.place(this.popupSide());
@@ -1916,7 +1991,10 @@ export class BattleScene extends Phaser.Scene {
     this.syncMovePreview();
     this.cmd.refresh(this.state, side, this.playback.phase, this.playback.busy,
       this.striker ?? this.state.activeUnit ?? this.actor);
-    this.ctx.refresh(this.state, side, this.playback.phase, this.playback.busy, this.aimedAt);
+    this.wheel.refresh(this.state, side, this.playback.phase, this.playback.busy);
+    this.ctx.refresh(this.state, side, this.playback.phase, this.playback.busy, this.aimedAt,
+      this.striker ?? this.state.activeUnit ?? this.actor);
+    this.ctx.place(this.askSide());
     this.duel.refresh(this.state, side, this.playback.phase, this.playback.remainingMs, this.playback.busy);
     this.prep.refresh(this.state, this.playback.phase, this.playback.remainingSec, this.collectionFx.active);
     // 판 가운데 카운트는 동점 주사위(판 한가운데, 배치가 열릴 때 한 번)가 도는 동안 비켜 선다 — 둘이 겹쳐 읽히지 않았다.
@@ -2383,21 +2461,22 @@ function lerpColor(from: number, to: number, t: number): number {
 const TUT_GLOW_MS = 550;
 
 /** 깜빡일 단추 · 줄 — 판 위의 칸 · 장수는 `null`(씬이 그린다). 고르는 이름은 스모크가 쓰는 `data-*` 그대로 */
-/** 안내가 가리키는 판때기 자리 → 그 요소 (`TutorialSpot`, 기본 3). 장수 정보는 맥락 판(`#ctx-flow`)의 장수 카드다 */
+/** 안내가 가리키는 판때기 자리 → 그 요소 (`TutorialSpot`, 기본 3). 장수 정보는 아래 칸(`#ctx-card`)의 장수 카드다 */
 const GUIDE_SPOT_SELECTOR: Record<TutorialSpot, string> = {
-  order: '#order',
-  day: '#gameinfo .gi-day',
-  leadership: '#ctx-flow .oc-ab.leadership',
-  sp: '#gameinfo .gi-side.mine .gi-sp',
-  skillSp: '#ctx-flow .oc-skill .oc-sp',
+  order: '#race',
+  day: '#infobar .ib-day',
+  leadership: '#ctx-card .oc-ab.leadership',
+  sp: '#bsp',
+  skillSp: '#ctx-card .oc-skill .oc-sp',
 };
 
 function hintElement(h: Hint): Element | null {
   const q = (sel: string): Element | null => document.querySelector(sel);
   switch (h.at) {
     case 'command': return q(`#cmd [data-action="${h.cmd}"]`);
-    case 'unique': return q('#ctx-flow [data-action="useUnique"]');
-    case 'challenge': return q(`#ctx-flow [data-action="challenge-${h.kind}"]`);
+    // 고유기술 · 대결은 명령 돌림판의 맨 앞 칸이다(전투 화면 개편 2 · 4단계 — 물음 팝업이 없다)
+    case 'unique': return q('#wheel .cw-sym[data-item="unique"]');
+    case 'challenge': return q(`#wheel .cw-sym[data-item="${h.kind}"]`);
     case 'bitter': return q(`#ctx-flow [data-action="${h.yes ? 'bitterYes' : 'bitterNo'}"]`);
     case 'tactic': return q(`#ctx-flow [data-tactic="${h.id}"]`);
     case 'item': return q('#ctx-flow [data-item]');

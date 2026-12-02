@@ -23,7 +23,7 @@
  */
 
 import type { Vec2 } from '@samchess/rules';
-import { DUEL_BOARD, cellCenter } from './layout.ts';
+import { CELL_H, CELL_W, DUEL_BOARD, cellCenter } from './layout.ts';
 import type { BoardDims } from './layout.ts';
 
 /** 판 전체 (28쪽의 「100% 확대 비율」) */
@@ -55,6 +55,15 @@ export interface CameraCue {
    */
   lean?: number;
 }
+
+/**
+ * **판 바깥 여유** — 확대한 카메라가 판 밖으로 이만큼은 나갈 수 있다 (전투 화면 개편 2 · 2단계, 2026-12-02 기획자).
+ *
+ * 장수 밑 한 칸에 명령 돌림판(〈 심볼 〉)이 서므로, 맨 아래 줄 · 맨 왼쪽 · 맨 오른쪽 열의 장수를 비출 때 그 자리가 화면 안에
+ * 있어야 한다. 그래서 **아래로 한 줄, 좌우로 한 열**을 더 비출 수 있다. 위는 그대로(판 끝에 붙는다).
+ * 판 한가운데 장수를 비출 때는 아무것도 안 바뀐다 — 가두는 경계만 넓어진다.
+ */
+export const EDGE_PAD = { side: CELL_W, bottom: CELL_H } as const;
 
 /** 카메라가 놓일 자리 — 월드 좌표와 배율 */
 export interface View {
@@ -97,8 +106,8 @@ export const EMPTY_TRACK = new CameraTrack();
 /**
  * 큐를 실제 카메라 자리로 바꾼다.
  *
- * **화면이 판 밖으로 나가지 않게 가둔다.** 가장자리 기물을 200%로 비추면 절반이
- * 빈 공간이 되고, 좌표 눈금(첫 행·첫 열)도 함께 밀려 나가 읽을 수 없게 된다.
+ * **화면이 판 밖으로 나가지 않게 가둔다** — 다만 `EDGE_PAD`(좌우 한 열 · 아래 한 줄)만큼은 나갈 수 있다. 가장자리 기물을
+ * 비추면 그 밑 · 옆에 명령 돌림판이 설 자리가 필요해서다. 그보다 더 나가면 빈 공간이 되고 좌표 눈금(첫 행·첫 열)도 밀려 나간다.
  * 배율이 낮아 판이 화면보다 작을 때는 가둘 것이 없으므로 한가운데에 둔다.
  *
  * @param fitZoom 판 전체가 들어가는 배율 (= 100%)
@@ -114,15 +123,19 @@ export function viewOf(
   const center = cue.cell ? cellCenter(cue.cell.x, cue.cell.y, board) : { x: board.w / 2, y: board.h / 2 };
   return {
     zoom,
-    x: clampAxis(center.x + (cue.lean ?? 0) * (viewW / zoom), viewW / zoom, board.w),
-    y: clampAxis(center.y, viewH / zoom, board.h),
+    x: clampAxis(center.x + (cue.lean ?? 0) * (viewW / zoom), viewW / zoom, board.w, EDGE_PAD.side, EDGE_PAD.side),
+    y: clampAxis(center.y, viewH / zoom, board.h, 0, EDGE_PAD.bottom),
   };
 }
 
-function clampAxis(center: number, span: number, board: number): number {
-  if (span >= board) return board / 2;        // 판이 화면보다 작다 — 가운데
+/** 한 축을 가둔다 — 판(0 ~ `board`)에 앞 · 뒤 여유(`padLo` · `padHi`)를 더한 구간 안에 화면이 들게 */
+function clampAxis(center: number, span: number, board: number, padLo: number, padHi: number): number {
+  if (span >= board) return board / 2;        // 판이 화면보다 작다 — 가운데 (여유는 확대했을 때만 쓴다)
   const half = span / 2;
-  return Math.min(Math.max(center, half), board - half);
+  const lo = -padLo + half;
+  const hi = board + padHi - half;
+  if (lo > hi) return board / 2;
+  return Math.min(Math.max(center, lo), hi);
 }
 
 /** 1초 동안 목표까지 남은 거리의 이만큼을 좁힌다. 프레임률과 무관하게 같은 속도가 된다. */
