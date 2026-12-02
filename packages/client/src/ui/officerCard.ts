@@ -226,11 +226,19 @@ function skillRow(state: BattleState, unit: UnitState): HTMLElement {
   label.className = 'oc-label';
   label.title = `「${pickSkillName(skill)}」`;
   const art = document.createElement('img');
+  art.className = 'oc-label-art';
   art.alt = pickSkillName(skill);
   art.src = skillArtUrl(skill.id);
   // 라벨 그림이 없으면 기술 이름 글자로 물러난다(배치 화면의 고유기술 패널과 같은 규약)
-  art.addEventListener('error', () => { label.dataset.noart = ''; label.textContent = `「${pickSkillName(skill)}」`; });
-  label.append(art);
+  art.addEventListener('error', () => {
+    label.dataset.noart = '';
+    art.replaceWith(text('span', 'oc-label-text', `「${pickSkillName(skill)}」`));
+  });
+  // 아래 칸 장수 카드는 라벨 대신 고유기술 아이콘(돌림판과 같은 그림)을 세운다 — 누르면 그 장수의 고유기술 소개 (4차, 2026-12-02 기획자).
+  // 둘 다 싣고 CSS가 고른다 — 장수 팝업은 라벨 그대로
+  const ic = gameIconEl('cmd-unique', pickSkillName(skill));
+  ic.classList.add('oc-skill-ic');
+  label.append(art, ic);
   label.addEventListener('click', (e) => { e.stopPropagation(); openSkill?.(skill.id); });
   row.append(label, spCell(unit, skill.spCost));
   return row;

@@ -227,6 +227,24 @@ export class CollectionFx {
     this.draw();
   }
 
+  /**
+   * 덱을 다른 자리로 옮겨 붙인다 — 전투 화면 개편 2 · 2차(2026-12-02 기획자)부터 덱은 판 귀퉁이가 아니라 정보 줄의 SP 옆이다
+   * (`boardSp.ts`의 `deckHost`). 장은 그 단추의 실제 자리에서 나오고 돌아간다(`deckPoint`).
+   */
+  mountDecks(hosts: Record<Side, HTMLElement>): void {
+    for (const side of ['P2', 'P1'] as const) hosts[side].append(this.decks[side]);
+  }
+
+  /** 덱의 자리(판 %) — 판 밖으로 옮겨 붙였으면 실제 자리를 잰다(판 위쪽 바깥이면 음수) */
+  private deckPoint(side: Side): Pt {
+    const d = this.decks[side];
+    if (d.parentElement === this.root) return DECK[side];
+    const r = d.getBoundingClientRect();
+    const b = this.root.getBoundingClientRect();
+    if (b.width === 0 || b.height === 0 || r.width === 0) return DECK[side];
+    return { x: ((r.left + r.width / 2 - b.left) / b.width) * 100, y: ((r.top + r.height / 2 - b.top) / b.height) * 100 };
+  }
+
   /** 판을 누르면 닫힌다(98쪽 「판 아무 데나 누르면 닫힘」 — `BattleScene.onClick`) */
   closeDeck(): void {
     if (this.openKey === null) return;
@@ -359,9 +377,10 @@ export class CollectionFx {
     const slot = (k: number): Pt => ({ x: CENTER.x + SLOT_DX * k, y: CENTER.y + SLOT_DY * k });
     const slotScale = (k: number): number => 1 - 0.035 * k;
     const slotDim = (k: number): number => 1 - 0.12 * k;
+    const decks = { P1: this.deckPoint('P1'), P2: this.deckPoint('P2') };
     this.flights.forEach((el, i) => {
       const side = this.cards[i]!.side;
-      const deck = DECK[side];
+      const deck = decks[side];
       const { base, j, n } = this.slots[i]!;
       const t = this.elapsed - base;
       if (t < 0) { hide(el); return; }

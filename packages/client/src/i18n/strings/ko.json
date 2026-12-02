@@ -660,6 +660,7 @@
   "squad.pick": "선택",
   "squad.swap": "교체",
   "squad.pickTitle": "「{piece}」 자리에 넣을 장수",
+  "squad.pickPrompt": "장수를 선택해주세요",
   "squad.summary.title": "부대 요약",
   "squad.summary.power": "전투력 {power} 점",
   "deploy.editTitle": "부대 배치 편집",
@@ -1219,10 +1220,11 @@
   "oc.intellect": "지",
   "oc.leadership": "통",
 
-  "focus.on": "자동 포커싱 ON",
-  "focus.off": "자동 포커싱 OFF",
+  "focus.on": "Auto 켬",
+  "focus.off": "Auto 끔",
   "focus.on.hint": "카메라를 다시 자동으로 맡긴다",
   "focus.off.hint": "카메라를 직접 잡는다 — 휠로 확대, 끌어서 이동",
+  "hud.turnOf": "차례",
 
   "prep.seconds": "{n}초",
   "prep.note.waiting": "준비를 마쳤다 — 상대를 기다리는 중",

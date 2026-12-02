@@ -12,10 +12,11 @@
  *   고유기술 → 일기토/설전 → (공격 범위 안에 적) 공격 → (실제로 걸 수 있는 책략) 책략 → 이동 → 켜진 첫 명령.
  *   책략은 **8방향(둘레 한 칸) 안의 적 · 아군에게 실제로 걸 수 있는 책략이 있을 때만**이다(2026-12-02 기획자) — 엔진이 낸 후보
  *   (`castCandidates`)에 둘레 한 칸의 다른 장수가 있는가. 대상 없는 책략(자기 강화 · 칸 겨누기)만 있으면 해당하지 않는다.
- * - **돌리면 미리보기, 가운데를 누르면 선택** (2026-12-02 기획자). 이동 · 공격은 돌리는 순간 그 걸음에 들어가 판에 후보가 깔린다
- *   (그 칸 · 대상을 바로 누를 수 있다). 나머지는 누르면 들어간다 — 책략 · 아이템은 목록, 명상 · 대기는 확인,
- *   고유기술은 조준(없으면 곧장 시전), 일기토 · 설전은 상대 고르기 · 확인. 다른 명령으로 돌리면 하던 걸음은 처음으로 물린다.
- * - 흐름이 스스로 명령에 들어가 있으면(이동 뒤 자동 [공격] · [대기] — `CommandFlow.autoWait`) 그 명령을 보여 준다.
+ * - **돌리면 심볼만 바뀌고, 가운데를 눌러야 그 명령에 들어간다** (4차, 2026-12-02 기획자 — 처음엔 이동 · 공격이 돌리는 순간
+ *   범위를 깔았다). 이동 · 공격은 범위가 깔리고, 책략 · 아이템은 목록, 명상 · 대기는 확인,
+ *   고유기술은 조준(없으면 곧장 시전), 일기토 · 설전은 상대 고르기 · 확인.
+ * - **명령에 들어가 있는 동안(이동 · 공격 · 책략 …)은 돌림판이 숨는다** (4차) — 물리는 길은 물음 팝업의 [취소]다.
+ *   돌림판은 흐름이 명령 선택(`menu`)에 있을 때만 선다. 이동 뒤 자동 [공격] · [대기](`CommandFlow.autoWait`)도 그래서 숨는다.
  * - 심볼은 3초마다 광택이 스치고, 꺾쇠는 바깥으로 살짝 튕긴다(CSS `cw-*`).
  *
  * **판정은 하지 않는다.** 켜짐 · 후보는 엔진(`CommandFlow.commands` ← `commandsFor`)이 낸다. 자리는 씬이 매 프레임 알려 준다(`place`).
@@ -80,7 +81,8 @@ export class CommandWheel {
   refresh(state: BattleState, side: Side | null, phase: PlaybackPhase, busy: boolean): void {
     this.state = state;
     this.side = side;
-    const c = phase === 'awaitingInput' && !busy && state.activeUnit ? this.flow.commands(state, side) : null;
+    const c = phase === 'awaitingInput' && !busy && state.activeUnit && this.flow.step.k === 'menu'
+      ? this.flow.commands(state, side) : null;
     this.root.hidden = !c;
     if (!c) return;
 
@@ -158,16 +160,11 @@ export class CommandWheel {
     return this.flow.enabled(this.state, this.side)[item];
   }
 
-  /** 〈 · 〉 — 돌리고 미리 본다 */
+  /** 〈 · 〉 — 심볼만 돌린다. 범위는 가운데를 눌러야 깔린다(4차) */
   private turn(dir: 1 | -1): void {
     if (this.root.hidden || this.items.length === 0) return;
     const i = this.items.indexOf(this.shown());
-    const next = this.items[(i + dir + this.items.length) % this.items.length]!;
-    this.chosen = next;
-    this.flow.toMenu();
-    if ((next === 'move' || next === 'attack') && this.enabled(next) && this.state) {
-      this.flow.press(next, this.state, this.side);
-    }
+    this.chosen = this.items[(i + dir + this.items.length) % this.items.length]!;
     this.on.redraw();
     this.nudge(dir);
   }
@@ -177,7 +174,6 @@ export class CommandWheel {
     const item = this.shown();
     const state = this.state;
     if (!state || !this.enabled(item)) return;
-    if ((item === 'move' || item === 'attack') && this.flow.activeCommand === item) return;   // 이미 들어가 있다
     this.flow.toMenu();
     if (item === 'unique') { this.on.submit(this.flow.useUnique(state, this.side)); return; }
     if (item === 'duel' || item === 'debate') this.flow.startChallenge(state, this.side, item);

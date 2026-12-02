@@ -27,7 +27,7 @@ import { Playback } from './playback.ts';
 import type { RoomClose } from './transport.ts';
 import { skippedScoutLimitMs } from './transport.ts';
 import { FRAME_H, FRAME_ORIGIN_Y, FRAME_SIZE, FRAME_W, POSE, PoseDirector, type GlintKind, type SoundCue } from './poses.ts';
-import { CameraRig, GUIDE_FOLLOW_PER_SEC, SCALE_FIT, SCALE_FOCUS, viewOf, type CameraCue, type View } from './camera.ts';
+import { CameraRig, FOCUS_CELLS, GUIDE_FOLLOW_PER_SEC, SCALE_FIT, SCALE_FOCUS, viewOf, type CameraCue, type View } from './camera.ts';
 import {
   PendingRings, RING_FRAME_MS, RING_FRAMES, ringAt, ringFrame, ringOf, ringUrl, ringsOn, counterOn,
 } from './visualEffect.ts';
@@ -49,6 +49,7 @@ import { CommandWheel } from '../ui/commandWheel.ts';
 import { MiniMap } from '../ui/miniMap.ts';
 import { RaceTrack } from '../ui/raceTrack.ts';
 import { BoardSp } from '../ui/boardSp.ts';
+import { TurnLine } from '../ui/turnLine.ts';
 import { UnitPopup, type PopupSide } from '../ui/unitPopup.ts';
 import { SkillPanel } from '../ui/skillPanel.ts';
 import { SystemLog } from '../ui/systemLog.ts';
@@ -72,6 +73,8 @@ import { armyName } from '../i18n/engineLabel.ts';
 
 /** 판 전체를 보는 큐. 「100% 확대 비율」의 기본 상태다 (pptx 28쪽) */
 const FIT_CUE: CameraCue = { from: 0, scale: SCALE_FIT, cell: null };
+/** 자동 포커싱의 평상 자리 — 그 칸을 가운데에 두고 가로 · 세로 8칸 (전투 화면 개편 2 · 4차, 2026-12-02 기획자) */
+const near = (cell: { x: number; y: number }): CameraCue => ({ from: 0, scale: SCALE_FOCUS, cell, cells: FOCUS_CELLS });
 /**
  * 장수 팝업이 열려 있을 때 카메라를 오른쪽으로 비켜 세우는 양 (6단계 확정 2) — 그 장수가 화면 왼쪽 1/4 자리,
  * 곧 **왼쪽 가운데**에 온다. 팝업은 판 오른쪽 가운데에 선다.
@@ -225,6 +228,7 @@ export class BattleScene extends Phaser.Scene {
   private wheel!: CommandWheel;
   private minimap!: MiniMap;
   private boardSp!: BoardSp;
+  private turnLine!: TurnLine;
   /** 명령 흐름 — 「명령 → 조준 → 확인 → 제출」 (전투 UI 개편 4단계). 그리기는 아래 두 판이 한다 */
   private readonly flow = new CommandFlow();
   /** 명령 판 — 아래 칸 왼쪽 `#cmd` (pptx 94~97쪽) */
@@ -495,13 +499,16 @@ export class BattleScene extends Phaser.Scene {
     this.race = new RaceTrack(document.getElementById('race')!, this.playback.viewSide, {
       focus: (unitId) => this.focusFromOrder(unitId),
     });
-    this.boardSp = new BoardSp(document.getElementById('bsp')!);
     const sideNames = (this.registry.get('sideNames') ?? {}) as Partial<Record<Side, string>>;
-    this.info = new InfoBar(document.getElementById('infobar')!, document.getElementById('bexit') as HTMLButtonElement | null, side, sideNames, {
+    this.turnLine = new TurnLine(document.getElementById('turnline')!, side ?? this.playback.viewSide, sideNames);
+    this.info = new InfoBar(document.getElementById('infobar')!, document.getElementById('bexit') as HTMLButtonElement | null, side, {
       surrender: () => { this.playback.submit({ t: 'surrender' }); this.syncUnits(); },
       // 상대 차례에 내는 유일한 의도 — 켜짐은 마감(판정 주체)과 엔진이 정한다
       takeTurn: () => { this.playback.submit({ t: 'forceSkipTurn' }); this.syncUnits(); },
     }, { tutorial: this.registry.get('scenario') === 'tutorial' });
+    // 양쪽 SP · 신청권 · 컬렉션 덱 — 정보 줄 오른쪽 (2차, 2026-12-02 기획자 — 판 안에서 옮겼다)
+    this.boardSp = new BoardSp(this.info.spHost);
+    this.collectionFx.mountDecks({ P1: this.boardSp.deckHost('P1'), P2: this.boardSp.deckHost('P2') });
     // 장수 팝업 (98쪽, 6단계) — 닫는 길은 판을 누르는 것 하나라 닫기 콜백이 없다
     this.popup = new UnitPopup(document.getElementById('unitpop')!, this.tip);
     // 장수 카드(네 곳이 함께 쓴다)의 기물 색 · 고유기술 라벨 → 고유기술 팝업(발동 영상 없음, 105쪽)
@@ -514,12 +521,13 @@ export class BattleScene extends Phaser.Scene {
     });
     // 자동 포커싱을 껐다 켜는 통로. 화면을 한 번 건드리면 수동으로 넘어가는데,
     // 그 사실과 돌아가는 길이 화면에 없으면 "그 뒤로 줌인이 안 된다"로만 보인다.
-    // 미니맵 — 아래 칸 오른쪽 위 (전투 화면 개편 2 · 5단계). 누르면 그 자리로 — 손으로 끈 것과 같아 자동 포커싱이 꺼진다
+    // 미니맵 — 판 안 오른쪽 위, 밑에 자동 포커싱 (2차, 2026-12-02 기획자). 누르면 그 자리로 — 손으로 끈 것과 같아 자동 포커싱이 꺼진다
+    const ownMap = this.registry.get('boardMap') as string | null;
     this.minimap = new MiniMap(document.getElementById('minimap')!, (wx, wy) => {
       this.manual = true;
       this.cameras.main.centerOn(wx, wy);
       this.syncScreenScale();
-    });
+    }, ownMap ?? (this.registry.get('scenario') === 'raid' ? RAID_MAP_URL : BOARD_MAP_URL));
     this.focus = new FocusToggle(document.getElementById('focus')!, () => {
       if (this.manual) this.resetView();      // 자동으로 되돌리고 판 전체부터 다시 잡는다
       else this.manual = true;                // 화면을 사용자에게 넘긴다 (지금 자리 그대로)
@@ -984,14 +992,15 @@ export class BattleScene extends Phaser.Scene {
     // 2. 시전 확인창이 떠 있다 — **거는 대상**을 비춘다 (2026-08-12 기획자 지정)
     //    공격 확인창도 같다(4단계) — 확인창이 판 밖(`#ctx`)으로 내려가 대상을 가리지 않는다
     const confirming = this.flow.cameraFocus ? this.state.units[this.flow.cameraFocus] : undefined;
-    if (confirming?.alive) return { from: 0, scale: SCALE_FOCUS, cell: confirming.pos };
+    if (confirming?.alive) return near(confirming.pos);
     // 3. 판 전체를 봐야 고를 수 있는 구간 — 후보가 판 끝까지 퍼진다
     //    · [이동]을 누른 뒤 (Rock의 이동 후보는 판 반대편까지 간다 — 4단계부터 [이동]을 눌러야 깔린다)
     //    · 칸을 고르는 책략 (「함정」처럼 빈 칸을 찍는 것)
     //    · 배치 (진영 구역 전체를 놓고 자리를 잡는다)
+    //    **[이동]은 판 전체로 물러나지 않는다** (4차, 2026-12-02 기획자) — 가로 · 세로 8칸이 비치면 이동 범위가 다 든다(아래 5).
+    //    판 전체는 「판 전체를 보고 대상을 고르는 기술」뿐이다.
     if (this.playback.phase === 'deploying') return FIT_CUE;
     if (this.flow.aimingTiles) return FIT_CUE;
-    if (this.actionMode === 'move' && this.choosableCells().length > 0) return FIT_CUE;
     //    · 유닛을 조준하는 책략·고유기술 — 판 반대편의 대상도 누를 수 있게 판 전체를 비춘다.
     //      순서 판의 줄을 눌러도 대상이 된다(2026-10-06 기획자 확정 — 옛 카드 줄이 하던 일).
     //      둘레가 정해진 조준(「8방향 내 아군 1명」)은 [공격]처럼 확대한 채 고른다 — 대상이 이웃 칸이라 다 보인다 (2026-10-09)
@@ -1005,7 +1014,7 @@ export class BattleScene extends Phaser.Scene {
     //    판에서 눌렀든 순서 판의 줄로 골랐든 같다(3단계엔 줄만 카메라를 옮겼다). **고르는 중(위 3)에는 판 전체가 이긴다** —
     //    후보가 판 끝까지 퍼진다(6단계 확정 3). 팝업을 닫으면 곧바로 풀려 아래 규칙으로 돌아간다(내 차례 장수면 다시 가운데).
     const picked = this.selected ? this.state.units[this.selected] : undefined;
-    if (picked?.alive) return { from: 0, scale: SCALE_FOCUS, cell: picked.pos, lean: POPUP_LEAN };
+    if (picked?.alive) return { ...near(picked.pos), lean: POPUP_LEAN };
     // 5. 내 차례 (28쪽 「내 캐릭터의 차례가 되어 포커스를 받았을 때」)
     //    **공격 중에도 여기 머문다** — 대상은 가까이 있다(Pawn이 가장 멀어 마름모 두 칸, 2026-09-22). 300%에서 위아래로
     //    세 칸씩 보여 닿는다 — 작은 판에서도 확대가 대전 판 기준을 넘지 않게 묶어 둔 것이 그 전제다(`viewOf`)
@@ -1014,9 +1023,11 @@ export class BattleScene extends Phaser.Scene {
     //    그 0.1~0.2초 동안 아래 6(판 전체)로 떨어져 카메라가 물러났다 다시 다가갔다.
     if (this.state.activeUnit && (this.playback.phase === 'awaitingInput' || this.myControl())) {
       const unit = this.state.units[this.state.activeUnit];
-      if (unit?.alive) return { from: 0, scale: SCALE_FOCUS, cell: unit.pos };
+      if (unit?.alive) return near(unit.pos);
     }
-    // 6. 그 밖 — 판 전체. 상대 차례와 시간 경과가 여기다
+    // 6. 그 밖 — 상대 차례는 그 장수를 가로 · 세로 8칸으로(4차, 2026-12-02 기획자). 아무 차례도 없이 시간이 흐를 때만 판 전체
+    const other = this.state.activeUnit ? this.state.units[this.state.activeUnit] : undefined;
+    if (other?.alive) return near(other.pos);
     return FIT_CUE;
   }
 
@@ -1673,6 +1684,9 @@ export class BattleScene extends Phaser.Scene {
         this.selectUnit(null);
         return;
       }
+      // [이동] · [공격] 중에 범위 밖을 누르면 명령 선택으로 물린다 — 그동안 돌림판이 숨고 물음 팝업도 없어 물릴 자리가 판뿐이다
+      // (전투 화면 개편 2 · 4차, 2026-12-02). 누른 것이 장수면 아래에서 그 장수 팝업도 그대로 뜬다
+      if (this.flow.step.k === 'move' || this.flow.step.k === 'attack') { this.flow.toMenu(); this.drawHints(); }
     }
     // 빈 군량고 칸 — 무엇인지 알려 준다(지킬 장수가 서 있으면 장수 팝업이 먼저다)
     const depot = clicked ? null : this.depotAt(cell);
@@ -1976,6 +1990,7 @@ export class BattleScene extends Phaser.Scene {
     this.info.refresh(this.state, this.playback.displayTime, this.playback.phase, this.playback.busy,
       this.state.phase === 'control' ? this.playback.remainingSec : null);
     if (!deploy) this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy, this.selected);
+    this.turnLine.refresh(this.state, this.playback.phase);
     this.boardSp.refresh(this.state);
 
     // 장수 팝업 (6단계) — 판 오른쪽 가운데. 그 장수가 화면 오른쪽 절반에 있으면 왼쪽 가운데로 비켜 선다
@@ -2466,7 +2481,7 @@ const GUIDE_SPOT_SELECTOR: Record<TutorialSpot, string> = {
   order: '#race',
   day: '#infobar .ib-day',
   leadership: '#ctx-card .oc-ab.leadership',
-  sp: '#bsp',
+  sp: '#infobar .ib-sp',
   skillSp: '#ctx-card .oc-skill .oc-sp',
 };
 

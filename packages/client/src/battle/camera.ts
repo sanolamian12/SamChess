@@ -54,7 +54,15 @@ export interface CameraCue {
    * 비켜 선 뒤에도 판 밖으로는 안 나간다 — 판 오른쪽 끝의 칸은 그만큼 못 민다(그때는 팝업이 왼쪽으로 비켜 선다).
    */
   lean?: number;
+  /**
+   * 화면에 가로 · 세로 이만큼의 칸이 들게 확대한다 — 있으면 `scale`보다 이긴다 (전투 화면 개편 2 · 4차, 2026-12-02 기획자 —
+   * 자동 포커싱은 「가로 8칸 · 세로 8칸 정도」, 판 전체는 판 전체를 보고 대상을 고르는 기술일 때만). 둘 중 빡빡한 축에 맞춘다.
+   */
+  cells?: number;
 }
+
+/** 자동 포커싱이 비추는 칸 수 — 가로 · 세로 (2026-12-02 기획자) */
+export const FOCUS_CELLS = 8;
 
 /**
  * **판 바깥 여유** — 확대한 카메라가 판 밖으로 이만큼은 나갈 수 있다 (전투 화면 개편 2 · 2단계, 2026-12-02 기획자).
@@ -119,7 +127,8 @@ export function viewOf(
   // 확대가 그만큼 세진다 — 튜토리얼 9 × 9에서 300%가 세 칸 남짓만 비춰 Pawn의 두 칸 앞 대상이 화면 밖이었다.
   // 대전 판(정사각 2400)과 도적떼 판은 이 값이 `fitZoom`과 같아 아무것도 안 바뀐다
   const duelFit = Math.min(viewW / DUEL_BOARD.w, viewH / DUEL_BOARD.h);
-  const zoom = cue.scale > 1 ? Math.max(fitZoom, Math.min(fitZoom, duelFit) * cue.scale) : fitZoom * cue.scale;
+  const zoom = cue.cells ? Math.max(fitZoom, Math.min(viewW / (cue.cells * CELL_W), viewH / (cue.cells * CELL_H)))
+    : cue.scale > 1 ? Math.max(fitZoom, Math.min(fitZoom, duelFit) * cue.scale) : fitZoom * cue.scale;
   const center = cue.cell ? cellCenter(cue.cell.x, cue.cell.y, board) : { x: board.w / 2, y: board.h / 2 };
   return {
     zoom,

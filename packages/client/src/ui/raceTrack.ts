@@ -17,8 +17,11 @@
  *   뛰므로, 안 그러면 기물이 순간이동한다(옛 순서 판과 같은 보정).
  * - **연출이 도는 동안(`busy`)은 멈춘다** — 엔진은 행동과 함께 WT를 이미 되돌려 두지만, 화면에서는 그 사이가 「방금 차례인
  *   장수의 연출」이다. 끝나면 그 장수가 오른쪽으로 되돌아간다(그 걸음만 미끄러지게 — `rt-back`).
+ * - 시간이 흘러 앞으로 나아가는 동안은 **좌우로 뒤뚱거리며** 걷는다(`data-run` → CSS `rt-waddle`, 2차).
  * - 기물 아이콘이다(2026-12-02 기획자 — 미니 캐릭터가 작으면 기물). 적군 줄 · 아군 줄로 갈라 서고, 한 줄 안에서 겹치면
  *   아래위로 엇갈린다.
+ * - **기물마다 오른쪽 아래에 순서 공**(`ui/numbers/{n}.png` ← `battle_numbers`, 2026-12-02 기획자 2차) — 결승선에 가까운 순서
+ *   1 · 2 · 3 …(지금 차례가 1). 트랙에 **그려진 자리** 순서라 연출 중에 멈춰 선 동안은 공도 그대로다.
  * - 누르면 카메라가 그 장수에게 가고 장수 팝업이 뜬다(옛 순서 판의 줄과 같은 길 — 판정은 씬, `on.focus`).
  *
  * **판정은 하지 않는다.** 엔진이 낸 WT를 그대로 그린다.
@@ -44,7 +47,13 @@ export interface RaceTrackHooks {
   focus(unitId: UnitId): void;
 }
 
-interface Runner { el: HTMLElement; x: number; }
+interface Runner { el: HTMLElement; x: number; ball: HTMLImageElement; rank: number; movedAt: number; }
+
+/** 마지막으로 앞으로 나아간 뒤 이만큼(ms)은 걷는 중으로 본다 — 프레임 사이에 안 움직인 한두 번에 뒤뚱이 끊기지 않게 */
+const RUN_HOLD_MS = 250;
+
+/** 순서 공 그림이 있는 수 — 5 대 5의 열 명 */
+const BALLS = 10;
 
 export class RaceTrack {
   private readonly lane: HTMLElement;
@@ -109,9 +118,14 @@ export class RaceTrack {
         const o = combatantById.get(u.officer);
         el.title = o ? pickOfficerName(o) : u.officer;
         el.append(pieceIcon(u.piece, mine));
+        const ball = document.createElement('img');
+        ball.className = 'rt-ball';
+        ball.alt = '';
+        ball.draggable = false;
+        el.append(ball);
         el.addEventListener('click', () => this.on.focus(id));
         this.lane.append(el);
-        r = { el, x: target };
+        r = { el, x: target, ball, rank: 0, movedAt: -Infinity };
         this.runners.set(id, r);
       }
       // 연출 중에는 그 자리에 선다 — 끝나면 따라잡는다
@@ -123,6 +137,10 @@ export class RaceTrack {
         const el = r.el;
         setTimeout(() => el.classList.remove('rt-back'), BACK_MS);
       }
+      // 뒤뚱 — 결승선 쪽으로 나아가는 동안만(2차, 2026-12-02 기획자). 시계는 화면의 것이다(엔진 밖)
+      const now = performance.now();
+      if (x < r.x - 1e-5) r.movedAt = now;
+      r.el.dataset.run = now - r.movedAt < RUN_HOLD_MS ? '1' : '0';
       r.x = x;
       // 겹치면 아래위로 엇갈린다 — 같은 진영 줄에서 앞서 둔 것과 아이콘 폭보다 가까우면 다른 칸으로
       const rows = placed[mine ? 'mine' : 'foe'];
@@ -135,6 +153,18 @@ export class RaceTrack {
       r.el.dataset.off = x > 1 ? '1' : '0';
       r.el.classList.toggle('focused', focused === id);
     }
+
+    // 순서 공 — 그려진 자리 순서(지금 차례가 언제나 1)
+    [...this.runners.values()]
+      .sort((a, b) => (a.el.dataset.active === '1' ? -1 : b.el.dataset.active === '1' ? 1 : a.x - b.x))
+      .forEach((r, i) => {
+        const n = i + 1;
+        if (r.rank === n) return;
+        r.rank = n;
+        r.el.dataset.rank = String(n);
+        r.ball.hidden = n > BALLS;
+        if (n <= BALLS) r.ball.src = `ui/numbers/${n}.png`;
+      });
   }
 
   /** 트랙이 실제로 그린 것 — 확인 도구가 엔진의 WT와 맞춘다 */

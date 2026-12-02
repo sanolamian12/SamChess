@@ -2,14 +2,15 @@
  * 정보 줄 — 머리 줄 밑 한 줄 (전투 화면 개편 2, 2026-12-02 기획자 · `docs/전투UI개편2/설계.md`)
  *
  * ```
- * [☀ 1.0일]   [마을이름…]   [⏳ 15초]        ← 내 차례(또는 차례가 아직 없음)
- * [☀ 1.0일]   [상대도시…]   [✋ 1/3]         ← 상대 차례 — 턴 스틸, 누르면 [턴 가져오기]
+ * [☀ 1.0일] [⏳ 15초]   [🔥 4 ⚔ 📦북] [🔥 1 📦남]     ← 내 차례(또는 차례가 아직 없음)
+ * [☀ 1.0일] [✋ 1/3 ]   [🔥 4 📦북] [🔥 1 📦남]       ← 상대 차례 — 턴 스틸, 누르면 [턴 가져오기]
  * ```
  *
- * 옛 게임 정보 판(`gameInfo.ts`, pptx 93쪽)을 갈음한다. 걷은 것 — 양쪽 SP(판 안 컬렉션 꾸러미 옆으로, `boardSp.ts`) ·
- * 신청권(같은 자리) · 양쪽 턴 스틸 구슬 셋 · 진영 깃발 · 「나」 투구.
+ * 옛 게임 정보 판(`gameInfo.ts`, pptx 93쪽)을 갈음한다. 걷은 것 — 양쪽 턴 스틸 구슬 셋 · 진영 깃발 · 「나」 투구.
+ * **높이는 머리 줄과 같고 판때기는 전투 명령 단추 그림**(`btn-battle-command.png`, 2026-12-02 기획자 2차).
+ * 양쪽 SP · 신청권 · 컬렉션 덱은 이 줄 오른쪽(`spHost` — `boardSp.ts`가 채운다). **어느 도시의 차례인지는 이 줄이 아니라
+ * 밑의 차례 줄**(`turnLine.ts`)이 말한다(2026-12-02 기획자 2차).
  *
- * - **도시 이름은 지금 차례인 쪽의 것** — 5자 뒤는 「…」(`clip5`). 이름을 모르는 판(관전 · 데모 등)은 진영 이름.
  * - **내 차례면 타이머, 상대 차례면 턴 스틸.** 타이머는 판정 주체가 실어 보낸 남은 초(`Playback.remainingSec`) —
  *   마감이 없는 AI 대전은 「0초」(옛 「시간제한 없음」을 2026-12-02 기획자가 줄였다).
  * - **턴 스틸 = 내가 상대의 차례를 가져온 횟수**(`state.skips[나]`)와 `SKIP_TO_WIN`. 네온: 0 없음 · 1 노랑 · 2 초록 · 3은 판이 끝나니 그대로.
@@ -25,7 +26,6 @@ import { validate, SKIP_TO_WIN } from '@samchess/rules';
 import type { BattleState, Side } from '@samchess/rules';
 import type { PlaybackPhase } from '../battle/playback.ts';
 import { currentLang, t } from '../i18n/index.ts';
-import { armyName } from '../i18n/engineLabel.ts';
 
 /** 이 초 이하로 남으면 남은 시간이 붉게 맥박친다 (2026-10-10 기획자 확정) */
 const HURRY_SEC = 5;
@@ -40,11 +40,12 @@ export interface InfoBarHooks {
 export class InfoBar {
   private readonly dayEl: HTMLElement;
   private readonly dayNum: HTMLElement;
-  private readonly nameEl: HTMLElement;
   private readonly timerEl: HTMLElement;
   private readonly timerNum: HTMLElement;
   private readonly stealBtn: HTMLButtonElement;
   private readonly stealNum: HTMLElement;
+  /** 양쪽 SP · 신청권 · 컬렉션 덱 자리 — `BoardSp`가 채운다 */
+  readonly spHost: HTMLElement;
   private ask: HTMLElement | null = null;
   private last = '';
   /** 마지막으로 차례를 쥔 진영 — 시간이 흐르는 동안 그대로 보여 준다 */
@@ -56,7 +57,6 @@ export class InfoBar {
     private readonly root: HTMLElement,
     private readonly exitBtn: HTMLButtonElement | null,
     private readonly humanSide: Side | null,
-    private readonly names: Partial<Record<Side, string>>,
     private readonly on: InfoBarHooks,
     opts: { tutorial?: boolean } = {},
   ) {
@@ -68,8 +68,6 @@ export class InfoBar {
     icon(this.dayEl, 'days');
     this.dayNum = add(this.dayEl, 'b', 'num');
 
-    this.nameEl = add(root, 'div', 'ib-cell ib-name');
-
     const tail = add(root, 'div', 'ib-cell ib-tail');
     this.timerEl = add(tail, 'div', 'ib-timer');
     icon(this.timerEl, 'timer');
@@ -79,6 +77,7 @@ export class InfoBar {
     icon(this.stealBtn, 'turnover');
     this.stealNum = add(this.stealBtn, 'b', 'num');
     this.stealBtn.addEventListener('click', () => on.takeTurn());
+    this.spHost = add(root, 'div', 'ib-cell ib-sp');
 
     if (exitBtn) {
       exitBtn.hidden = humanSide === null;     // 관전 · 데모에는 낼 의도가 없다
@@ -111,12 +110,6 @@ export class InfoBar {
     this.dayNum.textContent = t('hud.info.dayNum', { days: day });
     label(this.dayEl, t('hud.info.day', { days: day }));
     this.dayEl.dataset.day = day;
-
-    const who = this.turnSide ?? side ?? 'P1';
-    const full = this.names[who] || armyName(who);
-    this.nameEl.textContent = clip5(full);
-    this.nameEl.title = full;
-    this.nameEl.dataset.side = who === (side ?? 'P1') ? 'mine' : 'foe';
 
     this.timerEl.hidden = theirs;
     this.stealBtn.hidden = !theirs;

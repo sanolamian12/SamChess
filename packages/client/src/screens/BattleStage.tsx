@@ -13,12 +13,13 @@
  * ```
  * ┌──────────────────────────────────┐
  * │ #bhead  만인의 삼국지      [나가기][기어] │  머리 줄 — 메타 화면과 같은 것
- * │ #top    #infobar 정보 줄                 │  일 수 · 차례인 도시 · 타이머/턴 스틸
- * │         #race    순서 트랙               │  WT 달리기 (배치 · 정찰에는 #order)
+ * │ #top    #infobar 정보 줄                 │  일 수 · 타이머/턴 스틸 · 양쪽 SP · 컬렉션 덱 (머리 줄 높이)
+ * │         #turnline 차례 줄                │  차례 : [도시 이름] [기물 장수 이름]
+ * │         #race    순서 트랙               │  WT 달리기 + 순서 공 (배치 · 정찰에는 #order)
  * ├──────────────────────────────────┤
- * │ #board  판 + #bsp(SP) · #log · #unitpop …│
+ * │ #board  판 + #bmini(미니맵 · 자동 포커싱) · #wheel · #log …│
  * ├──────────────────────────────────┤
- * │ #bottom ┌#cmd 명령 판─┐┌#ctx 맥락 판─┐  │  (개편 2의 3 ~ 5단계가 다시 짠다)
+ * │ #bottom #ctx 장수 카드 (너비 전부)       │  배치 · 정찰에는 #cmd(고유기술 패널)
  * └──────────────────────────────────┘
  * ```
  *
@@ -52,7 +53,8 @@ export function BattleStage(): React.JSX.Element {
         </button>
       </header>
       <section id="top">
-        <div id="infobar" />  {/* 정보 줄 — 일 수 · 차례인 도시 · 타이머/턴 스틸 (`ui/infoBar.ts`) */}
+        <div id="infobar" />  {/* 정보 줄 — 일 수 · 타이머/턴 스틸 · 양쪽 SP · 컬렉션 덱 (`ui/infoBar.ts` · `ui/boardSp.ts`) */}
+        <div id="turnline" /> {/* 차례 줄 — 차례 : [도시 이름] [기물 장수 이름] (`ui/turnLine.ts`) */}
         <div id="race" />     {/* 순서 트랙 — WT 달리기 (`ui/raceTrack.ts`) */}
         <div id="order">      {/* 순서 판 — 이제 배치 · 정찰에서만 (pptx 90·100쪽, `ui/orderPanel.ts`) */}
           <div id="ctx-prep" /> {/* 배치 · 정찰의 단추 줄 — [책략 확인] [준비완료] (100쪽, `ui/deployPanel.ts`) */}
@@ -61,7 +63,10 @@ export function BattleStage(): React.JSX.Element {
       <main id="board">
         <div id="app" />
         <div id="wheel" />    {/* 명령 돌림판 — 내 장수 밑 한 칸 (`ui/commandWheel.ts`) */}
-        <div id="bsp" />      {/* 양쪽 SP · 일기토/설전 — 컬렉션 꾸러미 왼쪽 (`ui/boardSp.ts`) */}
+        <div id="bmini">      {/* 판 안 오른쪽 위 — 미니맵 + 자동 포커싱 (전투 화면 개편 2 · 2차) */}
+          <div id="minimap" />  {/* `ui/miniMap.ts` */}
+          <div id="focus" />    {/* 자동 포커싱 토글 (`ui/focusToggle.ts`) */}
+        </div>
         <div id="log" />      {/* 시스템 메시지 — 판 왼쪽 위 3줄 + [...] (pptx 98쪽, `ui/systemLog.ts`) */}
         <div id="countdown" /> {/* 배치 · 정찰 — 「게임 시작 / N초」 판 한가운데 (100쪽, `ui/deployPanel.ts`) */}
         <div id="askpop">     {/* 물음 팝업 — 묻는 것 · 고르는 것 · 확인창 (전투 화면 개편 2 · 4단계, `ui/contextPanel.ts`) */}
@@ -79,10 +84,6 @@ export function BattleStage(): React.JSX.Element {
         <div id="cmd" />      {/* 명령 판 (pptx 94~97쪽, `ui/commandPanel.ts`) */}
         <div id="ctx">        {/* 맥락 판 (pptx 90·94~97쪽) */}
           <div id="ctx-card" /> {/* 장수 카드 — 지금 차례 · 움직이는 적 · 적이 겨눈 장수 (`ui/contextPanel.ts`) */}
-        </div>
-        <div id="bside">      {/* 아래 칸 오른쪽 1/4 — 미니맵 + 자동 포커싱 (전투 화면 개편 2 · 5단계) */}
-          <div id="minimap" />  {/* `ui/miniMap.ts` */}
-          <div id="focus" />    {/* 자동 포커싱 토글 (`ui/focusToggle.ts`) */}
         </div>
       </footer>
       {/* 고유기술 팝업 — 고유기술 패널의 라벨 (100쪽, `ui/skillPanel.ts`).
