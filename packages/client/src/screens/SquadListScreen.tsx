@@ -1,35 +1,27 @@
 /**
- * 부대 관리 — 칸 넷을 편성판으로 (2026-11-14 기획자 부대 개편 · 2026-11-16 병영 현황판과 정보를 맞바꿈 · 2026-11-17 줄 넷만)
+ * 부대 관리 — 공격대 · 수성군 두 칸 (2026-12-02 기획자, 부대 통합 5단계 — 병영 [출진 준비] 뒤 화면)
  *
  * ```
- * [← 병영으로]          부대 관리
- * ┌ 위 판 ──────────────────────────────────────┐
- * │ 클릭해서 세부정보를 봅니다.                    │
- * │ ⚔ 돌격대                                   │
- * │ [3인] ♚꼬마 ♜꼬마 ♟꼬마              [✔]     │  ← 3v3 공격대 — King · Rock · Bishop · Knight · Queen · Pawn 차례로 붙여 선다,
- * │                                            │     오른쪽 벽에 완성 표지(파란 도장) · 덜 찼으면 경고 표지
- * │ [5인] ━━ 미편성 ━━                          │  ← 빈 칸은 주홍 붓 획(병영 현황판 · 농지와 같은 `.frm-stroke`)
- * └────────────────────────────────────────────┘
- *   (나무 테 하나만큼 띄움 — 2026-11-18 기획자)
- * ┌ 가운데 판 ───────────────────────────────────┐
- * │ 🪖 수성군                                   │
- * │ [3인] …                                    │
- * │ [5인] …                                    │
- * └────────────────────────────────────────────┘
+ * [← 도시로]            부대 관리
+ * ┌ 머리 판 ─────────────────────────────────────┐
+ * │ ⚔ ♟5 💪1,234        │ 🪖 ━━ 미편성 ━━        │  ← 병영의 부대 메달 + 편성이면 기물 수 · 전투력, 아니면 주홍 붓 획
+ * └──────────────────────────────────────────────┘
+ * ┌ 공격대 판 ───────────────────────────────────┐
+ * │ ⚔  ♚꼬마 ♜꼬마 ♟꼬마 …                  [✔] │  ← 메달(왼쪽) · 꼬마 또는 미편성 붓 획 · 정상(파란 도장) / 이슈(경고) 표(오른쪽)
+ * │ [          편성하기 / 관리하기          ]   │  ← 금빛 두루마리, 바닥 명령 판 단추와 같은 크기
+ * └──────────────────────────────────────────────┘
+ * ┌ 수성군 판 ─ 같은 꼴 ───────────────────────────┐
+ * [ 출진하기 ]   ← 옥색 두루마리. 두 칸이 다 성립해야 켜진다
  * [ 뒤로 가기 ]
  * ```
  *
- * 2026-11-17 기획자 — 기물 머리 줄을 걷고 꼬마 왼쪽 앞에 제 기물 아이콘(꼬마의 반 크기)을 세운다. 꼬마는 기물 칸이 아니라
- * 기물 차례(`PIECE_TYPES`)대로 왼쪽부터 붙는다. 명령 패널의 [공격대 편성] · [수비대 편성](모드 고르기 팝업)은 걷었다 —
- * 줄을 누르는 것이 곧 그 칸으로 가는 길이다: 채운 줄은 부대 편집(`onOpen`), 빈 줄은 새 부대원 편집(`onFill`).
- * 판 맨 위에 「클릭해서 세부정보를 봅니다.」, 단 머리는 「돌격대」 · 「수성군」(+ 표지 열 제목 「준비」). 수성군의 기물은 북군 색.
- *
- * 2026-11-17 기획자(둘째) — 덜 찬 부대도 저장된다. 꼬마 다섯 자리를 조금 촘촘하게 하고 한 자리만큼 비운 오른쪽 벽에
- * 완성(`mk-done-blue`) · 덜 참(`mk-warn`) 표지. 줄 하나(`SquadLine`)와 단 머리(`SquadHead`)는 부대 편집의 맨 위 판이 그대로 빌린다.
+ * **이슈**는 칸이 비었거나 덜 찼을 때(부대원 셋 미만 등 `validateSquad`가 막는 것) — 표가 경고로 바뀌고 [출진하기]가 꺼진다.
+ * [편성하기]는 칸이 빈 때, 한 번이라도 저장한 칸(덜 찼어도)은 [관리하기] — 둘 다 그 칸의 부대 편집으로 간다.
+ * 줄 하나(`SquadLine`)는 부대 편집의 맨 위 판이 그대로 빌린다(그쪽은 기물 아이콘 · 단 머리를 그대로 쓴다).
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
-import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadPower, squadRow, squadSlot, validateSquad } from '@samchess/meta';
 import { legacyModeOf } from '../meta/legacyMode.ts';
 import { guidesEnabled } from './guideScript.ts';
 import type { PlayerProfile, Squad, SquadRole, SquadState } from '@samchess/meta';
@@ -40,6 +32,7 @@ import { placeBackdrop } from './backdrop.ts';
 import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon, ModeIcon } from './GameIcon.tsx';
+import type { GameIconName } from '../ui/gameIcon.ts';
 import { OfficerStand } from './OfficerArt.tsx';
 import { BlinkGlow, STAND_GLOW } from './BlinkGlow.tsx';
 import type { BlinkTone } from './BlinkGlow.tsx';
@@ -48,17 +41,20 @@ import { useLang } from '../i18n/useLang.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
 
 
-export function SquadListScreen({ profile, onBack, onOpen, onFill }: {
+export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
   profile: PlayerProfile;
   onBack: () => void;
-  /** 채운 줄 — 그 부대의 편집으로 (2026-11-17) */
+  /** 저장한 칸 — 그 부대의 편집으로 ([관리하기]) */
   onOpen: (id: string) => void;
-  /** 빈 줄 — 그 칸의 부대원 편집으로 */
+  /** 빈 칸 — 그 칸의 부대원 편집으로 ([편성하기]) */
   onFill: (mode: BattleMode, role: SquadRole) => void;
+  /** [출진하기] — 두 칸이 다 성립할 때만 켜진다 */
+  onMarch: () => void;
 }): React.JSX.Element {
   useLang();
-  // 첫 편성(2026-11-13 · 11-14 공격대 먼저) — 3v3 공격대가 완성될 때까지 그 줄이 빛난다
+  // 첫 편성(2026-11-13 · 11-14 공격대 먼저) — 공격대가 완성될 때까지 그 칸의 [편성하기]가 빛난다
   const cue = guidesEnabled() && firstSquadPending(profile);
+  const ready = ROLES.every((role) => squadStateOf(profile, squadAt(profile, role) ?? null) === 'done');
 
   return (
     <ScreenChrome
@@ -68,46 +64,73 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill }: {
     >
       <PlaceBar title={t('barracks.squads')} data={{ 'data-screen': 'squads', 'data-squad-count': profile.squads.length }} />
 
+      {/* 머리 판 — 한 줄 두 단: 왼쪽 공격대 · 오른쪽 수성군 (2026-12-02 기획자) */}
+      <section className="place-panel mkt-status sql-top" data-field="squads-status">
+        {ROLES.map((role) => <SquadBrief key={role} profile={profile} role={role} />)}
+      </section>
+
       <div className="place-body">
-        {/*
-          * 판 둘 — 위 판은 안내 + 돌격대(공격대), 가운데 판은 수성군(수비대). 사이는 판때기 나무 테 하나만큼 (2026-11-18 기획자).
-          * 감싸개(`.sql-pair`)가 가로 화면에서 둘을 왼쪽 단 한 덩이로 세운다(`landscape.css`)
-          */}
         <div className="sql-pair">
-          {(['attack', 'defense'] as const).map((role) => (
-            <section key={role} className="place-panel sqd-list" data-field={`squads-${role}`}>
-              {/* 안내 — 위 판 맨 윗줄, 단 머리와 같은 글꼴 · 왼쪽 정렬 (2026-11-17 기획자) */}
-              {role === 'attack' && <p className="bar-ttl sql-hint" data-field="hint">{t('squads.hint')}</p>}
-              <div className="sql-rows">
-                {/* 단 머리 → 칸 하나 (2026-11-30 부대 통합 — 그전에는 3v3 · 5v5 두 줄. 모드 아이콘은 화면 단계에서 걷는다) */}
-                <div className="sql-group" data-role={role}>
-                  <SquadHead role={role} />
-                  {[role].map(() => {
-                    const squad = squadAt(profile, role);
-                    const slot = squadSlot(role);
-                    const mode = legacyModeOf(squad?.picks.length ?? SQUAD_MAX);
-                    return (
-                      <SquadLine
-                        key={slot} profile={profile} mode={mode} role={role} squad={squad ?? null}
-                        cue={cue && slot === 'atk'}
-                        onPress={() => (squad ? onOpen(squad.id) : onFill(mode, role))}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-          ))}
+          {ROLES.map((role) => {
+            const squad = squadAt(profile, role) ?? null;
+            const mode = legacyModeOf(squad?.picks.length ?? SQUAD_MAX);
+            const saved = !!squad && squad.picks.length > 0;
+            return (
+              <section key={role} className="place-panel sqd-list" data-field={`squads-${role}`}>
+                <SquadLine profile={profile} mode={mode} role={role} squad={squad} badge />
+                {/* 금빛 두루마리 — 빈 칸은 [편성하기], 한 번이라도 저장한 칸은 [관리하기] */}
+                <button className="btn wide sql-go" data-action={saved ? 'open' : 'fill'} data-role={role}
+                  data-guide-cue={cue && role === 'attack' ? '' : undefined}
+                  onClick={() => (squad && saved ? onOpen(squad.id) : onFill(mode, role))}>
+                  <span className="lbl">{t(saved ? 'squads.manage' : 'squads.form')}</span>
+                </button>
+              </section>
+            );
+          })}
         </div>
 
-        {/* 명령 패널 — [뒤로 가기] 하나 (2026-11-17 기획자 — [공격대 편성] · [수비대 편성]은 줄 누르기로 갈음) */}
+        {/* 명령 판 — [출진하기](옥색, 두 칸이 다 성립해야 켜진다) · [뒤로 가기] */}
         <section className="place-panel cmd-panel sqd-acts">
+          <button className="btn wide primary" data-action="march" disabled={!ready} onClick={onMarch}>
+            <span className="lbl">{t('squads.march')}</span>
+          </button>
           <button className="btn wide" data-action="backBottom" onClick={onBack}>
             <span className="lbl">{stripBackArrow(t('match.back'))}</span>
           </button>
         </section>
       </div>
     </ScreenChrome>
+  );
+}
+
+const ROLES = ['attack', 'defense'] as const;
+
+/** 병영의 부대 메달 — 공격대 교차한 칼 · 수성군 투구 */
+export const ROLE_BADGE: Record<SquadRole, GameIconName> = { attack: 'mode-attack-badge', defense: 'tut-next' };
+
+/**
+ * 머리 판의 한 단 — 메달 + (편성이면 기물 수 · 전투력, 비었으면 주홍 붓 획 「미편성」). 병영 부대 줄과 같은 그림 · 같은 셈
+ * (전투력은 성립한 부대만 — 덜 찬 부대는 「—」)
+ */
+function SquadBrief({ profile, role }: { profile: PlayerProfile; role: SquadRole }): React.JSX.Element {
+  const squad = squadAt(profile, role) ?? null;
+  const state = squadStateOf(profile, squad);
+  const power = squad && state === 'done' ? squadPower(profile, squad) : null;
+  const attack = role === 'attack';
+  return (
+    <span className="sql-brief" data-role={role} data-state={state}>
+      <GameIcon name={ROLE_BADGE[role]} label={t(attack ? 'barracks.force.attack' : 'barracks.squad.defense')} className="sql-brief-badge" />
+      {state === 'empty' ? (
+        <span className="frm-stroke frm-stroke-locked sql-brief-mark" data-field="unformed">{t('barracks.squad.unformed')}</span>
+      ) : (
+        <>
+          <GameIcon name={attack ? 'mode-3v3' : 'mode-3v3-foe'} label={t('barracks.force.count')} className="sql-brief-ic" />
+          <b className="sql-brief-n" data-field="count">{squad?.picks.filter((p) => p.officer).length ?? 0}</b>
+          <GameIcon name="stat-power-badge" label={t('barracks.force.power')} className="sql-brief-badge sql-brief-pw" />
+          <b className="sql-brief-n" data-field="power">{power === null ? '—' : power.toLocaleString()}</b>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -139,17 +162,22 @@ export function squadStateOf(profile: PlayerProfile, squad: Squad | null): Squad
  * 빈 줄은 주홍 붓 획 「미편성」(병영 현황판과 같은 문구 · 같은 획).
  * `onPress`가 없으면 눌리지 않는 판(부대 편집의 맨 위 판)이다.
  */
-export function SquadLine({ profile, mode, role, squad, cue = false, onPress }: {
+export function SquadLine({ profile, mode, role, squad, cue = false, onPress, badge = false }: {
   profile: PlayerProfile; mode: BattleMode; role: SquadRole; squad: Squad | null; cue?: boolean; onPress?: () => void;
+  /** 부대 관리의 꼴(2026-12-02) — 왼쪽은 병영의 부대 메달, 빈 칸에도 오른쪽에 이슈(경고) 표 */
+  badge?: boolean;
 }): React.JSX.Element {
   const state = squadStateOf(profile, squad);
   const row = squad && state !== 'empty' ? squadRow(profile, squad) : null;
   const members = row ? PIECE_TYPES.flatMap((piece) => row.members.filter((m) => m.piece === piece)) : [];
   const names = members.map((m) => pickOfficerNameById(m.officer, m.name));
-  const markLabel = state === 'done' ? t('barracks.squad.formed') : t('barracks.squad.partial');
+  const markLabel = t(state === 'done' ? 'barracks.squad.formed' : state === 'empty' ? 'barracks.squad.unformed' : 'barracks.squad.partial');
   const inner = (
     <>
-      <span className="sql-mode"><ModeIcon mode={mode} foe={role === 'defense'} /></span>
+      <span className="sql-mode">
+        {badge ? <GameIcon name={ROLE_BADGE[role]} label={t(role === 'attack' ? 'barracks.force.attack' : 'barracks.squad.defense')} />
+          : <ModeIcon mode={mode} foe={role === 'defense'} />}
+      </span>
       {row ? (
         <span className="sql-team">
           {members.map((m) => {
@@ -166,12 +194,12 @@ export function SquadLine({ profile, mode, role, squad, cue = false, onPress }: 
           })}
         </span>
       ) : (
-        <span className="sql-fill" data-field="empty">
+        <span className="sql-fill" data-field="empty" data-badge={badge ? '1' : undefined}>
           <span className="frm-stroke frm-stroke-locked sql-unformed">{t('barracks.squad.unformed')}</span>
         </span>
       )}
-      {row && (
-        <span className="sql-mark" data-field="mark" data-state={state} title={state === 'partial' && row.problem ? `${markLabel} — ${row.problem}` : markLabel}>
+      {(row || badge) && (
+        <span className="sql-mark" data-field="mark" data-state={state} title={state === 'partial' && row?.problem ? `${markLabel} — ${row.problem}` : markLabel}>
           <GameIcon name={state === 'done' ? 'mk-done-blue' : 'mk-warn'} label={markLabel} />
         </span>
       )}

@@ -847,6 +847,8 @@ export function App(): React.JSX.Element {
         setScreen(squad ? { name: 'squadEdit', draft: squad, base: squad } : { name: 'squads' });
       }}
       onFill={(_mode, role) => setScreen({ name: 'squadEdit', draft: emptySquad(role), base: null })}
+      // [출진하기] — 그 뒤 화면(야전 · AI 단계전)은 다음 걸음에서 만든다. 그때까지는 옛 출정하기로
+      onMarch={() => setScreen({ name: 'sortie' })}
     />
   );
 

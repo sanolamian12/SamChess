@@ -6020,6 +6020,29 @@ button.sql-row:hover { background: #3a2c1e14; }
 .sql-mark .gic img { height: 1.52rem; filter: drop-shadow(0 1px 1px #0006); }   /* 0.8배 (2026-11-17 기획자, 1.9 → 1.52rem) */
 .sql-fill .sql-unformed { min-width: 80%; font-size: .9rem; }
 
+/* ── 부대 관리 (2026-12-02 기획자, 부대 통합 5단계) ── */
+/* 머리 판 — 한 줄 두 단(왼쪽 공격대 · 오른쪽 수성군): 병영의 부대 메달 + 기물 수 · 전투력, 비었으면 주홍 붓 획 */
+.place-panel.mkt-status.sql-top { grid-template-columns: 1fr 1fr; gap: 0 .6rem; }
+.sql-brief { display: flex; align-items: center; gap: .25rem; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sql-brief + .sql-brief { border-left: 2px solid #3a2c1e33; padding-left: .6rem; }
+.sql-brief .sql-brief-badge img { height: 1.9rem; width: auto; }
+.sql-brief .sql-brief-ic img { height: 1.5rem; width: auto; }
+.sql-brief .sql-brief-pw { margin-left: .2rem; }
+.sql-brief-n { font-size: 1rem; font-weight: 700; color: #221407; }
+.sql-brief-mark { flex: 1; min-width: 0; font-size: .9rem; text-align: center; }
+/* 칸 판 — [메달][꼬마 또는 미편성 붓 획][정상 · 이슈 표], 그 아래 폭을 다 쓰는 [편성하기] · [관리하기] */
+.scr-squads .sqd-list { gap: .35rem; }
+.sql-fill[data-badge] { grid-column: 2 / 3; }
+/* 금빛 두루마리 — 바닥 명령 판 단추와 같은 크기 · 글자(1.17rem 굵게). 화면의 미색 목판 규칙(0,5,0)을 이겨야 해서 0,7,0 */
+.scr-squads .place-panel .btn.wide.sql-go:not(.ghost):not(.primary) {
+  background: transparent; background-size: 100% 100%; justify-content: center;
+  border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
+  border-image: url(ui/btn-alert.png) 12% 11% fill;
+  border-radius: 0; color: #4a2e12; text-shadow: 0 1px 0 #fff3c080;
+}
+.sql-go, .sql-go .lbl { font-size: 1.17rem; font-weight: 700; }
+.scr-squads .place-panel .btn.wide.sql-go:not(.ghost):not(.primary):hover { filter: brightness(1.08) drop-shadow(0 0 .2rem #f0d48a88); }
+
 
 /* 부대 한 줄 — 남색 상자를 걷어내고 장부의 양피지가 비치게, 줄 사이는 가짜 붓선
    (`.scr-officers .ofc-row`와 같은 그라디언트·같은 이유). 붓선은 `.sqd-row`에
