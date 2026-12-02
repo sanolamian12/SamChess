@@ -656,7 +656,7 @@ def render_frame(rgb: np.ndarray, alpha: np.ndarray, body: dict, size: int) -> I
 
 # 기획자가 원본에서 잔디판을 손으로 지운 장수(2026-11-15) — 옷단이 잔디와 색 · 높이가 같아
 # 잔디 지우기가 옷단을 깎았다. 원본이 이미 깨끗하므로 잔디 지우기를 건너뛴다.
-GRASS_FREE = {"간옹", "노숙", "민순", "뇌동", "순상", "오란", "조잠", "주령", "진응", "진장", "채모", "하후덕", "형도영", "황충"}  # 순상 · 오란 · 조잠 · 주령 · 진응 · 진장 · 채모: 원본에 잔디판이 없고 연녹색 바지 · 초록 갑옷 · 초록 바지 · 연두 갑옷 · 옅은 쑥색 갑옷 · 초록 옷자락 · 청록 갑옷 하체 · 청록 옷자락(하후덕 마법) · 발치의 초록 기운(형도영 마법) · 초록 바지(황충)을 잔디로 깎았다(2026-11-19 · 20 · 25 · 26 · 27 · 28)
+GRASS_FREE = {"간옹", "김선", "노숙", "민순", "뇌동", "순상", "오란", "조잠", "주령", "진응", "진장", "채모", "하후덕", "형도영", "황충"}  # 순상 · 오란 · 조잠 · 주령 · 진응 · 진장 · 채모: 원본에 잔디판이 없고 연녹색 바지 · 초록 갑옷 · 초록 바지 · 연두 갑옷 · 옅은 쑥색 갑옷 · 초록 옷자락 · 청록 갑옷 하체 · 청록 옷자락(하후덕 마법) · 발치의 초록 기운(형도영 마법) · 초록 바지(황충)을 잔디로 깎았다(2026-11-19 · 20 · 25 · 26 · 27 · 28). 김선: 올리브 갑옷 다리에 구멍(2026-12-02)
 
 # 초록 옷단이 잔디판 바로 위까지 내려와 잔디로 함께 지워지는 장수(2026-11-16, 관우 책략 칸의 앞자락 — 기획자) — 발에서
 # 이만큼(원본 px) 위까지만 잔디를 찾는다. 관우: 잔디판 윗선은 발 위 18~27px, 앞자락 아래끝은 발 위 40px
@@ -825,11 +825,20 @@ def fill_box_holes(rgb: np.ndarray, fg: np.ndarray, alpha: np.ndarray, boxes
     return rgb, fg | fill, np.where(fill, 255.0, alpha)
 
 
+# 원본 네 가장자리에 그어진 테두리 줄(배경을 걷으면 점선으로 남는다)을 이만큼(원본 px) 지운다 — 칸 나눔 줄 지우기
+# (`strip_dividers`)는 안쪽 경계만 본다(2026-12-02 기획자 — 노숙 · 여범 피격 칸 오른쪽 점선, 김선 머리 위 가로줄)
+EDGE_CUT = {"김선": 6, "노숙": 7, "여범": 8}
+
+
 def build_one(path: Path, sizes: tuple[int, ...]) -> tuple[list[Image.Image], bool, str | None]:
     """칸 크기마다 한 장씩. 배경 제거·몸통 찾기·잔디 제거는 **한 번만** 한다 —
     크기별로 따로 돌리면 시간이 배로 들고, 판단이 같으니 결과도 같다."""
     rgb, alpha, from_jpg = load(path)
     alpha, _ = strip_dividers(alpha, rgb)
+    if path.stem in EDGE_CUT:
+        alpha = alpha.copy()
+        e = EDGE_CUT[path.stem]
+        alpha[:, :e] = alpha[:, -e:] = alpha[:e] = alpha[-e:] = 0
     if path.stem in HAZE_DROP:
         alpha = drop_haze(alpha)
     if path.stem in FRINGE_WIDE:

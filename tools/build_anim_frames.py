@@ -134,11 +134,13 @@ TRUST: set[tuple[str, str]] = ({(n, "공격") for n in _ATK3} | {(n, "이동") f
 FULL_IDLE0 = set(_FULL)          # 평상 첫 칸이 0칸(지금 자세)도 대신한다
 # 2차(검토 문서 G) — 1차 꼴이 아니던 장수가 새 꼴로 다시 온다. 받기 전(`R2_SINCE`보다 옛 파일)은 옛 꼴로 자른다
 from build_anim_rework import R2_ATTACK3 as _R2A, R2_HURT4 as _R2H, R2_SINCE, R2_WALK3 as _R2W  # noqa: E402
-R2_PENDING: set[tuple[str, str]] = set()
-for _ns, _m, _g in ((_R2A, "공격", (1, 3)), (_R2W, "이동", (1, 3)), (_R2H, "피격", (1, 4))):
+from build_anim_rework import R3_ATTACK3 as _R3A, R3_SINCE, R3_WALK3 as _R3W  # noqa: E402
+R2_PENDING: dict[tuple[str, str], int] = {}   # (이름, 동작) → 이 시각보다 옛 파일은 옛 꼴로
+for _ns, _m, _g, _t in ((_R2A, "공격", (1, 3), R2_SINCE), (_R2W, "이동", (1, 3), R2_SINCE), (_R2H, "피격", (1, 4), R2_SINCE),
+                        (_R3A, "공격", (1, 3), R3_SINCE), (_R3W, "이동", (1, 3), R3_SINCE)):
     for _n in _ns:
         if (_n, _m) not in GRID_FOR:
-            R2_PENDING.add((_n, _m))
+            R2_PENDING[(_n, _m)] = _t
             GRID_FOR[(_n, _m)] = _g
             TRUST.add((_n, _m))
 
@@ -152,7 +154,7 @@ POSE_CELL = {"평상": 0, "이동": 4, "공격": 9, "피격": 14}
 # 칸 하나씩 좌우 뒤집기 — 다 구운 칸을 몸통 중심 축으로 (검토 문서 E, 2026-11-30 기획자가 재생판에서 짚은 칸)
 CELL_FLIP: dict[str, set[int]] = {
     "두습": {15}, "마초": {15}, "미방": {15, 16}, "법정": {14}, "사정": {14}, "서성": {14}, "손건": {15, 16},
-    "뇌동": {9}, "동소": {9},
+    "뇌동": {9},
     "송비": {14}, "송헌": {14}, "여광": {14}, "장완": {14}, "장임": {14}, "저수": {14}, "정봉": {14}, "정욱": {14},
     "주창": {14}, "주태": {14}, "학소": {14}, "허사": {14},
     "왕위": {15, 16}, "후루": {8},
@@ -160,7 +162,7 @@ CELL_FLIP: dict[str, set[int]] = {
 # 2차(검토 문서 H, 2026-12-01) — **1차를 구운 그림을 보고** 짚은 칸이라 위 표와 XOR(1차에 뒤집은 칸을 다시 짚으면 되돌아간다).
 # 후루 8은 1차 표에 「후류」로 잘못 적혀 한 번도 안 걸렸다 — 위 표의 이름을 고쳤으니 여기 다시 적지 않는다
 CELL_FLIP2: dict[str, set[int]] = {
-    "기령": {7, 8, 9, 14, 15, 16, 17}, "동소": {7, 8, 9, 14, 15}, "서서": {7},
+    "기령": {7, 8, 9, 14, 15, 16, 17}, "동소": {14, 15}, "서서": {7},
     "방덕": {15}, "법정": {14, 15, 16, 17}, "서영": {14, 15, 16}, "장료": {15, 16, 17}, "장임": {14, 15, 16, 17},
     "장획": {14}, "정욱": {14, 15, 16, 17}, "학소": {14, 15, 16, 17}, "후성": {14},
 }
@@ -173,12 +175,17 @@ SWAP_89 = {"장료", "정보", "주창", "모개"}   # 모개는 2차(검토 문
 # 발밑에 그려진 땅(물웅덩이 · 마법진 바닥)을 지우는 칸 — 발 언저리 띠에서 푸른빛이 도는 픽셀만 (검토 문서 F — 마량 마법 13)
 GROUND_ERASE = {("마량", 13)}
 GROUND_BAND = (40, 12)   # 발(`FOOT`) 위 · 아래로 이만큼(굽는 해상도)
+# 3차(검토 문서 I, 2026-12-02) — 2차까지 구운 그림을 보고 짚은 칸. 위 표들과 XOR(기령은 2차 뒤집기를 도로 되돌린다)
+# 동소 공격 7 ~ 9는 1차 · 2차 표에서 뺐다 — 3차에 공격 세 장을 새로 받아(오른쪽을 본다) 옛 그림에 맞춘 뒤집기가 새 그림을 왼쪽으로 돌렸다
+CELL_FLIP3 = {"기령": {7, 8, 9, 14, 15, 16, 17}, "뇌동": {7, 8, 9, 15, 16, 17}, "장완": {14, 15, 16, 17}}
+# 칸 하나만 키우기(몸통 중심 · 발 자리를 축으로) — 동작째 배율(`anim_frames_fix.tsv`)을 걸면 다른 칸까지 커진다(검토 문서 I)
+CELL_SCALE = {("허저", 9): 1.1}
 
 
 def check_names() -> None:
     """손으로 적은 표의 이름이 명단에 있는가 — 「후류」(후루)처럼 틀린 이름은 아무 말 없이 안 걸렸다(2026-12-01)."""
     names = {o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
-    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
+    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_FLIP3, *(n for n, _ in CELL_SCALE), *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
             *(n for n, _ in DROP_BOTTOM), *(s.split("_")[0] for s in TINT_KEEP | SPLIT_BY_PART)}
     bad = sorted(used - names)
     if bad:
@@ -520,6 +527,15 @@ def person(alpha: np.ndarray) -> dict:
             "upright": (bot - top + 1) / cw >= UPRIGHT, "side": side}
 
 
+def scale_about(img: np.ndarray, cx: float, foot: float, k: float) -> np.ndarray:
+    """칸을 (cx, foot)을 축으로 k배 — 넘치는 것은 잘린다(`CELL_SCALE`)."""
+    h, w = img.shape[:2]
+    im = Image.fromarray(img, "RGBA").resize((round(w * k), round(h * k)), Image.LANCZOS)
+    out = Image.new("RGBA", (w, h))
+    out.paste(im, (round(cx - cx * k), round(foot - foot * k)))
+    return np.asarray(out)
+
+
 def mirror_about(img: np.ndarray, cx: float) -> np.ndarray:
     """좌우 반전 — 축은 몸통 중심 `cx`(칸 가운데로 뒤집으면 몸이 옆으로 옮겨 다른 칸과 어긋난다). 밀려 나간 곳은 비운다."""
     w = img.shape[1]
@@ -596,7 +612,7 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
         return None
     rows, cols = grid or GRID_FOR.get((name, motion), GRID[motion])
     trust = grid is not None or (name, motion) in TRUST
-    if grid is None and (name, motion) in R2_PENDING and path.stat().st_mtime < R2_SINCE:
+    if grid is None and (name, motion) in R2_PENDING and path.stat().st_mtime < R2_PENDING[(name, motion)]:
         rows, cols = GRID[motion]   # 2차 그림이 아직 안 왔다 — 옛 그림을 옛 꼴로
         trust = False
     cells = split_cells(path, rows, cols)
@@ -835,7 +851,12 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
     if o["name"] in SWAP_89:
         frames[8], frames[9] = frames[9], frames[8]
         report["swap89"] = True
-    for n in sorted(set(CELL_FLIP.get(o["name"], ())) ^ set(CELL_TURN.get(o["name"], ())) ^ CELL_FLIP2.get(o["name"], set())):
+    for (nm, n), k in CELL_SCALE.items():
+        if nm == o["name"]:
+            frames[n] = scale_about(frames[n], person(frames[n][..., 3])["cx"], FOOT, k)
+            report.setdefault("cell_scale", {})[n] = k
+    for n in sorted(set(CELL_FLIP.get(o["name"], ())) ^ set(CELL_TURN.get(o["name"], ())) ^ CELL_FLIP2.get(o["name"], set())
+                    ^ CELL_FLIP3.get(o["name"], set())):
         frames[n] = mirror_about(frames[n], person(frames[n][..., 3])["cx"])
         report.setdefault("cell_flip", []).append(n)
     return np.concatenate(frames, axis=1), report, sorted(set(real), key=list(GRID).index)

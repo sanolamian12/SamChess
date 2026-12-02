@@ -64,6 +64,12 @@ R2_REDESIGN = {"마속"}
 R2_SINCE = 1796119246
 R2_NAMES = set(R2_ATTACK3) | set(R2_WALK3) | set(R2_HURT4) | R2_REDESIGN | set(R2_MAGIC4) | {n for n, _ in R2_CELLS}
 
+# ── 3차(2026-12-02, 검토 문서 I). 작업판은 3차만 보인다. 받기 전(`R3_SINCE`보다 옛 파일)은 옛 꼴로 자른다
+R3_ATTACK3 = ["동소", "오의"]   # 오의: 공격 자세(9칸) 칼끝이 액션 시트 240² 칸에서 양쪽 다 잘려 있다
+R3_WALK3 = ["채중"]
+R3_SINCE = 1796171608
+R3_NAMES = set(R3_ATTACK3) | set(R3_WALK3)
+
 # 기획자가 준 까닭 — 작업판 머리에 보인다
 WHY: dict[str, list[str]] = {}
 def why(names, text):
@@ -101,6 +107,9 @@ why2(R2_WALK3, "2차 — 이동 세 장을 다시")
 why2("법정", "2차 — 마법 네 장을 다시 — 원본부터 허리 아래가 잘려 발이 없다")
 why2("황권", "2차 — 피격 14칸 하나를 다시 — 다리 한쪽이 상했다")
 why2("동탁", "2차 — 피격 네 장(14 ~ 17칸)을 다시 — 얼굴이 상했다")
+why2(["동소"], "3차 — 공격 세 장을 다시")
+why2(["오의"], "3차 — 공격 세 장을 다시 — 공격 자세(9칸)의 칼끝이 옛 액션 시트에서 잘려 있다")
+why2(R3_WALK3, "3차 — 이동 세 장을 다시")
 why2("마속", "2차 — 초록 옷 · 검은 머리가 지우기에 상한다 → 머리는 짙은 갈색, 옷은 밝은 비취색으로 다시 그린다. "
      "① 평상을 먼저 받아 원본/에 저장 → 알려 주시면 그 평상으로 나머지 넷의 참고 그림을 다시 만든다")
 
@@ -634,7 +643,7 @@ def main() -> int:
         rd = csv.reader(f, delimiter="\t")
         next(rd)
         table = {r[0]: {"holds": r[1], "idle_en": r[3], "holds_ko": r[4] if len(r) > 4 else r[1]} for r in rd if r}
-    names = R2_NAMES
+    names = R3_NAMES
     bad = sorted(n for n in names if n not in officers)
     if bad:
         print(f"명단에 없는 이름 — {bad}", file=sys.stderr)
@@ -665,7 +674,10 @@ def main() -> int:
         if name in R2_WALK3:
             add("2차 이동", f"{name}_이동", "walk3", "평상 · 옛 이동 자세",
                 "<b>이동 3칸</b> — 4 · 5 · 6칸을 모두 대신한다 (옆모습, 오른쪽으로)", walk3(o, row))
-        if name in R2_ATTACK3:
+        if name in R3_WALK3:
+            add("3차 이동", f"{name}_이동", "walk3", "평상 · 옛 이동 자세",
+                "<b>이동 3칸</b> — 4 · 5 · 6칸을 모두 대신한다 (옆모습, 오른쪽으로)", walk3(o, row))
+        if name in R2_ATTACK3 or name in R3_ATTACK3:
             if name in SPECIAL_ATTACK:
                 lab = SPECIAL_ATTACK[name][0]
                 variants, cat = {lab: attack3(o, row, None)}, lab
@@ -673,7 +685,7 @@ def main() -> int:
                 cs = cats_for(name)
                 cat = cs[weapon_cat(row["holds"], name)][0]
                 variants = {cs[c][0]: attack3(o, row, c) for c in cs}
-            add("2차 공격", f"{name}_공격", "attack3", "평상 · 옛 공격 자세",
+            add(("3차" if name in R3_ATTACK3 else "2차") + " 공격", f"{name}_공격", "attack3", "평상 · 옛 공격 자세",
                 "<b>공격 3칸</b> — 평상 → 새 3칸, <b>셋째 칸이 공격 자세(9칸)를 대신한다</b>", variants[cat], variants, cat)
         if name in R2_MAGIC4:
             add("2차 마법", f"{name}_마법", "magic4", "평상 · 옛 마법 자세",
