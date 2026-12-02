@@ -1236,7 +1236,7 @@
   "farm.raidFight": "Repelir bandidos",
   "farm.manage": "Gerir sentinelas",
   "farm.toTown": "Ir para a vila",
-  "farm.slot.open": "Designar sentinela",
+  "farm.slot.open": "Designar membro",
   "farm.slot.locked": "Desbloqueia no Nv{n}",
   "farm.info.raidCount": "Bandidos ({n})",
   "farm.piece.change": "Trocar peça",

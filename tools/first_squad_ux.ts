@@ -80,7 +80,7 @@ try {
 
   // ── 부대원: King → Rock → Queen(기물 바꾸기 단추) → [부대 배치] — 빈 칸을 누르면 곧장 여기다 ──
   await page.click('[data-slot="atk-3v3"]');
-  /** 줄의 「대원 지정 가능」 → 장수 일람에서 줄 → 카드의 [선택하기] (2026-11-17 — 농지와 같다). 줄마다 다른 장수 — 이미 선 장수를 고르면 두 줄이 맞바꾼다 */
+  /** 줄의 「부대원 지정」 → 장수 일람에서 줄 → 카드의 [선택하기] (2026-11-17 — 농지와 같다). 줄마다 다른 장수 — 이미 선 장수를 고르면 두 줄이 맞바꾼다 */
   const choose = async (row: number): Promise<void> => {
     await page.click(`[data-action="pickOfficer"][data-row="${row}"]`);
     await page.waitForSelector('[data-modal="officerPick"] .ofc-row[data-officer]');

@@ -1236,7 +1236,7 @@
   "farm.raidFight": "Repeler bandidos",
   "farm.manage": "Gestionar centinelas",
   "farm.toTown": "Ir al pueblo",
-  "farm.slot.open": "Asignar centinela",
+  "farm.slot.open": "Asignar miembro",
   "farm.slot.locked": "Se desbloquea en Nv{n}",
   "farm.info.raidCount": "Bandidos ({n})",
   "farm.piece.change": "Cambiar pieza",

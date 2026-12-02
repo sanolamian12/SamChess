@@ -11,7 +11,7 @@
  * │ 구성원 변경 (2/3 명)                         │
  * │ 기물   명단        레벨  상태  병기구          │
  * │ ♚     꼬마 가후    Lv1   💪    —             │  ← 찬 줄을 누르면 장수 카드의 [해제하기]
- * │ ♜     ━ 대원 지정 가능 ━                     │  ← 빈 자리(옥색 획) → 장수 고르기
+ * │ ♜     ━ 부대원 지정 ━                     │  ← 빈 자리(옥색 획) → 장수 고르기
  * │ ♛ …                                        │  ← King 밖의 기물 아이콘은 눌러서 바꾼다
  * │       ━ 자리 없음 ━                          │  ← 3v3의 아래 두 줄은 흐리게
  * └────────────────────────────────────────────┘
@@ -323,8 +323,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
               }
               const slot = draft.slots[i]!;
               // 기물은 원형 금테 — King은 검정 바탕(못 바꾼다), 나머지는 밝은 베이지(눌러서 바꾼다) (2026-12-03 기획자)
-              const pc = slot.piece === 'King' ? <span className="sqe-pc sqe-pc-king" data-piece="King"><PieceArt piece="King" side={squad.role} /></span> : (
-                <button className="frm-pc-btn sqe-pc" data-action="swapPiece" data-field={`piece-${i}`} data-piece={slot.piece} title={t('farm.piece.change')}
+              const pc = slot.piece === 'King' ? <span className="pc-medal pc-medal-king" data-piece="King"><PieceArt piece="King" side={squad.role} /></span> : (
+                <button className="frm-pc-btn pc-medal" data-action="swapPiece" data-field={`piece-${i}`} data-piece={slot.piece} title={t('farm.piece.change')}
                   onClick={(e) => { e.stopPropagation(); setSwapRow(i); }}>
                   <PieceArt piece={slot.piece} side={squad.role} />
                 </button>

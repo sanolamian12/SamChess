@@ -1236,7 +1236,7 @@
   "farm.raidFight": "Respingi i banditi",
   "farm.manage": "Gestisci sentinelle",
   "farm.toTown": "Al villaggio",
-  "farm.slot.open": "Assegna sentinella",
+  "farm.slot.open": "Assegna membro",
   "farm.slot.locked": "Si sblocca al Lv{n}",
   "farm.info.raidCount": "Banditi ({n})",
   "farm.piece.change": "Cambia pezzo",

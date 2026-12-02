@@ -10,7 +10,7 @@
  * ┌ 보초병 배치 (1/3 명) ─────────────────┐   ← 들어오자마자 보이고, 여기서 다 한다
  * │ 기물  명단          레벨  상태  병기구   │
  * │ ♚    (꼬마) 가후    Lv5   건강   [검]    │   ← 누르면 장수 카드 — 붉은 [해제하기] · [뒤로 가기]
- * │ ♜    ~~ 대원 지정 가능 ~~(옥색 붓 획)    │   ← 누르면 장수 일람 팝업(줄 → 카드의 [선택하기])
+ * │ ♜    ~~ 부대원 지정 ~~(옥색 붓 획)    │   ← 누르면 장수 일람 팝업(줄 → 카드의 [선택하기])
  * │ ♝    ~~ 레벨 4 해금 ~~(주홍 붓 획)       │   ← 자리는 늘 다섯, 못 연 자리는 잠김
  * └──────────────────────────────────────┘
  *          [ 도적단 퇴치 ]                     ← 도적떼가 와 있을 때만
@@ -244,7 +244,7 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
 
       <div className="place-body frm-body-guards">
         {/* 보초병 배치 판 — 들어오자마자 보이고 여기서 다 한다(2026-11-16 기획자). 자리는 늘 다섯, 농지 레벨이 못 연 자리는 잠김.
-            빈 자리 「대원 지정 가능」 → 장수 고르기, 찬 줄 → 장수 카드의 [해제하기], 기물 아이콘 → 기물 바꾸기(King 줄 제외) */}
+            빈 자리 「부대원 지정」 → 장수 고르기, 찬 줄 → 장수 카드의 [해제하기], 기물 아이콘 → 기물 바꾸기(King 줄 제외) */}
         {level > 0 && (
           <section className="place-panel frm-guards" data-field="guardList">
             {/* 제목 — 「보초병 배치 (n/m 명)」, 왼쪽 벽 (현황판에서 옮겨 왔다) */}
@@ -268,12 +268,13 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
                 const inst = officer ? profile.roster[officer] : undefined;
                 // 기물 칸 — 고치는 중이고 열린 자리이며 King 줄이 아니면 눌러서 바꾼다
                 const swappable = open && piece !== 'King';
+                // 원형 금테(부대 편집과 같은 `pc-medal`, 2026-12-03 기획자) — King은 검정 바탕, 나머지는 밝은 베이지
                 const pc = swappable ? (
-                  <button className="frm-pc-btn" data-action="swapPiece" data-piece={piece} title={t('farm.piece.change')}
+                  <button className="frm-pc-btn pc-medal" data-action="swapPiece" data-piece={piece} title={t('farm.piece.change')}
                     onClick={(e) => { e.stopPropagation(); setError(null); setSwapRow(i); }}>
                     <PieceArt piece={piece} />
                   </button>
-                ) : <PieceArt piece={piece} />;
+                ) : <span className={piece === 'King' ? 'pc-medal pc-medal-king' : 'pc-medal'} data-piece={piece}><PieceArt piece={piece} /></span>;
                 if (!open) {
                   // 잠긴 자리 — 주홍 붓 획 위에 「레벨 N 해금」(자리 i는 농지 Lv i+1에 열린다)
                   return (
@@ -284,7 +285,7 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
                   );
                 }
                 if (!officer || !data || !inst) {
-                  // 빈 자리 — 옥색 붓 획 「대원 지정 가능」. 고치는 중에만 눌린다
+                  // 빈 자리 — 옥색 붓 획 「부대원 지정」. 고치는 중에만 눌린다
                   return (
                     <div key={i} className="frm-grow" data-row={i} data-piece={piece} data-empty="1">
                       <span className="pc">{pc}</span>

@@ -1236,7 +1236,7 @@
   "farm.raidFight": "Дээрэмчдийг хөөх",
   "farm.manage": "Харуул удирдах",
   "farm.toTown": "Тосгон руу",
-  "farm.slot.open": "Харуул томилох",
+  "farm.slot.open": "Гишүүн томилох",
   "farm.slot.locked": "Түвшин {n}-д нээгдэнэ",
   "farm.info.raidCount": "Дээрэмчид ({n})",
   "farm.piece.change": "Дүрс солих",

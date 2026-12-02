@@ -205,7 +205,7 @@ try {
   const empties = await page.$$eval('.frm-grow[data-empty="1"]', (els) => els.map((e) => (e as HTMLElement).dataset['piece']));
   if (empties.join() !== 'King,Rock') await fail(`빈 줄이 농지 Lv2의 두 자리가 아니다 — [${empties.join()}]`);
   if (await page.$('.frm-grow [data-action="releaseGuard"]')) await fail('줄에 [해제]가 남아 있다 — 장수 카드로 옮겼다');
-  /** 빈 자리 「대원 지정 가능」 → 장수 일람 팝업에서 고를 수 있는 장수 줄 → 카드의 [선택하기] */
+  /** 빈 자리 「부대원 지정」 → 장수 일람 팝업에서 고를 수 있는 장수 줄 → 카드의 [선택하기] */
   const pickFor = async (piece: string, nth = 0): Promise<void> => {
     await page.click(`.frm-grow[data-piece="${piece}"] [data-action="pickGuard"]`);
     await page.waitForSelector('[data-modal="officerPick"]');
