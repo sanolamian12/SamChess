@@ -420,6 +420,8 @@ export class DuelLayer {
     const since = this.now() - sc.at;
     const box = el('div', 'dl-scene');
     box.dataset.scene = String(sc.n);
+    // 한 장 통째(`whole`) — 두 반쪽에 같은 그림을 깔아 잇댄 자리가 안 보인다. 상대 그림이면 통째로 뒤집는다(`mirror`)
+    if (url.whole) box.dataset.whole = url.mirror ? 'mirror' : '1';
     const half = (cls: string, src: string): HTMLElement => {
       const h = el('div', cls);
       h.style.backgroundImage = `url(${src})`;

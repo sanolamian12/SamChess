@@ -10551,7 +10551,12 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 .tut-intro-done { margin: 0; font-size: .9rem; color: #b8a97c; }
 .tut-intro-done[data-done="1"] { color: #8fd6ad; font-weight: 700; }
 .tut-intro-done .gic img { height: 1.7em; }
+/* 소개 글만 가운데로 — 조건 판(이름표 · 아이콘 · 글)은 왼쪽 그대로 (2026-12-02 기획자) */
+.tut-intro-story { text-align: center; }
 .tut-intro-go .gic { gap: .35em; }
+/* [다시하기] — 파란 체크는 단추 왼쪽 끝에 붙이고 글자는 단추 가운데 (2026-12-02 기획자) */
+.tut-intro-go[data-done="1"] { position: relative; }
+.tut-intro-go[data-done="1"] .gic img { position: absolute; left: .55rem; top: 50%; transform: translateY(-50%); }
 /* 소개 패널의 두 단추 — 병영 바닥 명령 판(`.cmd-panel`)과 같은 1.17rem 굵게(2026-12-01 기획자) */
 .tut-intro .srt-modal-acts .btn, .tut-intro .srt-modal-acts .btn .lbl { font-size: 1.17rem; font-weight: 700; }
 .tut-intro-go .gic img { height: 1.25em; filter: drop-shadow(0 1px 1px #0009); }
@@ -10807,6 +10812,10 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 .dl-scene-l, .dl-scene-r, .dl-scene-line { position: absolute; inset: 0; width: 100%; height: 100%; background: center / cover no-repeat; }
 .dl-scene-r { transform: scaleX(-1); }
 .dl-scene-l { -webkit-mask: url(duel/scene/tear.png) center / 100% 100% no-repeat; mask: url(duel/scene/tear.png) center / 100% 100% no-repeat; }
+/* 한 장 통째 (2026-12-02 기획자, `sceneUrls`의 `whole`) — 반쪽 둘이 같은 그림이라 오른쪽을 안 뒤집으면 그대로 한 장이다.
+   상대 그림(`mirror`)이면 셋을 다 뒤집는다: 오른쪽은 이미 뒤집혀 있고, 왼쪽은 가림(찢긴 선 모양)째 · 선 그림도 함께 — 선이 가림과 어긋나지 않게 */
+.dl-scene[data-whole="1"] .dl-scene-r { transform: none; }
+.dl-scene[data-whole="mirror"] .dl-scene-l, .dl-scene[data-whole="mirror"] .dl-scene-line { transform: scaleX(-1); }
 .dl-scene-in { animation: dl-scene-in .45s ease-out both; }
 @keyframes dl-scene-in { from { opacity: 0; filter: brightness(1.4); } to { opacity: 1; filter: none; } }
 /* 승패 그림(4 · 5 · 6) — 천천히 떠오른다. 길이는 `SCENE_IN_SLOW_MS` */

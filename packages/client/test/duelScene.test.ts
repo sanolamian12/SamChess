@@ -65,10 +65,21 @@ test('설전 묶음 — 책사 공용 = 노숙 그림, 순욱도 노숙, 일기�
   assert.ok(!SCENE_SETS.debate.includes('sage') && !SCENE_SETS.debate.includes('sun-uk'));
 });
 
-test('그림 주소 — 왼쪽은 내 묶음의 n, 오른쪽은 상대 묶음의 짝 · 설전은 제 폴더', () => {
-  assert.deepEqual(sceneUrls('duel', 2, 'gwan-u', 'yeo-po'), { left: 'duel/scene/gwan-u-2.jpg', right: 'duel/scene/yeo-po-3.jpg' });
-  assert.deepEqual(sceneUrls('duel', 5, 'hwang-gae', 'u-geum'), { left: 'duel/scene/veteran-5.jpg', right: 'duel/scene/default-4.jpg' });
-  assert.deepEqual(sceneUrls('debate', 4, 'sun-uk', 'heo-jeo'), { left: 'duel/scene/debate/no-suk-4.jpg', right: 'duel/scene/debate/default-5.jpg' });
+test('그림 주소 — 둘 다 제 그림이면 반씩: 왼쪽은 내 묶음의 n, 오른쪽은 상대 묶음의 짝 · 설전은 제 폴더', () => {
+  assert.deepEqual(sceneUrls('duel', 2, 'gwan-u', 'yeo-po'), { left: 'duel/scene/gwan-u-2.jpg', right: 'duel/scene/yeo-po-3.jpg', whole: false, mirror: false });
+  assert.deepEqual(sceneUrls('debate', 2, 'ga-hu', 'gwak-ga'), { left: 'duel/scene/debate/ga-hu-2.jpg', right: 'duel/scene/debate/gwak-ga-3.jpg', whole: false, mirror: false });
+});
+
+test('그림 주소 — 한쪽이라도 공용 그림이면 한 장 통째 (2026-12-02 기획자)', () => {
+  // 둘 다 아님 → 내 묶음의 n 그대로
+  assert.deepEqual(sceneUrls('duel', 5, 'hwang-gae', 'u-geum'), { left: 'duel/scene/veteran-5.jpg', right: 'duel/scene/veteran-5.jpg', whole: true, mirror: false });
+  assert.deepEqual(sceneUrls('debate', 4, 'sun-uk', 'heo-jeo'), { left: 'duel/scene/debate/no-suk-4.jpg', right: 'duel/scene/debate/no-suk-4.jpg', whole: true, mirror: false });
+  // 나만 제 그림 → 내 그림 n
+  assert.deepEqual(sceneUrls('duel', 2, 'gwan-u', 'ma-dae'), { left: 'duel/scene/gwan-u-2.jpg', right: 'duel/scene/gwan-u-2.jpg', whole: true, mirror: false });
+  // 상대만 제 그림 → 상대 그림의 짝을 뒤집어서
+  assert.deepEqual(sceneUrls('duel', 2, 'ma-dae', 'gwan-u'), { left: 'duel/scene/gwan-u-3.jpg', right: 'duel/scene/gwan-u-3.jpg', whole: true, mirror: true });
+  // 묶음은 제 그림이어도 그 종류에 없으면 공용 — 허저는 설전 그림이 없다
+  assert.equal(sceneUrls('debate', 1, 'heo-jeo', 'gwan-u').mirror, true);
 });
 
 for (const kind of ['duel', 'debate'] as const) {

@@ -99,8 +99,28 @@ export function sceneOfEnd(leftWon: boolean | null): DuelScene {
   return leftWon === null ? 6 : leftWon ? 5 : 4;
 }
 
-/** 그림 주소 — 왼쪽은 내 묶음의 n, 오른쪽은 상대 묶음의 `MIRROR[n]`(화면이 뒤집는다) */
-export function sceneUrls(kind: DuelKind, n: DuelScene, leftOfficer: string, rightOfficer: string): { left: string; right: string } {
+/** 제 그림이 있는 장수인가 — 그 종류(일기토 · 설전)에서. 노장 · 책사 · 디폴트 같은 공용 묶음은 아니다 */
+export function hasOwnScene(officer: string, kind: DuelKind = 'duel'): boolean {
+  return (kind === 'debate' ? DEBATE_OWN : OWN).has(officer);
+}
+
+/**
+ * 그림 주소. **둘 다 제 그림이 있으면** 왼쪽은 내 묶음의 n, 오른쪽은 상대 묶음의 `MIRROR[n]`(화면이 뒤집는다) — 두 장수가 다 제 얼굴로 선다.
+ *
+ * **그 밖에는 한 장을 자르지 않고 통째로** 쓴다(`whole`, 2026-12-02 기획자) — 반씩 잘라 맞붙이면 공용 그림의 같은 얼굴이 양쪽에 서서
+ * 「똑같은 장수 둘」로 보였다. 원본 한 장은 두 사람이 서로 다르게 생겼다. 고르는 그림:
+ * - 나만 제 그림 → 내 그림 n 그대로(왼쪽 = 나)
+ * - 상대만 제 그림 → 상대 그림 `MIRROR[n]`을 뒤집어서(`mirror`) — 오른쪽 = 상대, 뜻도 맞는다
+ * - 둘 다 아님 → 내 묶음(디폴트 · 노장 · 책사)의 n 그대로
+ * 찢긴 선은 그대로 위에 얹는다 — 화면이 두 반쪽에 같은 그림을 깔면 잇댄 자리가 보이지 않는다.
+ */
+export function sceneUrls(kind: DuelKind, n: DuelScene, leftOfficer: string, rightOfficer: string): { left: string; right: string; whole: boolean; mirror: boolean } {
   const dir = kind === 'duel' ? 'duel/scene' : 'duel/scene/debate';
-  return { left: `${dir}/${sceneSet(leftOfficer, kind)}-${n}.jpg`, right: `${dir}/${sceneSet(rightOfficer, kind)}-${MIRROR[n]}.jpg` };
+  const leftUrl = `${dir}/${sceneSet(leftOfficer, kind)}-${n}.jpg`;
+  const rightUrl = `${dir}/${sceneSet(rightOfficer, kind)}-${MIRROR[n]}.jpg`;
+  const leftOwn = hasOwnScene(leftOfficer, kind);
+  const rightOwn = hasOwnScene(rightOfficer, kind);
+  if (leftOwn && rightOwn) return { left: leftUrl, right: rightUrl, whole: false, mirror: false };
+  if (rightOwn) return { left: rightUrl, right: rightUrl, whole: true, mirror: true };
+  return { left: leftUrl, right: leftUrl, whole: true, mirror: false };
 }
