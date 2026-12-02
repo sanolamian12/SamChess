@@ -537,6 +537,11 @@ def main() -> int:
         print("재료(public/ · 메달 테 원본)가 없어 건너뛴다")
         return 0
     RING, INNER, HELMET = load_ring()
+    # 메달 테만 — 가운데가 빈 금테(2026-12-03 기획자, 부대 편집의 기물 칸). 화면이 바탕 원을 깔고 이것을 얹어 메달과 같은 테를 쓴다.
+    # 바탕 원의 반지름(가운데 빈 자리) = INNER / N — CSS의 `.sqe-pc`가 그 비율로 바탕을 자른다
+    (PUB / "ui").mkdir(parents=True, exist_ok=True)
+    RING.save(PUB / "ui" / "medal-ring.png", optimize=True)
+    print(f"메달 테 → public/ui/medal-ring.png (안쪽 반지름 {INNER / N:.4f} × 지름)")
     icons = build()
     for k, im in icons.items():
         icon_path(k).parent.mkdir(parents=True, exist_ok=True)

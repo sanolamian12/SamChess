@@ -322,8 +322,9 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
                 );
               }
               const slot = draft.slots[i]!;
-              const pc = slot.piece === 'King' ? <PieceArt piece="King" side={squad.role} /> : (
-                <button className="frm-pc-btn" data-action="swapPiece" data-field={`piece-${i}`} data-piece={slot.piece} title={t('farm.piece.change')}
+              // 기물은 원형 금테 — King은 검정 바탕(못 바꾼다), 나머지는 밝은 베이지(눌러서 바꾼다) (2026-12-03 기획자)
+              const pc = slot.piece === 'King' ? <span className="sqe-pc sqe-pc-king" data-piece="King"><PieceArt piece="King" side={squad.role} /></span> : (
+                <button className="frm-pc-btn sqe-pc" data-action="swapPiece" data-field={`piece-${i}`} data-piece={slot.piece} title={t('farm.piece.change')}
                   onClick={(e) => { e.stopPropagation(); setSwapRow(i); }}>
                   <PieceArt piece={slot.piece} side={squad.role} />
                 </button>
