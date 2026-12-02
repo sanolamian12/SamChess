@@ -11033,8 +11033,12 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
    제목 판 아래 목록 판(병영과 같은 장부 그림 — `.scr-place-barracks .place-panel`), 아래 명령 판에 갈래 단추 둘 + [뒤로 가기].
    줄은 목판 단추가 아니라 장부의 한 줄이다 — 끝냄 · 다음 목표는 단추 그림이 아니라 왼쪽 표와 오른쪽 띠로 가른다 */
 .scr-tutorials .tut-list {
-  margin: .35rem .75rem 0; flex: none; position: relative; gap: .25rem;
+  margin: .35rem .75rem 0; position: relative; gap: .25rem;
+  /* 머리 판과 바닥 명령 판 사이를 꽉 채운다 — 바닥 명령 판은 다른 화면처럼 바닥에서 같은 간격(2026-12-02 기획자). 칸 다섯이 높이를 똑같이 나눈다 */
+  flex: 1 1 0; min-height: 0;
 }
+.scr-tutorials .tut-list > .tut-row, .scr-tutorials .tut-list > .tut-row-gap { flex: 1 1 0; min-height: 0; }
+.scr-tutorials .tut-list > .tut-row { overflow: hidden; }
 /* 머리 판 — 병영 머리 판과 같은 상자(`mkt-status`), 「튜토리얼 진행」 왼쪽 · 수 오른쪽 한 줄 (2026-12-01 기획자) */
 .scr-tutorials .tut-prog { grid-template-columns: 1fr auto; }
 /* 줄마다 대자보 종이 한 장 — 병영의 「다음 튜토리얼」 종이(`.bar-tut-next`)와 같은 그림 · 같은 초록 네온 (2026-12-01 기획자).
@@ -11057,15 +11061,7 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
   background: none; border: none; border-bottom: 1px solid #5a412840; color: #221407;
 }
 .tut-row:last-child { border-bottom: none; }
-/* 모든 칸은 같은 높이 — 열 언어 × 두 갈래 · 모든 쪽에서 가장 높은 줄(`TutorialListScreen`이 숨은 칸 `.tut-measure`로 재서 `--tut-row-h`로 건다, 2026-11-13).
-   가장 높은 줄(포르투갈 포르투갈어 제갈량 — 해 · 곳과 아랫줄이 모두 두 줄)로 전투 기초 다섯 칸이 판에 겨우 3~6px 넘쳐, 줄의 위아래 여백을 .5 → .45rem으로 줄였다.
-   2026-11-23 기획자 — 휴대폰 비율(897×1741)에서 다시 24px 넘쳐 아이콘 · 초상 · 도장을 0.9배로, 위아래 여백을 .45 → .32rem으로(`tools/tutorial_list_ux.ts`가 잰다) */
-.tut-list .tut-row { min-height: var(--tut-row-h, auto); }
-.tut-measure { flex: none; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
-.tut-measure .tut-row { min-height: 0; }
-/* 열 언어를 함께 재므로 숨은 칸은 언어마다 제 글꼴 — `:root[data-lang]`의 `--serif`와 같은 묶음(몽골어만 키릴 명조가 앞) */
-.tut-measure > [data-lang] { font-family: 'Song Myung', serif; }
-.tut-measure > [data-lang="mn"] { font-family: 'PT Serif', 'Song Myung', serif; }
+/* 칸 높이는 목록 판이 다섯으로 나눈다(`.scr-tutorials .tut-list`, 2026-12-02 — 옛 「열 언어 가장 높은 줄을 재어 박기」 `--tut-row-h`는 걷었다) */
 .tut-row:hover:not(:disabled) { background: #5a41281f; }
 .tut-row:disabled { cursor: default; }
 .tut-row:disabled .tut-txt { opacity: .55; }

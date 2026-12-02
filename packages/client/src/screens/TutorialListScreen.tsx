@@ -19,12 +19,12 @@
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import { isBasicsTab, sortieTutorialsDone, tutorialList, tutorialReady } from '@samchess/meta';
 import type { PlayerProfile, TutorialId } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
-import { LANGS, inLang, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { placeBackdrop } from './backdrop.ts';
@@ -32,7 +32,6 @@ import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { tutorialIntro } from './tutorialIntro.ts';
 import { PageArrow } from './PageArrow.tsx';
-import { useSteadyPage } from './useSteadyPage.ts';
 
 /** S급 한 쪽의 판 수 — 전투 기초 쪽과 같은 다섯(2026-12-01 기획자: 두 갈래를 한 목록으로 합쳤다) */
 const PAGE_ROWS = 5;
@@ -60,7 +59,7 @@ interface Row {
   era?: string;
 }
 
-/** 목록의 줄 — 전투 기초 · S급 두 갈래. 글은 **지금 언어**로 만든다(열 언어로 잴 때는 `inLang`으로 감싸 부른다) */
+/** 목록의 줄 — 전투 기초 · S급 두 갈래. 글은 지금 언어로 만든다 */
 function listRows(profile: PlayerProfile): { basics: Row[]; sRows: Row[] } {
   const all = tutorialList(profile);
   const basics: Row[] = all.filter((r) => isBasicsTab(r.id)).map(({ id, status }) => ({
@@ -93,7 +92,7 @@ function listRows(profile: PlayerProfile): { basics: Row[]; sRows: Row[] } {
   return { basics, sRows };
 }
 
-/** 줄 한 칸의 속 — 보이는 줄과 높이를 재는 숨은 줄(`.tut-measure`)이 같은 것을 그린다 */
+/** 줄 한 칸의 속 */
 function RowBody({ r }: { r: Row }): React.JSX.Element {
   return (
     <>
@@ -194,55 +193,11 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
     const i = sRows.findIndex((r) => r.mark === 'next');
     return open && i >= 0 ? 1 + Math.floor(i / PAGE_ROWS) : 0;
   });
-  /* 판 높이는 쪽을 넘겨도 그대로 — 가장 긴 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자). 재는 동안에는 훅이 고른 쪽(`shown`)을 그린다 */
-  const listRef = useRef<HTMLElement>(null);
-  /** 잰 줄 높이 — 판 높이 재기(`useSteadyPage`)가 줄 높이가 자리 잡은 뒤에 다시 재도록 넘긴다(먼저 재면 옛 높이가 박힌다) */
-  const [rowH, setRowH] = useState(0);
-  const shown = useSteadyPage(listRef, Math.min(page, pageCount - 1), pageCount, [sRows.length, rowH]);
+  /* 판은 머리 판과 바닥 명령 판 사이를 꽉 채우고, 칸 다섯이 그 높이를 똑같이 나눈다(2026-12-02 기획자 — 바닥 명령 판은 어느 화면에서나
+     바닥에서 같은 간격). 판 높이를 화면이 정하므로 쪽을 넘겨도 · 언어를 바꿔도 안 흔들린다 — 옛 「열 언어 가장 높은 줄을 재어 박기」는 걷었다.
+     덜 찬 쪽(S급 마지막 쪽)은 빈 칸으로 채워 칸 높이를 지킨다 */
+  const shown = Math.min(page, pageCount - 1);
   const rows = shown === 0 ? basics : sRows.slice((shown - 1) * PAGE_ROWS, shown * PAGE_ROWS);
-
-  /**
-   * **모든 칸의 높이를 하나로 — 열 언어 가운데 가장 높은 줄에 맞춘다** (2026-11-13 기획자 — 「언어가 바뀔 때마다 패널 높이가 왔다갔다
-   * 하지 않게, 모든 칸이 같은 높이라 정돈되어 보이게」). 모든 줄을 **열 언어로 하나씩** 판 폭 그대로 숨은 칸
-   * (`.tut-measure`, 높이 0)에 깔아 두고, 그 가운데 가장 높은 줄의 높이를 `--tut-row-h`로 판에 건다 — 보이는 줄은 전부 그 높이로 선다.
-   * 언어마다 글꼴이 다르므로(몽골어는 PT Serif) 숨은 칸도 언어마다 제 글꼴을 쓴다.
-   * 그리기 전에(`useLayoutEffect`) 재서 깜빡이지 않는다. 다시 재는 때 — 들어올 때 · 판 폭이 바뀔 때 · 글꼴을 다 받았을 때.
-   * 숨은 줄에는 `data-action`을 안 단다 — 스모크가 `[data-action="tutorial"]`로 줄을 집는다.
-   */
-  const measureRef = useRef<HTMLDivElement>(null);
-  const measureSets = useMemo(
-    () => LANGS.map(({ id }) => ({ lang: id, rows: inLang(id, () => { const r = listRows(profile); return [...r.basics, ...r.sRows]; }) })),
-    [profile],
-  );
-  const [listWidth, setListWidth] = useState(0);
-  const [fontsTick, setFontsTick] = useState(0);
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    const box = measureRef.current;
-    if (!list || !box) return;
-    let max = 0;
-    for (const el of box.querySelectorAll<HTMLElement>('.tut-row')) max = Math.max(max, el.getBoundingClientRect().height);
-    if (max > 0) { list.style.setProperty('--tut-row-h', `${Math.ceil(max)}px`); setRowH(Math.ceil(max)); }
-  }, [measureSets, listWidth, fontsTick]);
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
-      const w = Math.round(list.getBoundingClientRect().width);
-      setListWidth((prev) => (prev === w ? prev : w));
-    });
-    ro.observe(list);
-    return () => ro.disconnect();
-  }, []);
-  useEffect(() => {
-    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
-    if (!fonts) return;
-    let live = true;
-    const bump = (): void => { if (live) setFontsTick((n) => n + 1); };
-    void fonts.ready.then(bump);
-    fonts.addEventListener('loadingdone', bump);
-    return () => { live = false; fonts.removeEventListener('loadingdone', bump); };
-  }, []);
 
   const { basicDone, basicAll, sDone } = tutorialProgress(profile);
   return (
@@ -260,16 +215,8 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
         <TutorialCounts profile={profile} />
       </section>
 
-      <section ref={listRef} className="place-panel tut-list" data-page={shown} data-tab={shown === 0 ? 'basic' : 's'}>
+      <section className="place-panel tut-list" data-page={shown} data-tab={shown === 0 ? 'basic' : 's'}>
         <PageArrow dir="prev" show={pageCount > 1} disabled={!open || shown <= 0} onClick={() => setPage(shown - 1)} />
-        {/* 높이를 재는 숨은 칸 — 열 언어 × 모든 줄(위 `--tut-row-h` 참조) */}
-        <div ref={measureRef} className="tut-measure" aria-hidden>
-          {measureSets.map((set) => (
-            <div key={set.lang} data-lang={set.lang}>
-              {set.rows.map((r) => <div key={r.key} className="tut-row"><RowBody r={r} /></div>)}
-            </div>
-          ))}
-        </div>
         {rows.map((r) => (
           <button
             key={r.key}
@@ -284,6 +231,7 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
             <RowBody r={r} />
           </button>
         ))}
+        {Array.from({ length: Math.max(0, PAGE_ROWS - rows.length) }, (_, i) => <div key={`gap-${i}`} className="tut-row-gap" aria-hidden />)}
         <PageArrow dir="next" show={pageCount > 1} disabled={!open || shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />
       </section>
 
