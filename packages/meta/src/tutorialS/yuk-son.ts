@@ -41,7 +41,7 @@ export const yukSon = (): TutorialStage[] => stage('yuk-son', {
     { unit: YUK_SON, phases: [
       { lines: ['tut.s.yuk-son.intro', 'tut.s.yuk-son.intro2', say('yuk-son', 1, 'yu-bi'), say('yuk-son', 2, 'yuk-son'), 'tut.s.yuk-son.skill', 'tut.s.yuk-son.delay', 'tut.s.yuk-son.skill2'], allow: ['unique'], until: 'skill' },
     ] },
-    { unit: YUK_SON, phases: [{ lines: ['tut.s.yuk-son.fire', say('yuk-son', 3, 'ju-tae'), 'tut.s.yuk-son.hold'], allow: ['move', 'attack', 'endTurn'] }] },
+    { unit: YUK_SON, phases: [{ lines: ['tut.s.yuk-son.fire', say('yuk-son', 3, 'ju-tae'), 'tut.s.yuk-son.hold'], allow: ['endTurn'] }] },
   ] satisfies GuideTurn[],
   outro: [say('yuk-son', 4, 'yu-bi'), 'tut.s.yuk-son.done', 'tut.s.yuk-son.done2'],
 });

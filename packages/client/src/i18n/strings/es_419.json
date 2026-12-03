@@ -1694,7 +1694,7 @@
   "tut.lose.timeUp": "Pasan {d} días",
   "tut.lost": "Perdió. ¿Lo intenta de nuevo?",
   "tut.saveFailed": "No se pudo guardar su victoria en el servidor. Inténtelo de nuevo en un momento.",
-  "tut.go.move": "Pulse [Mover] y vaya a la casilla que brilla.",
+  "tut.go.move": "Pulse [Mover] bajo su oficial, elija la casilla que brilla y luego [Confirmar].",
   "tut.b1.welcome": "¡Bienvenido al Ajedrez de los Tres Reinos!",
   "tut.b1.welcome2": "Cada oficial se mueve como una pieza de ajedrez. Aprendamos las seis con Ma Dai.",
   "tut.b1.board": "En su turno puede [Mover] una vez y [Atacar] una vez.",

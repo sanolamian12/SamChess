@@ -1694,7 +1694,7 @@
   "tut.lose.timeUp": "Passam {d} dias",
   "tut.lost": "Perdeu. Tentar de novo?",
   "tut.saveFailed": "Não foi possível guardar a conclusão no servidor. Tente de novo daqui a pouco.",
-  "tut.go.move": "Toque em [Mover] e vá para a casa que brilha.",
+  "tut.go.move": "Toque em [Mover] por baixo do oficial, escolha a casa que brilha e depois [Confirmar].",
   "tut.b1.welcome": "Bem-vindo ao Xadrez dos Três Reinos!",
   "tut.b1.welcome2": "Cada oficial move-se como uma peça de xadrez. Vamos aprender as seis com Ma Dai.",
   "tut.b1.board": "Na sua vez, pode [Mover] uma vez e [Atacar] uma vez.",

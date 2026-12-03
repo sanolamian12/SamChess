@@ -81,7 +81,9 @@ export class CommandWheel {
   refresh(state: BattleState, side: Side | null, phase: PlaybackPhase, busy: boolean): void {
     this.state = state;
     this.side = side;
-    const c = phase === 'awaitingInput' && !busy && state.activeUnit && this.flow.step.k === 'menu'
+    // 튜토리얼 안내 창이 떠 있다(켠 명령이 하나도 없는 잠금) — 누를 것이 없으니 돌림판도 안 선다
+    const lim = this.flow.limit;
+    const c = phase === 'awaitingInput' && !busy && state.activeUnit && this.flow.step.k === 'menu' && !(lim && lim.allow.size === 0)
       ? this.flow.commands(state, side) : null;
     this.root.hidden = !c;
     if (!c) return;
@@ -93,7 +95,9 @@ export class CommandWheel {
     items.push(...BASE);
     this.items = items;
 
-    const key = `${state.activeUnit}|${state.time}|${JSON.stringify(state.activeTurn)}`;
+    // 튜토리얼 잠금이 바뀌어도(안내를 닫았다 · 다음 단계) 첫 명령을 다시 고른다 — 안 그러면 안내 창이 떠 있던 동안 고른
+    // 흐린 [대기]에 멈춰, 대본이 켠 명령을 사람이 돌려 찾아야 했다(2026-12-03)
+    const key = `${state.activeUnit}|${state.time}|${JSON.stringify(state.activeTurn)}|${lim ? [...lim.allow].join(',') : '-'}`;
     if (key !== this.turnKey || !this.chosen || !items.includes(this.chosen)) {
       this.turnKey = key;
       this.chosen = c.unique ? 'unique' : c.duel ? 'duel' : c.debate ? 'debate'

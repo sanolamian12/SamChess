@@ -1694,7 +1694,7 @@
   "tut.lose.timeUp": "Passano {d} giorni",
   "tut.lost": "Ha perso. Riprova?",
   "tut.saveFailed": "Impossibile salvare il completamento sul server. Riprovi tra poco.",
-  "tut.go.move": "Prema [Muovi] e vada sulla casella luminosa.",
+  "tut.go.move": "Prema [Muovi] sotto l'ufficiale, scelga la casella luminosa, poi [Conferma].",
   "tut.b1.welcome": "Benvenuto negli Scacchi dei Tre Regni!",
   "tut.b1.welcome2": "Ogni ufficiale si muove come un pezzo degli scacchi. Impariamo i sei pezzi con Ma Dai.",
   "tut.b1.board": "Nel suo turno può [Muovi] una volta e [Attacca] una volta.",

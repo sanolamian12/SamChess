@@ -1694,7 +1694,7 @@
   "tut.lose.timeUp": "{d} days pass",
   "tut.lost": "You lost. Try again?",
   "tut.saveFailed": "Couldn't save your clear to the server. Please try again shortly.",
-  "tut.go.move": "Press [Move] and go to the glowing square.",
+  "tut.go.move": "Tap [Move] below your officer, pick the glowing square, then [Confirm].",
   "tut.b1.welcome": "Welcome to Three Kingdoms Chess!",
   "tut.b1.welcome2": "Each officer moves like one chess piece. Let's learn all six with Ma Dai.",
   "tut.b1.board": "On your turn you can [Move] once and [Attack] once.",

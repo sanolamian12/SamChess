@@ -169,6 +169,8 @@ test('「기술명」은 데이터의 다국어 이름 그대로다', () => {
 const BUTTONS: Record<string, string | ((table: Record<string, string>) => string)> = {
   '이동': 'cmd.move', '공격': 'cmd.attack', '명상': 'cmd.meditate', '책략': 'cmd.castTactic', '아이템': 'cmd.useItem',
   '대기': 'cmd.endTurn', '고유기술': 'sk.title', '준비완료': 'prep.ready', '출정하기': 'barracks.sortie',
+  // 이동 물음의 확정 단추 (`contextPanel.ts` — 칸을 고르면 장수가 걸어가 서고 묻는다)
+  '확정': 'cx.moveOk',
   // 물음 칸의 [일기토 신청] · [설전 신청] — 화면이 `duel.ask.challenge`에 종류 이름을 끼워 짓는다(`contextPanel.ts`)
   '일기토 신청': (tb) => tb['duel.ask.challenge']!.replace('{kind}', tb['duel.kind.duel']!),
   '설전 신청': (tb) => tb['duel.ask.challenge']!.replace('{kind}', tb['duel.kind.debate']!),

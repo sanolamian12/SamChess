@@ -212,8 +212,8 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
       transport,
       // 전투 기초(기본 셋 · 일기토 · 설전)와 S급 판은 곡이 다르다 (2026-11-11)
       bgm: isBasicsTab(id) ? 'tutorial' : 'tutorialS',
-      // 다음에 누를 곳을 금빛으로 깜빡인다 — 전투 기초부터(2026-11-11 기획자). S급은 이 줄만 넓히면 된다
-      tutorialHint: isBasicsTab(id),
+      // 다음에 누를 곳을 초록으로 깜빡인다 — 전투 기초부터(2026-11-11 기획자), S급도(2026-12-03 기획자 — 명령이 판 위 돌림판으로 들어와서)
+      tutorialHint: true,
       // S급 판은 제 지도를 깐다 · 끝 장면에 나타날 장수의 그림을 미리 불러 둔다
       ...(stage.map ? { boardMap: tutorialMapUrl(stage.map) } : {}),
       ...(stage.finale ? { extraOfficers: finaleOfficers(stage.finale) } : {}),
@@ -271,8 +271,15 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
     handleRef.current = handle;
     // ── 안내 층 — 사람 차례를 살펴 대본의 단계를 연다 ──
     const enter = (scene: BattleScene): void => {
-      const step = stage.guide[turn]?.phases[phase];
-      if (!step) { scene.setCommandLimit(null); scene.holdTurnVoice(false); return; }   // 대본이 끝났다 — 모든 명령이 켜진다
+      const script = stage.guide[turn];
+      const step = script?.phases[phase];
+      if (!step) {
+        // 대본에 없는 차례 — 모든 명령이 켜진다. 대본 차례의 단계를 다 마쳤는데 차례가 남았으면(이동으로 끝나는 단계) [대기]만 —
+        // 잠금을 풀면 돌림판이 [공격]을 띄우고 대본 밖의 수가 열렸다(2026-12-03). 회귀(`tutorialPlay.ts`)도 그 자리에서 넘긴다
+        scene.setCommandLimit(script ? { allow: new Set(['endTurn']) } : null);
+        scene.holdTurnVoice(false);
+        return;
+      }
       // 안내 창이 떠 있는 동안에는 아무것도 못 누른다
       scene.setCommandLimit({ allow: new Set() });
       show({ keys: step.lines, then: () => {

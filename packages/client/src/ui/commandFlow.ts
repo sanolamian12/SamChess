@@ -203,6 +203,9 @@ export class CommandFlow {
       return;
     }
     if (!c?.endTurn) return;
+    // 튜토리얼 잠금이 [대기]를 켜지 않았는데 켜져 있다면 그것은 막힌 판의 비상구다(`commands`) — 미리 띄우지 않는다.
+    // 이동을 마치는 단계(`until: 'moved'`) 뒤 다음 안내가 뜨기 전 그 한 틈에 「차례를 마칩니다」가 번쩍였다(2026-12-03)
+    if (this.limitNow && !this.limitNow.allow.has('endTurn')) return;
     if (c.attack || c.meditate || c.castTactic || c.useItem || c.unique) return;
     this.autoWaited = true;
     this.go({ k: 'confirm', c: { k: 'endTurn' }, back: MENU });

@@ -239,7 +239,7 @@ export class BattleScene extends Phaser.Scene {
   private duel!: DuelLayer;
   /** 흐름이 마지막으로 하이라이트를 그렸을 때의 판 — 차례가 바뀌어 흐름이 저절로 풀려도 다시 칠한다 */
   private flowDrawn = -1;
-  /** 튜토리얼 금빛 깜빡임 — 판 위의 칸 · 장수 표시(장수 위, 판 숫자 아래). 기본 튜토리얼에서만 선다(`bootBattle({ tutorialHint })`) */
+  /** 튜토리얼 초록 깜빡임 — 판 위의 칸 · 장수 표시(장수 위, 판 숫자 아래). 튜토리얼 판에서만 선다(`bootBattle({ tutorialHint })`) */
   private tutGlow: Phaser.GameObjects.Graphics | null = null;
   /** 마지막으로 낸 깜빡임과 그때의 판 — 같으면 흐름에 다시 묻지 않는다 */
   private tutHintKey = '';
@@ -2554,7 +2554,8 @@ const GUIDE_SPOT_SELECTOR: Record<TutorialSpot, string> = {
 function hintElement(h: Hint): Element | null {
   const q = (sel: string): Element | null => document.querySelector(sel);
   switch (h.at) {
-    case 'command': return q(`#cmd [data-action="${h.cmd}"]`);
+    // 전투 중 명령은 판 위 돌림판이 받는다(`#cmd`는 숨는다) — 돌림판이 그 명령을 보여 줄 때 가운데 기호가 깜빡인다
+    case 'command': return q(`#wheel .cw-sym[data-item="${h.cmd}"]`);
     // 고유기술 · 대결은 명령 돌림판의 맨 앞 칸이다(전투 화면 개편 2 · 4단계 — 물음 팝업이 없다)
     case 'unique': return q('#wheel .cw-sym[data-item="unique"]');
     case 'challenge': return q(`#wheel .cw-sym[data-item="${h.kind}"]`);
