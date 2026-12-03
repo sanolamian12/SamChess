@@ -33,7 +33,7 @@ import { combatantById, skillById, tacticById } from '@samchess/data';
 import { upgradeMark } from './upgradeMark.ts';
 import { emblemUrl } from './statusChips.ts';
 import type { PlaybackPhase } from '../battle/playback.ts';
-import { t } from '../i18n/index.ts';
+import { currentLang, t } from '../i18n/index.ts';
 import {
   castDelayNote, pickMarketItemName, pickMarketItemText,
   pickOfficerName, pickSkillName, pickTacticName, pickTacticText,
@@ -119,7 +119,8 @@ export class ContextPanel {
       : step.k === 'move' || (step.k === 'attack' && !attackNone) ? 'empty'
       : step.k;
 
-    const key = `${view}|${this.flow.version}|${state.time}|${JSON.stringify(state.activeTurn)}`
+    // 언어도 열쇠에 든다 — 빼면 언어를 바꿔도 떠 있는 물음 · 확인창이 옛 언어로 남았다(2026-12-03 기획자)
+    const key = `${view}|${currentLang()}|${this.flow.version}|${state.time}|${JSON.stringify(state.activeTurn)}`
       + `|${unit ? `${unit.mp}/${unit.hp}/${unit.itemUsed}` : ''}|${state.sp.P1}|${state.sp.P2}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
@@ -132,6 +133,9 @@ export class ContextPanel {
     this.root.replaceChildren(...out);
     this.pop.classList.toggle('hidden', view === 'empty');
     this.pop.dataset.view = view;
+    // 확인창(이동 · 공격 · 책략 · 고유기술 · 아이템 · 명상 · 대기 · 대결 신청)은 한 꼴 — 판 가운데 같은 크기의 정사각, 단추는 바닥에 같은 크기
+    // (5차, 2026-12-03 기획자). 고르는 목록 · 조준 안내는 위 · 아래 가운데 넓은 꼴 그대로
+    this.pop.toggleAttribute('data-confirm', view === 'confirm');
   }
 
   // ── 고유기술 물음 (확정 5) ─────────────────────────────────────
@@ -356,18 +360,19 @@ export class ContextPanel {
           out.push(rate(t('cx.damage'), t('board.instantKill'), 'execute'));
           return;
         }
-        out.push(
-          rate(t('cx.damage'), `${f.normal}-${f.critical}`, 'damage'),
-          rate(t('cx.critical'), `${f.criticalRate}%`, 'critical'),
-        );
+        // [공격 그림] 피해 [크리티컬 그림] 확률 — 한 줄 (5차, 2026-12-03 기획자)
+        const pair = el('div', 'cx-rates');
+        pair.append(rate(t('cx.damage'), `${f.normal}-${f.critical}`, 'damage'), rate(t('cx.critical'), `${f.criticalRate}%`, 'critical'));
+        out.push(pair);
         return;
       }
       case 'cast': {
         const label = castLabel(caster, c.kind, c.tactic);
         const target = typeof c.target === 'string' ? c.target : undefined;
         const tile = typeof c.target === 'object' ? c.target : undefined;
-        // 책략 · 고유기술은 「시전합니다」, 아이템은 「사용합니다」
-        const verb = c.kind === 'item' ? 'use' : 'cast';
+        // 책략 · 아이템은 이름 없이 「책략을 / 아이템을 사용합니다」 + 그림 하나(2026-12-03 기획자 — 확인창의 글을 크게 줄였다).
+        // 고유기술은 그대로 「「이름」을 시전합니다」
+        const verb = c.kind === 'item' ? 'item' : c.kind === 'tactic' ? 'tactic' : 'cast';
         // 조사는 값에 붙인다 — 한국어일 때만(`josaOf`). 다른 언어의 문장은 `{o}` 자리를 안 적는다
         const o = josaOf(label, '을를');
         out.push(text('div', 'cx-q', target
@@ -377,17 +382,39 @@ export class ContextPanel {
         if (c.kind === 'tactic') {
           // 효과 설명 · MP는 조준 단계(제목 아래)에서 이미 보였다 — 확인창에는 성공 확률만 (2026-10-16 기획자 지정,
           // 설명까지 두니 칸 안에서 스크롤이 생겼다)
+          // 책략 엠블럼 + 「(확률%)」 한 줄. 확률이 없는 책략(지원책)은 엠블럼만
           const chance = illusionChance(state, caster.id, c.tactic!, target);
+          const def = tacticById.get(c.tactic!);
+          const row = el('div', 'cx-pick');
+          row.dataset.kind = 'tactic';
+          if (def) {
+            const box = el('span', 'ic');
+            const icon = document.createElement('img');
+            icon.alt = label;
+            icon.src = emblemUrl(def.base ?? def.id);
+            box.append(icon);
+            const mark = upgradeMark(def);
+            if (mark) box.append(mark);
+            row.append(box);
+          }
           if (chance !== null) {
-            const row = rate(t('cx.rate'), `${chance}%`, 'rate');
+            const v = text('span', 'v', `(${chance}%)`);
             row.dataset.level = chance >= 80 ? 'high' : chance >= 40 ? 'mid' : 'low';
+            row.append(v);
+          }
+          out.push(row);
+        } else if (c.kind === 'item') {
+          // 아이템 그림만 — 설명 · 「쓰면 사라진다」는 아이템 목록에서 이미 보였다
+          const item = usableItemOf(caster);
+          if (item) {
+            const row = el('div', 'cx-pick');
+            row.dataset.kind = 'item';
+            const art = document.createElement('img');
+            art.alt = label;
+            art.src = `market-items/${item.id}.png`;
+            row.append(art);
             out.push(row);
           }
-        } else if (c.kind === 'item') {
-          // 아이템은 저항 판정을 안 탄다 — 없는 판정을 「100%」로 채우지 않는다
-          const item = usableItemOf(caster);
-          if (item) out.push(text('div', 'cx-text', pickMarketItemText(item)));
-          out.push(text('div', 'cx-spend', t('cmd.confirm.itemSpend')));
         }
         return;
       }

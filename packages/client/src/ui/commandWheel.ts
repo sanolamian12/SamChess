@@ -25,7 +25,7 @@
 import { castCandidates } from '@samchess/rules';
 import type { BattleState, Commands, Intent, Side, TacticId, UnitId } from '@samchess/rules';
 import type { PlaybackPhase } from '../battle/playback.ts';
-import { t } from '../i18n/index.ts';
+import { currentLang, t } from '../i18n/index.ts';
 import type { Command, CommandFlow } from './commandFlow.ts';
 import { gameIconEl } from './gameIcon.ts';
 
@@ -102,7 +102,7 @@ export class CommandWheel {
     }
     const item = this.shown();
     const on = this.enabled(item);
-    const draw = `${item}|${on}`;
+    const draw = `${item}|${on}|${currentLang()}`;
     if (draw === this.drawn) return;
     this.drawn = draw;
     this.sym.dataset.item = item;

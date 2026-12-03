@@ -24,9 +24,12 @@
  * 읽기 전용이다 — 여기서는 아무 의도도 만들지 않는다.
  */
 
-import { FORMULA, attackRange, officerStats, skillStatus, uniqueSkillCost } from '@samchess/rules';
-import type { BattleState, Side, UnitState } from '@samchess/rules';
-import { combatantById, skillById } from '@samchess/data';
+import {
+  DUEL_CHALLENGER_PIECE, FORMULA, attackRange, duelExempt, duelRulesOn, duelUsedBy, officerStats, skillStatus, uniqueSkillCost,
+} from '@samchess/rules';
+import type { BattleState, DuelKind, Side, UnitState } from '@samchess/rules';
+import { combatantById, itemById, skillById } from '@samchess/data';
+import { itemImage, itemName } from '../screens/itemText.ts';
 import { setOfficerArt, skillArtUrl } from './art.ts';
 import { gradeBadge } from './grade.ts';
 import { collectionBadge } from './collectionBadge.ts';
@@ -88,7 +91,8 @@ export function officerCardKey(state: BattleState, unit: UnitState): string {
     + `|${unit.control ? `${unit.control.by}:${unit.control.uses}` : ''}`
     + `|${skillStatus(state, unit.id)}|${auraKey(state, unit)}|${currentLang()}`
     + `|${veilKey(veil(unit.id))}`
-    + `|${JSON.stringify(unit.duelWound ?? {})}`;
+    + `|${JSON.stringify(unit.duelWound ?? {})}`
+    + `|${unit.held ?? ''}:${unit.itemUsed ?? ''}|${JSON.stringify(state.duelUsed?.[unit.side] ?? {})}:${JSON.stringify(unit.duelBenched ?? {})}`;
 }
 
 // 전의 · 정신력 줄은 카드에 없다 — 걸거나 받는 때(신청 확인창 · 받는 팝업 · 합 화면)에만 보인다 (2026-11-07 기획자)
@@ -151,7 +155,7 @@ export function renderOfficerCard(state: BattleState, unit: UnitState, tip: Stat
   // 속 상자 — 여백 · 간격을 카드 폭(`cqw`)으로 잡으려면 카드(크기 기준 상자) **안쪽**에 있어야 한다(자기 여백의 cqw는 바깥 기준을 본다)
   const inner = el('div', 'oc-in');
   inner.append(top, mid);
-  inner.append(skillRow(state, unit));
+  inner.append(skillRow(state, unit), heldCell(unit), duelCell(state, unit));
   card.append(emblems, inner);
   return card;
 }
@@ -212,9 +216,12 @@ function skillRow(state: BattleState, unit: UnitState): HTMLElement {
   const skill = officer.uniqueSkill ? skillById.get(officer.uniqueSkill) : undefined;
   if (!skill) {
     // 고유기술이 없는 장수(C · D급 · 도적) — 자리는 남겨 카드 높이가 장수마다 흔들리지 않게 한다
+    // 아래 칸 카드는 고유기술 아이콘을 꺼진(회색) 채로 세운다(5차, 2026-12-03 기획자) — 장수 팝업은 「—」 그대로. 둘 다 싣고 CSS가 고른다
     const none = el('div', 'oc-skill oc-noskill');
     none.dataset.state = 'none';
-    none.textContent = '—';
+    const ic = gameIconEl('cmd-unique', '');
+    ic.classList.add('oc-skill-ic');
+    none.append(text('span', 'oc-noskill-text', '—'), ic);
     return none;
   }
   const status = skillStatus(state, unit.id);
@@ -242,6 +249,49 @@ function skillRow(state: BattleState, unit: UnitState): HTMLElement {
   label.addEventListener('click', (e) => { e.stopPropagation(); openSkill?.(skill.id); });
   row.append(label, spCell(unit, skill.spCost));
   return row;
+}
+
+/**
+ * 아이템 칸(아래 칸 카드 셋째 줄 가운데, 5차 2026-12-03 기획자) — 들고 온 것의 그림, 빈손이면 회색 빈손 그림에 금테 원.
+ * 액티브를 이미 썼으면 회색이다(`itemUsed` — 들고 온 것은 판 안에서 안 바뀐다). 장수 팝업에는 안 선다(CSS)
+ */
+function heldCell(unit: UnitState): HTMLElement {
+  const cell = el('div', 'oc-held');
+  const item = unit.held ? itemById.get(unit.held) : undefined;
+  if (!item) {
+    cell.dataset.empty = '';
+    // 빈손 그림(`assets/icons/ui/facility/빈손.png` → `icons/facility/empty-hand.png`, `build_icons_composed.py`) — 회색은 CSS
+    const hand = document.createElement('img');
+    hand.src = 'icons/facility/empty-hand.png';
+    hand.alt = '';
+    hand.draggable = false;
+    hand.addEventListener('error', () => hand.replaceWith(gameIconEl('equip-revoke', '')));
+    cell.append(hand);
+    return cell;
+  }
+  cell.dataset.item = item.id;
+  cell.title = itemName(item);
+  if (unit.itemUsed) cell.dataset.used = '';
+  const img = document.createElement('img');
+  img.src = itemImage(item);
+  img.alt = itemName(item);
+  img.addEventListener('error', () => img.remove());
+  cell.append(img);
+  return cell;
+}
+
+/**
+ * 일기토 · 설전 칸(셋째 줄 오른쪽, 5차) — 신청하는 기물(Knight 일기토 · Bishop 설전, `DUEL_CHALLENGER_PIECE`)만 그린다.
+ * 쓸 수 있으면 컬러, 이 판에 진영이 이미 썼거나(`duelUsedBy`) 게이지가 비어 빠져 있으면 회색. 해당 없는 장수 · 대결 없는 판은 빈칸
+ */
+function duelCell(state: BattleState, unit: UnitState): HTMLElement {
+  const cell = el('div', 'oc-duel');
+  const kind = (Object.keys(DUEL_CHALLENGER_PIECE) as DuelKind[]).find((k) => DUEL_CHALLENGER_PIECE[k] === unit.piece);
+  if (!kind || !duelRulesOn(state) || duelExempt(unit)) return cell;
+  cell.dataset.kind = kind;
+  if (duelUsedBy(state, unit.side, kind) || unit.duelBenched?.[kind]) cell.dataset.used = '';
+  cell.append(gameIconEl(kind === 'duel' ? 'cmd-duel' : 'cmd-debate', ''));
+  return cell;
 }
 
 /**

@@ -628,6 +628,11 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.refocusForEnemy(delta);
+    this.flushGrant();
+    // 순서 트랙이 경주 전에 축을 벌리는 동안은 시계를 붙든다 — 기물은 축이 다 벌어진 뒤에 출발한다(6차, 2026-12-03 기획자)
+    if (this.race.wantsHold) this.playback.hold(34);
+    // 당긴 축에서는 시계를 늦춰 같은 빠르기로 달린다(`RaceTrack.pace`)
+    this.playback.timeScale = this.race.pace;
     this.playback.update(delta);
     // 일차가 넘어갔다 — 엔진은 그 순간 양 진영 SP를 1씩 채운다. 둘 다 상한이면 `spChanged`가 안 오므로 이벤트가 아니라
     // 화면의 시계(일차 표시와 같은 값)로 잰다
@@ -670,6 +675,9 @@ export class BattleScene extends Phaser.Scene {
       || (this.animatedRingKeys.size > 0 && Math.floor(this.ringClockMs / RING_FRAME_MS) !== framed)) {
       this.syncUnits();
     }
+    // 이동 확인 물음은 미리보기 걸음이 도착한 뒤에 한 번 뜬다 (5차, 2026-12-03 기획자) — 걷는 동안은 감춘다.
+    // 감췄다 푸는 순간 팝업의 떠오르는 애니메이션이 그때 돈다(`#askpop[data-walking]` → `display: none`)
+    if (walking !== this.walked) document.getElementById('askpop')?.toggleAttribute('data-walking', walking);
     this.posing = this.poses.busy;
     this.walked = walking;
     // 제어권 획득은 **상태 변경이 아니라 시간 경과**로 일어난다(displayTime이 목표에 닿는 순간).
@@ -1006,6 +1014,9 @@ export class BattleScene extends Phaser.Scene {
     //      순서 판의 줄을 눌러도 대상이 된다(2026-10-06 기획자 확정 — 옛 카드 줄이 하던 일).
     //      둘레가 정해진 조준(「8방향 내 아군 1명」)은 [공격]처럼 확대한 채 고른다 — 대상이 이웃 칸이라 다 보인다 (2026-10-09)
     if (this.actionMode === 'aim' && this.flow.aimRadius === null) return FIT_CUE;
+    //    · 판 어디로든 가는 [이동] — 감녕 「백기겁위영」 · 여포 「인중여포 마중적토」(`freeMove`). 평소 이동은 8칸 확대 그대로 (5차, 2026-12-03 기획자)
+    if (this.actionMode === 'move' && this.state.activeUnit
+      && this.state.units[this.state.activeUnit]!.statuses.some((st) => st.status === 'freeMove')) return FIT_CUE;
     //    · 멀리 닿는 [공격] — 황충 「백보천양」은 판 어디든 친다. 대상이 확대 화면 밖(세 칸 넘게)이면 판 전체 (2026-10-24)
     if (this.actionMode === 'attack' && this.state.activeUnit) {
       const me = this.state.units[this.state.activeUnit]!.pos;
@@ -1016,6 +1027,10 @@ export class BattleScene extends Phaser.Scene {
     //    후보가 판 끝까지 퍼진다(6단계 확정 3). 팝업을 닫으면 곧바로 풀려 아래 규칙으로 돌아간다(내 차례 장수면 다시 가운데).
     const picked = this.selected ? this.state.units[this.selected] : undefined;
     if (picked?.alive) return { ...near(picked.pos), lean: POPUP_LEAN };
+    // 4½. 순서 트랙이 달리는 동안(시계가 다음 차례 시각을 뒤쫓는 중)은 카메라가 **그 자리에 머문다** — 트랙의 기물이 결승선에
+    //     닿은 뒤에 그 장수에게 간다 (5차, 2026-12-03 기획자 — 엔진은 다음 차례를 이미 정해 두어 카메라가 트랙보다 먼저 가 있었다)
+    //     결승선 판독(트랙 축을 0.5일로 당기는 것)이 끝나 차례 연출(`pendingGrant`)을 띄울 때까지도 머문다
+    if (this.cueNow && this.state.activeUnit && (this.playback.displayTime < this.state.time || this.pendingGrant)) return this.cueNow;
     // 5. 내 차례 (28쪽 「내 캐릭터의 차례가 되어 포커스를 받았을 때」)
     //    **공격 중에도 여기 머문다** — 대상은 가까이 있다(Pawn이 가장 멀어 마름모 두 칸, 2026-09-22). 300%에서 위아래로
     //    세 칸씩 보여 닿는다 — 작은 판에서도 확대가 대전 판 기준을 넘지 않게 묶어 둔 것이 그 전제다(`viewOf`)
@@ -1955,6 +1970,36 @@ export class BattleScene extends Phaser.Scene {
    * 이동 미리보기 (2026-10-09) — 확정을 기다리는 이동(`flow.pendingMove`)이 있으면 장수를 그 칸까지 걸려 세우고,
    * 없어지면([취소] · 다른 명령) 곧바로 출발점으로 되돌린다. 엔진에는 [확정]을 눌러야 간다.
    */
+  /**
+   * 미뤄 둔 「차례 받음」(`controlGranted`) — 차례를 넘기는 통은 시계를 다음 차례 시각으로 한 번에 뛰게 하는데, 받은 자리에서 연출을
+   * 짜면 카메라 · 평상 동작이 먼저 돌고(그동안 시계가 멈춰) 순서 트랙이 그 뒤에 달렸다. 순서를 **트랙 경주 → 결승선 판독(축 0.5일) →
+   * 카메라가 그 장수에게 → 평상 동작**으로 바로잡으려고, 시계가 아직 뒤쫓아야 하면 그 이벤트만 떼어 두었다가 다 닿은 뒤에 짠다
+   * (5차, 2026-12-03 기획자). 그동안 재생기를 붙들어(`hold`) 상대의 다음 수가 먼저 오지 않게 한다
+   */
+  private pendingGrant: BattleEvent[] | null = null;
+  private grantSince = 0;
+
+  /** 미뤄 둔 차례 연출을 띄울 때인가 — 시계가 따라잡았고 트랙 축이 다 당겨졌다 */
+  private flushGrant(): void {
+    if (!this.pendingGrant) return;
+    // 판이 끝났거나 차례가 이미 딴 장수로 넘어갔으면 버린다 — 남겨 두면 트랙이 도착하지 않아 시계를 영영 붙든다
+    const first = this.pendingGrant[0];
+    if (this.state.phase !== 'control' || (first?.e === 'controlGranted' && first.unit !== this.state.activeUnit)) {
+      this.pendingGrant = null; this.grantSince = 0; return;
+    }
+    if (this.playback.displayTime < this.state.time) return;
+    // 도착 장면(축 당기기 · 네온 두 번)을 기다린다 — 무엇이 어긋나도 3초 넘게는 안 붙든다
+    // 앞 장수의 연출이 남았으면 그것부터 다 돈다 — 그 뒤부터는 도착 장면 동안 이쪽이 붙든다(`grantSince`)
+    if (this.playback.busy && !this.grantSince) return;
+    if (!this.grantSince) this.grantSince = performance.now();
+    if (!this.race.settled && performance.now() - this.grantSince < 3000) { this.playback.hold(34); return; }
+    this.grantSince = 0;
+    const events = this.pendingGrant;
+    this.pendingGrant = null;
+    const unit = events[0]?.e === 'controlGranted' ? this.state.units[events[0].unit] : undefined;
+    this.planEvents(this.state, events, this.manual ? null : unit?.side ?? null);
+  }
+
   private previewKey = '';
   private walked = false;
   private syncMovePreview(): void {
@@ -1990,7 +2035,8 @@ export class BattleScene extends Phaser.Scene {
       this.selected, this.dice.active ? this.diceTied : NO_UNITS);
     this.info.refresh(this.state, this.playback.displayTime, this.playback.phase, this.playback.busy,
       this.state.phase === 'control' ? this.playback.remainingSec : null);
-    if (!deploy) this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy, this.selected);
+    // 트랙에는 「연출 중」만 알린다 — 차례 연출을 미루느라(`grantSince`) · 축을 벌리느라 붙든 것은 연출이 아니다
+    if (!deploy) this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy && !this.grantSince, this.selected);
     this.turnLine.refresh(this.state, this.playback.phase);
     this.boardSp.refresh(this.state);
 
@@ -2240,29 +2286,49 @@ export class BattleScene extends Phaser.Scene {
     this.state = state;
     // 일기토 · 설전 — 소리 · 공개 · 끝 장면. 공개 연출의 `hold`가 이 통에 걸린다
     this.duel?.events(state, this.playback.humanSide, events);
-    // 적이 겨눈 장수 (97쪽) — 대상이 실린 이벤트를 모으고, 다음 제어권에 비운다
-    /** 겨눈 장수와 그것을 실은 이벤트의 자리 — 오른쪽 판에 오르는 시각을 그 행동에서 고른다 */
-    let aimed: { unit: UnitId; ev: number } | null = null;
-    events.forEach((ev, i) => {
+    // 적이 겨눈 장수 (97쪽) — 대상은 `planEvents`가 모으고, 다음 제어권에 비운다
+    events.forEach((ev) => {
       if (ev.e === 'controlGranted') {
         this.aimedAt = null; this.aimDue = null; this.actor = ev.unit; this.turnSerial++; this.strikes = []; this.striker = null; this.strikeRest = null;
         // 튜토리얼 — 차례 목소리는 그 차례의 안내가 닫힌 뒤에(안내 층이 `holdTurnVoice(false)`로 푼다)
         if (this.registry.get('scenario') === 'tutorial') this.voiceHeld = true;
       }
-      else if (ev.e === 'attacked') aimed = { unit: ev.target, ev: i };
       // 숨겨 둔 장수가 처음 옮겨진다 — 그때 나타나 걸어 들어온다
       if (ev.e === 'moved' && this.hiddenUnits.has(ev.unit)) { this.hiddenUnits.delete(ev.unit); this.orderView = null; }
-      else if ((ev.e === 'tacticCast' || ev.e === 'uniqueSkillCast' || ev.e === 'itemUsed') && ev.target) {
-        aimed = { unit: ev.target, ev: i };
-      }
     });
-    if (events.length > 0) {
+    // 차례를 넘기는 통이고 시계가 아직 뒤쫓아야 하면 「차례 받음」은 트랙 경주 · 결승선 판독 뒤로 미룬다(`pendingGrant`)
+    const grants = events.filter((ev) => ev.e === 'controlGranted');
+    let planned: readonly BattleEvent[] = events;
+    // 앞 장수의 연출이 도는 중(`busy`)에 온 통도 미룬다 — 그 자리에서 짜면 다음 장수의 카메라 · 평상 동작이 경주보다 먼저 돈다.
+    // 「차례 받음」이 없는 통은 미뤄 둔 것을 지우지 않는다
+    // 시계가 이미 따라잡은 통(같은 시각의 차례)도 미룬다 — 그래도 도착 장면(네온)이 카메라보다 먼저다
+    if (grants.length > 0 && state.phase === 'control') {
+      this.pendingGrant = grants;
+      planned = events.filter((ev) => ev.e !== 'controlGranted');
+    } else if (grants.length > 0) {
+      this.pendingGrant = null;
+    }
+    if (planned.length > 0) this.planEvents(state, planned, this.manual ? null : this.playback.humanSide);
+    if (this.views.size > 0) this.syncUnits();
+  }
+
+  /** 이벤트를 연출 · 대화창 · 숫자 팝업으로 짜고 그 길이만큼 재생기를 붙든다 (`onStateChanged` · 미뤄 둔 차례 연출) */
+  private planEvents(state: BattleState, events: readonly BattleEvent[], focusTurn: Side | null): void {
+    const aimed = ((): { unit: UnitId; ev: number } | null => {
+      let a: { unit: UnitId; ev: number } | null = null;
+      events.forEach((ev, i) => {
+        if (ev.e === 'attacked') a = { unit: ev.target, ev: i };
+        else if ((ev.e === 'tacticCast' || ev.e === 'uniqueSkillCast' || ev.e === 'itemUsed') && ev.target) a = { unit: ev.target, ev: i };
+      });
+      return a;
+    })();
+    {
       // 연출에 걸리는 시간만큼 판을 멈춘다. 그러지 않으면 2.6초짜리 공격 위로
       // 다음 유닛의 행동이 겹친다 — 대화창의 「크리티컬!」을 읽을 겨를도 없다.
       // 카메라가 이미 보고 있는 자리는 다시 「간다」고 기다리지 않는다(내 차례의 장수 — 2026-10-09)
       const poseMs = this.poses.plan(events, state, {
         camera: this.cueNow, intro: this.playback.phase !== 'awaitingInput',
-        focusTurn: this.manual ? null : this.playback.humanSide,
+        focusTurn,
       });
       // 첫 줄은 동작이 시작될 때, 효과 줄은 배지가 붙을 때 (2026-10-09) — 카메라가 시전자에게 가기도 전에
       // 「침묵을 걸었다」가 먼저 뜨지 않게
@@ -2302,7 +2368,6 @@ export class BattleScene extends Phaser.Scene {
       this.playback.hold(Math.max(poseMs, this.log.timeToDrain()));
       this.playBurstFor(events);
     }
-    if (this.views.size > 0) this.syncUnits();
   }
 
   /**

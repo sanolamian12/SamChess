@@ -203,6 +203,27 @@ def scene(rel: str, x: int, y: int, s: int) -> Image.Image:
 
 # ── 메달 ──────────────────────────────────────────────────────────
 
+def empty_hand(src: Image.Image) -> Image.Image:
+    """가이드 그림에서 그어 둔 원(짙은 청록 선)을 찾아 그 **안쪽**만 남기고, 원이 메달 안쪽 원(INNER)에 닿게 N² 판에 앉힌다."""
+    a = np.array(src).astype(int)
+    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+    line = (al > 200) & (r < 40) & (g > 20) & (g < 70) & (b > 35) & (b < 90) & (b > r + 15)
+    ys, xs = np.nonzero(line)
+    cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
+    inner = float(np.hypot(xs - cx, ys - cy).min()) - 2      # 선의 안쪽 가장자리 — 선은 안 딸려 오게 2px 안으로
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    keep = np.hypot(xx - cx, yy - cy) <= inner
+    out = np.array(src)
+    out[..., 3] = np.where(keep, out[..., 3], 0)
+    box = (round(cx - inner), round(cy - inner), round(cx + inner), round(cy + inner))
+    disc = Image.fromarray(out).crop(box)
+    side = round((INNER - 1) * 2)                              # 테 안쪽 가장자리에 1px 안 — 테와 안 겹친다
+    disc = disc.resize((side, side), Image.LANCZOS)
+    canvas = Image.new("RGBA", (N, N))
+    canvas.alpha_composite(disc, ((N - side) // 2, (N - side) // 2))
+    return canvas
+
+
 def load_ring() -> tuple[Image.Image, float, Image.Image]:
     """원본은 짙은 회색 바탕(42,43,47) 가운데에 메달이 작게 있다 — 바탕을 걷지 않고 **금빛 고리를 색으로 찾는다.**
     반지름마다 둘레의 금빛 비율을 재서 그 비율이 높은 띠가 고리다(투구의 금장식은 둘레를 다 돌지 않아 안 걸린다).
@@ -542,6 +563,14 @@ def main() -> int:
     (PUB / "ui").mkdir(parents=True, exist_ok=True)
     RING.save(PUB / "ui" / "medal-ring.png", optimize=True)
     print(f"메달 테 → public/ui/medal-ring.png (안쪽 반지름 {INNER / N:.4f} × 지름)")
+    # 빈손(2026-12-03 기획자) — 전투 장수 카드의 아이템 칸이 비었을 때. 화면이 금테 원(`medal-ring.png`) 안에 회색으로 앉힌다.
+    # 자르는 자리는 기획자의 가이드(`facility/빈손_아이콘화 가이드.png`)에 그어 둔 원이다 — 그 원 안만 남겨(팔은 원에서 잘린다)
+    # 메달의 안쪽 원(INNER)에 꼭 맞춘다. 원본 이름이 한글이라 `ic_*`만 훑는 `build_ui.py`가 안 집는다 — 여기서 굽는다
+    guide = ICONS / "facility" / "빈손_아이콘화 가이드.png"
+    if guide.exists():
+        (PUB / "icons" / "facility").mkdir(parents=True, exist_ok=True)
+        empty_hand(Image.open(guide).convert("RGBA")).save(PUB / "icons" / "facility" / "empty-hand.png", optimize=True)
+        print("빈손 → public/icons/facility/empty-hand.png (가이드의 원 안)")
     icons = build()
     for k, im in icons.items():
         icon_path(k).parent.mkdir(parents=True, exist_ok=True)

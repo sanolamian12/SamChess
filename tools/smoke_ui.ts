@@ -1434,14 +1434,17 @@ await page.waitForTimeout(300);
       view: p.dataset.view ?? '', kind: p.dataset.kind ?? '',
       title: p.querySelector('.cx-q')?.textContent ?? '',
       text: p.querySelector('.cx-text')?.textContent ?? '',
-      rate: p.querySelector('.cx-rate[data-kind="rate"] .v')?.textContent ?? '',
+      rate: p.querySelector('.cx-pick[data-kind="tactic"] .v')?.textContent ?? '',
+      emblem: !!p.querySelector('.cx-pick[data-kind="tactic"] .ic img'),
       buttons: [...p.querySelectorAll('.cx-buttons button')].map((b) => (b as HTMLElement).dataset.action ?? ''),
     };
   });
   if (box.view !== 'confirm' || box.kind !== 'tactic') fail(`대상을 골랐는데 시전 확인창이 아니다 (${box.view}/${box.kind})`);
   // 설명은 조준 단계에서 보였다 — 확인창은 성공 확률만(2026-10-16, 설명까지 두니 칸 안에서 스크롤이 생겼다)
   if (box.text) fail(`확인창에 효과 설명이 남아 있다: "${box.text}"`);
-  if (!/^\d+%$/.test(box.rate)) fail(`환술인데 성공 확률이 없다: "${box.rate}"`);
+  // 2026-12-03 — 「책략을 사용합니다」 + 엠블럼 「(확률%)」 한 줄
+  if (!/^\(\d+%\)$/.test(box.rate)) fail(`환술인데 성공 확률이 없다: "${box.rate}"`);
+  if (!box.emblem) fail('확인창에 책략 엠블럼이 없다');
   if (!box.buttons.includes('commit') || !box.buttons.includes('cancel')) {
     fail(`[취소][확인]이 아니다: [${box.buttons.join(' ')}]`);
   }

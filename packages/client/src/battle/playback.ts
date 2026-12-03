@@ -146,6 +146,11 @@ export class Playback {
    * 화면의 몫이고, 서버는 기다려 주지 않는다(통이 큐에 쌓일 뿐이다).
    */
   private holdMs = 0;
+  /**
+   * 화면 시계의 빠르기 배율 — 1이면 실시간(`TIME_PER_SECOND`). 순서 트랙이 축을 당겨 둔 경주에서는 느리게 흘려
+   * 기물이 어느 축에서나 같은 빠르기로 화면을 가로지르게 한다(`RaceTrack.pace`, 2026-12-03). 화면의 시계일 뿐 판정과는 무관하다
+   */
+  timeScale = 1;
 
   constructor(transport: BattleTransport, listener: PlaybackListener, opts?: { now?: () => number }) {
     this.transport = transport;
@@ -258,7 +263,7 @@ export class Playback {
 
     if (this.phase === 'advancing') {
       // 절대시간을 실시간 속도로 흘린다. 프레임이 튀어도 목표를 넘지 않는다.
-      const gained = (deltaMs / 1000) * TIME_PER_SECOND;
+      const gained = (deltaMs / 1000) * TIME_PER_SECOND * this.timeScale;
       this.displayTime = Math.min(this.state.time, this.displayTime + gained);
       this.listener.onTick(this.displayTime);
       // 따라잡았으면 그 자리에서 다음 걸음을 정한다

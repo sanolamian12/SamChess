@@ -369,6 +369,19 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
   }, [line]);
   // 등장인물의 대사 창이 떠 있는 동안 그 줄의 녹음을 튼다 — 넘기거나 닫으면 그 자리에서 끊는다(2026-11-23 기획자)
   const sayKey = guide && focusReady && line !== undefined && isSay(line) ? line.say : null;
+  // 대사 패널의 자리 — 아래 끝이 판(지도) 아래 끝에 살짝 얹힌다 (5차, 2026-12-03 기획자). 층이 화면 전체(`fixed`)라 판의 아래 끝을 재서
+  // 그만큼 아래에서 띄운다. 판 크기는 화면 크기를 따라가므로 창이 바뀔 때 다시 잰다
+  const [sayLift, setSayLift] = useState<number | null>(null);
+  useEffect(() => {
+    if (!sayKey) return;
+    const measure = (): void => {
+      const r = document.querySelector('#board canvas')?.getBoundingClientRect();
+      setSayLift(r ? Math.max(0, window.innerHeight - r.bottom) : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [sayKey]);
   useEffect(() => {
     if (!sayKey) return;
     playTutorialVoice(sayKey);
@@ -402,7 +415,9 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
       {guide && focusReady && line !== undefined && isSay(line) && (
         // 등장인물의 대사 (2026-10-26 기획자) — 왼쪽 초상 액자 · 오른쪽 대사 판. 판 아무 데나 눌러도 넘어간다
         <div className="modal-back gi-ask-back tut-back tut-say-back" data-modal="tutorialGuide" data-key={line.say}
-          data-say={line.by} data-side={foe(line.by, line.foe) ? 'foe' : 'ally'} onClick={next}>
+          data-say={line.by} data-side={foe(line.by, line.foe) ? 'foe' : 'ally'} onClick={next}
+          data-anchored={sayLift === null ? undefined : ''}
+          style={sayLift === null ? undefined : { ['--say-lift' as string]: `${sayLift}px` }}>
           <div className="tut-say" key={`${page}-${line.say}`}>
             <div className="tut-say-face">
               {hasArt(line.by) && <img src={battleArtUrl(line.by)} alt="" draggable={false} />}
