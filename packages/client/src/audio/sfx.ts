@@ -56,7 +56,9 @@ export type SfxId =
   // 전투 아이템 구매의 금화 분수(2026-11-27 — 임시로 합성한 금속음, `Celebrate`의 `coins`)
   | 'coin_clink'
   // 전용 공격음 (2026-12-01 기획자 — 원본 `assets/Audio/new/{여포 · 관우 · 장비}_공격.mp3`, `attackSfx.ts`의 `SIGNATURE`)
-  | 'signature_yeo-po' | 'signature_gwan-u' | 'signature_jang-bi';
+  | 'signature_yeo-po' | 'signature_gwan-u' | 'signature_jang-bi'
+  // 고유기술 죽간이 굴러 펼쳐지는 · 날아가는 소리 (2026-12-03, `skillFx.ts`의 `SKILL_FX_SOUNDS`) — 받아 두기만 했던 소리
+  | 'battle_end_scroll' | 'whip';
 
 const VOLUME = 0.8;
 

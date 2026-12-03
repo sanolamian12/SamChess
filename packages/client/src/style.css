@@ -743,7 +743,8 @@ img.no-art { visibility: hidden; }
 .hist-line.skill { color: #7a4a0c; font-weight: 700; }
 
 /* ── 고유기술 발동 연출 — 죽간 (2026-09-15 두루마리 → 2026-12-02 죽간, `ui/skillFx.ts`) ──────
-   펼치기 0.5초 → 종이 위 기술 장면 4.5초 → 1초 뒤 도장 · 그 뒤 1초(2.3초) → 말기 0.5초. 라벨 · 설명은 처음부터 내내 떠 있다.
+   펼치기 1.5초(떨어져 쿵 → 굴러 펼쳐져 꽝 · 섬광) → 종이 위 기술 장면 4.5초 → 1초 뒤 도장 · 그 뒤 1초(2.3초) →
+   말기 1초(가라앉았다 말려 올라가 날아감). 라벨 · 설명은 처음부터 내내 떠 있다.
 
    ```
    .fx-root       덮는 어둠 — 프레임 전체 (전투의 `#fx` · 장수 일람의 `.skl-fx`)
@@ -781,6 +782,14 @@ img.no-art { visibility: hidden; }
   position: absolute; left: -1.5%; right: -1.5%; aspect-ratio: 1000 / 384;
   translate: 0 -50%; transform: scaleY(var(--fx-roll-k, 1));
   filter: drop-shadow(0 .5rem .8rem #000a);
+}
+/* 펼쳐지는 동안 뭉치 둘레에 금빛이 번진다 — 굴러 내려가는 경계가 빛난다(2026-12-03) */
+.fx-root[data-stage="rise"] .fx-roll { filter: drop-shadow(0 0 .9rem #ffd77acc) drop-shadow(0 .5rem .8rem #000a); }
+/* 섬광 — 다 펼쳐져 꽝 하는 순간 1에서 잦아든다(`flash`, 시간표). 상자 밖까지 번진다 */
+.fx-flash {
+  position: absolute; inset: -12% -18%; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 50%, #fffbe8 0%, #ffe9a8d0 28%, #ffc85a55 52%, #ffb43000 72%);
+  mix-blend-mode: screen;
 }
 
 /* 종이 — 죽간 끈 바깥까지 넓게 덮는다(끈은 종이 위아래로만 보인다). 위에서부터 **같은 여백(`--fx-gap`)을 두고 라벨 → 장면 →

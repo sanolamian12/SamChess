@@ -131,7 +131,8 @@ function useSkillPreview(skillId: string): {
     const node = host.current;
     if (!node) return;
     const player = new SkillFx(node, {
-      start: () => { holdBgm(true); playSfx('specialskillstart'); },
+      start: () => holdBgm(true),
+      sound: (s) => playSfx(s.id, s),
       action: (id) => playSkillVoice(id),
       end: () => holdBgm(false),
     });

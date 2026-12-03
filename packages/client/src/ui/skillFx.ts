@@ -6,7 +6,12 @@
  * 설명 · 도장**을 겹치지 않게 쌓는다. 떠오르기 · 가라앉기는 「말린 뭉치가 위에서 아래로 굴러 내려가며 펼쳐지기 ·
  * 거꾸로 말려 올라가기」가 됐다(`reveal`). 그림은 `skills/jiandu-{mat,paper,roll}.webp`(`build_skill_jiandu`).
  * 라벨 · 설명은 **처음부터** 종이와 함께 펼쳐져 내내 떠 있고, 4번 장면이 끝나고 1초 뒤 도장, 찍히고 1초 뒤 말린다 —
- * 합계 **7.8초**(펼치기 0.5 + 장면 4.5 + 도장 단 2.3 + 말기 0.5). 아래 표의 「두루마리」 · 8초는 그 앞의 기록이다.
+ * 합계 7.8초(펼치기 0.5 + 장면 4.5 + 도장 단 2.3 + 말기 0.5).
+ *
+ * **2026-12-03** — 「빨리 펴졌다 접혀 옛 두루마리의 『과광-』 하는 웅장함이 없다」(기획자). 펼치기를 **1.5초**(뭉치가 떨어져 쿵 →
+ * 빨라지며 굴러 펼쳐져 꽝 → 섬광 · 흔들림), 말기를 **1초**(살짝 가라앉았다 → 빨라지며 말려 올라감 → 뭉치가 위로 날아감)로 —
+ * 합계 **9.3초**. 상자째 움직이는 몫은 `lift` · `shakeX/Y` · `scale` · `flash`이고 난수를 안 쓴다(시간표가 그대로 고정된다).
+ * 아래 표의 「두루마리」 · 8초는 그 앞의 기록이다.
  *
  * **4단으로 이어지고, 도는 동안 내내 판이 멈춘다** — 시간도 흐르지 않고 입력도
  * 받지 않는다. 고유기술은 턴을 소비하지 않아서(GDD §3.4) 연출 직후 곧바로
@@ -66,12 +71,31 @@ import { currentLang } from '../i18n/index.ts';
 import { fontFloorPx } from '../screens/fontFloor.ts';
 
 /**
- * 나타나기 · 사라지기 (2026-10-23 기획자 지정 «0.5초») — 2026-12-02부터 죽간이 위에서 아래로 펼쳐지고 · 말려 올라간다
+ * 펼치기 1.5초 (2026-12-03 기획자 — 「0.5초는 빨라 옛 두루마리의 『과광-』 하는 웅장함이 없다」, 인트로 +1초):
+ * 말린 죽간이 위에서 **떨어져**(`DROP_MS`) 쿵 → 잠깐 숨 → **빨라지며 굴러 펼쳐져**(`UNROLL_MS`) 바닥에 꽝 →
+ * 섬광 · 흔들림이 잦아든다(`BURST_MS`).
  */
-export const RISE_MS = 500;
-export const SINK_MS = 500;
-/** 어둠(과 연출 전체)이 짙어지는 · 옅어지는 몫 — 펼치기 앞머리 · 말기 뒷머리 */
-export const DIM_SHARE = 0.4;
+export const DROP_MS = 350;
+export const DROP_SETTLE_MS = 50;
+export const UNROLL_MS = 850;
+export const BURST_MS = 250;
+export const RISE_MS = DROP_MS + DROP_SETTLE_MS + UNROLL_MS + BURST_MS;
+/**
+ * 말기 1초 (2026-12-03, 아웃트로 +0.5초): 살짝 가라앉았다가(`TENSE_MS`) **빨라지며 말려 올라가고**(`ROLLUP_MS`)
+ * 다 말린 뭉치가 위로 날아가며 어둠과 함께 걷힌다(`FLY_MS`).
+ */
+export const TENSE_MS = 150;
+export const ROLLUP_MS = 600;
+export const FLY_MS = 250;
+export const SINK_MS = TENSE_MS + ROLLUP_MS + FLY_MS;
+/** 떨어지기 시작하는 높이 · 날아가는 높이 — 죽간 상자 높이 비율(위가 −) */
+const DROP_FROM = -0.55;
+const FLY_TO = -0.6;
+/** 가라앉는 깊이 · 꽝 할 때 부푸는 몫 · 흔들림 폭(상자 폭 비율) */
+const TENSE_DIP = 0.015;
+const BURST_POP = 0.035;
+const LAND_SHAKE = 0.012;
+const BURST_SHAKE = 0.018;
 /**
  * 기술 장면 넉 장이 **온전히** 보이는 길이 (기획자 지정 «1초 · 0.5초 · 0.5초 · 1초»).
  * 떠오르고 바뀌고 사라지는 시간은 여기 들지 않는다 — 아래 둘과 떠오르기가 따로 맡는다.
@@ -116,6 +140,24 @@ export interface SkillFxFrame {
   label: number;
   /** 연출 전체의 불투명도. `rise`에서 0 → 1, `sink`에서 1 → 0 */
   opacity: number;
+  /** 죽간 상자의 세로 밀림 — 상자 높이 비율, 아래가 +. 떨어지기 · 가라앉기 · 날아가기 */
+  lift: number;
+  /** 흔들림 — 상자 폭 비율. 떨어져 닿을 때와 다 펼쳐져 꽝 할 때만 0이 아니다 */
+  shakeX: number;
+  shakeY: number;
+  /** 상자의 크기 배율 — 꽝 할 때 부풀었다 돌아온다 */
+  scale: number;
+  /** 섬광(0 ~ 1) — 다 펼쳐지는 순간 1에서 잦아든다 */
+  flash: number;
+}
+
+/** 바깥 몫(`lift` · `shake` · `scale` · `flash`)이 가만히 있는 값 */
+const STILL = { lift: 0, shakeX: 0, shakeY: 0, scale: 1, flash: 0 } as const;
+
+/** 잦아드는 흔들림 — `q`(0 → 1) 동안 여섯 번 반 흔들린다. 난수 없이 정해진 모양이라 시간표가 그대로 고정된다 */
+function shake(q: number, amp: number): { shakeX: number; shakeY: number } {
+  const a = amp * (1 - q) * (1 - q);
+  return { shakeX: a * Math.sin(q * Math.PI * 13), shakeY: a * 0.6 * Math.cos(q * Math.PI * 11) };
 }
 
 /** `n`번(0부터) 장면은 `op`, `m`번은 `op2`, 나머지 0 */
@@ -135,14 +177,29 @@ function actionsOf(n: number, op: number, m = -1, op2 = 0): ActionOpacities {
 export function skillFxFrame(elapsedMs: number): SkillFxFrame | null {
   let t = Math.max(0, elapsedMs);
   if (t < RISE_MS) {
-    // 1번 장면을 얹은 죽간이 위에서 아래로 펼쳐진다 — 끝에 닿으며 느려진다. 어둠은 앞머리에 짙어진다
-    const p = t / RISE_MS;
-    return { stage: 'rise', actions: actionsOf(0, 1), reveal: easeOut(p), caption: 1, label: 1, opacity: Math.min(1, p / DIM_SHARE) };
+    // 1번 장면을 얹은 죽간 — 라벨 · 설명도 종이 위에 이미 있고 펼쳐지는 만큼 드러난다
+    const base = { stage: 'rise', actions: actionsOf(0, 1), caption: 1, label: 1 } as const;
+    if (t < DROP_MS) {
+      // 말린 뭉치가 위에서 떨어진다 — 중력처럼 빨라진다. 어둠도 이 동안 짙어진다
+      const p = t / DROP_MS;
+      return { ...base, ...STILL, reveal: 0, opacity: p, lift: DROP_FROM * (1 - easeIn(p)) };
+    }
+    if (t < DROP_MS + DROP_SETTLE_MS + UNROLL_MS) {
+      // 쿵 — 닿은 흔들림이 잦아드는 동안 숨을 한 번 고르고, 빨라지며 굴러 펼쳐진다(끝에서 가장 빠르다 — 꽝)
+      const land = t - DROP_MS;
+      const p = Math.max(0, land - DROP_SETTLE_MS) / UNROLL_MS;
+      const s = land < 200 ? shake(land / 200, LAND_SHAKE) : { shakeX: 0, shakeY: 0 };
+      return { ...base, ...STILL, ...s, reveal: easeIn(p), opacity: 1 };
+    }
+    // 꽝 — 다 펼쳐진 순간 섬광이 터지고 상자가 부풀었다 돌아오며 흔들린다
+    const q = (t - DROP_MS - DROP_SETTLE_MS - UNROLL_MS) / BURST_MS;
+    const decay = (1 - q) * (1 - q);
+    return { ...base, ...STILL, ...shake(q, BURST_SHAKE), reveal: 1, opacity: 1, scale: 1 + BURST_POP * decay, flash: decay };
   }
   t -= RISE_MS;
   if (t < ACTION_TOTAL_MS) {
     const frame = (actions: ActionOpacities): SkillFxFrame =>
-      ({ stage: 'action', actions, reveal: 1, caption: 1, label: 1, opacity: 1 });
+      ({ stage: 'action', actions, reveal: 1, caption: 1, label: 1, opacity: 1, ...STILL });
     // 온전히 · 겹쳐 바뀜 · 온전히 · … 순서로 훑는다. 마지막 장 뒤에는 겹침이 없다
     let u = t;
     for (let n = 0; n < ACTION_MS.length; n++) {
@@ -159,20 +216,59 @@ export function skillFxFrame(elapsedMs: number): SkillFxFrame | null {
   if (t < CAPTION_TOTAL_MS) {
     // 4번 장면이 끝난 모습 그대로 1초 → 도장 → 1초. 장면 · 라벨 · 설명은 **남는다**(2026-12-02 — 죽간은 칸이 따로라
     // 4번을 걷으면 종이 한가운데가 빈다. 그 전 두루마리는 같은 칸이라 4번이 사라지며 설명과 맞바뀌었다)
-    return { stage: 'caption', actions: actionsOf(ACTION_MS.length - 1, 1), reveal: 1, caption: 1, label: 1, opacity: 1 };
+    return { stage: 'caption', actions: actionsOf(ACTION_MS.length - 1, 1), reveal: 1, caption: 1, label: 1, opacity: 1, ...STILL };
   }
   t -= CAPTION_TOTAL_MS;
   if (t < SINK_MS) {
-    // 설명 · 도장 · 라벨까지 **그 모습 그대로** 아래에서 위로 말려 올라간다 — 떠날 때 느리다가 빨라진다.
-    // 어둠은 뒷머리에 걷힌다
-    const p = t / SINK_MS;
-    const fade = Math.max(0, (p - (1 - DIM_SHARE)) / DIM_SHARE);
-    return { stage: 'sink', actions: actionsOf(ACTION_MS.length - 1, 1), reveal: 1 - easeIn(p), caption: 1, label: 1, opacity: 1 - fade };
+    // 설명 · 도장 · 라벨까지 **그 모습 그대로** 말린다
+    const base = { stage: 'sink', actions: actionsOf(ACTION_MS.length - 1, 1), caption: 1, label: 1 } as const;
+    if (t < TENSE_MS) {
+      // 살짝 가라앉으며 힘을 모은다
+      return { ...base, ...STILL, reveal: 1, opacity: 1, lift: TENSE_DIP * easeOut(t / TENSE_MS) };
+    }
+    if (t < TENSE_MS + ROLLUP_MS) {
+      // 아래에서 위로 말려 올라간다 — 떠날 때 느리다가 빨라진다. 가라앉았던 자리는 그 사이 돌아온다
+      const p = (t - TENSE_MS) / ROLLUP_MS;
+      return { ...base, ...STILL, reveal: 1 - easeIn(p), opacity: 1, lift: TENSE_DIP * (1 - p) };
+    }
+    // 다 말린 뭉치가 위로 날아가며 어둠과 함께 걷힌다
+    const q = (t - TENSE_MS - ROLLUP_MS) / FLY_MS;
+    return { ...base, ...STILL, reveal: 0, opacity: 1 - q, lift: FLY_TO * easeIn(q) };
   }
   return null;
 }
 
 const easeOut = (p: number): number => 1 - (1 - p) * (1 - p);
+
+/**
+ * 효과음 — 쿵 · 굴러감 · 꽝 · 말림 · 날아감에 맞춘다 (2026-12-03 기획자 «효과음도 애니메이션에 맞춰»).
+ * `at`은 **트는** 시각이다 — 소리마다 가장 큰 자리가 앞머리에서 떨어져 있어(실측, 50ms 창의 RMS) 그만큼 앞당겨 튼다.
+ * 그 전에는 `specialskillstart` 하나를 첫 프레임에 틀었다.
+ */
+export interface SkillFxSound {
+  at: number;
+  id: 'result_pop' | 'battle_end_scroll' | 'specialskillstart' | 'paper' | 'whip';
+  /** 소리의 이 자리(초)부터 */
+  from?: number;
+  volume?: number;
+}
+const LAND_AT = DROP_MS;
+const BURST_AT = DROP_MS + DROP_SETTLE_MS + UNROLL_MS;
+const SINK_AT = RISE_MS + ACTION_TOTAL_MS + CAPTION_TOTAL_MS;
+export const SKILL_FX_SOUNDS: readonly SkillFxSound[] = [
+  // 쿵 — 가장 큰 자리가 50ms
+  { at: LAND_AT - 50, id: 'result_pop', volume: 0.9 },
+  // 굴러 펼쳐짐 — 처음 0.2초에 감기는 소리, 0.8초부터 커진다 → 빨라지는 끝(꽝)과 겹친다
+  { at: DROP_MS + DROP_SETTLE_MS, id: 'battle_end_scroll', volume: 0.8 },
+  // 꽝 — 기술 시작음. 가장 큰 자리가 250ms라 0.15초부터 틀어 100ms 앞당긴다
+  { at: BURST_AT - 100, id: 'specialskillstart', from: 0.15 },
+  // 말려 올라감 — 가장 큰 자리 400ms가 말림 한가운데에
+  { at: SINK_AT + TENSE_MS, id: 'paper' },
+  // 날아감 — 가장 큰 자리 150ms가 날아가기 시작하는 자리에
+  { at: SINK_AT + TENSE_MS + ROLLUP_MS - 150, id: 'whip', volume: 0.7 },
+];
+/** 이보다 늦게 닿은 소리는 버린다 — 탭이 잠들었다 깨어 몇 초를 건너뛰면 밀린 소리가 한꺼번에 터진다 */
+const SOUND_GRACE_MS = 150;
 /** 다 펼쳐질 때 뭉치의 굵기(처음 대비) · 사라지기 시작하는 남은 몫 */
 const ROLL_MIN = 0.35;
 const ROLL_FADE = 0.12;
@@ -180,8 +276,10 @@ const easeIn = (p: number): number => p * p;
 
 /** 단이 바뀌는 순간 씬이 소리를 틀 자리 */
 export interface SkillFxCues {
-  /** 1단(`rise`) 첫 프레임 — 시작 효과음 */
+  /** 1단(`rise`) 첫 프레임 — 배경음악을 붙든다 */
   start(skillId: string): void;
+  /** 효과음 하나 — `SKILL_FX_SOUNDS`의 시각에 (2026-12-03) */
+  sound(sound: SkillFxSound): void;
   /** 2단 첫 프레임 — 성우 대사 */
   action(skillId: string): void;
   /** 4단이 끝나 연출이 걷히는 프레임 — 붙들어 둔 배경음악을 다시 튼다 */
@@ -193,6 +291,8 @@ const BRUSH_FONT_PROBE = "1em 'Nanum Brush Script'";
 
 export class SkillFx {
   private elapsedMs = 0;
+  /** 다음에 틀 `SKILL_FX_SOUNDS`의 번호 */
+  private nextSound = 0;
   private running = false;
   private skillId = '';
   private stage: SkillFxStage | null = null;
@@ -202,6 +302,8 @@ export class SkillFx {
   private readonly sheet: HTMLElement;
   /** 말린 뭉치 — 펼쳐진 경계에 선다 */
   private readonly roll: HTMLElement;
+  /** 다 펼쳐지는 순간의 섬광 */
+  private readonly flash: HTMLElement;
   private readonly actions: HTMLImageElement[] = [];
   /** 라벨 칸(두루마리 위) · 설명 칸(종이 위) — 불투명도를 시간표가 쥔다 */
   private readonly head: HTMLElement;
@@ -262,7 +364,8 @@ export class SkillFx {
     paper.append(head, scene, caption);
     this.sheet.append(mat, paper);
 
-    this.stageEl.append(this.sheet, this.roll);
+    this.flash = el('div', 'fx-flash');
+    this.stageEl.append(this.sheet, this.roll, this.flash);
     root.replaceChildren(this.stageEl);
   }
 
@@ -308,6 +411,7 @@ export class SkillFx {
     this.finish(false);
     this.skillId = skillId;
     this.elapsedMs = 0;
+    this.nextSound = 0;
     this.running = true;
 
     this.actions.forEach((img, i) => {
@@ -359,6 +463,10 @@ export class SkillFx {
       if (f.stage === 'rise') this.cues?.start(this.skillId);
       if (f.stage === 'action') this.cues?.action(this.skillId);
     }
+    while (this.nextSound < SKILL_FX_SOUNDS.length && SKILL_FX_SOUNDS[this.nextSound]!.at <= this.elapsedMs) {
+      const s = SKILL_FX_SOUNDS[this.nextSound++]!;
+      if (this.elapsedMs - s.at <= SOUND_GRACE_MS) this.cues?.sound(s);
+    }
     this.place(f.reveal);
     // 페이드는 프레임마다 이어서
     f.actions.forEach((op, i) => {
@@ -369,6 +477,10 @@ export class SkillFx {
     this.card.style.opacity = String(f.caption);
     this.head.style.opacity = String(f.label);
     this.root.style.opacity = String(f.opacity);
+    // 떨어지기 · 흔들림 · 꽝 — 상자째 움직인다(`translate`의 %는 상자 자신의 폭 · 높이)
+    this.stageEl.style.transform = f.lift === 0 && f.shakeX === 0 && f.shakeY === 0 && f.scale === 1 ? ''
+      : `translate(${(f.shakeX * 100).toFixed(2)}%, ${((f.lift + f.shakeY * 94 / 160) * 100).toFixed(2)}%) scale(${f.scale.toFixed(4)})`;
+    this.flash.style.opacity = f.flash.toFixed(3);
   }
 
   /**
@@ -411,6 +523,8 @@ export class SkillFx {
     this.root.classList.remove('play');
     delete this.root.dataset.stage;
     this.place(1);
+    this.stageEl.style.transform = '';
+    this.flash.style.opacity = '0';
     for (const img of this.actions) img.hidden = true;
     if (was && notify) this.cues?.end(this.skillId);
   }

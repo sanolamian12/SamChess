@@ -437,13 +437,14 @@ export class BattleScene extends Phaser.Scene {
       this.collectionFx.openUnit(u.id, u.side, ids, o ? pickOfficerName(o) : u.officer);
     });
     this.lastDay = Math.floor(this.playback.displayTime / 100);
-    // 소리 둘은 **연출의 시간표가** 튼다 — 시작 효과음은 두루마리가 떠오르기 시작할 때,
-    // 성우 대사는 다 떠올라 기술 장면이 시작될 때(0.5초 뒤). 씬이 시전 즉시 틀면 대사가
+    // 소리는 **연출의 시간표가** 튼다 — 효과음은 쿵 · 굴러감 · 꽝 · 말림 · 날아감에 맞춰(`SKILL_FX_SOUNDS`, 2026-12-03),
+    // 성우 대사는 다 펼쳐져 기술 장면이 시작될 때(1.5초 뒤). 씬이 시전 즉시 틀면 대사가
     // 그림보다 앞선다(`ui/skillFx.ts` 머리말).
     this.fx = new SkillFx(document.getElementById('fx')!, {
       // 배경음악은 연출 내내 **멈춰 둔다** — 시작 효과음과 대사가 곡에 묻히지 않게
       // (2026-09-16 기획자 지정). 걷히는 프레임에 멈춘 자리부터 다시 튼다.
-      start: () => { holdBgm(true); playSfx('specialskillstart'); },
+      start: () => holdBgm(true),
+      sound: (s) => playSfx(s.id, s),
       action: (skillId) => playSkillVoice(skillId),
       end: () => holdBgm(false),
     });
