@@ -64,6 +64,21 @@ describe('저장 — 굳고, 새로 배운 것만 알린다', () => {
     assert.equal(pol.stances.King, 'hold');
   });
 
+  it('행동의 길(2026-12-03) — 되접기를 지나도 남고, 판에는 점령 · 진군 · 암살의 L · R만 실린다', () => {
+    const p = fresh();
+    const squad = garrisonOf(p)!;
+    const [king, second] = [squad.picks[0]!.piece, squad.picks[1]!.piece];
+    const saved = roundTrip(setSquadPolicy(p, squad.id, {
+      stances: { [second]: 'occupy' }, routes: { [second]: 'L', [king]: 'R' },
+    }));
+    const sq = garrisonOf(saved)!;
+    assert.deepEqual(sq.policy?.routes, { [second]: 'L', [king]: 'R' }, '저장 모양은 그대로(되접기가 버리지 않는다)');
+    assert.deepEqual(resolvePolicy(saved, sq).routes, { [second]: 'L' }, 'King은 수성이라 길이 안 실린다');
+    const back = setSquadPolicy(saved, squad.id, { stances: null, routes: null });
+    assert.equal(resolvePolicy(back, garrisonOf(back)!).routes, undefined, '행동을 초기화하면 길도 없다 — 칸이 안 실린다');
+    assert.equal(normalizePolicy({ routes: { Queen: 'C', Rock: 'X' } }), undefined, 'C · 모르는 값은 버린다');
+  });
+
   it('책략 방침을 저장한 뒤 배운 책략은 알리고, 본 것으로 적으면 그친다', () => {
     let p = fresh();
     const squad = garrisonOf(p)!;

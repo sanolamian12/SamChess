@@ -492,6 +492,9 @@ export type BattleScenario = 'raid' | 'tutorial' | 'siege';
  */
 export type DefenseStance = 'hold' | 'occupy' | 'advance' | 'assassinate' | 'escort';
 
+/** 행동의 길 — 화면 왼쪽 · 가운데 · 오른쪽(수성전 판은 돌리지 않으므로 화면 = 판 좌표, x가 작은 쪽이 왼쪽) */
+export type PolicyRoute = 'L' | 'C' | 'R';
+
 /** 책략 방침의 사용 조건 — 아군이 적군과 조우 · 환술에 걸린 아군 · HP 절반 이하 아군 · HP 절반 이하 적군 */
 export type TacticCondition = 'allyEngaged' | 'allyIllusioned' | 'allyHalfHp' | 'enemyHalfHp';
 
@@ -521,6 +524,11 @@ export interface SkillRule {
  */
 export interface DefensePolicy {
   stances: Partial<Record<PieceType, DefenseStance>>;
+  /**
+   * 행동의 길(2026-12-03 기획자) — 점령 · 진군 · 암살이 화면 왼쪽(L) · 가운데(C) · 오른쪽(R) 중 어디를 타고 가는가.
+   * 없는 기물은 C(= 예전 걸음 그대로). 판 가운데 줄을 넘기 전까지만 그 길의 목표점을 향하고, 넘으면 곧장 목표로 간다(`routeAim`)
+   */
+  routes?: Partial<Record<PieceType, PolicyRoute>>;
   tactics: TacticRule[];
   skills: SkillRule[];
 }

@@ -37,6 +37,12 @@ export const GAME_ICONS = {
   'goal-timeup': 'icons/outcome/goal-timeup.png',
   'goal-unitlost': 'icons/outcome/goal-unitlost.png',
   'out-king': 'icons/outcome/out-king.png',
+  // 수비 방침의 행동 다섯(2026-12-03) — `tools/build_policy_icons.py`가 `assets/icons/ui/policy/`에서 굽는다
+  'stance-hold': 'icons/policy/stance-hold.png',
+  'stance-escort': 'icons/policy/stance-escort.png',
+  'stance-occupy': 'icons/policy/stance-occupy.png',
+  'stance-advance': 'icons/policy/stance-advance.png',
+  'stance-assassinate': 'icons/policy/stance-assassinate.png',
   'out-objective': 'icons/outcome/out-objective.png',
   'out-supply': 'icons/outcome/out-supply.png',
   'out-surrender': 'icons/outcome/out-surrender.png',

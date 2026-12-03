@@ -12,12 +12,14 @@ import { autoBattle, takeTurn } from '../src/ai.ts';
 import { checkTimeLimit, chebyshev, supplyDepotOf } from '../src/state.ts';
 import { SIEGE_CASTLE_CENTER, inSiegeCastle } from '../src/siege.ts';
 import {
-  DEFAULT_TACTIC_TABLE, POLICY_TUNING, defaultSkillRules, defaultStances, defaultTacticRules, stancesFor,
+  DEFAULT_TACTIC_TABLE, POLICY_TUNING, defaultSkillRules, defaultStances, defaultTacticRules, routeAim, routePreview, routeZones, stancesFor,
 } from '../src/policy.ts';
+import { legalMoves } from '../src/pieces.ts';
 import type {
-  BattleEvent, BattleState, DefensePolicy, DefenseStance, OfficerId, RosterEntry, SkillRule, TacticId, TacticRule,
+  BattleEvent, BattleState, DefensePolicy, DefenseStance, OfficerId, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule,
 } from '../src/types.ts';
 import { R, U, giveControl, learn, place } from './fixtures.ts';
+import type { RouteZone } from '../src/policy.ts';
 
 const ATTACK: RosterEntry[] = [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')];
 const GARRISON: RosterEntry[] = [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen')];
@@ -78,10 +80,10 @@ test('수성전 — 60일(time 6000)을 버티면 HP 합과 무관하게 수비 
 
 // ── 기본값 ────────────────────────────────────────────────────
 
-test('기본 행동 방침 — King 수성, 나머지는 편성 순서대로 점령 · 진군 · 호위 · 암살', () => {
+test('기본 행동 방침 — King 수성, 나머지는 편성 순서대로 호위 · 점령 · 진군 · 암살 (2026-12-03 기획자)', () => {
   assert.deepEqual(defaultStances(['King', 'Queen', 'Rock', 'Bishop', 'Knight']),
-    { King: 'hold', Queen: 'occupy', Rock: 'advance', Bishop: 'escort', Knight: 'assassinate' });
-  assert.deepEqual(defaultStances(['Rock', 'King', 'Pawn']), { Rock: 'occupy', King: 'hold', Pawn: 'advance' },
+    { King: 'hold', Queen: 'escort', Rock: 'occupy', Bishop: 'advance', Knight: 'assassinate' });
+  assert.deepEqual(defaultStances(['Rock', 'King', 'Pawn']), { Rock: 'escort', King: 'hold', Pawn: 'occupy' },
     'King이 첫째가 아니어도 King은 수성, 둘째는 King을 뺀 첫 장수');
   assert.deepEqual(stancesFor('King'), ['hold', 'occupy', 'advance', 'assassinate']);
   assert.ok(!stancesFor('Queen').includes('hold'));
@@ -121,6 +123,59 @@ test('행동 방침 — 같은 자리에서 점령 · 암살 · 호위가 다르
   assert.ok(chebyshev(assassinate, { x: 22, y: 12 }) < chebyshev(from, { x: 22, y: 12 }), '암살은 적 King으로 다가간다');
   assert.ok(chebyshev(escort, { x: 12, y: 2 }) < chebyshev(from, { x: 12, y: 2 }), '호위는 아군 King으로 돌아간다');
   assert.notDeepEqual(escort, occupy);
+});
+
+test('행동의 길 — 7~9번째 줄의 L(4~6칸) · C(12~14칸) · R(19~21칸)을 지나고, 길이 없으면 C다 (2026-12-03)', () => {
+  const walk = (route?: PolicyRoute) => {
+    const policy: DefensePolicy = { ...EMPTY, stances: { Queen: 'occupy' }, ...(route ? { routes: { Queen: route } } : {}) };
+    const s = place(siege(policy), {
+      'P2-King': { x: 12, y: 1 }, 'P2-Bishop': { x: 10, y: 1 }, 'P2-Queen': { x: 12, y: 3 },
+      'P1-King': { x: 12, y: 13 }, 'P1-Rock': { x: 18, y: 13 }, 'P1-Pawn': { x: 6, y: 13 },
+    });
+    return moveOf(takeTurn(giveControl(s, U('P2-Queen'))).events)?.to;
+  };
+  assert.ok(walk('L')!.x < 12, `L은 왼쪽으로 — ${JSON.stringify(walk('L'))}`);
+  assert.ok(walk('R')!.x > 12, `R은 오른쪽으로 — ${JSON.stringify(walk('R'))}`);
+  assert.deepEqual(walk('C'), walk(), 'C = 길 없음');
+  const size = { x: 25, y: 15 };
+  const goal = { x: 12, y: 14 };
+  assert.deepEqual(routeAim(size, 'P2', { x: 12, y: 3 }, 'occupy', 'L', goal), { x: 5, y: 6 }, '7번째 줄의 6번째 칸으로');
+  assert.deepEqual(routeAim(size, 'P2', { x: 3, y: 9 }, 'advance', 'L', goal), goal, '9번째 줄을 넘었으면 곧장 목표로');
+  assert.deepEqual(routeAim(size, 'P2', { x: 12, y: 3 }, 'escort', 'L', goal), goal, '호위 · 수성은 길이 없다');
+  // 암살 L: 2~4번째 줄의 4~6칸 → 그 칸들을 따라 9~10번째 줄까지 → King
+  assert.deepEqual(routeAim(size, 'P2', { x: 12, y: 0 }, 'assassinate', 'L', goal), { x: 5, y: 1 });
+  assert.deepEqual(routeAim(size, 'P2', { x: 4, y: 2 }, 'assassinate', 'L', goal), { x: 4, y: 8 });
+  assert.deepEqual(routeAim(size, 'P2', { x: 4, y: 9 }, 'assassinate', 'L', goal), goal);
+  assert.deepEqual(routeAim(size, 'P1', { x: 12, y: 14 }, 'assassinate', 'R', { x: 12, y: 0 }), { x: 18, y: 13 }, '남군은 위아래를 뒤집는다');
+});
+
+test('길 미리보기 — 구역에 차례로 내려앉아 목표 둘레에서 끝나고, 한 칸 한 칸이 기물 걸음이며, 바로 앞 걸음을 되짚지 않는다', () => {
+  const size = { x: 25, y: 15 };
+  const goal = { x: 12, y: 14 };
+  const inside = (z: RouteZone, p: { x: number; y: number }) => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
+  for (const piece of ['Queen', 'Rock', 'Knight'] as const) {
+    for (const stance of ['occupy', 'advance', 'assassinate'] as const) {
+      for (const route of ['L', 'C', 'R'] as const) {
+        const from = { x: 12, y: 0 };   // 어느 구역도 안 지난 자리
+        const path = routePreview(piece, from, goal, stance, route, 'P2', size);
+        const tag = `${piece} ${stance}-${route} ${JSON.stringify(path)}`;
+        assert.deepEqual(path[0], from);
+        assert.ok(chebyshev(path[path.length - 1]!, goal) <= 1, tag);
+        let k = 0;
+        const zones = routeZones(size, 'P2', stance, route);
+        for (const p of path) if (k < zones.length && inside(zones[k]!, p)) k++;
+        assert.equal(k, zones.length, `구역을 차례로 지난다 — ${tag}`);
+        for (let i = 1; i < path.length; i++) {
+          assert.ok(legalMoves(piece, path[i - 1]!, { size, blocked: () => false }).some((q) => q.x === path[i]!.x && q.y === path[i]!.y), tag);
+          if (i >= 2) {
+            const a = Math.sign(path[i - 1]!.x - path[i - 2]!.x), b = Math.sign(path[i - 1]!.y - path[i - 2]!.y);
+            const c = Math.sign(path[i]!.x - path[i - 1]!.x), d = Math.sign(path[i]!.y - path[i - 1]!.y);
+            assert.ok(!(a === -c && b === -d), `되짚지 않는다 — ${tag}`);
+          }
+        }
+      }
+    }
+  }
 });
 
 test('수성 — 성 밖의 King은 성으로 가고, 성 안의 King은 칠 적이 없으면 성을 안 떠난다', () => {

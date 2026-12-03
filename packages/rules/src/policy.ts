@@ -24,12 +24,13 @@ import {
 } from './ai.ts';
 import { apply, validate } from './battle.ts';
 import { aimingSpec, illusionChance } from './effects.ts';
+import { legalMoves } from './pieces.ts';
 import {
   aliveUnits, chebyshev, controllingSide, effectiveAt, hasStatus, isOver, legalMovesFor, officerStats,
   other, samePos, supplyDepotOf, threatRangeFor, uniqueSkillCost, unitAt,
 } from './state.ts';
 import type {
-  BattleEvent, BattleState, DefensePolicy, DefenseStance, Effect, Intent, OfficerId, PieceType, Side,
+  BattleEvent, BattleState, DefensePolicy, DefenseStance, Effect, Intent, OfficerId, PieceType, PolicyRoute, Side,
   SkillCondition, SkillRule, StatusId, TacticCondition, TacticId, TacticRule, UnitId, UnitState, Vec2,
 } from './types.ts';
 
@@ -40,6 +41,140 @@ import type {
 /** 기물이 고를 수 있는 행동 방침 — King은 호위만 빼고, 나머지는 수성만 뺀다(2026-10-30 기획자 확정) */
 export function stancesFor(piece: PieceType): readonly DefenseStance[] {
   return piece === 'King' ? ['hold', 'occupy', 'advance', 'assassinate'] : ['occupy', 'advance', 'assassinate', 'escort'];
+}
+
+/** 행동 아이콘의 차례 — 화면이 이 차례로 다섯을 늘어놓는다(고를 수 없는 것은 흐리게) */
+export const STANCE_ORDER: readonly DefenseStance[] = ['hold', 'escort', 'occupy', 'advance', 'assassinate'];
+
+/** 길(L · C · R)을 고를 수 있는 행동 — 적진으로 가는 셋. 수성 · 호위는 제자리를 지킨다 */
+export const ROUTE_STANCES: readonly DefenseStance[] = ['occupy', 'advance', 'assassinate'];
+export const POLICY_ROUTES: readonly PolicyRoute[] = ['L', 'C', 'R'];
+
+/**
+ * 길의 구역 (2026-12-03 기획자 — 판의 「세로 n번째 줄 · 가로 n번째 칸」, 북군 기준. 남군은 위아래를 뒤집는다).
+ * 수성전 판은 돌리지 않아 L = 화면 왼쪽 = x가 작은 쪽이다.
+ *  - 점령 · 진군: 7~9번째 줄을 L 4~6 · C 12~14 · R 19~21번째 칸으로 지나 목표까지 가장 짧게
+ *  - 암살: 가장 짧은 길이 아니라 적을 피해 간다 — C는 진군과 같고, L · R은 2~4번째 줄의 4~6 · 19~21번째 칸으로 옆길에 붙은 뒤
+ *    그 칸들을 따라 적 배치 구역 바로 앞(9~10번째 줄)까지 내려가서 King으로
+ */
+export interface RouteZone { x0: number; x1: number; y0: number; y1: number }
+interface RouteLeg { zone: RouteZone; passed: (p: Vec2) => boolean; /** 옆길(암살 L · R) — 미리보기가 그 칸들 밖으로 나가면 친다 */ lane?: boolean }
+
+/** 1부터 센 「줄 a~b · 칸 c~d」(북군 기준) → 판의 칸 범위 */
+function zoneOf(side: Side, rows: number, rowFrom: number, rowTo: number, colFrom: number, colTo: number): RouteZone {
+  const y0 = rowFrom - 1;
+  const y1 = rowTo - 1;
+  return side === 'P2'
+    ? { x0: colFrom - 1, x1: colTo - 1, y0, y1 }
+    : { x0: colFrom - 1, x1: colTo - 1, y0: rows - 1 - y1, y1: rows - 1 - y0 };
+}
+const inZone = (z: RouteZone, p: Vec2): boolean => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
+/** 적진 쪽으로 몇 줄 나아갔나 — 북군은 아래(y 증가), 남군은 위 */
+const ahead = (side: Side, rows: number, p: Vec2): number => (side === 'P2' ? p.y : rows - 1 - p.y);
+/** 길마다 지나는 칸(1부터 센 가로 칸) */
+const ROUTE_COLS: Record<PolicyRoute, [number, number]> = { L: [4, 6], C: [12, 14], R: [19, 21] };
+
+function routeLegs(size: Vec2, side: Side, stance: DefenseStance, route: PolicyRoute | undefined): RouteLeg[] {
+  if (!ROUTE_STANCES.includes(stance)) return [];
+  const r = route ?? 'C';
+  const [c0, c1] = ROUTE_COLS[r];
+  const rows = size.y;
+  const pastRows = (z: RouteZone) => (p: Vec2): boolean =>
+    inZone(z, p) || ahead(side, rows, p) > Math.max(ahead(side, rows, { x: 0, y: z.y0 }), ahead(side, rows, { x: 0, y: z.y1 }));
+  if (stance === 'assassinate' && r !== 'C') {
+    const side1 = zoneOf(side, rows, 2, 4, c0, c1);
+    const down = zoneOf(side, rows, 9, 10, c0, c1);
+    // 옆길에 들어섰다 = 그 칸들 쪽 바깥(L이면 6번째 칸까지)
+    const onSide = (p: Vec2): boolean => (r === 'L' ? p.x <= side1.x1 : p.x >= side1.x0);
+    const reachedDown = (p: Vec2): boolean => inZone(down, p) || ahead(side, rows, p) >= ahead(side, rows, { x: 0, y: side === 'P2' ? down.y0 : down.y1 });
+    return [{ zone: side1, passed: (p) => onSide(p) || reachedDown(p) }, { zone: down, passed: reachedDown, lane: true }];
+  }
+  const mid = zoneOf(side, rows, 7, 9, c0, c1);
+  return [{ zone: mid, passed: pastRows(mid) }];
+}
+
+/** 화면이 그리는 구역(지난 것 포함) */
+export function routeZones(size: Vec2, side: Side, stance: DefenseStance, route: PolicyRoute | undefined): RouteZone[] {
+  return routeLegs(size, side, stance, route).map((l) => l.zone);
+}
+
+const clampTo = (z: RouteZone, p: Vec2): Vec2 => ({ x: Math.min(z.x1, Math.max(z.x0, p.x)), y: Math.min(z.y1, Math.max(z.y0, p.y)) });
+
+/** 지금 향할 곳 — 아직 안 지난 첫 구역의 가장 가까운 칸, 다 지났으면 목표 */
+export function routeAim(size: Vec2, side: Side, pos: Vec2, stance: DefenseStance, route: PolicyRoute | undefined, goal: Vec2): Vec2 {
+  const leg = routeLegs(size, side, stance, route).find((l) => !l.passed(pos));
+  return leg ? clampTo(leg.zone, pos) : goal;
+}
+
+/**
+ * 화면의 미리보기 — 빈 판에서 기물 걸음으로 `from` → (안 지난 구역에 차례로 내려앉아) → `goal` 둘레까지(칸 목록, `from` 포함).
+ * 움직인 거리가 가장 짧은 길(꺾을 때 · 뒤로 물러날 때 · 걸음마다 조금씩 더 친다 — 지그재그 대신 곧게). **바로 앞 걸음을 거꾸로 되짚지 않는다** — Rock이 구역을 들렀다 왔던 줄로
+ * 되돌아 나오는 T자 대신 그대로 내려간 뒤 옆으로 꺾는 ㄹ자가 된다(2026-12-03 기획자).
+ * 엔진은 한 걸음씩 다시 재고 다른 장수를 비켜 가므로 **대략의 모양**이다. 닿을 수 없으면 가장 가까이 간 데까지
+ */
+/** 미리보기 길의 값 — 거리(칸) 위에 얹는 몫 */
+const STEP_COST = 0.3;
+const TURN_COST = 1.5;
+const BACK_COST = 3;
+const OVER_COST = 2;
+/** 꺾임을 치는 기물 — 미끄러지는 셋(뛰는 Knight · 한 칸씩 가는 King · Pawn은 꺾임이 곧 걸음이다) */
+const SLIDERS: readonly PieceType[] = ['Rock', 'Bishop', 'Queen'];
+
+export function routePreview(
+  piece: PieceType, from: Vec2, goal: Vec2, stance: DefenseStance, route: PolicyRoute | undefined, side: Side, size: Vec2,
+): Vec2[] {
+  const board = { size, blocked: () => false };
+  const legs = routeLegs(size, side, stance, route);
+  const slides = SLIDERS.includes(piece);
+  let start = 0;
+  while (start < legs.length && legs[start]!.passed(from)) start++;
+  const rest = legs.slice(start);
+  const zones = rest.map((l) => l.zone);
+  const done = (p: Vec2, k: number): boolean => (k < zones.length ? inZone(zones[k]!, p) : chebyshev(p, goal) <= 1);
+  const sgn = (n: number): number => (n > 0 ? 1 : n < 0 ? -1 : 0);
+  // 상태 = 칸 · 지난 구역 수 · 바로 앞 걸음의 방향(9가지)
+  const W = size.x;
+  const H = size.y;
+  const id = (p: Vec2, k: number, d: number): number => ((k * H + p.y) * W + p.x) * 9 + d;
+  const dirOf = (a: Vec2, b: Vec2): number => (sgn(b.x - a.x) + 1) * 3 + (sgn(b.y - a.y) + 1);
+  const opposite = (d: number): number => 8 - d;
+  interface Node { p: Vec2; k: number; d: number; cost: number; prev: Node | null }
+  const best = new Map<number, number>();
+  let k0 = 0;
+  while (k0 <= zones.length && done(from, k0)) k0++;
+  const first: Node = { p: from, k: k0, d: 4, cost: 0, prev: null };
+  const open: Node[] = [first];
+  best.set(id(from, k0, 4), 0);
+  let closest: Node = first;
+  let hit: Node | null = null;
+  while (open.length > 0) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (open[i]!.cost < open[bi]!.cost) bi = i;
+    const n = open.splice(bi, 1)[0]!;
+    if (n.cost > (best.get(id(n.p, n.k, n.d)) ?? Infinity)) continue;
+    if (n.k === zones.length + 1) { hit = n; break; }
+    for (const q of legalMoves(piece, n.p, board)) {
+      const d = dirOf(n.p, q);
+      if (n.d !== 4 && d === opposite(n.d)) continue;
+      let k = n.k;
+      while (k <= zones.length && done(q, k)) k++;
+      const turn = slides && n.d !== 4 && d !== n.d ? TURN_COST : 0;
+      // 아직 닿을 구역보다 적진 쪽으로 더 들어가면(구역을 지나쳐 갔다 되돌아오는 V자) 줄마다 친다
+      const target = n.k < zones.length ? zones[n.k]! : null;
+      const off = target && rest[n.k]!.lane ? Math.max(0, target.x0 - q.x, q.x - target.x1) : 0;
+      const over = target ? Math.max(0, ahead(side, H, q) - Math.max(ahead(side, H, { x: 0, y: target.y0 }), ahead(side, H, { x: 0, y: target.y1 }))) : 0;
+      const back = ahead(side, H, q) < ahead(side, H, n.p) ? BACK_COST : 0;
+      const m: Node = { p: q, k, d, cost: n.cost + Math.hypot(q.x - n.p.x, q.y - n.p.y) + STEP_COST + turn + back + (over + off) * OVER_COST, prev: n };
+      const key = id(q, k, d);
+      if (m.cost >= (best.get(key) ?? Infinity)) continue;
+      best.set(key, m.cost);
+      if (m.k > closest.k || (m.k === closest.k && chebyshev(q, goal) < chebyshev(closest.p, goal))) closest = m;
+      open.push(m);
+    }
+  }
+  const out: Vec2[] = [];
+  for (let c: Node | null = hit ?? closest; c; c = c.prev) out.unshift(c.p);
+  return out;
 }
 
 /** 호위의 범위 — 아군 King 중심 5×5(체비쇼프 2) */
@@ -60,7 +195,8 @@ export const CHANCE_STEPS: readonly number[] = [10, 20, 30, 40, 50, 60, 70, 80, 
  * `pieces`는 부대 편성 순서다.
  */
 export function defaultStances(pieces: readonly PieceType[]): Partial<Record<PieceType, DefenseStance>> {
-  const order: readonly DefenseStance[] = ['occupy', 'advance', 'escort', 'assassinate'];
+  // King 다음 차례대로 호위 · 점령 · 진군 · 암살 (2026-12-03 기획자 — 그전은 점령 · 진군 · 호위 · 암살)
+  const order: readonly DefenseStance[] = ['escort', 'occupy', 'advance', 'assassinate'];
   const out: Partial<Record<PieceType, DefenseStance>> = {};
   let i = 0;
   for (const p of pieces) out[p] = p === 'King' ? 'hold' : order[i++ % order.length]!;
@@ -403,6 +539,8 @@ export function policyTurn(state: BattleState): { state: BattleState; events: Ba
 
   // 3. 행동 방침 — 칠 수 있으면 친다(2026-10-31 기획자 확정 — 책략보다 공격이 먼저)
   const stance = policy.stances[me().piece] ?? (me().piece === 'King' ? 'hold' : 'advance');
+  /** 길이 있으면 가운데 줄을 넘기 전까지 그 길의 목표점으로 — 없으면(C) 목표 그대로라 예전 판과 한 수도 안 다르다 */
+  const aim = (goal: Vec2): Vec2 => routeAim(s.boardSize, me().side, me().pos, stance, policy.routes?.[me().piece], goal);
   const closed = runStance(stance);
   if (closed || isOver(s) || !s.activeUnit) return done();
 
@@ -463,7 +601,7 @@ export function policyTurn(state: BattleState): { state: BattleState; events: Ba
         return strike(only) || strike();
       }
     }
-    const step = stepToward(s, unitId, theirDepot) ?? pathStep(s, unitId, (p) => samePos(p, theirDepot));
+    const step = stepToward(s, unitId, aim(theirDepot)) ?? pathStep(s, unitId, (p) => samePos(p, theirDepot));
     if (step) {
       move(step);
       return strike();
@@ -483,7 +621,7 @@ export function policyTurn(state: BattleState): { state: BattleState; events: Ba
       }
     }
     if (!theirKing) return false;
-    const step = stepToward(s, unitId, theirKing.pos) ?? pathStep(s, unitId, hitsAny(s, unitId, new Set([theirKing.id])));
+    const step = stepToward(s, unitId, aim(theirKing.pos)) ?? pathStep(s, unitId, hitsAny(s, unitId, new Set([theirKing.id])));
     if (step) {
       move(step);
       return strike();
@@ -501,7 +639,7 @@ export function policyTurn(state: BattleState): { state: BattleState; events: Ba
       move(spot);
       return strike(only) || strike();
     }
-    const step = stepToward(s, unitId, theirKing.pos) ?? pathStep(s, unitId, hitsAny(s, unitId, only));
+    const step = stepToward(s, unitId, aim(theirKing.pos)) ?? pathStep(s, unitId, hitsAny(s, unitId, only));
     if (step) {
       move(step);
       return strike(only) || strike();

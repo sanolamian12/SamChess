@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수비 방침 — 행동 아이콘 다섯 주문서</title>
+<style>
+:root {
+  --bg: #f6f1e7; --card: #fffdf8; --ink: #2b2620; --sub: #6b6257; --line: #e2d8c6;
+  --accent: #8a5a2b; --code-bg: #2a2520; --code-ink: #f3ead9; --ok: #3f7a3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1815; --card: #24201c; --ink: #ece4d6; --sub: #a99d8c; --line: #3a332b;
+    --accent: #d9a46a; --code-bg: #12100e; --code-ink: #efe6d6; --ok: #7fbf78; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.65 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 1.7rem; margin: 0 0 4px; }
+.meta { color: var(--sub); font-size: .92rem; margin-bottom: 28px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 1.08rem; margin: 0; }
+p, li { margin: 6px 0; }
+ul { padding-left: 1.2em; }
+code { font-family: "D2Coding", Consolas, monospace; font-size: .9em; background: var(--line); padding: 1px 5px; border-radius: 4px; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--sub); font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; margin: 18px 0; }
+.card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.tag { font-size: .8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); }
+.tag.opt { border-color: var(--sub); color: var(--sub); }
+.prompt { position: relative; margin: 10px 0; }
+.prompt pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 16px; border-radius: 8px;
+  font: .88rem/1.55 Consolas, "D2Coding", monospace; white-space: pre-wrap; word-break: break-word; }
+.copy { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: .85rem; font-family: inherit; }
+.copy.done { background: var(--ok); }
+.check { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; color: var(--sub); font-size: .95rem; }
+.note { background: var(--card); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.dot { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -2px; border: 1px solid #0003; }
+</style>
+</head>
+<body>
+<main>
+<h1>수비 방침 — 행동 아이콘 다섯</h1>
+<div class="meta">2026-12-03 · 생성 AI 그림 주문서 · 병영 → 수성군 → 수비 방침의 [행동] 판</div>
+
+<h2>어디에 쓰나</h2>
+<p>수비 방침 화면의 [행동] 판 맨 위에 다섯이 <b>같은 간격으로 한 줄</b>로 선다. 이 기물이 고를 수 없는 것은 흑백으로 흐려진다
+(King은 「호위」를, 나머지는 「수성」을 못 고른다). 고른 것에는 초록 빛이 돈다.</p>
+<table>
+  <tr><th>차례</th><th>행동</th><th>뜻 (게임 안의 설명)</th></tr>
+  <tr><td>1</td><td><b>수성</b></td><td>성 밖이면 성채 가운데로 간다. 그 뒤 성을 나가지 않고 다가오는 적만 친다.</td></tr>
+  <tr><td>2</td><td><b>호위</b></td><td>아군 King 둘레 5×5 안에 머물며 다가오는 적을 친다.</td></tr>
+  <tr><td>3</td><td><b>점령</b></td><td>적 군량고로 간다. 막는 적은 치되 길이 열리면 무시하고 간다.</td></tr>
+  <tr><td>4</td><td><b>진군</b></td><td>적 King을 향해 간다. 마주친 적은 쓰러뜨리며 간다.</td></tr>
+  <tr><td>5</td><td><b>암살</b></td><td>적 King을 향해 간다. 길이 열리면 적을 무시하고 King을 먼저 친다.</td></tr>
+</table>
+<p>화면에서는 <b>약 40px</b>(2.6rem)로 그려진다 — 작게 줄여도 무엇인지 알아보여야 한다.</p>
+
+<h2>지금은 있는 아이콘을 빌려 쓴다</h2>
+<table>
+  <tr><th>행동</th><th>지금 빌린 그림</th><th>판단</th></tr>
+  <tr><td>수성</td><td><code>goal-survive</code> — 방패 + 모래시계(푸른 바탕)</td><td>「버텨라」 목표 아이콘과 같아 뜻이 겹친다 → <b>새로 받기를 권함</b></td></tr>
+  <tr><td>호위</td><td><code>goal-protect</code> — 투구 + 방패(푸른 바탕)</td><td>뜻이 잘 맞는다 → <b>그대로 써도 된다</b> (아래 프롬프트는 선택)</td></tr>
+  <tr><td>점령</td><td><code>out-supply</code> — 군량고(밀빛 바탕)</td><td>「군량고 탈취」 결과 아이콘과 같다. 뜻이 같아 <b>그대로 써도 된다</b></td></tr>
+  <tr><td>진군</td><td><code>mode-attack-badge</code> — 교차한 칼(검은 바탕)</td><td>병영의 <b>공격대 메달</b>과 같은 그림이라 헷갈린다 → <b>새로 받아야 한다</b></td></tr>
+  <tr><td>암살</td><td><code>out-king</code> — 쓰러진 King 기물</td><td>「King 격파」 결과 아이콘과 같다. 암살의 「몰래 · 단숨에」가 안 보인다 → <b>새로 받기를 권함</b></td></tr>
+</table>
+
+<h2>공통 규칙</h2>
+<ul>
+  <li><b>물건만</b> 받는다(아이콘 제작목록의 <b>접두 A</b>). 둥근 금빛 테 · 바탕색 원은 우리가 씌운다 — 그래야 다섯이 다른 메달 아이콘과 같은 테로 선다.
+    (메달 테는 「나」 표지 <code>assets/icons/ui/battle_system_badge_me.jpg</code>의 금빛 고리, 굽는 도구는 <code>tools/build_icons_composed.py</code>)</li>
+  <li><b>글자 금지</b> — 한자 · 알파벳 · 숫자 전부. 열 개 언어로 바뀌는 게임이다.</li>
+  <li><b>바탕은 순수한 검정</b>(#000000) 한 색 — 우리가 걷어 낸다. 바닥 그림자 · 무늬 · 바둑판 무늬 금지.</li>
+  <li>다섯이 <b>한 벌로 보이게</b> — 같은 화풍 · 같은 빛 방향(왼쪽 위) · 같은 크기감으로. 한 번에 다섯을 같은 대화에서 받는 것을 권한다.</li>
+  <li>받은 그림은 <code>assets/icons/new/prompt/</code>에 <code>stance-hold.png</code> · <code>stance-escort.png</code> · <code>stance-occupy.png</code> ·
+    <code>stance-advance.png</code> · <code>stance-assassinate.png</code>로 넣어 주면 확인해 옮긴다.</li>
+</ul>
+
+<h2>앞에 붙이는 공통 문장 (접두 A)</h2>
+<div class="prompt"><button class="copy">복사</button><pre>Game UI icon for a Three Kingdoms era Chinese strategy game, a single object, centered, slight three-quarter view,
+isolated on a plain solid pure black background (#000000) with no pattern, no checkerboard, no gradient, no floor and no shadow on the ground, a soft warm rim light outlining the object so dark parts stay separated from the black, the entire object fully inside the frame with empty margin on every side, nothing cut off by the edges, painterly semi-realistic hand-painted game art like polished mobile RPG
+item icons, rich warm colors, soft top-left lighting, subtle dark outline for readability on dark wooden UI,
+readable at 48 pixels, no background scene, absolutely no text, no letters, no Chinese characters, no numbers.
+Subject:</pre></div>
+
+<h2>다섯 — 위 문장 뒤에 「Subject:」로 잇는다</h2>
+
+<div class="card">
+  <div class="card-head"><h3>1. 수성 (hold)</h3><span class="tag">권함</span>
+    <span class="row">메달 바탕 <span class="dot" style="background:#2f4f7a"></span> 짙은 쪽빛</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>a compact Chinese fortress gate tower with heavy closed wooden gates studded with bronze nails, a crenellated stone wall in front and a tall round shield leaning against the gate, solid and immovable.</pre></div>
+  <p class="check">뜻: 「성을 지킨다 · 나가지 않는다」. 문이 <b>닫혀 있는</b> 것이 요점.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>2. 호위 (escort)</h3><span class="tag opt">선택 — 지금 그림도 좋다</span>
+    <span class="row">메달 바탕 <span class="dot" style="background:#3a6b8a"></span> 푸른빛</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>a tall rectangular infantry tower shield standing upright in front of a small golden royal crown, the shield protecting the crown, a halberd crossed behind the shield.</pre></div>
+  <p class="check">뜻: 「King 곁에서 지킨다」. 방패가 <b>무언가를 감싸는</b> 모양.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>3. 점령 (occupy)</h3><span class="tag opt">선택 — 지금 그림도 좋다</span>
+    <span class="row">메달 바탕 <span class="dot" style="background:#b8913a"></span> 밀빛</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>a wooden granary storehouse with a thatched roof and grain sacks at its door, a red army banner newly planted right beside the door, the banner fluttering.</pre></div>
+  <p class="check">뜻: 「적 군량고를 차지한다」. 군량고 + <b>꽂힌 깃발</b>.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>4. 진군 (advance)</h3><span class="tag">필요</span>
+    <span class="row">메달 바탕 <span class="dot" style="background:#8a2b1c"></span> 짙은 붉은빛</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>three long spears leaning forward together at the same charging angle, their steel tips pointing ahead, a large red war banner streaming backward from the middle spear as if moving fast, sense of forward momentum.</pre></div>
+  <p class="check">뜻: 「앞으로 밀고 나간다」. <b>교차한 칼은 피한다</b> — 공격대 메달과 겹친다. 창끝이 <b>한쪽을 향하는</b> 것이 요점.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>5. 암살 (assassinate)</h3><span class="tag">권함</span>
+    <span class="row">메달 바탕 <span class="dot" style="background:#2a2230"></span> 검붉은 밤빛</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>a slender black-hilted dagger with a gleaming curved blade thrust point-down into a small golden royal crown lying on its side, a strip of black cloth wrapped around the hilt, stealthy and lethal.</pre></div>
+  <p class="check">뜻: 「다른 적은 무시하고 King만 노린다」. 단검 + <b>왕관</b>(King). 피는 그리지 않는다.</p>
+</div>
+
+<div class="note">
+  <b>받은 뒤 할 일(개발)</b> — 바탕을 걷고 금빛 고리 + 바탕색 원을 씌워 <code>icons/policy/stance-*.png</code>로 굽고,
+  <code>GarrisonPolicyScreen.tsx</code>의 <code>STANCE_ICON</code> 표 다섯 줄만 바꾼다. 흑백 처리는 화면이 한다(그림은 컬러 한 벌만).
+</div>
+</main>
+<script>
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
+  const text = b.parentElement.querySelector('pre').innerText;
+  try { await navigator.clipboard.writeText(text); b.textContent = '복사됨'; b.classList.add('done'); setTimeout(() => { b.textContent = '복사'; b.classList.remove('done'); }, 1500); } catch {}
+}));
+</script>
+</body>
+</html>

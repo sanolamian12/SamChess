@@ -16,7 +16,7 @@ import { challengeTargets } from '../src/commands.ts';
 import { replayLocalMatch, replayPrefix, type ReplayInput } from '../src/replay.ts';
 import { controllingSide } from '../src/state.ts';
 import { DATA_HASH, ENGINE_REVISION, REPLAY_VERSION, replayable } from '../src/replayVersion.ts';
-import { defaultSkillRules, defaultStances, defaultTacticRules } from '../src/policy.ts';
+import { defaultSkillRules, defaultTacticRules } from '../src/policy.ts';
 import type { BattleState, DefensePolicy, DuelPick, Intent, RosterEntry, TacticId, UnitId } from '../src/types.ts';
 import { R } from './fixtures.ts';
 
@@ -33,15 +33,19 @@ const SIEGE_P2: RosterEntry[] = [
   R('ha-hu-don', 'Rock', 5, LV5, T('gong-po', 'ban-gam', 'hoe-bok', 'tal-jin')),
   R('heo-jeo', 'Knight', 5, LV5, T('jeung-pok', 'chim-muk', 'ham-jeong', 'gyeol-gye')),
 ];
+/*
+ * 행동은 값으로 박는다 — 기본 행동 차례가 2026-12-03에 바뀌었다(호위 · 점령 · 진군 · 암살). 이 회귀가 묻는 것은 「엔진이 같은 수에서
+ * 같은 판을 내는가」라서, 입력이 기본값을 따라 바뀌면 엔진은 그대로인데 지문이 깨진다. 박은 값은 그전의 기본값이다
+ */
 const SIEGE_POLICY: DefensePolicy = {
-  stances: defaultStances(SIEGE_P2.map((r) => r.piece)),
+  stances: { King: 'hold', Bishop: 'occupy', Queen: 'advance', Rock: 'escort', Knight: 'assassinate' },
   tactics: defaultTacticRules(new Set(SIEGE_P2.flatMap((r) => r.tactics))),
   skills: defaultSkillRules(SIEGE_P2.map((r) => r.officer)),
 };
 
 const SIEGE_P2_4 = SIEGE_P2.slice(0, 4);
 const SIEGE_POLICY_4: DefensePolicy = {
-  stances: defaultStances(SIEGE_P2_4.map((r) => r.piece)),
+  stances: { King: 'hold', Bishop: 'occupy', Queen: 'advance', Rock: 'escort' },
   tactics: defaultTacticRules(new Set(SIEGE_P2_4.flatMap((r) => r.tactics))),
   skills: defaultSkillRules(SIEGE_P2_4.map((r) => r.officer)),
 };
@@ -126,9 +130,9 @@ function digest(): string {
 
 /** 이 엔진 몫 · 데이터 몫에서 고정된 지문. 바뀌면 위 머리말대로 갈아 적는다 */
 const GOLDEN = {
-  engine: 8,
+  engine: 9,
   data: '468cf23b',
-  digest: 'P2/supplyTaken/617/30/10/P1-King:10,P1-Pawn:8,P1-Rock:8,P2-Bishop:4,P2-King:10,P2-Queen:10 | P1/kingDown/1859/72/42/P1-King:12,P1-Knight:0,P1-Pawn:10,P2-King:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/832/64/23/P1-Bishop:0,P1-King:10,P1-Knight:0,P1-Pawn:10,P1-Rock:10,P2-Bishop:2,P2-King:10,P2-Knight:4,P2-Queen:10,P2-Rock:8 | P1/supplyTaken/636/54/51/P1-Bishop:8,P1-King:10,P1-Knight:0,P1-Queen:0,P1-Rock:6,P2-Bishop:4,P2-King:10,P2-Knight:4,P2-Queen:0,P2-Rock:2 | P2/supplyTaken/2329/165/122/P1-Bishop:0,P1-King:20,P1-Knight:0,P1-Pawn:5,P1-Rock:7,P2-Bishop:0,P2-King:20,P2-Knight:3,P2-Queen:0,P2-Rock:13 | P2/supplyTaken/1247/78/49/P1-King:20,P1-Queen:0,P1-Rock:0,P2-Bishop:0,P2-King:10,P2-Knight:6,P2-Queen:10,P2-Rock:6 | P2/kingDown/3061/141/91/P1-King:0,P1-Knight:0,P1-Rock:0,P2-Bishop:0,P2-King:10,P2-Queen:0,P2-Rock:20 | P2/kingDown/1039/duels2/28/P1-Bishop:10,P1-King:0,P1-Knight:0,P2-Bishop:10,P2-King:10,P2-Knight:10',
+  digest: 'P2/supplyTaken/617/30/10/P1-King:10,P1-Pawn:8,P1-Rock:8,P2-Bishop:4,P2-King:10,P2-Queen:10 | P1/kingDown/1859/72/42/P1-King:12,P1-Knight:0,P1-Pawn:10,P2-King:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/832/64/23/P1-Bishop:0,P1-King:10,P1-Knight:0,P1-Pawn:10,P1-Rock:10,P2-Bishop:2,P2-King:10,P2-Knight:4,P2-Queen:10,P2-Rock:8 | P1/supplyTaken/636/54/51/P1-Bishop:8,P1-King:10,P1-Knight:0,P1-Queen:0,P1-Rock:6,P2-Bishop:4,P2-King:10,P2-Knight:4,P2-Queen:0,P2-Rock:2 | P2/timeLimit/6008/250/159/P1-Bishop:0,P1-King:20,P1-Knight:0,P1-Pawn:20,P1-Rock:0,P2-Bishop:0,P2-King:20,P2-Knight:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/1247/78/49/P1-King:20,P1-Queen:0,P1-Rock:0,P2-Bishop:0,P2-King:10,P2-Knight:6,P2-Queen:10,P2-Rock:6 | P2/kingDown/4986/198/127/P1-King:0,P1-Knight:0,P1-Rock:0,P2-Bishop:0,P2-King:8,P2-Queen:0,P2-Rock:0 | P2/kingDown/1039/duels2/28/P1-Bishop:10,P1-King:0,P1-Knight:0,P2-Bishop:10,P2-King:10,P2-Knight:10',
 };
 
 test('황금 재생 — 엔진이 같은 수에서 같은 판을 낸다', () => {

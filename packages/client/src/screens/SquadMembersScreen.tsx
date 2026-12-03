@@ -290,7 +290,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         // 배치를 만든 부대원에서 지금 부대원으로 줄 차례대로 물려받는다(68·69쪽)
         initial={remapDeployment(draft.deployFor, picks, draft.deploy)}
         isNew={draft.deployFor.length === 0}
-        doneLabel={t('squad.deploy.done')}
+        // 수성군은 배치 다음에 방침이 남아 있다 — [수비 방침 설정], 공격대는 [배치 완료]로 저장(2026-12-03 기획자)
+        doneLabel={t(squad.role === 'defense' ? 'squad.deploy.toPolicy' : 'squad.deploy.done')}
         onBack={() => setView('main')}
         onHome={homeFromStep}
         // 배치를 마치면 곧장 부대까지 저장하고 부대 관리로 (2026-12-03 기획자 — [저장하기] → [확인] → 배치 → 저장)
@@ -308,6 +309,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         onBack={() => { setView('main'); setPolicyDeploy(null); }}
         onHome={homeFromStep}
         // 저장 흐름으로 들어왔으면 방침 [저장]이 부대 · 배치 · 방침을 한 번에 저장하고 부대 관리로 (2026-12-03 기획자)
+        // 카드 좌표는 막 정한 배치(아직 저장 전)
+        {...(policyDeploy?.P2 ? { deploy: policyDeploy.P2 } : {})}
         {...(policyDeploy ? { onSaved: (next: PlayerProfile) => saveWith(policyDeploy, squadById(next, squad.id)?.policy ?? null) } : {})}
         onChange={(next) => {
           const policy = squadById(next, squad.id)?.policy;
@@ -503,14 +506,14 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         />
       )}
 
-      {/* 저장 물음 — 「부대 배치 화면으로 이동합니다.」 [기본 배치](미색, 기본 자리로 저장하고 부대 관리로) · [확인](옥색, 배치 화면으로) (2026-12-03 기획자).
+      {/* 저장 물음 — 「부대 배치 화면으로 이동합니다.」 [생략(기본 배치)](금빛 두루마리, 기본 자리로 저장하고 부대 관리로) · [확인](옥색, 배치 화면으로) (2026-12-03 기획자).
           첫 편성 안내 중에는 [기본 배치]를 막고 [확인]이 빛난다 — 배치 화면을 한 번 지나 보게 */}
       {saveAsk && (
         <div className="modal-back sqe-dupe-back" data-modal="saveAsk" onClick={() => setSaveAsk(false)}>
           <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl" data-field="saveAskTitle">{t('squad.cmd.deploy')}</p>
             <div className="row sqe-dupe-body" data-field="saveAskBody"><span>{t('squad.saveAsk.body')}</span></div>
-            <button className="btn wide" data-action="saveDefault" disabled={mission}
+            <button className="btn wide sqe-skip" data-action="saveDefault" disabled={mission}
               onClick={() => { setSaveAsk(false); deployChosen({ P1: null, P2: null }); }}>
               <span className="lbl">{t('squad.saveAsk.default')}</span>
             </button>

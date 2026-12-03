@@ -2158,6 +2158,9 @@ img.no-art { visibility: hidden; }
 .ofc-thead .c-st.ic, .ofc-thead .c-cd.ic { display: flex; justify-content: flex-end; overflow: visible; }
 /* 카드 · 무력 · 지력 · 통솔 머리 아이콘은 한 크기 — 옛 1rem의 1.2배의 1.2배(2026-11-19 기획자 두 번) */
 .ofc-thead .c-st.ic img, .ofc-thead .c-cd.ic img { width: 1.44rem; height: 1.44rem; object-fit: contain; }
+/* 소속 머리(그림, 2026-12-03) — 줄의 소속 아이콘과 같은 가운데 · 다른 머리 그림과 같은 크기 */
+.ofc-thead .c-eq.c-duty.ic { display: flex; justify-content: center; overflow: visible; }
+.ofc-thead .c-eq.c-duty.ic img { width: 1.44rem; height: 1.44rem; object-fit: contain; }
 /* 장부 판 맨 위의 검색 줄(2026-11-19 기획자 — 판 밖에서 들였다) */
 .ofc-searchrow { display: flex; margin-bottom: .2rem; }
 .ofc-searchrow .rk-search { flex: 1; min-width: 0; width: 100%; }
@@ -2226,9 +2229,6 @@ img.no-art { visibility: hidden; }
 .ofc-grade-item[data-have="0"] { opacity: .35; }
 /* 등급 보석의 섬광 · 광택 — 장수 일람(줄 · 맨 위 인원 줄, 2026-11-20 기획자). `GlowGrade`.
    뒤 섬광은 꼬마 뒤 후광과 같은 색 규칙(E 금 · S 자주 · A 붉은 · B 푸른 · C 초록 · D 흰 별빛), 보석 위에는 4.5초에 한 번 광택이 스친다
-/* 소속 머리(그림, 2026-12-03) — 줄의 소속 아이콘과 같은 가운데 · 다른 머리 그림과 같은 크기 */
-.ofc-thead .c-eq.c-duty.ic { display: flex; justify-content: center; overflow: visible; }
-.ofc-thead .c-eq.c-duty.ic img { width: 1.44rem; height: 1.44rem; object-fit: contain; }
    (장수 상세 이름 줄 `.ofcard-title .gr`과 같은 `gr-glint`, 보석 모양으로만). 줄마다 조금씩 늦춰 위에서 아래로 물결처럼 지나간다 */
 .glow-gr { position: relative; display: inline-flex; flex: none; --glint-delay: 0s; }
 /* 크기는 색과 상관없이 하나(2026-11-25 기획자 — 섬광 그림의 꼴을 다 같은 정사각으로 맞춘 뒤 A급 붉은 빛(3.2)의 .8배, 그래도 커서 다시 .8배) */
@@ -5433,6 +5433,8 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 /* 칸 높이를 아이콘 높이로 박는다 — 「−」 줄이 낮아 쪽마다(소속 있는 장수 수에 따라) 줄 간격이 달랐다(2026-12-03 기획자 — 아이콘 줄에 맞춘다) */
 .ofc-row-equip .c-eq.c-duty { display: flex; align-items: center; justify-content: center; opacity: 1; height: 1.7rem; }
 .ofc-row-equip .c-duty .gic img { height: 1.7rem; width: 1.7rem; object-fit: contain; display: block; filter: drop-shadow(0 1px 1px #0006); }
+/* 저장 전 소속(부대 편집 초안에서 정했다) — 흑백 (2026-12-03 기획자) */
+.ofc-row-equip .c-duty[data-pending] .gic img { filter: grayscale(1) drop-shadow(0 1px 1px #0006); }
 .ofc-row-equip .c-eq[data-held="1"] { color: #d8b45a; font-weight: 600; }
 .scr-officers .ofc-row-equip .c-eq[data-held="1"] { color: #8a5a12; }
 /*
@@ -5501,8 +5503,6 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
  *
  * 대장간의 [지급]이 예전엔 궁궐 화면(`OfficerListScreen`)을 통째로 열어
  * **화면이 궁궐로 튀었다**. 이제 궁궐의 장수 일람 **패널만**(`OfficerListPanel`)
-/* 저장 전 소속(부대 편집 초안에서 정했다) — 흑백 (2026-12-03 기획자) */
-.ofc-row-equip .c-duty[data-pending] .gic img { filter: grayscale(1) drop-shadow(0 1px 1px #0006); }
  * 대장간 위에 겹친다.
  *
  * **`.modal-back`(50)보다 낮은 45다** — 이 팝업 안에서 다시 뜨는 장수 카드
@@ -6787,9 +6787,17 @@ button.sql-row:hover { background: #3a2c1e14; }
   border-image: url(ui/btn-forcedcancel.png) 12% 11% fill;
   color: #f3e8c8; text-shadow: 0 1px 2px #000a;
 }
+/* [생략(기본 배치)] — 금빛 두루마리(`btn-alert.png`, 같은 틀 · 자르기 `12% 11%`, 2026-12-03 기획자) */
+.scr-squad-edit .modal.mod-plank .btn.sqe-skip {
+  border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
+  border-image: url(ui/btn-alert.png) 12% 11% fill;
+  color: #4a2e12; text-shadow: 0 1px 0 #fff3c080;
+}
 /* 「소속 변경」 — 이미 편성된 장수를 골랐다 (2026-12-03 기획자). 나가기 팝업과 같은 판, 장수 고르기(45) · 장수 상세보다 위.
    본문 세 줄(「이미 편성된 장수입니다.」 · 「현재: [소속][기물]」 · 「변경할까요?」) — 열 언어가 한 줄씩이라 팝업 크기가 같다(몽골어는 줄여 맞췄다) */
 .modal-back.sqe-dupe-back { z-index: 60; }
+/* 배치 물음 · 방침 물음 — [생략(기본 배치)] · [생략(기본 방침)]이 열 언어 모두 한 줄에 들게 나가기 팝업보다 2rem 넓게(가장 긴 몽골어 「Алгасах (үндсэн бодлого)」 기준, 2026-12-03 기획자) */
+.modal.mod-plank.sqe-leave.sqe-saveask { width: 23rem; }
 /* [부대 배치] · [AI 수비 방침]이 막 켜졌다 — 초록 네온이 빠르게 두 번 들어왔다 나간다(1초, 2026-12-03 기획자). 「켜졌다」의 알림이지 누르라는 신호가 아니라 한 번만 */
 .sqe-acts .btn.sqe-just-on { animation: sqe-just-on .5s ease-in-out 2; }
 @keyframes sqe-just-on {
@@ -6801,6 +6809,16 @@ button.sql-row:hover { background: #3a2c1e14; }
 .sqe-dupe-now { display: flex; align-items: center; justify-content: center; gap: .45rem; }
 .sqe-dupe-now .gic img { height: 2.1rem; width: auto; filter: drop-shadow(0 1px 1px #0008); }
 .sqe-dupe-now .frm-piece { height: 2.1rem; width: auto; filter: drop-shadow(0 1px 1px #0008); }
+/* 배치 초기화(부대 배치 편집의 [기본 배치로], 2026-12-03) — 이 부대의 기본 배치 한 줄(3인 · 5인 높이가 같다) + 법칙 한 줄(열 언어가 한 줄에 들게 짧게 적었다 — 팝업 크기가 같다).
+   번호는 부대원 순서 — King이 1(금빛으로 빛난다), 나머지가 2부터 */
+.sqb-reset-line { display: flex; justify-content: center; gap: .3rem; padding: .3rem .4rem .15rem; border-radius: .4rem; background: #f3e6c41f; box-shadow: inset 0 0 0 1px #e2cfa355; }
+.sqb-reset-slot { display: flex; flex-direction: column; align-items: center; width: 2.6rem; }
+.sqb-reset-slot .sqb-reset-pc { height: 2.1rem; }
+.sqb-reset-slot[data-king] .sqb-reset-pc { filter: drop-shadow(0 0 .25rem #ffd400cc) drop-shadow(0 1px 1px #0008); }
+.sqb-reset-num { min-height: 1.1rem; font-size: .9rem; line-height: 1.1rem; color: #f3e8c8; }
+.sqb-reset-rule { display: grid; place-items: center; font-weight: 700; line-height: 1.6; }
+.sqb-reset-pc { height: 1.6rem; width: auto; vertical-align: middle; filter: drop-shadow(0 1px 1px #0008); }
+.sqb-reset-rule .sqb-reset-king { height: 1.5rem; margin: -.2rem .1rem 0; }
 /* 단추 글자는 바닥 명령 판과 같게(1.17rem 굵게 — `cmd-panel`) */
 .modal.mod-plank.sqe-leave.sqe-dupe .btn, .modal.mod-plank.sqe-leave.sqe-dupe .btn .lbl { font-size: 1.17rem; font-weight: 700; }
 .frm-grow.sqe-row[data-locked="1"] .frm-stroke-locked { filter: saturate(.5); opacity: .45; }   /* 농지 잠긴 줄(.7)보다 한 칸 세게 */
@@ -6869,16 +6887,6 @@ button.sql-row:hover { background: #3a2c1e14; }
   display: flex; align-items: center; gap: .25rem; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .ofcard .btn.ofcard-mid .ofcard-enhance-cards img { width: 1.25rem; height: 1.25rem; object-fit: contain; }
-/* 배치 초기화(부대 배치 편집의 [기본 배치로], 2026-12-03) — 이 부대의 기본 배치 한 줄(3인 · 5인 높이가 같다) + 법칙 한 줄(열 언어가 한 줄에 들게 짧게 적었다 — 팝업 크기가 같다).
-   번호는 부대원 순서 — King이 1(금빛으로 빛난다), 나머지가 2부터 */
-.sqb-reset-line { display: flex; justify-content: center; gap: .3rem; padding: .3rem .4rem .15rem; border-radius: .4rem; background: #f3e6c41f; box-shadow: inset 0 0 0 1px #e2cfa355; }
-.sqb-reset-slot { display: flex; flex-direction: column; align-items: center; width: 2.6rem; }
-.sqb-reset-slot .sqb-reset-pc { height: 2.1rem; }
-.sqb-reset-slot[data-king] .sqb-reset-pc { filter: drop-shadow(0 0 .25rem #ffd400cc) drop-shadow(0 1px 1px #0008); }
-.sqb-reset-num { min-height: 1.1rem; font-size: .9rem; line-height: 1.1rem; color: #f3e8c8; }
-.sqb-reset-rule { display: grid; place-items: center; font-weight: 700; line-height: 1.6; }
-.sqb-reset-pc { height: 1.6rem; width: auto; vertical-align: middle; filter: drop-shadow(0 1px 1px #0008); }
-.sqb-reset-rule .sqb-reset-king { height: 1.5rem; margin: -.2rem .1rem 0; }
 /* [강화] — 옥색 두루마리(`btn-primary.png`, [아이템]의 금빛과 같은 틀 `12% 11%`, 2026-11-20 기획자). 미색 판 규칙(`:not` 둘)을 이겨야 해서 `.ofcard-lead`와 같은 세기 */
 .ofcard .btn.ofcard-enhance:not(.ghost):not(.primary) {
   background: transparent; border-style: solid; border-color: transparent; border-width: .35rem 1.05rem; border-radius: 0;
@@ -7055,6 +7063,14 @@ button.sql-row:hover { background: #3a2c1e14; }
 .bar-force-num[data-field="count"] { min-width: calc(1.7ch + .12rem); }
 .bar-force-pw { min-width: calc(5.3ch + .12rem); }
 .bar-forces .bar-force-ok img { height: 1.52rem; width: 1.52rem; }
+/* 완료(파란 동전)는 금테 메달에 앉힌다 (2026-12-03 기획자 — 쌍검 · 전투력 메달 옆에서 맨 동전이 어색했다). 테는 부대 편집 기물 칸과 같은
+   `ui/medal-ring.png`, 크기는 옆 메달(1.9rem) — 동전은 테 안쪽에 들도록 줄인다 */
+.bar-forces .bar-force-ok[data-ic="mk-done-blue"] {
+  display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
+  background: url(ui/medal-ring.png) center / 100% 100% no-repeat, radial-gradient(circle closest-side, #f6ecd2, #e2cfa3 86%, transparent 89%);
+  filter: drop-shadow(0 .06rem .12rem #0006);
+}
+.bar-forces .bar-force-ok[data-ic="mk-done-blue"] img { width: 1.38rem; height: 1.38rem; }
 /* King 얼굴 — 장터 보관함의 「지급한 장수」 배지(`.mkt-store-face`)와 같은 금빛 고리 */
 .bar-king {
   position: relative; display: block; width: 1.9rem; height: 1.9rem; overflow: hidden; flex: none;
@@ -7123,14 +7139,6 @@ button.sql-row:hover { background: #3a2c1e14; }
 .sqv-row .eq { display: flex; align-items: center; justify-content: center; }
 .sqv-row .eq .frg-thumb { --thumb-h: 1.55rem; }
 .sqv-row .eq .none { color: #3a2c1e; }
-/* 완료(파란 동전)는 금테 메달에 앉힌다 (2026-12-03 기획자 — 쌍검 · 전투력 메달 옆에서 맨 동전이 어색했다). 테는 부대 편집 기물 칸과 같은
-   `ui/medal-ring.png`, 크기는 옆 메달(1.9rem) — 동전은 테 안쪽에 들도록 줄인다 */
-.bar-forces .bar-force-ok[data-ic="mk-done-blue"] {
-  display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
-  background: url(ui/medal-ring.png) center / 100% 100% no-repeat, radial-gradient(circle closest-side, #f6ecd2, #e2cfa3 86%, transparent 89%);
-  filter: drop-shadow(0 .06rem .12rem #0006);
-}
-.bar-forces .bar-force-ok[data-ic="mk-done-blue"] img { width: 1.38rem; height: 1.38rem; }
 .sqv-row[data-off="1"] { opacity: .35; }
 
 /*
@@ -7251,11 +7259,11 @@ button.sql-row:hover { background: #3a2c1e14; }
  * 행·열을 둘 다 등분해 **모든 칸이 같은 크기**다. 칸 안의 그림·글자는 절대 배치라 줄 높이를 밀지 않는다.
  * 첫 편성 미션의 끝 마디는 같은 틀에 판 전체(25 × 20)를 그린다
  */
-.scr-squad-deploy .sqb-panel { flex: none; }
-.scr-squad-deploy .place-body > .sqb-acts { margin-top: auto; padding-top: .25rem; padding-bottom: .4rem; }
-.scr-squad-deploy .sqd-acts.sqb-acts > .btn { min-height: 0; padding-top: .3rem; padding-bottom: .3rem; }
+.scr-squad-deploy .sqb-panel { flex: none; padding-bottom: .35rem; --sqb-stage-top: .45rem; }   /* 바닥 명령 판이 공용 크기(166px)가 되며 모자란 12px을 판 안 여백에서 (2026-12-03) */
+/* 바닥 명령 판은 공용 `CmdPanel`이 크기를 정한다(2026-12-03 — 이 화면만 안쪽 여백 · 단추 높이를 줄여 눌려 보였다). 바닥에 붙는 자리만 여기서 */
+.scr-squad-deploy .place-body > .sqb-acts { margin-top: auto; }
 /* 머리 판 — 장수 + 좌표 한 쌍씩(최대 다섯) · 안내 한 줄 (2026-11-17 기획자). 진영 탭은 없다(2026-11-18 — 공격대는 남군, 수비대는 북군 한 진영) */
-.scr-squad-deploy .sqe-top.sqb-head { padding-top: .2rem; padding-bottom: .25rem; }
+.scr-squad-deploy .sqe-top.sqb-head { padding-top: .2rem; padding-bottom: 0; }
 /* 머리 판 (2026-11-18 기획자) — 왼쪽 위 제목 「장수 배치」, 그 밑에 안내 한 줄(왼쪽 정렬), 장수 카드 다섯 칸 */
 .sqb-head-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-height: 1.6rem; }
 .sqb-head-ttl { margin: 0; font-size: .95rem; font-weight: 700; line-height: 1.2; color: #3a2a18; letter-spacing: .06em; text-align: left; }
@@ -7336,6 +7344,9 @@ button.sql-row:hover { background: #3a2c1e14; }
 }
 /* 판 그림은 창만큼 잘라 깐다 — 크기 · 위치는 화면이 창에서 낸다(`backgroundSize` · `backgroundPosition`).
    첫 편성 미션의 줌도 이 창이다(2026-11-17 — 옛 `scale(1.6)`을 걷었다) */
+/* 배치 편집 화면은 글자 · 그림을 끌어 고르지 않는다 (2026-12-03 기획자 — 판을 끌다 좌표 · 기물이 파랗게 잡혔다) */
+.scr-squad-deploy { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.scr-squad-deploy img { -webkit-user-drag: none; }
 .sqb-board {
   display: grid; width: 100%; gap: 0; flex: 1 1 auto; min-height: 0;
   background-repeat: no-repeat; background-color: #3a4a3a;
@@ -7404,9 +7415,6 @@ button.sql-row:hover { background: #3a2c1e14; }
 
 /* 「기본 배치로 설정됩니다」 확인 — 삭제 팝업과 같은 틀이지만 **되돌릴 수 없는 수가
    아니다.** `.modal.sqd-modal .btn.primary`의 붉은 판(`btn-forcedcancel.png`)을 그대로
-/* 배치 편집 화면은 글자 · 그림을 끌어 고르지 않는다 (2026-12-03 기획자 — 판을 끌다 좌표 · 기물이 파랗게 잡혔다) */
-.scr-squad-deploy { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.scr-squad-deploy img { -webkit-user-drag: none; }
    두면 「확인」이 위험한 수처럼 읽힌다 — 옥색 판으로 되돌린다. 세 칸이라 (0,4,0)이 이긴다. */
 .modal.sqd-modal.sqb-confirm .btn.primary {
   border-image: url(ui/btn-primary.png) 12% 11% fill;
@@ -11119,7 +11127,87 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 .gpl-off { margin-left: .3em; padding: 0 .3em; border-radius: .2rem; background: #8a2b1c; color: #fff4d8; font-style: normal; font-size: .9rem; }
 .gpl-tools { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; }
 .gpl-tools .btn { flex: none; white-space: nowrap; }
-.gpl-acts { flex: none; }
+/* 바닥 명령 판은 공용(`CmdPanel`) — 가운데 판이 길어도 화면 밖으로 밀리지 않게, 가운데 판이 남는 높이만 쓴다(넘치는 것은 잘린다 — 화면 개편 전 임시,
+   2026-12-03 기획자). 쪽 높이 고정(`useSteadyPage`)이 박는 `min-height`도 여기서는 풀어 준다 */
+.scr-garrison-policy .place-body > .gpl-head { flex: none; }
+/* 장수 하나씩 보는 판 (2026-12-03 기획자) — 머리 판은 부대 배치 편집의 카드 다섯 칸, 가운데 판은 양옆 꺾쇠(`.sqb-pan`)로 행동 → 책략 → 고유기술을 돈다.
+   꺾쇠는 판 바깥 옆구리 — 무대(`gpl-stage`)가 양옆을 그만큼 비운다 */
+.scr-garrison-policy .place-body > .gpl-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-inline: 1.1rem; }
+.gpl-stage > .gpl-body { flex: 1 1 0; min-height: 0 !important; overflow: hidden; }
+.gpl-ttl { display: flex; align-items: baseline; justify-content: flex-start; gap: .5rem; margin: 0 0 .2rem; font-size: 1.05rem; color: #3a2a18; white-space: nowrap; }
+/* 저장될 이름(「점령-L」) — 제목 줄 오른쪽 끝 */
+/* 붓 획 위에 종이와 같은 글꼴 · 테두리 · 그림자 없이(2026-12-03 기획자) — 획 색은 행동마다(메달 바탕과 같은 색) */
+.gpl-ttl .gpl-code { margin-left: auto; display: inline-flex; justify-content: center; box-sizing: border-box; min-width: var(--row-w, 0); border: 0 solid transparent; padding: .1rem 1.3em .1rem .8em; font: inherit; font-size: .95rem; font-weight: 700;
+  color: #fff4d8; text-shadow: none; letter-spacing: 0; border-image: var(--gpl-stroke) 0 34% 0 12% fill / 0 1.3em 0 .8em stretch; background: var(--gpl-ink) content-box; }
+.gpl-code[data-stance="hold"] { --gpl-stroke: url(ui/era-stroke-b-7.png); --gpl-ink: #2d4a8a; }          /* 쪽빛 */
+.gpl-code[data-stance="escort"] { --gpl-stroke: url(ui/era-stroke-b-3.png); --gpl-ink: #4f6478; }        /* 청회색 */
+.gpl-code[data-stance="occupy"] { --gpl-stroke: url(ui/era-stroke-b-5.png); --gpl-ink: #2f7f6e; }        /* 옥색 */
+.gpl-code[data-stance="advance"] { --gpl-stroke: url(ui/era-stroke-b-1.png); --gpl-ink: #a8792e; }       /* 누런 황토 */
+.gpl-code[data-stance="assassinate"] { --gpl-stroke: url(ui/era-stroke-b-4.png); --gpl-ink: #c0461c; }   /* 주홍 */
+/* 붓 획 폭을 재는 숨은 자 — 다섯 행동 × 길의 이름(열 언어로 재어 `--row-w`를 제목 줄에 건다) */
+.gpl-ttl { position: relative; }
+.gpl-code-ruler { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; }
+.gpl-code-ruler > .gpl-code { min-width: 0; margin-left: 0; }
+.gpl-ttl .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: #5a4128; font-size: .95rem; }
+.gpl-ttl b { letter-spacing: .08em; }
+.gpl-one { display: flex; flex-direction: column; gap: .35rem; }
+.gpl-one > .gpl-desc { text-align: center; padding-inline: .3rem; }
+.gpl-stage > .gpl-body { position: relative; overflow: visible; }
+.gpl-stage > .gpl-body > :not(.page-arrow-row) { min-height: 0; }
+/* 도구 단추 — 세 칸 격자(언어마다 줄 수가 같게 — 몽골어에서 석 줄로 접혔다) */
+.gpl-list .gpl-tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; }
+.gpl-list .gpl-tools .btn { grid-column: span 2; width: 100%; min-width: 0; padding-inline: .2rem; }
+/* 둘째 줄([방침 추가] · [방침 초기화])은 반씩 — 글이 길다 */
+.gpl-list .gpl-tools .btn:is([data-action="ruleAdd"], [data-action="ruleReset"]) { grid-column: span 3; }
+.gpl-row.gpl-tactic.gpl-solo { grid-template-columns: 1.6rem minmax(0, 1fr); }
+.gpl-solo .gpl-l1 { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+.gpl-anyone { padding: 0 .35em; border-radius: .2rem; background: #2f6b46; color: #fff4d8; font-style: normal; font-size: .9rem; white-space: nowrap; }
+/* 고른 장수의 카드 — 초록 깜빡임(2026-12-03 기획자 — 배치 편집의 금빛과 가른다) */
+.scr-garrison-policy .sqb-card[data-turn] { animation-name: gpl-card-neon; }
+.scr-garrison-policy .sqb-card[data-turn] .sqb-card-at { color: #1f6b3a; }
+@keyframes gpl-card-neon {
+  0%, 100% { box-shadow: 0 0 .5rem #3dff8a, 0 0 1.1rem #1fd06ab3; filter: brightness(1.08); }
+  50% { box-shadow: 0 0 .15rem #3dff8a60, 0 0 .3rem #1fd06a30; filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) { .scr-garrison-policy .sqb-card[data-turn] { box-shadow: 0 0 .45rem #3dff8a, 0 0 1rem #1fd06ab3; } }
+/* 행동 판 — 다섯 아이콘 고르게 · 종이 설명(석 줄) · 길 */
+.gpl-stance-tab { gap: .3rem; flex: 1 1 0; min-height: 0; }
+.gpl-stances { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .2rem; }
+.gpl-st { display: flex; flex-direction: column; align-items: center; gap: .05rem; min-width: 0; padding: .1rem 0; border: 0; border-radius: .4rem;
+  background: none; font: inherit; color: #3a2a18; cursor: pointer; }
+.gpl-st img { width: 2.6rem; height: 2.6rem; object-fit: contain; filter: drop-shadow(0 1px 2px #0006); }
+.gpl-st[data-on="1"] img { filter: drop-shadow(0 0 .25rem #3dff8a) drop-shadow(0 0 .5rem #1fd06a); }
+.gpl-st:disabled { cursor: default; }
+.gpl-st:disabled img { filter: grayscale(1) opacity(.55); }
+.gpl-paper {
+  margin: 0; min-height: calc(1.05rem * 1.3 + .9rem * 1.3 * 2 + 1.2rem); padding: .6rem .8rem .5rem; box-sizing: border-box;   /* 석 줄(첫 줄은 이름이 앞에 서 조금 높다) — 열 언어 다섯 행동이 다 석 줄 안 · 언어마다 지도 크기가 같게 */
+  font-size: .9rem; line-height: 1.3; color: #3a2412; word-break: keep-all;
+  display: block;
+  border-style: none; border-image: url(ui/panel-board-paper-wide.png) 110 fill / .8rem stretch;
+  filter: drop-shadow(0 .1rem .15rem rgba(0, 0, 0, .3));
+}
+.gpl-route { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; align-items: center; flex: 1 1 0; min-height: 0; }
+.gpl-map { aspect-ratio: 25 / 15; width: 100%; height: auto; max-height: 100%; border: .12rem solid #6b2a12; border-radius: .2rem; cursor: default; box-sizing: border-box; }
+.gpl-map[data-routed="1"] { cursor: pointer; }
+.gpl-routes { display: flex; flex-direction: column; justify-content: center; gap: .25rem; }
+.gpl-paper-name { font-weight: 800; font-size: 1.05rem; color: #2a1608; }
+/* 길 단추 — 칩 그림을 원래 비율(600:398) 그대로: 안 고른 것 나무 칩, 고른 것 옥 칩(2026-12-03 기획자) */
+.gpl-chip { width: 3.6rem; aspect-ratio: 600 / 398; padding: 0; border: 0; display: flex; align-items: center; justify-content: center;
+  background: url(ui/chip-neutral.png) center / 100% 100% no-repeat; font: inherit; font-size: 1.1rem; font-weight: 800; color: #fff4d8;
+  text-shadow: 0 1px 2px #000a; cursor: pointer; }
+.gpl-chip[data-on="1"] { background-image: url(ui/chip-selected.png); color: #f7e04a; }
+.gpl-chip:disabled { filter: grayscale(1); opacity: .55; cursor: default; }
+.gpl-chip .lbl { white-space: nowrap; }
+.sqb-mini .mlane { fill: #3dff8a26; }
+.sqb-mini .marea { fill: #3c8dbc33; stroke: #3c8dbc; stroke-width: .12; }
+.sqb-mini .mpath { fill: none; stroke: #ffd54d; stroke-width: 2.2px; stroke-linejoin: round; stroke-linecap: round; }
+.sqb-mini .mpath-end { fill: #ffd54d; stroke: #6b2a12; stroke-width: .12; }
+.sqb-mini .mpiece.me { fill: #ffd54d; stroke: #1b6fb0; stroke-width: .25; }
+/* 고유기술은 한 장수에 한 줄 — 순위 칸 대신 그 밑의 「SP 순위 n / m」 */
+.gpl-body[data-tab="skill"] .gpl-row.gpl-skill { grid-template-columns: minmax(0, 1fr); }
+.gpl-body[data-tab="skill"] .gpl-row .rk { display: none; }
+.scr-garrison-policy .gpl-head .sqb-roster { margin-top: .1rem; }
+.scr-garrison-policy .place-body > .gpl-acts { margin-top: auto; }
 /* 고르는 판 — 행동 · 조건 · 확률 · 추가 걸음 */
 .modal.gpl-modal { display: flex; flex-direction: column; gap: .4rem; max-height: 86%; overflow: hidden; }
 .gpl-choices { display: flex; flex-direction: column; gap: .3rem; }

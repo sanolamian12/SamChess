@@ -86,6 +86,7 @@
 
 import { PlaceBar } from './PlaceBar.tsx';
 import { stripBackArrow } from './RankingCommon.tsx';
+import { CmdPanel } from './CmdPanel.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import { PIECE_TYPES, defaultSquadCells, isDeployable, pendingGuide } from '@samchess/meta';
@@ -116,6 +117,9 @@ const ENEMY_ORDER: Record<BattleMode, PieceType[]> = {
   '3v3': ['Rock', 'King', 'Queen'],
   '5v5': ['Rock', 'Bishop', 'King', 'Queen', 'Knight'],
 };
+
+/** 가상의 상대는 우리 인원과 상관없이 언제나 5인 세트 (2026-12-03 기획자 — 보통 만나는 것은 5인 부대다) */
+export const ENEMY_MODE: BattleMode = '5v5';
 
 const other = (side: Side): Side => (side === 'P1' ? 'P2' : 'P1');
 
@@ -148,7 +152,8 @@ const CASTLE: ReadonlyMap<string, TerrainTile> = new Map(siegeCastle().map((t) =
 const sameCells = (a: readonly SquadCell[], b: readonly SquadCell[]): boolean =>
   a.length === b.length && a.every((c) => b.some((d) => d.piece === c.piece && d.x === c.x && d.y === c.y));
 
-function enemyCells(mode: BattleMode, enemySide: Side): SquadCell[] {
+/** 적의 기본 자리 — 수비 방침의 길 미리보기도 같은 자리를 쓴다 */
+export function enemyCells(mode: BattleMode, enemySide: Side): SquadCell[] {
   return ENEMY_ORDER[mode].map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
@@ -187,14 +192,12 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   }));
   /** 우리 편 진영을 기준으로 든 상대 작업본 — 남군 화면의 상대는 북군 구역에 선다 */
   const [enemy, setEnemy] = useState<Record<Side, SquadCell[]>>(() => ({
-    P1: enemyCells(mode, 'P2'),
-    P2: enemyCells(mode, 'P1'),
+    P1: enemyCells(ENEMY_MODE, 'P2'),
+    P2: enemyCells(ENEMY_MODE, 'P1'),
   }));
   const [touched, setTouched] = useState<Record<Side, boolean>>({ P1: false, P2: false });
   const [range, setRange] = useState<Held | null>(null);
   const [asking, setAsking] = useState(false);
-  /** [기본 배치로]의 물음 — 「배치 초기화」 (2026-12-03 기획자) */
-  const [resetAsk, setResetAsk] = useState(false);
   /** [배치] — 지금 자리를 정하는 장수(머리 판의 몇 번째). `null`이면 꺼져 있다 */
   const [placing, setPlacing] = useState<number | null>(null);
   /** 머리 판 안내 한 줄의 덧말 — 우리 구역 밖을 눌렀다 */
@@ -285,19 +288,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
     return () => { window.clearTimeout(id); window.removeEventListener('click', off, true); };
   }, [range]);
 
-  const resetSide = (): void => {
-    setCells((prev) => ({ ...prev, [side]: defaults(side) }));
-    setEnemy((prev) => ({ ...prev, [side]: enemyCells(mode, other(side)) }));
-    setTouched((prev) => ({ ...prev, [side]: true }));
-    setRange(null); setPlacing(null); setNote(null);
-  };
-
   // 편집하는 한 진영만 본다 — 다른 진영은 넘기지 않으니(`result`) 물을 것도 없다
   const ok = isDeployable(profile, squad, side, cells[side]);
-  /** 배치 초기화 팝업의 그림 — 기본 배치를 왼쪽부터, 번호는 부대원 순서 — King이 1, 나머지가 2부터(2026-12-03 기획자. `defaultSquadCells`가 그 순서로 가운데에서 왼 · 오 번갈아 바깥으로 놓는다) */
-  const others = squad.picks.filter((p) => p.piece !== 'King').map((p) => p.piece);
-  const resetLine = [...defaults(side)].sort((a, b) => a.x - b.x)
-    .map((c) => ({ piece: c.piece, num: c.piece === 'King' ? 1 : others.indexOf(c.piece) + 2 }));
 
   /*
    * 첫 편성의 배치 미션 (2026-11-13 기획자) — King을 가운데로, 가운데 기물(Rock)을 왼쪽으로 바꾸게 한다. 2026-11-18부터 기본 배치가 King 가운데라
@@ -460,7 +452,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
                 return (
                   <div key={`none-${i}`} className="sqb-card" data-locked="">
                     <span className="sqb-card-art"><img className="sqb-card-lock" src={gameIconUrl('mk-lock')} alt="" draggable={false} /></span>
-                    <span className="sqb-card-at"><ChipLabel label={t('deploy.slot.none')} /></span>
+                    {/* 띠는 남기고 글자(「자리 없음」)는 지웠다 — 자물쇠가 말한다 (2026-12-03 기획자) */}
+                    <span className="sqb-card-at" />
                   </div>
                 );
               }
@@ -611,15 +604,16 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
           </div>
         </section>
 
-        {/* 조작 판 — [기본 배치로] 위 · [배치 완료] 아래 (2026-11-18 기획자 — [뒤로 가기]를 걷고 [배치 완료]가 저장하고 돌아간다) */}
-        <section className="place-panel cmd-panel sqd-acts sqb-acts">
-          <button className="btn wide" data-action="deployReset" onClick={() => setResetAsk(true)}>
-            {t('deploy.reset')}
-          </button>
+        {/* 조작 판 — [배치 완료](수비대는 [수비 방침 설정]) 위 · [뒤로 가기] 아래 — 앞뒤 화면(부대 편집 · 수비군 설정)과 같은 차례
+            (2026-12-03 기획자 — [기본 배치로]와 그 「배치 초기화」 물음을 걷었다). 크기는 공용 `CmdPanel`(단추 둘 = 부대 편집 · 수비군 설정과 같다) */}
+        <CmdPanel className="sqd-acts sqb-acts">
           <button className="btn primary wide" data-action="deploySave" data-guide-cue={missionOn && swapped && ranged && ok ? '' : undefined} disabled={!ok} onClick={finish}>
-            {doneLabel ?? (isNew ? t('deploy.done.new') : t('squad.save.edit'))}
+            <span className="lbl">{doneLabel ?? (isNew ? t('deploy.done.new') : t('squad.save.edit'))}</span>
           </button>
-        </section>
+          <button className="btn wide" data-action="deployBack" onClick={onBack}>
+            <span className="lbl">{stripBackArrow(t('match.back'))}</span>
+          </button>
+        </CmdPanel>
       </div>
 
       {asking && (
@@ -641,41 +635,6 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
           </div>
         </div>
       )}
-      {/* 배치 초기화 — 「배치 상태를 기본 상태로 되돌립니다.」 + 「([King] 중앙, [Rock][Queen] 양옆, [Knight][Bishop][Pawn] 가장자리)」,
-          [뒤로 가기](미색) 위 · [확정](옥색 두루마리) 아래 (2026-12-03 기획자). 판은 부대 편집의 「소속 변경」 팝업과 같다 */}
-      {resetAsk && (
-        <div className="modal-back sqe-dupe-back" data-modal="deployResetAsk" onClick={() => setResetAsk(false)}>
-          <div className="modal mod-plank sqe-leave sqe-dupe" onClick={(e) => e.stopPropagation()}>
-            <p className="modal-ttl" data-field="resetTitle">{t('deploy.resetAsk.title')}</p>
-            <div className="row sqe-dupe-body" data-field="resetBody">
-              <span>{t('deploy.resetAsk.body')}</span>
-              {/* 이 부대의 기본 배치 그림 — 한 줄에 왼쪽부터, 아래 번호는 부대원 순서(King이 1). 「Queen이 없으면?」에 그림이 바로 답한다 */}
-              <span className="sqb-reset-line" data-n={resetLine.length}>
-                {resetLine.map((c) => (
-                  <span key={c.piece} className="sqb-reset-slot" data-piece={c.piece} data-king={c.piece === 'King' ? '1' : undefined}>
-                    <img className="sqb-reset-pc" src={pieceArtUrl(c.piece, side === 'P1')} alt={c.piece} title={c.piece} draggable={false} />
-                    <b className="sqb-reset-num">{c.num}</b>
-                  </span>
-                ))}
-              </span>
-              {/* 법칙 — 「[King] 가운데, 나머지는 부대원 순서대로」(왼 · 오 번갈아는 그림이 말한다). 기물 이름 대신 그림(2026-12-03 기획자) */}
-              <span className="sqb-reset-rule" data-field="resetRule">
-                <span>
-                  {t('deploy.resetAsk.rule', { king: '' }).split('').map((part, k) => (
-                    <span key={k}>{k > 0 && <img className="sqb-reset-pc sqb-reset-king" src={pieceArtUrl('King', side === 'P1')} alt="King" title="King" draggable={false} />}{part}</span>
-                  ))}
-                </span>
-              </span>
-            </div>
-            <button className="btn wide" data-action="deployResetBack" onClick={() => setResetAsk(false)}>
-              <span className="lbl">{stripBackArrow(t('match.back'))}</span>
-            </button>
-            <button className="btn wide primary" data-action="deployResetOk" onClick={() => { setResetAsk(false); resetSide(); }}>
-              <span className="lbl">{t('deploy.resetAsk.ok')}</span>
-            </button>
-          </div>
-        </div>
-      )}
       {guide.node}
     </ScreenChrome>
   );
@@ -685,7 +644,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
  * 머리 판 안내(두루마리)의 글자 크기 — 이 화면이 띄울 수 있는 말 **전부**를 숨은 탐침에 하나씩 넣어 재고, 가장 긴 말이 두루마리 안(두 줄 자리)에
  * 들도록 크기 하나를 정한다(2026-11-18 기획자 — 버튼을 누르거나 언어를 바꿔도 틀 · 글자가 들쭉날쭉하지 않게). 두루마리는 그림 비율 그대로라
  * 높이가 폭에서 나오고, 글자만 `--msg-scale`로 줄어든다. 탐침은 그림 자리(아이콘)를 뺀 폭이라 그림이 붙는 말도 같은 잣대다.
- * 말 목록이 바뀌면(언어 · 진영 · 부대) · 상자 크기가 바뀌면 · 글꼴이 늦게 오면 다시 잰다 — `ChipLabel`과 같은 까닭(대체 글꼴로 먼저 잰다)
+ * 말 목록이 바뀌면(언어 · 진영 · 부대) · 상자 크기가 바뀌면 · 글꼴이 늦게 오면 다시 잰다 — 대체 글꼴로 먼저 재기 때문이다
  */
 function useSteadyMsg(texts: string[]): { box: React.RefObject<HTMLParagraphElement | null>; probe: React.RefObject<HTMLSpanElement | null> } {
   const box = useRef<HTMLParagraphElement>(null);
@@ -724,44 +683,4 @@ function useSteadyMsg(texts: string[]): { box: React.RefObject<HTMLParagraphElem
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 말 목록은 `key`(원시값)로 본다
   }, [key]);
   return { box, probe };
-}
-
-/**
- * 좁은 칸의 글자 한 줄(카드 띠의 「자리 없음」) — 칸 폭이 카드 폭이라 긴 번역(몽골어)은 글자를 줄여 한 줄에 맞춘다.
- * `useFitText`를 안 쓰는 까닭 — 몽골어에서 셋 중 둘이 잘렸다. 처음 잰 때는 대체 글꼴이라 좁았고, 진짜 글꼴이 그 뒤에 그려졌는데 다시 재는 계기
- * (`fonts.ready` · `loadingdone`)가 안 왔다. 그래서 줄인 뒤 **다시 재어 넘치면 또 줄이고**(글자 폭은 크기에 꼭 비례하지 않는다), 처음 몇 초 동안
- * 몇 번 더 잰다. 크기는 **백분율**로 적어 프레임 배율(rem)이 바뀌어도 맞고, 단추 상자(부모) 크기가 바뀌면 다시 잰다 — 글자를 줄여도 단추 폭은
- * 기둥이 정하므로 다시 재기가 끝없이 돌지 않는다
- */
-function ChipLabel({ label }: { label: string }): React.JSX.Element {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const box = el?.parentElement;
-    if (!el || !box) return;
-    const fit = (): void => {
-      el.style.fontSize = '';
-      el.style.whiteSpace = '';
-      // 하한(0.8rem) — 백분율로도 그 밑으로는 안 간다. 닿으면 접는다(2026-11-18)
-      const minPct = Math.min(100, (fontFloorPx() / (parseFloat(getComputedStyle(el).fontSize) || 16)) * 100);
-      let pct = 100;
-      for (let i = 0; i < 4 && el.clientWidth > 0 && el.scrollWidth > el.clientWidth && pct > minPct; i++) {
-        pct = Math.max(minPct, pct * (el.clientWidth / el.scrollWidth) * 0.98);
-        el.style.fontSize = `${pct}%`;
-      }
-      if (pct <= minPct && el.scrollWidth > el.clientWidth) el.style.whiteSpace = 'normal';
-    };
-    fit();
-    document.fonts?.ready.then(fit).catch(() => { /* 못 재도 첫 값으로 돈다 */ });
-    document.fonts?.addEventListener('loadingdone', fit);
-    const later = [250, 1000, 2500].map((ms) => window.setTimeout(fit, ms));
-    const ro = new ResizeObserver(fit);
-    ro.observe(box);
-    return () => { ro.disconnect(); later.forEach((id) => window.clearTimeout(id)); document.fonts?.removeEventListener('loadingdone', fit); };
-  }, [label]);
-  return (
-    <span className="sqb-chip-in">
-      <span className="sqb-chip-t" ref={ref}>{label}</span>
-    </span>
-  );
 }

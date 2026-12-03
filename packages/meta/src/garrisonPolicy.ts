@@ -21,11 +21,11 @@
 
 import { TACTICS, combatantById } from '@samchess/data';
 import {
-  CHANCE_STEPS, EXCLUDED_TACTICS, MAX_TACTIC_RULES, SKILL_CONDITIONS, TACTIC_CONDITIONS,
+  CHANCE_STEPS, EXCLUDED_TACTICS, MAX_TACTIC_RULES, POLICY_ROUTES, ROUTE_STANCES, SKILL_CONDITIONS, TACTIC_CONDITIONS,
   defaultSkillRules, defaultStances, defaultTacticRules, stancesFor,
 } from '@samchess/rules';
 import type {
-  DefensePolicy, DefenseStance, OfficerId, PieceType, RosterEntry, SkillCondition, SkillRule, TacticCondition, TacticId, TacticRule,
+  DefensePolicy, DefenseStance, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillCondition, SkillRule, TacticCondition, TacticId, TacticRule,
 } from '@samchess/rules';
 import { tacticsOf } from './profile.ts';
 import { squadById } from './squads.ts';
@@ -83,12 +83,33 @@ export function entriesDefaultPolicy(entries: readonly RosterEntry[]): DefensePo
 export function effectivePolicy(profile: PlayerProfile, squad: Squad): DefensePolicy {
   const base = defaultPolicy(profile, squad);
   const own = squad.policy;
+  const stances = { ...base.stances, ...pickStances(squad, own?.stances) };
   return {
-    stances: { ...base.stances, ...pickStances(squad, own?.stances) },
+    stances,
+    ...withRoutes(squad, stances, own?.routes),
     tactics: own?.tactics ? own.tactics.map((r) => ({ ...r })) : base.tactics,
     skills: own?.skills ? own.skills.map((r) => ({ ...r })) : base.skills,
   };
 }
+
+/**
+ * 길 — 길을 고를 수 있는 행동(점령 · 진군 · 암살)의 기물만, C가 아닌 것만 남긴다. 남는 것이 없으면 칸을 안 싣는다
+ * (길 없는 방침은 예전 판과 모양까지 같다)
+ */
+function withRoutes(
+  squad: Squad, stances: Partial<Record<PieceType, DefenseStance>>, raw: Partial<Record<PieceType, PolicyRoute>> | undefined,
+): { routes?: Partial<Record<PieceType, PolicyRoute>> } {
+  const out: Partial<Record<PieceType, PolicyRoute>> = {};
+  for (const p of squad.picks) {
+    const r = raw?.[p.piece];
+    const st = stances[p.piece];
+    if (r && r !== 'C' && st && ROUTE_STANCES.includes(st)) out[p.piece] = r;
+  }
+  return Object.keys(out).length > 0 ? { routes: out } : {};
+}
+
+/** 화면이 그리는 길 — 저장된 것이 없으면 C */
+export const routeOf = (policy: DefensePolicy, piece: PieceType): PolicyRoute => policy.routes?.[piece] ?? 'C';
 
 /** 이 부대의 기물이 고를 수 있는 행동만 남긴다 */
 function pickStances(
@@ -117,6 +138,7 @@ export function resolvePolicy(profile: PlayerProfile, squad: Squad): DefensePoli
   const p = effectivePolicy(profile, squad);
   return {
     stances: p.stances,
+    ...(p.routes ? { routes: p.routes } : {}),
     tactics: p.tactics.filter((r) => tacticRuleUsable(profile, squad, r)),
     skills: p.skills.filter((r) => skillRuleUsable(squad, r)),
   };
@@ -140,6 +162,15 @@ export function normalizePolicy(raw: unknown): SquadPolicy | undefined {
       if (typeof v === 'string' && stancesFor(piece).includes(v as DefenseStance)) st[piece] = v as DefenseStance;
     }
     if (Object.keys(st).length > 0) out.stances = st;
+  }
+
+  if (r.routes && typeof r.routes === 'object') {
+    const rt: Partial<Record<PieceType, PolicyRoute>> = {};
+    for (const piece of PIECES) {
+      const v = (r.routes as Record<string, unknown>)[piece];
+      if (typeof v === 'string' && v !== 'C' && POLICY_ROUTES.includes(v as PolicyRoute)) rt[piece] = v as PolicyRoute;
+    }
+    if (Object.keys(rt).length > 0) out.routes = rt;
   }
 
   if (Array.isArray(r.tactics)) {
@@ -184,6 +215,8 @@ export function normalizePolicy(raw: unknown): SquadPolicy | undefined {
 /** 저장할 칸들 — 없는 칸은 건드리지 않고, `null`이면 그 칸을 지운다(= 기본으로 되돌린다, [방침 초기화]) */
 export interface SquadPolicyDraft {
   stances?: Partial<Record<PieceType, DefenseStance>> | null;
+  /** 행동의 길 — 화면은 행동 칸과 함께 넘긴다(행동을 초기화하면 `null`) */
+  routes?: Partial<Record<PieceType, PolicyRoute>> | null;
   tactics?: TacticRule[] | null;
   skills?: SkillRule[] | null;
 }
@@ -196,7 +229,7 @@ export function setSquadPolicy(profile: PlayerProfile, squadId: string, draft: S
   const squad = squadById(profile, squadId);
   if (!squad) throw new Error(`없는 부대다: ${squadId}`);
   const merged: Record<string, unknown> = { ...squad.policy };
-  for (const k of ['stances', 'tactics', 'skills'] as const) {
+  for (const k of ['stances', 'routes', 'tactics', 'skills'] as const) {
     if (draft[k] === null) delete merged[k];
     else if (draft[k] !== undefined) merged[k] = draft[k];
   }

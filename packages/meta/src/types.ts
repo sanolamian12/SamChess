@@ -13,7 +13,7 @@ import type { BuildingId } from '@samchess/data';
 import type { GuideProgress } from './guide.ts';
 import type { Milestones } from './milestone.ts';
 import type {
-  DefensePolicy, DefenseStance, Grade, Intent, OfficerId, PieceType, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2,
+  DefensePolicy, DefenseStance, Grade, Intent, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2,
 } from '@samchess/rules';
 
 // ── 전적 (저장 형식 v3, 2026-08-18 · pptx 40쪽) ─────────────────
@@ -557,6 +557,8 @@ export type SquadRole = 'attack' | 'defense';
 export interface SquadPolicy {
   /** 기물마다 행동. 없는 기물은 기본(편성 순서) */
   stances?: Partial<Record<PieceType, DefenseStance>>;
+  /** 기물마다 행동의 길(L · C · R, 2026-12-03) — 행동 칸과 함께 저장 · 초기화된다. 없는 기물은 C */
+  routes?: Partial<Record<PieceType, PolicyRoute>>;
   /** 책략 방침 — 차례가 순위, 최대 20줄 */
   tactics?: TacticRule[];
   /** 고유기술 방침 — 차례가 순위. 지운 장수의 기술은 안 쓴다 */
