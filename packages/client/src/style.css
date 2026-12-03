@@ -2131,6 +2131,9 @@ img.no-art { visibility: hidden; }
 .ofc-grade-item[data-have="0"] { opacity: .35; }
 /* 등급 보석의 섬광 · 광택 — 장수 일람(줄 · 맨 위 인원 줄, 2026-11-20 기획자). `GlowGrade`.
    뒤 섬광은 꼬마 뒤 후광과 같은 색 규칙(E 금 · S 자주 · A 붉은 · B 푸른 · C 초록 · D 흰 별빛), 보석 위에는 4.5초에 한 번 광택이 스친다
+/* 소속 머리(그림, 2026-12-03) — 줄의 소속 아이콘과 같은 가운데 · 다른 머리 그림과 같은 크기 */
+.ofc-thead .c-eq.c-duty.ic { display: flex; justify-content: center; overflow: visible; }
+.ofc-thead .c-eq.c-duty.ic img { width: 1.44rem; height: 1.44rem; object-fit: contain; }
    (장수 상세 이름 줄 `.ofcard-title .gr`과 같은 `gr-glint`, 보석 모양으로만). 줄마다 조금씩 늦춰 위에서 아래로 물결처럼 지나간다 */
 .glow-gr { position: relative; display: inline-flex; flex: none; --glint-delay: 0s; }
 /* 크기는 색과 상관없이 하나(2026-11-25 기획자 — 섬광 그림의 꼴을 다 같은 정사각으로 맞춘 뒤 A급 붉은 빛(3.2)의 .8배, 그래도 커서 다시 .8배) */
@@ -5332,7 +5335,8 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 /* 「없음」은 물러나고, 이미 낀 병기 이름은 앞으로 나온다 — 고르면 그것이 벗겨진다 */
 .ofc-row-equip .c-eq[data-held="0"] { opacity: .55; }
 /* 소속 열(부대 편집의 장수 고르기, 2026-12-03) — 병기 칸 자리에 아이콘 하나 */
-.ofc-row-equip .c-eq.c-duty { display: flex; align-items: center; justify-content: center; opacity: 1; }
+/* 칸 높이를 아이콘 높이로 박는다 — 「−」 줄이 낮아 쪽마다(소속 있는 장수 수에 따라) 줄 간격이 달랐다(2026-12-03 기획자 — 아이콘 줄에 맞춘다) */
+.ofc-row-equip .c-eq.c-duty { display: flex; align-items: center; justify-content: center; opacity: 1; height: 1.7rem; }
 .ofc-row-equip .c-duty .gic img { height: 1.7rem; width: 1.7rem; object-fit: contain; display: block; filter: drop-shadow(0 1px 1px #0006); }
 .ofc-row-equip .c-eq[data-held="1"] { color: #d8b45a; font-weight: 600; }
 .scr-officers .ofc-row-equip .c-eq[data-held="1"] { color: #8a5a12; }
@@ -5402,6 +5406,8 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
  *
  * 대장간의 [지급]이 예전엔 궁궐 화면(`OfficerListScreen`)을 통째로 열어
  * **화면이 궁궐로 튀었다**. 이제 궁궐의 장수 일람 **패널만**(`OfficerListPanel`)
+/* 저장 전 소속(부대 편집 초안에서 정했다) — 흑백 (2026-12-03 기획자) */
+.ofc-row-equip .c-duty[data-pending] .gic img { filter: grayscale(1) drop-shadow(0 1px 1px #0006); }
  * 대장간 위에 겹친다.
  *
  * **`.modal-back`(50)보다 낮은 45다** — 이 팝업 안에서 다시 뜨는 장수 카드
@@ -6652,15 +6658,18 @@ button.sql-row:hover { background: #3a2c1e14; }
 .frm-grow .frm-pc-btn.pc-medal { cursor: pointer; }
 /* 공용 `.frm-pc-btn:hover`(파일 아래, 같은 세기)가 바탕을 덮어 금테가 사라졌다 — 올린 상태에서도 같은 바탕을 다시 적는다 */
 .frm-grow .frm-pc-btn.pc-medal:hover { background: var(--pc-medal-bg); filter: brightness(1.08) drop-shadow(0 .08rem .12rem #0006) drop-shadow(0 0 .2rem #f0d48a88); }
-/* 기물 바꾸기 팝업 — 목판 팝업 화풍(`mod-plank`) + 기물 칸마다 가는 금테(`frame-gold-1`, 줄의 기물 단추와 같은 굵기).
-   칸의 어두운 바탕 · 고른 칸의 금빛 네온(`box-shadow`)은 농지 팝업 그대로 — 테만 그림으로 바꾼다 */
-.modal.mod-plank.sqe-swap { max-width: 21rem; }
+/* 기물 바꾸기 팝업 — 목판 팝업 화풍(`mod-plank`) + 기물 칸마다 **둥근 사각 금테** (2026-12-03 기획자 — 그 전엔 가는 사각 금테 `frame-gold-1`).
+   테는 기물 칸 원형 금테(`.pc-medal`)와 **같은 그림** `ui/medal-ring.png`를 9분할로 편 것이다 — 네 귀퉁이는 원의 사분호 그대로, 변은 원의 꼭대기 ·
+   옆구리 조각을 늘린 것(슬라이스 25% 안의 띠는 거의 곧다). 그래서 반짝임 · 색 · 굵기가 원형 메달과 같다. 바탕 종이는 귀퉁이 호에 맞춰 둥글게 자른다.
+   판은 5% 넓히고(21 → 22.05rem) 늘어난 폭은 칸이 아니라 양 끝 여백으로 준다(같은 날 기획자 — Rock 왼쪽 · Pawn 오른쪽이 답답했다) */
+.modal.mod-plank.sqe-swap { max-width: 22.05rem; }
+.modal.mod-plank.sqe-swap .frm-swap-grid { padding-inline: .525rem; }
 .modal.mod-plank.sqe-swap .frm-swap-pc {
-  border-style: solid; border-color: transparent; border-width: .2rem; border-radius: 0;
-  border-image: url(ui/frame-gold-1.png) 4% stretch;
+  border-style: solid; border-color: transparent; border-width: .2rem; border-radius: .5rem;
+  border-image: url(ui/medal-ring.png) 25% / .55rem stretch;
   /* 바탕 — 줄의 기물 단추와 같은 패배 두루마리 종이(`result-scroll-lose.png`). 칸이 세로로 길어(약 0.78:1) 같은 비례로 자른 조각
-     (x 330–550 · y 125–405)을 키워 민다 (2026-11-17 기획자). 밝은 종이라 이름은 먹색으로 */
-  background: url(ui/result-scroll-lose.png) no-repeat 44.6% 49% / 436.4% 191.1%; background-clip: padding-box;
+     (x 330–550 · y 125–405)을 키워 민다 (2026-11-17 기획자). 밝은 종이라 이름은 먹색으로. 테 밑까지 깔고(border-box) 귀퉁이를 둥글게 */
+  background: url(ui/result-scroll-lose.png) no-repeat 44.6% 49% / 436.4% 191.1%; background-clip: border-box; background-origin: border-box;
   color: #3a2412; text-shadow: 0 1px 0 #fff6;
 }
 .modal.mod-plank.sqe-swap .frm-swap-pc[data-on="1"] { box-shadow: 0 0 .45rem #f0d48acc, inset 0 0 .5rem #c8962e99; }
@@ -6765,6 +6774,16 @@ button.sql-row:hover { background: #3a2c1e14; }
   display: flex; align-items: center; gap: .25rem; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .ofcard .btn.ofcard-mid .ofcard-enhance-cards img { width: 1.25rem; height: 1.25rem; object-fit: contain; }
+/* 배치 초기화(부대 배치 편집의 [기본 배치로], 2026-12-03) — 이 부대의 기본 배치 한 줄(3인 · 5인 높이가 같다) + 법칙 한 줄(열 언어가 한 줄에 들게 짧게 적었다 — 팝업 크기가 같다).
+   번호는 부대원 순서 — King이 1(금빛으로 빛난다), 나머지가 2부터 */
+.sqb-reset-line { display: flex; justify-content: center; gap: .3rem; padding: .3rem .4rem .15rem; border-radius: .4rem; background: #f3e6c41f; box-shadow: inset 0 0 0 1px #e2cfa355; }
+.sqb-reset-slot { display: flex; flex-direction: column; align-items: center; width: 2.6rem; }
+.sqb-reset-slot .sqb-reset-pc { height: 2.1rem; }
+.sqb-reset-slot[data-king] .sqb-reset-pc { filter: drop-shadow(0 0 .25rem #ffd400cc) drop-shadow(0 1px 1px #0008); }
+.sqb-reset-num { min-height: 1.1rem; font-size: .9rem; line-height: 1.1rem; color: #f3e8c8; }
+.sqb-reset-rule { display: grid; place-items: center; font-weight: 700; line-height: 1.6; }
+.sqb-reset-pc { height: 1.6rem; width: auto; vertical-align: middle; filter: drop-shadow(0 1px 1px #0008); }
+.sqb-reset-rule .sqb-reset-king { height: 1.5rem; margin: -.2rem .1rem 0; }
 /* [강화] — 옥색 두루마리(`btn-primary.png`, [아이템]의 금빛과 같은 틀 `12% 11%`, 2026-11-20 기획자). 미색 판 규칙(`:not` 둘)을 이겨야 해서 `.ofcard-lead`와 같은 세기 */
 .ofcard .btn.ofcard-enhance:not(.ghost):not(.primary) {
   background: transparent; border-style: solid; border-color: transparent; border-width: .35rem 1.05rem; border-radius: 0;
@@ -7009,6 +7028,14 @@ button.sql-row:hover { background: #3a2c1e14; }
 .sqv-row .eq { display: flex; align-items: center; justify-content: center; }
 .sqv-row .eq .frg-thumb { --thumb-h: 1.55rem; }
 .sqv-row .eq .none { color: #3a2c1e; }
+/* 완료(파란 동전)는 금테 메달에 앉힌다 (2026-12-03 기획자 — 쌍검 · 전투력 메달 옆에서 맨 동전이 어색했다). 테는 부대 편집 기물 칸과 같은
+   `ui/medal-ring.png`, 크기는 옆 메달(1.9rem) — 동전은 테 안쪽에 들도록 줄인다 */
+.bar-forces .bar-force-ok[data-ic="mk-done-blue"] {
+  display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
+  background: url(ui/medal-ring.png) center / 100% 100% no-repeat, radial-gradient(circle closest-side, #f6ecd2, #e2cfa3 86%, transparent 89%);
+  filter: drop-shadow(0 .06rem .12rem #0006);
+}
+.bar-forces .bar-force-ok[data-ic="mk-done-blue"] img { width: 1.38rem; height: 1.38rem; }
 .sqv-row[data-off="1"] { opacity: .35; }
 
 /*
@@ -7282,6 +7309,9 @@ button.sql-row:hover { background: #3a2c1e14; }
 
 /* 「기본 배치로 설정됩니다」 확인 — 삭제 팝업과 같은 틀이지만 **되돌릴 수 없는 수가
    아니다.** `.modal.sqd-modal .btn.primary`의 붉은 판(`btn-forcedcancel.png`)을 그대로
+/* 배치 편집 화면은 글자 · 그림을 끌어 고르지 않는다 (2026-12-03 기획자 — 판을 끌다 좌표 · 기물이 파랗게 잡혔다) */
+.scr-squad-deploy { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.scr-squad-deploy img { -webkit-user-drag: none; }
    두면 「확인」이 위험한 수처럼 읽힌다 — 옥색 판으로 되돌린다. 세 칸이라 (0,4,0)이 이긴다. */
 .modal.sqd-modal.sqb-confirm .btn.primary {
   border-image: url(ui/btn-primary.png) 12% 11% fill;

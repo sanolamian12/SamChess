@@ -68,7 +68,7 @@ type Picker =
   | { kind: 'addSkill'; step: 'officer' | 'when'; officer?: OfficerId }
   | { kind: 'leave' };
 
-export function GarrisonPolicyScreen({ profile, squad, onBack, onHome, onChange }: {
+export function GarrisonPolicyScreen({ profile, squad, onBack, onHome, onChange, onSaved }: {
   profile: PlayerProfile;
   squad: Squad;
   onBack: () => void;
@@ -76,6 +76,11 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onHome, onChange 
   onHome?: () => void;
   /** 저장한 계정 — 저장은 계정 큐가 보낸다(부대는 클라이언트 소유) */
   onChange: (next: PlayerProfile) => void;
+  /**
+   * 부대 편집의 저장 흐름으로 들어왔다(2026-12-03 기획자) — [저장]이 고친 데 없이도 켜지고, 누르면 방침을 얹은 계정을 이리로 넘긴다
+   * (부대 편집이 부대 · 배치 · 방침을 한 번에 저장한다). 없으면 예전처럼 `onChange`
+   */
+  onSaved?: (next: PlayerProfile) => void;
 }): React.JSX.Element {
   useLang();
   const base = useMemo(() => effectivePolicy(profile, squad), [profile, squad]);
@@ -116,6 +121,7 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onHome, onChange 
     if (dirty.stance !== 'clean') draft.stances = dirty.stance === 'reset' ? null : stances;
     if (dirty.tactic !== 'clean') draft.tactics = dirty.tactic === 'reset' ? null : tactics;
     if (dirty.skill !== 'clean') draft.skills = dirty.skill === 'reset' ? null : skills;
+    if (onSaved) { onSaved(setSquadPolicy(profile, squad.id, draft)); return; }
     onChange(setSquadPolicy(profile, squad.id, draft));
     setDirty({ stance: 'clean', tactic: 'clean', skill: 'clean' });
     setSaved(true);
@@ -260,7 +266,7 @@ export function GarrisonPolicyScreen({ profile, squad, onBack, onHome, onChange 
         </section>
 
         <section className="place-panel cmd-panel sqd-acts gpl-acts">
-          <button className="btn primary wide" data-action="savePolicy" data-guide-cue={mission && anyDirty ? '' : undefined} disabled={!anyDirty} onClick={save}>
+          <button className="btn primary wide" data-action="savePolicy" data-guide-cue={mission && anyDirty ? '' : undefined} disabled={!anyDirty && !onSaved} onClick={save}>
             <span className="lbl">{t('gp.save')}</span>
           </button>
           <button className="btn wide" data-action="backBottom" onClick={() => tryLeave()}>

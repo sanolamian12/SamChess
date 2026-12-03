@@ -55,8 +55,9 @@
  * | 우리 구역의 빈 칸 | 그 자리에 서고 차례가 꺼진다 |
  * | 다른 우리 장수가 선 칸 | 둘이 자리를 바꾸고 차례가 꺼진다 |
  *
- * 같은 카드를 다시 누르면 끈다. 그 밖에서 기물을 누르면 **움직일 수 있는 칸**만 보인다(`legalMoves`,
- * 다른 기물을 장애물로 — 다시 누르면 끈다). 가상의 상대는 이제 옮기지 않는다 — 기본 배치 자리에 선다.
+ * 같은 카드를 다시 누르면 끈다. **판의 우리 기물을 눌러도 카드와 같다**(2026-12-03 기획자 — 세 번 눌러 옮긴다): ① 카드 · 기물 → 금빛 네온,
+ * ② 칸 → 그 자리에 서고 거기서 **움직일 수 있는 칸**이 깜빡인다(`legalMoves`, 다른 기물을 장애물로), ③ 아무 데나 → 끝.
+ * 가상의 상대는 옮기지 않는다 — 누르면 움직일 칸만 보이고, 다음 누름이 끈다.
  * **첫 편성 미션(King ↔ Rock)도 이 길이다** (2026-11-18 기획자) — 표지가 King의 카드 → 가운데 칸을 가리키고, 누르면
  * 둘이 맞바뀌어 끝난다(`deployMission.ts`). 바꾸면 차례를 끄고 King을 눌러 움직일 칸을 보게 한다.
  * **다만 같은 날 기본 배치가 King 가운데로 바뀌어**(`defaultSquadCells`) 새 부대는 처음부터 바꾼 상태다 — 미션은 곧장
@@ -84,7 +85,8 @@
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { stripBackArrow } from './RankingCommon.tsx';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import { PIECE_TYPES, defaultSquadCells, isDeployable, pendingGuide } from '@samchess/meta';
 import { missionTarget, swapDone } from './deployMission.ts';
@@ -191,6 +193,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   const [touched, setTouched] = useState<Record<Side, boolean>>({ P1: false, P2: false });
   const [range, setRange] = useState<Held | null>(null);
   const [asking, setAsking] = useState(false);
+  /** [기본 배치로]의 물음 — 「배치 초기화」 (2026-12-03 기획자) */
+  const [resetAsk, setResetAsk] = useState(false);
   /** [배치] — 지금 자리를 정하는 장수(머리 판의 몇 번째). `null`이면 꺼져 있다 */
   const [placing, setPlacing] = useState<number | null>(null);
   /** 머리 판 안내 한 줄의 덧말 — 우리 구역 밖을 눌렀다 */
@@ -233,7 +237,9 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
    * 세 번 옮김이 된다). 같은 카드를 다시 누르면 끈다
    */
   const startPlacing = (i: number): void => {
-    setRange(null); setNote(null);
+    // 이동 범위가 떠 있으면 이 누름은 「배치를 마친다」뿐이다(세 번째 누름 — 아래 `onCell`)
+    if (range || closing.current) { closing.current = false; setRange(null); return; }
+    setNote(null);
     setPlacing(placing === i ? null : i);
   };
   const place = (x: number, y: number): void => {
@@ -246,17 +252,38 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
     setCells((prev) => ({ ...prev, [side]: nextCells }));
     setTouched((prev) => ({ ...prev, [side]: true }));
     setPlacing(null); setNote(null);
+    // 둘째 누름 — 선 자리에서 움직일 수 있는 칸을 보여 준다. 셋째 누름(아무 데나)이 끈다
+    setRange({ team: 'ours', piece: me.piece });
+    // 첫 편성 미션 — King을 세우고 움직일 칸을 봤다
+    if (me.piece === 'King' && side === 'P1') setRanged(true);
   };
 
+  /*
+   * 판의 칸 (2026-12-03 기획자 — 「세 번 눌러 옮긴다」): ① 우리 기물(또는 장수 카드)을 누르면 금빛 네온 · 놓을 칸을 기다린다 →
+   * ② 칸을 누르면 그 자리에 서고 거기서 움직일 수 있는 칸이 깜빡인다 → ③ 아무 데나 누르면 끝난다. 적 기물은 ①에서 움직일 칸만 본다
+   */
   const onCell = (x: number, y: number): void => {
+    if (range || closing.current) { closing.current = false; setRange(null); return; }
     if (placing !== null) { place(x, y); return; }
     const occ = occupant(x, y);
-    // 기물을 누르면 움직일 칸만 보인다(옮기기는 [배치]) — 다시 누르면 끈다
-    const show = occ && !(range && range.team === occ.team && range.piece === occ.cell.piece);
-    setRange(show ? { team: occ.team, piece: occ.cell.piece } : null);
-    // 첫 편성 미션 — 바꾼 뒤 King을 눌러 봤다
-    if (show && occ.team === 'ours' && occ.cell.piece === 'King' && side === 'P1') setRanged(true);
+    if (occ?.team === 'ours') {
+      const i = order.findIndex((c) => c.piece === occ.cell.piece);
+      if (i >= 0) { setNote(null); setPlacing(i); }
+      return;
+    }
+    if (occ?.team === 'enemy') setRange({ team: 'enemy', piece: occ.cell.piece });
   };
+
+  const closing = useRef(false);
+  /* 셋째 누름 — 이동 범위가 떠 있는 동안 화면 어디를 눌러도 끝난다(판 · 카드 밖도). 띄운 그 누름이 다 지난 뒤에 건다 */
+  useEffect(() => {
+    if (!range) return;
+    // 이 누름은 「끝」뿐이다 — 기물 · 카드를 눌렀어도 다음 누름부터 옮기기다(2026-12-03 기획자). React가 칸의 onClick 전에 상태를 먼저
+    // 갱신해 버리므로(이 갈무리는 React 바깥의 누름이다) `range`만 보면 곧장 다음 선택이 된다 — 표지(`closing`)로 그 누름 하나를 먹는다
+    const off = (): void => { closing.current = true; setRange(null); window.setTimeout(() => { closing.current = false; }, 0); };
+    const id = window.setTimeout(() => window.addEventListener('click', off, true), 0);
+    return () => { window.clearTimeout(id); window.removeEventListener('click', off, true); };
+  }, [range]);
 
   const resetSide = (): void => {
     setCells((prev) => ({ ...prev, [side]: defaults(side) }));
@@ -267,6 +294,10 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
 
   // 편집하는 한 진영만 본다 — 다른 진영은 넘기지 않으니(`result`) 물을 것도 없다
   const ok = isDeployable(profile, squad, side, cells[side]);
+  /** 배치 초기화 팝업의 그림 — 기본 배치를 왼쪽부터, 번호는 부대원 순서 — King이 1, 나머지가 2부터(2026-12-03 기획자. `defaultSquadCells`가 그 순서로 가운데에서 왼 · 오 번갈아 바깥으로 놓는다) */
+  const others = squad.picks.filter((p) => p.piece !== 'King').map((p) => p.piece);
+  const resetLine = [...defaults(side)].sort((a, b) => a.x - b.x)
+    .map((c) => ({ piece: c.piece, num: c.piece === 'King' ? 1 : others.indexOf(c.piece) + 2 }));
 
   /*
    * 첫 편성의 배치 미션 (2026-11-13 기획자) — King을 가운데로, 가운데 기물(Rock)을 왼쪽으로 바꾸게 한다. 2026-11-18부터 기본 배치가 King 가운데라
@@ -582,7 +613,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
 
         {/* 조작 판 — [기본 배치로] 위 · [배치 완료] 아래 (2026-11-18 기획자 — [뒤로 가기]를 걷고 [배치 완료]가 저장하고 돌아간다) */}
         <section className="place-panel cmd-panel sqd-acts sqb-acts">
-          <button className="btn wide" data-action="deployReset" onClick={resetSide}>
+          <button className="btn wide" data-action="deployReset" onClick={() => setResetAsk(true)}>
             {t('deploy.reset')}
           </button>
           <button className="btn primary wide" data-action="deploySave" data-guide-cue={missionOn && swapped && ranged && ok ? '' : undefined} disabled={!ok} onClick={finish}>
@@ -607,6 +638,41 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
                 {t('deploy.cancel')}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* 배치 초기화 — 「배치 상태를 기본 상태로 되돌립니다.」 + 「([King] 중앙, [Rock][Queen] 양옆, [Knight][Bishop][Pawn] 가장자리)」,
+          [뒤로 가기](미색) 위 · [확정](옥색 두루마리) 아래 (2026-12-03 기획자). 판은 부대 편집의 「소속 변경」 팝업과 같다 */}
+      {resetAsk && (
+        <div className="modal-back sqe-dupe-back" data-modal="deployResetAsk" onClick={() => setResetAsk(false)}>
+          <div className="modal mod-plank sqe-leave sqe-dupe" onClick={(e) => e.stopPropagation()}>
+            <p className="modal-ttl" data-field="resetTitle">{t('deploy.resetAsk.title')}</p>
+            <div className="row sqe-dupe-body" data-field="resetBody">
+              <span>{t('deploy.resetAsk.body')}</span>
+              {/* 이 부대의 기본 배치 그림 — 한 줄에 왼쪽부터, 아래 번호는 부대원 순서(King이 1). 「Queen이 없으면?」에 그림이 바로 답한다 */}
+              <span className="sqb-reset-line" data-n={resetLine.length}>
+                {resetLine.map((c) => (
+                  <span key={c.piece} className="sqb-reset-slot" data-piece={c.piece} data-king={c.piece === 'King' ? '1' : undefined}>
+                    <img className="sqb-reset-pc" src={pieceArtUrl(c.piece, side === 'P1')} alt={c.piece} title={c.piece} draggable={false} />
+                    <b className="sqb-reset-num">{c.num}</b>
+                  </span>
+                ))}
+              </span>
+              {/* 법칙 — 「[King] 가운데, 나머지는 부대원 순서대로」(왼 · 오 번갈아는 그림이 말한다). 기물 이름 대신 그림(2026-12-03 기획자) */}
+              <span className="sqb-reset-rule" data-field="resetRule">
+                <span>
+                  {t('deploy.resetAsk.rule', { king: '' }).split('').map((part, k) => (
+                    <span key={k}>{k > 0 && <img className="sqb-reset-pc sqb-reset-king" src={pieceArtUrl('King', side === 'P1')} alt="King" title="King" draggable={false} />}{part}</span>
+                  ))}
+                </span>
+              </span>
+            </div>
+            <button className="btn wide" data-action="deployResetBack" onClick={() => setResetAsk(false)}>
+              <span className="lbl">{stripBackArrow(t('match.back'))}</span>
+            </button>
+            <button className="btn wide primary" data-action="deployResetOk" onClick={() => { setResetAsk(false); resetSide(); }}>
+              <span className="lbl">{t('deploy.resetAsk.ok')}</span>
+            </button>
           </div>
         </div>
       )}

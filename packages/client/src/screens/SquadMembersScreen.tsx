@@ -203,6 +203,10 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const [leaving, setLeaving] = useState(false);
   /** [저장하기]를 눌렀다(부대가 성립할 때) — 「부대 배치 화면으로 이동합니다」 [기본 배치] · [확인] (2026-12-03 기획자) */
   const [saveAsk, setSaveAsk] = useState(false);
+  /** 수성군의 방침 물음 — 배치를 정한 뒤(기본 배치든 배치 화면이든) 「수비 방침 화면으로 이동합니다.」 [기본 방침] · [확인]. 값은 정한 배치 (2026-12-03 기획자) */
+  const [policyAsk, setPolicyAsk] = useState<Squad['deploy'] | null>(null);
+  /** 방침 화면이 끝나면 함께 저장할 배치 — 저장 흐름으로 방침 화면에 들어왔을 때만 */
+  const [policyDeploy, setPolicyDeploy] = useState<Squad['deploy'] | null>(null);
   /** 머리의 [도시로] — 고친 것이 있으면 [나가기]를 묻고 간다. 배치 · 방침 걸음에서 누르면 본판으로 돌아와 언제나 묻는다(그 걸음의 고친 것도 버려진다) */
   const home = useContext(HomeContext);
   const homeFromStep = (): void => { setView('main'); askLeave(() => home?.()); };
@@ -251,7 +255,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const filledN = lead < 0 ? draft.slots.length : lead;
   // 수비군 설정 미션(2026-11-13) — 3v3 수성군이 완성돼 있으면 [행동 방침]으로 (옛 부대 현황의 [수비군 설정] 자리)
   const policyMission = guidesOn && squad.id === squadSlot('defense') && garrisonMissionPending(profile);
-  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null || saveAsk || dupe !== null;
+  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null || saveAsk || policyAsk !== null || dupe !== null;
   const guide = useGuide(
     profile, onChange,
     quiet ? null
@@ -263,9 +267,14 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
 
   const save = (): void => onSave((p, nowMs) => applyDraft(p, squad, draft, nowMs), picks);
   /** 배치까지 정한 초안으로 저장 — 배치 화면의 [완료] · 물음의 [기본 배치](배치를 비우면 기본 자리) */
-  const saveWith = (deploy: Squad['deploy']): void => {
-    const d = { ...draft, deployFor: picks, deploy };
+  const saveWith = (deploy: Squad['deploy'], policy?: Squad['policy'] | null): void => {
+    // `policy` — 없으면 초안의 방침 그대로, `null`이면 기본 방침(방침 물음의 [기본 방침])
+    const d = { ...draft, deployFor: picks, deploy, ...(policy === undefined ? {} : { policy: policy ?? undefined }) };
     onSave((p, nowMs) => applyDraft(p, squad, d, nowMs), picks);
+  };
+  /** 배치를 정했다 — 공격대는 곧장 저장, 수성군은 방침을 한 번 더 묻는다(방침 화면 → 저장) */
+  const deployChosen = (deploy: Squad['deploy']): void => {
+    if (squad.role === 'defense') { setView('main'); setPolicyAsk(deploy); } else saveWith(deploy);
   };
   /** [저장하기] — 성립한 부대는 배치를 묻고, 덜 찬 부대(판에 안 선다)는 그대로 저장한다 */
   const trySave = (): void => (complete ? setSaveAsk(true) : save());
@@ -285,7 +294,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         onBack={() => setView('main')}
         onHome={homeFromStep}
         // 배치를 마치면 곧장 부대까지 저장하고 부대 관리로 (2026-12-03 기획자 — [저장하기] → [확인] → 배치 → 저장)
-        onSave={(deploy) => saveWith(deploy)}
+        onSave={deployChosen}
       />
     );
   }
@@ -296,8 +305,10 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       <GarrisonPolicyScreen
         profile={work}
         squad={workSquad}
-        onBack={() => setView('main')}
+        onBack={() => { setView('main'); setPolicyDeploy(null); }}
         onHome={homeFromStep}
+        // 저장 흐름으로 들어왔으면 방침 [저장]이 부대 · 배치 · 방침을 한 번에 저장하고 부대 관리로 (2026-12-03 기획자)
+        {...(policyDeploy ? { onSaved: (next: PlayerProfile) => saveWith(policyDeploy, squadById(next, squad.id)?.policy ?? null) } : {})}
         onChange={(next) => {
           const policy = squadById(next, squad.id)?.policy;
           if (JSON.stringify(policy) !== JSON.stringify(workSquad.policy)) setDraft((d) => ({ ...d, policy }));
@@ -406,14 +417,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
             왜 성립하지 않는지는 다 채운 뒤에만 무관이 말한다(2026-11-19 기획자 — 판 안의 줄을 걷었다) */}
         <CmdPanel className="sqd-acts sqe-acts"
           extra={<Say text={picks.length === size && !check.ok ? reasonText(check) : null} who="army" level={profile.cityLevel} name="why" />}>
-          {squad.role === 'defense' && (
-            <button className={`btn wide${justOn ? ' sqe-just-on' : ''}`} data-action="garrisonPolicy" disabled={!complete}
-              data-guide-cue={policyMission && complete ? '' : undefined} onClick={() => setView('policy')}>
-              <FitLabel text={t('squad.cmd.policy')} />
-            </button>
-          )}
-          <button className={`btn wide primary${justOn && squad.role === 'attack' ? ' sqe-just-on' : ''}`} data-action="saveSquad"
-            data-guide-cue={mission && cueRow === null && complete ? '' : undefined} onClick={trySave}>
+          <button className={`btn wide primary${justOn ? ' sqe-just-on' : ''}`} data-action="saveSquad"
+            data-guide-cue={(mission && cueRow === null || policyMission) && complete ? '' : undefined} onClick={trySave}>
             <FitLabel text={t('squad.cmd.saveOnly')} />
           </button>
           <button className="btn wide" data-action="backBottom" onClick={() => (dirty ? askLeave(onBack) : onBack())}>
@@ -438,6 +443,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           arrows
           selectGlow
           duty
+          // 초안에 든 장수는 이 부대 소속 — 저장 전이면 소속 칸이 흑백 (2026-12-03 기획자)
+          dutyDraft={(officer) => (draft.slots.some((sl) => sl.officer === officer) ? squad.role : null)}
           cardPick
           cardPickInLevels
           onPick={(officer) => {
@@ -504,11 +511,29 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
             <p className="modal-ttl" data-field="saveAskTitle">{t('squad.cmd.deploy')}</p>
             <div className="row sqe-dupe-body" data-field="saveAskBody"><span>{t('squad.saveAsk.body')}</span></div>
             <button className="btn wide" data-action="saveDefault" disabled={mission}
-              onClick={() => { setSaveAsk(false); saveWith({ P1: null, P2: null }); }}>
+              onClick={() => { setSaveAsk(false); deployChosen({ P1: null, P2: null }); }}>
               <span className="lbl">{t('squad.saveAsk.default')}</span>
             </button>
             <button className="btn wide primary" data-action="saveToDeploy" data-guide-cue={mission ? '' : undefined}
               onClick={() => { setSaveAsk(false); setView('deploy'); }}>
+              <span className="lbl">{t('squad.saveAsk.ok')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {/* 수성군의 방침 물음 — 배치를 정한 뒤 「수비 방침 화면으로 이동합니다.」 [기본 방침](미색, 기본 방침으로 저장하고 부대 관리로) ·
+          [확인](옥색, AI 수비 방침 화면으로 — 그 [저장]이 부대째 저장한다) (2026-12-03 기획자 — 부대 편집의 [AI 수비 방침] 단추를 걷었다) */}
+      {policyAsk && (
+        <div className="modal-back sqe-dupe-back" data-modal="policyAsk" onClick={() => setPolicyAsk(null)}>
+          <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
+            <p className="modal-ttl" data-field="policyAskTitle">{t('squad.cmd.policy')}</p>
+            <div className="row sqe-dupe-body" data-field="policyAskBody"><span>{t('squad.policyAsk.body')}</span></div>
+            <button className="btn wide" data-action="policyDefault" disabled={policyMission}
+              onClick={() => { const d = policyAsk; setPolicyAsk(null); saveWith(d, null); }}>
+              <span className="lbl">{t('squad.policyAsk.default')}</span>
+            </button>
+            <button className="btn wide primary" data-action="policyOpen" data-guide-cue={policyMission ? '' : undefined}
+              onClick={() => { setPolicyDeploy(policyAsk); setPolicyAsk(null); setView('policy'); }}>
               <span className="lbl">{t('squad.saveAsk.ok')}</span>
             </button>
           </div>

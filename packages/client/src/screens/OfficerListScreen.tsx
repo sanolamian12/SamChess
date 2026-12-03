@@ -112,6 +112,7 @@ import type { CardAction } from './RankingCommon.tsx';
 import { OfficerDetailModal } from './OfficerDetail.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon, HealthIcon } from './GameIcon.tsx';
+import { gameIconUrl } from '../ui/gameIcon.ts';
 import { PageArrow } from './PageArrow.tsx';
 import { playSfx } from '../audio/sfx.ts';
 import { t } from '../i18n/index.ts';
@@ -125,9 +126,11 @@ import { useFitText } from './useFitText.ts';
  * 정렬하는 열 — 머리를 눌러 고른다(`SortHead`, 2026-11-19 기획자). 초록이 자연스러운 순서다: 이름은 가나다(알파벳)순,
  * 카드 · 삼능력은 큰 것이 위. 같으면 이름순. 이름은 **화면에 보이는 이름**(지금 언어)으로 견준다
  */
-type OfficerCol = 'name' | 'cards' | 'might' | 'intellect' | 'leadership' | 'hp' | 'mp' | 'at';
+type OfficerCol = 'name' | 'cards' | 'might' | 'intellect' | 'leadership' | 'hp' | 'mp' | 'at' | 'duty';
 /** 줄 + 지금 레벨의 HP · MP · AT(`statsOf` — 성장치 열을 보는 고르기 팝업이 쓴다, 2026-11-25 초심의 서) */
-type ListRow = OfficerRow & { hp: number; mp: number; at: number };
+type ListRow = OfficerRow & { hp: number; mp: number; at: number; /** 소속 차례 — 공격대 0 · 수성군 1 · 파수꾼 2 · 없음 3 */ duty: number };
+/** 소속 열의 초록 순서 — 공격대 > 수성군 > 파수꾼 > 소속 없음 (2026-12-03 기획자). 주홍은 그 반대 */
+const DUTY_ORDER = { attack: 0, defense: 1, guard: 2 } as const;
 /** 성장치 열 — HP · MP · AT. 머리는 레벨업 판과 같은 금테 메달, 이름(`title`)은 언어와 무관한 약자 */
 const GROWTH_COLS = [
   ['hp', 'icons/stat/stat-hp-badge.png', 'HP'],
@@ -144,7 +147,9 @@ function sortOfficers(rows: readonly ListRow[], key: OfficerCol, flip: boolean, 
   const collator = new Intl.Collator(lang.replace('_', '-'));
   const nameOf = (r: ListRow): string => pickOfficerNameById(r.officer, r.name);
   const byName = (a: ListRow, b: ListRow): number => collator.compare(nameOf(a), nameOf(b));
-  const natural = key === 'name' ? byName : (a: ListRow, b: ListRow): number => b[key] - a[key] || byName(a, b);
+  const natural = key === 'name' ? byName
+    : key === 'duty' ? (a: ListRow, b: ListRow): number => a.duty - b.duty || byName(a, b)
+      : (a: ListRow, b: ListRow): number => b[key] - a[key] || byName(a, b);
   return [...rows].sort(flip ? (a, b) => natural(b, a) : natural);
 }
 
@@ -255,10 +260,20 @@ function AffilIcons({ profile, officer }: { profile: PlayerProfile; officer: Off
  * 소속 하나 — 공격대 · 수성군 · 파수꾼(농지) 아이콘, 없으면 「−」 (2026-12-03 기획자, 부대 편집의 장수 고르기). 한 장수는 한 곳에만 선다(`officerDuty`).
  * 아이콘은 병영의 부대 메달 · 소속 변경 팝업과 같다
  */
-function DutyIcon({ profile, officer }: { profile: PlayerProfile; officer: OfficerId }): React.JSX.Element {
-  const duty = officerDuty(profile, officer);
+/**
+ * 소속 칸 — 저장된 소속(`officerDuty`)과 **편집 중인 초안의 소속**(`draft`) 둘을 본다 (2026-12-03 기획자). 초안에서 정했지만 아직 저장 안 한
+ * 소속은 그 아이콘을 흑백으로(`data-pending`) — 「아직 저장 전」. 저장된 소속과 같으면 그대로 컬러다
+ */
+type Duty = 'attack' | 'defense' | 'guard';
+function dutyOf(profile: PlayerProfile, officer: OfficerId, draft?: (officer: OfficerId) => Duty | null): { duty: Duty | null; pending: boolean } {
+  const saved = officerDuty(profile, officer);
+  const pend = draft?.(officer) ?? null;
+  return pend && pend !== saved ? { duty: pend, pending: true } : { duty: saved, pending: false };
+}
+function DutyIcon({ profile, officer, draft }: { profile: PlayerProfile; officer: OfficerId; draft?: (officer: OfficerId) => Duty | null }): React.JSX.Element {
+  const { duty, pending } = dutyOf(profile, officer, draft);
   return (
-    <span className="c-eq c-duty" data-field="duty" data-duty={duty ?? 'none'}>
+    <span className="c-eq c-duty" data-field="duty" data-duty={duty ?? 'none'} data-pending={pending ? '1' : undefined}>
       {duty === 'attack' ? <GameIcon name="mode-attack-badge" label={t('squad.role.attack')} />
         : duty === 'defense' ? <GameIcon name="tut-next" label={t('barracks.squad.defense')} />
           : duty === 'guard' ? <GameIcon name="bld-farm" label={t('place.farm')} />
@@ -289,6 +304,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
     arrows?: boolean;
     /** 병기 열 대신 소속 열 — 공격대 · 수성군 · 파수꾼 중 하나의 아이콘(2026-12-03 기획자, 부대 편집) */
     duty?: boolean;
+    /** 편집 중인 초안의 소속 — 저장 전이면 소속 칸이 흑백(`DutyIcon`) */
+    dutyDraft?: (officer: OfficerId) => Duty | null;
   };
 }): React.JSX.Element {
   const lang = useLang();
@@ -323,7 +340,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
     () => {
       const list: ListRow[] = officerRows(profile).filter((r) => !only || only(r.officer)).map((r) => {
         const inst = profile.roster[r.officer];
-        return { ...r, ...(inst ? statsOf(inst) : { hp: 0, mp: 0, at: 0 }) };
+        const { duty } = dutyOf(profile, r.officer, chrome?.dutyDraft);
+        return { ...r, ...(inst ? statsOf(inst) : { hp: 0, mp: 0, at: 0 }), duty: duty ? DUTY_ORDER[duty] : 3 };
       });
       return sortOfficers(searchOfficers(list, query), sort.key, sort.flip, lang);
     },
@@ -459,7 +477,12 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
               </SortHead>
             ))}
             {equipPick && !growth && (chrome?.duty
-              ? <span className="c-eq c-duty" title={t('officers.col.affil')}>{t('officers.col.affil')}</span>
+              ? (
+                // 소속 머리 — 글자 대신 그림(`goal-convert`, 2026-12-03 기획자), 눌러 정렬(공격대 > 수성군 > 파수꾼 > 없음)
+                <SortHead col="duty" sort={sort} label={t('officers.col.affil')} className="c-eq c-duty ic">
+                  <img src={gameIconUrl('goal-convert')} alt="" />
+                </SortHead>
+              )
               : <span className="c-eq" title={t('officers.col.equip')}>{t('officers.col.equip')}</span>)}
           </div>
           <div
@@ -542,7 +565,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                     **같은 색·같은 크기**라, 고르면 그 병기가 조용히 벗겨진다는 것을
                     알아채기 어려웠다(2026-09-10, 장수 124명 계정으로 확인). 글자로
                     한 번 더 적는 대신 색으로 가른다 — 칸이 좁아 문장이 안 들어간다. */}
-                {equipPick && !growth && !assign && chrome?.duty && <DutyIcon profile={profile} officer={r.officer} />}
+                {equipPick && !growth && !assign && chrome?.duty && <DutyIcon profile={profile} officer={r.officer} {...(chrome?.dutyDraft ? { draft: chrome.dutyDraft } : {})} />}
                 {equipPick && !growth && !assign && !chrome?.duty && (
                   <span className="c-eq" data-held={held ? '1' : '0'}>
                     {held ? pickEquipName(held) : t('officers.equip.none')}
@@ -657,7 +680,7 @@ export function OfficerListScreen({ profile, onBack, onChange, openOfficer }: {
  * 좁혀진 규칙 예순 몇 줄이라(style.css), 값을 대장간 쪽으로 옮겨 적는 대신
  * 팝업 뿌리에 같은 이름을 준다. 두 번째로 같은 값을 눈대중으로 잡지 않는다.
  */
-export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty }: {
+export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty, dutyDraft }: {
   profile: PlayerProfile;
   onChange: (p: PlayerProfile) => void;
   /** 판 안 첫 줄의 제목 — 대장간은 「지급할 장수 선택」, 부대는 [부대 메달][기물] 「장수를 선택해주세요」 */
@@ -668,6 +691,8 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
   selectGlow?: boolean;
   /** 병기 열 대신 소속 열 — `chrome.duty` */
   duty?: boolean;
+  /** 편집 중인 초안의 소속 — `chrome.dutyDraft` */
+  dutyDraft?: (officer: OfficerId) => Duty | null;
   onPick: (officer: OfficerId) => void;
   /** 못 고르는 장수와 그 이유 — `PickMode.blocked` */
   blocked?: (officer: OfficerId) => string | null;
@@ -707,7 +732,7 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
           profile={profile}
           onChange={onChange}
           equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}) }}
-          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}), ...(duty ? { duty } : {}) }}
+          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}), ...(duty ? { duty } : {}), ...(dutyDraft ? { dutyDraft } : {}) }}
         />
         {/* [뒤로 가기] — 오른쪽 위 [X]와 **같은 일**을 하는 둘째 문이다
             (2026-09-11 지정). 대장간의 다른 화면들이 판 아래에 같은 단추를
