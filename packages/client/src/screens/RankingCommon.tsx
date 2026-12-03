@@ -8,6 +8,7 @@
  * Enter를 쳐야** 나간다(전체 유저를 훑는 요청이라 값싸지 않다).
  */
 
+import { CmdPanel } from './CmdPanel.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById, skillById, tacticById } from '@samchess/data';
 import type { EquipmentData } from '@samchess/data';
@@ -78,11 +79,11 @@ export const stripBackArrow = (label: string): string => label.replace(/^[←\s]
  */
 export function RankingBackPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
   return (
-    <section className="place-panel cmd-panel rk-back">
+    <CmdPanel className="rk-back">
       <button className="btn wide" data-action="backRanking" onClick={onBack}>
         <span className="lbl">{stripBackArrow(t('match.back'))}</span>
       </button>
-    </section>
+    </CmdPanel>
   );
 }
 

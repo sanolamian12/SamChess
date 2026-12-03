@@ -18,6 +18,7 @@
  * 줄은 여전히 `data-action="tutorial"` · `data-tutorial` · `data-status`를 단다(스모크 · 내관 안내가 이것으로 찾는다).
  */
 
+import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { useState } from 'react';
 import { isBasicsTab, sortieTutorialsDone, tutorialList, tutorialReady } from '@samchess/meta';
@@ -237,11 +238,11 @@ export function TutorialListScreen({ profile, onBack, onPlay }: {
 
       <div className="place-body">
         {/* 바닥 명령 판 — [뒤로 가기] 하나, 병영 명령 판과 같은 글자(`cmd-panel`) */}
-        <section className="place-panel cmd-panel tut-cmds">
+        <CmdPanel className="tut-cmds">
           <button className="btn wide" data-action="back" onClick={onBack}>
             <span className="lbl">{t('tut.back')}</span>
           </button>
-        </section>
+        </CmdPanel>
       </div>
 
       {intro && (

@@ -97,7 +97,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, guardsOf, heldItemOf, gradeTally, guideSeen, isInjured, officerRows, poolCap, poolUsed, slotOf, statsOf,
+  canLevelUp, guardsOf, heldItemOf, gradeTally, guideSeen, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
 } from '@samchess/meta';
 import { itemImage, itemName } from './itemText.ts';
 import type { OfficerRow, PlayerProfile } from '@samchess/meta';
@@ -251,6 +251,22 @@ function AffilIcons({ profile, officer }: { profile: PlayerProfile; officer: Off
   );
 }
 
+/**
+ * 소속 하나 — 공격대 · 수성군 · 파수꾼(농지) 아이콘, 없으면 「−」 (2026-12-03 기획자, 부대 편집의 장수 고르기). 한 장수는 한 곳에만 선다(`officerDuty`).
+ * 아이콘은 병영의 부대 메달 · 소속 변경 팝업과 같다
+ */
+function DutyIcon({ profile, officer }: { profile: PlayerProfile; officer: OfficerId }): React.JSX.Element {
+  const duty = officerDuty(profile, officer);
+  return (
+    <span className="c-eq c-duty" data-field="duty" data-duty={duty ?? 'none'}>
+      {duty === 'attack' ? <GameIcon name="mode-attack-badge" label={t('squad.role.attack')} />
+        : duty === 'defense' ? <GameIcon name="tut-next" label={t('barracks.squad.defense')} />
+          : duty === 'guard' ? <GameIcon name="bld-farm" label={t('place.farm')} />
+            : <span className="ofc-none">−</span>}
+    </span>
+  );
+}
+
 function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, onBack }: {
   profile: PlayerProfile;
   /** 전면 화면의 바닥 [뒤로 가기] — 팝업 모드(`chrome`)는 [X]가 닫는다 */
@@ -271,6 +287,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
     title: React.ReactNode; onClose: () => void; pageSize?: number;
     /** 쪽 넘김을 판 가운데 위아래 꺾쇠로(`PageArrow`) — 옛 [처음] · [이전] · [다음] · [끝] 대신 (2026-12-02 기획자, 부대 편집) */
     arrows?: boolean;
+    /** 병기 열 대신 소속 열 — 공격대 · 수성군 · 파수꾼 중 하나의 아이콘(2026-12-03 기획자, 부대 편집) */
+    duty?: boolean;
   };
 }): React.JSX.Element {
   const lang = useLang();
@@ -440,7 +458,9 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 <img src={`icons/stat-${key}.png`} alt="" />
               </SortHead>
             ))}
-            {equipPick && !growth && <span className="c-eq" title={t('officers.col.equip')}>{t('officers.col.equip')}</span>}
+            {equipPick && !growth && (chrome?.duty
+              ? <span className="c-eq c-duty" title={t('officers.col.affil')}>{t('officers.col.affil')}</span>
+              : <span className="c-eq" title={t('officers.col.equip')}>{t('officers.col.equip')}</span>)}
           </div>
           <div
             className="ofc-rows"
@@ -522,7 +542,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                     **같은 색·같은 크기**라, 고르면 그 병기가 조용히 벗겨진다는 것을
                     알아채기 어려웠다(2026-09-10, 장수 124명 계정으로 확인). 글자로
                     한 번 더 적는 대신 색으로 가른다 — 칸이 좁아 문장이 안 들어간다. */}
-                {equipPick && !growth && !assign && (
+                {equipPick && !growth && !assign && chrome?.duty && <DutyIcon profile={profile} officer={r.officer} />}
+                {equipPick && !growth && !assign && !chrome?.duty && (
                   <span className="c-eq" data-held={held ? '1' : '0'}>
                     {held ? pickEquipName(held) : t('officers.equip.none')}
                   </span>
@@ -636,7 +657,7 @@ export function OfficerListScreen({ profile, onBack, onChange, openOfficer }: {
  * 좁혀진 규칙 예순 몇 줄이라(style.css), 값을 대장간 쪽으로 옮겨 적는 대신
  * 팝업 뿌리에 같은 이름을 준다. 두 번째로 같은 값을 눈대중으로 잡지 않는다.
  */
-export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow }: {
+export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty }: {
   profile: PlayerProfile;
   onChange: (p: PlayerProfile) => void;
   /** 판 안 첫 줄의 제목 — 대장간은 「지급할 장수 선택」, 부대는 [부대 메달][기물] 「장수를 선택해주세요」 */
@@ -645,6 +666,8 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
   arrows?: boolean;
   /** 카드의 [선택하기]에 초록 네온 — `PickMode.selectGlow` */
   selectGlow?: boolean;
+  /** 병기 열 대신 소속 열 — `chrome.duty` */
+  duty?: boolean;
   onPick: (officer: OfficerId) => void;
   /** 못 고르는 장수와 그 이유 — `PickMode.blocked` */
   blocked?: (officer: OfficerId) => string | null;
@@ -684,7 +707,7 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
           profile={profile}
           onChange={onChange}
           equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}) }}
-          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}) }}
+          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}), ...(duty ? { duty } : {}) }}
         />
         {/* [뒤로 가기] — 오른쪽 위 [X]와 **같은 일**을 하는 둘째 문이다
             (2026-09-11 지정). 대장간의 다른 화면들이 판 아래에 같은 단추를

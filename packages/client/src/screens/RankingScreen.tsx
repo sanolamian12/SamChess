@@ -27,6 +27,7 @@
  * 위 판의 줄 꼴(`SummaryLine`)은 대자보(`BoardScreen`)도 그대로 쓴다 — 「이름 : 순위 … 점수」가 두 화면에서 같아야 한다.
  */
 
+import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { battleRankRow, cityRankRow, collectionPoints } from '@samchess/meta';
@@ -120,7 +121,7 @@ export function RankingScreen({ profile, from, onBack, onBoard }: {
           {boards.map((b) => <BoardSummary key={b} profile={profile} board={b} ranks={ranks} />)}
         </section>
 
-        <section className="place-panel cmd-panel rk-menu">
+        <CmdPanel className="rk-menu">
           {boards.map((b) => (
             <button key={b} className="btn wide" data-action={BOARD_ACTION[b]} onClick={() => onBoard(b)}>
               <img className="rk-tab-icon" src={GAME_ICONS[BOARD_ICON[b]]} alt="" />
@@ -131,7 +132,7 @@ export function RankingScreen({ profile, from, onBack, onBoard }: {
           <button className="btn wide" data-action="backRanking" onClick={onBack}>
             <span className="lbl">{stripBackArrow(t('match.back'))}</span>
           </button>
-        </section>
+        </CmdPanel>
       </div>
       {veil && <RankingLoading title={t('board.ranking')} backLabel={backLabel} onBack={onBack} />}
     </ScreenChrome>

@@ -28,6 +28,7 @@
  * **응답이 올 때까지** 랭킹 화면과 같은 로딩 판이 덮는다 — 한 줄만 먼저 차면 판이 들썩인다.
  */
 
+import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useState } from 'react';
 import { RANK_BOARDS } from '@samchess/meta';
@@ -79,14 +80,14 @@ export function BoardScreen({ profile, onBack, onRanking, onCollection }: {
           {RANK_BOARDS.map((b) => <BoardSummary key={b} profile={profile} board={b} ranks={ranks} />)}
         </section>
 
-        <section className="place-panel cmd-panel rk-menu">
+        <CmdPanel className="rk-menu">
           <button className="btn wide" data-action="collection" onClick={onCollection}>
             <span className="lbl">{t('board.view.collection')}</span>
           </button>
           <button className="btn wide" data-action="ranking" onClick={onRanking}>
             <span className="lbl">{t('board.view.ranking')}</span>
           </button>
-        </section>
+        </CmdPanel>
       </div>
       {veil && <RankingLoading title={t('main.ranking')} backLabel={backLabel} onBack={onBack} />}
     </ScreenChrome>

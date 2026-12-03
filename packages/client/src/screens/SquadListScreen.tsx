@@ -18,6 +18,7 @@
  * 줄 하나(`SquadLine`)는 부대 편집의 맨 위 판이 그대로 빌린다(그쪽은 기물 아이콘 · 단 머리를 그대로 쓴다).
  */
 
+import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { PIECE_TYPES, SQUAD_MAX, firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
 import { legacyModeOf } from '../meta/legacyMode.ts';
@@ -83,14 +84,14 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
         </div>
 
         {/* 명령 판 — [출진하기](옥색, 두 칸이 다 성립해야 켜진다) · [뒤로 가기] */}
-        <section className="place-panel cmd-panel sqd-acts">
+        <CmdPanel className="sqd-acts">
           <button className="btn wide primary" data-action="march" disabled={!ready} onClick={onMarch}>
             <span className="lbl">{t('squads.march')}</span>
           </button>
           <button className="btn wide" data-action="backBottom" onClick={onBack}>
             <span className="lbl">{stripBackArrow(t('match.back'))}</span>
           </button>
-        </section>
+        </CmdPanel>
       </div>
     </ScreenChrome>
   );

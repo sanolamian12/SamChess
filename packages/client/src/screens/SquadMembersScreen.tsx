@@ -48,6 +48,7 @@ import {
   SQUAD_MAX, squadById, squadSlot, uncarryItem, validateSquad,
 } from '@samchess/meta';
 import { Say } from './Steward.tsx';
+import { CmdPanel } from './CmdPanel.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import type { PlayerProfile, RosterPick, Squad, SquadRole } from '@samchess/meta';
@@ -200,11 +201,14 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   /** 카드의 [아이템]으로 연 고르기 팝업 — 그 장수 */
   /** 바꾼 채 [← 목록으로]를 눌렀다 */
   const [leaving, setLeaving] = useState(false);
+  /** [저장하기]를 눌렀다(부대가 성립할 때) — 「부대 배치 화면으로 이동합니다」 [기본 배치] · [확인] (2026-12-03 기획자) */
+  const [saveAsk, setSaveAsk] = useState(false);
   /** 머리의 [도시로] — 고친 것이 있으면 [나가기]를 묻고 간다. 배치 · 방침 걸음에서 누르면 본판으로 돌아와 언제나 묻는다(그 걸음의 고친 것도 버려진다) */
   const home = useContext(HomeContext);
-  const homeFromStep = (): void => { setView('main'); setLeaving(true); };
-  /** 배치 편집에서 돌아왔다 — 첫 편성이면 [저장]이 빛난다 */
-  const [deployed, setDeployed] = useState(false);
+  const homeFromStep = (): void => { setView('main'); askLeave(() => home?.()); };
+  /** [나가기]가 갈 곳 — 머리의 [도시로]는 도시, 바닥의 [뒤로 가기]는 부대 관리 */
+  const leaveGo = useRef<() => void>(() => home?.());
+  const askLeave = (go: () => void): void => { leaveGo.current = go; setLeaving(true); };
 
   const picks = picksOf(draft.slots);
   const check = validateSquad(profile, { picks });
@@ -242,22 +246,29 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   // ── 안내 ──
   // 첫 편성(2026-11-13) — 새 3v3 공격대면 무관이 King → Rock → Queen → [부대 배치] → [저장]으로 이끈다
   const [guidesOn] = useState(guidesEnabled);
-  const mission = guidesOn && isNew && squad.id === 'atk-3v3' && firstSquadPending(profile);
+  const mission = guidesOn && isNew && squad.id === squadSlot('attack') && firstSquadPending(profile);
   const lead = draft.slots.findIndex((s) => !s.officer);
   const filledN = lead < 0 ? draft.slots.length : lead;
   // 수비군 설정 미션(2026-11-13) — 3v3 수성군이 완성돼 있으면 [행동 방침]으로 (옛 부대 현황의 [수비군 설정] 자리)
-  const policyMission = guidesOn && squad.id === 'def-3v3' && garrisonMissionPending(profile);
-  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null;
+  const policyMission = guidesOn && squad.id === squadSlot('defense') && garrisonMissionPending(profile);
+  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null || saveAsk || dupe !== null;
   const guide = useGuide(
     profile, onChange,
     quiet ? null
       : policyMission ? pendingGuide(profile, 'squadView', { squad: true })
-        : pendingGuide(profile, 'squadEdit', { squad: isNew && squad.id === 'atk-3v3', filled: filledN }),
+        : pendingGuide(profile, 'squadEdit', { squad: isNew && squad.id === squadSlot('attack'), filled: filledN }),
     'squadEdit',
   );
   const cueRow = mission && filledN < size ? filledN : null;
 
   const save = (): void => onSave((p, nowMs) => applyDraft(p, squad, draft, nowMs), picks);
+  /** 배치까지 정한 초안으로 저장 — 배치 화면의 [완료] · 물음의 [기본 배치](배치를 비우면 기본 자리) */
+  const saveWith = (deploy: Squad['deploy']): void => {
+    const d = { ...draft, deployFor: picks, deploy };
+    onSave((p, nowMs) => applyDraft(p, squad, d, nowMs), picks);
+  };
+  /** [저장하기] — 성립한 부대는 배치를 묻고, 덜 찬 부대(판에 안 선다)는 그대로 저장한다 */
+  const trySave = (): void => (complete ? setSaveAsk(true) : save());
 
   // ── 걸음: 배치 편집 ──
   if (view === 'deploy') {
@@ -273,7 +284,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         doneLabel={t('squad.deploy.done')}
         onBack={() => setView('main')}
         onHome={homeFromStep}
-        onSave={(deploy) => { setDraft((d) => ({ ...d, deployFor: picks, deploy })); setDeployed(true); setView('main'); }}
+        // 배치를 마치면 곧장 부대까지 저장하고 부대 관리로 (2026-12-03 기획자 — [저장하기] → [확인] → 배치 → 저장)
+        onSave={(deploy) => saveWith(deploy)}
       />
     );
   }
@@ -307,7 +319,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       className="scr-squad-edit scr-squad-members"
       account={currentSession()?.email ?? null}
     >
-      <PlaceBar title={t('squad.edit.title')} onHome={() => (dirty ? setLeaving(true) : home?.())}
+      <PlaceBar title={t('squad.edit.title')} onHome={() => (dirty ? askLeave(() => home?.()) : home?.())}
         data={{ 'data-screen': 'squadEdit', 'data-squad': squad.id, 'data-new': isNew ? '1' : '0', 'data-dirty': dirty ? '1' : '0' }} />
 
       <div className="place-body sqe-body">
@@ -388,31 +400,26 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           </div>
         </section>
 
-        {/* 명령 — 한 줄씩(2026-11-17 기획자): 부대 배치 · AI 수비 방침(수성군만) · 변경내용 저장. 아이템은 장수 카드의 [아이템]으로 옮겼다 —
-            칸이 넓어져 이름을 다 쓴다 */}
-        <section className="place-panel cmd-panel sqd-acts sqe-acts">
-          {/* 왜 배치가 안 되는지 — 다 채운 뒤에만 말한다. 채우는 중에 「3명이 필요하다」를 띄우면 방해만 된다 */}
-          {/* 다 채운 뒤에만 무관이 말한다(2026-11-19 기획자 — 판 안의 줄을 걷었다) */}
-          <Say text={picks.length === size && !check.ok ? reasonText(check) : null} who="army" level={profile.cityLevel} name="why" />
-          <div className="sqe-grid">
-            {/* 단추 둘(2026-12-02 기획자) — 공격대는 [부대 배치], 수성군은 [AI 수비 방침](배치도 그 안에서 정한다) + [저장 및 뒤로가기].
-                미색 판 · 옥색 판(이 화면의 한 수) */}
-            {squad.role === 'attack' ? (
-              <button className={`btn${justOn ? ' sqe-just-on' : ''}`} data-action="toDeploy" disabled={!complete}
-                data-guide-cue={mission && cueRow === null && complete && !deployed ? '' : undefined} onClick={() => setView('deploy')}>
-                <FitLabel text={t('squad.cmd.deploy')} />
-              </button>
-            ) : (
-              <button className={`btn${justOn ? ' sqe-just-on' : ''}`} data-action="garrisonPolicy" disabled={!complete}
-                data-guide-cue={policyMission && complete ? '' : undefined} onClick={() => setView('policy')}>
-                <FitLabel text={t('squad.cmd.policy')} />
-              </button>
-            )}
-            <button className="btn primary" data-action="saveSquad" data-guide-cue={mission && deployed ? '' : undefined} onClick={save}>
-              <FitLabel text={t('squad.cmd.save')} />
+        {/* 바닥 명령 판 — 공용 `CmdPanel`(단추 수가 같으면 모든 화면에서 같은 크기, 2026-12-03 기획자).
+            [저장하기](옥색) · [뒤로 가기](미색). [저장하기]는 성립한 부대면 배치를 묻는다(아래 물음). 수성군은 그 위에 [AI 수비 방침]이 남는다
+            (방침 화면이 아직 배치를 품지 않아서). 꺼져 있다가 켜지는 순간 초록 네온 두 번(`justOn`).
+            왜 성립하지 않는지는 다 채운 뒤에만 무관이 말한다(2026-11-19 기획자 — 판 안의 줄을 걷었다) */}
+        <CmdPanel className="sqd-acts sqe-acts"
+          extra={<Say text={picks.length === size && !check.ok ? reasonText(check) : null} who="army" level={profile.cityLevel} name="why" />}>
+          {squad.role === 'defense' && (
+            <button className={`btn wide${justOn ? ' sqe-just-on' : ''}`} data-action="garrisonPolicy" disabled={!complete}
+              data-guide-cue={policyMission && complete ? '' : undefined} onClick={() => setView('policy')}>
+              <FitLabel text={t('squad.cmd.policy')} />
             </button>
-          </div>
-        </section>
+          )}
+          <button className={`btn wide primary${justOn && squad.role === 'attack' ? ' sqe-just-on' : ''}`} data-action="saveSquad"
+            data-guide-cue={mission && cueRow === null && complete ? '' : undefined} onClick={trySave}>
+            <FitLabel text={t('squad.cmd.saveOnly')} />
+          </button>
+          <button className="btn wide" data-action="backBottom" onClick={() => (dirty ? askLeave(onBack) : onBack())}>
+            <FitLabel text={stripBackArrow(t('match.back'))} />
+          </button>
+        </CmdPanel>
       </div>
 
       {picking !== null && (
@@ -430,6 +437,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           pageSize={6}
           arrows
           selectGlow
+          duty
           cardPick
           cardPickInLevels
           onPick={(officer) => {
@@ -488,6 +496,24 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         />
       )}
 
+      {/* 저장 물음 — 「부대 배치 화면으로 이동합니다.」 [기본 배치](미색, 기본 자리로 저장하고 부대 관리로) · [확인](옥색, 배치 화면으로) (2026-12-03 기획자).
+          첫 편성 안내 중에는 [기본 배치]를 막고 [확인]이 빛난다 — 배치 화면을 한 번 지나 보게 */}
+      {saveAsk && (
+        <div className="modal-back sqe-dupe-back" data-modal="saveAsk" onClick={() => setSaveAsk(false)}>
+          <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
+            <p className="modal-ttl" data-field="saveAskTitle">{t('squad.cmd.deploy')}</p>
+            <div className="row sqe-dupe-body" data-field="saveAskBody"><span>{t('squad.saveAsk.body')}</span></div>
+            <button className="btn wide" data-action="saveDefault" disabled={mission}
+              onClick={() => { setSaveAsk(false); saveWith({ P1: null, P2: null }); }}>
+              <span className="lbl">{t('squad.saveAsk.default')}</span>
+            </button>
+            <button className="btn wide primary" data-action="saveToDeploy" data-guide-cue={mission ? '' : undefined}
+              onClick={() => { setSaveAsk(false); setView('deploy'); }}>
+              <span className="lbl">{t('squad.saveAsk.ok')}</span>
+            </button>
+          </div>
+        </div>
+      )}
       {/* 이미 편성된 장수 — 「변경할까요?」 + 「현재: [소속][기물]」, [뒤로 가기](미색) 위 · [변경하기](옥색) 아래 (2026-12-03 기획자).
           장수 고르기 · 장수 상세보다 위에 뜬다 */}
       {dupe && (
@@ -527,7 +553,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
             <button className="btn wide" data-action="leaveStay" onClick={() => setLeaving(false)}>
               <span className="lbl">{t('squad.leave.no')}</span>
             </button>
-            <button className="btn wide sqe-leave-go" data-action="leaveYes" onClick={() => { setLeaving(false); home?.(); }}>
+            <button className="btn wide sqe-leave-go" data-action="leaveYes" onClick={() => { setLeaving(false); leaveGo.current(); }}>
               <span className="lbl">{t('squad.leave.yes')}</span>
             </button>
           </div>

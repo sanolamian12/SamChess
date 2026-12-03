@@ -41,6 +41,7 @@
  * 유일한 신호다(`RankingCommon.tsx`의 같은 함수 머리말 참조).
  */
 
+import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import {
   SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, hasEmperor,
@@ -118,7 +119,7 @@ export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTut
              「아직 열리지 않았다」를 달아 둔 것이 「눌리는데 아무 일도 없으면
              「고장인가」가 남는다」에 대한 처리였다. */
           /* 단추는 이름만, 가운데 (2026-11-19 기획자 — 소개 글을 걷었다) */
-          <section className="place-panel cmd-panel plc-cmds">
+          <CmdPanel className="plc-cmds">
             {/* 장수 일람으로 이끈다 — 상세를 한 번 열어 볼 때까지(`officer.card`), 증축 표지가 없을 때만 (2026-11-14 기획자) */}
             <button className="btn wide" data-action="officers" onClick={onOfficers}
               data-guide-cue={growthOn && !growthCue(profile) && !guideSeen(profile, 'officer.card') ? '' : undefined}>
@@ -128,7 +129,7 @@ export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTut
             <button className="btn wide" data-action="city" data-guide-cue={growthOn && growthCue(profile) ? '' : undefined} onClick={onCity}>
               <span className="lbl">{t('palace.city')}</span>
             </button>
-          </section>
+          </CmdPanel>
         )}
         {/* 장터는 이 자리 화면을 거치지 않는다 (2026-09-24, pptx 76쪽) — 도시의 장터 자리가
             곧장 장터 홈(`MarketScreen`)을 연다. 홈이 곧 현황판·명령판이라 자리 화면이 한 겹 더
@@ -387,14 +388,13 @@ function BarracksDoors({ profile, onPrepare, onTutorial }: {
   const open = sortieTutorialsDone(profile);
   const why = open ? null : reasonText({ reason: '', code: 'tutorial.required' });
   return (
-    <section className="place-panel cmd-panel bar-doors">
+    <CmdPanel className="bar-doors" extra={<Say text={why} who="army" level={profile.cityLevel} name="sortieBlocked" code={open ? '' : 'tutorial.required'} />}>
       <button className="btn wide" data-action="tutorial" onClick={onTutorial}>
         <span className="lbl">{t('barracks.tutorial')}</span>
       </button>
       <button className="btn wide" data-action="prepare" disabled={!open} data-blocked={open ? undefined : 'tutorial.required'} onClick={onPrepare}>
         <span className="lbl">{t('barracks.prepare')}</span>
       </button>
-      <Say text={why} who="army" level={profile.cityLevel} name="sortieBlocked" code={open ? '' : 'tutorial.required'} />
-    </section>
+    </CmdPanel>
   );
 }

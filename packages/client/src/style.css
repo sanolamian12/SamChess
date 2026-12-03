@@ -5322,6 +5322,9 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 }
 /* 「없음」은 물러나고, 이미 낀 병기 이름은 앞으로 나온다 — 고르면 그것이 벗겨진다 */
 .ofc-row-equip .c-eq[data-held="0"] { opacity: .55; }
+/* 소속 열(부대 편집의 장수 고르기, 2026-12-03) — 병기 칸 자리에 아이콘 하나 */
+.ofc-row-equip .c-eq.c-duty { display: flex; align-items: center; justify-content: center; opacity: 1; }
+.ofc-row-equip .c-duty .gic img { height: 1.7rem; width: 1.7rem; object-fit: contain; display: block; filter: drop-shadow(0 1px 1px #0006); }
 .ofc-row-equip .c-eq[data-held="1"] { color: #d8b45a; font-weight: 600; }
 .scr-officers .ofc-row-equip .c-eq[data-held="1"] { color: #8a5a12; }
 /*
@@ -6688,14 +6691,10 @@ button.sql-row:hover { background: #3a2c1e14; }
 /* 단추 글자는 바닥 명령 판과 같게(1.17rem 굵게 — `cmd-panel`) */
 .modal.mod-plank.sqe-leave.sqe-dupe .btn, .modal.mod-plank.sqe-leave.sqe-dupe .btn .lbl { font-size: 1.17rem; font-weight: 700; }
 .frm-grow.sqe-row[data-locked="1"] .frm-stroke-locked { filter: saturate(.5); opacity: .45; }   /* 농지 잠긴 줄(.7)보다 한 칸 세게 */
-/* 명령 2×2 — 같은 크기 넷. 글자가 길어도 칸을 밀지 않는다 */
-/* 명령 — 한 줄씩 (2026-11-17 기획자, 2×2에서 바꿨다 — 칸이 넓어 이름을 다 쓴다) */
-.sqe-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
-.sqe-grid > .btn { min-width: 0; height: 2.5rem; min-height: 0; padding-block: 0; }
-.sqe-grid > .btn:disabled { opacity: .5; cursor: not-allowed; }
-/* 글자는 부대 관리의 [뒤로 가기]와 같은 크기(`.btn` .9rem · 굵게, 2026-11-18 기획자 — 옛 .86em을 걷음). 한 줄에 안 드는 언어만
-   그 단추의 글자를 들 만큼 줄인다(`FitLabel` → `useFitText`) — 그래서 블록이고 폭이 단추 안쪽으로 묶인다 */
-.sqe-grid .lbl { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 명령 — 크기는 공용 바닥 명령 판(`CmdPanel` · `.cmd-std`)이 정한다(2026-12-03). 꺼진 단추만 흐리게.
+   글자는 한 줄에 안 드는 언어만 그 단추의 글자를 들 만큼 줄인다(`FitLabel` → `useFitText`) — 그래서 블록이고 폭이 단추 안쪽으로 묶인다 */
+.sqe-acts > .btn:disabled { opacity: .5; cursor: not-allowed; }
+.sqe-acts > .btn .lbl { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 들고 가는 아이템 — 검정 칸 + 금빛 밧줄 액자(장터 보관함 줄과 같은 처리) */
 .sqe-item { position: relative; display: inline-block; width: 1.9rem; height: 1.9rem; background: #000; border-radius: .15rem; overflow: hidden; }
 .sqe-item img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -6912,7 +6911,9 @@ button.sql-row:hover { background: #3a2c1e14; }
    줄(`.bar-force`)은 단추이고 부모의 열을 그대로 받는다(`subgrid`) — 두 줄이 세로로 맞는다. 비었으면 King 자리에 검은 장수 + 「?」,
    나머지 다섯 칸(3~7열)은 붓 획 하나가 덮는다. 전투력 열(6)이 남는 폭을 먹어 편성 표가 승리 칸 바로 앞에 선다.
    아이콘은 모두 1.9rem(둘째 판에서 실제로 그려진 22px의 1.3배). 아이콘과 그 수는 붙이고(열 사이 0) 짝끼리만 띄운다 */
-.bar-forces { display: grid; grid-template-columns: auto auto auto auto auto minmax(0, 1fr) auto max-content; align-items: center; row-gap: .3rem; margin-top: .1rem; }
+/* 2026-12-03 기획자 — 기물 수 · 전투력 짝을 편성 표 쪽(오른쪽)으로 붙이고, 남는 폭은 King과 기물 수 사이(3열)가 먹는다.
+   수 칸은 자리를 미리 잡는다 — 기물 수 한 자리 · 전투력 네 자리(「9,999」) + 한 칸. 편성 표는 0.8배(1.9 → 1.52rem) */
+.bar-forces { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto max-content; align-items: center; row-gap: .3rem; margin-top: .1rem; }
 .bar-force {
   display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center;
   margin: 0; padding: .1rem .15rem; border: 0; border-radius: .5rem; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
@@ -6927,7 +6928,10 @@ button.sql-row:hover { background: #3a2c1e14; }
 .bar-force > .bar-king, .bar-force > .bar-force-ic, .bar-force > .bar-force-pwic { margin-left: .3rem; }
 .bar-force > .bar-force-ok { margin: 0 .3rem 0 .2rem; }
 .bar-force-num { padding-left: .12rem; font-size: 1rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bar-force-pw { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bar-force > .bar-force-ic { justify-self: end; }
+.bar-force-num[data-field="count"] { min-width: calc(1.7ch + .12rem); }
+.bar-force-pw { min-width: calc(5.3ch + .12rem); }
+.bar-forces .bar-force-ok img { height: 1.52rem; width: 1.52rem; }
 /* King 얼굴 — 장터 보관함의 「지급한 장수」 배지(`.mkt-store-face`)와 같은 금빛 고리 */
 .bar-king {
   position: relative; display: block; width: 1.9rem; height: 1.9rem; overflow: hidden; flex: none;
@@ -11610,6 +11614,14 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
    화면 바닥에 붙은 명령 판 전부에 붙인 표지다. 새 화면에 바닥 명령 판을 만들면 `cmd-panel`을 함께 단다. 단추 안의 소개 글은 두지 않는다 */
 .place-panel.cmd-panel .btn, .place-panel.cmd-panel .btn .lbl { font-size: 1.17rem; font-weight: 700; }
 .place-panel.cmd-panel .btn { justify-content: center; }
+/* ── 바닥 명령 판 — 공용 (`CmdPanel.tsx`, 2026-12-03 기획자) ──
+   단추 수가 같으면 판 · 단추 크기가 모든 화면에서 같다. 기준은 장터 메인(단추 하나 — 판 111px)과 병영 · 궁궐 메인(단추 둘 — 판 166px),
+   최소사양(393px)에서 잰 값: 단추 321×50(3.31rem) · 단추 사이 .35rem · 판 테 1.5rem 1rem · 안쪽 여백 .5rem .6rem .6rem(화면마다 판 그림은 달라도 이 셋은 같게).
+   단추 그림이 달라도(옥색은 테가 .35rem로 두껍다) `border-box`라 높이가 같다. 화면별 규칙이 단추를 다시 칠해도 크기는 이 절이 이긴다(0,4,0) */
+.place-panel.cmd-panel.cmd-std { display: flex; flex-direction: column; gap: .35rem; flex: none; border-width: 1.5rem 1rem; padding: .5rem .6rem .6rem; }
+.place-panel.cmd-panel.cmd-std > .btn {
+  box-sizing: border-box; flex: none; width: 100%; height: 3.31rem; min-height: 0; margin: 0; padding-block: 0;
+}
 
 /* ── 장수 상세 (`OfficerDetailModal`, 2026-11-19 기획자) ─────────────────────────
    화면 폭의 90%, 한가운데. 높이는 내용대로다(2026-11-27 — 그 전에는 가장 긴 열전에 맞춘 고정 높이였는데, 열전이 접힌 판이 되며 장수마다 다른 칸이 없어졌다.
