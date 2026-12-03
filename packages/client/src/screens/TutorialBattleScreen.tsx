@@ -148,6 +148,8 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
     let turn = -1;
     let phase = 0;
     let turnKey = '';
+    /** 차례가 넘어가는 중에 잠근 차례(`turnKey`) — 한 번만 잠근다 */
+    let blankedAt: string | null = null;
     /** 차례 뒤 안내(`GuideTurn.after`)를 이미 띄운 대본 차례 */
     const afterShown = new Set<number>();
     /**
@@ -294,9 +296,18 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
       const scene = sceneOf(handle);
       // 씬이 아직 안 섰으면 재생기도 없다
       const playback = scene?.sys.isActive() ? scene.debugPlayback : null;
-      if (!scene || !playback || playback.phase !== 'awaitingInput' || playback.busy) return;
+      if (!scene || !playback) return;
       const state = scene.currentState;
       const key = `${state.activeUnit ?? ''}|${state.time}`;
+      if (playback.phase !== 'awaitingInput' || playback.busy) {
+        // 차례가 넘어가는 중(연출 · 상대 차례) — 다음 사람 차례가 오면 이 층이 그 차례를 열 때까지 돌림판이 안 서게 미리 잠근다.
+        // 지난 단계의 잠금이 남아 있으면 차례를 받는 순간부터 이 층이 살피기까지(최대 0.12초) 돌림판이 비쳤다(2026-12-03 기획자, 태사자 판)
+        if (playback.phase !== 'deploying' && key !== turnKey && blankedAt !== turnKey) {
+          blankedAt = turnKey;
+          scene.setCommandLimit({ allow: new Set() });
+        }
+        return;
+      }
       if (key !== turnKey) {
         turnKey = key; turn++; phase = 0;
         // 이 차례에 세우는 부표 — 이야기의 그 때에(`GuideTurn.buoys`)
