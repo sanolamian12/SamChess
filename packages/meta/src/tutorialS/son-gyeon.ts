@@ -1,4 +1,5 @@
-import type { GuideTurn, TutorialStage } from '../tutorialBattles.ts';
+import type { Vec2 } from '@samchess/rules';
+import type { GuidePhase, GuideTurn, TutorialStage } from '../tutorialBattles.ts';
 import { U, config, entry, say, stage } from './common.ts';
 
 // ── 손견 — 양인 (191) ───────────────────────────────────────────
@@ -15,12 +16,21 @@ import { U, config, entry, say, stage } from './common.ts';
  * 둘째 바퀴에 정보가 못 닿는 손이 HP 2를 남기고 졌다(2026-10-24, 「다르게 두어도 이기는가」 8/12 → 12/12).
  * 첫 바퀴 네 차례(손견 · 정보 · 한당 · 황개)는 [공격]을 호진에 묶어 자리가 손마다 갈리지 않게 했다.
  *
+ * **2026-12-03 기획자 — 한 바퀴로 끝낸다.** 호진 HP를 15로 두어 넷이 한 대씩(크리티컬 4 × 4 = 16) 치면 쓰러진다. 넷 다 이동 칸을
+ * 미리 찍어 두고(`moveTo` — 엔진이 고르던 칸 그대로) [이동] → [공격] 두 단계로 누른다. 여포의 첫 차례(시각 50)는 황개(45)가
+ * 끝낸 뒤라 여포는 한 번도 안 움직인다(그 걸음을 보여 줄 까닭이 없다). 위의 「일곱 대 · 28」은 그 전의 짜임이다.
+ *
  * 첫 WT — 손견 0으로 먼저 걸고, 아군 셋은 35 · 40 · 45로 **발동(시각 31) 뒤에** 서게 해 첫 공격부터 크리티컬이 실린다.
  * 셋은 한 걸음이면 호진을 칠 수 있는 자리에 선다. 호진은 자리를 지킨다(`hold`) — 위에 한 줄이 비어 있어 그대로 두면
  * 맨 윗줄로 달아나 황개(Knight)가 첫 바퀴에 못 닿았다. 궁지에 몰린 장수라 이야기에도 맞다.
  */
 const SON_GYEON = U('P1-King');
 const HO_JIN = U('P2-King');
+/** 한 차례 — 찍어 둔 칸으로 [이동] → 호진을 [공격] */
+const strike = (lines: GuidePhase['lines'], to: Vec2): GuidePhase[] => [
+  { lines, allow: ['move'], moveTo: to, until: 'moved' },
+  { lines: [], allow: ['attack'], target: HO_JIN },
+];
 export const sonGyeon = (): TutorialStage[] => stage('son-gyeon', {
   config: config('son-gyeon', {
     P1: [entry('son-gyeon', 'King', 3), entry('jeong-bo', 'Rock', 2), entry('han-dang', 'Pawn', 2), entry('hwang-gae', 'Knight', 2)],
@@ -30,7 +40,7 @@ export const sonGyeon = (): TutorialStage[] => stage('son-gyeon', {
       P1: [{ x: 13, y: 3 }, { x: 11, y: 5 }, { x: 12, y: 4 }, { x: 14, y: 3 }],
       P2: [{ x: 12, y: 1 }, { x: 1, y: 14 }],
     },
-    overrides: { P1: [{ wt: 0 }, { wt: 35 }, { wt: 40 }, { wt: 45 }], P2: [{ hp: 28 }, { wt: 50 }] },
+    overrides: { P1: [{ wt: 0 }, { wt: 35 }, { wt: 40 }, { wt: 45 }], P2: [{ hp: 15 }, { wt: 50 }] },
     startSp: { P1: 6, P2: 0 },
     goals: { lose: [{ kind: 'timeUp', at: 200 }] },
   }),
@@ -38,10 +48,10 @@ export const sonGyeon = (): TutorialStage[] => stage('son-gyeon', {
     { unit: SON_GYEON, phases: [
       { lines: ['tut.s.son-gyeon.intro', 'tut.s.son-gyeon.intro2', say('son-gyeon', 1, 'ho-jin'), say('son-gyeon', 2, 'son-gyeon'), 'tut.s.son-gyeon.skill', 'tut.s.son-gyeon.skill2'], allow: ['unique'], until: 'skill' },
     ] },
-    { unit: SON_GYEON, phases: [{ lines: ['tut.s.son-gyeon.fired', say('son-gyeon', 3, 'jeong-bo'), 'tut.s.son-gyeon.fired2'], allow: ['move', 'attack'], target: HO_JIN }] },
-    { unit: U('P1-Rock'), phases: [{ lines: ['tut.s.son-gyeon.jeongbo'], allow: ['move', 'attack'], target: HO_JIN }] },
-    { unit: U('P1-Pawn'), phases: [{ lines: ['tut.s.son-gyeon.handang'], allow: ['move', 'attack'], target: HO_JIN }] },
-    { unit: U('P1-Knight'), phases: [{ lines: ['tut.s.son-gyeon.hwanggae'], allow: ['move', 'attack'], target: HO_JIN }] },
+    { unit: SON_GYEON, phases: strike(['tut.s.son-gyeon.fired', say('son-gyeon', 3, 'jeong-bo'), 'tut.s.son-gyeon.fired2', 'tut.go.move'], { x: 12, y: 2 }) },
+    { unit: U('P1-Rock'), phases: strike(['tut.s.son-gyeon.jeongbo'], { x: 11, y: 2 }) },
+    { unit: U('P1-Pawn'), phases: strike(['tut.s.son-gyeon.handang'], { x: 12, y: 3 }) },
+    { unit: U('P1-Knight'), phases: strike(['tut.s.son-gyeon.hwanggae'], { x: 13, y: 1 }) },
   ] satisfies GuideTurn[],
   hold: [HO_JIN],
   outro: [say('son-gyeon', 4, 'son-gyeon'), 'tut.s.son-gyeon.done', 'tut.s.son-gyeon.done2'],
