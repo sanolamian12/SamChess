@@ -352,6 +352,8 @@ img.no-art { visibility: hidden; }
   display: flex; align-items: center; gap: .15rem; pointer-events: auto;
 }
 #wheel[hidden] { display: none; }
+/* 튜토리얼이 명령 하나에 고정했다 — 꺾쇠를 감춘다(자리는 그대로 두어 기호가 장수 밑 한가운데에 남는다, 2026-12-03 기획자) */
+#wheel[data-fixed] .cw-arrow { visibility: hidden; }
 /* 금테 원 (2차, 2026-12-02 기획자) — 금빛 고리 두 겹(밝은 바깥 · 짙은 안쪽 선) 안에 짙은 바탕 */
 .cw-sym {
   position: relative; overflow: hidden; flex: none;

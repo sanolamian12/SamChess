@@ -483,7 +483,16 @@ export class BattleScene extends Phaser.Scene {
     }, (ms) => this.playback.hold(ms));
     // 묻는 것 · 고르는 것은 판 위 팝업(`#askpop`), 장수 카드는 아래 칸(`#ctx-card`) — 전투 화면 개편 2 · 4단계
     this.ctx = new ContextPanel(document.getElementById('ctx-flow')!, this.tip, this.flow, {
-      cancel: () => { this.flow.cancel(); redraw(); },
+      cancel: () => {
+        const undoMove = this.flow.pendingMove !== null;
+        this.flow.cancel();
+        // 이동 물음의 [취소] — 장수가 출발 칸으로 순간 돌아가고 카메라도 같이 그 자리로 붙는다(5차 · 2026-12-03 기획자)
+        if (undoMove) {
+          this.syncMovePreview();
+          if (!this.manual) this.rig.snap(this.viewOfCue(this.wantedCue()));
+        }
+        redraw();
+      },
       commit: () => submit(this.flow.commit()),
       useUnique: () => submit(this.flow.useUnique(this.state, side)),
       skipUnique: () => { this.flow.skipUnique(); redraw(); },
@@ -675,9 +684,6 @@ export class BattleScene extends Phaser.Scene {
       || (this.animatedRingKeys.size > 0 && Math.floor(this.ringClockMs / RING_FRAME_MS) !== framed)) {
       this.syncUnits();
     }
-    // 이동 확인 물음은 미리보기 걸음이 도착한 뒤에 한 번 뜬다 (5차, 2026-12-03 기획자) — 걷는 동안은 감춘다.
-    // 감췄다 푸는 순간 팝업의 떠오르는 애니메이션이 그때 돈다(`#askpop[data-walking]` → `display: none`)
-    if (walking !== this.walked) document.getElementById('askpop')?.toggleAttribute('data-walking', walking);
     this.posing = this.poses.busy;
     this.walked = walking;
     // 제어권 획득은 **상태 변경이 아니라 시간 경과**로 일어난다(displayTime이 목표에 닿는 순간).
@@ -729,6 +735,12 @@ export class BattleScene extends Phaser.Scene {
     this.refreshStatus();
     // 카메라는 마지막에 — 이 프레임의 선택·연출 상태를 다 반영한 뒤에 목표를 정한다
     this.syncCamera(delta);
+    // 이동 확인 물음은 미리보기 걸음이 도착하고 **카메라가 도착 칸을 다시 가운데로 잡은 뒤에** 한 번 뜬다
+    // (5차 · 2026-12-03 기획자 — 처음엔 걸음만 기다려, 카메라는 [확정]을 누른 뒤에야 옮겨 갔다). 자동 포커싱일 때만 카메라를 기다린다.
+    // 감췄다 푸는 순간 팝업의 떠오르는 애니메이션이 그때 돈다(`#askpop[data-walking]` → `display: none`). 카메라가 목표를 정한 뒤에 재야
+    // 걸음이 끝난 프레임에 옛 목표(출발 칸)로 「닿았다」고 읽어 한 프레임 번쩍이지 않는다
+    const askHeld = this.poses.previewWalking || (this.flow.pendingMove !== null && !this.manual && !this.rig.near);
+    if (askHeld !== this.askHeld) { this.askHeld = askHeld; document.getElementById('askpop')?.toggleAttribute('data-walking', askHeld); }
     // 명령 돌림판은 카메라가 옮긴 뒤 — 장수 칸의 아래 끝을 화면 자리로
     this.wheel.place(this.wheelAnchor());
     this.drawMiniMap();
@@ -1039,6 +1051,10 @@ export class BattleScene extends Phaser.Scene {
     //    그 0.1~0.2초 동안 아래 6(판 전체)로 떨어져 카메라가 물러났다 다시 다가갔다.
     if (this.state.activeUnit && (this.playback.phase === 'awaitingInput' || this.myControl())) {
       const unit = this.state.units[this.state.activeUnit];
+      // 이동을 확정하기 전(미리보기) — 장수가 도착 칸까지 다 걸은 뒤에 카메라가 그 칸을 가운데로 잡는다. 걷는 동안은 출발 칸에 머문다
+      // (5차 · 2026-12-03 기획자 — 엔진의 자리는 [확정]까지 출발 칸이라 카메라가 확정 뒤에야 옮겨 갔다)
+      const preview = this.flow.pendingMove;
+      if (unit?.alive && preview && !this.poses.previewWalking) return near(preview);
       if (unit?.alive) return near(unit.pos);
     }
     // 6. 그 밖 — 상대 차례는 그 장수를 가로 · 세로 8칸으로(4차, 2026-12-02 기획자). 아무 차례도 없이 시간이 흐를 때만 판 전체
@@ -2002,6 +2018,8 @@ export class BattleScene extends Phaser.Scene {
 
   private previewKey = '';
   private walked = false;
+  /** 이동 확인 물음을 감추고 있다 — 미리보기 걸음 중 · 카메라가 도착 칸으로 가는 중 */
+  private askHeld = false;
   private syncMovePreview(): void {
     const to = this.flow.pendingMove;
     const active = this.state.activeUnit;

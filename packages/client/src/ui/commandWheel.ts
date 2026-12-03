@@ -83,10 +83,14 @@ export class CommandWheel {
     this.side = side;
     // 튜토리얼 안내 창이 떠 있다(켠 명령이 하나도 없는 잠금) — 누를 것이 없으니 돌림판도 안 선다
     const lim = this.flow.limit;
+    // 단계가 끝나 다음 안내를 기다리는 틈(`spent`)에도 안 선다 — 이동을 마친 순간 지난 잠금으로 번쩍였다(관우 판)
     const c = phase === 'awaitingInput' && !busy && state.activeUnit && this.flow.step.k === 'menu' && !(lim && lim.allow.size === 0)
+      && !this.flow.spent(state)
       ? this.flow.commands(state, side) : null;
     this.root.hidden = !c;
     if (!c) return;
+    // 튜토리얼 안내가 명령 하나만 켰으면 그 명령에 고정한다 — 꺾쇠를 감춘다(2026-12-03 기획자, 「공격 매뉴로 고정」)
+    this.root.toggleAttribute('data-fixed', !!lim && lim.allow.size === 1);
 
     const items: WheelItem[] = [];
     if (c.unique) items.push('unique');
@@ -166,7 +170,7 @@ export class CommandWheel {
 
   /** 〈 · 〉 — 심볼만 돌린다. 범위는 가운데를 눌러야 깔린다(4차) */
   private turn(dir: 1 | -1): void {
-    if (this.root.hidden || this.items.length === 0) return;
+    if (this.root.hidden || this.items.length === 0 || this.root.hasAttribute('data-fixed')) return;
     const i = this.items.indexOf(this.shown());
     this.chosen = this.items[(i + dir + this.items.length) % this.items.length]!;
     this.on.redraw();

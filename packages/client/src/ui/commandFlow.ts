@@ -101,6 +101,11 @@ export interface CommandLimit {
   readonly target?: UnitId | undefined;
   /** 고육지책 물음에 누를 수 있는 답 하나(튜토리얼) */
   readonly bitter?: 'yes' | 'no' | undefined;
+  /**
+   * 이 단계가 끝나는 때(튜토리얼 `GuidePhase.until`) — 닿으면 다음 안내가 뜰 때까지 **아무것도 안 띄운다**(`spent`).
+   * 안내 층은 0.12초마다 살피므로, 그 틈에 지난 단계의 잠금으로 돌림판이 번쩍였다(2026-12-03 기획자, 관우 판)
+   */
+  readonly until?: 'moved' | 'skill' | undefined;
 }
 
 /**
@@ -151,6 +156,12 @@ export class CommandFlow {
 
   get limit(): CommandLimit | null { return this.limitNow; }
 
+  /** 튜토리얼 단계가 끝났다(이동을 마쳤다 · 고유기술을 썼다) — 다음 안내가 잠금을 갈 때까지 명령을 띄우지 않는다 */
+  spent(state: BattleState): boolean {
+    const u = this.limitNow?.until;
+    return (u === 'moved' && !!state.activeTurn?.moved) || (u === 'skill' && !!state.activeTurn?.usedUniqueSkill);
+  }
+
   /**
    * 고유기술 물음의 [미사용]을 막는가 — 안내가 **고유기술을 쓰라고** 켜 둔 단계다(2026-10-24 기획자).
    * 그 단계는 켜 둔 명령이 고유기술 하나라, [미사용]으로 물음을 닫으면 누를 것이 하나도 안 남아 판이 먹통이 됐다.
@@ -195,6 +206,9 @@ export class CommandFlow {
    * [취소]로 물리면 [대기]와 같이 그 차례에는 다시 안 연다.
    */
   autoWait(state: BattleState, side: Side | null): void {
+    // 튜토리얼 안내 중에는 미리 누르지 않는다 — 안내가 말한 명령이 돌림판에 서고, 사람이 그것을 눌러 들어간다
+    // (2026-12-03 기획자, 관우 판: 「화웅을 치세요!」 뒤 공격 범위가 곧장 깔려 돌림판의 [공격]을 건너뛰었다)
+    if (this.limitNow) return;
     if (this.autoWaited || this.stepNow.k !== 'menu' || !state.activeTurn?.moved) return;
     const c = this.commands(state, side);
     if (c?.attack && !this.asking(state, side)) {
@@ -203,9 +217,6 @@ export class CommandFlow {
       return;
     }
     if (!c?.endTurn) return;
-    // 튜토리얼 잠금이 [대기]를 켜지 않았는데 켜져 있다면 그것은 막힌 판의 비상구다(`commands`) — 미리 띄우지 않는다.
-    // 이동을 마치는 단계(`until: 'moved'`) 뒤 다음 안내가 뜨기 전 그 한 틈에 「차례를 마칩니다」가 번쩍였다(2026-12-03)
-    if (this.limitNow && !this.limitNow.allow.has('endTurn')) return;
     if (c.attack || c.meditate || c.castTactic || c.useItem || c.unique) return;
     this.autoWaited = true;
     this.go({ k: 'confirm', c: { k: 'endTurn' }, back: MENU });
@@ -622,7 +633,7 @@ function sameLimit(a: CommandLimit | null, b: CommandLimit | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.allow.size === b.allow.size && [...a.allow].every((x) => b.allow.has(x))
-    && a.moveTo?.x === b.moveTo?.x && a.moveTo?.y === b.moveTo?.y && a.target === b.target;
+    && a.moveTo?.x === b.moveTo?.x && a.moveTo?.y === b.moveTo?.y && a.target === b.target && a.until === b.until;
 }
 
 /** 확인창이 겹겹이 올라가 있으면 맨 처음 자리 */

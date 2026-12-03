@@ -87,7 +87,7 @@ function followGlow(stage: TutorialStage): { end: BattleState; pressed: Hint['at
     assert.equal(flow.hint(s, ME), null, '안내 창이 떠 있는 동안 깜빡였다');
     for (const phase of script?.phases ?? []) {
       if (phaseDone(s, phase, key)) break;
-      flow.setLimit({ allow: new Set(phase.allow), moveTo: phase.moveTo, target: phase.target, bitter: phase.bitter });
+      flow.setLimit({ allow: new Set(phase.allow), moveTo: phase.moveTo, target: phase.target, bitter: phase.bitter, until: phase.until });
       if (phase.allow.length > 1) {
         assert.equal(flow.hint(s, ME), null, '켠 명령이 여럿인 차례에 깜빡였다');
         s = freeTurn(s);
@@ -103,8 +103,17 @@ function followGlow(stage: TutorialStage): { end: BattleState; pressed: Hint['at
         const intent = press(flow, s, h);
         if (intent) s = act(s, intent);
       }
+      // 단계가 끝난 순간 — 다음 안내가 잠금을 갈 때까지 돌림판이 안 선다(`spent`, 관우 판의 번쩍임)
+      if (phase.until && turnKey(s) === key) assert.ok(flow.spent(s), `${stage.lesson} — until ${phase.until} 뒤에도 명령이 남아 보인다`);
     }
-    // 대본이 끝난 차례 — 잠금이 풀린다, 깜빡이지 않는다
+    // 대본의 단계를 다 마쳤는데 차례가 남았다 — 화면은 [대기]만 켜고 그것을 가리킨다(2026-12-03)
+    if (s.phase === 'control' && turnKey(s) === key && script) {
+      flow.sync(s);
+      flow.setLimit({ allow: new Set(['endTurn']) });
+      assert.deepEqual(flow.hint(s, ME), { at: 'command', cmd: 'endTurn' }, '남은 차례에 [대기]를 가리키지 않았다');
+      s = act(s, { t: 'endTurn' });
+    }
+    // 대본에 없는 차례 — 잠금이 풀린다, 깜빡이지 않는다
     if (s.phase === 'control' && turnKey(s) === key) {
       flow.sync(s);
       flow.setLimit(null);
@@ -130,8 +139,8 @@ describe('기본 튜토리얼 — 깜빡이는 곳만 눌러도 이긴다', () =
 
   it('기본 1 — [이동] → 칸 → [확정] → 적 → [확인] 순서로 가리킨다', () => {
     const { pressed } = followGlow(tutorialStages('basic-1')[0]!);
-    // 이동한 뒤 칠 적이 닿으면 흐름이 [공격]을 미리 연다(`autoWait`) — 그래서 [공격] 단추는 안 가리킨다
-    assert.deepEqual(pressed, ['command', 'cell', 'commit', 'unit', 'commit']);
+    // 튜토리얼 안내 중에는 이동 뒤 [공격]을 미리 열지 않는다(2026-12-03 기획자) — 돌림판의 [공격]을 가리키고, 누르면 적을 가리킨다
+    assert.deepEqual(pressed, ['command', 'cell', 'commit', 'command', 'unit', 'commit']);
   });
 
   it('기본 2 — 책략 줄 · 아이템 줄도 가리킨다', () => {
