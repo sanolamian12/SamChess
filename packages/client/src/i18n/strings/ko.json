@@ -1241,8 +1241,8 @@
   "oc.intellect": "지",
   "oc.leadership": "통",
 
-  "focus.on": "Auto 켬",
-  "focus.off": "Auto 끔",
+  "focus.on": "켬",
+  "focus.off": "끔",
   "focus.on.hint": "카메라를 다시 자동으로 맡긴다",
   "focus.off.hint": "카메라를 직접 잡는다 — 휠로 확대, 끌어서 이동",
   "hud.turnOf": "차례",

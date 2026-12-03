@@ -793,7 +793,7 @@ console.log(`✓ 명령 판(내 차례) — [${mineSnap.cmd.shown.join(' ')}]`);
  *
  * 화면을 한 번 건드리면 수동 모드로 넘어가 자동 포커싱이 멎는데, **되돌릴 길이 눈에
  * 보이지 않았다** — 「그 뒤로 줌인이 안 된다」로만 나타났다. 글자는 **「지금 상태」**다(2026-10-09, pptx 104쪽 —
- * 그 전에는 「누르면 되는 것」이었다): 자동이면 `자동 포커싱 ON`(옥색 칩), 수동이면 `자동 포커싱 OFF`(나무 칩).
+ * 그 전에는 「누르면 되는 것」이었다): 자동이면 「켬」(노란 글자), 수동이면 「끔」(회색 글자) — 칩은 둘 다 나무색(2026-12-03).
  */
 {
   const read = () => page.evaluate(() => ({
@@ -808,20 +808,20 @@ console.log(`✓ 명령 판(내 차례) — [${mineSnap.cmd.shown.join(' ')}]`);
   };
 
   const auto = await read();
-  if (auto.manual || auto.state !== 'auto' || auto.label !== '자동 포커싱 ON') {
+  if (auto.manual || auto.state !== 'auto' || auto.label !== '켬') {
     fail(`자동 상태의 토글이 이상하다: "${auto.label}" (${auto.state}, manual=${auto.manual})`);
   }
   // 끄면 수동으로 넘어가고 글자가 지금 상태 「OFF」로 바뀐다
   const manual = await tap();
-  if (!manual.manual || manual.state !== 'manual' || manual.label !== '자동 포커싱 OFF') {
+  if (!manual.manual || manual.state !== 'manual' || manual.label !== '끔') {
     fail(`수동 상태의 토글이 이상하다: "${manual.label}" (${manual.state}, manual=${manual.manual})`);
   }
   // 다시 켜면 자동으로 돌아온다
   const back = await tap();
   if (back.manual || back.state !== 'auto') {
-    fail(`「자동 포커싱 OFF」를 눌러도 자동으로 돌아오지 않는다 (manual=${back.manual})`);
+    fail(`「끔」을 눌러도 자동으로 돌아오지 않는다 (manual=${back.manual})`);
   }
-  console.log('✓ 자동 포커싱 토글 — 자동 「ON」 → 눌러 수동 「OFF」 → 눌러 자동');
+  console.log('✓ 자동 포커싱 토글 — 자동 「켬」 → 눌러 수동 「끔」 → 눌러 자동');
 }
 
 /*

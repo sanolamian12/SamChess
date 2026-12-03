@@ -14,16 +14,20 @@
  *
  * | 지금 | 버튼 |
  * |---|---|
- * | 자동 | `자동 포커싱 ON` — 옥색 칩(`chip-selected.png`) |
- * | 수동 (내가 화면을 잡고 있다) | `자동 포커싱 OFF` — 나무색 칩(`chip-neutral.png`) |
+ * | 자동 | 「켬」 — 노란 글자 |
+ * | 수동 (내가 화면을 잡고 있다) | 「끔」 — 회색 글자 |
+ *
+ * 칩 그림은 둘 다 나무색(`chip-neutral.png`)이고 **글자 색만** 바뀐다. 글자도 「켬」 · 「끔」 한 낱말뿐이다
+ * (2026-12-03 기획자 — 「Auto 켬」 꼴은 몇 언어에서 칩 밖으로 넘쳤다).
+ * 언어를 바꾸면 다음 프레임에 다시 쓴다 — 상태만 기억하면 새로고침 전까지 옛 언어가 남는다.
  */
 
-import { t } from '../i18n/index.ts';
+import { currentLang, t } from '../i18n/index.ts';
 import { gameIconEl } from './gameIcon.ts';
 
 export class FocusToggle {
   private readonly el: HTMLButtonElement;
-  private last: boolean | null = null;
+  private last = '';
 
   constructor(root: HTMLElement, onToggle: () => void) {
     root.replaceChildren();
@@ -36,8 +40,9 @@ export class FocusToggle {
 
   /** @param manual 사용자가 화면을 직접 잡고 있는가 */
   refresh(manual: boolean): void {
-    if (manual === this.last) return;
-    this.last = manual;
+    const key = `${manual}|${currentLang()}`;
+    if (key === this.last) return;
+    this.last = key;
     this.el.replaceChildren(gameIconEl('cam-focus', t(manual ? 'focus.off' : 'focus.on'), true));
     // 툴팁에 「(F)」가 붙어 있었는데 **키보드 단축키는 2026-08-26에 전부 없어졌다** —
     // 없는 키를 안내하고 있었으므로 옮기면서 뗐다.

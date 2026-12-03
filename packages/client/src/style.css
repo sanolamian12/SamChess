@@ -1072,12 +1072,12 @@ img.no-art { visibility: hidden; }
   font: inherit; font-size: .9rem; font-weight: 700; line-height: 1; cursor: pointer; white-space: nowrap;
   padding: .12rem .55rem; border-radius: 0; background: transparent;
   border-style: solid; border-color: transparent; border-width: .32rem .45rem;
-  border-image: url(ui/chip-selected.png) 13% 11% fill;
+  border-image: url(ui/chip-neutral.png) 13% 11% fill;   /* 칩은 하나 — 켬 · 끔은 글자 색으로만 (2026-12-03 기획자) */
   color: #f7e04a; text-shadow: 0 1px 2px #000;
   filter: drop-shadow(0 .1rem .2rem #0008);
 }
 .focus-toggle:hover { filter: drop-shadow(0 .1rem .2rem #0008) brightness(1.15); }
-.focus-toggle[data-state="manual"] { border-image-source: url(ui/chip-neutral.png); color: #fff; }
+.focus-toggle[data-state="manual"] { color: #a3a3a3; }
 
 /* ── 장수 팝업 (pptx 98쪽 · 전투 UI 개편 6단계, `ui/unitPopup.ts`) ──────────
    판의 장수를 누르면 **판 오른쪽 가운데**에 선다(6단계 확정 2). 카메라가 그 장수를 왼쪽 가운데로 옮기고,
@@ -1207,7 +1207,7 @@ img.no-art { visibility: hidden; }
 .bmini-svg .mwin { fill: #f0c67414; stroke: #ffd54d; stroke-width: 2px; }
 #bmini #focus { pointer-events: auto; width: 100%; }
 /* 돋보기 + 「Auto 켬 · Auto 끔」 — 폭은 미니맵과 같다 (2차, 2026-12-02 기획자) */
-#bmini .focus-toggle { font-size: 1rem; padding: .1rem .3rem; width: 100%; box-sizing: border-box; display: flex; justify-content: center; }
+#bmini .focus-toggle { font-size: 1rem; padding: .1rem .1rem; width: 100%; box-sizing: border-box; display: flex; justify-content: center; }
 #bmini .focus-toggle .gic { gap: .25em; }
 #bmini .focus-toggle .gic img { height: 1.5em; }
 
