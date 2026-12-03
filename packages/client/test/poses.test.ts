@@ -380,6 +380,21 @@ test('피격음은 피격 그림이 뜨는 순간에 튼다 — 이벤트 도착
   assert.deepEqual(due.map((c) => c.k), ['attackHit'], '피격 그림이 뜨는 바로 그 프레임');
 });
 
+// 여포 · 관우 · 장비의 전용 공격음은 소리가 길어 공격 동작 안의 칸에서 먼저 튼다(2026-12-03 기획자) — 줌인 0.6초 뒤
+// 사이 칸이 0.3초씩: 장비 첫째 칸(0.6초) · 관우 둘째 칸(0.9초) · 여포 셋째 칸(1.2초). 나머지는 공격 자세(2.1초) 그대로
+for (const [officer, at] of [['jang-bi', 600], ['gwan-u', 900], ['yeo-po', 1200], ['jo-un', 2100]] as const) {
+  test(`평타 소리 — ${officer}는 ${at}ms에`, () => {
+    const dir = new PoseDirector();
+    const state = fakeState();
+    (state.units['P1-King' as UnitId] as unknown as { officer: string }).officer = officer;
+    dir.plan([{ e: 'attacked', unit: 'P1-King', target: 'P2-King', damage: 7, critical: false }], state, { intro: false });
+    dir.update(at - 1);
+    assert.equal(dir.drainSounds().length, 0, '아직');
+    dir.update(1);
+    assert.deepEqual(dir.drainSounds().map((c) => c.k), ['attackHit']);
+  });
+}
+
 test('이동음은 줌아웃이 끝나 실제로 걷기 시작하는 순간에 튼다', () => {
   const dir = new PoseDirector();
   dir.plan([

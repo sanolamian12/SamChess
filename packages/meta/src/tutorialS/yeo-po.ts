@@ -16,9 +16,10 @@ const JANG_BI = U('P2-Queen');
 export const yeoPo = (): TutorialStage[] => stage('yeo-po', {
   config: config('yeo-po', {
     // 엔진으로 훑어 골랐다 — 연합군 셋을 다 쓰러뜨린 뒤 장비가 절반이 되고, 여포는 HP 절반쯤 남는다(반경 2칸
-    // 「공격력 절반」은 2.9일 뒤 풀린다 — 그 뒤 셋에게 둘러싸이면 Lv3 여포는 쓰러졌다)
+    // 「공격력 절반」은 2.9일 뒤 풀린다 — 그 뒤 셋에게 둘러싸이면 Lv3 여포는 쓰러졌다). 장비는 Lv1 — 여포와의 1:1이 두 합으로
+    // 끝난다(Lv2는 HP 15라 길게 끌었다, 2026-12-03 기획자 — 끝 시각 556 → 445)
     P1: [entry('yeo-po', 'King', 6, { statPicks: ['at', 'at', 'hp', 'hp', 'hp'] })],
-    P2: [entry('jang-bi', 'Queen', 2), entry('won-so', 'Rock'), entry('gong-son-chan', 'Bishop'), entry('gong-son-wol', 'Knight')],
+    P2: [entry('jang-bi', 'Queen', 1), entry('won-so', 'Rock'), entry('gong-son-chan', 'Bishop'), entry('gong-son-wol', 'Knight')],
   }, {
     positions: {
       P1: [{ x: 12, y: 12 }],

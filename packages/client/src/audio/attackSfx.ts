@@ -18,6 +18,7 @@
  * **전용 공격음**(2026-12-01 기획자) — 여포 · 관우 · 장비는 공격 그림이 전용 동작(번개 · 청룡 · 사자후)이라 무기 소리 대신
  * 제 소리를 낸다(`SIGNATURE`). 원본은 `assets/Audio/new/{여포 · 관우 · 장비}_공격.mp3`이고 `effects/signature_{그림 열쇠}.mp3`로
  * 옮겼다. 트는 시각은 다른 평타와 같은 `attackHit` — 공격 마지막 칸(공격 자세)이 뜨는 순간이다(`battle/poses.ts`).
+ * 다만 셋은 소리가 길어 **공격 동작 안의 칸에서 먼저** 튼다(`SIGNATURE_FRAME`, 2026-12-03 기획자) — 끝나는 때를 동작의 끝에 맞춘다.
  */
 
 import { artKey } from '../ui/art.ts';
@@ -76,6 +77,22 @@ export const SIGNATURE: ReadonlyMap<string, SfxId> = new Map<string, SfxId>([
   ['gwan-u', 'signature_gwan-u'],
   ['jang-bi', 'signature_jang-bi'],
 ]);
+
+/**
+ * 전용 공격음을 트는 칸 — 공격 동작(`ANIM.windup` — 칸 1 · 2 · 3을 두 번)의 **몇째 칸이 뜰 때**인가(0부터, 2026-12-03 기획자).
+ * 장비는 첫 동작의 첫 칸, 관우는 첫 동작의 둘째 칸, 여포는 첫 동작의 셋째 칸. 표에 없으면 공격 자세가 뜨는 순간(`hitAt`) 그대로다.
+ * 열쇠는 `SIGNATURE`와 같은 그림 열쇠다.
+ */
+export const SIGNATURE_FRAME: ReadonlyMap<string, number> = new Map<string, number>([
+  ['jang-bi', 0],
+  ['gwan-u', 1],
+  ['yeo-po', 2],
+]);
+
+/** 이 장수의 평타 소리를 공격 동작의 몇째 칸에서 트는가 — `null`이면 공격 자세가 뜨는 순간 */
+export function attackSfxFrame(officerId: string): number | null {
+  return SIGNATURE_FRAME.get(artKey(officerId)) ?? null;
+}
 
 /** 이 장수가 평타를 칠 때 낼 소리. 전용 소리가 먼저, 표에 없으면 예전 소리(`battle_attack`)다. */
 export function attackSfxFor(officerId: string): SfxId {

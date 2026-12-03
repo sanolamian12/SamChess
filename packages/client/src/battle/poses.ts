@@ -28,6 +28,7 @@ import { CameraTrack, EMPTY_TRACK, SCALE_FIT, SCALE_FOCUS, type CameraCue } from
 // 시트의 칸 번호 · 칸 크기는 `animSheet.ts`에 있다 — 메뉴 화면(`OfficerActionArt`)도 같은 표를 읽게 Phaser 없는 파일로 뗐다(2026-11-16)
 export { ANIM, FRAME_COUNT, FRAME_H, FRAME_ORIGIN_Y, FRAME_SIZE, FRAME_W, POSE } from './animSheet.ts';
 import { ANIM, POSE } from './animSheet.ts';
+import { attackSfxFrame } from '../audio/attackSfx.ts';
 
 // 전투 판의 동작 박자는 메뉴 그림(`animSheet.ts`의 `FLOURISH_FRAME_MS` · `CAST_FRAME_MS`, `OfficerArt`)과 따로다 —
 // 2026-11-17에 「순식간에 지나간다」로 칸마다 두 배 늦췄더니 전투가 끊겨 보여, 2026-11-23 기획자가 전투만 다시 두 배 빠르게(옛 박자로).
@@ -630,7 +631,9 @@ export class PoseDirector {
           // 이벤트가 도착한 즉시 틀면 카메라가 도착하기도 전에 소리만 먼저 난다
           // (기획자 지적 2026-08-26, 상대 턴에서만 도드라졌다 — 내 턴은 대개 카메라가
           // 이미 그 자리를 보고 있어 `CAM_LEAD_MS`가 안 붙었을 뿐이다).
-          soundCues.push({ at: hitAt, k: 'attackHit', ev });
+          // 전용 공격음(여포 · 관우 · 장비)은 소리가 길어 동작 안의 정해 둔 칸에서 먼저 튼다(`attackSfxFrame`, 2026-12-03 기획자)
+          const sfxFrame = attackSfxFrame(state.units[ev.unit]?.officer ?? '');
+          soundCues.push({ at: sfxFrame === null ? hitAt : cursor + Math.min(sfxFrame, ANIM.windup.length) * WINDUP_STEP_MS, k: 'attackHit', ev });
           face(ev.unit, cursor, xOf(ev.unit), xOf(ev.target));      // 때리는 쪽은 대상을
           face(ev.target, hitAt, xOf(ev.target), xOf(ev.unit));     // 맞는 쪽은 맞는 순간 때린 쪽을
           // 평상 → 사이 칸(`ANIM.windup`) → 공격 자세 (2026-11-16). 옛 「공격 점멸 → 평상」 자리에 들어가
