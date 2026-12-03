@@ -5452,6 +5452,9 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .ofc-assign .ofcpick-titlerow { min-height: 1.9rem; align-items: center; }
 /* 부대 편집의 장수 고르기 (2026-12-02 기획자) — 쪽 넘김은 판 가운데 위아래 꺾쇠, 첫 줄은 [부대 메달][기물] 「장수를 선택해주세요」 */
 .scr-officers .place-panel.ofc-table.ofc-arrows { position: relative; }
+/* 꺾쇠는 판 테 위로 반쯤 튀어나온다 — 감싼 `.place-body`(`overflow: hidden`)가 그 반쪽을 잘랐다(2026-12-03 기획자).
+   한 쪽 줄 수가 정해져 있어(`pageSize`) 넘칠 일이 없으니 이 자리만 자르지 않는다 */
+.ofcpick-modal .place-body:has(> .ofc-arrows) { overflow: visible; }
 .sqe-pick-ttl { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 800; }
 .sqe-pick-ttl .gic img { height: 1.9rem; width: auto; }
 .sqe-pick-ttl .frm-piece { height: 1.9rem; width: auto; filter: drop-shadow(0 1px 1px #0006); }
@@ -6329,6 +6332,8 @@ button.sql-row:hover { background: #3a2c1e14; }
 /* 칸 판 — [메달][꼬마 또는 미편성 붓 획][정상 · 이슈 표], 그 아래 폭을 다 쓰는 [편성하기] · [관리하기] */
 .scr-squads .sqd-list { gap: .35rem; }
 .sql-fill[data-badge] { grid-column: 2 / 3; }
+/* 빈 공격대 칸의 획은 쪽빛(`era-stroke-b-7` ← `era-stroke-쪽빛`, 2026-12-03 기획자) — 수성군은 주홍 그대로. 부대 관리 · 병영 현황판 */
+.frm-stroke.frm-stroke-attack { --frm-stroke: url(ui/era-stroke-b-7.png); --frm-ink: #2d4a8a; }
 /* 금빛 두루마리 — 바닥 명령 판 단추와 같은 크기 · 글자(1.17rem 굵게). 화면의 미색 목판 규칙(0,5,0)을 이겨야 해서 0,7,0 */
 .scr-squads .place-panel .btn.wide.sql-go:not(.ghost):not(.primary) {
   background: transparent; background-size: 100% 100%; justify-content: center;
@@ -6666,6 +6671,22 @@ button.sql-row:hover { background: #3a2c1e14; }
   border-image: url(ui/btn-forcedcancel.png) 12% 11% fill;
   color: #f3e8c8; text-shadow: 0 1px 2px #000a;
 }
+/* 「소속 변경」 — 이미 편성된 장수를 골랐다 (2026-12-03 기획자). 나가기 팝업과 같은 판, 장수 고르기(45) · 장수 상세보다 위.
+   본문 세 줄(「이미 편성된 장수입니다.」 · 「현재: [소속][기물]」 · 「변경할까요?」) — 열 언어가 한 줄씩이라 팝업 크기가 같다(몽골어는 줄여 맞췄다) */
+.modal-back.sqe-dupe-back { z-index: 60; }
+/* [부대 배치] · [AI 수비 방침]이 막 켜졌다 — 초록 네온이 빠르게 두 번 들어왔다 나간다(1초, 2026-12-03 기획자). 「켜졌다」의 알림이지 누르라는 신호가 아니라 한 번만 */
+.sqe-acts .btn.sqe-just-on { animation: sqe-just-on .5s ease-in-out 2; }
+@keyframes sqe-just-on {
+  0%, 100% { filter: none; }
+  50% { filter: drop-shadow(0 0 .35rem rgba(90, 255, 150, .95)) drop-shadow(0 0 .8rem rgba(40, 220, 110, .65)); }
+}
+@media (prefers-reduced-motion: reduce) { .sqe-acts .btn.sqe-just-on { animation: none; } }
+.modal.mod-plank.sqe-leave.sqe-dupe .sqe-dupe-body { flex-direction: column; gap: .3rem; font-weight: 700; }
+.sqe-dupe-now { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.sqe-dupe-now .gic img { height: 2.1rem; width: auto; filter: drop-shadow(0 1px 1px #0008); }
+.sqe-dupe-now .frm-piece { height: 2.1rem; width: auto; filter: drop-shadow(0 1px 1px #0008); }
+/* 단추 글자는 바닥 명령 판과 같게(1.17rem 굵게 — `cmd-panel`) */
+.modal.mod-plank.sqe-leave.sqe-dupe .btn, .modal.mod-plank.sqe-leave.sqe-dupe .btn .lbl { font-size: 1.17rem; font-weight: 700; }
 .frm-grow.sqe-row[data-locked="1"] .frm-stroke-locked { filter: saturate(.5); opacity: .45; }   /* 농지 잠긴 줄(.7)보다 한 칸 세게 */
 /* 명령 2×2 — 같은 크기 넷. 글자가 길어도 칸을 밀지 않는다 */
 /* 명령 — 한 줄씩 (2026-11-17 기획자, 2×2에서 바꿨다 — 칸이 넓어 이름을 다 쓴다) */

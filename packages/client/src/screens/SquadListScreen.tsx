@@ -146,7 +146,10 @@ export function SquadLine({ profile, mode, role, squad, cue = false, onPress, ba
         </span>
       ) : (
         <span className="sql-fill" data-field="empty" data-badge={badge ? '1' : undefined}>
-          <span className="frm-stroke frm-stroke-locked sql-unformed">{t('barracks.squad.unformed')}</span>
+          {/* 부대 관리의 빈 칸(한 번도 편성 안 함)은 「미편성」 대신 칸 이름 — 공격대는 쪽빛 획, 수성군은 주홍 획 그대로 (2026-12-03 기획자) */}
+          <span className={`frm-stroke frm-stroke-locked sql-unformed${badge && role === 'attack' ? ' frm-stroke-attack' : ''}`} data-role={role}>
+            {badge ? t(role === 'attack' ? 'squad.role.attack' : 'barracks.squad.defense') : t('barracks.squad.unformed')}
+          </span>
         </span>
       )}
       {(row || badge) && (

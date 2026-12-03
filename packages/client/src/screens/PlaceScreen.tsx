@@ -347,7 +347,7 @@ function ForceLine({ profile, role, iconLabel, n, rate, open, onEdit }: {
         </span>
       )}
       {state === 'empty' ? (
-        <span className="frm-stroke frm-stroke-locked bar-force-mark" data-field="unformed">
+        <span className={`frm-stroke frm-stroke-locked bar-force-mark${attack ? ' frm-stroke-attack' : ''}`} data-field="unformed">
           <span className="bar-mark-t">{t('barracks.squad.unformed')}</span>
         </span>
       ) : (

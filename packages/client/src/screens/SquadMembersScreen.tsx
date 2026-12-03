@@ -39,12 +39,12 @@
  */
 
 import { HomeContext, PlaceBar } from './PlaceBar.tsx';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { itemById, officerById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
-  garrisonMissionPending, heldFor, isInjured, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
+  garrisonMissionPending, heldFor, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
   SQUAD_MAX, squadById, squadSlot, uncarryItem, validateSquad,
 } from '@samchess/meta';
 import { Say } from './Steward.tsx';
@@ -195,6 +195,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const [swapRow, setSwapRow] = useState<number | null>(null);
   /** 카드로 연 장수 — [아이템] · [해제하기] */
   const [cardOf, setCardOf] = useState<OfficerId | null>(null);
+  /** 이미 다른 자리에 선 장수를 골랐다 — 「변경할까요?」 (2026-12-03 기획자). `where`는 지금 선 곳(부대 · 농지)과 기물 */
+  const [dupe, setDupe] = useState<{ row: number; officer: OfficerId; where: 'attack' | 'defense' | 'guard'; piece: PieceType } | null>(null);
   /** 카드의 [아이템]으로 연 고르기 팝업 — 그 장수 */
   /** 바꾼 채 [← 목록으로]를 눌렀다 */
   const [leaving, setLeaving] = useState(false);
@@ -207,6 +209,18 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const picks = picksOf(draft.slots);
   const check = validateSquad(profile, { picks });
   const complete = check.ok;
+  // [부대 배치] · [AI 수비 방침]이 꺼져 있다가 켜지는 순간에만 초록 네온 두 번 — 「켜졌다」를 알린다(누르라는 신호가 아니다, 2026-12-03 기획자)
+  const wasComplete = useRef(complete);
+  const [justOn, setJustOn] = useState(false);
+  useEffect(() => {
+    const was = wasComplete.current;
+    wasComplete.current = complete;
+    if (!complete) { setJustOn(false); return; }
+    if (was) return;
+    setJustOn(true);
+    const id = setTimeout(() => setJustOn(false), 1000);
+    return () => clearTimeout(id);
+  }, [complete]);
   /** 초안을 얹은 계정 — 맨 위 판 · 아이템 · 행동 방침이 본다 */
   const work = useMemo(() => applyDraft(profile, squad, draft), [profile, squad, draft]);
   const workSquad = squadById(work, squad.id) ?? null;
@@ -360,8 +374,9 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
                       {glow && <BlinkGlow tone={glow} className="frm-stand-glow" />}
                       <OfficerStand officer={data.id} title={pickOfficerName(data)} />
                     </span>
-                    <span className="nm-text">{pickOfficerName(data)}</span>
+                    {/* 레벨 배지가 이름 왼쪽 (2026-12-03 기획자, 부대 편집) */}
                     <LevelBadge level={inst.level} />
+                    <span className="nm-text">{pickOfficerName(data)}</span>
                   </span>
                   <span className="st" data-field="status" data-injured={hurt ? '1' : '0'}>
                     <HealthIcon hurt={hurt} label={hurt ? t('squad.status.injured') : t('squad.status.ok')} />
@@ -383,12 +398,12 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
             {/* 단추 둘(2026-12-02 기획자) — 공격대는 [부대 배치], 수성군은 [AI 수비 방침](배치도 그 안에서 정한다) + [저장 및 뒤로가기].
                 미색 판 · 옥색 판(이 화면의 한 수) */}
             {squad.role === 'attack' ? (
-              <button className="btn" data-action="toDeploy" disabled={!complete}
+              <button className={`btn${justOn ? ' sqe-just-on' : ''}`} data-action="toDeploy" disabled={!complete}
                 data-guide-cue={mission && cueRow === null && complete && !deployed ? '' : undefined} onClick={() => setView('deploy')}>
                 <FitLabel text={t('squad.cmd.deploy')} />
               </button>
             ) : (
-              <button className="btn" data-action="garrisonPolicy" disabled={!complete}
+              <button className={`btn${justOn ? ' sqe-just-on' : ''}`} data-action="garrisonPolicy" disabled={!complete}
                 data-guide-cue={policyMission && complete ? '' : undefined} onClick={() => setView('policy')}>
                 <FitLabel text={t('squad.cmd.policy')} />
               </button>
@@ -417,7 +432,20 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           selectGlow
           cardPick
           cardPickInLevels
-          onPick={(officer) => { assign(picking, officer); setPicking(null); }}
+          onPick={(officer) => {
+            // 이미 선 장수면 먼저 묻는다 — 이 부대의 다른 줄(초안) · 다른 부대 · 농지 파수꾼. 같은 줄이면 그대로 닫는다
+            const j = draft.slots.findIndex((s) => s.officer === officer);
+            if (j === picking) { setPicking(null); return; }
+            if (j >= 0) { setDupe({ row: picking, officer, where: squad.role, piece: draft.slots[j]!.piece }); return; }
+            const duty = officerDuty(profile, officer);
+            if (duty && duty !== squad.role) {
+              const from = duty === 'guard' ? (profile.farmGuards ?? []) : profile.squads.find((s) => s.role === duty)?.picks ?? [];
+              const piece = from.find((p) => p.officer === officer)?.piece ?? 'Pawn';
+              setDupe({ row: picking, officer, where: duty, piece });
+              return;
+            }
+            assign(picking, officer); setPicking(null);
+          }}
           onClose={() => setPicking(null)}
         />
       )}
@@ -460,6 +488,34 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         />
       )}
 
+      {/* 이미 편성된 장수 — 「변경할까요?」 + 「현재: [소속][기물]」, [뒤로 가기](미색) 위 · [변경하기](옥색) 아래 (2026-12-03 기획자).
+          장수 고르기 · 장수 상세보다 위에 뜬다 */}
+      {dupe && (
+        <div className="modal-back sqe-dupe-back" data-modal="dupeOfficer" onClick={() => setDupe(null)}>
+          <div className="modal mod-plank sqe-leave sqe-dupe" onClick={(e) => e.stopPropagation()}>
+            {/* 명패는 「소속 변경」, 본문은 세 줄 — 「이미 편성된 장수입니다.」 · 「현재: [소속][기물]」 · 「변경할까요?」 (2026-12-03 기획자) */}
+            <p className="modal-ttl" data-field="dupeTitle">{t('squad.dupe.title')}</p>
+            <div className="row sqe-dupe-body" data-field="dupeBody">
+              <span>{t('squad.dupe.body')}</span>
+              <span className="sqe-dupe-now" data-field="dupeNow" data-where={dupe.where} data-piece={dupe.piece}>
+                <span>{t('squad.dupe.now')}</span>
+                {dupe.where === 'guard'
+                  ? <GameIcon name="bld-farm" label={t('place.farm')} />
+                  : <GameIcon name={ROLE_BADGE[dupe.where]} label={t(dupe.where === 'attack' ? 'squad.role.attack' : 'barracks.squad.defense')} />}
+                <PieceArt piece={dupe.piece} side={dupe.where === 'defense' ? 'defense' : 'attack'} />
+              </span>
+              <span>{t('squad.dupe.ask')}</span>
+            </div>
+            <button className="btn wide" data-action="dupeBack" onClick={() => setDupe(null)}>
+              <span className="lbl">{stripBackArrow(t('match.back'))}</span>
+            </button>
+            <button className="btn wide primary" data-action="dupeChange"
+              onClick={() => { assign(dupe.row, dupe.officer); setDupe(null); setPicking(null); }}>
+              <span className="lbl">{t('squad.dupe.ok')}</span>
+            </button>
+          </div>
+        </div>
+      )}
       {leaving && (
         <div className="modal-back" data-modal="leaveSquad" onClick={() => setLeaving(false)}>
           {/* 목판 팝업(환경설정 · 입장과 같은 화풍). [계속 고치기]는 미색 판, [나가기]는 붉은 판 — 「버리고 나간다」 (2026-11-17 기획자).
