@@ -24,12 +24,13 @@ import {
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import {
-  CityActionRejected, ackForgeOnServer, cancelForgeResearchOnServer, devFinishResearchOnServer, devGrantsEnabled,
+  CityActionRejected, ackForgeOnServer, cancelForgeResearchOnServer,
   startForgeResearchOnServer,
 } from '../meta/city.ts';
 import { currentSession } from '../meta/auth.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
+import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
@@ -130,12 +131,6 @@ export function ForgeScreen({ profile, onBack, onChange }: {
   const statusRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [devOpen, setDevOpen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void devGrantsEnabled().then((on) => { if (alive) setDevOpen(on); });
-    return () => { alive = false; };
-  }, []);
 
   const level = forgeLevel(profile);
   const state = forgeOf(profile);
@@ -249,8 +244,12 @@ export function ForgeScreen({ profile, onBack, onChange }: {
 
       {/* 명령 판 — 화면 바닥 */}
       <div className="place-body">
-        <section className="place-panel cmd-panel frg-home">
-          <div className="frg-buttons">
+        {/* 공용 바닥 명령 판(2026-12-03) — 말풍선은 단추 수에 안 세게 `extra`로.
+            축하가 떠 있는 동안은 말하지 않는다 — 마지막 연구의 「모두 마쳤다」가 축하 위에 겹쳤다 */}
+        <CmdPanel className="frg-home" extra={<>
+          <Say text={researchBlocked && level > 0 && notice.length === 0 ? researchBlocked : null} who="blacksmith" level={profile.cityLevel} name="researchBlocked" />
+          <Say text={error} who="blacksmith" level={profile.cityLevel} name="error" repeat />
+        </>}>
             {/* 연구 중이면 [연구하기] 자리에 붉은 [연구 취소] — 태학과 같은 그림 · 같은 자리 */}
             {research ? (
               <button className="btn wide ghost acd-cancel-research" data-action="cancelResearch" disabled={busy}
@@ -263,21 +262,8 @@ export function ForgeScreen({ profile, onBack, onChange }: {
                 <span className="lbl">{t('forge.btn.research')}</span>
               </button>
             )}
-            {/* 축하가 떠 있는 동안은 말하지 않는다 — 마지막 연구의 「모두 마쳤다」가 축하 위에 겹쳤다 */}
-            <Say text={researchBlocked && level > 0 && notice.length === 0 ? researchBlocked : null} who="blacksmith" level={profile.cityLevel} name="researchBlocked" />
-          </div>
-          <Say text={error} who="blacksmith" level={profile.cityLevel} name="error" repeat />
-        </section>
+        </CmdPanel>
 
-        {/* 1시간을 기다릴 수 없어 시험용으로 민다 — 태학과 같은 스위치(`SAMCHESS_DEV_GRANTS=1`) */}
-        {devOpen && <div className="devtools">
-          <span className="cap">개발용</span>
-          <button className="btn ghost sm" data-dev="finishResearch" disabled={busy || !research}
-            onClick={() => run(devFinishResearchOnServer)}>
-            연구 즉시 완료
-          </button>
-          <span className="dim">진행 중인 연구의 시작 시각을 1시간 당긴다.</span>
-        </div>}
       </div>
 
       {/* [연구하기] — 그 레벨의 후보에서 몫만큼. 판은 태학 [연구하기]와 같은 틀 */}
@@ -324,13 +310,11 @@ export function ForgeScreen({ profile, onBack, onChange }: {
                 <CityBonusMark profile={profile} keys={['forge']} atMs={now} />
               </div>
             </section>
-            <section className="place-panel cmd-panel frg-back">
-              <div className="frg-buttons">
-                <button className="btn wide" data-action="closePick" onClick={() => setModal(null)}>
-                  <span className="lbl">{t('forge.detail.close')}</span>
-                </button>
-              </div>
-            </section>
+            <CmdPanel className="frg-back">
+              <button className="btn wide" data-action="closePick" onClick={() => setModal(null)}>
+                <span className="lbl">{t('forge.detail.close')}</span>
+              </button>
+            </CmdPanel>
           </div>
         </div>
       )}

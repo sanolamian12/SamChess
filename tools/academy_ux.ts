@@ -21,7 +21,6 @@ import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profi
 import { shotDir } from './shotDir.ts';
 
 const BASE = 'http://localhost:5173';
-const API = 'http://localhost:8787';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('academy_ux');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
@@ -197,15 +196,10 @@ try {
   await page.click(amp);
   await page.click('[data-action="startResearch"]');
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
-  const grants = ((await (await fetch(`${API}/dev/status`)).json()) as { grants: boolean }).grants;
-  await page.waitForTimeout(1_500); // 화면이 `/dev/status`를 물어 올 시간
-  const devShown = !!await page.$('[data-dev="finishResearch"]');
-  if (devShown !== grants) fail(`개발용 지급 ${grants ? '켜짐' : '꺼짐'}인데 개발용 줄이 ${devShown ? '보인다' : '안 보인다'}`);
-  if (grants) {
-    await page.click('[data-dev="finishResearch"]');
-  } else {
-    // 스위치가 꺼져 있다 — 서버 쪽에서 시작 시각을 당기고 새로고침한다. 새로고침은 **메인**에
+  {
+    // 태학에는 개발용 [연구 즉시 완료]가 없다(2026-12-03 기획자 — 걷었다) — 서버 쪽에서 시작 시각을 당기고 새로고침한다. 새로고침은 **메인**에
     // 내려놓으므로 팝업도 메인에서 뜬다(전투가 아닌 모든 화면 — 그 자체가 확인할 거리다)
+    if (await page.$('[data-dev="finishResearch"]')) fail('태학에 개발용 [연구 즉시 완료]가 다시 보인다');
     const p = (await getProfile(uid))!;
     await saveProfileTrusted(uid, { ...p, academy: { ...p.academy!, research: { ...p.academy!.research!, startedAt: Date.now() - ACADEMY_RESEARCH_MS } } });
     await page.reload({ waitUntil: 'networkidle' });

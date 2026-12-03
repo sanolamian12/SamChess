@@ -40,13 +40,14 @@ import {
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import {
-  CityActionRejected, cancelResearchOnServer, devFinishResearchOnServer, devGrantsEnabled,
+  CityActionRejected, cancelResearchOnServer,
   startResearchOnServer,
 } from '../meta/city.ts';
 import { currentSession } from '../meta/auth.ts';
 import { pickTacticName, pickTacticText } from '../i18n/story.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
+import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -141,12 +142,6 @@ export function AcademyScreen({ profile, onBack, onChange }: {
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [devOpen, setDevOpen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void devGrantsEnabled().then((on) => { if (alive) setDevOpen(on); });
-    return () => { alive = false; };
-  }, []);
 
   const level = academyLevel(profile);
   const state = academyOf(profile);
@@ -236,8 +231,12 @@ export function AcademyScreen({ profile, onBack, onChange }: {
 
       {/* 명령 판 — 화면 바닥 */}
       <div className="place-body">
-        <section className="place-panel cmd-panel acd-home">
-          <div className="frg-buttons">
+        {/* 공용 바닥 명령 판(2026-12-03) — 말풍선은 단추 수에 안 세게 `extra`로 */}
+        <CmdPanel className="acd-home" extra={<>
+          {/* 안 되는 이유는 학사가 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */}
+          <Say text={researchBlocked && level > 0 ? researchBlocked : null} who="school" level={profile.cityLevel} name="researchBlocked" />
+          <Say text={error} who="school" level={profile.cityLevel} name="error" repeat />
+        </>}>
             {/* 연구 중이면 [연구하기] 자리에 **붉은 [연구 취소]**(`button_forcedcancel.png`) — 대장간 [제작 취소]와
                 같은 그림이다. 현황판에 붙어 있던 작은 [취소]는 이리로 옮겨 왔다(2026-09-22 기획자 지정) */}
             {research ? (
@@ -255,22 +254,8 @@ export function AcademyScreen({ profile, onBack, onChange }: {
                 <span className="lbl">{t('academy.btn.research')}</span>
               </button>
             )}
-            {/* 안 되는 이유는 제 단추 바로 밑에 — 끝에 몰면 어느 단추 이야기인지 모른다 */}
-            {/* 안 되는 이유는 학사가 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */}
-            <Say text={researchBlocked && level > 0 ? researchBlocked : null} who="school" level={profile.cityLevel} name="researchBlocked" />
-          </div>
-          <Say text={error} who="school" level={profile.cityLevel} name="error" repeat />
-        </section>
+        </CmdPanel>
 
-        {/* 1시간을 기다릴 수 없어 시험용으로 민다 — 병원의 강제 부상과 같은 스위치(`SAMCHESS_DEV_GRANTS=1`) */}
-        {devOpen && <div className="devtools">
-          <span className="cap">개발용</span>
-          <button className="btn ghost sm" data-dev="finishResearch" disabled={busy || !research}
-            onClick={() => run(devFinishResearchOnServer)}>
-            연구 즉시 완료
-          </button>
-          <span className="dim">진행 중인 연구의 시작 시각을 1시간 당긴다.</span>
-        </div>}
       </div>
 
       {/* [연구하기] — 한 레벨의 주제 셋. 판은 대장간 「지급할 장수 고르기」 그대로 */}
@@ -321,13 +306,11 @@ export function AcademyScreen({ profile, onBack, onChange }: {
                 {!instant && <CityBonusMark profile={profile} keys={['research']} atMs={now} />}
               </div>
             </section>
-            <section className="place-panel cmd-panel frg-back">
-              <div className="frg-buttons">
-                <button className="btn wide" data-action="closePick" onClick={() => setModal(null)}>
-                  <span className="lbl">{t('academy.close')}</span>
-                </button>
-              </div>
-            </section>
+            <CmdPanel className="frg-back">
+              <button className="btn wide" data-action="closePick" onClick={() => setModal(null)}>
+                <span className="lbl">{t('academy.close')}</span>
+              </button>
+            </CmdPanel>
           </div>
         </div>
       )}

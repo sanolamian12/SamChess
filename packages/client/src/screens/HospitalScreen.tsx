@@ -32,10 +32,11 @@ import {
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
-import { CityActionRejected, devGrantOnServer, devGrantsEnabled, healOnServer } from '../meta/city.ts';
+import { CityActionRejected, healOnServer } from '../meta/city.ts';
 import { currentSession } from '../meta/auth.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
 import { Say } from './Steward.tsx';
+import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -70,13 +71,6 @@ export function HospitalScreen({ profile, onBack, onChange }: {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** 개발용 줄은 서버가 개발용 지급을 **받을 때만** 그린다 — 꺼진 서버에서 남아 있으면 쓸 수 없는 단추다 */
-  const [devOpen, setDevOpen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void devGrantsEnabled().then((on) => { if (alive) setDevOpen(on); });
-    return () => { alive = false; };
-  }, []);
 
   const rooms = hospitalRooms(profile);
   const wards = hospitalWards(profile, now);
@@ -126,16 +120,6 @@ export function HospitalScreen({ profile, onBack, onChange }: {
     if (!more) setPicking(false);
   });
 
-  /** 개발용 — 건강한 장수 셋을 서버 시계로 다치게 한다(헌제는 규칙이 건너뛴다) */
-  const devInjure = (): void => {
-    const healthy = Object.entries(profile.roster)
-      .filter(([id, inst]) => !isInjured(inst, now) && officerById.get(id as OfficerId)?.grade !== 'E')
-      .slice(0, 3)
-      .map(([id]) => id as OfficerId);
-    if (healthy.length === 0) { setError('다치게 할 건강한 장수가 없습니다'); return; }
-    run(() => devGrantOnServer({ injure: healthy }));
-  };
-
   return (
     <ScreenChrome
       backdrop={buildingBackdrop('hospital')}
@@ -182,8 +166,11 @@ export function HospitalScreen({ profile, onBack, onChange }: {
 
       {/* 명령 판 — 화면 바닥(`.place-body`의 `margin-top: auto`) */}
       <div className="place-body">
-        <section className="place-panel cmd-panel hsp-home">
-          <div className="frg-buttons">
+        {/* 공용 바닥 명령 판(2026-12-03) — 말풍선은 단추 수에 안 세게 `extra`로. 안 되는 이유는 의원이 말한다(2026-11-19 기획자) */}
+        <CmdPanel className="hsp-home" extra={<>
+          <Say text={admitBlocked && rooms > 0 ? admitBlocked : null} who="doctor" level={profile.cityLevel} name="admitBlocked" />
+          <Say text={error} who="doctor" level={profile.cityLevel} name="error" repeat />
+        </>}>
             {/* 입원할 수 있을 때만 옥색 목판(`assets/icons/ui/button_primary.png` → `ui/btn-primary.png`) */}
             <button
               className={`btn wide${admitBlocked === null ? ' primary' : ''}`}
@@ -193,22 +180,8 @@ export function HospitalScreen({ profile, onBack, onChange }: {
             >
               <span className="lbl"><GameIcon name="hosp-admit" label={t('hospital.admit')} text /></span>
             </button>
-            {/* 안 되는 이유는 제 단추 바로 밑에 — 끝에 몰면 어느 단추 이야기인지 모른다 */}
-            {/* 안 되는 이유는 의원이 말한다(2026-11-19 기획자) */}
-            <Say text={admitBlocked && rooms > 0 ? admitBlocked : null} who="doctor" level={profile.cityLevel} name="admitBlocked" />
-          </div>
-          <Say text={error} who="doctor" level={profile.cityLevel} name="error" repeat />
-        </section>
+        </CmdPanel>
 
-        {/* 부상을 만드는 길이 전투에서 지는 것뿐이라 병원을 시험하려면 판을 져야 했다.
-            장터의 개발용 지급과 같은 스위치(`SAMCHESS_DEV_GRANTS=1`)이고, **꺼져 있으면 줄째 안 그린다** */}
-        {devOpen && <div className="devtools">
-          <span className="cap">개발용</span>
-          <button className="btn ghost sm" data-dev="injure" disabled={busy} onClick={devInjure}>
-            장수 3명 부상시키기
-          </button>
-          <span className="dim">서버 시계로 부상을 찍는다. 헌제는 빠진다.</span>
-        </div>}
       </div>
 
       {picking && (

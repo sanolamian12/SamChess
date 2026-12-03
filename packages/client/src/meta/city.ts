@@ -259,15 +259,11 @@ export const cancelResearchOnServer = (): Promise<PlayerProfile | null> => post(
 /** 축하 팝업을 봤다 — 서버의 `notice`를 비운다 */
 export const ackResearchOnServer = (): Promise<PlayerProfile | null> => post('/academy/ack', {});
 
-/** 개발용 — 진행 중인 연구를 지금 끝낸다(`/dev/grant`의 `finishResearch`) */
 /**
  * 태학 연구 되돌리기 — 금화 10냥 (2026-09-24부터 **장터 [도시 물자]에서 사고 바로 쓴다**, pptx 87쪽).
  * 금화가 서버 소유라 못 닿으면 물러나지 않는다.
  */
 export const resetAcademyOnServer = (): Promise<PlayerProfile | null> => post('/academy/reset', {});
-
-export const devFinishResearchOnServer = (): Promise<PlayerProfile | null> =>
-  post('/dev/grant', { finishResearch: true });
 
 // ── 튜토리얼 (G3, 2026-10-22) ─────────────────────────────────────
 

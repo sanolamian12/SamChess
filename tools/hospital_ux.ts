@@ -20,7 +20,6 @@ import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profi
 import { shotDir } from './shotDir.ts';
 
 const BASE = 'http://localhost:5173';
-const API = 'http://localhost:8787';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('hospital_ux');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
@@ -107,17 +106,11 @@ try {
   if (await page.$('[data-action="backBottom"]')) fail('판 아래 [뒤로 가기]가 아직 있다');
   ok('[입원시키기]는 옥색 · 판 아래 [뒤로 가기] 없음');
 
-  const grants = ((await (await fetch(`${API}/dev/status`)).json()) as { grants: boolean }).grants;
-  await page.waitForTimeout(1_500); // 화면이 `/dev/status`를 물어 올 시간
-  const devShown = !!await page.$('[data-dev="injure"]');
-  if (devShown !== grants) fail(`개발용 지급 ${grants ? '켜짐' : '꺼짐'}인데 개발용 줄이 ${devShown ? '보인다' : '안 보인다'}`);
-  ok(`개발용 줄이 스위치(${grants ? '켜짐' : '꺼짐'})와 같이 ${devShown ? '보인다' : '숨는다'}`);
-
-  step(grants ? '개발용 — 장수 3명 부상시키기' : '스위치가 꺼져 있다 — 서버 쪽에서 셋을 더 다치게 한다');
+  // 병원에는 개발용 [장수 3명 부상시키기]가 없다(2026-12-03 기획자 — 걷었다) — 서버 쪽에서 셋을 더 다치게 하고 다시 들어온다
+  if (await page.$('[data-dev="injure"]')) fail('병원에 개발용 [장수 3명 부상시키기]가 다시 보인다');
+  step('서버 쪽에서 셋을 더 다치게 한다');
   const injuredBefore = await page.textContent('[data-field="injured"]');
-  if (grants) {
-    await page.click('[data-dev="injure"]');
-  } else {
+  {
     const cur = (await getProfile(uid))!;
     await saveProfileTrusted(uid, applyInjuries(cur, own.slice(2, 5) as OfficerId[], Date.now()));
     await page.reload({ waitUntil: 'networkidle' });

@@ -9501,7 +9501,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .hsp-ward[data-state="healing"] .hsp-ward-st { color: #9b2c1f; font-weight: 700; }
 .hsp-ward[data-state="cooldown"] .hsp-ward-st { color: #6b5a45; }
 .hsp-ward[data-state="empty"] .hsp-ward-st { color: #2f6b52; font-weight: 700; }
-.hsp-home .frg-buttons .hint { margin: -.1rem 0 .1rem; text-align: center; font-size: .9rem; }
 
 /* 입원 팝업 — 판때기는 대장간 확인 팝업(`.modal.frg-confirm`)을 그대로 빌리고 폭만 넓힌다 */
 .modal.frg-confirm.hsp-pick { max-width: 21rem; width: calc(100% - 2rem); }
@@ -9946,11 +9945,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   .brs-sheet, .brs-sheet.out { mask-image: none; }
 }
 
-/* 바닥 명령 판 — [파수꾼 관리](홈)와 [뒤로 가기](파수꾼 관리)가 **같은 판·같은 높이**다
-   (2026-09-21 지정). 아이콘이 든 단추가 글자만 든 단추보다 키가 커서, 걸음을 옮길 때마다
-   판이 들썩였다 — 단추 높이를 못 박고 판 안 여백도 하나로 둔다 */
-.scr-building-farm .frm-cmd .frg-buttons { margin-top: 0; }
-.scr-building-farm .frm-cmd .btn.wide { height: 2.75rem; min-height: 0; padding-block: 0; }
 
 /* 파수꾼 관리 — 목록은 현황판 바로 밑, 명령 판은 바닥(대장간 제작 목록과 같은 결) */
 .scr-building-farm .place-body.frm-body-guards {
