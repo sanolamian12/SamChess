@@ -552,8 +552,9 @@ LEVEL_BADGE_H = 120
 # 장수 배지는 **가로 폭**을 맞춘다 (2026-12-04 기획자 — 「Lv3이 Lv1보다 작아 보인다」 · 「날씬한 것 · 뚱뚱한 것이 있다」).
 # Lv2부터 위에 보석, Lv5부터 아래에 뾰족한 끝이 붙어, 그림 높이를 120px로 맞추면 레벨이 높을수록 몸통이 작고 폭이 좁아졌다(98 → 80px).
 # 몸통 높이를 맞춰 봤더니 원본 몸통의 가로세로 비가 장마다 달라 폭이 90~98px로 갈렸다 — 그래서 폭을 맞춘다(몸통 폭 = 그림 폭).
-# 폭은 옛 Lv1의 폭(98px). 높이는 장마다 다르고, 몸통(`badge_body_rows`)의 세로 가운데가 캔버스 가운데에 오게 위아래를 투명하게 채운다 —
-# 화면은 폭으로 그리고, 높은 장은 줄 간격을 그만큼 더 잡는다. 건물 배지(bld-*)는 옛 법(전체 높이 120) 그대로.
+# 폭은 옛 Lv1의 폭(98px). 캔버스 높이는 열 장이 같고(가장 높은 Lv9에 맞춰 150px) 몸통(`badge_body_rows`)의 세로 가운데가 캔버스
+# 가운데에 오게 위아래를 투명하게 채운다 — 화면은 높이로 그려도 폭이 같고, 줄 간격은 가장 높은 장에 맞춰진다.
+# 옛 120px 높이 그림에서 바꾸며 화면의 배지 높이를 150 / 120 = 1.25배로 올렸다(`style.css`의 `.lv-badge` 규칙들 · `.city-badge > img`). 건물 배지(bld-*)는 옛 법(전체 높이 120) 그대로.
 LEVEL_BADGE_W = 98
 
 # 건물 레벨 배지 (2026-11-19 기획자) — 한 장에 5 × 1, Lv1 ~ Lv5(건물 최대 레벨). 장수 레벨 배지와 같은 법으로 자른다
@@ -1177,16 +1178,21 @@ def build_level_badges(path: Path, count: int = LEVEL_BADGE_COUNT, rows: int = 2
     if width is None:
         return [resize_alpha(im, (round(im.width * LEVEL_BADGE_H / im.height), LEVEL_BADGE_H)) for im in pieces]
     # 폭 맞추기 — 장마다 그림 폭이 `width`가 되게 줄이고(원본보다 키우지 않는다), 몸통의 세로 가운데를 캔버스 가운데에 둔다.
-    out: list[Image.Image] = []
+    # 캔버스 높이는 열 장이 같다 — 장식이 가장 멀리 나간 장에 맞춘다. 그래서 화면이 높이로 그려도 폭이 같고,
+    # 배지 자리는 언제나 가장 높은 장만큼이다(줄 간격이 레벨마다 흔들리지 않는다).
+    scaled: list[tuple[Image.Image, float]] = []
     for im in pieces:
         if im.width < width:
             raise SystemExit(f"레벨 배지: 폭 {im.width}px를 {width}px로 맞추려면 키워야 한다 — LEVEL_BADGE_W를 낮춘다")
         top, bottom = badge_body_rows(np.asarray(im))
         s = width / im.width
         small = resize_alpha(im, (width, round(im.height * s)))
-        c = (top + bottom) / 2 * s
-        canvas = Image.new("RGBA", (width, 2 * math.ceil(max(c, small.height - c))), (0, 0, 0, 0))
-        canvas.paste(small, (0, round(canvas.height / 2 - c)))
+        scaled.append((small, (top + bottom) / 2 * s))
+    canvas_h = 2 * math.ceil(max(max(c, im.height - c) for im, c in scaled))
+    out: list[Image.Image] = []
+    for small, c in scaled:
+        canvas = Image.new("RGBA", (width, canvas_h), (0, 0, 0, 0))
+        canvas.paste(small, (0, round(canvas_h / 2 - c)))
         out.append(canvas)
     return out
 
