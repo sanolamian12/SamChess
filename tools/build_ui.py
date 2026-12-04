@@ -303,6 +303,41 @@ GLOW_FADE = (0.55, 0.97)
 GLOW_HAZE = (0.4, 0.8, 30.0)
 """(깎기 시작하는 반지름, 다 깎는 반지름, 그때 바닥 밝기) — 이 밝기 밑은 0, 위는 0~255로 다시 편다"""
 
+GLOW_MATCH: dict[str, str] = {"blink_red": "blink_purple", "blink_blue": "blink_purple", "blink_green": "blink_purple"}
+"""S급(자주)처럼 은은하게 맞추는 섬광 (2026-12-04 기획자 — 「A · B · C급 섬광이 S급보다 강하다」). 원본이 채도 0.8로 짙고
+(자주는 0.45, 파스텔) 푸른 · 초록은 빛줄기도 촘촘해 같은 화면에서 훨씬 세게 보였다. 굽기가 기준 그림에 두 가지를 맞춘다 —
+투명도로 가중한 **채도**(빛의 색을 흰 쪽으로 푼다), 그다음 나무 바탕(`GLOW_MATCH_BG`) 위에 얹었을 때 바탕과의 **평균 차이**
+(투명도에 배율을 곱한다). 숫자를 손으로 적지 않으니 원본이 바뀌어도 따라온다. 기준은 표에서 먼저 구워져야 한다(`GLOWS` 순서)"""
+
+GLOW_MATCH_BG = np.array([120.0, 90.0, 60.0], dtype=np.float32)
+"""세기를 재는 바탕 — 화면의 판때기 · 나무 색쯤"""
+
+
+def _glow_strength(color: np.ndarray, alpha: np.ndarray) -> tuple[float, float]:
+    """(투명도로 가중한 채도, 바탕 위에 얹었을 때 바탕과의 평균 차이)"""
+    a = alpha / 255.0
+    mx, mn = color.max(axis=2), color.min(axis=2)
+    sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1.0), 0.0)
+    weighted_sat = float((sat * a).sum() / max(a.sum(), 1e-6))
+    comp = color * a[..., None] + GLOW_MATCH_BG * (1 - a[..., None])
+    return weighted_sat, float(np.abs(comp - GLOW_MATCH_BG).sum(axis=2).mean())
+
+
+def glow_match(color: np.ndarray, alpha: np.ndarray, ref: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """`color` · `alpha`를 기준 세기 `ref`(`_glow_strength`)에 맞춘다 — `GLOW_MATCH` 참조"""
+    sat, _ = _glow_strength(color, alpha)
+    if sat > ref[0] > 0:
+        mx = color.max(axis=2, keepdims=True)
+        color = mx - (mx - color) * (ref[0] / sat)
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        g = (lo + hi) / 2
+        if _glow_strength(color, alpha * g)[1] > ref[1]:
+            hi = g
+        else:
+            lo = g
+    return color, alpha * lo
+
 
 def _smooth(t: np.ndarray) -> np.ndarray:
     t = np.clip(t, 0, 1)
@@ -1504,7 +1539,8 @@ def main() -> int:
             missing.append(f"{stem}.png/.jpg")
             continue
         dst = OUT_UI / out_name
-        if up_to_date(dst, src):
+        ref_name = GLOWS[GLOW_MATCH[stem]][0] if stem in GLOW_MATCH else None
+        if up_to_date(dst, src) and (ref_name is None or up_to_date(dst, OUT_UI / ref_name)):
             skipped += 1
             continue
         with Image.open(src) as im:
@@ -1520,6 +1556,10 @@ def main() -> int:
         # 색은 원래 밝기로 편다 — 지운 뒤의 투명도로 나누면 옅어진 자리가 하얗게 탄다
         color = np.where(bright[..., None] > 0, rgb * 255.0 / np.maximum(bright[..., None], 1.0), 0)
         alpha = glow_fade(bright)
+        if ref_name is not None:
+            with Image.open(OUT_UI / ref_name) as im:
+                ref = np.asarray(im.convert("RGBA"), dtype=np.float32)
+            color, alpha = glow_match(color, alpha, _glow_strength(ref[..., :3], ref[..., 3]))
         out = np.dstack([np.clip(color, 0, 255), alpha]).astype(np.uint8)
         Image.fromarray(out, "RGBA").save(dst, optimize=True)
         made_frames.append(out_name)
