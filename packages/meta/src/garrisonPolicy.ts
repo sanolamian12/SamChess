@@ -21,11 +21,11 @@
 
 import { TACTICS, combatantById } from '@samchess/data';
 import {
-  CHANCE_STEPS, EXCLUDED_TACTICS, MAX_TACTIC_RULES, POLICY_ROUTES, ROUTE_STANCES, SKILL_CONDITIONS, TACTIC_CONDITIONS,
+  CHANCE_STEPS, EXCLUDED_TACTICS, MAX_TACTIC_RULES, TACTIC_AIMS, POLICY_ROUTES, ROUTE_STANCES, SKILL_CONDITIONS,
   defaultSkillRules, defaultStances, defaultTacticRules, stancesFor,
 } from '@samchess/rules';
 import type {
-  DefensePolicy, DefenseStance, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillCondition, SkillRule, TacticCondition, TacticId, TacticRule,
+  DefensePolicy, DefenseStance, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillCondition, SkillRule, TacticAim, TacticId, TacticRule,
 } from '@samchess/rules';
 import { tacticsOf } from './profile.ts';
 import { squadById } from './squads.ts';
@@ -57,11 +57,14 @@ export const tacticsTabOpen = (profile: PlayerProfile, squad: Squad): boolean =>
 /** [고유기술] 탭이 열리는가 — 수비군에 고유기술을 가진 장수가 있다 (pptx 122쪽) */
 export const skillsTabOpen = (squad: Squad): boolean => squad.picks.some((p) => hasSkill(p.officer));
 
-/** 기본 방침 — 행동은 편성 순서, 책략은 표에서 수비군이 가진 줄, 고유기술은 등급 순 */
-export function defaultPolicy(profile: PlayerProfile, squad: Squad): DefensePolicy {
+/**
+ * 기본 방침 — 행동은 편성 순서, 고유기술은 등급 순. **책략은 비어 있다** — 수비군 설정에서 1 · 2 · 3순위에 등록한 책략만 쓴다
+ * (2026-12-04 기획자 — 지정한 적이 없으면 칸이 빈 채로 보인다). 계정이 없는 명단(`entriesDefaultPolicy`)은 예전처럼 표에서 낸다
+ */
+export function defaultPolicy(_profile: PlayerProfile, squad: Squad): DefensePolicy {
   return {
     stances: defaultStances(squad.picks.map((p) => p.piece)),
-    tactics: defaultTacticRules(squadPolicyTactics(profile, squad)),
+    tactics: [],
     skills: defaultSkillRules(squad.picks.map((p) => p.officer)),
   };
 }
@@ -175,17 +178,23 @@ export function normalizePolicy(raw: unknown): SquadPolicy | undefined {
 
   if (Array.isArray(r.tactics)) {
     const rules: TacticRule[] = [];
+    const seen = new Set<string>();
     for (const v of r.tactics) {
       if (!v || typeof v !== 'object') continue;
       const x = v as Record<string, unknown>;
       if (typeof x.tactic !== 'string' || !policyTactic(x.tactic)) continue;
-      if (!TACTIC_CONDITIONS.includes(x.when as TacticCondition)) continue;
+      // 옛 줄의 사용 조건(`when`) · [사용 안 함] 줄(`off`)은 버린다 — 누구에게는 책략의 두 갈래(`TACTIC_AIMS`) 중 하나(2026-12-04).
+      // 같은 장수 · 같은 책략의 두 번째 줄도 버린다(엔진은 첫 줄만 본다)
+      if (x.off === true) continue;
       const caster = typeof x.caster === 'string' && x.caster ? (x.caster as OfficerId) : null;
-      const illusion = tacticDef.get(x.tactic)!.school === 'illusion';
-      const chance = illusion && typeof x.minChance === 'number' && CHANCE_STEPS.includes(x.minChance) ? x.minChance : undefined;
+      const k = `${caster ?? '*'}/${x.tactic}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const chance = typeof x.minChance === 'number' && CHANCE_STEPS.includes(x.minChance) ? x.minChance : undefined;
       rules.push({
-        caster, tactic: x.tactic as TacticId, when: x.when as TacticCondition,
+        caster, tactic: x.tactic as TacticId,
         ...(chance !== undefined ? { minChance: chance } : {}),
+        ...(typeof x.aim === 'string' && TACTIC_AIMS[x.tactic]?.[1] === x.aim ? { aim: x.aim as TacticAim } : {}),
       });
       if (rules.length >= MAX_TACTIC_RULES) break;
     }

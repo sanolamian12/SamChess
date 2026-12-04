@@ -9,12 +9,13 @@ import assert from 'node:assert/strict';
 
 import { createBattle } from '../src/battle.ts';
 import { autoBattle, takeTurn } from '../src/ai.ts';
-import { checkTimeLimit, chebyshev, supplyDepotOf } from '../src/state.ts';
+import { checkTimeLimit, chebyshev, supplyDepotOf, threatRangeFor } from '../src/state.ts';
 import { SIEGE_CASTLE_CENTER, inSiegeCastle } from '../src/siege.ts';
 import {
-  DEFAULT_TACTIC_TABLE, POLICY_TUNING, defaultSkillRules, defaultStances, defaultTacticRules, routeAim, routePreview, routeZones, stancesFor,
+  CHANCE_STEPS, DEFAULT_TACTIC_TABLE, POLICY_TUNING, SIEGE_FIRE_STRIP, chooseRuleTactic, defaultSkillRules, defaultStances, defaultTacticRules, routeAim, routePreview, routeZones, stancesFor,
 } from '../src/policy.ts';
 import { legalMoves } from '../src/pieces.ts';
+import { illusionChance } from '../src/effects.ts';
 import type {
   BattleEvent, BattleState, DefensePolicy, DefenseStance, OfficerId, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule,
 } from '../src/types.ts';
@@ -214,11 +215,11 @@ test('방침이 없는 진영(공격자)과 방침 없는 판의 수는 기본 A
 // ── 책략 방침 ─────────────────────────────────────────────────
 
 /** 장합(Bishop)이 관우(Rock — 대각선으로 친다)와 조우 중이고, 가후(Queen)가 증폭 · 공포를 안다 — 가후의 차례 */
-function engaged(tactics: TacticRule[]): BattleState {
-  const rosters = { P1: ATTACK, P2: [GARRISON[0]!, GARRISON[1]!, R('ga-hu', 'Queen')] };
+function engaged(tactics: TacticRule[], queen = 'ga-hu'): BattleState {
+  const rosters = { P1: ATTACK, P2: [GARRISON[0]!, GARRISON[1]!, R(queen, 'Queen')] };
   let s = place(siege({ ...EMPTY, stances: { Queen: 'advance' }, tactics }, 1, rosters), {
     'P2-King': { x: 12, y: 2 }, 'P2-Bishop': { x: 10, y: 9 }, 'P2-Queen': { x: 3, y: 4 },
-    'P1-King': { x: 22, y: 13 }, 'P1-Rock': { x: 11, y: 10 }, 'P1-Pawn': { x: 16, y: 13 },
+    'P1-King': { x: 22, y: 13 }, 'P1-Rock': { x: 11, y: 9 }, 'P1-Pawn': { x: 16, y: 13 },
   });
   s = learn(s, U('P2-Queen'), [TID('jeung-pok'), TID('gong-po')]);
   const t = giveControl(s, U('P2-Queen'));
@@ -230,7 +231,7 @@ const castOf = (events: BattleEvent[]) => events.find((e) => e.e === 'tacticCast
   { tactic: string; target?: string } | undefined;
 
 test('책략 방침 — 「아군이 적군과 조우」면 조우한 아군에게 증폭, 줄이 없으면 안 쓴다', () => {
-  const rule: TacticRule = { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' };
+  const rule: TacticRule = { caster: null, tactic: TID('jeung-pok') };
   const cast = castOf(takeTurn(engaged([rule])).events);
   assert.equal(cast?.tactic, 'jeung-pok');
   assert.equal(cast?.target, 'P2-Bishop', '해당 아군 = 조우 중인 장합');
@@ -238,20 +239,20 @@ test('책략 방침 — 「아군이 적군과 조우」면 조우한 아군에�
 });
 
 test('책략 방침 — 특정 장수 줄은 그 장수의 차례에만, 확률 조건이 안 서면 다음 줄', () => {
-  const other: TacticRule = { caster: O('jo-jo'), tactic: TID('jeung-pok'), when: 'allyEngaged' };
+  const other: TacticRule = { caster: O('jo-jo'), tactic: TID('jeung-pok') };
   assert.equal(castOf(takeTurn(engaged([other])).events), undefined, '조조의 줄은 가후가 안 쓴다');
 
-  const sure: TacticRule = { caster: null, tactic: TID('gong-po'), when: 'allyEngaged', minChance: 90 };
-  const fallback: TacticRule = { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' };
+  const sure: TacticRule = { caster: null, tactic: TID('gong-po'), minChance: 90 };
+  const fallback: TacticRule = { caster: null, tactic: TID('jeung-pok') };
   const cast = castOf(takeTurn(engaged([sure, fallback])).events);
   assert.equal(cast?.tactic, 'jeung-pok', '가후의 공포(관우에게 36%)는 90%에 못 미쳐 건너뛴다');
 
-  const loose: TacticRule = { caster: null, tactic: TID('gong-po'), when: 'allyEngaged', minChance: 10 };
+  const loose: TacticRule = { caster: null, tactic: TID('gong-po'), minChance: 30 };
   assert.equal(castOf(takeTurn(engaged([loose, fallback])).events)?.tactic, 'gong-po');
 });
 
 test('책략 방침 — 칠 수 있으면 공격이 먼저다(2026-10-31), 못 치면 책략', () => {
-  const rule: TacticRule = { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' };
+  const rule: TacticRule = { caster: null, tactic: TID('jeung-pok') };
   // 가후를 관우 곁에 세운다 — 조건(장합이 관우와 조우)도 서 있고 칠 수도 있다
   const s = place(engaged([rule]), { 'P2-Queen': { x: 11, y: 9 } });
   const events = takeTurn(s).events;
@@ -262,9 +263,118 @@ test('책략 방침 — 칠 수 있으면 공격이 먼저다(2026-10-31), 못 �
 });
 
 test('책략 방침 — 조건이 안 서면(조우 없음) 쓰지 않는다', () => {
-  const rule: TacticRule = { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' };
+  const rule: TacticRule = { caster: null, tactic: TID('jeung-pok') };
   const s = place(engaged([rule]), { 'P1-Rock': { x: 22, y: 10 } });
   assert.equal(castOf(takeTurn(s).events), undefined);
+});
+
+test('책략 방침 — 장수마다 앞 셋(1 · 2 · 3순위)만 쓰고, 차례가 순위다 (2026-12-04)', () => {
+  // 가후가 아는 넷 — 침묵 · 탈진 · 회복은 지금 대상이 없다(HP 넉넉). 증폭만 선다
+  const four = (order: string[]): BattleState => learn(engaged(order.map((t) => ({ caster: O('ga-hu'), tactic: TID(t) }))),
+    U('P2-Queen'), [TID('chim-muk'), TID('tal-jin'), TID('hoe-bok'), TID('jeung-pok')]);
+  assert.equal(castOf(takeTurn(four(['chim-muk', 'tal-jin', 'hoe-bok', 'jeung-pok'])).events), undefined, '4순위는 안 쓴다');
+  assert.equal(castOf(takeTurn(four(['chim-muk', 'tal-jin', 'jeung-pok', 'hoe-bok'])).events)?.tactic, 'jeung-pok', '3순위는 쓴다');
+  // 모르는 책략의 줄은 자리를 차지하지 않는다
+  assert.equal(castOf(takeTurn(four(['cho-seon', 'chim-muk', 'tal-jin', 'jeung-pok'])).events)?.tactic, 'jeung-pok', '모르는 초선은 순위를 차지하지 않아 증폭이 3순위');
+  // 순위 — 공포를 앞에 두면 공포가 먼저다
+  const fear: TacticRule = { caster: O('ga-hu'), tactic: TID('gong-po') };
+  const amp: TacticRule = { caster: O('ga-hu'), tactic: TID('jeung-pok') };
+  assert.equal(castOf(takeTurn(engaged([fear, amp])).events)?.tactic, 'gong-po');
+  assert.equal(castOf(takeTurn(engaged([amp, fear])).events)?.tactic, 'jeung-pok');
+});
+
+test('책략 방침 — 대상 갈래 (A) · (B)는 이동+공격 범위로 잰다 (2026-12-04)', () => {
+  const reaches = (st: BattleState, from: string, to: string): boolean => {
+    const p = st.units[U(to)]!.pos;
+    return threatRangeFor(st, U(from)).some((c) => c.x === p.x && c.y === p.y);
+  };
+  // 증폭 (B) — 자신의 이동+공격 범위 안에 적 King이 있는 아군. King이 멀면 안 쓰고, 장합 곁으로 오면 장합에게
+  const amp = (king: { x: number; y: number }): BattleState => place(engaged([{ caster: null, tactic: TID('jeung-pok'), aim: 'allyReachKing' }]), { 'P1-King': king });
+  assert.equal(castOf(takeTurn(amp({ x: 22, y: 13 })).events), undefined, '적 King이 아무의 범위에도 없으면 안 쓴다');
+  const near = amp({ x: 10, y: 10 });
+  const ampCast = castOf(takeTurn(near).events);
+  assert.ok(ampCast?.target && reaches(near, String(ampCast.target), 'P1-King'), `적 King이 닿는 아군에게(${ampCast?.target})`);
+  // 함정 — (A) 자신의 범위 안에 아군이 있는 적군 · (B) 아군의 범위 안에 있는 적군
+  const trap = (aim?: 'foeInReach'): BattleState => {
+    const t = learn(engaged([{ caster: null, tactic: TID('ham-jeong'), ...(aim ? { aim } : {}), minChance: 30 }]), U('P2-Queen'), [TID('ham-jeong')]);
+    t.units[U('P2-Queen')]!.mp = 20;
+    return t;
+  };
+  const a = trap();
+  const ta = castOf(takeTurn(a).events);
+  assert.ok(ta?.target && ['P2-King', 'P2-Bishop', 'P2-Queen'].some((m) => reaches(a, String(ta.target), m)), `(A)는 아군이 닿는 적(${ta?.target})`);
+  const b = trap('foeInReach');
+  const tb = castOf(takeTurn(b).events);
+  assert.ok(tb?.target && ['P2-King', 'P2-Bishop', 'P2-Queen'].some((m) => reaches(b, m, String(tb.target))), `(B)는 아군의 범위 안의 적(${tb?.target})`);
+});
+
+test('책략 방침 — 탈진 (B)는 MP가 0인 적군 · 초선 (B)는 제 King을 칠 수 있는 적군 (2026-12-04)', () => {
+  const tired = (): BattleState => {
+    const t = learn(engaged([{ caster: null, tactic: TID('tal-jin'), aim: 'foeNoMp', minChance: 30 }]), U('P2-Queen'), [TID('tal-jin')]);
+    t.units[U('P2-Queen')]!.mp = 20;
+    for (const u of Object.values(t.units)) if (u.side === 'P1') u.mp = 3;
+    return t;
+  };
+  assert.equal(castOf(takeTurn(tired()).events), undefined, 'MP가 남아 있으면 안 쓴다');
+  const t = tired();
+  t.units[U('P1-Pawn')]!.mp = 0;
+  assert.equal(castOf(takeTurn(t).events)?.target, 'P1-Pawn');
+
+  const charm = (rock: { x: number; y: number }): BattleState => {
+    const c = learn(place(engaged([{ caster: null, tactic: TID('cho-seon'), aim: 'foeReachOwnKing', minChance: 30 }]), { 'P1-Rock': rock }), U('P2-Queen'), [TID('cho-seon')]);
+    c.units[U('P2-Queen')]!.mp = 20;
+    return c;
+  };
+  const far = charm({ x: 11, y: 9 });
+  assert.ok(!threatRangeFor(far, U('P1-Rock')).some((p) => p.x === 22 && p.y === 13), '검사 전제 — 관우가 제 King에서 멀다');
+  assert.ok(castOf(takeTurn(far).events)?.target !== 'P1-Rock', '제 King에 안 닿는 적은 안 고른다');
+  const close = charm({ x: 21, y: 12 });
+  const cc = castOf(takeTurn(close).events);
+  assert.ok(cc === undefined || threatRangeFor(close, U(String(cc.target))).some((p) => p.x === 22 && p.y === 13), `제 King에 닿는 적만(${cc?.target})`);
+});
+
+test('책략 방침 — 지원책도 발동 확률 하한을 본다 (2026-12-04)', () => {
+  // 지력이 낮은 허저(25)가 장합(62)에게 — 가후(96)면 100%라 하한이 서지 않는다
+  const engaged_ = (tactics: TacticRule[]): BattleState => engaged(tactics, 'heo-jeo');
+  const s = engaged_([]);
+  const chance = illusionChance(s, U('P2-Queen'), TID('jeung-pok'), U('P2-Bishop'))!;
+  assert.ok(chance > 0 && chance < 100, `증폭의 성공률이 확률이어야 검사가 선다(${chance})`);
+  const above = CHANCE_STEPS.find((n) => n > chance);
+  const below = [...CHANCE_STEPS].reverse().find((n) => n <= chance);
+  if (above !== undefined) assert.equal(castOf(takeTurn(engaged_([{ caster: null, tactic: TID('jeung-pok'), minChance: above }])).events), undefined);
+  if (below !== undefined) assert.equal(castOf(takeTurn(engaged_([{ caster: null, tactic: TID('jeung-pok'), minChance: below }])).events)?.tactic, 'jeung-pok');
+  assert.ok(above !== undefined || below !== undefined);
+});
+
+test('책략 방침 — 침묵 · 탈진은 HP 절반 이하 적군에게만', () => {
+  const rule: TacticRule = { caster: null, tactic: TID('chim-muk') };
+  const base = (): BattleState => {
+    const s = engaged([rule]);
+    return learn(s, U('P2-Queen'), [TID('chim-muk')]);
+  };
+  assert.equal(castOf(takeTurn(base()).events), undefined, '모두 HP가 넉넉하면 안 쓴다');
+  const s = base();
+  const pawn = s.units[U('P1-Pawn')]!;
+  pawn.hp = Math.floor(pawn.maxHp / 2);
+  const cast = castOf(takeTurn(s).events);
+  assert.equal(cast?.target, 'P1-Pawn');
+});
+
+test('책략 방침 — 화계 (A)는 성 앞 띠(K5 ~ O5)의 불 안 붙은 칸, 적에게 가까운 칸부터 (2026-12-04)', () => {
+  assert.deepEqual(SIEGE_FIRE_STRIP.map((p) => `${String.fromCharCode(65 + p.x)}${p.y + 1}`), ['K5', 'L5', 'M5', 'N5', 'O5']);
+  const rule: TacticRule = { caster: null, tactic: TID('hwa-gye') };
+  const at = (rock: { x: number; y: number }): BattleState => {
+    const s = learn(place(engaged([rule]), { 'P1-Rock': rock, 'P2-Bishop': { x: 3, y: 12 } }), U('P2-Queen'), [TID('hwa-gye')]);
+    s.units[U('P2-Queen')]!.mp = 20;
+    return s;
+  };
+  const cast = (s: BattleState) => chooseRuleTactic(s, U('P2-Queen'), [rule]) as { tactic: string; target?: { x: number; y: number } } | undefined;
+  const ev = cast(at({ x: 14, y: 7 }));
+  assert.equal(ev?.tactic, 'hwa-gye', '적이 멀어도 띠에 놓는다');
+  assert.deepEqual(ev?.target, { x: 14, y: 4 }, '적에게 가장 가까운 칸(O5)');
+  const lit = at({ x: 14, y: 7 });
+  lit.terrain.push({ pos: { x: 14, y: 4 }, terrain: 'fire' } as never);
+  assert.deepEqual(cast(lit)?.target, { x: 13, y: 4 }, '불이 붙은 칸은 건너뛴다');
 });
 
 // ── 고유기술 방침 ─────────────────────────────────────────────

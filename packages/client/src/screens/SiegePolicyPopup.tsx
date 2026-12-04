@@ -9,8 +9,11 @@
 import { useState } from 'react';
 import { combatantById, skillById, tacticById } from '@samchess/data';
 import type { DefensePolicy, OfficerId, PieceType, TacticId } from '@samchess/rules';
+import { MAX_TACTIC_SLOTS, ruleAim } from '@samchess/rules';
+import type { StringKey } from '../i18n/index.ts';
 import { t } from '../i18n/index.ts';
 import { pickOfficerNameById, pickSkillName, pickTacticNameById } from '../i18n/story.ts';
+import { aimNodes } from './aimText.tsx';
 
 const officerName = (id: OfficerId): string => pickOfficerNameById(id, combatantById.get(id)?.name ?? id);
 const tacticName = (id: TacticId): string => pickTacticNameById(id, tacticById.get(id)?.name ?? id);
@@ -26,6 +29,14 @@ export interface SiegePolicyView {
 export function SiegePolicyPopup({ view }: { view: SiegePolicyView }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const { policy, defenders, power, chance } = view;
+  // 장수마다 1 · 2 · 3순위 — 「누구든지」 줄(손대지 않은 기본)은 차례 그대로 번호를 잇는다
+  const ranks = new Map<string, number>();
+  const tacticRows = policy.tactics.flatMap((r) => {
+    const k = r.caster ?? '*';
+    const rank = (ranks.get(k) ?? 0) + 1;
+    ranks.set(k, rank);
+    return r.caster && rank > MAX_TACTIC_SLOTS ? [] : [{ r, rank }];
+  });
   return (
     <>
       <button className="sdp-open" data-action="enemyPolicy" onClick={() => setOpen(true)}>적 방침</button>
@@ -54,15 +65,15 @@ export function SiegePolicyPopup({ view }: { view: SiegePolicyView }): React.JSX
             </table>
 
             <h4>{t('gp.tab.tactic')}</h4>
-            {policy.tactics.length === 0 ? <p className="sdp-none">{t('gp.tab.tactic.off')}</p> : (
+            {tacticRows.length === 0 ? <p className="sdp-none">{t('gp.tab.tactic.off')}</p> : (
               <table className="sdp-table" data-field="tactics">
                 <thead><tr><th>{t('gp.col.rank')}</th><th>{t('gp.col.caster')}</th><th>{t('gp.col.when')}</th><th>{t('gp.col.tactic')}</th><th>{t('gp.col.chance')}</th></tr></thead>
                 <tbody>
-                  {policy.tactics.map((r, i) => (
+                  {tacticRows.map(({ r, rank }, i) => (
                     <tr key={i}>
-                      <td>{i + 1}</td>
+                      <td>{rank}</td>
                       <td>{r.caster ? officerName(r.caster) : t('gp.anyone')}</td>
-                      <td>{t(`gp.when.${r.when}`)}</td>
+                      <td>{ruleAim(r) ? aimNodes(t(`gp.aim.${ruleAim(r)!}` as StringKey)) : ''}</td>
                       <td>{tacticName(r.tactic)}</td>
                       <td>{r.minChance === undefined ? t('gp.chance.any') : t('gp.chance.min', { n: r.minChance })}</td>
                     </tr>

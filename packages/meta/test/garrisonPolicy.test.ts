@@ -42,8 +42,8 @@ describe('기본 — 손대기 전에는 그때그때 낸다', () => {
     const second = squad.picks[1]!.officer;
     const taught = teach(p, second, [TID('jeung-pok')]);
     assert.equal(tacticsTabOpen(taught, garrisonOf(taught)!), true);
-    assert.deepEqual(effectivePolicy(taught, garrisonOf(taught)!).tactics.map((r) => r.tactic), ['jeung-pok'],
-      '배우면 기본 방침에 저절로 든다');
+    assert.deepEqual(effectivePolicy(taught, garrisonOf(taught)!).tactics, [],
+      '배워도 기본 방침에는 안 든다 — 1 · 2 · 3순위에 등록해야 쓴다(2026-12-04)');
   });
 
   it('고유기술 탭은 고유기술을 가진 장수가 있어야 열린다', () => {
@@ -86,7 +86,7 @@ describe('저장 — 굳고, 새로 배운 것만 알린다', () => {
     p = teach(p, second, [TID('jeung-pok')]);
     assert.deepEqual(newPolicyTactics(p, garrisonOf(p)!), [], '손대지 않은 부대는 알릴 것이 없다');
 
-    p = setSquadPolicy(p, squad.id, { tactics: [{ caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' }] });
+    p = setSquadPolicy(p, squad.id, { tactics: [{ caster: null, tactic: TID('jeung-pok') }] });
     p = teach(p, second, [TID('jeung-pok'), TID('ban-gam')]);
     assert.deepEqual(newPolicyTactics(p, garrisonOf(p)!), ['ban-gam']);
     assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics.map((r) => r.tactic), ['jeung-pok'],
@@ -96,14 +96,15 @@ describe('저장 — 굳고, 새로 배운 것만 알린다', () => {
     assert.deepEqual(newPolicyTactics(p, garrisonOf(p)!), []);
   });
 
-  it('[방침 초기화] — 칸을 지우면 다시 기본이 따라온다', () => {
+  it('[방침 초기화] — 칸을 지우면 다시 기본(책략 없음)이 따라온다', () => {
     let p = fresh();
     const squad = garrisonOf(p)!;
-    p = setSquadPolicy(p, squad.id, { tactics: [] });
-    p = teach(p, squad.picks[1]!.officer, [TID('jeung-pok')]);
-    assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics, []);
-    p = setSquadPolicy(p, squad.id, { tactics: null });
+    const second = squad.picks[1]!.officer;
+    p = teach(p, second, [TID('jeung-pok')]);
+    p = setSquadPolicy(p, squad.id, { tactics: [{ caster: second, tactic: TID('jeung-pok') }] });
     assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics.map((r) => r.tactic), ['jeung-pok']);
+    p = setSquadPolicy(p, squad.id, { tactics: null });
+    assert.deepEqual(effectivePolicy(p, garrisonOf(p)!).tactics, []);
   });
 });
 
@@ -114,7 +115,7 @@ describe('되접기를 지나도 남는다', () => {
     p = teach(p, squad.picks[1]!.officer, [TID('gong-po')]);
     p = setSquadPolicy(p, squad.id, {
       stances: { King: 'advance' },
-      tactics: [{ caster: squad.picks[1]!.officer, tactic: TID('gong-po'), when: 'enemyHalfHp', minChance: 50 }],
+      tactics: [{ caster: squad.picks[1]!.officer, tactic: TID('gong-po'), minChance: 50 }],
       skills: [],
     });
     const back = roundTrip(p);
@@ -141,9 +142,9 @@ describe('판에 싣는 값 · 화면 값', () => {
     const squad = garrisonOf(p)!;
     p = teach(p, squad.picks[1]!.officer, [TID('jeung-pok')]);
     const rules: TacticRule[] = [
-      { caster: 'nobody' as OfficerId, tactic: TID('jeung-pok'), when: 'allyEngaged' },
-      { caster: null, tactic: TID('cho-seon'), when: 'allyEngaged' },
-      { caster: null, tactic: TID('jeung-pok'), when: 'allyEngaged' },
+      { caster: 'nobody' as OfficerId, tactic: TID('jeung-pok') },
+      { caster: null, tactic: TID('cho-seon') },
+      { caster: null, tactic: TID('jeung-pok') },
     ];
     p = setSquadPolicy(p, squad.id, { tactics: rules });
     const s = garrisonOf(p)!;
@@ -154,23 +155,32 @@ describe('판에 싣는 값 · 화면 값', () => {
 });
 
 describe('다듬기', () => {
-  it('고를 수 없는 행동 · 진화 · 보조의 확률 · 겹친 고유기술 · 20줄 넘는 꼬리를 버린다', () => {
-    const many = Array.from({ length: 25 }, () => ({ caster: null, tactic: 'jeung-pok', when: 'allyEngaged' }));
+  it('고를 수 없는 행동 · 진화 · 눈금 밖 확률 · 겹친 줄 · 40줄 넘는 꼬리를 버린다 · 옛 사용 조건 · 사용 안 함은 버린다', () => {
+    const many = Array.from({ length: 45 }, (_, i) => ({ caster: `o${i}`, tactic: 'jeung-pok' }));
     const n = normalizePolicy({
       stances: { King: 'escort', Queen: 'hold', Rock: 'occupy' },
       tactics: [
-        { caster: null, tactic: 'jin-hwa', when: 'allyEngaged' },
+        { caster: null, tactic: 'jin-hwa' },
         { caster: null, tactic: 'jeung-pok', when: 'allyEngaged', minChance: 50 },
-        { caster: null, tactic: 'gong-po', when: 'allyEngaged', minChance: 55 },
+        { caster: null, tactic: 'gong-po', minChance: 57 },
+        { caster: null, tactic: 'gong-po', minChance: 95, off: true },
+        { caster: 'x1', tactic: 'ham-jeong', aim: 'foeInReach' },
+        { caster: 'x2', tactic: 'ham-jeong', aim: 'foeReachAlly' },
+        { caster: 'x3', tactic: 'ham-jeong', aim: 'nope' },
         ...many,
       ],
       skills: [{ officer: 'jo-jo', when: 'spReady' }, { officer: 'jo-jo', when: 'selfEngaged' }, { officer: 'jo-jo', when: 'nope' }],
     })!;
     assert.deepEqual(n.stances, { Rock: 'occupy' }, 'King 호위 · Queen 수성은 고를 수 없다');
-    assert.equal(n.tactics!.length, 20);
-    assert.equal(n.tactics![0]!.tactic, 'jeung-pok', '진화는 버린다');
-    assert.equal(n.tactics![0]!.minChance, undefined, '보조 책략에는 확률이 없다');
-    assert.equal(n.tactics![1]!.minChance, undefined, '10 단위가 아닌 확률은 버린다');
+    assert.equal(n.tactics!.length, 40);
+    assert.deepEqual(n.tactics![0], { caster: null, tactic: 'jeung-pok', minChance: 50 }, '진화는 버린다 · 지원책에도 확률(2026-12-04) · 옛 when은 버린다');
+    assert.equal(n.tactics![1]!.minChance, undefined, '눈금 밖 확률은 버린다(30 ~ 90, 10 단위)');
+    assert.deepEqual(n.tactics!.slice(2, 5), [
+      { caster: 'x1', tactic: 'ham-jeong', aim: 'foeInReach' },
+      { caster: 'x2', tactic: 'ham-jeong' },
+      { caster: 'x3', tactic: 'ham-jeong' },
+    ], '옛 [사용 안 함] 줄(공포 95% 끔)은 버린다 · 대상 갈래는 둘째만 적는다(첫째 = 없음) · 모르는 갈래는 버린다');
+    assert.equal(n.tactics![5]!.caster, 'o0');
     assert.deepEqual(n.skills, [{ officer: 'jo-jo', when: 'spReady' }]);
   });
 });

@@ -306,7 +306,12 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       <GarrisonPolicyScreen
         profile={work}
         squad={workSquad}
-        onBack={() => { setView('main'); setPolicyDeploy(null); }}
+        // [뒤로 가기]는 한 걸음 앞의 배치 편집으로(2026-12-04 기획자 — 부대 편집까지 빠졌다). 막 정한 배치를 초안에 얹어 그 자리 그대로 다시 연다
+        onBack={() => {
+          if (policyDeploy) setDraft((d) => ({ ...d, deployFor: picks, deploy: policyDeploy }));
+          setPolicyDeploy(null);
+          setView(policyDeploy ? 'deploy' : 'main');
+        }}
         onHome={homeFromStep}
         // 저장 흐름으로 들어왔으면 방침 [저장]이 부대 · 배치 · 방침을 한 번에 저장하고 부대 관리로 (2026-12-03 기획자)
         // 카드 좌표는 막 정한 배치(아직 저장 전)
@@ -524,14 +529,14 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           </div>
         </div>
       )}
-      {/* 수성군의 방침 물음 — 배치를 정한 뒤 「수비 방침 화면으로 이동합니다.」 [기본 방침](미색, 기본 방침으로 저장하고 부대 관리로) ·
+      {/* 수성군의 방침 물음 — 배치를 정한 뒤 「수비 방침 화면으로 이동합니다.」 [생략(기본 방침)](금빛 두루마리, 기본 방침으로 저장하고 부대 관리로) ·
           [확인](옥색, AI 수비 방침 화면으로 — 그 [저장]이 부대째 저장한다) (2026-12-03 기획자 — 부대 편집의 [AI 수비 방침] 단추를 걷었다) */}
       {policyAsk && (
         <div className="modal-back sqe-dupe-back" data-modal="policyAsk" onClick={() => setPolicyAsk(null)}>
           <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl" data-field="policyAskTitle">{t('squad.cmd.policy')}</p>
             <div className="row sqe-dupe-body" data-field="policyAskBody"><span>{t('squad.policyAsk.body')}</span></div>
-            <button className="btn wide" data-action="policyDefault" disabled={policyMission}
+            <button className="btn wide sqe-skip" data-action="policyDefault" disabled={policyMission}
               onClick={() => { const d = policyAsk; setPolicyAsk(null); saveWith(d, null); }}>
               <span className="lbl">{t('squad.policyAsk.default')}</span>
             </button>

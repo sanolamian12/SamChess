@@ -26,20 +26,21 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { useContext, useMemo, useRef, useState } from 'react';
 import { combatantById, officerById, skillById, tacticById } from '@samchess/data';
 import {
-  acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen, squadPolicyTactics,
-  tacticRuleUsable, tacticsTabOpen, garrisonMissionPending, isGarrison, pendingGuide,
+  acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen,
+  tacticsOf, tacticsTabOpen, garrisonMissionPending, isGarrison, pendingGuide, upgradeTactics,
 } from '@samchess/meta';
 import { guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import { PIECE_TYPES, deployCells } from '@samchess/meta';
 import type { PlayerProfile, Squad, SquadCell, SquadPolicyDraft } from '@samchess/meta';
-import { CHANCE_STEPS, MAX_TACTIC_RULES, POLICY_ROUTES, ROUTE_STANCES, SIEGE_DEFENDER, SKILL_CONDITIONS, STANCE_ORDER, TACTIC_CONDITIONS, stancesFor } from '@samchess/rules';
+import { CHANCE_STEPS, DEFAULT_TACTIC_TABLE, MAX_TACTIC_RULES, POLICY_ROUTES, ROUTE_STANCES, SIEGE_DEFENDER, SKILL_CONDITIONS, STANCE_ORDER, DEFAULT_MIN_CHANCE, MAX_TACTIC_SLOTS, TACTIC_AIMS, ruleAim, stancesFor } from '@samchess/rules';
 import type {
-  DefenseStance, OfficerId, PieceType, PolicyRoute, SkillCondition, SkillRule, TacticCondition, TacticId, TacticRule,
+  DefenseStance, OfficerId, PieceType, PolicyRoute, SkillCondition, SkillRule, TacticAim, TacticId, TacticRule,
 } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { placeBackdrop } from './backdrop.ts';
-import { PageArrow } from './PageArrow.tsx';
+import { TacticIcon } from './TacticIcon.tsx';
+import { TacticModal } from './TacticModal.tsx';
 import { BlinkGlow, STAND_GLOW } from './BlinkGlow.tsx';
 import { cellName } from '../ui/eventText.ts';
 import { pieceArtUrl } from '../ui/pieceIcon.ts';
@@ -50,14 +51,16 @@ import { useAllLangLayout } from './useAllLangLayout.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
 import { t } from '../i18n/index.ts';
+import type { StringKey } from '../i18n/index.ts';
 import { squadText } from './squadText.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { pickOfficerNameById, pickSkillName, pickTacticNameById } from '../i18n/story.ts';
+import { pickOfficerNameById, pickSkillName, pickTacticName, pickTacticNameById, pickTacticText } from '../i18n/story.ts';
+import { aimNodes } from './aimText.tsx';
 
 type Tab = 'stance' | 'tactic' | 'skill';
 const TABS: readonly Tab[] = ['stance', 'tactic', 'skill'];
-/** 장수 하나씩 보는 판의 책략 한 쪽 줄 수 (2026-12-03) — 조건 글이 긴 언어(포르투갈어 · 몽골어)에서 줄이 석 줄로 접혀도 들도록 모든 언어 둘 */
-const TACTIC_PAGE = 2;
+/** 책략 판의 칸 수 — 장수 하나가 배우는 책략의 최대(Lv2 ~ Lv9, 2026-12-04 기획자) */
+const TACTIC_SLOTS = 8;
 
 const officerName = (id: OfficerId): string => pickOfficerNameById(id, officerById.get(id)?.name ?? id);
 const tacticName = (id: TacticId): string => pickTacticNameById(id, tacticById.get(id)?.name ?? id);
@@ -74,11 +77,9 @@ const isIllusion = (id: TacticId): boolean => tacticById.get(id)?.school === 'il
 /** 고르는 판 하나 — 행동 · 조건 · 확률 · 추가 걸음이 같은 틀을 쓴다 */
 type Picker =
   | { kind: 'stance'; piece: PieceType; officer: OfficerId }
-  | { kind: 'tacticWhen'; index: number }
-  | { kind: 'chance'; index: number }
   | { kind: 'skillWhen'; index: number }
-  | { kind: 'addTactic'; step: 'caster' | 'tactic' | 'when' | 'chance'; caster?: OfficerId | null; tactic?: TacticId; when?: TacticCondition }
   | { kind: 'addSkill'; step: 'officer' | 'when'; officer?: OfficerId }
+  | { kind: 'tactic'; slot: number }
   | { kind: 'leave' };
 
 export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, onChange, onSaved }: {
@@ -106,8 +107,8 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   const [skills, setSkills] = useState<SkillRule[]>(base.skills);
   /** 칸마다 무엇을 넘길지 — 손대지 않음 · 고침 · 초기화(기본으로) */
   const [dirty, setDirty] = useState<Record<Tab, 'clean' | 'edit' | 'reset'>>({ stance: 'clean', tactic: 'clean', skill: 'clean' });
-  const [sel, setSel] = useState<number | null>(null);
-  const [page, setPage] = useState(0);
+  /** 책략 판에서 고른 칸(0 ~ 1) — `null`이면 저절로(첫 빈 칸, 다 찼으면 1순위, 2026-12-04 기획자) */
+  const [tacIdx, setTacIdx] = useState<number | null>(null);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -130,7 +131,7 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   );
   const touch = (k: Tab, how: 'edit' | 'reset' = 'edit'): void => { setDirty((d) => ({ ...d, [k]: how })); setSaved(false); };
 
-  const goTab = (k: Tab): void => { setTab(k); setSel(null); setPage(0); };
+  const goTab = (k: Tab): void => { setTab(k); setTacIdx(null); };
 
   const save = (): void => {
     const draft: SquadPolicyDraft = {};
@@ -150,10 +151,9 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
    * 장수 하나씩 (2026-12-03 기획자) — 머리 판의 장수 카드(최대 다섯, 기물 · 좌표)를 누르면 가운데 판이 그 장수의 방침이 된다.
    * 가운데 판은 양옆 꺾쇠로 [행동] → [책략] → [고유기술] → [행동]… 돈다(왼쪽은 거꾸로).
    *
-   * - 책략: 이 장수에게 걸리는 줄 — 이 장수가 쓰는 줄 + 「누구든지」 줄 중 이 장수가 쓸 수 있는 책략. 차례는 계정 방침의 한 줄 그대로라
-   *   [위로] · [아래로]는 **이 장수에게 보이는 이웃 줄과** 자리를 바꾼다. 「누구든지」 줄을 지우면 이 장수만 빠진다 — 쓸 수 있는 다른
-   *   장수에게는 그 장수 이름의 줄로 풀어 같은 자리에 남긴다(엔진은 그 장수가 쓸 수 있는 줄만 보므로 다른 장수의 판은 같다).
-   *   더하면 이 장수가 쓰는 줄이다.
+   * - 책략 (2026-12-04 기획자): 1 · 2순위 칸(엠블럼을 누르면 설명)과 등록 메달(이 장수의 책략 판 팝업), 밑에 고른 칸의 최소 확률 · 대상 두 갈래(종이 두 장).
+   *   칸은 계정 방침의 줄이다 — 이 장수에게 걸리는 줄(이 장수의 줄 · 「누구든지」 줄)의 앞 둘. 고치면 「누구든지」 줄은 그 책략을 쓸 수 있는
+   *   장수마다의 줄로 풀어 같은 자리에 둔다(다른 장수의 판은 같다).
    * - 고유기술: 한 장수에 한 줄 — 사용 조건 · 순위(SP를 먼저 쓰는 차례, 부대 전체에서 몇 번째) · 넣기 / 빼기
    */
   const roster = PIECE_TYPES.flatMap((pc) => squad.picks.filter((x) => x.piece === pc));
@@ -161,37 +161,92 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   const [whoIdx, setWhoIdx] = useState(0);
   const who = roster[Math.min(whoIdx, roster.length - 1)]!;
   const canUse = (o: OfficerId, id: TacticId): boolean => officerPolicyTactics(profile, o).includes(id);
-  /** 이 장수에게 걸리는 책략 줄 — 계정 방침에서의 자리(번호) */
-  const mine = tactics.flatMap((r, i) => (r.caster === who.officer || (r.caster === null && canUse(who.officer, r.tactic)) ? [i] : []));
-  const pickWho = (k: number): void => { setWhoIdx(k); setSel(null); setPage(0); };
+  const pickWho = (k: number): void => { setWhoIdx(k); setTacIdx(null); };
   const turn = (d: -1 | 1): void => goTab(TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]!);
 
-  const moveSel = (delta: -1 | 1): void => {
-    if (sel === null) return;
-    const k = mine.indexOf(sel);
-    const to = mine[k + delta];
-    if (to === undefined) return;
-    const next = [...tactics];
-    [next[sel], next[to]] = [next[to]!, next[sel]!];
-    setTactics(next); touch('tactic');
-    setSel(to);
-    setPage(Math.floor((k + delta) / TACTIC_PAGE));
+  // ── 책략 판 (2026-12-04 기획자) ── 1 · 2순위 칸. 칸마다 [등록]이 이 장수의 책략 판(팝업)을 열고, 고른 칸 밑에서
+  // 최소 확률 · 대상(책략마다 두 갈래)을 고른다. 칸에 든 책략은 언제나 쓴다 — [사용 안 함]은 없다. 엔진도 장수마다 앞 둘만 본다.
+  const inst = profile.roster[who.officer];
+  const learned = inst ? [...new Set(tacticsOf(inst))].slice(0, TACTIC_SLOTS) : [];
+  type SlotEntry = { tactic: TacticId; minChance?: number; aim?: TacticAim };
+  /** 이 장수의 칸 — 걸리는 줄(이 장수의 줄 · 「누구든지」 줄)의 첫 줄마다 하나, 앞 둘 */
+  const slotsOf = (officer: OfficerId, list: readonly TacticRule[], known: readonly TacticId[]): SlotEntry[] => {
+    const out: SlotEntry[] = [];
+    for (const r of list) {
+      if ((r.caster !== officer && r.caster !== null) || !known.includes(r.tactic) || !canUse(officer, r.tactic)) continue;
+      if (out.some((e) => e.tactic === r.tactic)) continue;
+      out.push({ tactic: r.tactic, ...(r.minChance !== undefined ? { minChance: r.minChance } : {}), ...(r.aim ? { aim: r.aim } : {}) });
+      if (out.length >= MAX_TACTIC_SLOTS) break;
+    }
+    return out;
   };
-  const removeSel = (): void => {
-    if (sel === null) return;
-    const r = tactics[sel]!;
-    const keep = r.caster === null
-      ? squad.picks.filter((x) => x.officer !== who.officer && canUse(x.officer, r.tactic)).map((x) => ({ ...r, caster: x.officer }))
-      : [];
-    setTactics([...tactics.slice(0, sel), ...keep, ...tactics.slice(sel + 1)]); touch('tactic');
-    setSel(null);
+  const slots = slotsOf(who.officer, tactics, learned);
+  const shownOf = (id: TacticId): TacticId => upgradeTactics(profile, [id], Date.now())[0] ?? id;
+  /** 이 장수가 수성전에서 쓸 수 있는 배운 책략이 있는가 — 없으면 판 전체가 회색(고를 것도 빛날 것도 없다) */
+  const canRegister = learned.some((id) => canUse(who.officer, id));
+  /**
+   * 고른 칸(0 ~ 1) — 들어오면 첫 빈 칸(다 찼으면 1순위). 빈 칸은 앞이 다 차야 고를 수 있다(칸은 앞에서부터 찬다).
+   * 고른 칸은 오른쪽 등록 메달이 초록 네온으로 숨 쉰다(2026-12-04 기획자 — 두루마리가 아니라 메달)
+   */
+  const si = Math.min(tacIdx ?? (slots.length < MAX_TACTIC_SLOTS ? slots.length : 0), Math.min(slots.length, MAX_TACTIC_SLOTS - 1));
+  const entry = slots[si];
+  const aims = entry ? TACTIC_AIMS[entry.tactic] : undefined;
+  const aimNow = entry ? ruleAim(entry) : undefined;
+  /**
+   * 이 장수의 칸을 계정 방침에 적는다 — 이 장수의 줄을 빼고, 「누구든지」 줄은 다른 장수마다의 줄로 풀어 같은 자리에 둔 뒤(다른 장수의 순서는
+   * 그대로), 이 장수의 줄을 차례대로 뒤에 붙인다. 엔진은 그 장수에게 걸리는 줄만 보므로 뒤에 붙여도 순서가 같다
+   */
+  const writeSlots = (next: readonly SlotEntry[]): void => {
+    const rest = tactics.flatMap((r): TacticRule[] => {
+      if (r.caster === who.officer) return [];
+      if (r.caster !== null) return [r];
+      return squad.picks.filter((x) => x.officer !== who.officer && canUse(x.officer, r.tactic)).map((x) => ({ ...r, caster: x.officer }));
+    });
+    const mine = next.slice(0, MAX_TACTIC_SLOTS).map((e): TacticRule => ({
+      caster: who.officer, tactic: e.tactic,
+      ...(e.minChance !== undefined ? { minChance: e.minChance } : {}),
+      ...(e.aim && e.aim !== TACTIC_AIMS[e.tactic]?.[0] ? { aim: e.aim } : {}),
+    }));
+    setTactics([...rest, ...mine].slice(0, MAX_TACTIC_RULES));
+    touch('tactic');
   };
+  /**
+   * [등록] — 칸 `k`에 책략을 넣는다(다른 칸의 책략은 팝업에 안 나온다). `null`이면 그 칸을 비운다 — 1순위를 비우면 2순위가 올라온다.
+   * 같은 책략을 다시 고르면 그대로(확률 · 대상 유지), 다른 책략이면 새 줄(기본 확률 · 첫 갈래)
+   */
+  const register = (k: number, id: TacticId | null): void => {
+    if (id === null) {
+      if (k >= slots.length) return;
+      writeSlots(slots.filter((_, j) => j !== k));
+      setTacIdx(Math.min(k, slots.length - 1));
+      return;
+    }
+    if (slots[k]?.tactic === id) return;
+    const next = [...slots];
+    next[Math.min(k, next.length)] = { tactic: id };
+    writeSlots(next);
+    setTacIdx(Math.min(k, next.length - 1));
+  };
+  const patch = (p: Partial<SlotEntry>): void => {
+    if (!entry) return;
+    writeSlots(slots.map((e, j) => (j === si ? { ...e, ...p } : e)));
+  };
+  /** 최소 확률 — [+]가 30 → 40 → … → 90 → 30으로 돈다(2026-12-04 기획자). 정하지 않은 줄은 가장 낮은 눈금(엔진도 같다) */
+  const chanceNow = entry?.minChance ?? DEFAULT_MIN_CHANCE;
+  /** 누른 횟수 — 단추 떨림 · 숫자 튀어오름을 그때마다 다시 틀려고 열쇠로 쓴다(0이면 안 튼다) */
+  const [bump, setBump] = useState(0);
+  /** 순위 두루마리를 누른 횟수 — 고른 순위의 체크가 누를 때마다 한 번 떨게 열쇠로 쓴다(0이면 안 떤다 — 들어올 때는 가만히) */
+  const [slotHit, setSlotHit] = useState(0);
+  const cycleChance = (): void => {
+    const k = CHANCE_STEPS.indexOf(chanceNow);
+    patch({ minChance: CHANCE_STEPS[(k + 1) % CHANCE_STEPS.length]! });
+    setBump((n) => n + 1);
+  };
+  const [tacInfo, setTacInfo] = useState<TacticId | null>(null);
+  const tacInfoDef = tacInfo ? tacticById.get(shownOf(tacInfo)) : undefined;
   const reset = (): void => {
-    const fresh = defaultPolicy(profile, squad);
-    if (tab === 'tactic') setTactics(fresh.tactics); else setSkills(fresh.skills);
-    touch(tab, 'reset');
-    setSel(null);
-    setPage(0);
+    setSkills(defaultPolicy(profile, squad).skills);
+    touch('skill', 'reset');
   };
   const skillAt = skills.findIndex((r) => r.officer === who.officer);
   const moveSkill = (delta: -1 | 1): void => {
@@ -202,11 +257,8 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
     setSkills(next); touch('skill');
   };
 
-  const pageCount = Math.max(1, Math.ceil(mine.length / TACTIC_PAGE));
-  const current = Math.min(page, pageCount - 1);
   const custom = (k: 'tactic' | 'skill'): boolean =>
     dirty[k] === 'edit' || (dirty[k] === 'clean' && !!(k === 'tactic' ? squad.policy?.tactics : squad.policy?.skills));
-  const hasTactics = officerPolicyTactics(profile, who.officer).length > 0;
   const skill = skillOf(who.officer);
   // ── 행동 판 ──
   const st = stances[who.piece] ?? (who.piece === 'King' ? 'hold' : 'advance');
@@ -221,6 +273,7 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   // 붓 획의 폭은 다섯 행동 × 길 × 열 언어 가운데 가장 긴 이름에 맞춘다(2026-12-03 기획자 — 무엇을 골라도 획 길이가 그대로) — 숨은 자(`gpl-code-ruler`)로 잰다
   const ttlRef = useRef<HTMLHeadingElement>(null);
   useAllLangLayout([{ box: ttlRef, rows: ':scope > .gpl-code-ruler > .gpl-code', panel: false, width: true, rowVar: '--code-h' }], tab);
+  // 순위 글자(「1순위」 · 「#1」 · 「第1位」 …)의 폭 — 열 언어 가운데 가장 긴 것(2026-12-04 기획자), 엠블럼이 언어마다 같은 자리에 선다
   const tabName = (d: number): string => t(`gp.tab.${TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]!}`);
 
   /** 고친 것이 있으면 먼저 묻고 `to`로 — 바닥 [뒤로 가기]는 `onBack`, 머리 [도시로]는 도시로 */
@@ -283,6 +336,17 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
             <h3 className="gpl-ttl" data-field="tabTitle" ref={ttlRef}>
               <span className="nm">{officerName(who.officer)}</span>
               <b>{t(`gp.tab.${tab}`)}</b>
+              {/* 책략 판 — 오른쪽 끝에 순위 사슬 「[1순위] > [2순위] > [3순위]」, 엠블럼마다 정한 방침(A · B) (2026-12-04 기획자) */}
+              {tab === 'tactic' && tacticOpen && slots.length > 0 && (
+                <span className="gpl-chain" data-field="tacticChain">
+                  {slots.slice(0, MAX_TACTIC_SLOTS).map((e, k) => (
+                    <span key={k} className="gpl-chain-step" data-tactic={e.tactic} data-aim={aimLetter(e) ?? ''}>
+                      {k > 0 && <i className="gpl-chain-gt" aria-hidden="true">&gt;</i>}
+                      <SlotEmblem id={shownOf(e.tactic)} rank={aimLetter(e)} />
+                    </span>
+                  ))}
+                </span>
+              )}
               {tab === 'stance' && <span className="gpl-code" data-field="stanceCode" data-stance={st}>{stanceCode}</span>}
               {tab === 'stance' && (
                 <span className="gpl-code-ruler" aria-hidden="true">
@@ -331,38 +395,79 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
               </div>
             )}
 
-            {/* 책략 쪽 넘김 — 판 위아래 테 한가운데(공용 PageArrow) */}
-            {tab === 'tactic' && tacticOpen && hasTactics && (
-              <>
-                <PageArrow dir="prev" show={pageCount > 1} disabled={current <= 0} onClick={() => { setPage(current - 1); setSel(null); }} />
-                <PageArrow dir="next" show={pageCount > 1} disabled={current >= pageCount - 1} onClick={() => { setPage(current + 1); setSel(null); }} />
-              </>
-            )}
+            {/*
+              * 책략 (2026-12-04 기획자) — 1 · 2 · 3순위 두루마리(`field-frame`)가 한 줄에 셋. 누르면 그 순위를 고르고, 고른 순위(또는 빈 순위)를 다시 누르면
+              * 등록 팝업(장수 상세와 같은 엠블럼 판 넷 × 두 줄 + 설명). 밑 줄은 고른 순위의 책략 + 「방침」 제목, 그 밑에 발동 확률 하한 · 대상 두 갈래
+              */}
             {tab === 'tactic' && !tacticOpen && <p className="hint gpl-none" data-field="tacticOff">{t('gp.tab.tactic.off')}</p>}
-            {tab === 'tactic' && tacticOpen && !hasTactics && <p className="hint gpl-none" data-field="noTactic">{t('gp.noTactic')}</p>}
-            {tab === 'tactic' && tacticOpen && hasTactics && (
-              <div className="gpl-one gpl-list">
-                <p className="hint gpl-mode" data-field="policyMode" data-custom={custom('tactic') ? '1' : '0'}>
-                  {custom('tactic') ? t('gp.isCustom') : t('gp.isDefault.tactic')}
-                </p>
-                <div className="gpl-rows" data-field="rules" data-count={mine.length}>
-                  {mine.length === 0 && <p className="hint gpl-none" data-field="empty">{t('gp.empty')}</p>}
-                  {mine.slice(current * TACTIC_PAGE, (current + 1) * TACTIC_PAGE).map((i, k) => (
-                    <TacticRow key={i} rank={current * TACTIC_PAGE + k} rule={tactics[i]!} usable={tacticRuleUsable(profile, squad, tactics[i]!)}
-                      selected={sel === i} onSelect={() => setSel(i)}
-                      onWhen={() => setPicker({ kind: 'tacticWhen', index: i })}
-                      onChance={() => setPicker({ kind: 'chance', index: i })} solo />
-                  ))}
+            {tab === 'tactic' && tacticOpen && (
+              <div className="gpl-one gpl-tac-tab" data-officer={who.officer} data-slot={si} data-tactic={entry?.tactic} data-learned={canRegister ? '1' : '0'}>
+                {/* 순위 두루마리 셋 — 엠블럼 오른쪽 아래에 순위 숫자(빈 순위는 흑백 엠블럼). 고른 순위는 두루마리가 초록 네온 */}
+                <div className="gpl-slots" data-field="tacticSlots">
+                  {Array.from({ length: MAX_TACTIC_SLOTS }, (_, k) => {
+                    const e = slots[k];
+                    const open = canRegister && k <= slots.length;
+                    const shown = e ? shownOf(e.tactic) : undefined;
+                    const on = canRegister && k === si;
+                    return (
+                      <span key={k} className="gpl-slot-w">
+                        <button type="button" className="gpl-slot" data-slot={k} data-action="pickSlot" data-on={on ? '1' : '0'}
+                          data-open={open ? '1' : '0'} data-tactic={e?.tactic ?? ''} aria-pressed={k === si} disabled={!open}
+                          aria-label={t('gp.slot.n', { n: k + 1 })}
+                          onClick={() => {
+                            // 다른 순위의 찬 칸은 고르기만 — 고른 칸 · 빈 칸은 등록 팝업. 누를 때마다 체크가 한 번 떤다
+                            setTacIdx(k);
+                            setSlotHit((h) => h + 1);
+                            if (k === si || !e) setPicker({ kind: 'tactic', slot: k });
+                          }}>
+                          <SlotEmblem id={shown} rank={k + 1} />
+                        </button>
+                        {/* 고른 순위의 체크 — 대상 종이의 체크와 같은 그림 · 크기, 오른쪽 위에 고정. 누른 순간만 [+]처럼 기울며 떤다(2026-12-04 기획자).
+                            두루마리 밖(형제)이라 두루마리의 초록 네온이 안 묻는다 */}
+                        {on && <img key={`ok${slotHit}`} className={`gpl-slot-ok${slotHit ? ' gpl-shake' : ''}`} data-field="slotCheck" src="icons/confirm.png" alt="" draggable={false} />}
+                      </span>
+                    );
+                  })}
                 </div>
-                <div className="gpl-tools">
-                  <button className="btn sm" data-action="ruleUp" disabled={sel === null || mine.indexOf(sel) <= 0} onClick={() => moveSel(-1)}>{t('gp.up')}</button>
-                  <button className="btn sm" data-action="ruleDown" disabled={sel === null || mine.indexOf(sel) >= mine.length - 1} onClick={() => moveSel(1)}>{t('gp.down')}</button>
-                  <button className="btn sm" data-action="ruleRemove" disabled={sel === null} onClick={removeSel}>{t('gp.remove')}</button>
-                  <button className="btn sm" data-action="ruleAdd" disabled={tactics.length >= MAX_TACTIC_RULES}
-                    onClick={() => setPicker({ kind: 'addTactic', step: 'tactic', caster: who.officer })}>
-                    {t('gp.add')}
+                {/* 고른 순위의 책략(누르면 설명 팝업) + 「방침」 제목 */}
+                <div className="gpl-tac-now" data-field="tacticNow">
+                  {entry
+                    ? (
+                      <button type="button" className="gpl-now-ic" data-action="tacticInfo" data-tactic={entry.tactic} aria-label={tacticName(shownOf(entry.tactic))}
+                        onClick={() => setTacInfo(entry.tactic)}>
+                        <SlotEmblem id={shownOf(entry.tactic)} rank={si + 1} />
+                      </button>
+                    )
+                    : <span className="gpl-now-ic" data-empty=""><SlotEmblem rank={canRegister ? si + 1 : undefined} /></span>}
+                  <span className="gpl-now-ttl">{t('gp.tac.policy')}</span>
+                </div>
+                {/* 최소 확률 — 글은 왼쪽, [+] · 두루마리는 오른쪽. 고른 칸이 비면 회색. 90%는 파랑 · 30%는 빨강(2026-12-04 기획자) */}
+                <div className="gpl-chance" data-field="chance" data-value={entry ? chanceNow : ''} data-empty={entry ? '0' : '1'}>
+                  <span className="lbl">{t('gp.tac.minChance')}</span>
+                  <button key={`b${bump}`} type="button" className={`gpl-step${bump ? ' gpl-shake' : ''}`} data-action="chanceUp" aria-label="+" disabled={!entry} onClick={cycleChance}>
+                    <img src={gameIconUrl('mk-plus')} alt="" draggable={false} />
                   </button>
-                  <button className="btn sm" data-action="ruleReset" onClick={reset}>{t('gp.reset')}</button>
+                  <span className="gpl-chance-v" data-field="chanceValue">
+                    <span key={`v${bump}`} className={`n${bump ? ' gpl-pop' : ''}`}
+                      data-edge={!entry ? '' : chanceNow >= CHANCE_STEPS[CHANCE_STEPS.length - 1]! ? 'max' : chanceNow <= CHANCE_STEPS[0]! ? 'min' : ''}>
+                      {entry ? `${chanceNow}%` : '—'}
+                    </span>
+                  </span>
+                </div>
+                {/* 대상 두 갈래 — 행동 판의 종이 두 장이 남은 높이를 반씩. 고른 것은 초록 네온(.7초씩)과 오른쪽 아래 체크(통통 튄다).
+                    종이마다 「(A) · (B)」 제목 + 설명(`AimText`). 고른 칸이 비었으면 두 장 모두 회색 안내 */}
+                <div className="gpl-aims" data-field="aim" data-aim={aimNow ?? ''}>
+                  {[0, 1].map((j) => {
+                    const a = aims?.[j];
+                    const on = !!a && a === aimNow;
+                    return (
+                      <button key={j} type="button" className="gpl-paper gpl-aim" data-action="pickAim" data-aim={a ?? ''} data-on={on ? '1' : '0'}
+                        disabled={!a} aria-pressed={on} onClick={() => a && patch({ aim: a })}>
+                        <AimText n={AIM_LETTERS[j]!} text={a ? t(`gp.aim.${a}` as StringKey) : t('gp.tac.pickFirst')} muted={!a} />
+                        {on && <img className="gpl-aim-ok" src="icons/confirm.png" alt="" draggable={false} />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -422,7 +527,18 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
           </div>
         </div>
       )}
-      {picker && picker.kind !== 'leave' && (
+      {tacInfoDef && <TacticModal tactic={tacInfoDef} onClose={() => setTacInfo(null)} />}
+      {picker?.kind === 'tactic' && (
+        <TacticPickModal
+          learned={learned.filter((id) => !slots.some((e, j) => j !== picker.slot && e.tactic === id))}
+          usable={(id) => canUse(who.officer, id)}
+          shownOf={shownOf}
+          start={slots[picker.slot]?.tactic}
+          onClose={() => setPicker(null)}
+          onPick={(id) => { register(picker.slot, id); setPicker(null); }}
+        />
+      )}
+      {picker && picker.kind !== 'leave' && picker.kind !== 'tactic' && (
         <div className="modal-back" data-modal="policyPicker" data-kind={picker.kind} onClick={() => setPicker(null)}>
           <div className="modal gpl-modal" onClick={(e) => e.stopPropagation()}>
             <PickerBody
@@ -434,23 +550,8 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
               stance={(piece) => stances[piece] ?? 'advance'}
               onClose={() => setPicker(null)}
               onStance={(piece, st) => { setStances({ ...stances, [piece]: st }); touch('stance'); setPicker(null); }}
-              onTacticWhen={(i, when) => { setTactics(tactics.map((r, j) => (j === i ? { ...r, when } : r))); touch('tactic'); setPicker(null); }}
-              onChance={(i, n) => {
-                setTactics(tactics.map((r, j) => {
-                  if (j !== i) return r;
-                  const { minChance: _drop, ...rest } = r;
-                  return n === null ? rest : { ...rest, minChance: n };
-                }));
-                touch('tactic');
-                setPicker(null);
-              }}
               onSkillWhen={(i, when) => { setSkills(skills.map((r, j) => (j === i ? { ...r, when } : r))); touch('skill'); setPicker(null); }}
               onStep={setPicker}
-              onAddTactic={(rule) => {
-                const next = [...tactics, rule];
-                setTactics(next); touch('tactic'); setPicker(null);
-                setSel(next.length - 1); setPage(Number.MAX_SAFE_INTEGER);   // 이 장수의 마지막 쪽(쪽 수로 잘린다)
-              }}
               onAddSkill={(rule) => {
                 const next = [...skills, rule];
                 setSkills(next); touch('skill'); setPicker(null);
@@ -464,66 +565,101 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   );
 }
 
-function TacticRow({ rank, rule, usable, selected, onSelect, onWhen, onChance, solo = false }: {
-  rank: number; rule: TacticRule; usable: boolean; selected: boolean;
-  onSelect: () => void; onWhen: () => void; onChance: () => void;
-  /**
-   * 장수 하나씩 보는 판(2026-12-03) — 쓰는 장수는 판 제목이 말하므로 「누구든지」 줄에만 표를 달고, 확률은 조건 줄에 붙인다(셋째 칸 없음)
-   */
-  solo?: boolean;
-}): React.JSX.Element {
-  const illusion = isIllusion(rule.tactic);
-  const chance = (
-    <button className="gpl-link ch" data-action="ruleChance" onClick={(e) => { e.stopPropagation(); onSelect(); onChance(); }}>
-      {rule.minChance === undefined ? t('gp.chance.any') : t('gp.chance.min', { n: rule.minChance })} ▾
-    </button>
-  );
-  const when = (
-    <button className="gpl-link when" data-action="ruleWhen" onClick={(e) => { e.stopPropagation(); onSelect(); onWhen(); }}>
-      {t(`gp.when.${rule.when}`)} ▾
-    </button>
-  );
-  if (solo) {
-    return (
-      <div className="gpl-row gpl-tactic gpl-solo" data-rule={rank} data-tactic={rule.tactic} data-when={rule.when} data-anyone={rule.caster === null ? '1' : undefined}
-        data-sel={selected ? '1' : '0'} data-usable={usable ? '1' : '0'} onClick={onSelect}>
-        <span className="rk">{rank + 1}</span>
-        <div className="gpl-main">
-          <p className="gpl-l1">
-            <b className="what">{tacticName(rule.tactic)}</b>
-            <span className="tg">→ {t(illusion ? 'gp.target.enemy' : 'gp.target.ally')}</span>
-            {rule.caster === null && <i className="gpl-anyone" data-field="anyone">{t('gp.anyone')}</i>}
-            {!usable && <i className="gpl-off" data-field="unusable">{t('gp.unusable')}</i>}
-          </p>
-          <p className="gpl-l2">{when}{illusion && <><span className="sep">·</span>{chance}</>}</p>
-        </div>
-      </div>
-    );
-  }
+/**
+ * 책략 등록 팝업 (2026-12-04 기획자) — 윗 판: 이 장수의 책략 여덟 칸(넷 × 두 줄). 다른 순위에 든 책략은 빼고 당겨 채우며, 이 칸에 책략이 있으면
+ * **맨 끝 칸(둘째 줄 넷째)이 흑백 「비우기」**다 — 고르고 [선택하기]면 이 칸을 비운다. 배운 것이 일곱을 넘쳐 자리가 모자라면 이 칸의 지금 책략을 뺀다
+ * (다시 골라도 그대로라서). 나머지 빈 칸 · 수성전에서 못 쓰는 책략은 흑백. 아랫 판: 고른 책략의 이름 · MP · 설명(없으면 「배운 책략이 없음」).
+ */
+const CLEAR = '__clear__';
+/**
+ * 대상 종이의 글 — 「(A) · (B)」 제목(진하게, 글의 1.2배) 뒤에 띄어쓰기 하나로 설명을 바로 잇는다 — 모든 언어 · 모든 글 같은 꼴
+ * (2026-12-05 기획자. 그 전에는 한 줄에 드는 설명만 제목 다음 줄로 내렸다). 배운 책략이 없으면(`muted`) 같은 꼴의 회색 안내
+ */
+function AimText({ n, text, muted }: { n: string; text: string; muted: boolean }): React.JSX.Element {
   return (
-    <div className="gpl-row gpl-tactic" data-rule={rank} data-tactic={rule.tactic} data-when={rule.when}
-      data-sel={selected ? '1' : '0'} data-usable={usable ? '1' : '0'} onClick={onSelect}>
-      <span className="rk">{rank + 1}</span>
-      {/* 두 줄 — 무엇을 누구에게 / 누가 언제. 조건 · 확률은 글자 단추다(좁은 칸에 두루마리 단추를 넣으면 글자가 잘렸다) */}
-      <div className="gpl-main">
-        <p className="gpl-l1">
-          <b className="what">{tacticName(rule.tactic)}</b>
-          <span className="tg">→ {t(illusion ? 'gp.target.enemy' : 'gp.target.ally')}</span>
-          {!usable && <i className="gpl-off" data-field="unusable">{t('gp.unusable')}</i>}
-        </p>
-        <p className="gpl-l2">
-          <span className="who">{rule.caster ? officerName(rule.caster) : t('gp.anyone')}</span>
-          <span className="sep">·</span>
-          <button className="gpl-link when" data-action="ruleWhen" onClick={(e) => { e.stopPropagation(); onSelect(); onWhen(); }}>
-            {t(`gp.when.${rule.when}`)} ▾
-          </button>
-        </p>
-      </div>
-      {illusion ? (
-        <button className="gpl-link ch" data-action="ruleChance" onClick={(e) => { e.stopPropagation(); onSelect(); onChance(); }}>
-          {rule.minChance === undefined ? t('gp.chance.any') : t('gp.chance.min', { n: rule.minChance })} ▾
+    <span className={`gpl-aim-body${muted ? ' hint-none' : ''}`}>
+      <b>({n})</b> <span className="gpl-aim-tx">{aimNodes(text)}</span>
+    </span>
+  );
+}
+
+/** 대상 두 갈래의 이름 — 종이의 「방침 (A) · (B)」, 제목 줄 순위 사슬의 엠블럼 글자(2026-12-04 기획자) */
+const AIM_LETTERS = ['A', 'B'] as const;
+/** 이 줄이 고른 대상 갈래의 글자 — 대상이 없는 책략이면 `undefined` */
+function aimLetter(rule: Pick<TacticRule, 'tactic' | 'aim'>): string | undefined {
+  const aim = ruleAim(rule);
+  const two: readonly TacticAim[] = TACTIC_AIMS[rule.tactic] ?? [];
+  const k = aim ? two.indexOf(aim) : -1;
+  return k >= 0 ? AIM_LETTERS[k] : undefined;
+}
+
+/** 순위 엠블럼 — 책략 그림(없으면 흑백 빈 엠블럼) + 오른쪽 아래 글자(순위 숫자 · 방침 글자, `rank`가 없으면 안 적는다) */
+function SlotEmblem({ id, rank }: { id?: TacticId | undefined; rank?: number | string | undefined }): React.JSX.Element {
+  return (
+    <span className="gpl-emb" data-empty={id ? undefined : ''}>
+      {id ? <TacticIcon id={id} /> : <img src={gameIconUrl('tactic-empty')} alt="" draggable={false} />}
+      {rank !== undefined && <b className="gpl-emb-no">{rank}</b>}
+    </span>
+  );
+}
+
+function TacticPickModal({ learned, usable, shownOf, start, onClose, onPick }: {
+  learned: readonly TacticId[]; usable: (id: TacticId) => boolean; shownOf: (id: TacticId) => TacticId;
+  start: TacticId | undefined; onClose: () => void; onPick: (id: TacticId | null) => void;
+}): React.JSX.Element {
+  const clearable = start !== undefined;
+  const list = clearable && learned.length >= TACTIC_SLOTS ? learned.filter((id) => id !== start) : [...learned];
+  const cells = list.slice(0, clearable ? TACTIC_SLOTS - 1 : TACTIC_SLOTS);
+  // 빈 순위로 열면 아무것도 안 고른 채 — 설명 칸은 「책략을 선택해주세요.」(2026-12-04 기획자)
+  const [sel, setSel] = useState<string | undefined>(start && cells.includes(start) ? start : undefined);
+  const def = sel && sel !== CLEAR ? tacticById.get(shownOf(sel as TacticId)) : undefined;
+  const ok = sel === CLEAR || (!!sel && usable(sel as TacticId) && sel !== start);
+  return (
+    <div className="modal-back" data-modal="tacticPick" onClick={onClose}>
+      <div className="modal mod-plank gpl-pick" onClick={(e) => e.stopPropagation()}>
+        <p className="modal-ttl" data-field="pickTitle">{t('gp.pick.tactic')}</p>
+        {/* 엠블럼 여덟 칸은 고유기술 판(`panel-battle-skill`), 설명은 그 밑 두루마리(`field-frame`) (2026-12-04 기획자) */}
+        <div className="gpl-pick-board" data-field="tacticScroll" data-count={cells.length}>
+          <div className="gpl-pick-grid">
+            {Array.from({ length: TACTIC_SLOTS }, (_, k) => {
+              const id = cells[k];
+              if (k === TACTIC_SLOTS - 1 && clearable) {
+                return (
+                  <button key="clear" type="button" className="gpl-tac-slot gpl-tac-clear" data-action="pickClear" data-on={sel === CLEAR ? '1' : '0'}
+                    aria-pressed={sel === CLEAR} aria-label={t('gp.pick.clear')} onClick={() => setSel(CLEAR)}>
+                    {/* 「아무것도 안 든다」 — 전투 장수 카드의 빈손과 같은 그림 · 같은 금테 원 */}
+                    <img src="icons/facility/empty-hand.png" alt="" draggable={false} />
+                  </button>
+                );
+              }
+              if (!id) return <span key={`e${k}`} className="gpl-tac-slot" data-empty=""><img src={gameIconUrl('tactic-empty')} alt="" draggable={false} /></span>;
+              const shown = shownOf(id);
+              const can = usable(id);
+              return (
+                <button key={id} type="button" className="gpl-tac-slot" data-action="pickTactic" data-tactic={id} data-on={id === sel ? '1' : '0'}
+                  data-off={can ? '0' : '1'} disabled={!can} aria-pressed={id === sel} aria-label={tacticName(shown)} onClick={() => setSel(id)}>
+                  <TacticIcon id={shown} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="gpl-pick-desc">
+          <p className="gpl-tac-desc" data-field="tacticDesc">
+            {sel === CLEAR ? <span className="none" data-field="clearDesc">{t('gp.pick.clear')}</span>
+              : def ? (
+                <><b className="nm">{pickTacticName(def)}</b>{' '}<span className="mp">MP {def.mpCost}</span>{' '}{pickTacticText(def)}</>
+              ) : cells.length === 0 ? <span className="none" data-field="noTactic">{t('gp.tac.none')}</span>
+              : <span className="none" data-field="pickPrompt">{t('gp.pick.prompt')}</span>}
+          </p>
+        </div>
+        <button className="btn primary wide" data-action="pickOk" disabled={!ok} onClick={() => onPick(sel === CLEAR ? null : (sel as TacticId))}>
+          <span className="lbl">{t('gp.pick.ok')}</span>
         </button>
-      ) : <span className="ch">—</span>}
+        <button className="btn wide" data-action="pickBack" onClick={onClose}>
+          <span className="lbl">{t('tut.back')}</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -558,11 +694,8 @@ function PickerBody(props: {
   stance: (piece: PieceType) => DefenseStance;
   onClose: () => void;
   onStance: (piece: PieceType, st: DefenseStance) => void;
-  onTacticWhen: (i: number, when: TacticCondition) => void;
-  onChance: (i: number, n: number | null) => void;
   onSkillWhen: (i: number, when: SkillCondition) => void;
   onStep: (p: Picker) => void;
-  onAddTactic: (rule: TacticRule) => void;
   onAddSkill: (rule: SkillRule) => void;
 }): React.JSX.Element {
   const { picker: p, profile, squad } = props;
@@ -587,88 +720,15 @@ function PickerBody(props: {
         </>
       );
     }
-    case 'tacticWhen':
     case 'skillWhen': {
-      const conds: readonly (TacticCondition | SkillCondition)[] = p.kind === 'tacticWhen' ? TACTIC_CONDITIONS : SKILL_CONDITIONS;
-      const now = p.kind === 'tacticWhen' ? props.tactics[p.index]?.when : props.skills[p.index]?.when;
+      const now = props.skills[p.index]?.when;
       return (
         <>
           <p className="modal-ttl">{t('gp.add.when')}</p>
           <div className="gpl-choices">
-            {conds.map((c) => choice(c, t(`gp.when.${c}`), () => (p.kind === 'tacticWhen'
-              ? props.onTacticWhen(p.index, c as TacticCondition)
-              : props.onSkillWhen(p.index, c as SkillCondition)), c === now))}
+            {SKILL_CONDITIONS.map((c) => choice(c, t(`gp.when.${c}`), () => props.onSkillWhen(p.index, c), c === now))}
           </div>
           {cancel}
-        </>
-      );
-    }
-    case 'chance': {
-      const now = props.tactics[p.index]?.minChance;
-      return (
-        <>
-          <p className="modal-ttl">{t('gp.add.chance')}</p>
-          <div className="gpl-choices gpl-grid">
-            {choice('any', t('gp.chance.any'), () => props.onChance(p.index, null), now === undefined)}
-            {CHANCE_STEPS.map((n) => choice(String(n), t('gp.chance.min', { n }), () => props.onChance(p.index, n), now === n))}
-          </div>
-          {cancel}
-        </>
-      );
-    }
-    case 'addTactic': {
-      if (p.step === 'caster') {
-        const casters = squad.picks.filter((x) => officerPolicyTactics(profile, x.officer).length > 0);
-        return (
-          <>
-            <p className="modal-ttl">{t('gp.add.caster')}</p>
-            <div className="gpl-choices">
-              {choice('anyone', t('gp.anyone'), () => props.onStep({ ...p, step: 'tactic', caster: null }))}
-              {casters.map((x) => choice(x.officer, officerName(x.officer), () => props.onStep({ ...p, step: 'tactic', caster: x.officer })))}
-            </div>
-            {cancel}
-          </>
-        );
-      }
-      if (p.step === 'tactic') {
-        const list = p.caster ? officerPolicyTactics(profile, p.caster) : [...squadPolicyTactics(profile, squad)];
-        return (
-          <>
-            <p className="modal-ttl">{t('gp.add.tactic')}</p>
-            <div className="gpl-choices gpl-grid">
-              {[...new Set(list)].map((id) => choice(id, tacticName(id), () => props.onStep({ ...p, step: 'when', tactic: id })))}
-            </div>
-            {/* 장수 하나씩 보는 판에서 열면 쓰는 장수가 정해져 있다 — 앞 걸음이 없어 [취소] (2026-12-03) */}
-            {cancel}
-          </>
-        );
-      }
-      if (p.step === 'when') {
-        const finish = (when: TacticCondition): void => {
-          if (isIllusion(p.tactic!)) props.onStep({ ...p, step: 'chance', when });
-          else props.onAddTactic({ caster: p.caster ?? null, tactic: p.tactic!, when });
-        };
-        return (
-          <>
-            <p className="modal-ttl">{t('gp.add.when')}</p>
-            <div className="gpl-choices">
-              {TACTIC_CONDITIONS.map((c) => choice(c, t(`gp.when.${c}`), () => finish(c)))}
-            </div>
-            <button className="btn wide" data-action="pickBack" onClick={() => props.onStep({ ...p, step: 'tactic' })}>{t('gp.prev')}</button>
-          </>
-        );
-      }
-      const add = (n: number | null): void => props.onAddTactic({
-        caster: p.caster ?? null, tactic: p.tactic!, when: p.when!, ...(n === null ? {} : { minChance: n }),
-      });
-      return (
-        <>
-          <p className="modal-ttl">{t('gp.add.chance')}</p>
-          <div className="gpl-choices gpl-grid">
-            {choice('any', t('gp.chance.any'), () => add(null))}
-            {CHANCE_STEPS.map((n) => choice(String(n), t('gp.chance.min', { n }), () => add(n)))}
-          </div>
-          <button className="btn wide" data-action="pickBack" onClick={() => props.onStep({ ...p, step: 'when' })}>{t('gp.prev')}</button>
         </>
       );
     }
@@ -700,6 +760,7 @@ function PickerBody(props: {
         </>
       );
     }
+    case 'tactic':
     case 'leave':
       return <></>;   // 나가기 물음은 목판 팝업이 따로 그린다
   }

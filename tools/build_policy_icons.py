@@ -7,6 +7,15 @@
 출력: `packages/client/public/icons/policy/stance-{행동}.png` — 화면은 `gameIcon.ts`의 `stance-*`로 부른다.
 흑백(이 기물이 못 고르는 행동)은 화면이 CSS로 한다 — 그림은 컬러 한 벌만.
 
+덧붙여 굽는 둘 (2026-12-04 기획자):
+- `public/icons/policy/tactic-empty.png` — 책략 판의 빈 칸(아직 안 배운 자리). `assets/icons/ui/magics.png`의 **오른쪽 아이콘**(보랏빛 눈)을 흑백으로
+- `public/icons/aim/*.png` — 책략 대상 글(「[아군]에게」)의 그림 글자(2026-12-04 기획자, `build_aim_icons()`).
+  이미 구운 그림(`public/`)에서 만든다 — 아군 = 붉은 기물(`ui/pieces/*-foe`), 적군 = 공격대 쪽 청동 기물(`*-mine` 그대로),
+  군(軍) = 기물 셋을 겹친 것, HP 절반 = `stat-hp`의 하트 윗부분을 어둡게(`goal-hpbelow` 메달 속 그림과 같은 꼴).
+  그대로 쓰는 것(King 둘 · 성채 가운데 · 군량고 · 이동 · 공격 · HP · MP)은 굽지 않고 화면이 원래 경로로 부른다(`screens/aimText.tsx`)
+- `public/ui/era-stroke-ink.png` — 진군의 저장될 이름 붓선. `era-stroke.jpg`(흰 바탕의 검은 획)를 물들이지 않고 먹색 그대로
+  (자르기 · 폭은 `build_ui.py`의 다른 붓선과 같은 함수 — 그 파일은 안 고친다)
+
     python tools/build_policy_icons.py [--sheet 대조시트.png]
 """
 
@@ -20,6 +29,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_icons_composed as bic  # noqa: E402
+import build_ui as bui  # noqa: E402
 
 SRC = bic.ICONS / "policy"
 OUT = bic.PUB / "icons" / "policy"
@@ -30,9 +40,55 @@ STANCES: dict[str, tuple[tuple[int, int, int], float, int, str]] = {
     "hold": ((45, 74, 138), .86, 0, "soft"),          # 쪽빛 #2d4a8a — 성문을 닫은 망루
     "escort": ((79, 100, 120), .84, 0, "hard"),       # 청회색 #4f6478 — 큰 방패 뒤의 장수(검은 실루엣이 바탕과 함께 걷히지 않게)
     "occupy": ((47, 127, 110), .86, 0, "soft"),       # 옥색 #2f7f6e — 군량고 + 꽂힌 깃발
-    "advance": ((168, 121, 46), 1.0, -10, "soft"),    # 누런 황토 #a8792e — 걷는 다리 + 칼. 원본의 몸통 위 단면을 원 밖으로 밀어 올린다
+    "advance": ((14, 12, 10), 1.0, -10, "soft"),      # 검정(2026-12-04 기획자 — 붓선도 먹색 `era-stroke-ink.png`) — 걷는 다리 + 칼. 원본의 몸통 위 단면을 원 밖으로 밀어 올린다
     "assassinate": ((192, 70, 28), .80, 0, "hard"),   # 주홍 #c0461c — 왕관을 찌른 단검(검은 천 리본을 지킨다)
 }
+
+
+AIM_OUT = bic.PUB / "icons" / "aim"
+
+
+def _army(pieces: list[Image.Image]) -> Image.Image:
+    """기물 셋을 겹친 「군(軍)」 — 뒤 왼쪽 · 뒤 오른쪽 · 앞 가운데(앞이 조금 크다)"""
+    size = 128
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    spots = [(.62, -30, -14), (.62, 30, -14), (.72, 0, 14)]
+    for im, (k, dx, dy) in zip(pieces, spots):
+        t = im.convert("RGBA").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        canvas.alpha_composite(t, ((size - t.width) // 2 + dx, (size - t.height) // 2 + dy))
+    return canvas.crop(canvas.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+
+
+def _hp_half(heart: Image.Image) -> Image.Image:
+    """HP 절반 — 하트의 윗부분(그림 높이의 52% 위)을 어둡게(`goal-hpbelow` 메달 속 그림처럼 물이 반만 찬 하트)"""
+    im = heart.convert("RGBA")
+    box = im.getchannel("A").point(lambda v: 255 if v > 60 else 0).getbbox()
+    cut = round(box[1] + (box[3] - box[1]) * .52)
+    top = im.crop((0, 0, im.width, cut))
+    r, g, b, a = top.split()
+    dark = Image.merge("RGBA", (r.point(lambda v: v * .38), g.point(lambda v: v * .3), b.point(lambda v: v * .3), a))
+    out = im.copy()
+    out.paste(dark, (0, 0))
+    return out
+
+
+def build_aim_icons() -> None:
+    pieces = bic.PUB / "ui" / "pieces"
+    hp = bic.PUB / "icons" / "stat" / "stat-hp.png"
+    if not pieces.is_dir() or not hp.exists():
+        print("재료(public/ui/pieces · stat-hp)가 없어 대상 그림 글자를 건너뛴다")
+        return
+    AIM_OUT.mkdir(parents=True, exist_ok=True)
+    red = lambda n: Image.open(pieces / f"{n}-foe.png").convert("RGBA")   # noqa: E731
+    blue = lambda n: Image.open(pieces / f"{n}-mine.png").convert("RGBA")   # noqa: E731 — 청동 · 공격대 쪽 그림 그대로
+    out = {
+        "army-ally": _army([red("rock"), red("knight"), red("pawn")]),
+        "army-foe": _army([blue("rock"), blue("knight"), blue("pawn")]),
+        "hp-half": _hp_half(Image.open(hp)),
+    }
+    for name, im in out.items():
+        im.save(AIM_OUT / f"{name}.png", optimize=True)
+    print(f"대상 그림 글자 {len(out)}장 → {AIM_OUT.relative_to(bic.ROOT)}")
 
 
 def main() -> int:
@@ -58,6 +114,24 @@ def main() -> int:
         im.save(OUT / f"stance-{name}.png", optimize=True)
         made.append((name, im))
     print(f"{len(made)}장 → {OUT.relative_to(bic.ROOT)}")
+    # 책략 빈 칸 — magics.png(투명 바탕, 아이콘 둘)의 오른쪽 절반을 바짝 자르고 흑백
+    magics = bic.ICONS / "magics.png"
+    if magics.exists():
+        im = Image.open(magics).convert("RGBA")
+        right = im.crop((im.width // 2, 0, im.width, im.height))
+        right = right.crop(right.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+        right.thumbnail((256, 256), Image.LANCZOS)
+        r, g, b, a = right.split()
+        grey = Image.merge("RGB", (r, g, b)).convert("L")
+        Image.merge("RGBA", (grey, grey, grey, a)).save(OUT / "tactic-empty.png", optimize=True)
+        print("빈 칸 → tactic-empty.png")
+    else:
+        print(f"  없음: {magics.name} — 빈 칸을 건너뛴다")
+    ink = bui.SRC / "era-stroke.jpg"
+    if ink.exists():
+        bui.build_era_stroke(bui.tint_on_white(bui.load(ink), "#1a1410")).save(bui.OUT_UI / "era-stroke-ink.png")
+        print("붓선 → era-stroke-ink.png")
+    build_aim_icons()
     if args.sheet and made:
         sheet = Image.new("RGB", (len(made) * 270, 270), (120, 92, 60))
         for i, (_, im) in enumerate(made):

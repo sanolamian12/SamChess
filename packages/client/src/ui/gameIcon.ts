@@ -43,6 +43,8 @@ export const GAME_ICONS = {
   'stance-occupy': 'icons/policy/stance-occupy.png',
   'stance-advance': 'icons/policy/stance-advance.png',
   'stance-assassinate': 'icons/policy/stance-assassinate.png',
+  /** 책략 판의 빈 칸 — `magics.png`의 오른쪽 아이콘을 흑백으로(2026-12-04, `build_policy_icons.py`) */
+  'tactic-empty': 'icons/policy/tactic-empty.png',
   'out-objective': 'icons/outcome/out-objective.png',
   'out-supply': 'icons/outcome/out-supply.png',
   'out-surrender': 'icons/outcome/out-surrender.png',

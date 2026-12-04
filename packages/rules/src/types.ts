@@ -495,21 +495,29 @@ export type DefenseStance = 'hold' | 'occupy' | 'advance' | 'assassinate' | 'esc
 /** 행동의 길 — 화면 왼쪽 · 가운데 · 오른쪽(수성전 판은 돌리지 않으므로 화면 = 판 좌표, x가 작은 쪽이 왼쪽) */
 export type PolicyRoute = 'L' | 'C' | 'R';
 
-/** 책략 방침의 사용 조건 — 아군이 적군과 조우 · 환술에 걸린 아군 · HP 절반 이하 아군 · HP 절반 이하 적군 */
-export type TacticCondition = 'allyEngaged' | 'allyIllusioned' | 'allyHalfHp' | 'enemyHalfHp';
-
 /** 고유기술 방침의 사용 조건 — 책략 쪽 셋(환술 빼고) + 본인 조우 · 모두 절반 이하 둘 · SP 충전 즉시 */
 export type SkillCondition =
   | 'allyEngaged' | 'selfEngaged' | 'allyHalfHp' | 'enemyHalfHp'
   | 'allAlliesHalfHp' | 'allEnemiesHalfHp' | 'spReady';
 
-/** 책략 방침의 한 줄. `caster`가 `null`이면 「누구든지」 · `tactic`은 **원본 id**(태학 개량형도 원본으로 적는다) */
+/** 책략 방침의 대상 갈래 — 책략마다 둘 (A) · (B)(`policy.ts`의 `TACTIC_AIMS`). 화면은 이 이름으로 문구(`gp.aim.*`)를 고른다 */
+export type TacticAim =
+  | 'allyReachFoe' | 'allyReachKing' | 'allyThreatened' | 'kingThreatened' | 'healNear' | 'kingHurt' | 'illusioned'
+  | 'bigHeal' | 'hurtThree' | 'fireStrip' | 'fireInReach' | 'foeReachAlly' | 'foeInReach' | 'foeHalfHp' | 'foeNoMp'
+  | 'lureDepot' | 'lureIntoReach' | 'foeReachOwnKing';
+
+/**
+ * 책략 방침의 한 줄. `caster`가 `null`이면 「누구든지」 · `tactic`은 **원본 id**(태학 개량형도 원본으로 적는다).
+ * **장수마다 자기에게 걸리는 줄의 차례가 곧 그 장수의 책략 순위이고, 앞 셋(1 · 2 · 3순위)만 쓴다**(2026-12-04 기획자).
+ * 누구에게 · 어느 상황에는 책략마다 두 갈래 중 하나다(`policy.ts`의 `TACTIC_AIMS` — 예전의 사용 조건 `when`은 없어졌다)
+ */
 export interface TacticRule {
   caster: OfficerId | null;
   tactic: TacticId;
-  when: TacticCondition;
-  /** 환술만 — 성공 확률이 이 값(%) 이상일 때만 쓴다. 없으면 언제나 */
+  /** 성공 확률(지원 · 환술 · 화계 모두, `illusionChance`)이 이 값(%) 이상일 때만 쓴다. 없으면 `DEFAULT_MIN_CHANCE`(30) */
   minChance?: number;
+  /** 누구에게 · 어느 상황에 — 그 책략의 두 갈래(`TACTIC_AIMS`) 중 하나. 없으면 첫 갈래 */
+  aim?: TacticAim;
 }
 
 /** 고유기술 방침의 한 줄 — 열쇠는 장수다(A · B급은 같은 기술을 여럿이 가진다) */
