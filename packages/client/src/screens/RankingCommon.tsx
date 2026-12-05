@@ -398,6 +398,8 @@ export interface ItemsLook {
   held: string;
   badge: React.ReactNode;
   label: string;
+  /** 누를 수 없다 — 수성군 장수(아이템을 안 든다, 2026-12-05 기획자) */
+  disabled?: boolean;
 }
 
 /**
@@ -712,7 +714,7 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
       {onItems && (
         /* 왼쪽 정렬 — 둥근 금테 배지 + 글 (2026-11-23 기획자). 글은 배지 몫만큼 오른쪽에도 비워 단추 가운데에 선다 */
         <button className={`btn wide ofcard-lead${itemsLook ? ' ofcard-held' : ''}`} data-action="heldOpen" data-held={itemsLook?.held}
-          onClick={onItems}>
+          disabled={itemsLook?.disabled ?? false} onClick={onItems}>
           {itemsLook && (HELD_BADGE === 'round'
             ? <span className="ofcard-held-badge" data-field="heldBadge" data-shape="round"><span className="ofcard-held-in">{itemsLook.badge}</span></span>
             : <span className="ofcard-held-badge sqh-tile" data-field="heldBadge" data-shape="square">{itemsLook.badge}</span>)}

@@ -199,6 +199,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   /** 이미 다른 자리에 선 장수를 골랐다 — 「변경할까요?」 (2026-12-03 기획자). `where`는 지금 선 곳(부대 · 농지)과 기물 */
   const [dupe, setDupe] = useState<{ row: number; officer: OfficerId; where: 'attack' | 'defense' | 'guard'; piece: PieceType } | null>(null);
   /** 카드의 [아이템]으로 연 고르기 팝업 — 그 장수 */
+  /** 아이템을 든 장수를 수성군에 넣으려 한다 — 「아이템 해제」 (2026-12-05 기획자). 확인하면 그 줄에 넣고 아이템은 보관함으로 */
+  const [itemAsk, setItemAsk] = useState<{ row: number; officer: OfficerId } | null>(null);
   /** 바꾼 채 [← 목록으로]를 눌렀다 */
   const [leaving, setLeaving] = useState(false);
   /** [저장하기]를 눌렀다(부대가 성립할 때) — 「부대 배치 화면으로 이동합니다」 [기본 배치] · [확인] (2026-12-03 기획자) */
@@ -239,6 +241,13 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
     const mine = slots[row]!.officer;
     return slots.map((s, i) => (i === row ? { ...s, officer } : s.officer === officer ? { ...s, officer: mine } : s));
   });
+  /**
+   * 줄에 장수를 세운다 — 수성군은 아이템을 안 든다(2026-12-05 기획자). 든 것이 있으면(초안까지 얹은 계정 기준) 「아이템 해제」를 먼저 묻는다
+   */
+  const place = (row: number, officer: OfficerId): void => {
+    if (squad.role === 'defense' && heldFor(work, officer)) { setItemAsk({ row, officer }); return; }
+    assign(row, officer); setPicking(null);
+  };
   const release = (officer: OfficerId): void => setSlots((slots) => slots.map((s) => (s.officer === officer ? { ...s, officer: '' } : s)));
   /** 줄의 기물을 바꾼다 — 그 기물을 쓰던 줄과 기물을 맞바꾼다(장수는 제 줄에 남는다) */
   const swapPiece = (row: number, piece: PieceType): void => setSlots((slots) => {
@@ -255,7 +264,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const filledN = lead < 0 ? draft.slots.length : lead;
   // 수비군 설정 미션(2026-11-13) — 3v3 수성군이 완성돼 있으면 [행동 방침]으로 (옛 부대 현황의 [수비군 설정] 자리)
   const policyMission = guidesOn && squad.id === squadSlot('defense') && garrisonMissionPending(profile);
-  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null || saveAsk || policyAsk !== null || dupe !== null;
+  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null || saveAsk || policyAsk !== null || dupe !== null || itemAsk !== null;
   const guide = useGuide(
     profile, onChange,
     quiet ? null
@@ -467,7 +476,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
               setDupe({ row: picking, officer, where: duty, piece });
               return;
             }
-            assign(picking, officer); setPicking(null);
+            place(picking, officer);
           }}
           onClose={() => setPicking(null)}
         />
@@ -569,8 +578,33 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
               <span className="lbl">{stripBackArrow(t('match.back'))}</span>
             </button>
             <button className="btn wide primary" data-action="dupeChange"
-              onClick={() => { assign(dupe.row, dupe.officer); setDupe(null); setPicking(null); }}>
+              onClick={() => { setDupe(null); place(dupe.row, dupe.officer); }}>
               <span className="lbl">{t('squad.dupe.ok')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+      {/* 아이템 해제 — 아이템을 든 장수를 수성군에 넣을 때. 「수성군은 아이템을 소지하지 않습니다.」 · 「보유한 아이템은 보관함으로 이동합니다.」 ·
+          「계속하시겠습니까?」, [뒤로 가기](미색) 위 · [확인](옥색) 아래 (2026-12-05 기획자). 소속 변경 물음과 같은 판 */}
+      {itemAsk && (
+        <div className="modal-back sqe-dupe-back" data-modal="itemAsk" onClick={() => setItemAsk(null)}>
+          <div className="modal mod-plank sqe-leave sqe-dupe" onClick={(e) => e.stopPropagation()}>
+            <p className="modal-ttl" data-field="itemAskTitle">{t('squad.itemAsk.title')}</p>
+            <div className="row sqe-dupe-body" data-field="itemAskBody">
+              <span>{t('squad.itemAsk.body')}</span>
+              <span>{t('squad.itemAsk.move')}</span>
+              <span>{t('squad.itemAsk.ask')}</span>
+            </div>
+            <button className="btn wide" data-action="itemAskBack" onClick={() => setItemAsk(null)}>
+              <span className="lbl">{stripBackArrow(t('match.back'))}</span>
+            </button>
+            <button className="btn wide primary" data-action="itemAskOk"
+              onClick={() => {
+                const { row, officer } = itemAsk;
+                setDraft((d) => ({ ...d, held: [...d.held, { officer, kind: 'none' }] }));
+                assign(row, officer); setItemAsk(null); setPicking(null);
+              }}>
+              <span className="lbl">{t('squad.saveAsk.ok')}</span>
             </button>
           </div>
         </div>
