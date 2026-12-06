@@ -9,11 +9,11 @@
 import { useState } from 'react';
 import { combatantById, skillById, tacticById } from '@samchess/data';
 import type { DefensePolicy, OfficerId, PieceType, TacticId } from '@samchess/rules';
-import { MAX_TACTIC_SLOTS, ruleAim } from '@samchess/rules';
+import { MAX_TACTIC_SLOTS, ruleAim, ruleSkillAim } from '@samchess/rules';
 import type { StringKey } from '../i18n/index.ts';
 import { t } from '../i18n/index.ts';
 import { pickOfficerNameById, pickSkillName, pickTacticNameById } from '../i18n/story.ts';
-import { aimNodes } from './aimText.tsx';
+import { aimNodes, skillAimText } from './aimText.tsx';
 
 const officerName = (id: OfficerId): string => pickOfficerNameById(id, combatantById.get(id)?.name ?? id);
 const tacticName = (id: TacticId): string => pickTacticNameById(id, tacticById.get(id)?.name ?? id);
@@ -94,7 +94,7 @@ export function SiegePolicyPopup({ view }: { view: SiegePolicyView }): React.JSX
                         <td>{i + 1}</td>
                         <td>{officerName(r.officer)}</td>
                         <td>{skill ? pickSkillName(skill) : '—'}</td>
-                        <td>{t(`gp.when.${r.when}`)}</td>
+                        <td>{ruleSkillAim(r) ? aimNodes(skillAimText(ruleSkillAim(r)!)) : ''}</td>
                       </tr>
                     );
                   })}

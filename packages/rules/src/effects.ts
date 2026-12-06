@@ -220,7 +220,7 @@ export function isSkillSealed(unit: UnitState): boolean {
  * 육손 「화소연영」의 불 자리 — 적 King이 선 줄 ± radius줄의 가로 전체(판 밖 줄은 잘린다).
  * 성지 · 성채 · 수계 칸은 뺀다(불이 못 덮는다). 화계 칸 · 군량고는 남긴다. 적 King이 없으면 빈 목록.
  */
-function kingRowTiles(state: BattleState, caster: UnitState, radius: number): Vec2[] {
+export function kingRowTiles(state: BattleState, caster: UnitState, radius: number): Vec2[] {
   const king = aliveUnits(state).find((u) => u.side !== caster.side && u.piece === 'King');
   if (!king) return [];
   const out: Vec2[] = [];

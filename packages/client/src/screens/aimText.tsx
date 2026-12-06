@@ -5,6 +5,9 @@
  */
 
 import type { ReactNode } from 'react';
+import type { SkillAim } from '@samchess/rules';
+import type { StringKey } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 
 const AIM_ICONS = {
   ally: 'icons/aim/army-ally.png',
@@ -35,4 +38,15 @@ export function aimNodes(text: string): ReactNode[] {
     const key = /^\[\[(\w+)\]\]$/.exec(part)?.[1];
     return key ? icon(key, i) : part;
   });
+}
+
+/**
+ * 고유기술 조건 갈래의 글 (2026-12-05 기획자) — 숫자만 다른 갈래는 한 문구에 숫자를 끼운다(`depotNear2/3/5` · `lv2Foes4/3/2`), 영웅론 셋은 등급 차례를 끼운다
+ */
+export function skillAimText(aim: SkillAim): string {
+  const m = /^(depotNear|lv2Foes)(\d)$/.exec(aim);
+  if (m) return t(`gp.skAim.${m[1] as 'depotNear' | 'lv2Foes'}`, { n: Number(m[2]) });
+  const h = /^hero([ESAB]{4})$/.exec(aim);
+  if (h) return t('gp.skAim.hero', { order: [...h[1]!].join(' > ') });
+  return t(`gp.skAim.${aim}` as StringKey);
 }

@@ -19,15 +19,16 @@
  * meta는 시계 · 난수를 안 읽는다.
  */
 
-import { TACTICS, combatantById } from '@samchess/data';
+import { TACTICS, combatantById, skillById } from '@samchess/data';
 import {
-  CHANCE_STEPS, EXCLUDED_TACTICS, MAX_TACTIC_RULES, TACTIC_AIMS, POLICY_ROUTES, ROUTE_STANCES, SKILL_CONDITIONS,
+  CHANCE_STEPS, EXCLUDED_TACTICS, defaultAim, FORMULA, MAX_TACTIC_RULES, TACTIC_AIMS, POLICY_ROUTES, ROUTE_STANCES, skillAimsOf,
   defaultSkillRules, defaultStances, defaultTacticRules, stancesFor,
 } from '@samchess/rules';
 import type {
-  DefensePolicy, DefenseStance, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillCondition, SkillRule, TacticAim, TacticId, TacticRule,
+  DefensePolicy, DefenseStance, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillAim, SkillRule, TacticAim, TacticId, TacticRule,
 } from '@samchess/rules';
 import { tacticsOf } from './profile.ts';
+import { PIECE_TYPES } from './roster.ts';
 import { squadById } from './squads.ts';
 import type { PlayerProfile, Squad, SquadPolicy } from './types.ts';
 
@@ -50,6 +51,15 @@ export function squadPolicyTactics(profile: PlayerProfile, squad: Squad): Set<Ta
 
 const hasSkill = (officer: OfficerId): boolean => !!combatantById.get(officer)?.uniqueSkill;
 
+/** 고유기술의 SP 비용 — 「SP 몇 이상」의 바닥(2026-12-05 기획자). 컬렉션 할인은 판에서만 붙으므로 데이터 값 */
+export const skillSpCost = (officer: OfficerId): number | undefined =>
+  skillById.get(combatantById.get(officer)?.uniqueSkill ?? '')?.spCost;
+/** 「SP 몇 이상」의 천장 — 수성전 판의 SP 상한 */
+export const SKILL_SP_MAX: number = FORMULA.battleSpCap;
+
+/** 머리 판의 카드 차례(기물 차례 King · Rock · Bishop · Knight · Queen · Pawn) — 고유기술 순위의 같은 등급 안 차례 */
+const cardOrder = (squad: Squad): OfficerId[] => PIECE_TYPES.flatMap((pc) => squad.picks.filter((p) => p.piece === pc).map((p) => p.officer));
+
 /** [책략] 탭이 열리는가 — 수비군에 Lv2 이상이 한 명이라도 있다 (pptx 120쪽) */
 export const tacticsTabOpen = (profile: PlayerProfile, squad: Squad): boolean =>
   squad.picks.some((p) => (profile.roster[p.officer]?.level ?? 0) >= 2);
@@ -65,7 +75,7 @@ export function defaultPolicy(_profile: PlayerProfile, squad: Squad): DefensePol
   return {
     stances: defaultStances(squad.picks.map((p) => p.piece)),
     tactics: [],
-    skills: defaultSkillRules(squad.picks.map((p) => p.officer)),
+    skills: defaultSkillRules(cardOrder(squad)),
   };
 }
 
@@ -91,8 +101,19 @@ export function effectivePolicy(profile: PlayerProfile, squad: Squad): DefensePo
     stances,
     ...withRoutes(squad, stances, own?.routes),
     tactics: own?.tactics ? own.tactics.map((r) => ({ ...r })) : base.tactics,
-    skills: own?.skills ? own.skills.map((r) => ({ ...r })) : base.skills,
+    skills: skillOrder(base.skills, own?.skills),
   };
+}
+
+/**
+ * 고유기술 줄의 차례 — 저장된 차례가 이긴다(「사용 우선순위」를 사람이 바꾼다, 2026-12-05 기획자). 저장된 줄 가운데 지금 수성군에 없는 장수는 빼고,
+ * 저장 뒤 새로 들어온 고유기술 장수는 기본 차례(S → A → B → E · 카드 차례)대로 꼬리에 붙는다. 저장된 줄의 설정(SP 하한 등)은 그대로 실린다
+ */
+function skillOrder(base: readonly SkillRule[], own: readonly SkillRule[] | undefined): SkillRule[] {
+  const here = new Map(base.map((r) => [r.officer, r]));
+  const kept = (own ?? []).filter((o) => here.has(o.officer)).map((o) => ({ ...here.get(o.officer)!, ...o }));
+  const seen = new Set(kept.map((r) => r.officer));
+  return [...kept, ...base.filter((r) => !seen.has(r.officer))];
 }
 
 /**
@@ -178,23 +199,21 @@ export function normalizePolicy(raw: unknown): SquadPolicy | undefined {
 
   if (Array.isArray(r.tactics)) {
     const rules: TacticRule[] = [];
-    const seen = new Set<string>();
     for (const v of r.tactics) {
       if (!v || typeof v !== 'object') continue;
       const x = v as Record<string, unknown>;
       if (typeof x.tactic !== 'string' || !policyTactic(x.tactic)) continue;
-      // 옛 줄의 사용 조건(`when`) · [사용 안 함] 줄(`off`)은 버린다 — 누구에게는 책략의 두 갈래(`TACTIC_AIMS`) 중 하나(2026-12-04).
-      // 같은 장수 · 같은 책략의 두 번째 줄도 버린다(엔진은 첫 줄만 본다)
+      // 옛 줄의 사용 조건(`when`) · [사용 안 함] 줄(`off`)은 버린다 — 누구에게는 책략의 갈래(`TACTIC_AIMS`) 중 하나(2026-12-04).
+      // 갈래는 그 책략의 것이고 기본(`defaultAim`)이 아닐 때만 적는다 — 없어진 갈래 · 기본과 같은 갈래는 버린다(2026-12-05)
+      // 같은 장수 · 같은 책략의 줄이 여럿이어도 둔다 — 갈래 · 확률을 달리해 여러 순위에 세운다(2026-12-05 기획자)
       if (x.off === true) continue;
       const caster = typeof x.caster === 'string' && x.caster ? (x.caster as OfficerId) : null;
-      const k = `${caster ?? '*'}/${x.tactic}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
       const chance = typeof x.minChance === 'number' && CHANCE_STEPS.includes(x.minChance) ? x.minChance : undefined;
       rules.push({
         caster, tactic: x.tactic as TacticId,
         ...(chance !== undefined ? { minChance: chance } : {}),
-        ...(typeof x.aim === 'string' && TACTIC_AIMS[x.tactic]?.[1] === x.aim ? { aim: x.aim as TacticAim } : {}),
+        ...(typeof x.aim === 'string' && TACTIC_AIMS[x.tactic]?.includes(x.aim as TacticAim) && x.aim !== defaultAim(x.tactic as TacticId)
+          ? { aim: x.aim as TacticAim } : {}),
       });
       if (rules.length >= MAX_TACTIC_RULES) break;
     }
@@ -208,9 +227,15 @@ export function normalizePolicy(raw: unknown): SquadPolicy | undefined {
       if (!v || typeof v !== 'object') continue;
       const x = v as Record<string, unknown>;
       if (typeof x.officer !== 'string' || seen.has(x.officer) || !hasSkill(x.officer as OfficerId)) continue;
-      if (!SKILL_CONDITIONS.includes(x.when as SkillCondition)) continue;
       seen.add(x.officer);
-      rules.push({ officer: x.officer as OfficerId, when: x.when as SkillCondition });
+      const officer = x.officer as OfficerId;
+      // SP 하한 — 정수 · 비용 ~ 판의 SP 상한 밖이면 버린다(없으면 비용만 되면 쓴다)
+      const cost = skillSpCost(officer) ?? 0;
+      const minSp = typeof x.minSp === 'number' && Number.isInteger(x.minSp) && x.minSp >= cost && x.minSp <= SKILL_SP_MAX ? x.minSp : undefined;
+      // 조건 — 그 기술의 갈래(`SKILL_AIMS`)이고 (A)가 아닐 때만 적는다. 옛 줄의 `when`(SP 충전 즉시 등)은 버린다(2026-12-05 — 줄은 (A)로 남는다)
+      const aims = skillAimsOf(officer);
+      const aim = typeof x.aim === 'string' && aims.includes(x.aim as SkillAim) && x.aim !== aims[0] ? (x.aim as SkillAim) : undefined;
+      rules.push({ officer, ...(aim ? { aim } : {}), ...(minSp !== undefined ? { minSp } : {}) });
     }
     out.skills = rules;
   }

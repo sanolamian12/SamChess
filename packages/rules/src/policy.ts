@@ -23,15 +23,15 @@ import {
   chooseSkillTarget, findAttackingSpot, healOnly, hitsAny, pathStep, pickTargets, statusesOf, stepToward,
 } from './ai.ts';
 import { apply, validate } from './battle.ts';
-import { illusionChance } from './effects.ts';
+import { illusionChance, kingRowTiles } from './effects.ts';
 import { legalMoves } from './pieces.ts';
 import {
-  aliveUnits, attackCellsOf, boardQuery, chebyshev, controllingSide, effectiveAt, hasStatus, isOver, legalMovesFor, officerStats,
-  other, samePos, supplyDepotOf, threatRangeFor, uniqueSkillCost, unitAt,
+  aliveUnits, boardQuery, byTurnRank, chebyshev, controllingSide, effectiveAt, forecastAttack, hasStatus, isOver, legalMovesFor,
+  officerStats, other, samePos, supplyDepotOf, threatRangeFor, uniqueSkillCost, unitAt,
 } from './state.ts';
 import type {
   BattleEvent, BattleState, DefensePolicy, DefenseStance, Effect, Intent, OfficerId, PieceType, PolicyRoute, Side,
-  SkillCondition, SkillRule, StatusId, TacticAim, TacticId, TacticRule, UnitId, UnitState, Vec2,
+  SkillAim, SkillRule, StatusId, TacticAim, TacticId, TacticRule, UnitId, UnitState, Vec2,
 } from './types.ts';
 
 // ═══════════════════════════════════════════════════════════════
@@ -180,14 +180,10 @@ export function routePreview(
 /** 호위의 범위 — 아군 King 중심 5×5(체비쇼프 2) */
 export const ESCORT_RADIUS = 2;
 
-export const SKILL_CONDITIONS: readonly SkillCondition[] = [
-  'allyEngaged', 'selfEngaged', 'allyHalfHp', 'enemyHalfHp', 'allAlliesHalfHp', 'allEnemiesHalfHp', 'spReady',
-];
-
 /** 책략 방침의 줄 수 상한 — 장수마다 배운 책략 여덟 × 다섯 명(2026-12-04, 장수마다 차례를 두며 20 → 40) */
 export const MAX_TACTIC_RULES = 40;
 /**
- * 발동 확률 하한의 눈금 — 30 ~ 90%, 10 단위(2026-12-04 기획자 — 수비군 설정의 [+]가 90 다음 30으로 돈다). **지원책 · 화계에도 건다**
+ * 발동 확률 하한의 눈금 — 30 ~ 90%, 10 단위(2026-12-04 기획자 — 수비군 설정의 [+]가 90 다음 30으로 돈다). **지원책에도 건다**
  * (지원책도 두 장수의 지력 합으로 굴려 늘 걸리지는 않는다). 확률은 화면 확인창과 같은 `illusionChance()`가 낸다.
  * 줄에 하한이 없으면 가장 낮은 눈금(`DEFAULT_MIN_CHANCE`)이다
  */
@@ -208,7 +204,7 @@ export function defaultStances(pieces: readonly PieceType[]): Partial<Record<Pie
 }
 
 /**
- * 기본 책략 방침 — pptx 121쪽 11줄 + 대회복 · 화계 · 유인 · 초선(2026-10-30 기획자 확정, 진화는 조건이 안 맞아 뺀다).
+ * 기본 책략 방침 — pptx 121쪽 11줄 + 대회복 · 유인 · 초선(2026-10-30 기획자 확정, 진화는 조건이 안 맞아 뺀다 · 화계는 2026-12-05에 뺐다).
  * **차례가 곧 순위다** — 장수마다 이 표에서 자기가 배운 책략의 차례가 기본 순위다. 수비군 누구도 못 쓰는 책략의 줄은 `defaultTacticRules`가 뺀다.
  * 누구에게 · 어느 상황에는 각 줄이 두 갈래 중 하나를 고른다(`TACTIC_AIMS`, 2026-12-04 기획자). 장수마다 앞 셋만 쓴다(`MAX_TACTIC_SLOTS`).
  */
@@ -216,11 +212,11 @@ const row = (tactic: string): TacticRule => ({ caster: null, tactic: tactic as T
 
 export const DEFAULT_TACTIC_TABLE: readonly TacticRule[] = [
   'hoe-bok', 'dae-hoe-bok', 'gyeol-gye', 'ban-gam', 'jeung-pok', 'seon-gong', 'gong-po', 'ham-jeong',
-  'gyeong-jik', 'tal-jin', 'jil-byeong', 'chim-muk', 'hwa-gye', 'yu-in', 'cho-seon',
+  'gyeong-jik', 'tal-jin', 'jil-byeong', 'chim-muk', 'yu-in', 'cho-seon',
 ].map(row);
 
-/** 방침에 넣을 수 없는 책략 — 「진화」는 화계를 지우는 것이라 네 조건 어디에도 안 맞는다 */
-export const EXCLUDED_TACTICS: ReadonlySet<string> = new Set(['jin-hwa']);
+/** 방침에 넣을 수 없는 책략 — 수성군은 화계 · 진화를 안 쓴다(2026-12-05 기획자. 그전에는 진화만 — 화계를 지우는 것이라 조건이 안 맞았다) */
+export const EXCLUDED_TACTICS: ReadonlySet<string> = new Set(['hwa-gye', 'jin-hwa']);
 
 /** 책략 id의 원본 — 태학 개량형(`…-plus`)이면 원본, 아니면 그대로. 방침의 줄은 원본으로 적는다 */
 export const baseTactic = (id: TacticId): TacticId => (tacticById.get(id)?.base as TacticId | undefined) ?? id;
@@ -229,11 +225,12 @@ export const baseTactic = (id: TacticId): TacticId => (tacticById.get(id)?.base 
 export const defaultTacticRules = (available: ReadonlySet<TacticId>): TacticRule[] =>
   DEFAULT_TACTIC_TABLE.filter((r) => available.has(r.tactic)).map((r) => ({ ...r }));
 
-const TIER_ORDER: Record<string, number> = { B: 0, A: 1, S: 2, E: 3 };
+const TIER_ORDER: Record<string, number> = { S: 0, A: 1, B: 2, E: 3 };
 
 /**
- * 기본 고유기술 방침 — 고유기술을 가진 장수 전원, **B → A → S → E**, 같은 등급은 편성 순, 조건은 「SP 충전 시 즉시」
- * (pptx 122쪽). `officers`는 부대 편성 순서다.
+ * 기본 고유기술 방침 — 고유기술을 가진 장수 전원, **S → A → B → E**(2026-12-05 기획자 — pptx 122쪽의 B → A → S를 뒤집었다),
+ * 같은 등급은 `officers`의 차례(수비군 설정 머리 판의 카드 차례), 조건은 그 기술의 (A)(줄에 `aim`을 안 적는다).
+ * 수비군 설정 화면의 고유기술 순위 칸도 이 차례다 — 순위는 사람이 바꾸지 않는다
  */
 export function defaultSkillRules(officers: readonly OfficerId[]): SkillRule[] {
   const tier = (id: OfficerId): number => {
@@ -244,7 +241,7 @@ export function defaultSkillRules(officers: readonly OfficerId[]): SkillRule[] {
     .map((officer, i) => ({ officer, i, t: tier(officer) }))
     .filter((o) => o.t >= 0)
     .sort((a, b) => a.t - b.t || a.i - b.i)
-    .map((o) => ({ officer: o.officer, when: 'spReady' as const }));
+    .map((o) => ({ officer: o.officer }));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -278,20 +275,6 @@ function engagement(state: BattleState, side: Side): Map<UnitId, Set<UnitId>> {
   return out;
 }
 
-function skillConditionHolds(state: BattleState, unit: UnitState, when: SkillCondition): boolean {
-  const allies = aliveUnits(state).filter((u) => u.side === unit.side);
-  const enemies = aliveUnits(state).filter((u) => u.side !== unit.side);
-  switch (when) {
-    case 'spReady': return true;
-    case 'allyEngaged': return engagement(state, unit.side).size > 0;
-    case 'selfEngaged': return engagement(state, unit.side).has(unit.id);
-    case 'allyHalfHp': return allies.some(halfHp);
-    case 'enemyHalfHp': return enemies.some(halfHp);
-    case 'allAlliesHalfHp': return allies.length > 0 && allies.every(halfHp);
-    case 'allEnemiesHalfHp': return enemies.length > 0 && enemies.every(halfHp);
-  }
-}
-
 // ═══════════════════════════════════════════════════════════════
 // 고르기 — 고유기술 · 책략
 // ═══════════════════════════════════════════════════════════════
@@ -312,7 +295,8 @@ function skillReady(state: BattleState, unit: UnitState): boolean {
 export const POLICY_TUNING: { skillYield: boolean } = { skillYield: true };
 
 /**
- * 고유기술 방침 — 쓸 것이면 그 의도, 아니면 `undefined`.
+ * 고유기술 방침 — 쓸 것이면 그 의도, 아니면 `undefined`. 조건은 그 줄의 갈래(`ruleSkillAim`)이고, 갈래가 대상을 가리키면
+ * (「HP 절반 이하인 적군」 · 「적 King」 · 영웅론의 등급 차례 등) 그 장수들부터 겨눈다 — 안 되면 기술마다의 대상 규칙(`ruleSkillTarget`).
  *
  * **순위 = SP 양보** (2026-10-30 기획자 확정): 윗순위 장수가 아직 쓸 수 있고(살아 있고 · 남은 횟수 · 봉인 안 됨)
  * 그 조건이 지금 서 있으면, 아래 순위는 **쓰고 나서도 그 비용만큼 SP가 남을 때만** 쓴다.
@@ -320,13 +304,16 @@ export const POLICY_TUNING: { skillYield: boolean } = { skillYield: true };
 export function chooseRuleSkill(state: BattleState, unitId: UnitId, rules: readonly SkillRule[]): Intent | undefined {
   const unit = state.units[unitId]!;
   const rank = rules.findIndex((r) => r.officer === unit.officer);
-  if (rank < 0 || !skillReady(state, unit) || !skillConditionHolds(state, unit, rules[rank]!.when)) return undefined;
+  if (rank < 0 || !skillReady(state, unit)) return undefined;
+  const here = skillAimHolds(state, unit, rules[rank]!);
+  if (!here) return undefined;
+  if (state.sp[unit.side] < (rules[rank]!.minSp ?? 0)) return undefined;
 
   const cost = uniqueSkillCost(unit)!;
   for (const higher of POLICY_TUNING.skillYield ? rules.slice(0, rank) : []) {
     const h = aliveUnits(state).find((u) => u.side === unit.side && u.officer === higher.officer);
     if (!h || h.uniqueSkillUses <= 0 || hasStatus(h, 'skillSealed')) continue;
-    if (!skillConditionHolds(state, h, higher.when)) continue;
+    if (!skillAimHolds(state, h, higher)) continue;
     if (state.sp[unit.side] - cost < uniqueSkillCost(h)!) return undefined;
   }
 
@@ -334,6 +321,10 @@ export function chooseRuleSkill(state: BattleState, unitId: UnitId, rules: reado
   const ok = (target?: UnitId | Vec2): boolean =>
     validate(state, side, { t: 'castUniqueSkill', ...(target !== undefined ? { target } : {}) }).ok;
   if (ok()) return { t: 'castUniqueSkill' };
+  if (Array.isArray(here)) {
+    const pick = here.find((u) => ok(u.id));
+    if (pick) return { t: 'castUniqueSkill', target: pick.id };
+  }
   const target = ruleSkillTarget(state, unitId);
   if (target === 'skip') return undefined;
   return target === undefined ? undefined : { t: 'castUniqueSkill', target };
@@ -381,23 +372,17 @@ function ruleSkillTarget(state: BattleState, unitId: UnitId): UnitId | Vec2 | un
 }
 
 /**
- * 책략마다 고를 수 있는 대상 두 갈래 (A) · (B) (2026-12-04 기획자 — A가 기본). 방침 줄은 책략 · 확률 하한 · 갈래만 고른다.
+ * 책략마다 고를 수 있는 대상 갈래 (2026-12-05 기획자 — 지원책 · 환술마다 셋, 대회복 · 유인 · 초선만 전용 둘 · 화계 · 진화는 수성군이 안 쓴다). 방침 줄은 책략 · 확률 하한 · 갈래만 고른다.
  * 「이동+공격 범위」는 그 장수의 한 차례 위협 범위(`threatRangeFor` — 지금 자리 · 갈 수 있는 칸에서 닿는 칸의 합), 「이동 범위」는 `legalMovesFor`,
  * 「공격 범위」는 지금 자리에서 닿는 칸(`attackCellsOf`), 「주위 8칸」은 그 장수를 둘러싼 여덟 칸(체비쇼프 1, 자신 포함)이다.
  *
- * | 책략 | (A) — 기본 | (B) |
- * |---|---|---|
- * | 증폭 · 선공 | 자신의 이동+공격 범위 안에 적군이 있는 아군 | 자신의 이동+공격 범위 안에 적 King이 있는 아군 |
- * | 반감 | 적군의 이동+공격 범위 안에 있는 아군 | 적군의 이동+공격 범위 안에 있는 아군 King |
- * | 회복 | 주위 8칸 안(자신 포함)의 HP 절반 이하 아군 | 주위 8칸 안(자신 포함)의 HP가 2 이상 줄어든 아군 King |
- * | 결계 | 환술에 걸린 아군 | 자신의 이동+공격 범위 안에 적 King이 있는 아군 |
- * | 대회복 | 주위 8칸 안(자신 포함)에 HP 절반 이하 아군이 2명 이상일 때 | 주위 8칸 안(자신 포함)에 HP가 2 이상 줄어든 아군이 3명 이상일 때 |
- * | 화계 | 성채 앞 K5 ~ O5 중 불이 안 붙은 칸(적에게 가까운 칸부터) | 아군의 공격 범위에 있는 적군의 자리 |
- * | 공포 · 함정 · 경직 | 자신의 이동+공격 범위 안에 아군이 있는 적군 | 아군의 이동+공격 범위 안에 있는 적군 |
- * | 침묵 | HP 절반 이하 적군 | 아군의 이동+공격 범위 안에 있는 적군 |
- * | 유인 | 아군의 이동 범위 안에 적 군량고가 있을 때, 그 군량고에 선 적군 | 이동하면 아군의 이동+공격 범위 안에 들어설 수 있는 적군 |
- * | 탈진 · 질병 | HP 절반 이하 적군 | MP가 0인 적군 |
- * | 초선 | 유인 (A)와 같다 | 자신의 이동+공격 범위 안에 제 King이 있는 적군(조종해 제 King을 치게) |
+ * 지원책(증폭 · 선공 · 반감 · 회복 · 결계): (A) 자신의 이동+공격 범위 안에 적군이 있거나 적군의 이동+공격 범위 안에 있는 아군 ·
+ *   (B) 주위 8칸 안(자신 포함)의 HP 절반 이하 아군 · (C) 환술에 걸린 아군. 기본은 증폭 · 선공 · 반감 A, 회복 B, 결계 C.
+ * 환술(공포 · 함정 · 경직 · 침묵 · 탈진 · 질병): (A) 자신의 이동+공격 범위 안에 아군이 있거나 아군의 이동+공격 범위 안에 있는 적군 ·
+ *   (B) HP 절반 이하 적군 · (C) MP가 2 이상 줄어든 적군. 기본은 공포 · 함정 · 경직 A, 침묵 C, 탈진 · 질병 B.
+ *   (그날 낮에는 A를 둘로 갈라 넷이었다 — 같은 날 기획자가 「범위 안에 있다」 둘을 하나로 합쳤다)
+ * 대회복: (A) 주위 8칸 안(자신 포함)에 HP 절반 이하 아군이 2명 이상일 때 · (B) HP가 2 이상 줄어든 아군이 3명 이상일 때. 기본 A.
+ * 유인 · 초선: (A) 아군의 이동 범위 안에 적 군량고가 있을 때 그 군량고에 선 적군 · (B) 이동하면 아군의 이동+공격 범위 안에 들어설 수 있는 적군. 기본 A.
  *
  * 대상 목록은 고르는 차례대로다 — 아군은 HP 비율이 낮은 쪽부터, 적군은 성공률이 높은 쪽부터(동률이면 HP가 낮은 쪽).
  * `'self'`는 대상을 겨누지 않는 책략(대회복)이 쓸 때가 됐다는 뜻, `null`은 지금 쓸 때가 아니라는 뜻이다.
@@ -406,8 +391,6 @@ type Aim = UnitState[] | Vec2[] | 'self' | null;
 type AimFn = (state: BattleState, caster: UnitState, tactic: TacticId) => Aim;
 
 const near = (a: Vec2, b: Vec2): boolean => chebyshev(a, b) <= 1;
-/** 성 앞 띠 — K5 ~ O5(수성전 판, 성채 가운데 x 12 · y 2의 바로 아래 줄을 양옆으로 한 칸씩) */
-export const SIEGE_FIRE_STRIP: readonly Vec2[] = Array.from({ length: 5 }, (_, i) => ({ x: 10 + i, y: 4 }));
 
 const alliesOf = (state: BattleState, u: UnitState): UnitState[] => aliveUnits(state).filter((x) => x.side === u.side);
 const enemiesOf = (state: BattleState, u: UnitState): UnitState[] => aliveUnits(state).filter((x) => x.side !== u.side);
@@ -420,32 +403,20 @@ const orNull = <T,>(list: T[]): T[] | null => (list.length > 0 ? list : null);
 /** `u`의 이동+공격 범위(한 차례 위협 범위)에 `p`가 드는가 — 범위는 그 장수의 원점(제자리)을 빼고 본다 */
 const reaches = (s: BattleState, u: UnitState, p: Vec2): boolean =>
   !samePos(u.pos, p) && threatRangeFor(s, u.id).some((c) => samePos(c, p));
-const kingOf = (list: UnitState[]): UnitState | undefined => list.find((u) => u.piece === 'King');
 /** HP가 2 이상 줄었다 */
 const lost2 = (u: UnitState): boolean => u.maxHp - u.hp >= 2;
-const burning = (s: BattleState, p: Vec2): boolean => s.terrain.some((t) => samePos(t.pos, p) && t.terrain === 'fire');
+/** MP가 2 이상 줄었다 */
+const mpLost2 = (u: UnitState): boolean => u.maxMp - u.mp >= 2;
 
-/** 자신의 이동+공격 범위 안에 적군(`kingOnly`면 적 King)이 있는 아군 */
-const allyReach = (kingOnly: boolean): AimFn => (s, c) => {
+/** 자신의 이동+공격 범위 안에 적군이 있거나, 적군의 이동+공격 범위 안에 있는 아군 */
+const allyEngaged: AimFn = (s, c) => {
   const foes = enemiesOf(s, c);
-  const marks = kingOnly ? [kingOf(foes)].filter((u): u is UnitState => !!u) : foes;
-  return orNull(weakest(alliesOf(s, c).filter((a) => marks.some((e) => reaches(s, a, e.pos)))));
+  return orNull(weakest(alliesOf(s, c).filter((a) => foes.some((e) => reaches(s, a, e.pos) || reaches(s, e, a.pos)))));
 };
-/** 적군의 이동+공격 범위 안에 있는 아군(`kingOnly`면 아군 King만) */
-const allyThreatened = (kingOnly: boolean): AimFn => (s, c) => {
-  const foes = enemiesOf(s, c);
-  const mine = alliesOf(s, c).filter((a) => !kingOnly || a.piece === 'King');
-  return orNull(weakest(mine.filter((a) => foes.some((e) => reaches(s, e, a.pos)))));
-};
-/** 자신의 이동+공격 범위 안에 아군이 있는 적군 */
-const foeReachAlly: AimFn = (s, c, t) => {
+/** 자신의 이동+공격 범위 안에 아군이 있거나, 아군의 이동+공격 범위 안에 있는 적군 */
+const foeEngaged: AimFn = (s, c, t) => {
   const mine = alliesOf(s, c);
-  return orNull(likeliest(s, c, t, enemiesOf(s, c).filter((e) => mine.some((a) => reaches(s, e, a.pos)))));
-};
-/** 아군의 이동+공격 범위 안에 있는 적군 */
-const foeInReach: AimFn = (s, c, t) => {
-  const mine = alliesOf(s, c);
-  return orNull(likeliest(s, c, t, enemiesOf(s, c).filter((e) => mine.some((a) => reaches(s, a, e.pos)))));
+  return orNull(likeliest(s, c, t, enemiesOf(s, c).filter((e) => mine.some((a) => reaches(s, e, a.pos) || reaches(s, a, e.pos)))));
 };
 const foeHalfHp: AimFn = (s, c, t) => orNull(likeliest(s, c, t, enemiesOf(s, c).filter(halfHp)));
 /**
@@ -478,59 +449,237 @@ const healers = (s: BattleState, c: UnitState, enough: (u: UnitState) => boolean
 
 
 const AIMS: Readonly<Record<TacticAim, AimFn>> = {
-  allyReachFoe: allyReach(false),
-  allyReachKing: allyReach(true),
-  allyThreatened: allyThreatened(false),
-  kingThreatened: allyThreatened(true),
+  allyEngaged,
   healNear: (s, c) => orNull(weakest(healers(s, c, halfHp))),
-  kingHurt: (s, c) => orNull(weakest(healers(s, c, (a) => a.piece === 'King' && lost2(a)))),
   illusioned: (s, c) => orNull(weakest(alliesOf(s, c).filter(illusioned))),
   bigHeal: (s, c) => (healers(s, c, halfHp).length >= 2 ? 'self' : null),
   hurtThree: (s, c) => (healers(s, c, lost2).length >= 3 ? 'self' : null),
-  fireStrip: (s, c) => {
-    const foes = enemiesOf(s, c);
-    // 가까움 = 체비쇼프 거리, 같으면 가로 + 세로 거리(같은 줄의 칸들이 체비쇼프로는 흔히 같다)
-    const gap = (p: Vec2): number => (foes.length > 0 ? Math.min(...foes.map((e) => chebyshev(e.pos, p) * 100 + Math.abs(e.pos.x - p.x) + Math.abs(e.pos.y - p.y))) : 0);
-    return orNull(SIEGE_FIRE_STRIP.filter((p) => !burning(s, p)).sort((a, b) => gap(a) - gap(b) || a.x - b.x));
-  },
-  fireInReach: (s, c) => {
-    const mine = alliesOf(s, c);
-    return orNull(weakest(enemiesOf(s, c).filter((e) => mine.some((a) => attackCellsOf(s, a).some((p) => samePos(p, e.pos)))))
-      .map((e) => e.pos)
-      .filter((p) => !burning(s, p)));
-  },
-  foeReachAlly,
-  foeInReach,
+  foeEngaged,
   foeHalfHp,
-  foeNoMp: (s, c, t) => orNull(likeliest(s, c, t, enemiesOf(s, c).filter((e) => e.mp === 0))),
+  foeMpLost: (s, c, t) => orNull(likeliest(s, c, t, enemiesOf(s, c).filter(mpLost2))),
   lureDepot,
   lureIntoReach,
-  foeReachOwnKing: (s, c, t) => {
-    const foes = enemiesOf(s, c);
-    const king = kingOf(foes);
-    if (!king) return null;
-    return orNull(likeliest(s, c, t, foes.filter((e) => e.id !== king.id && reaches(s, e, king.pos))));
-  },
 };
 
-/** 책략(원본 id) → 대상 두 갈래 (A) · (B)(A가 기본) — 표는 위 머리말 */
-export const TACTIC_AIMS: Readonly<Record<string, readonly [TacticAim, TacticAim]>> = {
-  'jeung-pok': ['allyReachFoe', 'allyReachKing'], 'seon-gong': ['allyReachFoe', 'allyReachKing'],
-  'ban-gam': ['allyThreatened', 'kingThreatened'],
-  'hoe-bok': ['healNear', 'kingHurt'], 'gyeol-gye': ['illusioned', 'allyReachKing'],
-  'dae-hoe-bok': ['bigHeal', 'hurtThree'], 'hwa-gye': ['fireStrip', 'fireInReach'],
-  'gong-po': ['foeReachAlly', 'foeInReach'], 'ham-jeong': ['foeReachAlly', 'foeInReach'], 'gyeong-jik': ['foeReachAlly', 'foeInReach'],
-  'chim-muk': ['foeHalfHp', 'foeInReach'],
-  'yu-in': ['lureDepot', 'lureIntoReach'],
-  'tal-jin': ['foeHalfHp', 'foeNoMp'], 'jil-byeong': ['foeHalfHp', 'foeNoMp'],
-  'cho-seon': ['lureDepot', 'foeReachOwnKing'],
+const SUPPORT_AIMS = ['allyEngaged', 'healNear', 'illusioned'] as const satisfies readonly TacticAim[];
+const ILLUSION_AIMS = ['foeEngaged', 'foeHalfHp', 'foeMpLost'] as const satisfies readonly TacticAim[];
+const LURE_AIMS = ['lureDepot', 'lureIntoReach'] as const satisfies readonly TacticAim[];
+
+/** 책략(원본 id) → 대상 갈래 (A) · (B) · (C) — 표는 위 머리말. 화면은 이 차례로 종이를 포갠다 */
+export const TACTIC_AIMS: Readonly<Record<string, readonly TacticAim[]>> = {
+  'jeung-pok': SUPPORT_AIMS, 'seon-gong': SUPPORT_AIMS, 'ban-gam': SUPPORT_AIMS, 'hoe-bok': SUPPORT_AIMS, 'gyeol-gye': SUPPORT_AIMS,
+  'dae-hoe-bok': ['bigHeal', 'hurtThree'],
+  'gong-po': ILLUSION_AIMS, 'ham-jeong': ILLUSION_AIMS, 'gyeong-jik': ILLUSION_AIMS, 'chim-muk': ILLUSION_AIMS,
+  'tal-jin': ILLUSION_AIMS, 'jil-byeong': ILLUSION_AIMS,
+  'yu-in': LURE_AIMS, 'cho-seon': LURE_AIMS,
 };
 
-/** 이 줄이 쓰는 갈래 — 고른 것이 그 책략의 갈래가 아니면 기본(첫째) */
+/** 책략마다 기본 갈래(줄에 `aim`이 없을 때) — 적지 않은 책략은 (A) */
+const AIM_DEFAULT: Readonly<Record<string, TacticAim>> = {
+  'hoe-bok': 'healNear', 'gyeol-gye': 'illusioned', 'chim-muk': 'foeMpLost', 'tal-jin': 'foeHalfHp', 'jil-byeong': 'foeHalfHp',
+};
+
+/** 이 책략의 기본 갈래 */
+export function defaultAim(tactic: TacticId): TacticAim | undefined {
+  return AIM_DEFAULT[tactic] ?? TACTIC_AIMS[tactic]?.[0];
+}
+
+/** 이 줄이 쓰는 갈래 — 고른 것이 그 책략의 갈래가 아니면 기본 */
 export function ruleAim(rule: Pick<TacticRule, 'tactic' | 'aim'>): TacticAim | undefined {
-  const two = TACTIC_AIMS[rule.tactic];
-  if (!two) return undefined;
-  return rule.aim && two.includes(rule.aim) ? rule.aim : two[0];
+  const list = TACTIC_AIMS[rule.tactic];
+  if (!list) return undefined;
+  return rule.aim && list.includes(rule.aim) ? rule.aim : defaultAim(rule.tactic);
+}
+
+// ── 고유기술의 조건 갈래 (2026-12-05 기획자) ──────────────────────
+/**
+ * 기술마다 (A) · (B) · (C) — 줄에 `aim`이 없으면 (A). 「이동+공격 범위」는 책략과 같은 위협 범위(`reaches`), 「[이동] ×n」은 **빈 판에서** 그 기물이
+ * 몇 번 움직여 닿는가(`movesTo` — 다른 장수에 막히는 것은 안 본다), 「적 진영」은 화소연영이 불을 지르는 칸(`kingRowTiles` — 적 King의 줄 ±2),
+ * 「고유기술을 쓴 장수」는 기술이 있고 남은 횟수가 0인 장수(차동풍이 되살리면 다시 안 쓴 것이다).
+ * 판정은 참 · 거짓이거나 **겨눌 장수 목록**(비면 거짓) — 목록이면 그 차례대로 대상을 먼저 본다(`chooseRuleSkill`).
+ */
+type SkillAimFn = (s: BattleState, u: UnitState) => boolean | UnitState[];
+
+const skillOfUnit = (u: UnitState) => skillById.get(combatantById.get(u.officer)?.uniqueSkill ?? '');
+const usedSkill = (u: UnitState): boolean => !!skillOfUnit(u) && u.uniqueSkillUses <= 0;
+const skillLeft = (u: UnitState): boolean => !!skillOfUnit(u) && u.uniqueSkillUses > 0 && !hasStatus(u, 'skillSealed');
+const othersOf = (s: BattleState, u: UnitState): UnitState[] => alliesOf(s, u).filter((a) => a.id !== u.id);
+const kingOf = (s: BattleState, side: Side): UnitState | undefined => aliveUnits(s).find((x) => x.side === side && x.piece === 'King');
+const byHpLow = (list: UnitState[]): UnitState[] => [...list].sort((a, b) => a.hp - b.hp || a.id.localeCompare(b.id));
+const engagedWith = (s: BattleState, a: UnitState, e: UnitState): boolean => reaches(s, a, e.pos) || reaches(s, e, a.pos);
+
+/** 빈 판에서 `piece`가 `from` → `to`까지 몇 번 움직여야 닿나 — `max`번 안에 못 닿으면 `Infinity` */
+function movesTo(s: BattleState, piece: PieceType, from: Vec2, to: Vec2, max: number): number {
+  if (samePos(from, to)) return 0;
+  const board = { size: s.boardSize, blocked: () => false };
+  let frontier = [from];
+  const seen = new Set([key(from)]);
+  for (let n = 1; n <= max; n++) {
+    const next: Vec2[] = [];
+    for (const p of frontier) {
+      for (const q of legalMoves(piece, p, board)) {
+        if (samePos(q, to)) return n;
+        if (!seen.has(key(q))) { seen.add(key(q)); next.push(q); }
+      }
+    }
+    frontier = next;
+  }
+  return Infinity;
+}
+const depotWithin = (n: number): SkillAimFn => (s, u) => {
+  const d = supplyDepotOf(s, other(u.side));
+  return !!d && movesTo(s, u.piece, u.pos, d, n) <= n;
+};
+
+/** 화소연영이 불을 지르는 줄의 폭(적 King의 줄 ± 이만큼) — 데이터에서 읽는다 */
+const CAMP_RADIUS = ((): number => {
+  for (const e of (skillById.get('hwa-so-yeon-yeong')?.effects ?? []) as readonly Effect[]) {
+    const t = 'target' in e ? (e.target as { kind?: string; radius?: number } | undefined) : undefined;
+    if (t?.kind === 'enemyKingRows' && typeof t.radius === 'number') return t.radius;
+  }
+  return 2;
+})();
+const inCamp = (s: BattleState, u: UnitState): ((x: UnitState) => boolean) => {
+  const tiles = kingRowTiles(s, u, CAMP_RADIUS);
+  return (x) => tiles.some((p) => samePos(p, x.pos));
+};
+
+/** 지금 이 장수의 차례면 엔진에 묻고(성채 · King 지정), 윗순위의 SP 양보를 재는 중이면(차례가 아니라 물을 수 없다) 선다고 본다 */
+const castable = (s: BattleState, u: UnitState, target?: UnitId): boolean =>
+  s.activeUnit !== u.id || validate(s, controllingSide(s, u), { t: 'castUniqueSkill', ...(target ? { target } : {}) }).ok;
+
+const TIER_OF = (u: UnitState): string => skillOfUnit(u)?.tier ?? '';
+/** 영웅론 — 고유기술이 남은 적군을 그 등급 차례로(같은 등급은 비용이 비싼 쪽부터) */
+const heroOrder = (order: string): SkillAimFn => (s, u) => {
+  const rank = (x: UnitState): number => { const i = order.indexOf(TIER_OF(x)); return i < 0 ? order.length : i; };
+  return [...enemiesOf(s, u).filter(skillLeft)]
+    .sort((a, b) => rank(a) - rank(b) || (uniqueSkillCost(b) ?? 0) - (uniqueSkillCost(a) ?? 0) || a.id.localeCompare(b.id));
+};
+const usedAllies = (s: BattleState, u: UnitState): number => othersOf(s, u).filter(usedSkill).length;
+const lv2Foes = (n: number): SkillAimFn => (s, u) => enemiesOf(s, u).filter((e) => e.level >= 2).length >= n;
+const usedThenFoe = (ok: (used: number) => boolean): SkillAimFn => (s, u) =>
+  ok(usedAllies(s, u)) && enemiesOf(s, u).some(skillLeft);
+
+const SKILL_AIM_FNS: Readonly<Record<SkillAim, SkillAimFn>> = {
+  allyEngaged: (s, u) => alliesOf(s, u).some((a) => enemiesOf(s, u).some((e) => engagedWith(s, a, e))),
+  selfEngaged: (s, u) => enemiesOf(s, u).some((e) => engagedWith(s, u, e)),
+  selfReach: (s, u) => enemiesOf(s, u).some((e) => reaches(s, u, e.pos)),
+  enemyHalfHp: (s, u) => byHpLow(enemiesOf(s, u).filter(halfHp)),
+  allyHalfHp: (s, u) => weakest(alliesOf(s, u).filter(halfHp)),
+  selfHalfHp: (_s, u) => halfHp(u),
+  selfLost2: (_s, u) => lost2(u),
+  selfHp20: (_s, u) => u.hp * 5 <= u.maxHp,
+  alliesLost3: (s, u) => alliesOf(s, u).filter(lost2).length >= 3,
+  alliesHalf2: (s, u) => alliesOf(s, u).filter(halfHp).length >= 2,
+  allyKingHalfHp: (s, u) => { const k = kingOf(s, u.side); return k && halfHp(k) ? [k] : false; },
+  lastEnemy: (s, u) => { const e = enemiesOf(s, u); return e.length === 1 ? e : false; },
+  twoLeftKingReach: (s, u) => {
+    const e = enemiesOf(s, u);
+    const k = kingOf(s, other(u.side));
+    return e.length === 2 && !!k && e.some((x) => x.id !== k.id && reaches(s, x, k.pos));
+  },
+  depotClear: (s, u) => {
+    const d = supplyDepotOf(s, other(u.side));
+    return !!d && enemiesOf(s, u).filter((e) => chebyshev(e.pos, d) <= 2).length <= 1;
+  },
+  depotNear2: depotWithin(2),
+  depotNear3: depotWithin(3),
+  depotNear5: depotWithin(5),
+  allyDepotNear3: (s, u) => {
+    const d = supplyDepotOf(s, other(u.side));
+    return !!d && alliesOf(s, u).some((a) => movesTo(s, a.piece, a.pos, d, 3) <= 3);
+  },
+  kingNear2: (s, u) => { const k = kingOf(s, other(u.side)); return !!k && movesTo(s, u.piece, u.pos, k.pos, 2) <= 2; },
+  // 되살릴 것이 하나는 있어야 쓴다(모두 기술이 없거나 봉인뿐이면 차동풍이 할 일이 없다)
+  alliesDone: (s, u) => {
+    const others = othersOf(s, u);
+    return others.some(usedSkill) && others.every((a) => !skillOfUnit(a) || a.uniqueSkillUses <= 0 || hasStatus(a, 'skillSealed'));
+  },
+  allyUsed2: (s, u) => usedAllies(s, u) >= 2,
+  allyUsed1: (s, u) => usedAllies(s, u) === 1,
+  adjacentBoth: (s, u) => othersOf(s, u).some((a) => near(a.pos, u.pos)) && enemiesOf(s, u).some((e) => near(e.pos, u.pos)),
+  noAllyInCamp: (s, u) => !!kingOf(s, other(u.side)) && !alliesOf(s, u).some(inCamp(s, u)),
+  foesInCamp3: (s, u) => enemiesOf(s, u).filter(inCamp(s, u)).length >= 3,
+  kingOnDepot: (s, u) => {
+    const k = kingOf(s, other(u.side));
+    const d = supplyDepotOf(s, other(u.side));
+    return !!k && !!d && samePos(k.pos, d);
+  },
+  kingTargetable: (s, u) => { const k = kingOf(s, other(u.side)); return k && castable(s, u, k.id) ? [k] : false; },
+  // 내 다음 차례의 적군(WT가 가장 짧은 적 — 순서 예보와 같은 셈)이 지금 자리에서 나를 칠 수 있고, 그 한 방(결정타 포함)에 쓰러진다
+  killNext: (s, u) => {
+    const next = [...enemiesOf(s, u)].sort((a, b) => a.wt - b.wt || byTurnRank(a, b))[0];
+    if (!next || !reaches(s, next, u.pos)) return false;
+    const f = forecastAttack(s, next.id, u.id);
+    return !!f && f.victim === u.id && f.lethal !== 'never';
+  },
+  lv2Foes4: lv2Foes(4),
+  lv2Foes3: lv2Foes(3),
+  lv2Foes2: lv2Foes(2),
+  fortAllies: (s, u) => othersOf(s, u).filter((a) => near(a.pos, u.pos)).length >= 2 && castable(s, u),
+  fortHalf: (s, u) => halfHp(u) && castable(s, u),
+  fortKing: (s, u) => { const k = kingOf(s, other(u.side)); return !!k && near(k.pos, u.pos) && castable(s, u); },
+  heroESAB: heroOrder('ESAB'),
+  heroSEAB: heroOrder('SEAB'),
+  heroSAEB: heroOrder('SAEB'),
+  noneUsed: usedThenFoe((n) => n === 0),
+  oneUsed: usedThenFoe((n) => n === 1),
+  twoUsed: usedThenFoe((n) => n >= 2),
+};
+
+const REACH_FOE_LAST = ['allyEngaged', 'enemyHalfHp', 'lastEnemy'] as const satisfies readonly SkillAim[];
+const SELF_LOST_DEPOT5 = ['selfEngaged', 'selfLost2', 'depotNear5'] as const satisfies readonly SkillAim[];
+const REACH_FOE_DEPOT = ['allyEngaged', 'enemyHalfHp', 'allyDepotNear3'] as const satisfies readonly SkillAim[];
+
+/** 고유기술(id) → 조건 갈래 (A) · (B) · (C) — 2026-12-05 기획자 표. 화면은 이 차례로 종이를 포갠다 */
+export const SKILL_AIMS: Readonly<Record<string, readonly SkillAim[]>> = {
+  'baek-bo-cheon-yang': REACH_FOE_LAST, 'gang-dong-ji-ho': REACH_FOE_LAST, 'so-pae-wang-jeon': REACH_FOE_LAST,
+  'sin-gi-myo-san': REACH_FOE_LAST, 'sip-myeon-mae-bok': REACH_FOE_LAST,
+  'baek-gi-geop-wi-yeong': ['depotClear', 'enemyHalfHp', 'lastEnemy'],
+  'in-jung-yeo-po-ma-jung-jeok-to': ['depotClear', 'enemyHalfHp', 'lastEnemy'],
+  'baek-ui-do-gang': ['selfEngaged', 'selfHalfHp', 'depotNear3'],
+  'bal-si-dam-jeong': SELF_LOST_DEPOT5, 'byeon-hwa-mu-ssang': SELF_LOST_DEPOT5, 'byeong-gwi-sin-sok': SELF_LOST_DEPOT5,
+  'gan-noe-do-ji': SELF_LOST_DEPOT5, 'go-yuk-ji-chaek': SELF_LOST_DEPOT5, 'gu-beol-jung-won': SELF_LOST_DEPOT5,
+  'yong-ho-sang-bak': SELF_LOST_DEPOT5,
+  'cha-dong-pung': ['alliesDone', 'allyUsed2', 'allyUsed1'],
+  'dan-gi-do-gang': ['adjacentBoth', 'selfLost2', 'depotNear3'],
+  'ga-hu-ji-chaek': REACH_FOE_DEPOT, 'yeon-hwan-gye': REACH_FOE_DEPOT, 'jang-pan-ha-roe': REACH_FOE_DEPOT, 'jang-ryo-ji-je': REACH_FOE_DEPOT,
+  'gu-ho-tan-rang': ['allyEngaged', 'twoLeftKingReach', 'allyDepotNear3'],
+  'hwa-so-yeon-yeong': ['noAllyInCamp', 'foesInCamp3', 'kingOnDepot'],
+  'ji-gon-sang-jeung': ['alliesLost3', 'alliesHalf2', 'allyKingHalfHp'],
+  'han-cheon-gam-u': ['alliesLost3', 'alliesHalf2', 'allyKingHalfHp'],
+  'on-ju-cham-hwa-ung': ['selfReach', 'depotNear2', 'kingNear2'],
+  'sam-go-cho-ryeo': ['selfReach', 'depotNear2', 'kingNear2'],
+  'se-han-ji-song-baek': ['killNext', 'selfHp20', 'selfHalfHp'],
+  'yu-eon-gye-chaek': ['killNext', 'selfHp20', 'selfHalfHp'],
+  'sik-so-sa-beon': ['kingTargetable', 'enemyHalfHp', 'lastEnemy'],
+  'sin-jae-jo-yeong-sim-jae-chok': ['lv2Foes4', 'lv2Foes3', 'lv2Foes2'],
+  'su-seong-ji-ju': ['fortAllies', 'fortHalf', 'fortKing'],
+  'yeong-ung-ron': ['heroESAB', 'heroSEAB', 'heroSAEB'],
+  'yong-maeng-jeon-jin': ['selfEngaged', 'enemyHalfHp', 'depotNear2'], 'il-dang-baek': ['selfEngaged', 'enemyHalfHp', 'depotNear2'],
+  'il-gyeok-pil-sal': ['selfEngaged', 'enemyHalfHp', 'depotNear2'], 'sin-sok': ['selfEngaged', 'enemyHalfHp', 'depotNear2'],
+  'myeong-gyeong-ji-su': ['allyEngaged', 'allyHalfHp', 'lastEnemy'],
+  'hwang-je-ong-rip': ['selfEngaged', 'selfHalfHp', 'depotNear5'],
+  'bu-jeo-chu-sin': ['noneUsed', 'oneUsed', 'twoUsed'],
+};
+
+/** 이 장수의 고유기술 갈래 — 고유기술이 없으면 빈 목록 */
+export const skillAimsOf = (officer: OfficerId): readonly SkillAim[] =>
+  SKILL_AIMS[combatantById.get(officer)?.uniqueSkill ?? ''] ?? [];
+
+/** 이 줄이 쓰는 갈래 — 고른 것이 그 기술의 갈래가 아니면 (A). 표에 없는 기술이면 `undefined`(조건 없이 쓴다) */
+export function ruleSkillAim(rule: Pick<SkillRule, 'officer' | 'aim'>): SkillAim | undefined {
+  const list = skillAimsOf(rule.officer);
+  return rule.aim && list.includes(rule.aim) ? rule.aim : list[0];
+}
+
+/** 이 줄의 조건이 지금 서는가 — 거짓이면 `false`, 서면 `true` 또는 겨눌 장수 목록(비지 않은) */
+function skillAimHolds(state: BattleState, unit: UnitState, rule: SkillRule): true | UnitState[] | false {
+  const aim = ruleSkillAim(rule);
+  if (!aim) return true;
+  const r = SKILL_AIM_FNS[aim](state, unit);
+  if (Array.isArray(r)) return r.length > 0 ? r : false;
+  return r;
 }
 
 /** 장수 한 명이 수성전에서 쓰는 책략 수 — 1 · 2 · 3순위(2026-12-04 기획자 — 둘로 줄였다가 셋으로 되돌렸다). 그 장수에게 걸리는 줄의 앞 셋만 본다 */
@@ -545,14 +694,14 @@ export function chooseRuleTactic(
 ): { t: 'castTactic'; tactic: TacticId; target?: UnitId | Vec2 } | undefined {
   const unit = state.units[unitId]!;
   const side = controllingSide(state, unit);
-  const seen = new Set<TacticId>();
+  let rank = 0;
   for (const rule of rules) {
     if (rule.caster && rule.caster !== unit.officer) continue;
     const tactic = unit.tactics.find((t) => baseTactic(t) === rule.tactic);
     if (!tactic) continue;
-    if (seen.has(rule.tactic)) continue;   // 한 책략은 이 장수에게 처음 걸린 줄 하나
-    if (seen.size >= MAX_TACTIC_SLOTS) break;   // 1 · 2 · 3순위만
-    seen.add(rule.tactic);
+    // 같은 책략이 여러 순위에 설 수 있다 — 갈래 · 확률을 달리해(「증폭 A > 증폭 B > 반감 A」, 2026-12-05 기획자)
+    if (rank >= MAX_TACTIC_SLOTS) break;   // 1 · 2 · 3순위만
+    rank++;
     const kind = ruleAim(rule);
     const aim = kind ? AIMS[kind](state, unit, tactic) : null;
     if (!aim) continue;

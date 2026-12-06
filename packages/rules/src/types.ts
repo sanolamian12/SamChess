@@ -495,16 +495,28 @@ export type DefenseStance = 'hold' | 'occupy' | 'advance' | 'assassinate' | 'esc
 /** 행동의 길 — 화면 왼쪽 · 가운데 · 오른쪽(수성전 판은 돌리지 않으므로 화면 = 판 좌표, x가 작은 쪽이 왼쪽) */
 export type PolicyRoute = 'L' | 'C' | 'R';
 
-/** 고유기술 방침의 사용 조건 — 책략 쪽 셋(환술 빼고) + 본인 조우 · 모두 절반 이하 둘 · SP 충전 즉시 */
-export type SkillCondition =
-  | 'allyEngaged' | 'selfEngaged' | 'allyHalfHp' | 'enemyHalfHp'
-  | 'allAlliesHalfHp' | 'allEnemiesHalfHp' | 'spReady';
+/**
+ * 고유기술 방침의 사용 조건 — 기술마다 (A) · (B) · (C) 세 갈래(`policy.ts`의 `SKILL_AIMS`, 2026-12-05 기획자). 화면은 이 이름으로 문구(`gp.skAim.*`)를 고른다.
+ * 숫자가 붙은 것은 같은 조건의 다른 값이다(`depotNear3` = 적 군량고까지 이동 3번 이하)
+ */
+export type SkillAim =
+  | 'allyEngaged' | 'selfEngaged' | 'selfReach'
+  | 'enemyHalfHp' | 'allyHalfHp' | 'selfHalfHp' | 'selfLost2' | 'selfHp20'
+  | 'alliesLost3' | 'alliesHalf2' | 'allyKingHalfHp'
+  | 'lastEnemy' | 'twoLeftKingReach'
+  | 'depotClear' | 'depotNear2' | 'depotNear3' | 'depotNear5' | 'allyDepotNear3' | 'kingNear2'
+  | 'alliesDone' | 'allyUsed2' | 'allyUsed1'
+  | 'adjacentBoth' | 'noAllyInCamp' | 'foesInCamp3' | 'kingOnDepot' | 'kingTargetable' | 'killNext'
+  | 'lv2Foes4' | 'lv2Foes3' | 'lv2Foes2'
+  | 'fortAllies' | 'fortHalf' | 'fortKing'
+  | 'heroESAB' | 'heroSEAB' | 'heroSAEB'
+  | 'noneUsed' | 'oneUsed' | 'twoUsed';
 
-/** 책략 방침의 대상 갈래 — 책략마다 둘 (A) · (B)(`policy.ts`의 `TACTIC_AIMS`). 화면은 이 이름으로 문구(`gp.aim.*`)를 고른다 */
+/** 책략 방침의 대상 갈래 — 지원책 · 환술마다 넷, 대회복 · 유인 · 초선 · 화계는 둘(`policy.ts`의 `TACTIC_AIMS`). 화면은 이 이름으로 문구(`gp.aim.*`)를 고른다 */
 export type TacticAim =
-  | 'allyReachFoe' | 'allyReachKing' | 'allyThreatened' | 'kingThreatened' | 'healNear' | 'kingHurt' | 'illusioned'
-  | 'bigHeal' | 'hurtThree' | 'fireStrip' | 'fireInReach' | 'foeReachAlly' | 'foeInReach' | 'foeHalfHp' | 'foeNoMp'
-  | 'lureDepot' | 'lureIntoReach' | 'foeReachOwnKing';
+  | 'allyEngaged' | 'healNear' | 'illusioned'
+  | 'bigHeal' | 'hurtThree' | 'foeEngaged' | 'foeHalfHp' | 'foeMpLost'
+  | 'lureDepot' | 'lureIntoReach';
 
 /**
  * 책략 방침의 한 줄. `caster`가 `null`이면 「누구든지」 · `tactic`은 **원본 id**(태학 개량형도 원본으로 적는다).
@@ -516,14 +528,20 @@ export interface TacticRule {
   tactic: TacticId;
   /** 성공 확률(지원 · 환술 · 화계 모두, `illusionChance`)이 이 값(%) 이상일 때만 쓴다. 없으면 `DEFAULT_MIN_CHANCE`(30) */
   minChance?: number;
-  /** 누구에게 · 어느 상황에 — 그 책략의 두 갈래(`TACTIC_AIMS`) 중 하나. 없으면 첫 갈래 */
+  /** 누구에게 · 어느 상황에 — 그 책략의 갈래(`TACTIC_AIMS`) 중 하나. 없으면 그 책략의 기본(`defaultAim`) */
   aim?: TacticAim;
 }
 
 /** 고유기술 방침의 한 줄 — 열쇠는 장수다(A · B급은 같은 기술을 여럿이 가진다) */
 export interface SkillRule {
   officer: OfficerId;
-  when: SkillCondition;
+  /** 언제 — 그 기술의 갈래(`SKILL_AIMS`) 중 하나. 없으면 (A)(2026-12-05 — 그전에는 `when`: SP 충전 즉시 · 조우 등 일곱 가지) */
+  aim?: SkillAim;
+  /**
+   * 진영 SP가 이 값 이상일 때만 쓴다(2026-12-05 기획자 — 수비군 설정의 「SP 몇 이상」). 기술의 비용 ~ 판의 SP 상한(`FORMULA.battleSpCap`).
+   * 없으면 비용만 되면 쓴다(= 예전 그대로)
+   */
+  minSp?: number;
 }
 
 /**

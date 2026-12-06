@@ -9,6 +9,8 @@
 
 덧붙여 굽는 둘 (2026-12-04 기획자):
 - `public/icons/policy/tactic-empty.png` — 책략 판의 빈 칸(아직 안 배운 자리). `assets/icons/ui/magics.png`의 **오른쪽 아이콘**(보랏빛 눈)을 흑백으로
+- `public/icons/policy/rank-gt.png` — 순위 사이 꺾쇠 하나(`ui/turn/chevron.png`의 위 갈매기를 오른쪽으로, `build_rank_gt()`)
+- `public/icons/policy/chevron-blue.png` — 포갠 종이를 넘기는 겹 꺾쇠(`ui/turn/chevron.png`의 붉은 속을 파랗게, `build_deck_chevron()`)
 - `public/icons/aim/*.png` — 책략 대상 글(「[아군]에게」)의 그림 글자(2026-12-04 기획자, `build_aim_icons()`).
   이미 구운 그림(`public/`)에서 만든다 — 아군 = 붉은 기물(`ui/pieces/*-foe`), 적군 = 공격대 쪽 청동 기물(`*-mine` 그대로),
   군(軍) = 기물 셋을 겹친 것, HP 절반 = `stat-hp`의 하트 윗부분을 어둡게(`goal-hpbelow` 메달 속 그림과 같은 꼴).
@@ -91,6 +93,63 @@ def build_aim_icons() -> None:
     print(f"대상 그림 글자 {len(out)}장 → {AIM_OUT.relative_to(bic.ROOT)}")
 
 
+def build_rank_gt() -> None:
+    """순위 사이 꺾쇠 하나(2026-12-05 기획자) — `ui/turn/chevron.png`(겹 갈매기, 아래를 본다)의 **위 갈매기 하나**만 떼어 오른쪽을 보게 돌린다.
+    두 갈매기는 알파로 이어지지 않은 덩어리 둘이라 연결 성분으로 가른다 → `public/icons/policy/rank-gt.png`"""
+    from collections import deque
+    src = bic.PUB / "ui" / "turn" / "chevron.png"
+    if not src.exists():
+        print("재료(public/ui/turn/chevron.png)가 없어 순위 꺾쇠를 건너뛴다")
+        return
+    im = Image.open(src).convert("RGBA")
+    w, h = im.size
+    a = im.getchannel("A").load()
+    seen: set[tuple[int, int]] = set()
+    parts: list[set[tuple[int, int]]] = []
+    for y in range(h):
+        for x in range(w):
+            if a[x, y] > 10 and (x, y) not in seen:
+                part = {(x, y)}
+                seen.add((x, y))
+                q = deque([(x, y)])
+                while q:
+                    cx, cy = q.popleft()
+                    for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                        if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen and a[nx, ny] > 10:
+                            seen.add((nx, ny))
+                            part.add((nx, ny))
+                            q.append((nx, ny))
+                parts.append(part)
+    top = min((p for p in parts if len(p) > 200), key=lambda p: min(y for _, y in p))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    px, opx = im.load(), out.load()
+    for x, y in top:
+        opx[x, y] = px[x, y]
+    out = out.crop(out.getbbox()).rotate(90, expand=True)   # 아래 → 오른쪽(반시계 90도)
+    (OUT / "rank-gt.png").parent.mkdir(parents=True, exist_ok=True)
+    out.save(OUT / "rank-gt.png", optimize=True)
+    print(f"순위 꺾쇠 → {(OUT / 'rank-gt.png').relative_to(bic.ROOT)}")
+
+
+def build_deck_chevron() -> None:
+    """포갠 종이를 넘기는 겹 꺾쇠(2026-12-05 기획자) — `ui/turn/chevron.png`(금테 · 붉은 속, 아래를 본다)의 **붉은 속만** 파랗게.
+    금테(R ≈ G > B)는 그대로 두고, R이 G · B보다 한참 큰 붉은 화소만 R ↔ B를 바꿔 밝기를 지킨 채 파랑으로 → `public/icons/policy/chevron-blue.png`"""
+    src = bic.PUB / "ui" / "turn" / "chevron.png"
+    if not src.exists():
+        print("재료(public/ui/turn/chevron.png)가 없어 겹 꺾쇠를 건너뛴다")
+        return
+    im = Image.open(src).convert("RGBA")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a and r - g > 50 and r - b > 30:
+                px[x, y] = (g, min(255, g + (r - g) * 45 // 100), r, a)
+    OUT.mkdir(parents=True, exist_ok=True)
+    im.save(OUT / "chevron-blue.png", optimize=True)
+    print(f"겹 꺾쇠 → {(OUT / 'chevron-blue.png').relative_to(bic.ROOT)}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -132,6 +191,8 @@ def main() -> int:
         bui.build_era_stroke(bui.tint_on_white(bui.load(ink), "#1a1410")).save(bui.OUT_UI / "era-stroke-ink.png")
         print("붓선 → era-stroke-ink.png")
     build_aim_icons()
+    build_rank_gt()
+    build_deck_chevron()
     if args.sheet and made:
         sheet = Image.new("RGB", (len(made) * 270, 270), (120, 92, 60))
         for i, (_, im) in enumerate(made):
