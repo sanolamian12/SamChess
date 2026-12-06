@@ -102,6 +102,8 @@ export const GAME_ICONS = {
   'mk-checkout': 'icons/shop/mk-checkout.png',
   // 보관함 「가나다」 정렬 — 축하 두루마리 그림을 그대로(재사용, `build_ui.py`가 `ui/cel-scroll.png`로 굽는다, 2026-11-28)
   'cel-scroll': 'ui/cel-scroll.png',
+  /** 출정하기 AI 챌린지의 [도전!] 도장 — 레벨업 축하 팔뚝(2026-12-06 기획자) */
+  'cel-levelup': 'ui/cel-levelup.png',
   'mk-soldout': 'icons/shop/mk-soldout.png',
   'mk-stock': 'icons/shop/mk-stock.png',
   'mk-storage': 'icons/shop/mk-storage.png',

@@ -24,7 +24,7 @@ import { appendRaidIntentsAction, autoRaidAction, settleRaidAction, startRaidAct
 import type { RaidActionResult } from './raid.ts';
 import { GRAIN_ACTIONS } from './profileStore.ts';
 import type { GrainAction } from './profileStore.ts';
-import { appendAiIntentsAction, matchLadderAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
+import { appendAiIntentsAction, matchLadderAction, openLaddersAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
 import type { AiAction } from './aiBattle.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
@@ -118,6 +118,13 @@ export function registerRoutes(app: FastifyInstance): void {
     const b = (req.body ?? {}) as Partial<{ kind: string }>;
     if (!LADDER_KINDS.includes(b.kind as LadderKind)) return reply.code(400).send({ error: 'invalid body' });
     return sendAi(reply, await matchLadderAction(user.uid, b.kind as LadderKind));
+  });
+
+  /** 출정 화면에 들어올 때 안 연 단계전 갈래의 1단계를 연다 (2026-12-06 기획자) — 처음부터 진짜 상대가 보이게 */
+  app.post('/ladder/open', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return sendAi(reply, await openLaddersAction(user.uid));
   });
 
   /**

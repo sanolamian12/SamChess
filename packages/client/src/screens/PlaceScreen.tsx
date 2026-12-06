@@ -322,7 +322,7 @@ function TutorialProgress({ profile, onPlay }: { profile: PlayerProfile; onPlay:
  * 줄은 부모 그리드(`.bar-forces`)의 열을 그대로 받는 단추(`subgrid`)라 두 줄의 칸이 세로로 맞는다. **전투 기초 다섯을 끝내야 눌린다**
  * (`sortieTutorialsDone` — [출진 준비]와 같은 문) — 누르면 그 칸의 부대 편집으로 곧장(빈 칸이면 새 부대).
  */
-function ForceLine({ profile, role, iconLabel, n, rate, open, onEdit }: {
+export function ForceLine({ profile, role, iconLabel, n, rate, open, onEdit }: {
   profile: PlayerProfile; role: SquadRole; iconLabel: string; n: number | null; rate: number | null;
   open: boolean; onEdit: (role: SquadRole) => void;
 }): React.JSX.Element {

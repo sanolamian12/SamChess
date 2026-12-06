@@ -135,6 +135,7 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /battle/ai-result': BATTLE,
   'POST /siege/match': [],
   'POST /ladder/match': [],
+  'POST /ladder/open': [],
   'POST /defense/seen': [],
   'POST /war/declare': [],
   'POST /war/:id/reply': [],

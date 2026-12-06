@@ -61,7 +61,6 @@ import { useSteadyPage } from './useSteadyPage.ts';
 import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon } from './GameIcon.tsx';
-import { MinGrainModal } from './SortieScreen.tsx';
 import { t } from '../i18n/index.ts';
 import { squadText } from './squadText.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -106,7 +105,7 @@ export function SiegeScreen({ profile, mode, squad, onBack, onAuto, onReady, onW
   useEffect(() => {
     let live = true;
     setPage(0);
-    void fetchSiegeTargets(mode, tab).then((rows) => {
+    void fetchSiegeTargets(tab).then((rows) => {
       if (live) setGot(rows ? { key, state: 'ok', rows } : { key, state: 'failed' });
     });
     return () => { live = false; };
@@ -288,7 +287,7 @@ function TargetModal({ profile, mode, squad, row, myPower, onClose, onGone, onSt
     if (busy) return;
     setBusy(true);
     setErr(null);
-    const m = await matchSiegeOnServer(row.defenderId, mode, squad.picks, squad.id);
+    const m = await matchSiegeOnServer(row.defenderId, squad.picks, squad.id);
     if (!m.ok) {
       setBusy(false);
       if (m.code === 'siege.noTarget') { onGone(); return; }
@@ -371,6 +370,30 @@ function TargetModal({ profile, mode, squad, row, myPower, onClose, onGone, onSt
           </button>
         </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 「대전을 위한 최소군량만 있을 때는 상대 매칭 시 거절을 할 수 없습니다.」 — 옛 출정 화면에서 옮겨 왔다(2026-12-06, 새 출정 화면은 대기열을 안 쓴다).
+ * **문구는 규칙이 준다** (`canDeclineMatch`의 이유).
+ */
+function MinGrainModal({ reason, onClose, onConfirm }: {
+  reason: string; onClose: () => void; onConfirm: () => void;
+}): React.JSX.Element {
+  return (
+    <div className="modal-back" data-modal="minGrain" onClick={onClose}>
+      <div className="modal mod-plank srt-modal" onClick={(e) => e.stopPropagation()}>
+        <p className="row" data-field="warn">{reason}</p>
+        <div className="srt-modal-acts">
+          <button className="btn primary wide" data-action="minGrainOk" onClick={onConfirm}>
+            {t('sortie.confirm')}
+          </button>
+          <button className="btn wide" data-action="minGrainCancel" onClick={onClose}>
+            {t('sortie.cancel')}
+          </button>
+        </div>
       </div>
     </div>
   );

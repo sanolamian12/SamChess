@@ -44,7 +44,7 @@
 
 import { GROWTH, officerById } from '@samchess/data';
 import { hash32 } from '@samchess/rules';
-import type { OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
+import type { Grade, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
 import { rawTargetFor, rosterPower, unitRawPower } from './power.ts';
 import { statsFrom, tacticChoices } from './profile.ts';
 import { PIECE_TYPES, grainCost } from './roster.ts';
@@ -328,6 +328,24 @@ export function makeAiOpponent(
     // 잰 값을 그대로 — 내 부대와 같은 함수(`rosterPower`)로
     power: rosterPower(entries),
   };
+}
+
+/**
+ * **등급 · 레벨을 정한 AI 상대** (2026-12-06 기획자 — AI 챌린지의 첫 단계 「D급 다섯」). 그 등급의 장수 중에서 시드로 `size`명,
+ * 레벨은 모두 `level`, 성장 · 책략은 `makeAiOpponent`와 같은 균형 고정. 「내 장수」는 뺀다 — 그 등급에 남은 장수가 모자라면 던진다.
+ */
+export function makeGradeOpponent(
+  size: number, grade: Grade, level: number, seed: number, exclude: readonly OfficerId[] = [],
+): MatchOpponent {
+  const banned = new Set(exclude);
+  const pool = [...officerById.values()].filter((o) => o.grade === grade && !banned.has(o.id as OfficerId)).map((o) => o.id as OfficerId);
+  if (pool.length < size) throw new Error(`${grade}급 장수가 ${size}명보다 적습니다`);
+  const officers = shuffled(pool, seed).slice(0, size);
+  const pieces: PieceType[] = ['King', ...shuffled(PIECE_TYPES.filter((p) => p !== 'King'), seed)];
+  const entries: RosterEntry[] = officers.map((officer, i) => ({
+    officer, piece: pieces[i]!, level, statPicks: balancedPicks(level), tactics: balancedTactics(level, seed, i + 1),
+  }));
+  return { kind: 'ai', id: null, squadName: null, entries, power: rosterPower(entries) };
 }
 
 /** 화면이 상대 표에 쓰는 한 줄 — `등급 이름 Lv` */

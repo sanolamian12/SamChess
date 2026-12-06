@@ -231,6 +231,8 @@ export interface FieldTarget {
   wins: number;
   /** 공격대의 King 장수 — 미니 아이콘 */
   king: OfficerId;
+  /** 공격대 명단 — 선전포고 전에 보여 준다(장수 · 기물 · 레벨, 2026-12-06 기획자). 시각 없이(목록 전투력과 같은 눈금) */
+  entries: RosterEntry[];
   /** 내가 최근에 건 상대면 다시 걸 수 있기까지 남은 초 — 화면은 흐리게(누를 수 없게) 보인다 */
   cooldownSec: number | null;
 }
@@ -258,7 +260,7 @@ export function fieldTargets(myPower: number, cands: readonly FieldCandidate[], 
     const field = c.profile.record['field'];
     rows.push({
       uid: c.uid, cityName: c.profile.cityName, size: squad.picks.length, power: view.power,
-      plays: field?.plays ?? 0, wins: field?.wins ?? 0, king: king.officer,
+      plays: field?.plays ?? 0, wins: field?.wins ?? 0, king: king.officer, entries: view.entries,
       cooldownSec: warCooldownSec(c.lastWar, nowMs),
     });
   }

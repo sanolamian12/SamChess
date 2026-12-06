@@ -10,7 +10,7 @@
  * (§5-61). 그 판은 끊기면 이어 둘 수 없다 — 서버에 적힌 것이 없다.
  */
 import type { BattleMode, Intent } from '@samchess/rules';
-import type { AiBattleState, BattleRewards, MatchOpponent, PlayerProfile, RosterPick } from '@samchess/meta';
+import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RosterPick } from '@samchess/meta';
 import { authedFetch } from './storage.ts';
 import { migrateProfile } from '@samchess/meta';
 
@@ -36,6 +36,31 @@ async function post<T>(path: string, body: unknown): Promise<T | null> {
 /** 상대를 찾는다 — 서버가 뽑은 시드와 그 시드로 만든 상대 */
 export const matchAiOnServer = (mode: BattleMode, picks: readonly RosterPick[], squadId: string | null) =>
   post<{ seed: number; opponent: MatchOpponent }>('/battle/ai-match', { mode, picks, squadId });
+
+/**
+ * AI 챌린지(단계전, `/ladder/match`)의 상대를 정한다 — 갈래만 보낸다. 명단은 서버가 계정의 공격대로, 상대는 그 단계에 굳힌 것.
+ * 받은 계정(그 갈래를 처음 열었으면 1단계 상대가 실린다)이 정본이다. 거절되면 이유 코드
+ */
+export async function matchLadderOnServer(kind: LadderKind):
+  Promise<{ ok: true; seed: number; opponent: MatchOpponent; profile: PlayerProfile } | { ok: false; code: string }> {
+  try {
+    const res = await authedFetch('/ladder/match', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { code?: string; seed?: number; opponent?: MatchOpponent; profile?: unknown };
+    const profile = body.profile ? migrateProfile(body.profile) : null;
+    if (!res.ok || !body.opponent || body.seed === undefined || !profile) return { ok: false, code: body.code ?? `http.${res.status}` };
+    return { ok: true, seed: body.seed, opponent: body.opponent, profile };
+  } catch {
+    return { ok: false, code: 'net' };
+  }
+}
+
+/** 출정 화면에 들어올 때 — 안 연 단계전 갈래의 1단계를 서버가 연다. 받은 계정이 정본(못 닿으면 `null`) */
+export async function openLaddersOnServer(): Promise<PlayerProfile | null> {
+  const body = await post<{ profile: unknown }>('/ladder/open', {});
+  return body ? migrateProfile(body.profile) : null;
+}
 
 /** 싸우기 시작한다 — 참가비가 빠진 계정과 굳힌 판 */
 export async function startAiOnServer(): Promise<{ profile: PlayerProfile; ai: AiBattleState } | null> {

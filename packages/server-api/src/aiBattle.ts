@@ -17,7 +17,7 @@
  */
 import { createHmac, randomInt } from 'node:crypto';
 import {
-  aiOpponentOf, appendAiIntents, matchLadder, revealAiDuel, settleAiBattleIntents, startAiBattle,
+  aiOpponentOf, appendAiIntents, matchLadder, openLadders, revealAiDuel, settleAiBattleIntents, startAiBattle,
 } from '@samchess/meta';
 import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, SettledAi, ReasonParams } from '@samchess/meta';
 import type { Intent } from '@samchess/rules';
@@ -48,6 +48,16 @@ export async function matchLadderAction(uid: string, kind: LadderKind):
     const r = matchLadder(profile, kind, seed);
     if (!r.ok) return { next: null, value: rejected(r) };
     return { next: r.profile, value: { ok: true, seed: r.ai.seed, opponent: aiOpponentOf(r.ai), profile: r.profile } };
+  });
+}
+
+/** 출정 화면에 들어올 때 — 안 연 단계전 갈래의 1단계를 연다(시드는 서버가). 연 것이 없으면 저장하지 않는다 */
+export async function openLaddersAction(uid: string): Promise<AiAction<{ profile: PlayerProfile }>> {
+  const seed = randomInt(0, 2 ** 31);
+  return mutateProfile<AiAction<{ profile: PlayerProfile }>>(uid, (profile) => {
+    if (!profile) return { next: null, value: NO_PROFILE };
+    const next = openLadders(profile, seed);
+    return { next: next === profile ? null : next, value: { ok: true, profile: next } };
   });
 }
 

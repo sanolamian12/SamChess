@@ -1024,13 +1024,19 @@ export function App(): React.JSX.Element {
         <SortieScreen
           profile={profile}
           onBack={() => setScreen({ name: 'place', place: 'barracks' })}
-          // 「직접 편성 루트」 — 공격대가 비었으면 여기서 그 칸을 채우고 온다 (2026-08-18 확정 · 2026-11-14 칸)
-          onNewSquad={(mode) => {
-            // 덜 찬 공격대를 저장해 두었으면 그것을 이어서 고친다 (2026-11-17)
-            const ex = squadById(profile, squadSlot('attack'));
-            setScreen(ex ? { name: 'squadEdit', draft: ex, base: ex } : { name: 'squadEdit', draft: emptySquad('attack'), base: null });
+          // 머리 판의 공격대 줄 — 병영 메인과 같이 그 칸의 편집으로(덜 찬 공격대면 그것을 이어서)
+          onEditSquad={(role) => {
+            const ex = squadById(profile, squadSlot(role));
+            setScreen(ex ? { name: 'squadEdit', draft: ex, base: ex } : { name: 'squadEdit', draft: emptySquad(role), base: null });
           }}
-          onSeek={(mode, squad) => setScreen({ name: 'siege', mode, squad })}
+          // AI 챌린지의 상대를 서버가 굳혔다 — 받은 계정이 정본(`PUT`으로 되올리지 않는다)
+          onProfile={setProfileState}
+          onReady={(spent, opponent, ai, squad) => {
+            // 서버가 시작을 굳힌 판(공성전 · AI 챌린지) — 받은 계정이 정본이다
+            setProfileState(spent);
+            setScreen({ name: 'battle', mode: legacyModeOf(squad.picks.length), picks: squad.picks, seed: ai.seed, squad, opponent, online: null, ai });
+          }}
+          onWar={enterWar}
         />
       ) : screen.name === 'siege' ? (
         <SiegeScreen

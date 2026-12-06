@@ -26,7 +26,7 @@
  */
 
 import {
-  duelForecast, forecastAttack, gaugeOf, illusionChance, meditateGain, officerStats, tacticMpCost, uniqueSkillCost, usableItemOf,
+  duelForecast, forecastAttack, gaugeOf, illusionChance, isTerrainTactic, meditateGain, officerStats, tacticMpCost, uniqueSkillCost, usableItemOf,
 } from '@samchess/rules';
 import type { BattleState, DuelKind, Side, TacticId, UnitId, UnitState } from '@samchess/rules';
 import { combatantById, skillById, tacticById } from '@samchess/data';
@@ -42,7 +42,10 @@ import { josaOf } from './eventText.ts';
 import type { CommandFlow, Confirm, Step } from './commandFlow.ts';
 import { cardStanding, officerCardKey, renderOfficerCard } from './officerCard.ts';
 import type { StatusPopup } from './statusPopup.ts';
-import { gameIconEl, type GameIconName } from './gameIcon.ts';
+import { gameIconEl, gameIconUrl, type GameIconName } from './gameIcon.ts';
+
+/** 책략 칸 수 — 한 장수가 배우는 책략의 끝(Lv9 = 8종) */
+const TACTIC_SLOTS = 8;
 
 export interface ContextHandlers {
   cancel(): void;
@@ -127,6 +130,7 @@ export class ContextPanel {
 
     this.root.dataset.view = view;
     delete this.root.dataset.kind;
+    delete this.root.dataset.aim;
     const out: HTMLElement[] = [];
     if (view === 'ask') this.ask(out, state, side!, unit!);
     else if (view !== 'empty') this.stepView(out, state, side!, unit!, step);
@@ -220,6 +224,25 @@ export class ContextPanel {
         // 둘레가 정해진 조준에 후보가 없으면 [공격]처럼 「범위 안에 … 없습니다」 (2026-10-09)
         const none = step.radius !== undefined && step.targets.length === 0;
         if (none) this.root.dataset.kind = 'none';
+        // 책략 시전 판 (2026-12-06 기획자) — 첫 줄 「대상을 선택해주세요」(왼쪽) + 오른쪽 위 [X], 그 밑에 장수 상세의 책략 설명 두루마리
+        // (`TacticModal`과 같은 꼴 — 이름 (MP) · 효과문 · 발동 조건). [취소] 단추는 없다 — [X]가 같은 일을 한다
+        if (step.kind === 'tactic' && step.tactic) {
+          this.root.dataset.aim = 'tactic';
+          const head = el('div', 'cx-aim-head');
+          const x = document.createElement('button');
+          x.className = 'cx-x';
+          x.dataset.action = 'cancel';
+          x.setAttribute('aria-label', t('cmd.cancel'));
+          const xi = document.createElement('img');
+          xi.src = 'icons/close.png';
+          xi.alt = '';
+          x.append(xi);
+          x.addEventListener('click', () => this.on.cancel());
+          head.append(text('div', 'cx-q', t(none ? (step.side === 'enemy' ? 'cx.aim.none.enemy' : 'cx.aim.none.ally')
+            : step.tiles ? 'cx.aim.tile' : 'cx.aim.unit')), x);
+          out.push(head, tacticDesc(unit, step.tactic));
+          return;
+        }
         out.push(text('div', 'cx-label', `「${castLabel(unit, step.kind, step.tactic)}」`));
         // 제목 아래 효과 한 줄 → 「대상을 선택해주세요」 (2026-10-16 기획자 지정) — 무엇을 겨누는지 보며 고른다.
         // 확인창과 같은 꼴(MP는 설명문 머리)
@@ -278,7 +301,19 @@ export class ContextPanel {
       row.addEventListener('click', () => this.on.pickTactic(id));
       list.append(row);
     }
-    if (unit.tactics.length === 0) list.append(text('div', 'cx-empty', t('cmd.tactics.empty')));
+    // 빈 칸 — 책략은 Lv9에 8종까지라 두 열 × 네 줄을 늘 미리 깐다(판 크기가 장수마다 출렁이지 않게, 2026-12-06 기획자).
+    // 아직 안 배운 칸은 회색 두루마리 + 수비군 설정의 빈 책략 그림 + 회색 MP 0
+    for (let i = unit.tactics.length; i < TACTIC_SLOTS; i++) {
+      const slot = el('div', 'cx-row cx-slot');
+      slot.dataset.empty = '';
+      const box = el('span', 'ic');
+      const icon = document.createElement('img');
+      icon.alt = '';
+      icon.src = gameIconUrl('tactic-empty');
+      box.append(icon);
+      slot.append(box, mpCost('cost', 0));
+      list.append(slot);
+    }
     return list;
   }
 
@@ -436,6 +471,25 @@ function castLabel(unit: UnitState, kind: 'tactic' | 'item' | 'unique', tactic?:
   if (kind === 'tactic') return pickTacticName(tacticById.get(tactic!)!);
   if (kind === 'item') { const item = usableItemOf(unit); return item ? pickMarketItemName(item) : ''; }
   return pickSkillName(skillById.get(combatantById.get(unit.officer)!.uniqueSkill!)!);
+}
+
+/**
+ * 책략 설명 두루마리 — 장수 상세의 책략 설명 팝업(`screens/TacticModal.tsx`)과 같은 클래스 · 같은 석 줄(이름 (MP) · 효과문 · 발동 조건).
+ * MP는 판의 값(`tacticMpCost` — 컬렉션 감면이 든다). 발동 조건은 엔진의 `isTerrainTactic()`에 묻는다(그 팝업과 같은 자리)
+ */
+function tacticDesc(unit: UnitState, id: TacticId): HTMLElement {
+  const def = tacticById.get(id)!;
+  const box = el('div', 'tac-modal lv-tactic-row cx-tac-desc');
+  box.dataset.school = def.school;
+  box.dataset.tactic = id;
+  const head = el('span', 'lv-tactic-head');
+  const label = el('span', 'lv-tactic-label');
+  label.append(`${pickTacticName(def)} `, text('span', 'lv-tactic-mp', `(MP: ${tacticMpCost(unit, id)})`));
+  head.append(label);
+  const cond = isTerrainTactic(def) ? 'levelup.trigger.terrain'
+    : def.school === 'support' ? 'levelup.trigger.support' : 'levelup.trigger.illusion';
+  box.append(head, text('span', 'lv-tactic-text', pickTacticText(def)), text('span', 'lv-tactic-cond', t(cond)));
+  return box;
 }
 
 /** 조준 중 제목 아래의 효과 한 줄 — 책략은 MP를 머리에, 아이템은 효과만. 고유기술은 왼쪽 카드의 라벨이 말한다 */

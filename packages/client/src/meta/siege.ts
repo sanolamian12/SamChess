@@ -7,13 +7,12 @@
  *
  * **공성전은 서버 없이는 안 된다** — 상대가 다른 사람의 도시라 로컬로 지어낼 수 없다. AI 대전처럼 로컬로 물러나지 않는다.
  */
-import type { BattleMode } from '@samchess/rules';
 import type { MatchOpponent, RosterPick, SiegeListRow, SiegeTab } from '@samchess/meta';
 import { authedFetch } from './storage.ts';
 
-export async function fetchSiegeTargets(mode: BattleMode, tab: SiegeTab): Promise<SiegeListRow[] | null> {
+export async function fetchSiegeTargets(tab: SiegeTab): Promise<SiegeListRow[] | null> {
   try {
-    const res = await authedFetch(`/siege/targets?mode=${mode}&tab=${tab}`);
+    const res = await authedFetch(`/siege/targets?tab=${tab}`);
     if (!res.ok) { console.warn(`[siege] 목록 → ${res.status}`); return null; }
     return ((await res.json()) as { rows: SiegeListRow[] }).rows;
   } catch (err) {
@@ -23,13 +22,13 @@ export async function fetchSiegeTargets(mode: BattleMode, tab: SiegeTab): Promis
 }
 
 /** 상대를 정한다 — 거절되면 이유 코드(`siege.noTarget` · `siege.lowerCity` …)를 돌려준다 */
-export async function matchSiegeOnServer(defenderId: string, mode: BattleMode, picks: readonly RosterPick[], squadId: string | null):
+export async function matchSiegeOnServer(defenderId: string, picks: readonly RosterPick[], squadId: string | null):
   Promise<{ ok: true; seed: number; opponent: MatchOpponent } | { ok: false; code: string }> {
   try {
     const res = await authedFetch('/siege/match', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ defenderId, mode, picks, squadId }),
+      body: JSON.stringify({ defenderId, picks, squadId }),
     });
     const body = (await res.json().catch(() => ({}))) as { code?: string; seed?: number; opponent?: MatchOpponent };
     if (!res.ok || !body.opponent || body.seed === undefined) return { ok: false, code: body.code ?? `http.${res.status}` };
