@@ -4,8 +4,7 @@
  * ```
  * [← 목록으로]                부대 편집
  * ┌ 판 ────────────────────────────────────────┐
- * │ ⚔ 돌격대 구성                               │  ← 부대 관리에서 누른 그 줄을 통째로(`SquadLine`) — 고치는 대로 바뀐다
- * │ [3인] ♚꼬마 ♜꼬마 ♛꼬마              [✔]     │
+ * │ ⚔ (King) ♜ 5  💪 903  ✔   🏅 12 (57%)        │  ← 병영 메인 「부대」의 그 칸 한 줄(`ForceLine`) 그대로 — 고치는 대로 바뀐다
  * └────────────────────────────────────────────┘
  * ┌ 판 ────────────────────────────────────────┐
  * │ 구성원 변경 (2/3 명)                         │
@@ -45,15 +44,17 @@ import type { ItemData } from '@samchess/data';
 import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
   garrisonMissionPending, heldFor, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
-  SQUAD_MAX, squadById, squadSlot, uncarryItem, validateSquad,
+  SQUAD_MAX, defenseRate, squadAt, squadById, squadSlot, sumTally, uncarryItem, validateSquad,
 } from '@samchess/meta';
+import type { DefenseSummary } from '@samchess/meta';
+import { fetchDefense } from '../meta/defense.ts';
+import { ForceLine } from './PlaceScreen.tsx';
 import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import type { PlayerProfile, RosterPick, Squad, SquadRole } from '@samchess/meta';
 import type { OfficerId, PieceType } from '@samchess/rules';
-import { legacyModeOf } from '../meta/legacyMode.ts';
 import { currentSession } from '../meta/auth.ts';
 import { placeBackdrop } from './backdrop.ts';
 import { OfficerPickModal } from './OfficerListScreen.tsx';
@@ -65,7 +66,7 @@ import { SquadDeployScreen } from './SquadDeployScreen.tsx';
 import { Pager } from './PagerButton.tsx';
 import { GarrisonPolicyScreen } from './GarrisonPolicyScreen.tsx';
 import { SQUAD_ROWS } from './SquadViewScreen.tsx';
-import { ROLE_BADGE, SquadLine } from './SquadListScreen.tsx';
+import { ROLE_BADGE } from './SquadListScreen.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
 import { BlinkGlow, STAND_GLOW, equipBlink, itemBlink } from './BlinkGlow.tsx';
 import type { BlinkTone } from './BlinkGlow.tsx';
@@ -192,6 +193,13 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const [view, setView] = useState<'main' | 'deploy' | 'policy'>('main');
   /** 장수를 넣을 줄 — 장수 고르기 팝업이 떠 있는 동안만 */
   const [picking, setPicking] = useState<number | null>(null);
+  const [defense, setDefense] = useState<DefenseSummary | null>(null);
+  useEffect(() => {
+    if (squad.role !== 'defense') return;
+    let alive = true;
+    void fetchDefense().then((d) => { if (alive && d) setDefense(d.summary); });
+    return () => { alive = false; };
+  }, [squad.role]);
   /** 기물을 바꾸려고 누른 줄 */
   const [swapRow, setSwapRow] = useState<number | null>(null);
   /** 카드로 연 장수 — [아이템] · [해제하기] */
@@ -234,6 +242,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   /** 초안을 얹은 계정 — 맨 위 판 · 아이템 · 행동 방침이 본다 */
   const work = useMemo(() => applyDraft(profile, squad, draft), [profile, squad, draft]);
   const workSquad = squadById(work, squad.id) ?? null;
+  // 맨 위 줄의 승리 수 · 수성 성공 — 병영 메인과 같은 값(공격대는 그 칸의 부대 전적, 수성군은 방어 기록)
+  const atk = sumTally(squadAt(profile, 'attack')?.record ?? {});
 
   const setSlots = (fn: (slots: Slot[]) => Slot[]): void => setDraft((d) => ({ ...d, slots: fn(d.slots) }));
   /** 줄에 장수를 넣는다 — 다른 줄에 있던 장수면 두 줄이 맞바꾼다 */
@@ -351,9 +361,17 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         data={{ 'data-screen': 'squadEdit', 'data-squad': squad.id, 'data-new': isNew ? '1' : '0', 'data-dirty': dirty ? '1' : '0' }} />
 
       <div className="place-body sqe-body">
-        {/* 맨 위 판 — 부대 관리의 그 칸 한 줄 그대로(메달 · 꼬마 또는 미편성 · 정상/이슈 표), 초안대로 (2026-12-02 기획자) */}
+        {/* 맨 위 판 — 병영 메인 「부대」의 그 칸 한 줄 그대로(`ForceLine` — 메달 · King · 수 · 전투력 · 정상/이슈 · 승리 수), 초안대로 (2026-12-07 기획자).
+            여기서는 누를 일이 없어 단추를 끈다(빛도 안 난다) */}
         <section className="place-panel sqd-list sqe-top" data-field="line">
-          <SquadLine profile={work} mode={legacyModeOf(Math.max(picks.length, 3))} role={squad.role} squad={workSquad} badge />
+          {/* 판(자리 · 폭 · 헤더와의 간격)은 그대로 두고 안의 줄만 — `bar-status`를 판이 아니라 안쪽 상자에 달아 병영 판의 여백을 안 받는다 */}
+          <div className="bar-status"><div className="bar-forces">
+            {squad.role === 'attack'
+              ? <ForceLine profile={work} role="attack" iconLabel={t('records.result.win')} open={false} onEdit={() => {}}
+                  n={atk.wins} rate={atk.plays === 0 ? null : atk.wins / atk.plays} />
+              : <ForceLine profile={work} role="defense" iconLabel={t('barracks.held')} open={false} onEdit={() => {}}
+                  n={defense?.held ?? null} rate={defense ? defenseRate(defense) : null} />}
+          </div></div>
         </section>
 
         {/* 구성원 변경 — 농지 보초병 배치와 같은 줄(기물 · 명단 · 레벨 · 상태 · 병기구), 자리는 늘 다섯 */}

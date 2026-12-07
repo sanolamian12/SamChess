@@ -6344,6 +6344,8 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 /* 첫 줄이 「부대 6 / 10」이라 판때기 위쪽 나무 난간에 걸쳐 앉는다 — 새 편성
    판이 「부대 이름」에서 겪은 것과 같은 자리(§`.scr-squad-new .place-panel`) */
 .scr-squads .sqd-list { padding-top: 1rem; }
+/* 부대 관리 판 — 부대 그림 띠가 판 천장에 바로 붙는다(위 여백 없음, 2026-12-07 기획자) */
+.scr-squads .sql-pair .sqd-list { padding-top: 0; }
 /* 보유 수 · 정렬 한 줄 (2026-11-14 기획자) — [분류] · 검색칸을 걷고 그만큼 판이 낮아졌다. 왼쪽은 부대 아이콘 + 「2 / 10」,
    오른쪽은 [정렬] 리스트 박스(펼친 목록이 단추 폭을 따르므로 너무 좁히지 않는다) */
 .sqd-headrow { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
@@ -6492,6 +6494,16 @@ button.sql-row:hover { background: #3a2c1e14; }
 }
 .sql-go, .sql-go .lbl { font-size: 1.17rem; font-weight: 700; }
 .scr-squads .place-panel .btn.wide.sql-go:not(.ghost):not(.primary):hover { filter: brightness(1.08) drop-shadow(0 0 .2rem #f0d48a88); }
+/* 부대 관리 (2026-12-07 기획자) — 칸 그림은 상대 상세의 적군과 같은 띠(`.tms`), 메달 · 표는 아래 단추 안으로:
+   메달은 단추 왼쪽 끝, 완성 · 이슈 표는 오른쪽 끝, 「공격대 관리」 · 「수성군 관리」는 가운데 */
+.scr-squads .sql-row.sql-strip { display: block; padding: 0; border: 0; min-height: 0; }
+.scr-squads .sql-strip .sql-unformed { min-width: 60%; font-size: .95rem; }
+.scr-squads .place-panel .btn.wide.sql-go { position: relative; justify-content: center; }
+.sql-go > .sql-go-badge, .sql-go > .sql-go-mark { position: absolute; top: 50%; transform: translateY(-50%); display: flex; }
+.sql-go > .sql-go-badge { left: .55rem; }
+.sql-go > .sql-go-mark { right: .55rem; }
+.sql-go > .sql-go-badge img { height: 2rem; display: block; filter: drop-shadow(0 1px 1px #0006); }
+.sql-go > .sql-go-mark .gic img { height: 1.6rem; display: block; }
 
 
 /* 부대 한 줄 — 남색 상자를 걷어내고 장부의 양피지가 비치게, 줄 사이는 가짜 붓선
@@ -12703,11 +12715,6 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 /* 격파한 AI 상대 — 격파 그림이 그 뜻을 말하므로 흐리지 않는다(안 눌린다). 이름만 바랜 먹빛 */
 .mch-pin[data-beaten="1"] { opacity: 1; }
 .mch-pin[data-beaten="1"] .mch-pin-nm { color: #6d5a44; }
-/* 상대 군세 팝업의 머리 — AI 상대는 이름(지명) 오른쪽에 AI 표 */
-.mch-foe-head { display: flex; align-items: center; justify-content: center; gap: .35rem; }
-.mch-foe-head > .mch-foe-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mch-foe-ai { flex: none; }
-.mch-foe-ai img { width: 2rem; height: 2rem; display: block; object-fit: contain; }
 /* 쪽 설명 한 줄 — 머리 판의 인원 · 전투력 숫자와 같은 크기. 열 언어 가운데 두 줄로 접히는 것이 있어 모든 언어에서 두 줄 자리를 잡는다 */
 .mch-desc { margin: 0; font-size: 1.04rem; font-weight: 600; line-height: 1.3; height: 2.6em; color: #5a4128; overflow: hidden; }
 /* 대상이 없을 때 — 수비군 설정의 종이(`gpl-paper`) 한 장. 크기는 열 언어 가장 긴 글이
@@ -12723,32 +12730,136 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .scr-place-barracks .bar-status .bar-ttl { font-size: 1.17rem; }
 .scr-place-barracks .bar-status .bar-tut-n b { font-size: 1.04rem; }
 .scr-place-barracks .bar-status .bar-tut-name { font-size: .988rem; }
-.scr-place-barracks .bar-status .bar-force-num { font-size: 1.04rem; }
-.scr-place-barracks .bar-status .bar-force-v .v { font-size: 1.04rem; }
-.scr-place-barracks .bar-status .bar-force-v .rate { font-size: .936rem; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force-num { font-size: 1.04rem; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force-v .v { font-size: 1.04rem; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force-v .rate { font-size: .936rem; }
 .scr-place-barracks .bar-head .bar-grain .v { font-size: 1.04rem; }
 .scr-place-barracks .bar-head .bar-grain .cap { font-size: .936rem; }
 /* 한 줄이 판 폭에 빠듯하다 — 그대로면 기물 수 아이콘 칸(1fr)이 좁아져 King 얼굴을 덮는다(몽골어는 숫자 글꼴이 넓어 더). 미리 잡는 폭을
    승리 수 세 자리 · 비율 「57%」 · 전투력 「1,234」로 줄이고 아이콘 사이를 좁힌다(넘으면 칸이 늘 뿐 잘리지 않는다) */
-.scr-place-barracks .bar-status .bar-force-v .v { min-width: 3ch; }
-.scr-place-barracks .bar-status .bar-force-v .rate .pct { min-width: 3.2ch; }
-.scr-place-barracks .bar-status .bar-force-pw { min-width: calc(4.4ch + .12rem); }
-.scr-place-barracks .bar-status .bar-force > :is(.bar-king, .bar-force-ic, .bar-force-pwic) { margin-left: .15rem; }
-.scr-place-barracks .bar-status .bar-force > .bar-force-ok { margin: 0 .15rem 0 .1rem; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force-v .v { min-width: 3ch; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force-v .rate .pct { min-width: 3.2ch; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force-pw { min-width: calc(4.4ch + .12rem); }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force > :is(.bar-king, .bar-force-ic, .bar-force-pwic) { margin-left: .15rem; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force > .bar-force-ok { margin: 0 .15rem 0 .1rem; }
 /* King 얼굴은 메달과 기물 수 아이콘 사이 한가운데 — 양쪽 간격이 같다 (2026-12-06 기획자). 남는 폭(1fr)을 King 칸이 갖고 그 안 가운데에 선다.
    미편성 줄의 「미편성」 획은 King 다음 칸부터(3 / 8) — 두 줄 다 미편성이면 그 칸들이 0이 되므로 획이 제 폭을 갖는다 */
-.scr-place-barracks .bar-status .bar-forces { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto max-content; }
-.scr-place-barracks .bar-status .bar-force > .bar-king { justify-self: center; margin-left: 0; }
-.scr-place-barracks .bar-status .bar-force > .bar-force-ic { justify-self: start; margin-left: 0; }
-.scr-place-barracks .bar-status .bar-forces .bar-force-mark { min-width: 8rem; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-forces { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto max-content; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force > .bar-king { justify-self: center; margin-left: 0; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-force > .bar-force-ic { justify-self: start; margin-left: 0; }
+:is(.scr-place-barracks, .scr-squad-members) .bar-status .bar-forces .bar-force-mark { min-width: 8rem; }
 
-/* 상대 군세 팝업 — 부대 현황 팝업(`.srt-peek`)의 틀. 줄은 부대 현황 표의 꼴에서 상태 · 병기 칸을 뺀 셋 */
-.sqv-row.mch-foe-row { grid-template-columns: 3rem minmax(0, 3fr) minmax(0, 1fr); }
-.mch-foe .mch-odds { margin: .2rem 0 0; text-align: center; font-size: .9rem; font-weight: 700; color: #3a2412; }
-.mch-foe .mch-weak, .mch-foe .mch-rule { margin: 0; text-align: center; font-size: .9rem; }
-.mch-foe .mch-ask { margin: .2rem 0 0; text-align: center; font-size: 1rem; font-weight: 800; color: #221407; }
-.mch-foe-acts { display: flex; flex-direction: column; gap: .4rem; margin-top: .3rem; }
+/* 상대 군세 상세 (2026-12-07 기획자) — 부대 현황 팝업(`.srt-peek`)의 틀.
+   머리(이름 + 표) → 세 장(적군 · 승리 / 패배 조건 · 승리 / 패배 보상, **같은 높이**) → [전투](가운데 이름 · 오른쪽 참가비). 닫기는 우상단 붉은 체크 */
+.mch-foe { --foe-ch: 8.6rem; --foe-chh: 2.1rem; gap: .4rem; color: #221407; }
+/* 닫기 — 장수 상세(`.ofcard-close-check`)와 같은 붉은 체크 · 같은 크기 · 같은 둥실 */
+.srt-peek-x.mch-foe-x { width: 2.3rem; height: 2.3rem; right: .1rem; top: .05rem; z-index: 2; }
+.mch-foe-x .srt-peek-x-icon { filter: drop-shadow(0 2px 2px #0007); animation: check-bob 1s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .mch-foe-x .srt-peek-x-icon { animation: none; } }
+/* 머리 — 출정하기 설명(`.mch-desc`)과 같은 글자 크기, 오른쪽에 표(AI 메달 · 군세 깃발 · 도시 궁궐) */
+.mch-foe-head {
+  margin: 0; padding: 0 2.4rem; display: flex; align-items: center; justify-content: center; gap: .4rem;
+  font-size: 1.04rem; font-weight: 800; line-height: 1.3; color: #221407;
+}
+.mch-foe-head > .mch-foe-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mch-foe-head > .mch-foe-mark { flex: none; }
+.mch-foe-head > .mch-foe-mark img { width: 2rem; height: 2rem; display: block; object-fit: contain; filter: drop-shadow(0 1px 1px #0006); }
+
+/* 장 하나 — 머리 줄(그림 · 전투력, 왼쪽 정렬) + 몸. 세 장이 같은 높이(`--foe-ch`) */
+.mch-foe-ch { height: var(--foe-ch); flex: none; min-height: 0; }
+.mch-foe-ch:not(.mch-foe-duo), .mch-foe-sec { display: flex; flex-direction: column; gap: .2rem; min-width: 0; min-height: 0; }
+.mch-foe-chead {
+  flex: none; height: var(--foe-chh); display: flex; align-items: center; justify-content: flex-start; gap: .3rem;
+  border-bottom: 1px solid #6b4a2240;
+}
+.mch-foe-chead .gic img { height: 1.9rem; display: block; filter: drop-shadow(0 1px 1px #0006); }
+/* 장 머리의 글 — 「적 전투력」 · 「승리」 · 「패배」 · 「승리 시」 · 「패배 시」 */
+.mch-foe-chname { font-size: .95rem; font-weight: 800; color: #4a3218; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mch-foe-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .6rem; }
+/* 적군 장의 머리 — 그 군세의 전투력(병영 현황판과 같은 메달) */
+.mch-foe-pw { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; }
+.mch-foe-pw b { font-size: 1.04rem; color: #a32a1a; font-variant-numeric: tabular-nums; }
+
+/* 부대 배경 띠 (2026-12-07 기획자) — 장수가 최대 다섯 서는 줄의 바탕, 야전 · 공성전 한 장씩(3.5 : 1, `tools/build_squad_backdrops.py`).
+   가장자리는 화면이 부드럽게 흐린다(네 변 모두 — 판 종이에 스며든다). 출정하기 상대 상세의 적군 줄이 쓰고, 부대 관리 · 부대 편집도 쓸 자리다 */
+/* 흐림은 바탕 그림에만 — 그림은 제 층(`::before`)에 깔고 거기에만 마스크를 건다. 꼬마 · 기물 · 레벨 배지는 가장자리에서도 또렷하다 (2026-12-07 기획자) */
+.squad-bg { position: relative; isolation: isolate; }
+.squad-bg::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: center / cover no-repeat url(backgrounds/squad-field.jpg);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
+}
+.squad-bg[data-bg="siege"]::before { background-image: url(backgrounds/squad-siege.jpg); }
+/* 부대 그림 띠(`TeamStrip`) — 출정하기 상대 상세의 적군 · 부대 관리의 공격대 · 수성군이 같은 꼴 (2026-12-07 기획자).
+   꼬마 왼쪽 앞 기물, 오른쪽 앞 레벨 배지. 높이는 `--tms-h`(상대 상세 적군 장의 몸 높이와 같은 값) */
+.tms {
+  --tms-stand: 3.4rem;
+  /* 꼬마를 기물 쪽(왼쪽)으로 당긴다 — 후광도 함께 */
+  --tms-shift: calc(var(--tms-stand) * -.09);
+  height: var(--tms-h, 6.3rem); flex: none; min-height: 0; box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end;
+  padding: 0 .5rem .35rem;
+}
+.tms-empty { grid-column: 1 / -1; align-self: center; display: flex; justify-content: center; }
+.tms-cell { position: relative; display: flex; justify-content: center; align-items: flex-end; min-width: 0; height: calc(var(--tms-stand) + .1rem); }
+.tms-cell .ofc-stand { position: relative; left: var(--tms-shift); z-index: 1; flex: none; width: var(--tms-stand); height: var(--tms-stand); background-repeat: no-repeat; filter: drop-shadow(0 1px 1px #0005); }
+.tms-cell .sqd-stand-glow { left: calc(50% + var(--tms-shift)); bottom: 0; width: var(--tms-stand); height: var(--tms-stand); margin-left: calc(var(--tms-stand) / -2); --blink-w: 2.7; }
+.tms-cell .tms-piece {
+  position: absolute; z-index: 2; bottom: 0; right: calc(50% + var(--tms-stand) * .22);
+  width: calc(var(--tms-stand) / 2); height: calc(var(--tms-stand) / 2); object-fit: contain;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+/* 레벨 배지 — 오른쪽 변은 꼬마 가운데 + 꼬마의 .547배, 높이는 꼬마의 .6배(왼쪽으로 자란다) */
+.tms-cell .lv-badge {
+  position: absolute; z-index: 2; bottom: 0; right: calc(50% - var(--tms-stand) * .547);
+  height: calc(var(--tms-stand) * .6); width: auto; filter: drop-shadow(0 1px 1px #0008);
+}
+/* 상대 상세에서는 띠를 위로 당겨 흐린 윗변이 머리 줄 밑줄에 바로 닿게 — 꼬마도 함께 오른다. 밑줄은 띠 위에 그린다 (2026-12-07 기획자) */
+.mch-foe-ch .tms { flex: none; height: 6.3rem; margin-top: -.75rem; }
+.mch-foe-ch[data-field="army"] > .mch-foe-chead { position: relative; z-index: 1; }
+
+/* 조건 · 보상의 몸 — 줄 목록 */
+.mch-foe-sec ul { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: grid; align-items: center; }
+/* 조건 — 머리는 승 · 패 메달(`rec-win` · `rec-lose`), 줄마다 [그림][붓 획 위 낱말] 두 줄 */
+.mch-foe-duo[data-field="conditions"] .mch-foe-sec ul { grid-template-rows: repeat(2, minmax(0, 1fr)); padding: .1rem 0; }
+.mch-cond { display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.mch-cond-ic { flex: none; }
+.mch-cond-ic img, img.mch-cond-ic { height: 1.9rem; width: 1.9rem; display: block; object-fit: contain; filter: drop-shadow(0 1px 1px #0008); }
+/* 붓 획 — `.cty-up-must`와 같은 9분할(붓 끝이 안 눌리고 가운데만 늘어난다), 획 그림은 줄마다 `border-image-source`로 */
+.mch-cond-word {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 0 solid transparent; padding: .2rem .9em .22rem .7em;
+  border-image: url(ui/era-stroke-b-7.png) 0 34% 0 12% fill / 0 1.2em 0 .8em stretch;
+  color: #f6ecd2; text-shadow: 0 1px 1px #000a; font-size: .95rem; font-weight: 800;
+}
+/* 보상 — 머리는 「승리 시」 · 「패배 시」, 몸은 두루마리 종이(`field-frame.png` ← `textfield.png`). 종이 높이는 줄 수만큼(석 줄까지),
+   위아래는 자르지 않고 양끝 축만 9분할 — 축 폭은 줄 수와 상관없이 1.35rem(축이 얇아지지 않게). 줄은 세로 가운데 · 가로 왼쪽 */
+.mch-foe-duo[data-field="reward"] .mch-foe-sec ul {
+  /* 2026-12-07 기획자 — 높이는 두 줄짜리의 1.1배(4.6 → 5.06rem)로 **승 · 패 같은 크기**, 줄은 종이의 흰 자리(그림 높이의 17.4% ~ 81%) 안에 */
+  flex: none; align-self: stretch; height: 5.06rem; box-sizing: border-box;
+  grid-auto-rows: 1.6rem; align-content: center; padding: .88rem 0 .96rem .1rem;
+  border-style: solid; border-color: transparent; border-width: 0 1.35rem;
+  border-image: url(ui/field-frame.png) 0 10% fill / 0 1.35rem stretch;
+}
+/* 보상 줄 — [등급 배지들(1.3배, 살짝 겹친다)][카드] × n · [자재] +n · [군량] +n */
+.mch-rw { display: flex; align-items: center; gap: .05rem; font-size: .95rem; font-weight: 700; color: #2c2013; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
+.mch-rw .gic img { height: 1.6rem; display: block; }
+.mch-rw-grades { display: inline-flex; align-items: center; }
+.mch-rw-grades .gr { --gr: 1.69rem; }
+.mch-rw-grades .gr + .gr { margin-left: -.42rem; }
+.mch-rw-part { display: inline-flex; align-items: center; }
+.mch-rw-part + .mch-rw-part { margin-left: .5rem; }
+
+/* [전투] — 1.17rem(옛 0.9rem의 1.3배). 이름은 가운데, 참가비는 오른쪽 끝에 따로 선다 */
+.mch-foe-acts { display: flex; flex-direction: column; gap: .4rem; margin-top: .2rem; }
 .mch-foe-acts > .btn { justify-content: center; }
+.mch-foe-acts > .btn .lbl { font-size: 1.17rem; }
+.mch-foe-acts > .btn.mch-foe-go[data-action="foeReady"] { position: relative; justify-content: center; }
+.mch-foe-go .srt-cost { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); font-size: 1.04rem; }
+.mch-foe-go .srt-grain { width: 1.3rem; height: 1.3rem; }
 
 /* 선전포고의 답을 기다리는 화면 — 정관정요 로딩. 화면 전체를 덮고(위 상태 판 · 가운데 격언 두루마리), 매칭 화면의 기다림과 같은 그림 */
 .mch-wait {

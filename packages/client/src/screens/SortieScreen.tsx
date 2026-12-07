@@ -34,10 +34,12 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  LADDER_SET, attackSquadOf, grainCost, ladderOf, ladderShown, opponentMembers, rewardTier, rosterPower, sumTally, toRosterEntries, winChance,
+  LADDER_SET, PIECE_TYPES, attackSquadOf, grainCost, ladderOf, ladderShown, opponentMembers, rewardKey, rewardSpecOf, rewardTier, rosterPower,
+  sumTally, toRosterEntries,
 } from '@samchess/meta';
 import type {
-  AiBattleState, FieldTarget, LadderFoe, LadderKind, MatchOpponent, PlayerProfile, SiegeListRow, Squad, SquadRole, WarView,
+  AiBattleState, BattleResult, FieldTarget, LadderFoe, LadderKind, MatchOpponent, PlayerProfile, RewardSpec, SiegeListRow, Squad, SquadRole,
+  WarView, WinKind,
 } from '@samchess/meta';
 import { hash32 } from '@samchess/rules';
 import type { OfficerId, PieceType, RosterEntry } from '@samchess/rules';
@@ -51,8 +53,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { GradeBadge } from './GradeBadge.tsx';
 import { GrainCost } from './GrainCost.tsx';
-import { LevelBadge } from './LevelBadge.tsx';
-import { OfficerArt } from './OfficerArt.tsx';
+import { TeamStrip } from './TeamStrip.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { ForceLine } from './PlaceScreen.tsx';
 import { QuoteScroll } from './QuoteScroll.tsx';
@@ -334,9 +335,83 @@ function MapBody({ got, rows, empty, mine, layout }: {
 }
 
 /**
- * 상대 군세 팝업 — 장수마다 기물 · 사진 · 이름 · 레벨 배지 · 등급, 그 밑에 전투력 · 예상 승률.
- * 사람 야전은 [선전포고](걸리면 `onDeclared` — 화면이 정관정요 로딩으로 덮는다), 공성전 · AI 상대는 [전투준비](상대 정하기 → 시작).
- * AI 상대는 이름(지명) 오른쪽에 AI 표.
+ * 승리 · 패배 조건 한 줄 — 그림 + 한 낱말(2026-12-07 기획자). 「적 King」 · 「아군 King」은 그림의 색(북군 붉은 · 남군 푸른 King)이 말하고,
+ * 글은 일어나는 일 하나(격퇴 · 점령 · 퇴각 · 함락)만 — 그래서 승리 · 패배를 두 단으로 나란히 놓는다
+ */
+type CondIcon = GameIconName | { king: 'foe' | 'mine' };
+interface CondLine { icon: CondIcon; key: StringKey }
+
+/**
+ * 판의 승패 조건 — 엔진의 결말(`kingDown` · `supplyTaken`)을 옮긴 것. 야전은 양쪽 다 군량고가 있고, 수성전은 북군(수비)의 군량고 대신 성채가 선다.
+ * 수성전의 60일 `timeLimit`(수비 승)은 적지 않는다 — 단마다 두 줄로 맞춘다 (2026-12-07 기획자)
+ */
+const CONDITIONS: Record<LadderKind, { win: CondLine[]; lose: CondLine[] }> = {
+  field: {
+    win: [{ icon: { king: 'foe' }, key: 'sortie.cond.defeat' }, { icon: 'out-supply', key: 'sortie.cond.capture' }],
+    lose: [{ icon: { king: 'mine' }, key: 'sortie.cond.retreat' }, { icon: 'out-supply', key: 'sortie.cond.fall' }],
+  },
+  siege: {
+    win: [{ icon: { king: 'foe' }, key: 'sortie.cond.defeat' }],
+    lose: [{ icon: { king: 'mine' }, key: 'sortie.cond.retreat' }, { icon: 'out-supply', key: 'sortie.cond.fall' }],
+  },
+};
+
+/** 조건 줄마다 밑에 까는 붓 획 (2026-12-07 기획자) — 승리 쪽빛 · 옥색, 패배 주홍 · 녹슨 갈색(`era-stroke-b-{n}` ← `era-stroke-{색}`) */
+const COND_STROKES: Record<'win' | 'lose', readonly string[]> = {
+  win: ['ui/era-stroke-b-7.png', 'ui/era-stroke-b-5.png'],
+  lose: ['ui/era-stroke-b-4.png', 'ui/era-stroke-b-2.png'],
+};
+
+function CondItem({ c, stroke }: { c: CondLine; stroke: string }): React.JSX.Element {
+  return (
+    <li data-cond={c.key} className="mch-cond">
+      {typeof c.icon === 'string'
+        ? <GameIcon name={c.icon} label={t(c.key)} className="mch-cond-ic" />
+        : <img className="mch-cond-ic mch-cond-king" src={pieceArtUrl('King', c.icon.king === 'mine')} alt="King" title="King" draggable={false} data-king={c.icon.king} />}
+      <span className="mch-cond-word" style={{ borderImageSource: `url(${stroke})` }}>{t(c.key)}</span>
+    </li>
+  );
+}
+
+const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'E'];
+
+/**
+ * 보상 한 단 — 카드 줄(그 카드가 나올 수 있는 등급 배지들 + 카드 × n), 그 밑 한 줄에 자재 · 군량(그래야 가장 많은 야전 승리도 석 줄).
+ * 같은 풀의 카드는 한 줄로 모은다. 정산이 주는 줄(`rewardSpecOf`)에서 내고 0인 칸은 안 적는다
+ */
+function RewardLines({ spec }: { spec: RewardSpec }): React.JSX.Element {
+  const cards: { grades: string[]; n: number }[] = [];
+  for (const c of spec.cards) {
+    const grades = GRADE_ORDER.filter((g) => (c.owned as readonly string[]).includes(g) || (c.fresh as readonly string[]).includes(g));
+    const same = cards.find((x) => x.grades.join() === grades.join());
+    if (same) same.n += 1; else cards.push({ grades, n: 1 });
+  }
+  return (
+    <ul>
+      {cards.map((c) => (
+        <li key={c.grades.join()} className="mch-rw" data-kind="cards" data-grades={c.grades.join('')} data-n={c.n}>
+          <span className="mch-rw-grades">{c.grades.map((g) => <GradeBadge key={g} grade={g} />)}</span>
+          <GameIcon name="res-card" label={t('market.status.cards')} />
+          <span className="mch-rw-n">× {c.n}</span>
+        </li>
+      ))}
+      {(spec.materials > 0 || spec.grain > 0) && (
+        <li className="mch-rw" data-kind="goods">
+          {spec.materials > 0 && <span className="mch-rw-part" data-kind="materials" data-n={spec.materials}><GameIcon name="res-materials" label={t('city.materials')} /><span className="mch-rw-n">+{spec.materials}</span></span>}
+          {spec.grain > 0 && <span className="mch-rw-part" data-kind="grain" data-n={spec.grain}><GameIcon name="res-grain" label={t('main.grain')} /><span className="mch-rw-n">+{spec.grain}</span></span>}
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/**
+ * 상대 군세 상세 (2026-12-07 기획자) — 위에서부터
+ * 1. 머리: 상대 이름(출정하기 설명과 같은 글자 크기) + 오른쪽에 표(AI 상대는 AI 메달, 사람은 지도와 같은 군세 깃발 · 도시 궁궐)
+ * 2. 「적군」 — 부대 관리 줄의 꼴에서 왼쪽 부대 메달 · 오른쪽 표지를 뺀 다섯 칸: 꼬마 왼쪽에 기물, 오른쪽에 레벨 배지
+ * 3. 승리 조건 · 패배 조건 — 메달 + 짧은 글(야전 · 수성전이 다르다)
+ * 4. 보상 — 승리 · 패배 두 줄(이 상대가 센가 약한가로 보상표의 줄을 고른다). 「약한 상대」 경고 · 예상 승률은 뺐다
+ * 5. 사람 야전은 [선전포고], 공성전 · AI 상대는 [전투](오른쪽에 참가비) · [닫기]
  */
 function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, onReady }: {
   profile: PlayerProfile; foe: Foe; squad: Squad; myPower: number;
@@ -354,7 +429,13 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
   const entries = foe.kind === 'ai' ? foe.foe.entries : foe.row.entries;
   const power = foe.kind === 'ai' ? foe.foe.power : foe.row.power;
   const title = foe.kind === 'ai' ? townName(foe.foe.town) : foe.row.cityName;
-  const weak = rewardTier({ mine: myPower, theirs: power }) === 'weak';
+  /** 판의 갈래 — 사람 야전 · AI 야전은 야전 판, 공성전 · AI 공성전은 수성전 판 */
+  const board: LadderKind = foe.kind === 'ai' ? foe.ladder : foe.kind;
+  const mark: GameIconName = foe.kind === 'ai' ? 'opp-ai-badge' : PIN_ICON[foe.kind].live;
+  // 보상 — 이긴 판의 카드는 판의 갈래(사람 야전 = field, 그 밖 = siege — `winKindOf`), 군량 · 자재는 센가 약한가
+  const tier = rewardTier({ mine: myPower, theirs: power });
+  const winKind: WinKind = foe.kind === 'field' ? 'field' : 'siege';
+  const reward = (result: BattleResult): RewardSpec => rewardSpecOf(rewardKey(result, tier), winKind);
   const cost = grainCost(squad.picks.length);
 
   const declare = async (): Promise<void> => {
@@ -402,39 +483,63 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
     onReady(started.profile, opponent, started.ai, squad);
   };
 
+  const cond = CONDITIONS[board];
   return (
-    <div className="modal-back" data-modal="foe" data-kind={foe.kind} onClick={busy ? undefined : onClose}>
+    <div className="modal-back" data-modal="foe" data-kind={foe.kind} data-board={board} onClick={busy ? undefined : onClose}>
       <div className="srt-peek-wrap" onClick={(e) => e.stopPropagation()}>
         <section className="place-panel sqv-panel srt-peek mch-foe" data-power={power}>
-          <button className="srt-peek-x" data-action="foeX" disabled={busy} onClick={onClose} aria-label={t('sortie.peek.close')}>
-            <img className="srt-peek-x-icon" src="icons/close.png" alt="" />
+          {/* 닫기 — 장수 상세와 같은 붉은 체크(`icons/confirm.png`)가 둥실 (2026-12-07 기획자 — 아래 [닫기]는 걷었다) */}
+          <button className="srt-peek-x mch-foe-x" data-action="foeClose" disabled={busy} onClick={onClose} aria-label={t('sortie.peek.close')}>
+            <img className="srt-peek-x-icon" src="icons/confirm.png" alt="" />
           </button>
-          <h2 className="cap sqv-head mch-foe-head" data-field="foeTitle">
+          <h2 className="mch-foe-head" data-field="foeTitle" data-ai={foe.kind === 'ai' ? '1' : '0'}>
             <span className="mch-foe-nm">{title}</span>
-            {foe.kind === 'ai' && <GameIcon name="opp-ai-badge" label={t('sortie.aiMark')} className="mch-foe-ai" />}
+            <GameIcon name={mark} label={foe.kind === 'ai' ? t('sortie.aiMark') : title} className="mch-foe-mark" />
           </h2>
-          <FoeRoster entries={entries} />
-          <p className="mch-odds" data-field="odds">
-            {t('match.odds', { mine: myPower.toLocaleString(), theirs: power.toLocaleString(), pct: Math.round(winChance(myPower, power) * 100) })}
-          </p>
-          {weak && <p className="note mch-weak" data-field="weak"><GameIcon name="mk-warn" label={t('siege.weak')} text /></p>}
-          {(foe.kind === 'siege' || (foe.kind === 'ai' && foe.ladder === 'siege')) && <p className="hint mch-rule" data-field="siegeRule">{t('siege.rule')}</p>}
-          {foe.kind === 'field' && <p className="mch-ask" data-field="declareAsk">{t('sortie.declareAsk', { city: foe.row.cityName })}</p>}
+          {/* 세 장(적군 · 조건 · 보상)은 같은 높이 — 머리 줄(그림) + 몸 */}
+          <div className="mch-foe-ch" data-field="army">
+            <div className="mch-foe-chead">
+              <span className="mch-foe-pw" data-field="foePower">
+                <GameIcon name="stat-power-badge" label={t('barracks.force.power')} />
+                <span className="mch-foe-chname">{t('sortie.foe.power')}</span>
+                <b>{power.toLocaleString()}</b>
+              </span>
+            </div>
+            <FoeTeam entries={entries} board={board} />
+          </div>
+          <div className="mch-foe-ch mch-foe-duo" data-field="conditions">
+            {(['win', 'lose'] as const).map((r) => (
+              <div key={r} className="mch-foe-sec" data-field={r}>
+                <div className="mch-foe-chead">
+                  <GameIcon name={r === 'win' ? 'rec-win' : 'rec-lose'} label={t(r === 'win' ? 'sortie.foe.win' : 'sortie.foe.lose')} />
+                  <span className="mch-foe-chname">{t(r === 'win' ? 'result.win' : 'result.lose')}</span>
+                </div>
+                <ul>{cond[r].map((c, i) => <CondItem key={c.key} c={c} stroke={COND_STROKES[r][i] ?? COND_STROKES[r][0]!} />)}</ul>
+              </div>
+            ))}
+          </div>
+          <div className="mch-foe-ch mch-foe-duo" data-field="reward" data-tier={tier}>
+            {(['win', 'lose'] as const).map((r) => (
+              <div key={r} className="mch-foe-sec" data-result={r}>
+                <div className="mch-foe-chead" title={t(r === 'win' ? 'sortie.foe.winReward' : 'sortie.foe.loseReward')}>
+                  <span className="mch-foe-chname">{t(r === 'win' ? 'sortie.foe.onWin' : 'sortie.foe.onLose')}</span>
+                </div>
+                <RewardLines spec={reward(r)} />
+              </div>
+            ))}
+          </div>
           <Say text={err} who="army" level={profile.cityLevel} name="foeError" repeat />
           <div className="mch-foe-acts">
             {foe.kind === 'field' ? (
-              <button className="btn primary wide" data-action="declare" disabled={busy} onClick={() => { void declare(); }}>
+              <button className="btn primary wide mch-foe-go" data-action="declare" disabled={busy} onClick={() => { void declare(); }}>
                 <span className="lbl">{t('siege.declare')}</span>
               </button>
             ) : (
-              <button className="btn primary wide" data-action="foeReady" disabled={busy} onClick={() => { void ready(); }}>
-                <span className="lbl"><GameIcon name="cmd-ready" label={t('match.readyLbl')} text /></span>
+              <button className="btn primary wide mch-foe-go" data-action="foeReady" disabled={busy} onClick={() => { void ready(); }}>
+                <span className="lbl">{t('sortie.fight')}</span>
                 <GrainCost n={cost} have={profile.grain} />
               </button>
             )}
-            <button className="btn wide" data-action="foeClose" disabled={busy} onClick={onClose}>
-              <span className="lbl">{t('sortie.peek.close')}</span>
-            </button>
           </div>
         </section>
       </div>
@@ -442,39 +547,10 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
   );
 }
 
-/** 상대 명단 — 부대 현황 표(`SquadRoster`)와 같은 줄 꼴: 기물 · 사진 + 이름 + 레벨 배지 · 등급 */
-function FoeRoster({ entries }: { entries: readonly RosterEntry[] }): React.JSX.Element {
-  const rows = opponentMembers({ kind: 'ai', id: null, squadName: null, entries: [...entries], power: 0 });
-  return (
-    <>
-      <div className="sqv-row sqv-thead mch-foe-row" aria-hidden="true">
-        <span className="pc">{t('squad.col.piece')}</span>
-        <span className="who">{t('officers.col.name')}</span>
-        <span className="gr-cell">{t('officers.col.grade')}</span>
-      </div>
-      <div className="sqv-rows" data-field="foeMembers">
-        {rows.map((m) => {
-          const data = officerById.get(m.officer);
-          return (
-            <div key={m.piece} className="sqv-row mch-foe-row" data-piece={m.piece} data-officer={m.officer} data-level={m.level} data-grade={m.grade}>
-              <span className="pc"><PieceImg piece={m.piece} /></span>
-              <span className="who">
-                <OfficerArt officer={m.officer} className="thumb" />
-                <span className="nm">{data ? pickOfficerName(data) : pickOfficerNameById(m.officer, m.name)}</span>
-                <LevelBadge level={m.level} />
-              </span>
-              <span className="gr-cell"><GradeBadge grade={m.grade} /></span>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-/** 기물 아이콘 — 상대 쪽 그림(붉은 기물) */
-function PieceImg({ piece }: { piece: PieceType }): React.JSX.Element {
-  return <img className="sqv-piece" src={pieceArtUrl(piece, false)} alt={piece} title={piece} draggable={false} data-field="piece" />;
+/** 「적군」 — 부대 그림 띠(`TeamStrip`, 부대 관리와 같은 꼴). 기물은 북군 색, 띠는 판의 갈래 */
+function FoeTeam({ entries, board }: { entries: readonly RosterEntry[]; board: LadderKind }): React.JSX.Element {
+  const members = opponentMembers({ kind: 'ai', id: null, squadName: null, entries: [...entries], power: 0 });
+  return <TeamStrip members={members} bg={board} mine={false} field="foeMembers" />;
 }
 
 /**
