@@ -61,20 +61,22 @@ const TITLE: Record<View, string> = {
 };
 
 /**
- * 금화 상품 여섯 — 싼 것부터, 한 줄에 셋씩 두 줄 (2026-11-13 기획자). 그림은 `market/pack-{금화}.png`(`tools/build_market.py`의
- * `GOLD_PACKS` ← `assets/icons/new/pack-{금화}-{가격}KRW`). 가격 띠의 붓 획은 컬렉션 시대 칩과 같은 그림(`ui/era-stroke-b-{n}.png`,
- * `tools/build_ui.py`의 `ERA_STROKE_COLORS`) — 옥색 · 청회색 · 쪽빛 · 짙은 자주 · 녹슨 갈색 · 주홍(금은 금빛 글자가 묻혀 뺐다).
+ * 금화 상품 여섯 — 싼 것부터, 한 줄에 셋씩 두 줄 (2026-11-13 기획자, 값은 2026-12-07 기획자 — ₩3,000 35 · ₩5,000 60 · ₩10,000 130 ·
+ * ₩20,000 280 · ₩30,000 450 · ₩50,000 800). 그림은 **자리마다** 받은 주머니 여섯을 그대로 쓴다(`art` — `market/pack-{원래 금화}.png`,
+ * `tools/build_market.py`의 `GOLD_PACKS` ← `assets/icons/new/pack-{금화}-{가격}KRW`; 그림 이름의 수는 옛 값이라 지금 상품과 다르다).
+ * 가격 띠의 붓 획은 컬렉션 시대 칩과 같은 그림(`ui/era-stroke-b-{n}.png`, `tools/build_ui.py`의 `ERA_STROKE_COLORS`) —
+ * 옥색 · 청회색 · 쪽빛 · 짙은 자주 · 녹슨 갈색 · 주홍(금은 금빛 글자가 묻혀 뺐다).
  *
- * ⚠ **임시로 화면에 적어 둔 표다.** 정본은 엑셀 → `economy.json`의 `goldPacks`인데 아직 옛 셋(10 · 60 · 120)뿐이고 엑셀은 읽기 전용이다 —
- * 결제를 붙일 때 엑셀에 이 여섯 줄을 넣고 여기를 `ECONOMY.goldPacks`로 되돌린다. `pack-10`은 그림 이름에 가격이 없어 지금 값(₩1,000)을 둔다.
+ * ⚠ **임시로 화면에 적어 둔 표다.** 정본은 `economy.json`의 `goldPacks`인데 아직 옛 셋(10 · 60 · 120)뿐이다 —
+ * 결제를 붙일 때 이 여섯 줄을 그쪽으로 옮기고 여기를 `ECONOMY.goldPacks`로 되돌린다.
  */
 const GOLD_SHOP = [
-  { gold: 10, krw: 1000, stroke: 5 },
-  { gold: 35, krw: 3000, stroke: 3 },
-  { gold: 70, krw: 5000, stroke: 7 },
-  { gold: 150, krw: 10000, stroke: 6 },
-  { gold: 320, krw: 20000, stroke: 2 },
-  { gold: 500, krw: 30000, stroke: 4 },
+  { gold: 35, krw: 3000, stroke: 5, art: 10 },
+  { gold: 60, krw: 5000, stroke: 3, art: 35 },
+  { gold: 130, krw: 10000, stroke: 7, art: 70 },
+  { gold: 280, krw: 20000, stroke: 6, art: 150 },
+  { gold: 450, krw: 30000, stroke: 2, art: 320 },
+  { gold: 800, krw: 50000, stroke: 4, art: 500 },
 ] as const;
 /** 가격 — 환율은 아직 안 따진다. 원화 그대로 「₩1,000」(언어와 무관하게 같은 꼴) */
 const krwText = (krw: number): string => `₩${krw.toLocaleString('en-US')}`;
@@ -134,6 +136,7 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
       {view === 'goods' && <GoodsStatus profile={profile} />}
       {view === 'items' && <ItemsStatus profile={profile} />}
       {view === 'storage' && <StorageStatus profile={profile} />}
+      {view === 'gold' && <GoldStatus profile={profile} />}
 
       <div className="place-body mkt-body mkt-body-flow" data-view={view}>
         {/* 홈 = 현황판 + 배너 셋 + 바닥의 [금화 충전] 하나 (2026-11-24 기획자 — 옛 [상품 구매] 판을 홈으로 올렸다) */}
@@ -170,7 +173,7 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
                     <button key={pack.gold} type="button" className="mkt-pack" data-pack={i} data-gold={pack.gold} data-krw={pack.krw}
                       data-action="buyGold" disabled={!devOpen || busy}
                       onClick={() => run(() => devGrantOnServer({ gold: pack.gold }), () => setBought(pack.gold))}>
-                      <img className="mkt-pack-art" src={`market/pack-${pack.gold}.png`} alt="" />
+                      <img className="mkt-pack-art" src={`market/pack-${pack.art}.png`} alt="" />
                       <span className="mkt-pack-name"><GameIcon name="res-gold" label={t('market.gold')} />{pack.gold}</span>
                       <span className="mkt-pack-price" data-stroke={stroke}>{krwText(pack.krw)}</span>
                     </button>
@@ -178,10 +181,6 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
                 })}
               </div>
             </section>
-            {/* 가진 금화 — 판 바깥 왼쪽 아래, 금빛 붓 획(`ui/era-stroke-b-8.png` ← `era-stroke-금`) 위에 「보유 [금화] : 0」 (2026-11-13 기획자) */}
-            <p className="mkt-charge-have" data-field="goldHave" data-gold={profile.gold}>
-              {t('market.charge.have')} <GameIcon name="res-gold" label={t('market.gold')} /> : {profile.gold.toLocaleString('en-US')}
-            </p>
             <BackPanel onBack={up} />
             {/* 화면(`.scr`) 맨 위 층으로 — 판 안에 두면 어둠이 제목 줄까지 못 덮는다 */}
             {bought !== null && <Layer><GoldCelebrate gold={bought} have={profile.gold} onClose={() => setBought(null)} /></Layer>}
@@ -231,6 +230,21 @@ function MarketStatus({ profile }: { profile: PlayerProfile }): React.JSX.Elemen
       <span className="mkt-cur mkt-stock" data-field="items">
         <GameIcon name="mk-storage" label={t('market.status.items')} />
         <b className="v">{lv < MARKET_ITEM_MIN_LEVEL ? <span className="mkt-merc-cards">{t('market.status.items.none')}</span> : `${marketOwnedCount(profile)}/${marketCapacity(profile)}`}</b>
+      </span>
+    </section>
+  );
+}
+
+/**
+ * 금화 충전 머리 판 (2026-12-07 기획자) — 다른 판과 같은 자리 · 같은 높이의 현황판에 가진 금화 하나, 왼쪽 정렬.
+ * 옛 「보유 [금화] : N」 금빛 붓 획(판 바깥 왼쪽 아래)을 갈음한다
+ */
+function GoldStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element {
+  return (
+    <section className="place-panel mkt-status mkt-gold-status" data-field="goldStatus">
+      <span className="mkt-cur" data-currency="gold" data-field="gold" data-gold={profile.gold}>
+        <img src="market/gold.png" alt={t('market.gold')} title={t('market.gold')} data-tip={t('market.gold')} />
+        <b className="v">{profile.gold.toLocaleString('en-US')}</b>
       </span>
     </section>
   );

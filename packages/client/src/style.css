@@ -3997,17 +3997,9 @@ button.lv-tactic-row {
 .mkt-pack-price[data-stroke="3"] { --pack-ink: #4f6478; --pack-stroke: url(ui/era-stroke-b-3.png); }   /* 청회색 */
 .mkt-pack-price[data-stroke="2"] { --pack-ink: #8a4a2a; --pack-stroke: url(ui/era-stroke-b-2.png); }   /* 녹슨 갈색 */
 .mkt-pack-price[data-stroke="4"] { --pack-ink: #c0461c; --pack-stroke: url(ui/era-stroke-b-4.png); }   /* 주홍 */
-/* 가진 금화 — 판 바깥 왼쪽 아래, 금빛 붓 획 위 (2026-11-13 기획자). 획이 밝은 금이라 글자는 짙은 갈색(컬렉션 「열전」 칩과 같은 대비).
-   그림이 없으면 글자 칸에만 같은 금색 바탕이 깔린다(시대 칩과 같은 대비책) */
-.mkt-charge-have {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: .25em; margin: .1rem 0 0 .3rem;
-  border: 0 solid transparent; padding: .25rem 1.3em .25rem .8em;
-  border-image: url(ui/era-stroke-b-8.png) 0 34% 0 12% fill / 0 1.5em 0 .95em stretch;
-  background: #c99a24 content-box;
-  font-size: 1.17rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums;   /* ×1.3 (2026-11-28 기획자) */
-  color: #3a2a00; text-shadow: 0 1px 0 #fff4c060;
-}
-.mkt-charge-have .gic img { width: 1.5rem; height: 1.5rem; }
+/* 금화 충전 머리 판 — 가진 금화 하나, 왼쪽 정렬 (2026-12-07 기획자 — 옛 판 바깥의 금빛 붓 획 「보유」를 갈음) */
+.place-panel.mkt-gold-status { grid-template-columns: 1fr; padding-left: 1.2rem; padding-right: 1.2rem; }
+.mkt-gold-status .mkt-cur { justify-self: start; }
 
 /* ── 용병 시장 (2026-11-24 기획자 — 금화 충전과 같은 종이 카드, 첫 줄 금화 모집 · 둘째 줄 잉여 카드 모집) ── */
 .mkt-pack-price[data-stroke="8"] { --pack-ink: #b8891c; --pack-stroke: url(ui/era-stroke-b-8.png); }   /* 금 — E급 */

@@ -215,7 +215,7 @@ try {
   await page.click('[data-action="openGold"]');
   await page.waitForSelector('.mkt-pack[data-pack="0"]', { timeout: 5_000 });
   if (await page.isEnabled('.mkt-pack[data-pack="0"]')) {
-    const before = Number(await page.getAttribute('[data-field="goldHave"]', 'data-gold'));
+    const before = Number(await page.getAttribute('[data-field="goldStatus"] [data-field="gold"]', 'data-gold'));
     const packGold = Number(await page.getAttribute('.mkt-pack[data-pack="0"]', 'data-gold'));
     await page.click('.mkt-pack[data-pack="0"]');
     await page.waitForSelector('[data-modal="goldDone"]', { timeout: 8_000 });
