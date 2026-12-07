@@ -1265,6 +1265,7 @@
   "market.shop.title": "交易",
   "market.respec": "重新设计",
   "market.respec.sub": "金币{gold}两 — 在宫殿的武将详情中",
+  "market.charge.haveGold": "持有金币",
   "market.buyMaterials": "建筑材料",
   "market.buyMaterials.sub": "{n}个 → 金币{gold}两",
   "market.buyMaterials.offline": "无法连接服务器 — 金币未变。请稍后再试。",

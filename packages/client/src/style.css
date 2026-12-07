@@ -3998,8 +3998,17 @@ button.lv-tactic-row {
 .mkt-pack-price[data-stroke="2"] { --pack-ink: #8a4a2a; --pack-stroke: url(ui/era-stroke-b-2.png); }   /* 녹슨 갈색 */
 .mkt-pack-price[data-stroke="4"] { --pack-ink: #c0461c; --pack-stroke: url(ui/era-stroke-b-4.png); }   /* 주홍 */
 /* 금화 충전 머리 판 — 가진 금화 하나, 왼쪽 정렬 (2026-12-07 기획자 — 옛 판 바깥의 금빛 붓 획 「보유」를 갈음) */
-.place-panel.mkt-gold-status { grid-template-columns: 1fr; padding-left: 1.2rem; padding-right: 1.2rem; }
-.mkt-gold-status .mkt-cur { justify-self: start; }
+.place-panel.mkt-gold-status { grid-template-columns: 1fr auto; padding-left: 1.2rem; padding-right: 1.2rem; }
+.mkt-gold-lbl { justify-self: start; font-size: 1.05rem; font-weight: 700; color: #221407; white-space: nowrap; }
+/* 금빛 붓 획 위 [금화] + 수 — 옛 「보유」 줄과 같은 획 · 같은 대비(짙은 갈색 글자). 수 칸은 다섯 자리 + 쉼표(99,999)만큼 미리 잡는다.
+   그림이 없으면 글자 칸에만 같은 금색 바탕이 깔린다(시대 칩과 같은 대비책) */
+.mkt-status .mkt-cur.mkt-gold-have {
+  justify-self: end; gap: .3rem;
+  border: 0 solid transparent; padding: .12rem 1.3em .12rem .8em;
+  border-image: url(ui/era-stroke-b-8.png) 0 34% 0 12% fill / 0 1.5em 0 .95em stretch;
+  background: #c99a24 content-box;
+}
+.mkt-gold-have .v { min-width: 6ch; text-align: right; font-weight: 800; color: #3a2a00; text-shadow: 0 1px 0 #fff4c060; }
 
 /* ── 용병 시장 (2026-11-24 기획자 — 금화 충전과 같은 종이 카드, 첫 줄 금화 모집 · 둘째 줄 잉여 카드 모집) ── */
 .mkt-pack-price[data-stroke="8"] { --pack-ink: #b8891c; --pack-stroke: url(ui/era-stroke-b-8.png); }   /* 금 — E급 */

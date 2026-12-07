@@ -1265,6 +1265,7 @@
   "market.shop.title": "取引",
   "market.respec": "再設計",
   "market.respec.sub": "金貨{gold}両 — 宮殿の武将詳細から",
+  "market.charge.haveGold": "所持金貨",
   "market.buyMaterials": "建築資材",
   "market.buyMaterials.sub": "{n}個 → 金貨{gold}両",
   "market.buyMaterials.offline": "サーバーに接続できませんでした — 金貨はそのままです。少し後でもう一度お試しください。",

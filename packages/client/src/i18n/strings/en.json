@@ -1265,6 +1265,7 @@
   "market.shop.title": "Trade",
   "market.respec": "Respec",
   "market.respec.sub": "{gold}g — from officer details in the Palace",
+  "market.charge.haveGold": "Gold owned",
   "market.buyMaterials": "Building Materials",
   "market.buyMaterials.sub": "{n} for {gold}g",
   "market.buyMaterials.offline": "Couldn't reach the server — your gold is unchanged. Try again shortly.",

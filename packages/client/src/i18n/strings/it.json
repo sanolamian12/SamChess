@@ -1265,6 +1265,7 @@
   "market.shop.title": "Commercio",
   "market.respec": "Ridisegna",
   "market.respec.sub": "{gold} oro — dai dettagli dell'ufficiale nel Palazzo",
+  "market.charge.haveGold": "Oro posseduto",
   "market.buyMaterials": "Materiali da costruzione",
   "market.buyMaterials.sub": "{n} per {gold} oro",
   "market.buyMaterials.offline": "Impossibile raggiungere il server — il suo oro è invariato. Riprovi tra poco.",

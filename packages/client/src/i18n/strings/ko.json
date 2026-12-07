@@ -1051,6 +1051,7 @@
   "market.shop.title": "거래",
   "market.respec": "재설계",
   "market.respec.sub": "금화 {gold}냥 — 궁궐의 장수 상세에서",
+  "market.charge.haveGold": "보유 금화",
   "market.buyMaterials": "건축 자재",
   "market.buyMaterials.sub": "{n}개 → 금화 {gold}냥",
   "market.buyMaterials.offline": "서버에 닿지 못했습니다 — 금화는 그대로입니다. 잠시 뒤 다시 시도해 주십시오.",

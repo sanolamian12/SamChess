@@ -236,13 +236,15 @@ function MarketStatus({ profile }: { profile: PlayerProfile }): React.JSX.Elemen
 }
 
 /**
- * 금화 충전 머리 판 (2026-12-07 기획자) — 다른 판과 같은 자리 · 같은 높이의 현황판에 가진 금화 하나, 왼쪽 정렬.
- * 옛 「보유 [금화] : N」 금빛 붓 획(판 바깥 왼쪽 아래)을 갈음한다
+ * 금화 충전 머리 판 (2026-12-07 기획자) — 왼쪽에 「보유 금화」 글자, 오른쪽에 금빛 붓 획(`ui/era-stroke-b-8.png`) 위 [금화] + 수.
+ * 붓 획은 다섯 자리(99,999)가 들어갈 폭을 미리 잡아 둔다 — 금화가 늘어도 판 모양이 안 바뀐다.
+ * 옛 「보유 [금화] : N」 줄(판 바깥 왼쪽 아래)을 갈음한다
  */
 function GoldStatus({ profile }: { profile: PlayerProfile }): React.JSX.Element {
   return (
     <section className="place-panel mkt-status mkt-gold-status" data-field="goldStatus">
-      <span className="mkt-cur" data-currency="gold" data-field="gold" data-gold={profile.gold}>
+      <span className="mkt-gold-lbl">{t('market.charge.haveGold')}</span>
+      <span className="mkt-cur mkt-gold-have" data-currency="gold" data-field="gold" data-gold={profile.gold}>
         <img src="market/gold.png" alt={t('market.gold')} title={t('market.gold')} data-tip={t('market.gold')} />
         <b className="v">{profile.gold.toLocaleString('en-US')}</b>
       </span>

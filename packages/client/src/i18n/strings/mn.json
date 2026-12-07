@@ -1265,6 +1265,7 @@
   "market.shop.title": "Худалдаа",
   "market.respec": "Дахин зохион байгуулах",
   "market.respec.sub": "{gold} алт — Ордны жанжны дэлгэрэнгүйгээс",
+  "market.charge.haveGold": "Байгаа алт",
   "market.buyMaterials": "Барилгын материал",
   "market.buyMaterials.sub": "{n} ширхэг → {gold} алт",
   "market.buyMaterials.offline": "Сервертэй холбогдож чадсангүй — алт хэвээр. Хэсэг хүлээгээд дахин оролдоно уу.",
