@@ -6,7 +6,7 @@
  * 이 회귀가 깨지면 둘 중 하나다:
  *  - **데이터가 바뀌었다**(엑셀 수치) — `DATA_HASH`는 저절로 바뀌었다. 출력된 새 줄로 `GOLDEN`을 갈아 적는다.
  *  - **엔진이 바뀌었다**(데이터 해시는 그대로) — `ENGINE_REVISION`을 하나 올리고 `GOLDEN`을 갈아 적는다. 안 올리면 옛 기록이 다른 판을 보여 준다.
- * 둘 다 **의도된 변경**이어야 한다 — 전투력 계수(`POWER_MODELS`)를 다시 재는 것과 같은 결.
+ * 둘 다 **의도된 변경**이어야 한다 — 전투력 계수(`SQUAD_POWER_MODEL`)를 다시 재는 것과 같은 결.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -12,7 +12,7 @@
  * 붙어 보지도 않는다(서버가 이미 자리를 접었다). 브라우저 저장소는 예외를 던질 수 있어 전부 감싼다.
  */
 
-import type { BattleMode, Side } from '@samchess/rules';
+import type { Side } from '@samchess/rules';
 import type { MatchOpponent, RosterPick, Squad } from '@samchess/meta';
 
 const KEY = 'samchess.online.resume';
@@ -22,7 +22,6 @@ export interface OnlineResume {
   uid: string;
   token: string;
   side: Side;
-  mode: BattleMode;
   picks: RosterPick[];
   seed: number;
   squad: Squad | null;

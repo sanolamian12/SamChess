@@ -36,7 +36,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RECONNECT_GRACE_MS } from '@samchess/rules';
-import type { BattleMode, OfficerId } from '@samchess/rules';
+import type { OfficerId } from '@samchess/rules';
 import type {
   AiBattleState, BattleOutcome, BattleResult, BattleRewards, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView, RankBoard,
 } from '@samchess/meta';
@@ -60,7 +60,6 @@ import { banTerm, clearBan, onBan } from '../meta/ban.ts';
 import type { BanNotice } from '../meta/ban.ts';
 import { clearOnlineResume, readOnlineResume, saveOnlineResume, touchOnlineResume } from '../meta/onlineResume.ts';
 import type { OnlineResume } from '../meta/onlineResume.ts';
-import { legacyModeOf } from '../meta/legacyMode.ts';
 import { OnlineTransport, reconnectBattle } from '../battle/online.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { currentBand, mainBackdrop, openBackdrop } from './backdrop.ts';
@@ -81,8 +80,6 @@ import { RankingBoardScreen } from './RankingBoardScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
 import { OfficerListScreen } from './OfficerListScreen.tsx';
 import { SortieScreen } from './SortieScreen.tsx';
-import { MatchScreen } from './MatchScreen.tsx';
-import { SiegeScreen } from './SiegeScreen.tsx';
 import { SquadListScreen } from './SquadListScreen.tsx';
 import { SquadMembersScreen, emptySquad } from './SquadMembersScreen.tsx';
 import { GarrisonPolicyScreen, PolicyNotice } from './GarrisonPolicyScreen.tsx';
@@ -113,7 +110,7 @@ function guideChapterOf(screen: Screen): GuideChapter | null {
     case 'main': return 'main';
     case 'place': return screen.place === 'palace' ? 'palace' : screen.place === 'barracks' ? 'barracks' : null;
     case 'officers': case 'city': return 'palace';
-    case 'tutorials': case 'squads': case 'squadEdit': case 'sortie': case 'siege': return 'barracks';
+    case 'tutorials': case 'squads': case 'squadEdit': case 'sortie': return 'barracks';
     case 'market': return 'market';
     case 'board': case 'collection': case 'ranking': case 'rankingBoard': return 'board';
     case 'building': return screen.building;
@@ -135,8 +132,6 @@ function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContex
     case 'tutorials': return { screen: 'tutorial', key: 'tutorial' };
     case 'squads': return { screen: 'squads', key: 'squads' };
     case 'sortie': return { screen: 'sortie', key: 'sortie' };
-    // 공성전 도시 목록 — ⚠ · 접속 점 · 자동 매칭을 처음 볼 때 (2026-11-14)
-    case 'siege': return { screen: 'siege', key: 'siege' };
     case 'result': return screen.voided === null ? { screen: 'result', key: 'result' } : null;
     case 'officers': return { screen: 'officers', key: 'officers' };
     default: return null;
@@ -182,11 +177,9 @@ export type Screen =
   /** 출전 — 「구성을 선택해주세요.」 → 「부대를 선택해주세요.」 (45쪽 · F) */
   | { name: 'sortie' }
   /** 공성전 — 칠 도시 고르기 (GDD §8.8 단계 2). [자동 매칭]이 아래 매칭으로 간다 */
-  | { name: 'siege'; mode: BattleMode; squad: Squad }
   /** 매칭 세 상태. **참가비는 여기의 [전투준비]에서 나간다** (§5-16) */
-  | { name: 'match'; mode: BattleMode; squad: Squad; seed: number }
   | {
-    name: 'battle'; mode: BattleMode; picks: RosterPick[]; seed: number;
+    name: 'battle'; picks: RosterPick[]; seed: number;
     /** 출전한 부대. 이력의 `mySquad`와 배치 프리셋이 여기서 따라간다 (E) */
     squad: Squad | null;
     /** 매칭이 정한 상대 — 화면이 보여 준 그 상대와 **같은 값**이다 (F) */
@@ -197,7 +190,7 @@ export type Screen =
     ai?: AiBattleState | null;
   }
   | {
-    name: 'result'; mode: BattleMode; result: BattleResult; outcome: string; outcomeKind?: string | undefined;
+    name: 'result'; size: number; result: BattleResult; outcome: string; outcomeKind?: string | undefined;
     /** 이미 반영된 보상. 성립하지 않은 판은 `null`이다 */
     rewards: BattleRewards | null;
     /** 판의 기록(출전 · 격파 · 퇴각) — 보여 주기만 한다. 성립하지 않은 판은 `null` */
@@ -229,7 +222,7 @@ function sayVisitOf(screen: Screen): string {
     case 'city': case 'officers': return 'palace';
     case 'ranking': case 'rankingBoard': return screen.from === 'city' ? 'palace' : 'board';
     case 'board': case 'collection': return 'board';
-    case 'squads': case 'garrisonPolicy': case 'squadEdit': case 'sortie': case 'siege': case 'match': case 'battle': case 'result':
+    case 'squads': case 'garrisonPolicy': case 'squadEdit': case 'sortie': case 'battle': case 'result':
     case 'tutorials': case 'tutorialBattle': case 'tutorialResult':
       return 'barracks';
     case 'raidBattle': case 'raidResult': return 'raid';
@@ -255,9 +248,9 @@ const writeSeen = (spawnedAt: number): void => {
 
 /** 알림이 뜨면 안 되는 화면 — 판 안 · 매칭 중 · 계정이 서기 전 */
 /** 선전포고를 받지 않는 화면 — 판 · 튜토리얼 · 대기열 검색(핑의 `busy`, GDD §8.8 단계 4) */
-const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'raidBattle', 'tutorialBattle', 'match'];
+const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'raidBattle', 'tutorialBattle'];
 
-const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'raidBattle', 'tutorialBattle', 'match'];
+const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'raidBattle', 'tutorialBattle'];
 /** 머리 줄의 우편함 · 사용 안내를 안 세우는 화면 — 알림을 안 띄우는 곳에 결과 셋(대전 · 도적떼 · 튜토리얼)을 더한다(보상 연출을 가리지 않게) */
 const TOOLS_OFF: readonly Screen['name'][] = [...NO_ALERT, 'result', 'raidResult', 'tutorialResult'];
 
@@ -274,21 +267,6 @@ loadDubLang();
  * 1분이면 눈에 띄게 늦지 않고, 탭을 오래 열어 두는 사람에게도 부담이 없다.
  */
 const GRAIN_TICK_MS = 60_000;
-
-/**
- * 전투 시드 — **부대의 구성에서 만든다.**
- *
- * 같은 부대로 다시 출전하면 같은 판이 나온다(재현). 매칭이 거절될 때마다
- * `MatchScreen`이 여기에 라운드를 더해 **다른 상대**를 뽑으므로, 시드가 고정이어도
- * 「다시 찾기」는 실제로 다른 얼굴을 물어 온다.
- */
-function squadSeed(squad: Squad): number {
-  let seed = squad.picks.length;
-  for (const p of squad.picks) {
-    for (const ch of p.officer + p.piece) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  }
-  return seed || 1;
-}
 
 /** 흰 전환의 두 걸음(ms) — `style.css`의 `#frame[data-flash]` 애니메이션과 같은 값 */
 const WHITE_OUT_MS = 650;
@@ -372,8 +350,8 @@ export function App(): React.JSX.Element {
     setScreen({ name: 'main' });
     reconnectBattle(ticket.token, ticket.side).then((transport) => {
       setRejoin(null);
-      const { mode, picks, seed, squad, opponent } = ticket;
-      enterOnline({ mode, picks, seed, squad, opponent }, transport);
+      const { picks, seed, squad, opponent } = ticket;
+      enterOnline({ picks, seed, squad, opponent }, transport);
     }, (e: unknown) => {
       console.warn('[online] 끊긴 대전에 다시 붙지 못했다', e);
       clearOnlineResume();
@@ -405,7 +383,7 @@ export function App(): React.JSX.Element {
     if (ai) {
       const squad = (ai.squadId ? p.squads.find((s) => s.id === ai.squadId) : null) ?? null;
       setScreen({
-        name: 'battle', mode: legacyModeOf(ai.picks.length), picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
+        name: 'battle', picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
       });
       return true;
     }
@@ -593,7 +571,7 @@ export function App(): React.JSX.Element {
   const enterWar: WarBattle = (transport, opponent, squad) => {
     setIncomingWar(null);
     if (profile) { try { setProfileState(spendGrain(profile, squad.picks.length)); } catch { /* 서버 값이 정본이다 — 정산 뒤 다시 읽는다 */ } }
-    enterOnline({ mode: legacyModeOf(squad.picks.length), picks: squad.picks, seed: 0, squad, opponent }, transport);
+    enterOnline({ picks: squad.picks, seed: 0, squad, opponent }, transport);
   };
 
   /*
@@ -846,7 +824,7 @@ export function App(): React.JSX.Element {
         const squad = squadById(profile, id);
         setScreen(squad ? { name: 'squadEdit', draft: squad, base: squad } : { name: 'squads' });
       }}
-      onFill={(_mode, role) => setScreen({ name: 'squadEdit', draft: emptySquad(role), base: null })}
+      onFill={(role) => setScreen({ name: 'squadEdit', draft: emptySquad(role), base: null })}
       // [출진하기] — 그 뒤 화면(야전 · AI 단계전)은 다음 걸음에서 만든다. 그때까지는 옛 출정하기로
       onMarch={() => setScreen({ name: 'sortie' })}
     />
@@ -1034,46 +1012,13 @@ export function App(): React.JSX.Element {
           onReady={(spent, opponent, ai, squad) => {
             // 서버가 시작을 굳힌 판(공성전 · AI 챌린지) — 받은 계정이 정본이다
             setProfileState(spent);
-            setScreen({ name: 'battle', mode: legacyModeOf(squad.picks.length), picks: squad.picks, seed: ai.seed, squad, opponent, online: null, ai });
+            setScreen({ name: 'battle', picks: squad.picks, seed: ai.seed, squad, opponent, online: null, ai });
           }}
           onWar={enterWar}
-        />
-      ) : screen.name === 'siege' ? (
-        <SiegeScreen
-          profile={profile}
-          mode={screen.mode}
-          squad={screen.squad}
-          onBack={() => setScreen({ name: 'sortie' })}
-          onAuto={() => setScreen({ name: 'match', mode: screen.mode, squad: screen.squad, seed: squadSeed(screen.squad) })}
-          onReady={(spent, opponent, ai) => {
-            // 서버가 시작을 굳힌 판 — 받은 계정이 정본이다(`PUT`으로 되올리지 않는다, 매칭 화면의 AI와 같다)
-            setProfileState(spent);
-            setScreen({ name: 'battle', mode: screen.mode, picks: screen.squad.picks, seed: ai.seed, squad: screen.squad, opponent, online: null, ai });
-          }}
-          onWar={enterWar}
-        />
-      ) : screen.name === 'match' ? (
-        <MatchScreen
-          profile={profile}
-          mode={screen.mode}
-          squad={screen.squad}
-          seed={screen.seed}
-          // 뒤로 가도 **참가비는 안 나갔다** — 낸 것은 거절 −1뿐이고 그건 이미 저장됐다
-          onBack={() => setScreen({ name: 'sortie' })}
-          onChange={setProfile}
-          onReady={(spent, opponent, online, ai) => {
-            // 서버가 시작을 굳힌 판이면 받은 계정이 정본이다 — `PUT`으로 되올리지 않는다
-            if (ai) setProfileState(spent); else setProfile(spent);
-            const base = { mode: screen.mode, picks: screen.squad.picks, seed: ai?.seed ?? screen.seed, squad: screen.squad, opponent };
-            // 온라인이면 다시 붙을 표를 적고 끊김을 듣는다(`enterOnline`)
-            if (online instanceof OnlineTransport) { enterOnline(base, online); return; }
-            setScreen({ name: 'battle', ...base, online, ai });
-          }}
         />
       ) : screen.name === 'battle' ? (
         <BattleScreen
           profile={profile}
-          mode={screen.mode}
           picks={screen.picks}
           seed={screen.seed}
           squad={screen.squad}
@@ -1117,7 +1062,7 @@ export function App(): React.JSX.Element {
       ) : (
         <ResultScreen
           profile={profile}
-          mode={screen.mode}
+          size={screen.size}
           result={screen.result}
           outcome={screen.outcome}
           outcomeKind={screen.outcomeKind}

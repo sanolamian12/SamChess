@@ -65,7 +65,6 @@ import { GameIcon, HealthIcon } from './GameIcon.tsx';
 import { SquadDeployScreen } from './SquadDeployScreen.tsx';
 import { Pager } from './PagerButton.tsx';
 import { GarrisonPolicyScreen } from './GarrisonPolicyScreen.tsx';
-import { SQUAD_ROWS } from './SquadViewScreen.tsx';
 import { ROLE_BADGE } from './SquadListScreen.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
 import { BlinkGlow, STAND_GLOW, equipBlink, itemBlink } from './BlinkGlow.tsx';
@@ -383,7 +382,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
             <span className="eq">{t('squad.col.equip')}</span>
           </div>
           <div className="frm-grows">
-            {Array.from({ length: SQUAD_ROWS }, (_, i) => {
+            {Array.from({ length: SQUAD_MAX }, (_, i) => {
               if (i >= size) {
                 // 3v3의 아래 두 줄 — 자리가 없다(흐리게)
                 return (

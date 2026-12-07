@@ -93,7 +93,7 @@ function layoutOf(guards: readonly RosterPick[], prev: readonly PieceType[] | nu
   return out;
 }
 
-/** 기물 열 — 영어 이름 대신 아이콘. 부대 현황(`SquadViewScreen`)과 같은 그림, 이름은 `title`로 */
+/** 기물 열 — 영어 이름 대신 아이콘. 부대 편집과 같은 그림, 이름은 `title`로 */
 function PieceArt({ piece }: { piece: PieceType }): React.JSX.Element {
   return <img className="frm-piece" src={pieceArtUrl(piece, true)} alt={piece} title={piece} draggable={false} data-field="piece" />;
 }

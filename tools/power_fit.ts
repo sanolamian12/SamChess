@@ -43,7 +43,7 @@
 import { OFFICERS, TACTICS, officersByGrade } from '@samchess/data';
 import { FORMULA, SQUAD_MAX, SQUAD_MIN, UNITS_PER_SIDE, autoBattle, createBattle, hash32 } from '@samchess/rules';
 import type { BattleMode, Grade, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
-import { POWER_FEATURES, POWER_MODELS, teamFeatures, unitFeatures } from '@samchess/meta';
+import { POWER_FEATURES, SQUAD_POWER_MODEL, teamFeatures, unitFeatures } from '@samchess/meta';
 import type { PowerFeature } from '@samchess/meta';
 
 // ── 옵션 ───────────────────────────────────────────────────────
@@ -737,11 +737,13 @@ function runMixed(): void {
   const team = (units: readonly number[]): number => teamRaw(units) + K;
   console.log(`\n  α ${spec.alpha} · h(3) ${head[3]} · h(4) ${head[4]} · h(5) ${head[5]} · K ${K} (가장 약한 3명 부대 = ${3 * floorValue})`);
 
-  // ── 옛 계수와 나란히 — 「3명 부대 안의 한 명」 · 「5명 부대 안의 한 명」 값으로 접어 본다 ──
-  console.log('\n  특징        옛 3v3   새(3명 안)    옛 5v5   새(5명 안)    새 z');
+  // ── 지금 계수(`SQUAD_POWER_MODEL`)와 나란히 — n^(−α)를 곱하기 전 값 ──
+  // (2026-12-08 — 옛 3v3 · 5v5 계수 `POWER_MODELS`를 걷으며 비교 상대를 지금 계수로 바꿨다)
+  const cur = SQUAD_POWER_MODEL;
+  console.log(`\n  특징        지금(α ${cur.alpha})   새(α ${spec.alpha})    새 z`);
   POWER_FEATURES.forEach((f, k) => {
     const z = best.fit.beta[k + 1]! / (best.fit.se[k + 1]! || 1e-12);
-    console.log(`  ${f.padEnd(10)} ${POWER_MODELS['3v3'].weights[f].toFixed(2).padStart(8)} ${(weights[f] * 3 ** -spec.alpha).toFixed(2).padStart(11)} ${POWER_MODELS['5v5'].weights[f].toFixed(2).padStart(9)} ${(weights[f] * 5 ** -spec.alpha).toFixed(2).padStart(11)} ${z.toFixed(1).padStart(8)}`);
+    console.log(`  ${f.padEnd(10)} ${cur.weights[f].toFixed(2).padStart(11)} ${weights[f].toFixed(2).padStart(11)} ${z.toFixed(1).padStart(8)}`);
   });
 
   // ── 보정 — 새 시드. 같은 인원 · 다른 인원을 따로 ──
@@ -751,14 +753,15 @@ function runMixed(): void {
   calibrateMixed('같은 인원', calib.filter((s) => s.n1 === s.n2), etaNew);
   calibrateMixed('다른 인원', calib.filter((s) => s.n1 !== s.n2), etaNew);
 
-  // 옛 모델(20행 판 · 같은 인원)이 15행 판의 같은 인원 판을 얼마나 설명하나 — 「그대로 갈 수 있나」
-  const oldEta = (s: MixedSample): number => {
-    const m = POWER_MODELS[s.n1 === 3 ? '3v3' : '5v5'];
-    return POWER_FEATURES.reduce((a, f, k) => a + (m.weights[f] * (s.f1[k]! - s.f2[k]!)) / SCALE, 0);
+  // 지금 계수가 새 표본을 얼마나 설명하나 — 「그대로 갈 수 있나」 (센 k명 고르기는 빼고 n명 전부로 근사)
+  const curEta = (s: MixedSample): number => {
+    const side = (f: readonly number[], n: number): number =>
+      POWER_FEATURES.reduce((a, key, k) => a + cur.weights[key] * f[k]!, 0) * n ** -cur.alpha + cur.headcount[n as 3 | 4 | 5];
+    return (side(s.f1, s.n1) - side(s.f2, s.n2)) / SCALE;
   };
-  for (const n of [3, 5] as const) {
-    const sub = calib.filter((s) => s.n1 === n && s.n2 === n);
-    console.log(`  ${n}v${n} 보정 표본 ${sub.length}판: 옛 계수 logLik ${logLikOf(sub, oldEta).toFixed(1)} · 새 계수 ${logLikOf(sub, etaNew).toFixed(1)}`);
+  for (const same of [true, false]) {
+    const sub = calib.filter((s) => (s.n1 === s.n2) === same);
+    console.log(`  ${same ? '같은' : '다른'} 인원 보정 표본 ${sub.length}판: 지금 계수 logLik ${logLikOf(sub, curEta).toFixed(1)} · 새 계수 ${logLikOf(sub, etaNew).toFixed(1)}`);
   }
 
   // ── 분포 ──

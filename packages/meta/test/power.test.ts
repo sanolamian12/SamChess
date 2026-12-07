@@ -8,17 +8,17 @@
  * 그래서 두 종류를 건다.
  *  - **고정 표본** — 정해 둔 편성의 전투력을 숫자로 못 박는다. 계수를 다시 재는 것은
  *    반드시 **의도된 변경**이어야 하고, 그때 이 숫자가 먼저 깨진다
- *  - **성질** — 레벨 단조성·순서 무관·모드 검증처럼 계수가 바뀌어도 지켜져야 하는 것
+ *  - **성질** — 레벨 단조성·순서 무관·인원 검증처럼 계수가 바뀌어도 지켜져야 하는 것
  */
 
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import { OFFICERS, officerByName } from '@samchess/data';
-import { SQUAD_MAX, SQUAD_MIN, UNITS_PER_SIDE } from '@samchess/rules';
-import type { BattleMode, OfficerId, PieceType, RosterEntry } from '@samchess/rules';
+import { SQUAD_MAX, SQUAD_MIN } from '@samchess/rules';
+import type { OfficerId, PieceType, RosterEntry } from '@samchess/rules';
 import {
-  MATCH_BAND, POWER_FEATURES, POWER_MODELS, POWER_SCALE, SQUAD_POWER_MODEL,
-  battlePower, isAdjacentPower, rewardTier, rosterPower, rosterShares, teamFeatures, unitFeatures, unitPower, winChance, winPoints,
+  MATCH_BAND, POWER_FEATURES, POWER_SCALE, SQUAD_POWER_MODEL,
+  isAdjacentPower, rewardTier, rosterPower, rosterShares, teamFeatures, unitFeatures, unitRawPower, winChance, winPoints,
 } from '../src/index.ts';
 import type { StatPick } from '../src/index.ts';
 
@@ -53,7 +53,7 @@ describe('전투력 — 특징 뽑기', () => {
     const b: RosterEntry[] = [
       { ...a[0]!, piece: 'Queen' }, { ...a[1]!, piece: 'King' }, { ...a[2]!, piece: 'Pawn' },
     ];
-    assert.equal(battlePower('3v3', a), battlePower('3v3', b));
+    assert.equal(rosterPower(a), rosterPower(b));
   });
 
   it('팀 특징은 유닛 특징의 합이고 순서에 흔들리지 않는다', () => {
@@ -72,54 +72,13 @@ describe('전투력 — 특징 뽑기', () => {
   });
 });
 
-describe('전투력 — 계약', () => {
-  it('인원이 모드와 맞지 않으면 던진다 (3v3과 5v5를 같은 자로 재는 사고를 막는다)', () => {
-    assert.throws(() => battlePower('3v3', team(['관우', '장비'])), /3명/);
-    assert.throws(() => battlePower('5v5', team(['관우', '장비', '조운'])), /5명/);
-  });
-
-  it('순서를 바꿔도 같은 값이다 (마지막에 한 번만 반올림한다)', () => {
-    const t = team(['관우', '가후', '유비'], 6);
-    assert.equal(battlePower('3v3', t), battlePower('3v3', [...t].reverse()));
-  });
-
-  it('팀 합계는 유닛 기여의 합을 반올림한 것이다', () => {
-    const t = team(['관우', '가후', '유비'], 6);
-    const raw = t.reduce((n, e) => n + unitPower('3v3', e), 0);
-    assert.equal(battlePower('3v3', t), Math.round(raw));
-  });
-
-  it('두 모드의 값 범위가 겹친다 — 나란히 놓고 비교하면 안 되는 값이다 ★', () => {
-    // 42쪽 목업이 3v3 `33` · 5v5 `55`라 「5v5가 더 크다」로 읽히지만 실측은 그렇지 않다.
-    // 5v5 계수가 3v3의 약 1/1.7이라 인원이 늘어난 만큼 상쇄된다.
-    // 숫자가 비슷해 보이는 것이 위험해서, 섞어 재는 것을 계약(위 예외)이 막는다.
-    const three = battlePower('3v3', team(['관우', '장비', '조운'], 5));
-    const five = battlePower('5v5', team(['관우', '장비', '조운', '황충', '마초'], 5));
-    assert.ok(Math.abs(five - three) < three * 0.2,
-      `두 모드가 비슷한 범위여야 한다 — 3v3 ${three} · 5v5 ${five}`);
-  });
-
-  it('전투력은 언제나 양수다 — 바닥값(offset)이 눈금을 들어 올린다', () => {
-    for (const mode of ['3v3', '5v5'] as BattleMode[]) {
-      for (const o of OFFICERS) {
-        for (const level of [1, 9]) {
-          assert.ok(unitPower(mode, { officer: o.id as OfficerId, statPicks: mix(level) }) > 0,
-            `${o.name} Lv${level} (${mode})`);
-        }
-      }
-    }
-  });
-});
-
-describe('전투력 — 레벨 단조성 (E의 「레벨 하향」이 여기에 걸린다)', () => {
+describe('전투력 — 장수 한 명의 기여(`unitRawPower`) · 레벨 단조성', () => {
   it('모든 장수 · 모든 레벨에서 Lv N < Lv N+1', () => {
-    for (const mode of ['3v3', '5v5'] as BattleMode[]) {
-      for (const o of OFFICERS) {
-        for (let level = 1; level < 9; level++) {
-          const lo = unitPower(mode, { officer: o.id as OfficerId, statPicks: mix(level) });
-          const hi = unitPower(mode, { officer: o.id as OfficerId, statPicks: mix(level + 1) });
-          assert.ok(hi > lo, `${o.name} Lv${level}(${lo}) → Lv${level + 1}(${hi}) — ${mode}`);
-        }
+    for (const o of OFFICERS) {
+      for (let level = 1; level < 9; level++) {
+        const lo = unitRawPower({ officer: o.id as OfficerId, statPicks: mix(level) });
+        const hi = unitRawPower({ officer: o.id as OfficerId, statPicks: mix(level + 1) });
+        assert.ok(hi > lo, `${o.name} Lv${level}(${lo}) → Lv${level + 1}(${hi})`);
       }
     }
   });
@@ -129,8 +88,8 @@ describe('전투력 — 레벨 단조성 (E의 「레벨 하향」이 여기에 
     for (const stat of ['hp', 'mp', 'at'] as StatPick[]) {
       for (let level = 1; level < 9; level++) {
         const picks = (n: number): StatPick[] => new Array<StatPick>(n).fill(stat);
-        const lo = unitPower('3v3', { officer: idOf('여포'), statPicks: picks(level - 1) });
-        const hi = unitPower('3v3', { officer: idOf('여포'), statPicks: picks(level) });
+        const lo = unitRawPower({ officer: idOf('여포'), statPicks: picks(level - 1) });
+        const hi = unitRawPower({ officer: idOf('여포'), statPicks: picks(level) });
         assert.ok(hi >= lo, `${stat} 몰빵 Lv${level} → Lv${level + 1}`);
       }
     }
@@ -141,9 +100,38 @@ describe('전투력 — 레벨 단조성 (E의 「레벨 하향」이 여기에 
     const cut = full.slice(0, 4);
     assert.deepEqual(cut, mix(5));
     assert.equal(
-      unitPower('3v3', { officer: idOf('조조'), statPicks: cut }),
-      unitPower('3v3', { officer: idOf('조조'), statPicks: mix(5) }),
+      unitRawPower({ officer: idOf('조조'), statPicks: cut }),
+      unitRawPower({ officer: idOf('조조'), statPicks: mix(5) }),
     );
+  });
+
+  it('개별 장수는 등급을 가로질러 겹친다 — 등급은 요약이지 전투력이 아니다 ★', () => {
+    // 「등급이 아니라 능력치로 잰다」는 설계가 실제로 그런 결과를 내는지 본다.
+    // 중앙값은 등급 순서를 지키지만(아래 「등급 중앙값」) 개별 장수의 범위는 서로 파고든다.
+    const of = (grade: string) => OFFICERS.filter((o) => o.grade === grade)
+      .map((o) => unitRawPower({ officer: o.id as OfficerId, statPicks: mix(5) }))
+      .sort((a, b) => a - b);
+    const b = of('B');
+    const c = of('C');
+    assert.ok(c[c.length - 1]! > b[0]!, 'C급 최강 > B급 최약 — 범위가 겹친다');
+  });
+
+  it('헌제(E)가 Lv1 기여의 바닥이다 — 실측 승률 최하와 맞다', () => {
+    const heon = unitRawPower({ officer: idOf('헌제'), statPicks: [] });
+    for (const o of OFFICERS) {
+      const v = unitRawPower({ officer: o.id as OfficerId, statPicks: [] });
+      assert.ok(v >= heon, `${o.name}(${v})이 헌제(${heon})보다 낮다`);
+    }
+  });
+
+  it('고유기술 등급이 셀수록 값이 크다 — B ≤ A ≤ S, 헌제(E)는 몫이 없다', () => {
+    const w = SQUAD_POWER_MODEL.weights;
+    assert.ok(w.skillB <= w.skillA && w.skillA <= w.skillS, `B ${w.skillB} ≤ A ${w.skillA} ≤ S ${w.skillS}`);
+    // E급 기술(헌제)은 표본에 없어 셋 다 0이다 — 외삽하지 않는다
+    const f = unitFeatures({ officer: idOf('헌제'), statPicks: [] });
+    assert.deepEqual([f.skillB, f.skillA, f.skillS], [0, 0, 0]);
+    const gwan = unitFeatures({ officer: idOf('관우'), statPicks: [] });
+    assert.deepEqual([gwan.skillB, gwan.skillA, gwan.skillS], [0, 0, 1], '관우는 S급 고유기술');
   });
 });
 
@@ -159,6 +147,7 @@ describe('예상 승률', () => {
   });
 
   it('격차 POWER_SCALE이면 약 73% — 눈금의 뜻', () => {
+    assert.equal(POWER_SCALE, 100);
     const p = winChance(100 + POWER_SCALE, 100);
     assert.ok(Math.abs(p - 0.731) < 0.001, `${p}`);
   });
@@ -170,129 +159,6 @@ describe('예상 승률', () => {
     assert.ok(!isAdjacentPower(1000, 1000 + MATCH_BAND + 1));
   });
 });
-
-describe('전투력 — 고정 표본 ★ 계수를 다시 재면 여기가 먼저 깨진다', () => {
-  it('실측 계수가 그대로다', () => {
-    assert.equal(POWER_SCALE, 100);
-    assert.deepEqual(POWER_MODELS['3v3'].weights, EXPECTED['3v3'].weights);
-    assert.equal(POWER_MODELS['3v3'].offset, EXPECTED['3v3'].offset);
-    assert.deepEqual(POWER_MODELS['5v5'].weights, EXPECTED['5v5'].weights);
-    assert.equal(POWER_MODELS['5v5'].offset, EXPECTED['5v5'].offset);
-  });
-
-  it('정해 둔 편성의 전투력이 그대로다', () => {
-    for (const [label, mode, names, level, expected] of FIXTURES) {
-      assert.equal(battlePower(mode, team(names, level)), expected, label);
-    }
-  });
-
-  it('등급 중앙값이 D < C < B < A < S로 단조다', () => {
-    /** 등급 안에서 유닛 전투력의 중앙값 */
-    const median = (grade: string, mode: BattleMode, level: number): number => {
-      const vs = OFFICERS.filter((o) => o.grade === grade)
-        .map((o) => unitPower(mode, { officer: o.id as OfficerId, statPicks: mix(level) }))
-        .sort((a, b) => a - b);
-      return vs[Math.floor(vs.length / 2)]!;
-    };
-    for (const mode of ['3v3', '5v5'] as BattleMode[]) {
-      for (const level of [1, 5, 9]) {
-        const rank = ['D', 'C', 'B', 'A', 'S'].map((g) => median(g, mode, level));
-        for (let i = 1; i < rank.length; i++) {
-          assert.ok(rank[i]! > rank[i - 1]!,
-            `${mode} Lv${level} — D<C<B<A<S 여야 하는데 ${rank.map((v) => v.toFixed(1)).join(' , ')}`);
-        }
-      }
-    }
-  });
-
-  it('개별 장수는 등급을 가로질러 겹친다 — 등급은 요약이지 전투력이 아니다 ★', () => {
-    // 「등급이 아니라 능력치로 잰다」는 설계가 실제로 그런 결과를 내는지 본다.
-    // 중앙값은 등급 순서를 지키지만(위 테스트) 개별 장수의 범위는 서로 파고든다 —
-    // B급 최약(164)은 C급 중앙값(254)에도 못 미친다. 실측에서 B↔C 승률이 1.7%p밖에
-    // 벌어지지 않는 것과 같은 자리다 (HANDOFF §7).
-    const of = (grade: string) => OFFICERS.filter((o) => o.grade === grade)
-      .map((o) => unitPower('3v3', { officer: o.id as OfficerId, statPicks: mix(5) }))
-      .sort((a, b) => a - b);
-    const b = of('B');
-    const c = of('C');
-    assert.ok(b[0]! < c[Math.floor(c.length / 2)]!, 'B급 최약 < C급 중앙값');
-    assert.ok(c[c.length - 1]! > b[0]!, 'C급 최강 > B급 최약 — 범위가 겹친다');
-  });
-
-  it('인원 수가 모드와 맞다 — 고정 표본이 계약을 어기지 않았는지', () => {
-    for (const [, mode, names] of FIXTURES) assert.equal(names.length, UNITS_PER_SIDE[mode]);
-  });
-
-  it('헌제(E)가 Lv1 전투력의 바닥이다 — 실측 승률 최하와 맞다', () => {
-    // offset은 「floorValue − minRaw」를 소수점 3자리로 반올림해 옮겨 적은 값이라,
-    // 부동소수점 누적 순서(offset부터 더하는 unitPower())에 따라 20에서 1e-13
-    // 단위로 어긋날 수 있다 — 계수 자체가 틀린 게 아니라 IEEE754 표현 오차다.
-    const EPS = 1e-9;
-    const heon = { officer: idOf('헌제'), statPicks: [] as StatPick[] };
-    for (const mode of ['3v3', '5v5'] as BattleMode[]) {
-      assert.ok(Math.abs(unitPower(mode, heon) - 20) < EPS, `${mode} 바닥값`);
-      for (const o of OFFICERS) {
-        const v = unitPower(mode, { officer: o.id as OfficerId, statPicks: [] });
-        assert.ok(v >= 20 - EPS, `${o.name}(${v})이 헌제보다 낮다 — ${mode}`);
-      }
-    }
-  });
-
-  it('고유기술 등급이 셀수록 값이 크다 — B ≤ A ≤ S, 헌제(E)는 몫이 없다', () => {
-    for (const mode of ['3v3', '5v5'] as BattleMode[]) {
-      const w = POWER_MODELS[mode].weights;
-      assert.ok(w.skillB <= w.skillA && w.skillA <= w.skillS,
-        `${mode}: B ${w.skillB} ≤ A ${w.skillA} ≤ S ${w.skillS}`);
-    }
-    // E급 기술(헌제)은 표본에 없어 셋 다 0이다 — 외삽하지 않는다
-    const f = unitFeatures({ officer: idOf('헌제'), statPicks: [] });
-    assert.deepEqual([f.skillB, f.skillA, f.skillS], [0, 0, 0]);
-    const gwan = unitFeatures({ officer: idOf('관우'), statPicks: [] });
-    assert.deepEqual([gwan.skillB, gwan.skillA, gwan.skillS], [0, 0, 1], '관우는 S급 고유기술');
-  });
-});
-
-// ── 실측치 (`npm run power -- 20000 --calib 5000`, 2026-10-19 재적합 — 목표를 따라 걷는 AI) ──
-//
-// 여기 숫자는 **도구가 찍어 준 것을 손으로 옮겨 적은 것**이다. 도구를 다시 돌려 값이
-// 달라지면 이 테스트가 먼저 깨진다 — 그때 **의도된 변경인지 먼저 확인한다.**
-// 전투력이 조용히 흔들리면 매칭 상대도 함께 흔들린다.
-//
-// 이번엔 의도된 변경이었다 — 크리티컬 확률(30→20+무력차)과 지원책 성공률
-// (100% 확정→지력합)을 바꾸면서 `power.ts`의 「실측 기록」에 그 경위를 적어 뒀다.
-// 2026-10-19도 의도된 변경이다 — 기준 AI가 군량고 · King을 노리고 지키게 되면서(+ 막힘 풀기)
-// 고유기술 값어치가 내려갔다(기획자가 옮기기로 결정). 경위는 `power.ts`의 「실측 기록」.
-
-const EXPECTED: Record<BattleMode, { weights: Record<string, number>; offset: number }> = {
-  '3v3': {
-    weights: {
-      might: 1.298, intellect: 0.705, leadership: 0.745,
-      // skillB · skillA는 표본이 「모른다」고 답했다. 0으로 둔다 (2026-11-05 — 일기토 · 설전이 든 재적합)
-      skillB: 0, skillA: 0, skillS: 19.558,
-      hp: 6.187, mp: 0.906, at: 34.16,
-    },
-    offset: -117.468,
-  },
-  '5v5': {
-    weights: {
-      might: 0.842, intellect: 0.444, leadership: 0.438,
-      skillB: 0, skillA: 0, skillS: 9.689,
-      hp: 3.683, mp: 0.725, at: 22.788,
-    },
-    offset: -67.755,
-  },
-};
-
-/** 라벨 · 모드 · 장수 · 레벨 · 전투력 */
-const FIXTURES: [string, BattleMode, string[], number, number][] = [
-  ['3v3 Lv1 관우·장비·조운', '3v3', ['관우', '장비', '조운'], 1, 840],
-  ['3v3 Lv9 관우·장비·조운', '3v3', ['관우', '장비', '조운'], 9, 1237],
-  ['3v3 Lv1 헌제·조식·유선 (최약체 근처)', '3v3', ['헌제', '조식', '유선'], 1, 195],
-  ['3v3 Lv5 가후·순욱·곽가 (지력형)', '3v3', ['가후', '순욱', '곽가'], 5, 834],
-  ['5v5 Lv1 오호대장', '5v5', ['관우', '장비', '조운', '황충', '마초'], 1, 887],
-  ['5v5 Lv9 오호대장', '5v5', ['관우', '장비', '조운', '황충', '마초'], 9, 1299],
-  ['5v5 Lv5 헌제·조식·유선·동소·양수', '5v5', ['헌제', '조식', '유선', '동소', '양수'], 5, 596],
-];
 
 // ═══════════════════════════════════════════════════════════════
 // 인원 3 ~ 5명 한 모델 (부대 통합 2단계, 2026-11-30) — `rosterPower`

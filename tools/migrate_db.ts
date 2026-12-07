@@ -7,7 +7,7 @@
  * 다시 돌려도 안전하다.
  *
  * 그 뒤 **표의 전투력을 지금 계수로 다시 잰다** (2026-11-11, `remeasureDefensePower`) — 계수를 다시 재도 수비군이 그대로인
- * 계정은 줄이 안 바뀌어 옛 값이 남는다. 그래서 `POWER_MODELS`를 고쳤으면 개발 · 운영 모두 이 명령을 돌린다.
+ * 계정은 줄이 안 바뀌어 옛 값이 남는다. 그래서 `SQUAD_POWER_MODEL`을 고쳤으면 개발 · 운영 모두 이 명령을 돌린다.
  */
 import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';

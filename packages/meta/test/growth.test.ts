@@ -19,7 +19,7 @@ import {
   PROFILE_VERSION, applyLevelUp, applyRespec, addCard, canLevelUp, canRespec,
   cardsSpentOn, cardsToLevelUp, checkGrowth, createProfile, growthPreview, migrateProfile,
   newInstance, statPicksOf, statsOf, tacticChoices, tacticsOf, toRosterEntries,
-  unitPower, RESPEC_GOLD,
+  RESPEC_GOLD,
 } from '../src/index.ts';
 import type { GrowthStep, OfficerInstance, PlayerProfile, StatPick } from '../src/index.ts';
 

@@ -95,8 +95,7 @@ import type { SwapGoal } from './deployMission.ts';
 import { useGuide } from './useGuide.tsx';
 import type { PlayerProfile, Squad, SquadCell } from '@samchess/meta';
 import { FORMULA, SIEGE_CASTLE_CENTER, SIEGE_CASTLE_RADIUS, SIEGE_DEFENDER, defaultDeployPos, deployZone, inZone, legalMoves, siegeCastle, supplyDepotOf } from '@samchess/rules';
-import type { BattleMode, PieceType, Side, TerrainTile, Vec2 } from '@samchess/rules';
-import { legacyModeOf } from '../meta/legacyMode.ts';
+import type { PieceType, Side, TerrainTile, Vec2 } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { BOARD_MAP_URL } from '../ui/art.ts';
 import { SUPPLY_ART, terrainArt, terrainUrl } from '../battle/terrain.ts';
@@ -112,14 +111,8 @@ import { gameIconUrl } from '../ui/gameIcon.ts';
 import { BlinkGlow, STAND_GLOW } from './BlinkGlow.tsx';
 import { fontFloorPx } from './fontFloor.ts';
 
-/** 가상의 상대가 서는 차례 (69쪽 기획자 지정) */
-const ENEMY_ORDER: Record<BattleMode, PieceType[]> = {
-  '3v3': ['Rock', 'King', 'Queen'],
-  '5v5': ['Rock', 'Bishop', 'King', 'Queen', 'Knight'],
-};
-
-/** 가상의 상대는 우리 인원과 상관없이 언제나 5인 세트 (2026-12-03 기획자 — 보통 만나는 것은 5인 부대다) */
-export const ENEMY_MODE: BattleMode = '5v5';
+/** 가상의 상대가 서는 차례 (69쪽 기획자 지정) — 우리 인원과 상관없이 언제나 5인 세트 (2026-12-03 기획자 — 보통 만나는 것은 5인 부대다) */
+const ENEMY_ORDER: readonly PieceType[] = ['Rock', 'Bishop', 'King', 'Queen', 'Knight'];
 
 const other = (side: Side): Side => (side === 'P1' ? 'P2' : 'P1');
 
@@ -153,8 +146,8 @@ const sameCells = (a: readonly SquadCell[], b: readonly SquadCell[]): boolean =>
   a.length === b.length && a.every((c) => b.some((d) => d.piece === c.piece && d.x === c.x && d.y === c.y));
 
 /** 적의 기본 자리 — 수비 방침의 길 미리보기도 같은 자리를 쓴다 */
-export function enemyCells(mode: BattleMode, enemySide: Side): SquadCell[] {
-  return ENEMY_ORDER[mode].map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
+export function enemyCells(enemySide: Side): SquadCell[] {
+  return ENEMY_ORDER.map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
 export function SquadDeployScreen({ profile, onProfile, mission = false, squad, initial, isNew, doneLabel, onBack, onHome, onSave }: {
@@ -177,8 +170,6 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   onSave: (deploy: Squad['deploy']) => void;
 }): React.JSX.Element {
   useLang();
-  // 가상 상대의 인원 이름표 — 무엇으로 둘지는 화면 단계(5단계)에서 정한다(로드맵 1단계 끝 줄)
-  const mode = legacyModeOf(squad.picks.length);
   const defaults = (s: Side): SquadCell[] => defaultSquadCells(s, squad.picks);
   /** 수비대 — 북군 한 진영 · 수성전 판(머리말) */
   const defense = squad.role === 'defense';
@@ -192,8 +183,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   }));
   /** 우리 편 진영을 기준으로 든 상대 작업본 — 남군 화면의 상대는 북군 구역에 선다 */
   const [enemy, setEnemy] = useState<Record<Side, SquadCell[]>>(() => ({
-    P1: enemyCells(ENEMY_MODE, 'P2'),
-    P2: enemyCells(ENEMY_MODE, 'P1'),
+    P1: enemyCells('P2'),
+    P2: enemyCells('P1'),
   }));
   const [touched, setTouched] = useState<Record<Side, boolean>>({ P1: false, P2: false });
   const [range, setRange] = useState<Held | null>(null);
@@ -301,7 +292,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
     center: defaultDeployPos(squad.picks.length, 'P1', 1), left: defaultDeployPos(squad.picks.length, 'P1', 0),
     other: squad.picks[1]?.piece ?? 'Rock',
   };
-  const missionOn = mission && mode === '3v3' && side === 'P1';
+  const missionOn = mission && squad.picks.length === 3 && side === 'P1';
   const swapped = swapDone(cells.P1, goal);
   const target = missionOn && !swapped ? missionTarget(cells.P1, goal, placingCell?.piece ?? null) : null;
   // 바꾼 뒤에는 King을 눌러 움직일 칸을 보게 한다 — 단검은 King에
@@ -421,7 +412,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
       account={currentSession()?.email ?? null}
     >
       <PlaceBar title={t('deploy.editTitle')} {...(onHome ? { onHome } : {})}
-        data={{ 'data-screen': 'squadDeploy', 'data-side': side, 'data-mode': mode, 'data-role': defense ? 'defense' : 'attack' }} />
+        data={{ 'data-screen': 'squadDeploy', 'data-side': side, 'data-size': squad.picks.length, 'data-role': defense ? 'defense' : 'attack' }} />
 
       <div className="place-body">
         {/* 머리 판 — 왼쪽 위 제목 「장수 배치」, 그 밑에 안내 한 줄(왼쪽 정렬), 장수 카드 다섯 칸 (2026-11-18 기획자) */}

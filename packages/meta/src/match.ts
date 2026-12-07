@@ -2,9 +2,7 @@
  * 출전 · 매칭 — pptx 45쪽 · GDD §6.1 · §7.1 (F, 2026-08-18)
  *
  * ```
- * [출정하기] → 「상대를 찾는 중…」(최대 30초)
- *                ├ 온라인 상대를 찾았다  → 「찾았습니다!」 + 상대 부대 + [전투준비]
- *                └ 30초 안에 못 찾았다   → AI 상대를 **내 전투력에 맞춰** 생성 → 같은 화면
+ * [출정하기] → 지도에서 상대를 고른다(야전 = 선전포고 · 공성전 = 수비군 · AI 상대 다섯, 2026-12-06)
  * ```
  *
  * ────────────────────────────────────────────────────────────────
@@ -19,27 +17,6 @@
  *
  * 지금은 `rosterPower()`가 낸 목표값을 날 기여의 합(`rawTargetFor`)으로 바꿔 슬롯마다 맞춰 간다. 레벨도 후보 축이라
  * 44쪽이 요구한 「레벨 1~9 + 클래스 조합」이 그대로 쓰인다.
- *
- * ────────────────────────────────────────────────────────────────
- * 「다시 찾기」는 **거절당하는 쪽을 지키는 값**이다 (§5-15·16)
- * ────────────────────────────────────────────────────────────────
- *
- * 상대가 계속 거절만 당하지 않도록 **거절하는 쪽**이 군량 −1을 낸다. 참가비
- * (`grainCost`)는 그 위에 얹히는 **별도 지출**이라, 거절하려면 참가비를 남겨 둔
- * 채로 낼 수 있어야 한다.
- *
- * | 잔여 군량 | 출전 | 거절 |
- * |---|---|---|
- * | `< cost` | ✕ | — |
- * | `= cost` (부대 인원 3 ~ 5) | ○ | **✕ — 매칭된 상대와 반드시 싸운다** |
- * | `> cost` | ○ | ○ (거절할 때마다 −1) |
- *
- * **판정이 여기 있는 이유** — 화면이 `grain > 3`을 다시 적으면 참가비나 패널티가
- * 바뀌었을 때 조용히 어긋난다. 「화면이 미리 보여 주는 숫자는 엔진이 낸다」와 같은 결이다.
- * 그래서 아래도 `grain > cost`가 아니라 **`grain − MATCH_DECLINE_GRAIN >= cost`**로 적는다.
- *
- * **AI 대전에는 이 프로세스 전체가 없다.** 상대를 「생성」하는 것이라 거절당하는
- * 상대가 없다 — 문이 하나가 되어도 이 경계는 남는다.
  */
 
 import { GROWTH, officerById } from '@samchess/data';
@@ -49,63 +26,20 @@ import { rawTargetFor, rosterPower, unitRawPower } from './power.ts';
 import { statsFrom, tacticChoices } from './profile.ts';
 import { PIECE_TYPES, grainCost } from './roster.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick, StatPick } from './types.ts';
-import { rejectWith } from './reject.ts';
 
 const no = (reason: string, code?: string, params?: ReasonParams): MetaResult =>
   ({ ok: false, reason, ...(code ? { code } : {}), ...(params ? { params } : {}) });
 
 // ═══════════════════════════════════════════════════════════════
-// 1. 군량 — 출전과 거절
+// 1. 군량 — 출전
 // ═══════════════════════════════════════════════════════════════
 
-/**
- * 매칭 거절(「다시 찾기」) 한 번에 드는 군량 (§5-15).
- *
- * 45쪽 목업 글자는 **「다시 찾기 (군량 3소모)」**이지만 **−1로 확정됐다** —
- * 3은 과했다. 화면 문구는 이 상수에서 나오므로 목업을 옮겨 적지 않는다.
- */
-export const MATCH_DECLINE_GRAIN = 1;
-
-/**
- * 온라인 상대를 찾는 시간 (기획자 지정 30초). 넘으면 AI로 넘어간다.
- *
- * **화면이 30을 다시 적지 않는다** — 남은 시간을 보여 주는 것도 이 값에서 센다.
- * 실제로 찾는 일은 서버 몫이라 클라이언트의 이음매
- * (`client/src/meta/matchmaking.ts`)가 이 값을 쓰고, Colyseus가 그 함수만 갈아 끼운다.
- */
-export const ONLINE_SEARCH_MS = 30_000;
-
-/** 출전할 수 있는가 — 참가비(나가는 부대의 인원 `size`)만큼 있으면 된다. **AI도 온라인도 같다** */
+/** 출전할 수 있는가 — 참가비(나가는 부대의 인원 `size`)만큼 있으면 된다. **AI도 온라인도 같다**
+ * (매칭 거절 「다시 찾기」 −1 · 30초 대기열은 2026-12-08에 걷었다 — 야전은 선전포고, 부대 통합 5단계) */
 export function canStartMatch(profile: PlayerProfile, size: number): MetaResult {
   const cost = grainCost(size);
   if (profile.grain < cost) return no(`군량이 모자랍니다 — ${profile.grain}/${cost}`, 'match.grain', { have: profile.grain, need: cost });
   return { ok: true };
-}
-
-/**
- * 매칭을 거절할 수 있는가 (**온라인 전용**).
- *
- * 참가비를 남겨 둔 채로 −1을 낼 수 있어야 한다. `grain > cost`로 적으면 패널티가
- * 2로 바뀌는 날 조용히 틀리므로 **뺄셈을 그대로** 적는다.
- */
-export function canDeclineMatch(profile: PlayerProfile, size: number): MetaResult {
-  const cost = grainCost(size);
-  if (profile.grain - MATCH_DECLINE_GRAIN < cost) {
-    return no(`대전을 위한 최소군량만 있을 때는 상대 매칭 시 거절을 할 수 없습니다.`, 'match.declineGrain');
-  }
-  return { ok: true };
-}
-
-/**
- * 거절한다 — 군량 −1. **바닥에서는 던진다.**
- *
- * 조용히 넘기면 「눌렀는데 아무 일도 없다」가 되고, 그건 화면이 [다시 찾기]를
- * 아예 안 그려서 막아야 하는 종류다(§5-20). 규칙 층은 마지막 그물이다.
- */
-export function declineMatch(profile: PlayerProfile, size: number): PlayerProfile {
-  const check = canDeclineMatch(profile, size);
-  if (!check.ok) rejectWith(check);
-  return { ...profile, grain: profile.grain - MATCH_DECLINE_GRAIN };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -243,7 +177,7 @@ function shuffled<T>(items: readonly T[], seed: number): T[] {
  * ```
  * 후보  = (아직 안 쓴 장수) × (레벨 1~9), 성장은 균형 고정  → 값 하나씩
  * 슬롯마다  d = 남은 목표 / 남은 자리
- *           |unitPower − d| 가 작은 앞쪽 몇에서 시드로 하나
+ *           |unitRawPower − d| 가 작은 앞쪽 몇에서 시드로 하나
  *           남은 목표 −= 고른 값
  * ```
  *

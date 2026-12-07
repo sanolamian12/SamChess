@@ -73,7 +73,7 @@ function useJoin(war: WarView, squad: Squad | null, onBattle: WarBattle, onFail:
     if ((war.status !== 'accepted' && war.status !== 'started') || !squad || joined.current) return;
     joined.current = true;
     connectWarBattle(war.id, {
-      playerId: currentSession()?.uid ?? '', entries: [], squadName: null, power: 0, deploy: null, mode: legacyModeOf(war.attackerSquad.entries.length),
+      playerId: currentSession()?.uid ?? '', entries: [], squadName: null, power: 0, deploy: null,
     }).then(
       ({ transport, opponent }) => onBattle(transport, opponent, squad),
       (e: unknown) => { console.warn('[war] 방에 못 붙었다', e); onFail(e instanceof Error && e.message === 'war.noShow' ? 'noShow' : 'failed'); },

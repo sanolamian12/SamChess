@@ -32,7 +32,7 @@ export function DemoBattle({ params }: { params: URLSearchParams }): React.JSX.E
 
     // 수성전 연습 판 — 나는 남군(공격), 북군은 기본 방침으로 둔다. 배치부터 시작한다 (`siegeDemo.ts`)
     if (params.has('siege')) {
-      const demo = createSiegeDemo(seed, mode, Number(params.get('level') ?? 1));
+      const demo = createSiegeDemo(seed, Number(params.get('size') ?? (mode === '5v5' ? 5 : 3)), Number(params.get('level') ?? 1));
       setSiegeView({
         policy: demo.policy,
         defenders: Object.values(demo.state.units).filter((u) => u.side === 'P2')

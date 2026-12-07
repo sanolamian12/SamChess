@@ -15,14 +15,14 @@ import { ESCORT_RADIUS, FORMULA, POLICY_ROUTES, ROUTE_STANCES, SIEGE_CASTLE_CENT
 import type { DefenseStance, PieceType, PolicyRoute, Vec2 } from '@samchess/rules';
 import type { SquadCell } from '@samchess/meta';
 import { BOARD_MAP_URL } from '../ui/art.ts';
-import { ENEMY_MODE, enemyCells } from './SquadDeployScreen.tsx';
+import { enemyCells } from './SquadDeployScreen.tsx';
 import { t } from '../i18n/index.ts';
 
 const COLS = FORMULA.board.cols;
 const ROWS = FORMULA.board.rows;
 const SIZE: Vec2 = { x: COLS, y: ROWS };
 const ATTACKER = SIEGE_DEFENDER === 'P2' ? 'P1' : 'P2';
-const ENEMY = enemyCells(ENEMY_MODE, ATTACKER);
+const ENEMY = enemyCells(ATTACKER);
 const DEPOT = supplyDepotOf({ boardSize: SIZE, scenario: 'siege' }, ATTACKER);
 
 export function PolicyRouteMap({ cells, piece, stance, route, onRoute }: {

@@ -32,9 +32,8 @@
 
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
-import { officerById } from '@samchess/data';
 import {
-  LADDER_SET, PIECE_TYPES, attackSquadOf, grainCost, ladderOf, ladderShown, opponentMembers, rewardKey, rewardSpecOf, rewardTier, rosterPower,
+  LADDER_SET, attackSquadOf, grainCost, ladderOf, ladderShown, opponentMembers, rewardKey, rewardSpecOf, rewardTier, rosterPower,
   sumTally, toRosterEntries,
 } from '@samchess/meta';
 import type {
@@ -42,7 +41,7 @@ import type {
   WarView, WinKind,
 } from '@samchess/meta';
 import { hash32 } from '@samchess/rules';
-import type { OfficerId, PieceType, RosterEntry } from '@samchess/rules';
+import type { RosterEntry } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { matchLadderOnServer, openLaddersOnServer, startAiOnServer } from '../meta/aiBattle.ts';
 import { fetchSiegeTargets, matchSiegeOnServer } from '../meta/siege.ts';
@@ -67,7 +66,6 @@ import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import type { GameIconName } from '../ui/gameIcon.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { pickOfficerName, pickOfficerNameById } from '../i18n/story.ts';
 
 /** 지도의 자리 다섯 — 야전 · 공성전 모두 가까운 다섯까지, 모자라면 AI 상대 */
 const PAGE_ROWS = 5;

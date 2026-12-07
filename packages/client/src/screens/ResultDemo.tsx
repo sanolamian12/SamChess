@@ -56,7 +56,7 @@ export function ResultDemo({ params }: { params: URLSearchParams }): React.JSX.E
     const result = kind === 'lose' ? 'lose' : kind === 'draw' ? 'draw' : 'win';
     const why = params.get('why') ?? (kind === 'siege' ? 'wipeOut' : result === 'win' ? 'kingDown' : result === 'draw' ? 'draw' : 'kingDown');
     body = (
-      <ResultScreen key={round} profile={profile} mode="3v3" result={result} outcome={t(`battle.outcome.${why}` as StringKey)} outcomeKind={why}
+      <ResultScreen key={round} profile={profile} size={3} result={result} outcome={t(`battle.outcome.${why}` as StringKey)} outcomeKind={why}
         rewards={result === 'win' && kind !== 'siege' ? two : one} record={{ ...record, result }} voided={null} onHome={again} />
     );
   }

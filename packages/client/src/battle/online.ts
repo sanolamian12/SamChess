@@ -23,21 +23,18 @@
  * ────────────────────────────────────────────────────────────────
  *
  * 재생기가 첫 프레임을 그릴 때 필요한 값이라(계약이 `readonly initial: BattleState`),
- * 방에 붙는 일은 전투 화면보다 **먼저** 끝나 있어야 한다. 그래서 `connectBattle()`이
+ * 방에 붙는 일은 전투 화면보다 **먼저** 끝나 있어야 한다. 그래서 `connectWarBattle()`이
  * 「방이 열렸다」(`opened`)까지 기다렸다가 완성된 판정 주체를 돌려준다 —
  * 상대(`MatchOpponent`)도 그때 함께 온다. **전투 화면은 여전히 아무것도 안 만든다.**
  */
 
 import { Client } from 'colyseus.js';
-import type { Room, SeatReservation } from 'colyseus.js';
+import type { Room } from 'colyseus.js';
 import { applyWire } from '@samchess/rules';
 import type { BattleState, Intent, RosterEntry, ServerMsg, Side } from '@samchess/rules';
 import type { BattleRewards, MatchOpponent } from '@samchess/meta';
 import type { BattleTransport } from './transport.ts';
 import { getAccessToken } from '../meta/auth.ts';
-
-/** 대기열이 좌석을 예약해 준 값. 서버의 `matchMaker.SeatReservation`과 같은 모양이다 (H2b) */
-export type Reservation = SeatReservation;
 
 /**
  * 서버 주소. **배포는 코드가 아니라 설정이 바뀐다**(§5-59).
@@ -60,7 +57,6 @@ export interface EnlistOptions {
   squadId?: string | null;
   power: number;
   deploy: { unit: string; pos: { x: number; y: number } }[] | null;
-  mode: '3v3' | '5v5';
 }
 
 export class OnlineTransport implements BattleTransport {
@@ -149,7 +145,7 @@ export class OnlineTransport implements BattleTransport {
   }
 }
 
-/** `enlist`를 보내고 `opened`를 기다린다 — **두 접속 경로가 여기서 합쳐진다** */
+/** `enlist`를 보내고 `opened`를 기다린다 — 대전 방은 이제 선전포고 방뿐이다(2026-12-01 대기열 걷음, 개발용 고정 방 · 예약 좌석 길은 2026-12-08에 걷음) */
 async function enlistAndWait(
   room: Room, opts: EnlistOptions,
 ): Promise<{ transport: OnlineTransport; opponent: MatchOpponent }> {
@@ -183,25 +179,6 @@ async function enlistAndWait(
 }
 
 /**
- * 방에 붙어 상대를 만나고 **완성된 판정 주체**를 돌려준다 (개발용 고정 방).
- *
- * H2a의 통로다(`?match=room`) — 대기열이 붙는 H2b에서는 `connectReservedBattle`이
- * 실제 경로가 되고, 이 함수는 스모크(`smoke_online.ts`)가 그대로 쓴다.
- */
-export async function connectBattle(
-  roomName: string, opts: EnlistOptions, url = serverUrl(), token?: string,
-): Promise<{ transport: OnlineTransport; opponent: MatchOpponent }> {
-  const client = new Client(url);
-  // 개발용 고정 방은 대기열을 안 거치므로 `BattleRoom.onAuth`가 직접 검증한다(§5-91).
-  // `token`을 안 넘기면 브라우저 세션에서 읽는다 — **`tools/smoke_online.ts`가 이 자리로
-  // 진짜 Supabase 토큰을 직접 실어 보낸다**(Node에는 `localStorage`가 없다)
-  const auth = token ?? await getAccessToken();
-  if (auth) client.auth.token = auth;
-  const room = await client.joinOrCreate(BATTLE_ROOM, { mode: opts.mode, room: roomName });
-  return enlistAndWait(room, opts);
-}
-
-/**
  * 수락된 선전포고의 방에 붙는다 (2026-10-28, GDD §8.8 단계 4). 두 사람이 **같은 id로** `joinOrCreate`하면 한 방에 선다
  * (`BattleRoom`이 `filterBy(['war'])`로 갈린다). 자리 · 명단 · 배치는 방을 만들 때 서버가 계정에서 낸다 — 여기서 보내는 `enlist`의
  * 편성은 그 방에서 안 쓴다(모양만 같은 통). 방이 거절하면(이미 끝났다 · 부대가 성립하지 않는다) 던진다.
@@ -220,7 +197,7 @@ export async function connectWarBattle(
   let room: Room | null = null;
   for (let attempt = 0; !room; attempt++) {
     try {
-      room = await client.joinOrCreate(BATTLE_ROOM, { mode: opts.mode, war: warId });
+      room = await client.joinOrCreate(BATTLE_ROOM, { war: warId });
     } catch (e) {
       if (attempt >= WAR_JOIN_RETRIES) throw e;
       await new Promise((r) => setTimeout(r, WAR_JOIN_RETRY_MS));
@@ -232,23 +209,6 @@ export async function connectWarBattle(
 /** 선전포고 방에 다시 붙는 횟수 · 간격 — 합이 방이 사람을 기다리는 `WAR_JOIN_MS`(30초) 안이다 */
 const WAR_JOIN_RETRIES = 5;
 const WAR_JOIN_RETRY_MS = 1_500;
-
-/**
- * 대기열이 예약해 준 좌석으로 대전 방에 붙는다 (H2b — `meta/matchmaking.ts`가 부른다).
- *
- * `joinOrCreate` 대신 `consumeSeatReservation`을 쓰는 것 말고는 `connectBattle`과
- * 똑같다 — **`enlist`부터는 완전히 같은 절차**다(개발용 고정 방과 같은 `BattleRoom`이다).
- */
-export async function connectReservedBattle(
-  reservation: Reservation, opts: EnlistOptions, url = serverUrl(),
-): Promise<{ transport: OnlineTransport; opponent: MatchOpponent }> {
-  // 좌석 예약은 `QueueRoom`이 이미 검증한 uid를 실어 왔다(§5-91) — 여기서 토큰을
-  // 다시 붙일 필요가 없다. `consumeSeatReservation`은 매치메이크 HTTP 요청이 아니라서
-  // `BattleRoom.onAuth`도 다시 안 거친다
-  const client = new Client(url);
-  const room = await client.consumeSeatReservation(reservation);
-  return enlistAndWait(room, opts);
-}
 
 /**
  * **끊긴 대전에 다시 붙는다** (2026-10-15) — 서버는 끊긴 쪽을 `RECONNECT_GRACE_MS` 동안 기다리고,

@@ -16,13 +16,13 @@
  * 그래서 형태를 이렇게 잡았다.
  *
  * ```
- * power(팀)   =  Σ 유닛별 기여                     ← 합이라 5v5가 3v3보다 자연히 크다
+ * power(부대) =  n^(−α) · Σ 유닛별 기여 + h(n) + K   ← n = 인원(3 ~ 5). § 3b
  * winChance   =  1 / (1 + exp(−(내 전투력 − 상대 전투력) / POWER_SCALE))
  * ```
  *
- * 눈금 `POWER_SCALE`을 **두 모드가 공유**하므로 「격차 100 = 예상 승률 몇 %」가 3v3에서나
- * 5v5에서나 같은 뜻이다. 가중치(`weights`)는 모드마다 따로 실측했다 — 유닛이 3명일 때와
- * 5명일 때 무엇이 얼마나 중요한지가 실제로 갈렸기 때문이다(§ 아래 「실측」).
+ * 눈금 `POWER_SCALE`이 **하나**라 「격차 100 = 예상 승률 몇 %」가 인원이 달라도 같은 뜻이다.
+ * (2026-11-30 부대 통합 전에는 3v3 · 5v5 계수를 따로 쟀다 — `POWER_MODELS` · `battlePower`, 2026-12-08에 걷었다.
+ * 그때의 실측 경위는 맨 아래 「4b. 옛 실측 기록」에 남겨 둔다.)
  *
  * ────────────────────────────────────────────────────────────────
  * 왜 등급이 아니라 능력치인가
@@ -48,8 +48,7 @@
  */
 
 import { combatantById, skillById } from '@samchess/data';
-import { UNITS_PER_SIDE } from '@samchess/rules';
-import type { BattleMode, OfficerId, RosterEntry } from '@samchess/rules';
+import type { OfficerId } from '@samchess/rules';
 import { statsFrom } from './profile.ts';
 import type { StatPick } from './types.ts';
 
@@ -146,15 +145,8 @@ export function teamFeatures(
 // 2. 실측 — 이 상수는 `npm run power`에서 나온다
 // ═══════════════════════════════════════════════════════════════
 
-export interface PowerModel {
-  /** 특징 1단위당 전투력 (이미 `POWER_SCALE`이 곱해진 표시 단위다) */
-  weights: Readonly<Record<PowerFeature, number>>;
-  /** 유닛 1인마다 더하는 바닥값 — 눈금이 음수로 내려가지 않게 한다 */
-  offset: number;
-}
-
 /**
- * 승률 환산 눈금. **두 모드가 공유한다.**
+ * 승률 환산 눈금. **인원과 무관하게 하나다.**
  *
  * ```
  * 격차   0 →  50%      격차 100 → 73%      격차 200 → 88%
@@ -165,72 +157,12 @@ export interface PowerModel {
  */
 export const POWER_SCALE = 100;
 
-/**
- * 모드별 계수. `tools/power_fit.ts`가 찍어 준 값을 손으로 옮겨 적는다 —
- * **실행할 때마다 다시 적합시키지 않는다.** 전투력이 조용히 흔들리면 매칭도 흔들린다.
- *
- * 측정 조건은 파일 맨 아래 「실측 기록」에 적어 뒀다.
- *
- * **옛 눈금이다** (2026-11-30) — 인원 3 ~ 5명 한 모델 `SQUAD_POWER_MODEL` · `rosterPower()`가 대신한다.
- * 부르는 자리(meta · 서버 · 화면 약 20파일)를 부대 통합 3단계 이후에 옮기고 이 표 · `unitPower` · `battlePower`를 걷는다.
- */
-export const POWER_MODELS: Readonly<Record<BattleMode, PowerModel>> = {
-  '3v3': {
-    weights: {
-      might: 1.298, intellect: 0.705, leadership: 0.745,
-      // skillB(|z|=0.7) · skillA(|z|=0.4)는 표본이 「모른다」고 답했다. 0으로 둔다 (2026-11-05 — skillA는 이때 0이 됐다)
-      skillB: 0, skillA: 0, skillS: 19.558,
-      hp: 6.187, mp: 0.906, at: 34.16,
-    },
-    offset: -117.468,
-  },
-  '5v5': {
-    weights: {
-      might: 0.842, intellect: 0.444, leadership: 0.438,
-      // skillB(|z|=1.5) · skillA(|z|=1.2)는 표본이 「모른다」고 답했다. 0으로 둔다 (2026-10-19 · 10-26 · 11-05)
-      skillB: 0, skillA: 0, skillS: 9.689,
-      hp: 3.683, mp: 0.725, at: 22.788,
-    },
-    offset: -67.755,
-  },
-};
-
 // ═══════════════════════════════════════════════════════════════
 // 3. 화면·서버가 부르는 것
 // ═══════════════════════════════════════════════════════════════
 
 /**
- * 유닛 한 명의 전투력 기여. 편성 화면이 한 줄씩 보여줄 때 쓴다.
- *
- * **반올림하지 않는다** — 유닛마다 반올림하면 5v5에서 오차가 쌓인다. 화면에 찍을 때만
- * 반올림하고, 팀 합계는 `battlePower()`가 마지막에 한 번만 반올림한다.
- */
-export function unitPower(mode: BattleMode, entry: { officer: OfficerId; statPicks: readonly StatPick[] }): number {
-  const model = POWER_MODELS[mode];
-  const f = unitFeatures(entry);
-  let sum = model.offset;
-  for (const key of POWER_FEATURES) sum += model.weights[key] * f[key];
-  return sum;
-}
-
-/**
- * 부대 전투력. **인원이 모드와 맞지 않으면 던진다.**
- *
- * 느슨하게 받으면 3v3 부대와 5v5 부대를 같은 자로 재는 사고가 조용히 지나간다 —
- * 그게 이 함수에서 제일 위험한 실수라 계약으로 막는다.
- */
-export function battlePower(mode: BattleMode, entries: readonly RosterEntry[]): number {
-  const need = UNITS_PER_SIDE[mode];
-  if (entries.length !== need) {
-    throw new Error(`${mode}의 전투력은 ${need}명으로 낸다 — 지금 ${entries.length}명`);
-  }
-  let sum = 0;
-  for (const entry of entries) sum += unitPower(mode, entry);
-  return Math.round(sum);
-}
-
-/**
- * 예상 승률 (0~1). 격차만 보므로 **모드를 묻지 않는다** — 눈금이 공유이기 때문이다.
+ * 예상 승률 (0~1). 격차만 보므로 **인원을 묻지 않는다** — 눈금이 하나이기 때문이다.
  *
  * 카드 보상은 이 값으로 갈리지 **않는다** (2026-08-17 기획자 확정) — 담합으로 큰 이변을
  * 만들어 좋은 카드를 한 계정에 몰아줄 수 있어서다. 쓰이는 곳은 둘이다.
@@ -345,7 +277,7 @@ function countedOf(entries: readonly PowerEntry[]): { raws: number[]; order: num
 
 /**
  * 부대 전투력 (인원 3 ~ 5명, 모드 없음). 인원이 범위 밖이면 던진다. 마지막에 한 번만 반올림한다.
- * 옛 `battlePower(mode, …)`를 대신한다 (계정의 부대를 재는 `squadPower(profile, squad)`는 `squads.ts`의 다른 함수다) — 부르는 자리는 3단계(meta) 이후에 옮긴다.
+ * 옛 `battlePower(mode, …)`를 대신했다(2026-12-08에 걷음). 계정의 부대를 재는 `squadPower(profile, squad)`는 `squads.ts`의 다른 함수다.
  */
 export function rosterPower(entries: readonly PowerEntry[]): number {
   const { raws, k } = countedOf(entries);
@@ -416,7 +348,7 @@ export function unitSumPower(entries: readonly PowerEntry[]): number {
 // 15행 판에서 Pawn이 약하다는 밸런스 관찰이다(전투력에는 넣지 않는다, 2026-08-17 확정). 같은 전투력이어도 기물로 승률이 최대 약 13%p 갈린다.
 //
 // ═══════════════════════════════════════════════════════════════
-// 4b. 옛 실측 기록 (2026-11-05 재적합, 3v3 · 5v5 따로) — `POWER_MODELS`
+// 4b. 옛 실측 기록 (2026-11-05 재적합, 3v3 · 5v5 따로) — `POWER_MODELS` (2026-12-08에 걷음, 경위만 남긴다)
 // ═══════════════════════════════════════════════════════════════
 //
 //   npm run power -- --mode 3v3 · --mode 5v5      (모드당 2만 판 · 보정 5천 판, 총 417초 · 891초)

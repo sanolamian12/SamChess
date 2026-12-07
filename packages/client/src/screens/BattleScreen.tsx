@@ -10,7 +10,7 @@
  * 상대는 **여기서 만들지 않는다** ★ (F · 45쪽)
  * ────────────────────────────────────────────────────────────────
  *
- * 매칭(`MatchScreen`)이 정한 상대를 그대로 받는다. 예전에는 이 화면이 등급 점수로
+ * 앞 화면(옛 매칭 `MatchScreen` — 2026-12-08 걷음. 지금은 출정하기 · 선전포고 · 도적떼)이 정한 상대를 그대로 받는다. 예전에는 이 화면이 등급 점수로
  * AI를 뽑았는데, 그러면 **화면이 「찾았습니다!」에서 보여 준 상대와 실제로 싸우는
  * 상대가 다를 수 있다** — 같은 시드로 같은 것을 두 번 만드는 데 기대는 구조였다.
  * 상대를 값으로 들고 오면 그 어긋남이 원천적으로 없다.
@@ -41,7 +41,7 @@
 
 import { useEffect, useRef } from 'react';
 import { apply, createBattle, validate } from '@samchess/rules';
-import type { BattleMode, BattleState, RoomClose, Side } from '@samchess/rules';
+import type { BattleState, RoomClose, Side } from '@samchess/rules';
 import {
   aiBattleState, applyBattleResult, refundGrain, rosterPower, squadDeployment, toRosterEntries,
 } from '@samchess/meta';
@@ -64,7 +64,8 @@ const SETTLE_TIMEOUT_MS = 3000;
 export interface BattleDone {
   profile: PlayerProfile;
   screen: {
-    mode: BattleMode;
+    /** 내 부대 인원 — 성립하지 않은 판의 환불 군량(= 참가비)을 결과 화면이 적는다 */
+    size: number;
     result: BattleResult;
     outcome: string;
     /** 결말 판정값 — 결과 화면의 아이콘(`battle.outcome.*`와 같은 열쇠). 성립하지 않은 판은 없다 */
@@ -93,9 +94,8 @@ export interface BattleDone {
  * 있었고, 셋 중 하나만 고치면 조용히 갈라졌다 (2026-09-11).
  */
 
-export function BattleScreen({ profile, mode, picks, seed: given, squad, opponent, online, ai = null, onDone }: {
+export function BattleScreen({ profile, picks, seed: given, squad, opponent, online, ai = null, onDone }: {
   profile: PlayerProfile;
-  mode: BattleMode;
   picks: RosterPick[];
   seed: number;
   /** 출전한 부대. 배치 프리셋과 이력의 부대 이름이 여기서 온다 (E) */
@@ -174,7 +174,6 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
       let initial = createBattle({
         matchId: `${opponent.kind}-${seed}`,
         seed,
-        mode,
         rosters: { P1: myEntries, P2: foeEntries },
       });
       /*
@@ -220,7 +219,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
         done.current({
           profile: refunded ? refundGrain(profile, picks.length) : profile,
           screen: {
-            mode, result: 'draw', outcome: '', rewards: null, record: null, power, seed,
+            size: picks.length, result: 'draw', outcome: '', rewards: null, record: null, power, seed,
             voided: { reason: close.reason, refunded },
           },
         });
@@ -266,7 +265,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
         if (rewards && fresh) {
           done.current({
             profile: fresh,
-            screen: { mode, result, outcome: label, outcomeKind, rewards, record: outcome, power, seed, voided: null },
+            screen: { size: picks.length, result, outcome: label, outcomeKind, rewards, record: outcome, power, seed, voided: null },
           });
           return;
         }
@@ -290,7 +289,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
           done.current({
             profile: settled.profile,
             screen: {
-              mode, result, outcome: label, outcomeKind, rewards: settled.rewards, record: outcome, power, seed,
+              size: picks.length, result, outcome: label, outcomeKind, rewards: settled.rewards, record: outcome, power, seed,
               voided: null,
             },
           });
@@ -302,7 +301,7 @@ export function BattleScreen({ profile, mode, picks, seed: given, squad, opponen
       done.current({
         profile: applied.profile,
         screen: {
-          mode, result, outcome: label, outcomeKind, rewards: applied.rewards, record: outcome, power, seed,
+          size: picks.length, result, outcome: label, outcomeKind, rewards: applied.rewards, record: outcome, power, seed,
           voided: null,
         },
       });

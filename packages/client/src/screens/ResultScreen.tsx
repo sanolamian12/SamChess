@@ -36,7 +36,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import { grainCost } from '@samchess/meta';
 import type { BattleOutcome, BattleResult, BattleRewards, PlayerProfile, TutorialId } from '@samchess/meta';
-import type { BattleMode, Grade } from '@samchess/rules';
+import type { Grade } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { OfficerActionArt, OfficerArt } from './OfficerArt.tsx';
 import { GradeBadge } from './GradeBadge.tsx';
@@ -52,7 +52,6 @@ import { pickOfficerName } from '../i18n/story.ts';
 import { GameIcon } from './GameIcon.tsx';
 import type { GameIconName } from '../ui/gameIcon.ts';
 import { playSfx } from '../audio/sfx.ts';
-import { sizeOfMode } from '../meta/legacyMode.ts';
 
 /** 결말 → 메달 (`battle.outcome.*`와 같은 열쇠). 무승부는 전적의 「무」 메달 */
 const OUTCOME_ICON: Record<string, GameIconName> = {
@@ -197,11 +196,12 @@ export function rewardSheet(given: BattleRewards): ResultSheet {
 }
 
 export function ResultScreen({
-  profile, mode, result, outcomeKind, rewards, record, voided, onHome,
+  profile, size, result, outcomeKind, rewards, record, voided, onHome,
 }: {
   profile: PlayerProfile;
   /** 이 판의 규모 — 환불액(참가비)이 여기서 나온다 */
-  mode: BattleMode;
+  /** 내 부대 인원 — 성립하지 않은 판의 환불 군량(= 참가비) */
+  size: number;
   result: BattleResult;
   /** 결말 글 — 지금은 안 그린다(사유 줄은 `outcomeKind`에서 낸다). 부르는 자리가 여럿이라 받기는 한다 */
   outcome: string;
@@ -238,7 +238,7 @@ export function ResultScreen({
           <div className="brs-refund" data-field="voidSettle">
             <img src="market/grain.png" alt="" />
             <p data-field="refund">
-              {voided.refunded ? t('result.void.refunded', { n: grainCost(record?.picks.length ?? sizeOfMode(mode)) }) : t('result.void.kept')}
+              {voided.refunded ? t('result.void.refunded', { n: grainCost(record?.picks.length ?? size) }) : t('result.void.kept')}
             </p>
           </div>
         ),

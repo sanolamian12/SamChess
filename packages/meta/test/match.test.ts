@@ -2,8 +2,7 @@
  * 출전 · 매칭 회귀 — pptx 45쪽 (F, 2026-08-18)
  *
  * 두 덩이다.
- *  ① **군량 경계** — 「딱 최소면 거절할 수 없다」는 §5-16의 표 그대로다. 화면은
- *     이 판정을 그리기만 하므로, 경계가 틀리면 **눌러 놓고 나서야** 드러난다.
+ *  ① **군량 경계** — 참가비 = 부대 인원(매칭 거절 「다시 찾기」는 2026-12-08에 걷었다).
  *  ② **AI 상대의 전투력** — 등급 점수를 버리고 전투력(지금은 `rosterPower()`)으로 갈아 끼운 자리.
  *     온라인 매칭이 `MATCH_BAND`로 고르는 것과 **같은 눈금**인지를 여기서 잡는다.
  */
@@ -14,8 +13,8 @@ import { createBattle } from '@samchess/rules';
 import type { OfficerId } from '@samchess/rules';
 import { officerById } from '@samchess/data';
 import {
-  MATCH_BAND, MATCH_DECLINE_GRAIN, rosterPower, canDeclineMatch, canStartMatch, createProfile,
-  declineMatch, grainCost, makeAiOpponent, opponentMembers,
+  MATCH_BAND, rosterPower, canStartMatch, createProfile,
+  grainCost, makeAiOpponent, opponentMembers,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
 
@@ -33,51 +32,6 @@ test('참가비는 부대 인원만큼이고, 그만큼 있으면 출전한다',
     assert.equal(canStartMatch(withGrain(cost), size).ok, true, '딱 최소여도 출전은 된다');
     assert.equal(canStartMatch(withGrain(cost + 1), size).ok, true);
   }
-});
-
-/**
- * 45쪽의 표 그대로다 — 경계는 `grain − 1 >= size`.
- *
- * | 잔여 군량 | 출전 | 거절 |
- * |---|---|---|
- * | `< cost` | ✕ | — |
- * | `= cost` | ○ | **✕** |
- * | `> cost` | ○ | ○ |
- */
-test('딱 최소 군량이면 매칭을 거절할 수 없다 — 3 · 4 · 5명 각각', () => {
-  for (const size of SIZES) {
-    assert.equal(canDeclineMatch(withGrain(size - 1), size).ok, false, `${size}명: 출전조차 못 한다`);
-    assert.equal(canDeclineMatch(withGrain(size), size).ok, false,
-      `${size}명: 딱 최소면 매칭된 상대와 반드시 싸운다`);
-    assert.equal(canDeclineMatch(withGrain(size + 1), size).ok, true, `${size}명: 하나 더 있으면 거절한다`);
-  }
-  // 같은 군량이라도 인원이 경계를 바꾼다 — 5는 4명이면 거절되고 5명이면 안 된다
-  assert.equal(canDeclineMatch(withGrain(5), 4).ok, true);
-  assert.equal(canDeclineMatch(withGrain(5), 5).ok, false);
-});
-
-test('거절할 수 없는 이유는 45쪽 안내문 그대로다 — 화면이 문구를 다시 적지 않는다', () => {
-  const why = canDeclineMatch(withGrain(3), 3);
-  assert.equal(why.ok, false);
-  assert.match(why.ok === false ? why.reason : '', /최소군량만 있을 때는 상대 매칭 시 거절을 할 수 없습니다/);
-});
-
-test('거절은 군량 −1이고 바닥에서는 던진다', () => {
-  assert.equal(MATCH_DECLINE_GRAIN, 1, '45쪽 목업의 「3소모」는 −1로 확정됐다 (§5-15)');
-  const p = withGrain(5);
-  assert.equal(declineMatch(p, 3).grain, 4);
-  assert.equal(p.grain, 5, '입력을 건드리지 않는다');
-  // 3 → 거절 불가. 조용히 넘기면 「눌렀는데 아무 일도 없다」가 된다
-  assert.throws(() => declineMatch(withGrain(3), 3), /거절을 할 수 없습니다/);
-});
-
-test('거절을 반복하면 참가비 자리에서 정확히 멈춘다', () => {
-  let p = withGrain(6);
-  let declines = 0;
-  while (canDeclineMatch(p, 3).ok) { p = declineMatch(p, 3); declines += 1; }
-  assert.equal(declines, 3, '6 → 5 → 4 → 3에서 멈춘다');
-  assert.equal(p.grain, grainCost(3), '참가비는 남아 있다 — 매칭된 상대와 싸울 수 있다');
-  assert.equal(canStartMatch(p, 3).ok, true);
 });
 
 // ── ② AI 상대 — 전투력이 눈금이다 (§5-32) ──────────────────────

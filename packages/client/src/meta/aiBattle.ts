@@ -1,7 +1,7 @@
 /**
  * AI 대전의 서버 왕복 (2026-10-15 — 판 시작을 서버가 굳힌다, 규칙은 `@samchess/meta`의 `aiBattle.ts`).
  *
- *  · 상대 찾기(`matchAiOnServer`) — 매칭 화면이 미리 만들어 두는 AI 상대. 시드는 서버가 뽑는다.
+ *  · 상대 정하기(`matchLadderOnServer`) — 지도의 AI 상대 다섯. 시드는 서버가 뽑는다.
  *  · 시작(`startAiOnServer`) — [전투준비]. 참가비 · 휴대품을 내고 명단을 굳힌다. **응답을 기다린 뒤 들어간다.**
  *  · 싸우는 동안 — 도적떼와 같은 수 업로더(`RaidIntentUploader`에 경로만 바꿔 쓴다).
  *  · 정산(`settleAiBattle`) — 사람이 낸 의도만 보낸다. 서버는 적어 둔 판만 한 번 정산한다.
@@ -9,7 +9,7 @@
  * **못 닿으면 `null`** — 부르는 쪽이 예전 방식(클라이언트 시드 · 로컬 반영)으로 물러난다. 「서버가 꺼져 있어도 게임은 돈다」
  * (§5-61). 그 판은 끊기면 이어 둘 수 없다 — 서버에 적힌 것이 없다.
  */
-import type { BattleMode, Intent } from '@samchess/rules';
+import type { Intent } from '@samchess/rules';
 import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RosterPick } from '@samchess/meta';
 import { authedFetch } from './storage.ts';
 import { migrateProfile } from '@samchess/meta';
@@ -32,10 +32,6 @@ async function post<T>(path: string, body: unknown): Promise<T | null> {
     return null;
   }
 }
-
-/** 상대를 찾는다 — 서버가 뽑은 시드와 그 시드로 만든 상대 */
-export const matchAiOnServer = (mode: BattleMode, picks: readonly RosterPick[], squadId: string | null) =>
-  post<{ seed: number; opponent: MatchOpponent }>('/battle/ai-match', { mode, picks, squadId });
 
 /**
  * 지도의 AI 상대(`/ladder/match`)를 정한다 — 갈래와 칸의 단계만 보낸다. 명단은 서버가 계정의 공격대로, 상대는 그 칸에 굳힌 것.
