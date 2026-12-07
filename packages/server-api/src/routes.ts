@@ -109,18 +109,18 @@ export function registerRoutes(app: FastifyInstance): void {
   };
 
   /**
-   * **나만의 AI 단계전** (2026-12-01, 기획자 결정 19) — 갈래(`field` · `siege`)만 보낸다. 명단은 서버가 계정의 공격대로 낸다.
-   * 정한 뒤는 AI 대전의 시작 · 덧붙이기 · 정산(`/battle/ai-*`) 그대로다. 지금 단계 · 상대는 계정(`profile.ladder`)에 있다.
+   * **AI 상대의 판** (2026-12-01 → 2026-12-07 출정하기 지도) — 갈래(`field` · `siege`)와 칸의 단계(`stage`)만 보낸다. 명단은 서버가 계정의 공격대로 낸다.
+   * 정한 뒤는 AI 대전의 시작 · 덧붙이기 · 정산(`/battle/ai-*`) 그대로다. 다섯 칸 · 격파는 계정(`profile.ladder`)에 있다.
    */
   app.post('/ladder/match', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (req.body ?? {}) as Partial<{ kind: string }>;
-    if (!LADDER_KINDS.includes(b.kind as LadderKind)) return reply.code(400).send({ error: 'invalid body' });
-    return sendAi(reply, await matchLadderAction(user.uid, b.kind as LadderKind));
+    const b = (req.body ?? {}) as Partial<{ kind: string; stage: number }>;
+    if (!LADDER_KINDS.includes(b.kind as LadderKind) || !Number.isInteger(b.stage) || b.stage! < 1) return reply.code(400).send({ error: 'invalid body' });
+    return sendAi(reply, await matchLadderAction(user.uid, b.kind as LadderKind, b.stage!));
   });
 
-  /** 출정 화면에 들어올 때 안 연 단계전 갈래의 1단계를 연다 (2026-12-06 기획자) — 처음부터 진짜 상대가 보이게 */
+  /** 출정 화면에 들어올 때 AI 상대 두 갈래의 벌을 연다 · 채운다 (2026-12-06 · 12-07 기획자) — 처음부터 진짜 상대가 지도에 서게 */
   app.post('/ladder/open', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });

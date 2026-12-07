@@ -36,22 +36,22 @@ const rejected = (r: { reason: string; code: string; params?: ReasonParams }) =>
 });
 
 /**
- * 1. **AI 단계전**의 상대 (2026-12-01, 기획자 결정 19, meta `ladder.ts`) — 명단은 계정의 공격대, 상대는 그 단계에 굳힌 것.
- * 처음 여는 갈래면 이 순간의 전투력으로 1단계 상대를 굳히므로 그것도 저장한다. 시드(판의 난수)는 서버가 뽑는다.
- * 그 뒤는 AI 대전의 시작 · 덧붙이기 · 정산 그대로이고, 이기면 정산이 다음 단계를 연다.
+ * 1. **AI 상대**의 판 (2026-12-01 → 2026-12-07 출정하기 지도, meta `ladder.ts`) — 명단은 계정의 공격대, 상대는 고른 칸(단계)에 굳힌 것.
+ * 처음 여는 갈래면 다섯 칸을 여므로 그것도 저장한다. 시드(판의 난수)는 서버가 뽑는다.
+ * 그 뒤는 AI 대전의 시작 · 덧붙이기 · 정산 그대로이고, 이기면 정산이 그 칸을 격파로 적는다(다섯을 다 깨면 다음 벌).
  */
-export async function matchLadderAction(uid: string, kind: LadderKind):
+export async function matchLadderAction(uid: string, kind: LadderKind, stage: number):
   Promise<AiAction<{ seed: number; opponent: MatchOpponent; profile: PlayerProfile }>> {
   const seed = randomInt(0, 2 ** 31);
   return mutateProfile<AiAction<{ seed: number; opponent: MatchOpponent; profile: PlayerProfile }>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
-    const r = matchLadder(profile, kind, seed);
+    const r = matchLadder(profile, kind, stage, seed);
     if (!r.ok) return { next: null, value: rejected(r) };
     return { next: r.profile, value: { ok: true, seed: r.ai.seed, opponent: aiOpponentOf(r.ai), profile: r.profile } };
   });
 }
 
-/** 출정 화면에 들어올 때 — 안 연 단계전 갈래의 1단계를 연다(시드는 서버가). 연 것이 없으면 저장하지 않는다 */
+/** 출정 화면에 들어올 때 — AI 상대 두 갈래의 벌을 연다 · 다섯으로 채운다(시드는 서버가). 바뀐 것이 없으면 저장하지 않는다 */
 export async function openLaddersAction(uid: string): Promise<AiAction<{ profile: PlayerProfile }>> {
   const seed = randomInt(0, 2 ** 31);
   return mutateProfile<AiAction<{ profile: PlayerProfile }>>(uid, (profile) => {

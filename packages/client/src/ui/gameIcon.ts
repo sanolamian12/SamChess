@@ -28,6 +28,8 @@ export const GAME_ICONS = {
   // 랭킹 「컬렉션」 줄 — 관우 꼬마 얼굴 메달 (2026-11-20, `build_icons_composed.py`의 `ic_rec_collection`)
   'rec-collection': 'icons/record/rec-collection.png',
   'goal-convert': 'icons/outcome/goal-convert.png',
+  // 출정하기 온라인 전투 지도의 군세 (2026-12-07 기획자) — 깃발을 금테 메달에
+  'goal-convert-badge': 'icons/outcome/goal-convert-badge.png',
   'goal-hpbelow': 'icons/outcome/goal-hpbelow.png',
   'goal-killcount': 'icons/outcome/goal-killcount.png',
   'goal-killtarget': 'icons/outcome/goal-killtarget.png',
@@ -50,6 +52,8 @@ export const GAME_ICONS = {
   'out-surrender': 'icons/outcome/out-surrender.png',
   'out-timelimit': 'icons/outcome/out-timelimit.png',
   'out-wipe': 'icons/outcome/out-wipe.png',
+  // 출정하기 지도의 격파한 AI 성 표 (2026-12-07 기획자) — 전멸 그림을 금테 메달에
+  'out-wipe-badge': 'icons/outcome/out-wipe-badge.png',
   'emperor': 'icons/officer/emperor.png',
   'grade-score': 'icons/officer/grade-score.png',
   'mode-3v3': 'icons/officer/mode-3v3.png',
@@ -63,6 +67,8 @@ export const GAME_ICONS = {
   'stat-power-badge': 'icons/stat/stat-power-badge.png',
   'stat-crit-badge': 'icons/stat/stat-crit-badge.png',
   'opp-ai': 'icons/officer/opp-ai.png',
+  // 출정하기 지도의 AI 상대 표 · 상대 상세의 이름 옆 (2026-12-07 기획자) — AI 그림을 금테 메달에
+  'opp-ai-badge': 'icons/officer/opp-ai-badge.png',
   'opp-online': 'icons/officer/opp-online.png',
   'st-healthy': 'icons/officer/st-healthy.png',
   'st-injured': 'icons/officer/st-injured.png',
@@ -102,8 +108,6 @@ export const GAME_ICONS = {
   'mk-checkout': 'icons/shop/mk-checkout.png',
   // 보관함 「가나다」 정렬 — 축하 두루마리 그림을 그대로(재사용, `build_ui.py`가 `ui/cel-scroll.png`로 굽는다, 2026-11-28)
   'cel-scroll': 'ui/cel-scroll.png',
-  /** 출정하기 AI 챌린지의 [도전!] 도장 — 레벨업 축하 팔뚝(2026-12-06 기획자) */
-  'cel-levelup': 'ui/cel-levelup.png',
   'mk-soldout': 'icons/shop/mk-soldout.png',
   'mk-stock': 'icons/shop/mk-stock.png',
   'mk-storage': 'icons/shop/mk-storage.png',

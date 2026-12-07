@@ -499,6 +499,10 @@ def build() -> dict[str, Image.Image]:
         "ic_stat_crit_badge": medal(trim(Image.open(ICONS / "stat" / "ic_stat_crit.png").convert("RGBA")), bg=DARK, fill=.8),
         # 병영 튜토리얼 종이의 「눌러서 시작」 표 (2026-12-01 기획자) — 스킬 미리보기(`control/ic_skill_preview.png`)를 같은 금테 메달에
         "ic_skill_preview_badge": medal(trim(Image.open(ICONS / "control" / "ic_skill_preview.png").convert("RGBA")), bg=DARK, fill=.8),
+        # 출정하기 지도 (2026-12-07 기획자) — 격파한 AI 성 표(전멸 `out_wipe`)를 같은 금테 메달에
+        "ic_out_wipe_badge": medal(trim(Image.open(icon_path("ic_out_wipe")).convert("RGBA")), bg=DARK, fill=.86),
+        # 군세 표(2026-12-07 기획자 둘째) — 온라인 전투 지도의 깃발을 같은 금테 메달에
+        "ic_goal_convert_badge": medal(trim(Image.open(icon_path("ic_goal_convert")).convert("RGBA")), bg=DARK, fill=.86),
         # 그 밖
         "ic_grade_score": on_canvas(*[(fit(trim(pub(f"icons/grade-{g}.png")), 120), (8 + i * 32, 68 - (2 - abs(i - 2)) * 14))
                                       for i, g in enumerate(["d", "c", "b", "a", "s"])]),
@@ -571,7 +575,17 @@ def main() -> int:
         (PUB / "icons" / "facility").mkdir(parents=True, exist_ok=True)
         empty_hand(Image.open(guide).convert("RGBA")).save(PUB / "icons" / "facility" / "empty-hand.png", optimize=True)
         print("빈손 → public/icons/facility/empty-hand.png (가이드의 원 안)")
+    # AI 상대 표(2026-12-07 기획자) — 가이드(`officer/icc_opp_ai_crop_아이콘화 예시.png`)에 그어 둔 원 안을 금테 메달에. 빈손과 같은 자르기
+    ai_guide = ICONS / "officer" / "icc_opp_ai_crop_아이콘화 예시.png"
+    ai_badge = None
+    if ai_guide.exists():
+        ai_badge = empty_hand(Image.open(ai_guide).convert("RGBA"))
+        ai_badge.alpha_composite(RING)
+    else:
+        print(f"  · ic_opp_ai_badge: 가이드({ai_guide.relative_to(ROOT)})가 없어 다시 굽지 않는다")
     icons = build()
+    if ai_badge is not None:
+        icons["ic_opp_ai_badge"] = ai_badge
     for k, im in icons.items():
         icon_path(k).parent.mkdir(parents=True, exist_ok=True)
         im.save(icon_path(k), optimize=True)

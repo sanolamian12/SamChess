@@ -46,13 +46,13 @@ import { readMilestones } from './milestone.ts';
 import { PIECE_TYPES } from './roster.ts';
 import { SQUAD_SLOTS, slotOf } from './squads.ts';
 import { normalizePolicy } from './garrisonPolicy.ts';
-import { LADDER_KINDS } from './ladder.ts';
+import { LADDER_KINDS, LADDER_TOWNS } from './ladder.ts';
 import { FORGE_MAX_LEVEL, forgeQuota } from './forge.ts';
 import type {
   AcademyDone, AcademyState, AiBattleState, ForgeDone, ForgeState, AiBattleStatus, BattleResult, CarriedBattle, CollectionProgress, GrowthStep, InPlayItem, MailboxEntry,
   MatchPick, MatchRow,
   OfficerInstance, OpponentKind,
-  LadderKind, PlayerProfile, RaidState, RaidStatus, RecordTally, RosterPick, SiegeDefender, Squad, SquadCell, StatPick, TutorialProgress,
+  LadderFoe, LadderKind, PlayerProfile, RaidState, RaidStatus, RecordTally, RosterPick, SiegeDefender, Squad, SquadCell, StatPick, TutorialProgress,
 } from './types.ts';
 
 /** v1의 보유 장수 — 평면 배열 둘. `tactics`는 Lv6·7 탓에 `statPicks`보다 길다 */
@@ -753,23 +753,36 @@ function readAiBattle(raw: unknown): AiBattleState | undefined {
 const isPolicy = (p: unknown): boolean =>
   isRecord(p) && isRecord(p.stances) && Array.isArray(p.tactics) && Array.isArray(p.skills);
 
-/** AI 단계전 — 갈래마다 단계 · 상대. 알아볼 수 없는 갈래는 버린다(1단계부터 다시 연다) */
+/**
+ * AI 상대 다섯 — 갈래마다 벌(첫 단계 · 칸들 · 격파). 알아볼 수 없는 갈래는 버린다(다시 연다).
+ * **옛 꼴(2026-12-06까지 — `{stage, foe}` 한 칸)은 그 칸을 벌의 첫 칸으로 접는다** — 나머지 넷은 서버가 다음에 열 때 채운다(`openLadders`).
+ * 옛 칸에는 지명이 없어 단계로 하나 고른다.
+ */
 function readLadder(raw: unknown): PlayerProfile['ladder'] | undefined {
   if (!isRecord(raw)) return undefined;
   const out: NonNullable<PlayerProfile['ladder']> = {};
+  const readFoe = (f: unknown, fallbackTown: string): LadderFoe | null => {
+    if (!isRecord(f) || !Array.isArray(f.entries)) return null;
+    const entries = f.entries.filter((e): e is Record<string, unknown> =>
+      isRecord(e) && typeof e.officer === 'string' && isPiece(e.piece)) as unknown as RosterEntry[];
+    if (entries.length === 0) return null;
+    return {
+      town: typeof f.town === 'string' && (LADDER_TOWNS as readonly string[]).includes(f.town) ? f.town : fallbackTown,
+      entries, power: num(f.power, 0),
+      ...(isPolicy(f.policy) ? { policy: f.policy as unknown as NonNullable<SiegeDefender['policy']> } : {}),
+      ...(f.beaten === true ? { beaten: true as const } : {}),
+    };
+  };
   for (const kind of LADDER_KINDS) {
     const s = raw[kind];
-    if (!isRecord(s) || !isRecord(s.foe) || !Array.isArray(s.foe.entries) || !Number.isFinite(num(s.stage, NaN))) continue;
-    const entries = s.foe.entries.filter((e): e is Record<string, unknown> =>
-      isRecord(e) && typeof e.officer === 'string' && isPiece(e.piece)) as unknown as RosterEntry[];
-    if (entries.length === 0) continue;
-    out[kind] = {
-      stage: Math.max(1, Math.floor(num(s.stage, 1))),
-      foe: {
-        entries, power: num(s.foe.power, 0),
-        ...(isPolicy(s.foe.policy) ? { policy: s.foe.policy as unknown as NonNullable<SiegeDefender['policy']> } : {}),
-      },
-    };
+    if (!isRecord(s) || !Number.isFinite(num(s.stage, NaN))) continue;
+    const stage = Math.max(1, Math.floor(num(s.stage, 1)));
+    const townAt = (i: number): string => LADDER_TOWNS[(stage + i + (kind === 'siege' ? 7 : 0)) % LADDER_TOWNS.length]!;
+    const foes = Array.isArray(s.foes)
+      ? s.foes.map((f, i) => readFoe(f, townAt(i)))
+      : [readFoe(s.foe, townAt(0))];
+    if (foes.length === 0 || foes.some((f) => f === null)) continue;
+    out[kind] = { stage, foes: foes as LadderFoe[] };
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
