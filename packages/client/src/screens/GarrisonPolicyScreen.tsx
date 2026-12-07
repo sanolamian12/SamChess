@@ -90,7 +90,7 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   /** 카드 좌표 — 부대 편집의 저장 흐름에서 막 정한(아직 저장 전) 배치. 없으면 저장된 배치 */
   deploy?: SquadCell[];
   onBack: () => void;
-  /** 머리의 [도시로] — 부대 편집 안에서 열리면 편집기가 넘긴다(그쪽이 묻는다). 없으면 문맥의 길 */
+  /** 머리의 [도시로] — 부대 편집 안에서 열리면 편집기가 넘긴다(그쪽이 **혼자** 묻는다 — 이 화면은 안 묻는다). 없으면 문맥의 길(고친 것이 있으면 이 화면이 묻는다) */
   onHome?: () => void;
   /** 저장한 계정 — 저장은 계정 큐가 보낸다(부대는 클라이언트 소유) */
   onChange: (next: PlayerProfile) => void;
@@ -394,7 +394,8 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
       className="scr-squad-edit scr-garrison-policy"
       account={currentSession()?.email ?? null}
     >
-      <PlaceBar title={t('gp.title')} onHome={() => tryLeave(onHome ?? home)}
+      {/* 부대 편집 안에서 열렸으면(`onHome`) 편집기가 한 번만 묻는다 — 여기서도 물으면 「나가기」를 두 번 누르게 된다 (2026-12-07) */}
+      <PlaceBar title={t('gp.title')} onHome={onHome ?? (() => tryLeave(home))}
         data={{ 'data-screen': 'garrisonPolicy', 'data-squad': squad.id, 'data-tab': tab, 'data-dirty': anyDirty ? '1' : '0' }} />
 
       <div className="place-body">
