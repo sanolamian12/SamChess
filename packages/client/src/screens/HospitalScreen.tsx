@@ -41,7 +41,7 @@ import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { CityBonusMark, Sentence, Span, formatSpan } from './CityBonus.tsx';
-import { formatHealLeft } from './healTime.ts';
+import { formatHealLeft, formatHealLeftShort } from './healTime.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { GameIcon, IconCount } from './GameIcon.tsx';
@@ -62,7 +62,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
   onBack: () => void;
   onChange: (next: PlayerProfile) => void;
 }): React.JSX.Element {
-  const lang = useLang();
+  useLang(); // 언어가 바뀌면 다시 그린다
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), REDRAW_MS);
@@ -128,38 +128,40 @@ export function HospitalScreen({ profile, onBack, onChange }: {
     >
       <PlaceBar title={t('place.hospital')} onHome={onBack} />
 
-      {/* 운영 현황판 — 제목 바 바로 밑(대장간의 `.frg-status`와 같은 자리) */}
+      {/* 운영 현황판 — 농지와 같은 틀(2026-12-07 기획자): 윗줄 두 칸(건물 아이콘 + 레벨 | 치료실 ×n · 부상 장수 ×n),
+          아랫줄 한 줄 요약(치료실마다 상태 그림 + 남은 시간) */}
       <div className="place-panel hsp-status" data-field="status">
-        <div className="hsp-summary">
+        <div className="bst-top">
           <span data-field="level"><BuildingLevel id="hospital" name={buildingNameText('hospital')} level={buildingLevel(profile, 'hospital')} /></span>
           {/* 「치료실 3개 · 부상 장수 2명」을 그림 + 수로(기획자 2026-10-26) — 이름은 올리면 */}
-          <span data-field="rooms"><IconCount name="hosp-ward" label={t('hospital.summary.rooms', { n: rooms })} n={rooms} /></span>
-          <span data-field="injured"><IconCount name="st-injured" label={t('hospital.summary.injured', { n: injured.length })} n={injured.length} /></span>
+          <span className="bst-side bst-row">
+            <span data-field="rooms"><IconCount name="hosp-ward" label={t('hospital.summary.rooms', { n: rooms })} n={rooms} /></span>
+            <span data-field="injured"><IconCount name="st-injured" label={t('hospital.summary.injured', { n: injured.length })} n={injured.length} /></span>
+          </span>
         </div>
         {rooms <= 0 ? (
           <p className="hint" data-field="notBuilt">{t('hospital.notBuilt')}</p>
         ) : (
-          <ol className="hsp-wards">
-            {wards.map((w, i) => (
-              <li key={i} className="hsp-ward" data-ward={i + 1} data-state={w.state}>
-                <span className="hsp-ward-st">
-                  {/* 상태 그림 — 치료 중(탕약) · 쿨타임(모래시계 놓인 침상) · 빈 방(침상). 「치료실 n」 이름은 걷었다(기획자 2026-10-26) */}
+          /* 한 줄 — 치료실(최대 다섯)마다 상태 그림 하나와 남은 시간. 누가 누웠는지 · 상태 글은 올리면(`title`) —
+             옛 「치료 중 · 조운 (37분)」 줄은 방이 늘면 판이 길어졌다 */
+          <ol className="bst-line hsp-wards">
+            {wards.map((w, i) => {
+              const text = w.state === 'healing'
+                ? `${t('hospital.ward.healing', { name: nameOf(w.officer) })} ${t('hospital.ward.healing.time', { time: formatLeft(w.healedAt - now) })}`
+                : w.state === 'cooldown' ? t('hospital.ward.cooldown', { time: formatLeft(w.freeAt - now) })
+                  : t('hospital.ward.empty');
+              return (
+                <li key={i} className="hsp-ward" data-ward={i + 1} data-state={w.state} title={text}
+                  data-officer={w.state === 'healing' ? w.officer : undefined}>
+                  {/* 상태 그림 — 치료 중(탕약) · 쿨타임(모래시계 놓인 침상) · 빈 방(침상) */}
                   <GameIcon name={w.state === 'healing' ? 'st-healing' : w.state === 'cooldown' ? 'hosp-cooldown' : 'hosp-ward'}
-                    label={t('hospital.ward', { n: i + 1 })} className="hsp-ward-ic" />
-                  {/* 이름과 남은 시간을 **두 문구**로 — 몽골어는 한 줄에 다 안 들어가 두 줄이 되므로
-                      시간을 통째로 다음 줄로 내린다(기획자 지정). 다른 언어는 한 줄 그대로 */}
-                  {w.state === 'healing' ? (
-                    <>
-                      {t('hospital.ward.healing', { name: nameOf(w.officer) })}
-                      {lang === 'mn' ? <br /> : ' '}
-                      <span className="hsp-ward-time">{t('hospital.ward.healing.time', { time: formatLeft(w.healedAt - now) })}</span>
-                    </>
-                  ) : w.state === 'cooldown'
-                      ? t('hospital.ward.cooldown', { time: formatLeft(w.freeAt - now) })
-                      : t('hospital.ward.empty')}
-                </span>
-              </li>
-            ))}
+                    label={text} className="hsp-ward-ic" />
+                  {w.state !== 'empty' && (
+                    <span className="hsp-ward-time">{formatHealLeftShort((w.state === 'healing' ? w.healedAt : w.freeAt) - now)}</span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>

@@ -195,7 +195,7 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
 
       {/* 현황판 — 두 칸(레벨 | 🌾 +n/시간) 아래 「도적단 출현」, 그 아래 「파수꾼 배치」와 자리 다섯 */}
       <div className="place-panel frm-status" data-field="status">
-        <div className="frm-top">
+        <div className="bst-top frm-top">
           <span data-field="level"><BuildingLevel id="farm" name={buildingNameText('farm')} level={level} /></span>
           {/* 군량 아이콘 — 장터·병영·출정하기와 같은 그림(`GrainCost`) */}
           <span className="frm-rate" data-field="grainPerHour" data-n={grainPerHour(profile)}>
@@ -208,7 +208,7 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
         {level <= 0 ? (
           <p className="hint" data-field="notBuilt">{t('farm.notBuilt')}</p>
         ) : (
-          <dl className="frm-info">
+          <dl className="bst-line frm-info">
             <div className="frm-line frm-raid" data-field="raid" data-raid={raid?.status ?? 'none'}>
               {/* 도적단 출현 (n 명) — 출몰한 순간에 굳은 수(`raid.bandits`). 도적떼가 없으면 수를 안 붙인다 (2026-11-16 기획자) */}
               {/* 앞의 그림은 꼬마 도적(전투 판의 도적 시트 0번 칸 — 다섯이 한 벌 `bandit`) — 초상화 아이콘을 갈았다 (2026-11-16 기획자) */}

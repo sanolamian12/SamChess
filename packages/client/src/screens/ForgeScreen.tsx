@@ -205,29 +205,29 @@ export function ForgeScreen({ profile, onBack, onChange }: {
     >
       <PlaceBar title={t('place.forge')} onHome={onBack} />
 
-      {/* 현황판 — 대장간 레벨 · 연구한 병기 · 연구 중 (태학과 같은 세 줄) */}
+      {/* 현황판 — 농지와 같은 틀(2026-12-07 기획자): 윗줄 두 칸(건물 아이콘 + 레벨 | 연구 n/15 · 연구한 병기),
+          아랫줄 한 줄 요약(연구 중) */}
       <div className="place-panel frg-status frg-rs-status" data-field="status" ref={statusRef}>
-        <div className="frg-summary">
+        <div className="bst-top">
           <span data-field="level"><BuildingLevel id="forge" name={buildingNameText('forge')} level={level} /></span>
-          <span data-field="doneCount">{t('forge.summary.done', { done: done.length, max: total })}</span>
+          <span className="bst-side">
+            <span data-field="doneCount">{t('forge.summary.done', { done: done.length, max: total })}</span>
+            {done.length > 0 && (
+              <span className="acd-chips frg-rs-chips" data-field="researched">
+                {done.map((d) => (
+                  <button key={d.id} type="button" className="frg-rs-chip" data-action="peekDone" data-item={d.id}
+                    aria-label={itemName(d)} aria-expanded={peek?.id === d.id} onClick={() => openPeek(d.id)}>
+                    <img src={`blacksmith/${d.id}.png`} alt="" draggable={false} />
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
         </div>
         {level <= 0 ? (
           <p className="hint" data-field="notBuilt">{t('forge.notBuilt')}</p>
         ) : (
-          <dl className="acd-rows">
-            <dt>{t('forge.researched')}</dt>
-            <dd data-field="researched">
-              {done.length === 0 ? <span className="acd-none">{t('forge.researched.none')}</span> : (
-                <span className="acd-chips frg-rs-chips">
-                  {done.map((d) => (
-                    <button key={d.id} type="button" className="frg-rs-chip" data-action="peekDone" data-item={d.id}
-                      aria-label={itemName(d)} aria-expanded={peek?.id === d.id} onClick={() => openPeek(d.id)}>
-                      <img src={`blacksmith/${d.id}.png`} alt="" draggable={false} />
-                    </button>
-                  ))}
-                </span>
-              )}
-            </dd>
+          <dl className="bst-line">
             <dt>{t('forge.current')}</dt>
             <dd data-field="current" data-state={research ? 'researching' : 'idle'}>
               {research ? (

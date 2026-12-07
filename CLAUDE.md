@@ -326,7 +326,7 @@ TypeScript는 타입 검사와 `.d.ts` 생성에만 쓴다(`emitDeclarationOnly`
   그림 안의 글자(배치 판 좌표 · 튜토리얼 도장 · 지도 위 이름 등)만 예외. 상수는 `screens/fontFloor.ts`이고 **글자를 재서 줄이는 코드도 그 밑으로 안 간다**(`useFitText` · `useFitNames` 등 — 그래도 안 들면 접는다).
   좁아서 안 들면 글자를 줄이지 말고 칸을 다시 짠다. 확인은 `tools/font_audit.ts`(보이는 글자의 실제 크기 · 잘림을 화면마다 잰다) →
   `tools/build_font_board.py`(점검판 `Design/글자크기점검/점검판.html`). **장수 레벨은 목록에서 열로 두지 않고 이름 오른쪽 배지**(`LevelBadge` ·
-  `ui/levelBadge.ts`, 그림 `public/icons/level/lv-{1..10}.png` ← `npm run ui`) — 장수 상세 · 전투 장수 팝업도 같은 배지다. **건물 레벨도 글자 대신 배지**(2026-11-19 — `BuildingLevelBadge` · `BuildingLevel`, 그림 `lv-` 옆의 `bld-{1..5}.png`, 0은 「없음」). **상단 판(현황 판)의 도시 · 건물 레벨 배지는 궁궐 현황판 크기 하나**(2026-11-27 기획자 — 높이 `--top-lv-h` 2.22rem · 별빛 `--top-lv-glow` 3.24배, `style.css`의 `.place-panel:is(…)` 목록. 상단 판을 새로 만들면 그 목록에 더한다). 문장 속 레벨 · 도시 레벨은 글자 그대로.
+  `ui/levelBadge.ts`, 그림 `public/icons/level/lv-{1..10}.png` ← `npm run ui`) — 장수 상세 · 전투 장수 팝업도 같은 배지다. **건물 레벨도 글자 대신 배지**(2026-11-19 — `BuildingLevelBadge` · `BuildingLevel`, 그림 `lv-` 옆의 `bld-{1..5}.png`, 0은 「없음」). **상단 판(현황 판)의 도시 · 건물 레벨 배지는 궁궐 현황판 크기 하나**(2026-11-27 기획자 — 높이 `--top-lv-h` 2.22rem · 별빛 `--top-lv-glow` 3.24배, `style.css`의 `.place-panel:is(…)` 목록. 상단 판을 새로 만들면 그 목록에 더한다). **건물 아이콘과 배지와의 틈도 궁궐 줄 하나**(2026-12-07 기획자 — 아이콘 `--top-bld-ic` 2.223rem · 틈 `--top-bld-gap` .495rem · 배지 칸 폭 `--top-lv-w`, 같은 꼴의 목록). 농지 · 태학 · 병원 · 대장간 현황판은 한 틀이다 — 윗줄 두 칸(아이콘 + 배지 | 건물 정보, `.bst-top`) · 아랫줄 한 줄 요약(`.bst-line`). 문장 속 레벨 · 도시 레벨은 글자 그대로.
 - **어느 화면에도 스크롤이 없다 — 세로 · 가로 모두** (2026-11-25 기획자). 넘치면 쪽 넘김(`Pager`)이나 칸을 다시 짜서 맞추고,
   `overflow: auto | scroll`은 쓰지 않는다(그날 32곳을 `hidden`으로 바꿨다 — 넘친 것은 이제 잘려 보이니 그 화면을 고친다).
   **한 축만 `hidden`으로 적지 않는다** — `overflow-y: hidden`만 두면 브라우저가 다른 축을 `auto`로 계산해 가로로 스크롤된다

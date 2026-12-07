@@ -161,9 +161,13 @@ try {
   if (wards.filter((w) => w.startsWith('healing')).length !== 2) fail('치료 중인 방이 둘이 아니다');
   if (!await page.$('[data-action="admit"][disabled]')) fail('빈 방이 없는데 [입원시키기]가 켜져 있다');
   if (await page.$('[data-action="admit"].primary')) fail('꺼진 [입원시키기]가 옥색 목판이다');
-  // 몽골어만 남은 시간이 다음 줄이다(기획자 지정) — 나머지 언어는 한 줄
-  const brs = await page.$$eval('.hsp-ward[data-state="healing"] .hsp-ward-st br', (els) => els.length);
-  if ((LANG === 'mn') !== (brs > 0)) fail(`치료 중 줄의 줄바꿈이 어긋났다 — 언어 ${LANG || 'ko'}, <br> ${brs}개`);
+  // 현황판 아랫줄은 한 줄 요약이다(2026-12-07 기획자 — 농지와 같은 틀) — 치료실 칸이 모두 같은 줄 · 판 안에
+  const line = await page.$eval('.hsp-wards', (ol) => {
+    const box = ol.getBoundingClientRect();
+    const tops = [...ol.children].map((li) => Math.round(li.getBoundingClientRect().top));
+    return { rows: new Set(tops).size, over: [...ol.children].some((li) => li.getBoundingClientRect().right > box.right + 1) };
+  });
+  if (line.rows !== 1 || line.over) fail(`치료실 줄이 한 줄이 아니다 — 언어 ${LANG || 'ko'}, 줄 ${line.rows} · 넘침 ${line.over}`);
   const why = await page.textContent('.stw[data-say="admitBlocked"] [data-field="guideText"]');
   ok(`치료 중 둘 · 단추 꺼짐 — "${why}"`);
   await shot('hsp-04-full');

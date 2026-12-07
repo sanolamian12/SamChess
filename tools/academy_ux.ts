@@ -223,7 +223,7 @@ try {
   const server2 = (await getProfile(uid))!;
   if (server2.academy?.notice?.length) fail('[확인]했는데 서버의 notice가 남았다');
   if (!server2.academy?.done.some((d) => d.tactic === 'jeung-pok-plus')) fail('서버의 done에 증폭+가 없다');
-  if (!grants) await toAcademy();
+  if (!await page.$('.scr-building-academy')) await toAcademy();
   if (!await page.$('[data-field="researched"] .acd-chip[data-tactic="jeung-pok-plus"]')) fail('현황판에 증폭+ 칩이 없다');
   ok('확인 → 서버 notice 비움 · done에 증폭+ · 현황판 칩');
 

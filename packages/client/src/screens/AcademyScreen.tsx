@@ -191,30 +191,30 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     >
       <PlaceBar title={t('place.academy')} onHome={onBack} />
 
-      {/* 현황판 — 태학 레벨 · 연구된 책략 · 연구 중 (기획자 지정 세 줄) */}
+      {/* 현황판 — 농지와 같은 틀(2026-12-07 기획자): 윗줄 두 칸(건물 아이콘 + 레벨 | 개량 n/5 · 연구된 책략),
+          아랫줄 한 줄 요약(연구 중) */}
       <div className="place-panel acd-status" data-field="status" ref={statusRef}>
-        <div className="acd-summary">
+        <div className="bst-top">
           <span data-field="level"><BuildingLevel id="academy" name={buildingNameText('academy')} level={level} /></span>
-          <span data-field="doneCount">{t('academy.summary.done', { done: done.length, max: ACADEMY_MAX_LEVEL })}</span>
+          <span className="bst-side">
+            <span data-field="doneCount">{t('academy.summary.done', { done: done.length, max: ACADEMY_MAX_LEVEL })}</span>
+            {done.length > 0 && (
+              <span className="acd-chips" data-field="researched">
+                {/* 누르면 그 연구 한 장이 현황판 바로 아래에 뜬다 — 옛 [완료된 연구] 판을 대신한다(2026-10-23 기획자 지정) */}
+                {done.map((d) => (
+                  <button key={d.id} type="button" className="acd-chip-btn" data-action="peekDone" data-tactic={d.id}
+                    aria-label={pickTacticName(d)} aria-expanded={peek?.id === d.id} onClick={() => openPeek(d.id)}>
+                    <TacticIcon id={d.id} className="acd-chip" label={pickTacticName(d)} />
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
         </div>
         {level <= 0 ? (
           <p className="hint" data-field="notBuilt">{t('academy.notBuilt')}</p>
         ) : (
-          <dl className="acd-rows">
-            <dt>{t('academy.researched')}</dt>
-            <dd data-field="researched">
-              {done.length === 0 ? <span className="acd-none">{t('academy.researched.none')}</span> : (
-                <span className="acd-chips">
-                  {/* 누르면 그 연구 한 장이 현황판 바로 아래에 뜬다 — 옛 [완료된 연구] 판을 대신한다(2026-10-23 기획자 지정) */}
-                  {done.map((d) => (
-                    <button key={d.id} type="button" className="acd-chip-btn" data-action="peekDone" data-tactic={d.id}
-                      aria-label={pickTacticName(d)} aria-expanded={peek?.id === d.id} onClick={() => openPeek(d.id)}>
-                      <TacticIcon id={d.id} className="acd-chip" label={pickTacticName(d)} />
-                    </button>
-                  ))}
-                </span>
-              )}
-            </dd>
+          <dl className="bst-line">
             <dt>{t('academy.current')}</dt>
             <dd data-field="current" data-state={research ? 'researching' : 'idle'}>
               {research && researchDef ? (

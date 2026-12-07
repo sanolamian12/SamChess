@@ -12,3 +12,11 @@ export function formatHealLeft(ms: number): string {
   if (ms < MS_PER_MIN) return t('hospital.time.underMin');
   return t('hospital.time.min', { m: Math.ceil(ms / MS_PER_MIN) });
 }
+
+/**
+ * 짧은 표기 — 병원 현황판 아랫줄의 치료실 칸(한 줄에 다섯 칸, 2026-12-07). 「1분 이내」 대신 「1분」 —
+ * 몽골어 「1 минутаас бага」는 칸 셋만 돼도 판을 넘쳤다. 분 단위 올림이라 뜻은 같다(「1분 남짓 안」).
+ */
+export function formatHealLeftShort(ms: number): string {
+  return t('hospital.time.min', { m: Math.max(1, Math.ceil(ms / MS_PER_MIN)) });
+}
