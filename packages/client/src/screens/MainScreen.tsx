@@ -84,6 +84,7 @@ import { useEffect, useState } from 'react';
 import { GameIcon } from './GameIcon.tsx';
 import { CityRenameButton } from './CityRename.tsx';
 import { Steward } from './Steward.tsx';
+import { WarSticker } from './WarPanel.tsx';
 import { forgeCallKeys, markForgeCalled } from './forgeSeen.ts';
 import { stewardTier } from '@samchess/meta';
 
@@ -286,7 +287,7 @@ export interface MainRaid {
   onFight: () => void;
 }
 
-export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, raid, forge }: {
+export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, raid, forge, war }: {
   profile: PlayerProfile;
   /** 서버가 고친 계정으로 갈아 끼운다 — 우편 받기 뒤 */
   onChange: (next: PlayerProfile) => void;
@@ -303,6 +304,8 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   raid?: MainRaid | null;
   /** 병기 제작 — 도적떼 단추 밑의 초록 두루마리 [병기구 제작 m:ss] / [제작 완료] (2026-11-23 기획자). 없으면 안 그린다 */
   forge?: MainForge | null;
+  /** 받은 선전포고 — 알림 묶음 맨 위의 [선전포고 m:ss] 스티커, 누르면 병영 (2026-12-08 기획자). 없으면 안 그린다 */
+  war?: { deadline: number; onGo: () => void } | null;
 }): React.JSX.Element {
   useLang();
   const [band] = useState(currentBand);
@@ -495,8 +498,9 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             <span className="stat" data-field="officers"><i><GameIcon name="tab-officer" label={t('main.officers')} /></i><b>{poolUsed(profile)}/{poolCap(profile)}</b></span>
             <span className="stat" data-field="grain"><i><GameIcon name="res-grain" label={t('main.grain')} /></i><b>{profile.grain}</b></span>
           </div>
-          {(raid || forge) && (
+          {(raid || forge || war) && (
           <div className="city-alerts">
+          {war && <WarSticker deadline={war.deadline} onGo={war.onGo} />}
           {raid && (
             <div className="city-raid" data-field="raid" data-raid={raid.status}>
               {raid.status === 'pending' ? (

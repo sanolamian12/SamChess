@@ -31,7 +31,8 @@ import { rosterPower } from './power.ts';
 import { toRosterEntries, validateRoster } from './roster.ts';
 import { PRESENCE_PING_MS } from './siege.ts';
 import { attackSquadOf, squadById, squadDeployment } from './squads.ts';
-import { sortieGate } from './tutorial.ts';
+import { garrisonGate } from './garrison.ts';
+import { sortieGate, sortieTutorialsDone } from './tutorial.ts';
 import type { MetaResult, PlayerProfile } from './types.ts';
 
 /** 건 쪽이 [예]를 누른 순간부터 상대의 [수락]까지 (기획자 2026-12-01) */
@@ -185,6 +186,23 @@ export function warReadyGate(profile: PlayerProfile, size: number): MetaResult {
   return { ok: true };
 }
 
+/**
+ * 받은 쪽이 **응전할 수 있는 사람인가** (2026-12-08 기획자) — 출정 목록 · 선전포고 · 응전 셋이 같은 것을 본다.
+ * 출정의 문(`warReadyGate`)과 다른 것은 하나 — **도적떼가 출몰만 했으면 막지 않는다.** 그때 응전할지는 받은 사람이 고른다
+ * (화면이 「도적떼를 두고 응전하시겠습니까?」를 한 번 더 묻는다). 도적떼와 **싸우는 중**이면 막는다.
+ * `size`는 받은 쪽 공격대의 인원(참가비).
+ */
+export function warAnswerGate(profile: PlayerProfile, size: number): MetaResult {
+  if (!sortieTutorialsDone(profile)) return no('tutorial.required', '전투 기초 튜토리얼을 먼저 마치셔야 합니다');
+  const garrison = garrisonGate(profile);
+  if (!garrison.ok) return garrison;
+  if (profile.raid?.status === 'fighting') return no('raid.fighting', '도적떼와 싸우는 중입니다');
+  if (fightingAi(profile)) return no('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
+  const grain = canStartMatch(profile, size);
+  if (!grain.ok) return { ...grain, code: 'war.noGrain' };
+  return { ok: true };
+}
+
 /** 선전포고를 걸 수 있는가 — 서버가 그 순간의 값을 모아 부른다 */
 export interface DeclareFacts {
   attacker: PlayerProfile;
@@ -195,6 +213,8 @@ export interface DeclareFacts {
   defenderBusy: boolean;
   /** 상대의 공격대가 성립하는가 — 아니면 수락해도 설 부대가 없다 */
   defenderHasSquad: boolean;
+  /** 상대가 지금 응전할 수 있는가(`warAnswerGate`) — 못 하면 걸지 못한다(2026-12-08 기획자) */
+  defenderReady: boolean;
   /** 내가 건 · 상대가 받은 열린 선전포고가 있는가 */
   attackerOpen: boolean;
   defenderOpen: boolean;
@@ -209,6 +229,7 @@ export function declareGate(f: DeclareFacts): MetaResult {
   if (!f.defenderOnline) return no('war.offline', '그 도시는 방금 접속을 끊었습니다');
   if (f.defenderBusy) return no('war.busy', '그 도시는 지금 전투 중입니다');
   if (!f.defenderHasSquad) return no('war.noFoeSquad', '그 도시는 지금 공격대가 없습니다');
+  if (!f.defenderReady) return no('war.foeUnready', '그 도시는 지금 응전할 수 없습니다');
   if (f.attackerOpen) return no('war.pending', '걸어 두신 선전포고가 이미 있습니다');
   if (f.defenderOpen) return no('war.engaged', '그 도시는 다른 선전포고를 받고 있습니다');
   if (f.cooldownSec !== null) {

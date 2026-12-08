@@ -550,13 +550,16 @@ export function App(): React.JSX.Element {
   const tutorialRef = useRef(tutorialNow);
   tutorialRef.current = tutorialNow;
   const [incomingWar, setIncomingWar] = useState<WarView | null>(null);
+  /** 받은 선전포고의 응답 마감(화면 시계) — 메인의 스티커가 센다. 응답을 기다리는 동안만 */
+  const [warDeadline, setWarDeadline] = useState<number | null>(null);
   const pingNow = useRef<() => void>(() => {});
   useEffect(() => {
     if (!profile) return;
     const ping = (): void => {
       if (document.visibilityState !== 'visible') return;
       void pingPresence(busyRef.current, tutorialRef.current).then((w) => {
-        if (w && w.role === 'defender' && w.status === 'delivered') setIncomingWar((cur) => cur ?? w);
+        // 한 사람에게 열린 선전포고는 하나뿐이다(서버) — 다른 id가 왔으면 들고 있던 것은 이미 끝났다(끝 알림이 덜 닫혔어도 새것으로)
+        if (w && w.role === 'defender' && w.status === 'delivered') setIncomingWar((cur) => (cur && cur.id === w.id ? cur : w));
       });
     };
     pingNow.current = ping;
@@ -864,6 +867,7 @@ export function App(): React.JSX.Element {
           onGo={(place) => setScreen(place === 'market' ? { name: 'market' } : { name: 'place', place })}
           onBuilding={(building) => setScreen({ name: 'building', building })}
           onRanking={() => setScreen({ name: 'board' })}
+          war={warDeadline !== null ? { deadline: warDeadline, onGo: () => setScreen({ name: 'place', place: 'barracks' }) } : null}
           raid={raidLive && raid ? {
             status: raid.status === 'fighting' ? 'fighting' : 'pending',
             remainingMs: raid.status === 'fighting' ? raidAbandonRemainingMs(raid, raidNow) : raidRemainingMs(profile, raid, raidNow),
@@ -1141,8 +1145,13 @@ export function App(): React.JSX.Element {
       )}
       {/* 끊긴 온라인 대전 — 다시 붙는 중 · 못 붙었다 (2026-10-15) */}
       {rejoin === 'busy' && <BusyVeil label={t('online.rejoining')} />}
+      {/* 받은 선전포고 — 병영이면 판, 그 밖이면 무관이 한 번 부른다(메인에는 스티커), 전투 화면에서는 아무것도 (2026-12-08 기획자) */}
       {profile && incomingWar && (
-        <WarInbox key={incomingWar.id} initial={incomingWar} profile={profile} onBattle={enterWar} onClose={() => setIncomingWar(null)} />
+        <WarInbox
+          key={incomingWar.id} initial={incomingWar} profile={profile}
+          at={busyNow ? 'battle' : screen.name === 'place' && screen.place === 'barracks' ? 'barracks' : 'elsewhere'}
+          onBattle={enterWar} onClose={() => { setIncomingWar(null); setWarDeadline(null); }} onDeadline={setWarDeadline}
+        />
       )}
       {rejoin === 'failed' && (
         <div className="modal-back" data-modal="rejoinFailed">

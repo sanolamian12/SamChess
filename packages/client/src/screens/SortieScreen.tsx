@@ -23,7 +23,7 @@
  *   **「격파」로 제자리에 남는다**(야전 `rec-lose` · 공성전 `out-wipe-badge`, 못 누른다) — 다섯을 다 깨면 서버가 다음 다섯을 연다.
  * - 자리를 누르면 **상대 군세 팝업**(`FoePopup`) — 장수 · 기물 · 등급 · 레벨 · 전투력 · 예상 승률. AI 상대는 이름 오른쪽에 AI 표.
  *   사람 야전은 상대의 동의가 필요해 [선전포고], 공성전 · AI 상대는 [전투준비](참가비 = 내 공격대 인원).
- * - 선전포고를 건 뒤에는 **답이 올 때까지 정관정요 로딩**(`WarWait` — 격언 두루마리 `QuoteScroll`, 남은 초, [취소]).
+ * - 선전포고를 건 뒤에는 **답이 올 때까지 정관정요 로딩**(`WarOutbox` — 검은 바탕 · 격언 두루마리 · 「○○○ 의 응답을 기다리는 중」 · 남은 시간 · 바닥 판 [취소]).
  *   수락되면 방에 붙어 전투로(`onWar`), 거절 · 시간 초과면 무관이 까닭을 말하고 목록을 다시 받는다.
  * - 공성전 목록에서는 **접속 중인 도시를 뺀다** — 그 도시는 공성전으로 못 친다(서버가 `siege.online`으로 거절, 야전 목록에 선다).
  *
@@ -33,15 +33,14 @@
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
-  LADDER_SET, attackSquadOf, grainCost, ladderOf, ladderShown, opponentMembers, rewardKey, rewardSpecOf, rewardTier, rosterPower,
+  LADDER_SET, attackSquadOf, grainCost, ladderOf, ladderShown, rewardTier, rosterPower,
   sumTally, toRosterEntries,
 } from '@samchess/meta';
 import type {
-  AiBattleState, BattleResult, FieldTarget, LadderFoe, LadderKind, MatchOpponent, PlayerProfile, RewardSpec, SiegeListRow, Squad, SquadRole,
+  AiBattleState, FieldTarget, LadderFoe, LadderKind, MatchOpponent, PlayerProfile, SiegeListRow, Squad, SquadRole,
   WarView, WinKind,
 } from '@samchess/meta';
 import { hash32 } from '@samchess/rules';
-import type { RosterEntry } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { matchLadderOnServer, openLaddersOnServer, startAiOnServer } from '../meta/aiBattle.ts';
 import { fetchSiegeTargets, matchSiegeOnServer } from '../meta/siege.ts';
@@ -50,18 +49,15 @@ import { placeBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { GameIcon } from './GameIcon.tsx';
-import { GradeBadge } from './GradeBadge.tsx';
+import { FoeCard } from './FoeCard.tsx';
 import { GrainCost } from './GrainCost.tsx';
-import { TeamStrip } from './TeamStrip.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { ForceLine } from './PlaceScreen.tsx';
-import { QuoteScroll } from './QuoteScroll.tsx';
 import { stripBackArrow } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { Say } from './Steward.tsx';
 import { WarOutbox } from './WarPanel.tsx';
 import type { WarBattle } from './WarPanel.tsx';
-import { pieceArtUrl } from '../ui/pieceIcon.ts';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import type { GameIconName } from '../ui/gameIcon.ts';
@@ -75,6 +71,7 @@ const PAGES = ['field', 'siege'] as const;
 const WAR_ERRORS: Record<string, StringKey> = {
   'war.busy': 'war.err.busy', 'war.engaged': 'war.err.engaged', 'war.pending': 'war.err.pending',
   'war.cooldown': 'war.err.cooldown', 'war.noGrain': 'war.err.noGrain', 'war.offline': 'sortie.err.offline',
+  'war.foeUnready': 'war.err.foeUnready',
 };
 
 /** 서버 거절 코드 → 그 언어 글. 규칙의 문구(`reason.*`)가 없으면 `fallback` */
@@ -248,8 +245,8 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onReady,
       )}
 
       {war && squad && myPower !== null && (
-        <WarWait
-          war={war} squad={squad} myPower={myPower} grain={profile.grain} onWar={onWar}
+        <WarOutbox
+          initial={war} squad={squad} onBattle={onWar}
           onEnd={(why) => { setWar(null); setSaid(t(`war.end.${why}` as StringKey)); setNonce((n) => n + 1); }}
         />
       )}
@@ -332,76 +329,6 @@ function MapBody({ got, rows, empty, mine, layout }: {
   );
 }
 
-/**
- * 승리 · 패배 조건 한 줄 — 그림 + 한 낱말(2026-12-07 기획자). 「적 King」 · 「아군 King」은 그림의 색(북군 붉은 · 남군 푸른 King)이 말하고,
- * 글은 일어나는 일 하나(격퇴 · 점령 · 퇴각 · 함락)만 — 그래서 승리 · 패배를 두 단으로 나란히 놓는다
- */
-type CondIcon = GameIconName | { king: 'foe' | 'mine' };
-interface CondLine { icon: CondIcon; key: StringKey }
-
-/**
- * 판의 승패 조건 — 엔진의 결말(`kingDown` · `supplyTaken`)을 옮긴 것. 야전은 양쪽 다 군량고가 있고, 수성전은 북군(수비)의 군량고 대신 성채가 선다.
- * 수성전의 60일 `timeLimit`(수비 승)은 적지 않는다 — 단마다 두 줄로 맞춘다 (2026-12-07 기획자)
- */
-const CONDITIONS: Record<LadderKind, { win: CondLine[]; lose: CondLine[] }> = {
-  field: {
-    win: [{ icon: { king: 'foe' }, key: 'sortie.cond.defeat' }, { icon: 'out-supply', key: 'sortie.cond.capture' }],
-    lose: [{ icon: { king: 'mine' }, key: 'sortie.cond.retreat' }, { icon: 'out-supply', key: 'sortie.cond.fall' }],
-  },
-  siege: {
-    win: [{ icon: { king: 'foe' }, key: 'sortie.cond.defeat' }],
-    lose: [{ icon: { king: 'mine' }, key: 'sortie.cond.retreat' }, { icon: 'out-supply', key: 'sortie.cond.fall' }],
-  },
-};
-
-/** 조건 줄마다 밑에 까는 붓 획 (2026-12-07 기획자) — 승리 쪽빛 · 옥색, 패배 주홍 · 녹슨 갈색(`era-stroke-b-{n}` ← `era-stroke-{색}`) */
-const COND_STROKES: Record<'win' | 'lose', readonly string[]> = {
-  win: ['ui/era-stroke-b-7.png', 'ui/era-stroke-b-5.png'],
-  lose: ['ui/era-stroke-b-4.png', 'ui/era-stroke-b-2.png'],
-};
-
-function CondItem({ c, stroke }: { c: CondLine; stroke: string }): React.JSX.Element {
-  return (
-    <li data-cond={c.key} className="mch-cond">
-      {typeof c.icon === 'string'
-        ? <GameIcon name={c.icon} label={t(c.key)} className="mch-cond-ic" />
-        : <img className="mch-cond-ic mch-cond-king" src={pieceArtUrl('King', c.icon.king === 'mine')} alt="King" title="King" draggable={false} data-king={c.icon.king} />}
-      <span className="mch-cond-word" style={{ borderImageSource: `url(${stroke})` }}>{t(c.key)}</span>
-    </li>
-  );
-}
-
-const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'E'];
-
-/**
- * 보상 한 단 — 카드 줄(그 카드가 나올 수 있는 등급 배지들 + 카드 × n), 그 밑 한 줄에 자재 · 군량(그래야 가장 많은 야전 승리도 석 줄).
- * 같은 풀의 카드는 한 줄로 모은다. 정산이 주는 줄(`rewardSpecOf`)에서 내고 0인 칸은 안 적는다
- */
-function RewardLines({ spec }: { spec: RewardSpec }): React.JSX.Element {
-  const cards: { grades: string[]; n: number }[] = [];
-  for (const c of spec.cards) {
-    const grades = GRADE_ORDER.filter((g) => (c.owned as readonly string[]).includes(g) || (c.fresh as readonly string[]).includes(g));
-    const same = cards.find((x) => x.grades.join() === grades.join());
-    if (same) same.n += 1; else cards.push({ grades, n: 1 });
-  }
-  return (
-    <ul>
-      {cards.map((c) => (
-        <li key={c.grades.join()} className="mch-rw" data-kind="cards" data-grades={c.grades.join('')} data-n={c.n}>
-          <span className="mch-rw-grades">{c.grades.map((g) => <GradeBadge key={g} grade={g} />)}</span>
-          <GameIcon name="res-card" label={t('market.status.cards')} />
-          <span className="mch-rw-n">× {c.n}</span>
-        </li>
-      ))}
-      {(spec.materials > 0 || spec.grain > 0) && (
-        <li className="mch-rw" data-kind="goods">
-          {spec.materials > 0 && <span className="mch-rw-part" data-kind="materials" data-n={spec.materials}><GameIcon name="res-materials" label={t('city.materials')} /><span className="mch-rw-n">+{spec.materials}</span></span>}
-          {spec.grain > 0 && <span className="mch-rw-part" data-kind="grain" data-n={spec.grain}><GameIcon name="res-grain" label={t('main.grain')} /><span className="mch-rw-n">+{spec.grain}</span></span>}
-        </li>
-      )}
-    </ul>
-  );
-}
 
 /**
  * 상대 군세 상세 (2026-12-07 기획자) — 위에서부터
@@ -433,7 +360,6 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
   // 보상 — 이긴 판의 카드는 판의 갈래(사람 야전 = field, 그 밖 = siege — `winKindOf`), 군량 · 자재는 센가 약한가
   const tier = rewardTier({ mine: myPower, theirs: power });
   const winKind: WinKind = foe.kind === 'field' ? 'field' : 'siege';
-  const reward = (result: BattleResult): RewardSpec => rewardSpecOf(rewardKey(result, tier), winKind);
   const cost = grainCost(squad.picks.length);
 
   const declare = async (): Promise<void> => {
@@ -481,51 +407,19 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
     onReady(started.profile, opponent, started.ai, squad);
   };
 
-  const cond = CONDITIONS[board];
   return (
     <div className="modal-back" data-modal="foe" data-kind={foe.kind} data-board={board} onClick={busy ? undefined : onClose}>
       <div className="srt-peek-wrap" onClick={(e) => e.stopPropagation()}>
-        <section className="place-panel sqv-panel srt-peek mch-foe" data-power={power}>
-          {/* 닫기 — 장수 상세와 같은 붉은 체크(`icons/confirm.png`)가 둥실 (2026-12-07 기획자 — 아래 [닫기]는 걷었다) */}
-          <button className="srt-peek-x mch-foe-x" data-action="foeClose" disabled={busy} onClick={onClose} aria-label={t('sortie.peek.close')}>
-            <img className="srt-peek-x-icon" src="icons/confirm.png" alt="" />
-          </button>
-          <h2 className="mch-foe-head" data-field="foeTitle" data-ai={foe.kind === 'ai' ? '1' : '0'}>
-            <span className="mch-foe-nm">{title}</span>
-            <GameIcon name={mark} label={foe.kind === 'ai' ? t('sortie.aiMark') : title} className="mch-foe-mark" />
-          </h2>
-          {/* 세 장(적군 · 조건 · 보상)은 같은 높이 — 머리 줄(그림) + 몸 */}
-          <div className="mch-foe-ch" data-field="army">
-            <div className="mch-foe-chead">
-              <span className="mch-foe-pw" data-field="foePower">
-                <GameIcon name="stat-power-badge" label={t('barracks.force.power')} />
-                <span className="mch-foe-chname">{t('sortie.foe.power')}</span>
-                <b>{power.toLocaleString()}</b>
-              </span>
-            </div>
-            <FoeTeam entries={entries} board={board} />
-          </div>
-          <div className="mch-foe-ch mch-foe-duo" data-field="conditions">
-            {(['win', 'lose'] as const).map((r) => (
-              <div key={r} className="mch-foe-sec" data-field={r}>
-                <div className="mch-foe-chead">
-                  <GameIcon name={r === 'win' ? 'rec-win' : 'rec-lose'} label={t(r === 'win' ? 'sortie.foe.win' : 'sortie.foe.lose')} />
-                  <span className="mch-foe-chname">{t(r === 'win' ? 'result.win' : 'result.lose')}</span>
-                </div>
-                <ul>{cond[r].map((c, i) => <CondItem key={c.key} c={c} stroke={COND_STROKES[r][i] ?? COND_STROKES[r][0]!} />)}</ul>
-              </div>
-            ))}
-          </div>
-          <div className="mch-foe-ch mch-foe-duo" data-field="reward" data-tier={tier}>
-            {(['win', 'lose'] as const).map((r) => (
-              <div key={r} className="mch-foe-sec" data-result={r}>
-                <div className="mch-foe-chead" title={t(r === 'win' ? 'sortie.foe.winReward' : 'sortie.foe.loseReward')}>
-                  <span className="mch-foe-chname">{t(r === 'win' ? 'sortie.foe.onWin' : 'sortie.foe.onLose')}</span>
-                </div>
-                <RewardLines spec={reward(r)} />
-              </div>
-            ))}
-          </div>
+        <FoeCard
+          title={title} mark={mark} markLabel={foe.kind === 'ai' ? t('sortie.aiMark') : title} ai={foe.kind === 'ai'}
+          power={power} entries={entries} board={board} tier={tier} winKind={winKind}
+          top={
+            /* 닫기 — 장수 상세와 같은 붉은 체크(`icons/confirm.png`)가 둥실 (2026-12-07 기획자 — 아래 [닫기]는 걷었다) */
+            <button className="srt-peek-x mch-foe-x" data-action="foeClose" disabled={busy} onClick={onClose} aria-label={t('sortie.peek.close')}>
+              <img className="srt-peek-x-icon" src="icons/confirm.png" alt="" />
+            </button>
+          }
+        >
           <Say text={err} who="army" level={profile.cityLevel} name="foeError" repeat />
           <div className="mch-foe-acts">
             {foe.kind === 'field' ? (
@@ -539,34 +433,8 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
               </button>
             )}
           </div>
-        </section>
+        </FoeCard>
       </div>
-    </div>
-  );
-}
-
-/** 「적군」 — 부대 그림 띠(`TeamStrip`, 부대 관리와 같은 꼴). 기물은 북군 색, 띠는 판의 갈래 */
-function FoeTeam({ entries, board }: { entries: readonly RosterEntry[]; board: LadderKind }): React.JSX.Element {
-  const members = opponentMembers({ kind: 'ai', id: null, squadName: null, entries: [...entries], power: 0 });
-  return <TeamStrip members={members} bg={board} mine={false} field="foeMembers" />;
-}
-
-/**
- * 선전포고의 답을 기다리는 화면 — **정관정요 로딩** (2026-12-06 기획자). 화면 전체를 덮는다.
- * 위는 상태 판(누구의 회신을 기다리는가 · 남은 초 · [취소] — 걸음은 `WarOutbox`가 지켜본다), 가운데는 격언 두루마리.
- * 수락되면 `WarOutbox`가 방에 붙어 `onWar`, 거절 · 시간 초과 · 취소면 `onEnd`.
- */
-function WarWait({ war, squad, myPower, grain, onWar, onEnd }: {
-  war: WarView; squad: Squad; myPower: number; grain: number; onWar: WarBattle;
-  onEnd: (why: 'declined' | 'expired' | 'cancelled' | 'noShow' | 'failed') => void;
-}): React.JSX.Element {
-  return (
-    <div className="mch-wait" data-modal="warWait" role="status" aria-live="polite">
-      <section className="mtc-wait mch-wait-box">
-        <WarOutbox initial={war} squad={squad} myPower={myPower} grain={grain} onBattle={onWar} onEnd={onEnd} />
-        <span className="busy-spin" aria-hidden="true" />
-      </section>
-      <QuoteScroll />
     </div>
   );
 }

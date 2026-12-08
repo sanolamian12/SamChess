@@ -15,7 +15,7 @@ import { describe, it } from 'node:test';
 import {
   FIELD_LIST_LIMIT, SORTIE_TUTORIALS, WAR_ANSWER_MS, WAR_COOLDOWN_MS, WAR_INVARIANTS, WAR_JOIN_MS,
   attackSquadOf, createProfile, declareGate, fieldTargets, isWarOpen, viewWar, warAttackView, warCooldownSec, warEndedAt, warEnlist,
-  warReadyGate, warRemainingMs, warSquadView, warStatusAt,
+  warAnswerGate, warReadyGate, warRemainingMs, warSquadView, warStatusAt,
 } from '../src/index.ts';
 import type { DeclareFacts, FieldCandidate, PlayerProfile, WarRecord } from '../src/index.ts';
 import { withGarrisons } from './fixtures.ts';
@@ -88,7 +88,7 @@ describe('쿨다운 — 그 상대에게 건 마지막 선전포고가 끝난 �
 
 describe('걸 수 있는가', () => {
   const facts = (over: Partial<DeclareFacts> = {}): DeclareFacts => ({
-    attacker: city(), size: 3, defenderOnline: true, defenderBusy: false, defenderHasSquad: true,
+    attacker: city(), size: 3, defenderOnline: true, defenderBusy: false, defenderHasSquad: true, defenderReady: true,
     attackerOpen: false, defenderOpen: false, cooldownSec: null, ...over,
   });
   const code = (f: DeclareFacts): string | undefined => { const r = declareGate(f); return r.ok ? undefined : r.code; };
@@ -102,6 +102,7 @@ describe('걸 수 있는가', () => {
     assert.equal(code(facts({ defenderOnline: false, defenderBusy: true })), 'war.offline');
     assert.equal(code(facts({ defenderBusy: true, defenderHasSquad: false })), 'war.busy');
     assert.equal(code(facts({ defenderHasSquad: false, attackerOpen: true })), 'war.noFoeSquad');
+    assert.equal(code(facts({ defenderReady: false, attackerOpen: true })), 'war.foeUnready');
     assert.equal(code(facts({ attackerOpen: true, defenderOpen: true })), 'war.pending');
     assert.equal(code(facts({ defenderOpen: true, cooldownSec: 9 })), 'war.engaged');
     const r = declareGate(facts({ cooldownSec: 240 }));
@@ -117,6 +118,23 @@ describe('걸 수 있는가', () => {
     const p = { ...city(), tutorial: { done: [] } };
     assert.equal(code(facts({ attacker: p })), 'tutorial.required');
     assert.equal(warReadyGate(p, 3).ok, false);
+  });
+});
+
+describe('응전할 수 있는가 — 출정 목록 · 선전포고 · 응전이 함께 본다 (2026-12-08 기획자)', () => {
+  const raid = (status: 'pending' | 'fighting') => ({ day: '2026-12-08', bandits: 3, spawnedAt: T0, grainAtSpawn: 40, status });
+  it('★ 도적떼가 출몰만 했으면 응전할 수 있다 — 출정의 문은 막는다', () => {
+    const p = { ...city(), raid: raid('pending') };
+    assert.equal(warAnswerGate(p, 3).ok, true);
+    assert.equal(warReadyGate(p, 3).ok, false, '출정(선전포고를 거는 쪽)은 여전히 막힌다');
+  });
+  it('도적떼와 싸우는 중 · 군량 부족 · 튜토리얼 전이면 못 한다', () => {
+    const r = warAnswerGate({ ...city(), raid: raid('fighting') }, 3);
+    assert.equal(!r.ok && r.code, 'raid.fighting');
+    const g = warAnswerGate(city(2, 2), 3);
+    assert.equal(!g.ok && g.code, 'war.noGrain');
+    const t = warAnswerGate({ ...city(), tutorial: { done: [] } }, 3);
+    assert.equal(!t.ok && t.code, 'tutorial.required');
   });
 });
 

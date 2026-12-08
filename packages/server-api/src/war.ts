@@ -15,7 +15,7 @@
 import type { PoolClient } from 'pg';
 import {
   PRESENCE_ONLINE_MS, WAR_ANSWER_MS, WAR_JOIN_MS, declareGate, fieldTargets, isPresent, isWarOpen, migrateProfile, viewWar,
-  warAttackView, warCooldownSec, warEnlist, warReadyGate, warStatusAt,
+  warAnswerGate, warAttackView, warCooldownSec, warEnlist, warStatusAt,
 } from '@samchess/meta';
 import type {
   FieldCandidate, FieldTarget, PlayerProfile, WarCity, WarRecord, WarSquadView, WarStatus, TutorialId, WarView, ReasonParams,
@@ -178,7 +178,9 @@ export async function listFieldTargetsAction(uid: string): Promise<WarAction<{ m
   const cands: FieldCandidate[] = r.rows
     .filter((x) => !engaged.has(x.uid))
     .map((x) => ({ uid: x.uid, profile: migrateProfile(x.data), lastWar: last.get(x.uid) ?? null }))
-    .filter((c): c is FieldCandidate => c.profile !== null);
+    .filter((c): c is FieldCandidate => c.profile !== null)
+    // 지금 응전할 수 없는 사람(AI 대전이 남음 · 도적떼와 싸우는 중 · 군량 부족 …)은 띄우지 않는다(2026-12-08 기획자)
+    .filter((c) => { const v = warAttackView(c.profile); return v !== null && warAnswerGate(c.profile, v.entries.length).ok; });
   return { ok: true, myPower: mine.power, rows: fieldTargets(mine.power, cands, nowMs) };
 }
 
@@ -197,9 +199,12 @@ export async function declareWarAction(uid: string, defenderId: string): Promise
     const lastRec = last.rows[0] ? toRecord(last.rows[0]) : null;
     const squad = warAttackView(me);
     if (!squad) return fail(400, 'war.badSquad', '공격대가 성립하지 않는다');
+    const theirs = warAttackView(them);
     const gate = declareGate({
       attacker: me, size: squad.entries.length,
-      defenderOnline: presence.online, defenderBusy: presence.busy, defenderHasSquad: warAttackView(them) !== null,
+      defenderOnline: presence.online, defenderBusy: presence.busy, defenderHasSquad: theirs !== null,
+      // 응전할 수 없는 사람에게는 걸지 못한다 — 목록에서 빠졌어도 그새 바뀌었을 수 있다(2026-12-08 기획자)
+      defenderReady: theirs !== null && warAnswerGate(them, theirs.entries.length).ok,
       attackerOpen: (await openWarOf(tx, uid, nowMs)) !== null,
       defenderOpen: (await openWarOf(tx, defenderId, nowMs)) !== null,
       cooldownSec: lastRec && !isWarOpen(warStatusAt(lastRec, nowMs)) ? warCooldownSec(lastRec, nowMs) : null,
@@ -236,7 +241,8 @@ export async function replyWarAction(uid: string, id: string, accept: boolean): 
     if (!me) return fail(404, 'war.noProfile', 'no profile');
     const squad = warAttackView(me);
     if (!squad) return fail(400, 'war.badSquad', '공격대가 성립하지 않는다');
-    const ready = warReadyGate(me, squad.entries.length);
+    // 응전의 문 — 도적떼가 출몰만 했으면 통과한다(화면이 한 번 더 물었다). 출정 목록 · 선전포고와 같은 것(2026-12-08)
+    const ready = warAnswerGate(me, squad.entries.length);
     if (!ready.ok) return fail(409, ready.code ?? 'war.rejected', ready.reason, ready.params);
     const data: WarRow['data'] = { attacker: w.attacker, defender: w.defender, attackerSquad: w.attackerSquad, defenderSquad: squad };
     await writeStatus(tx, id, 'accepted', 'accepted_at', nowMs, data);

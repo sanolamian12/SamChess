@@ -7747,12 +7747,6 @@ button.sql-row:hover { background: #3a2c1e14; }
 /* 전투 · 튜토리얼 중(단계 4) — 선전포고를 받지 않는다 */
 .sge-dot[data-busy='1'] { background: #e8902c; box-shadow: 0 0 0 1px rgba(90, 45, 10, .5), 0 0 .3em rgba(232, 144, 44, .8); }
 /* 선전포고 — 건 쪽의 지켜보는 판(상세 안) · 받은 쪽의 팝업 (GDD §8.8 단계 4) */
-.war-box { margin-top: .4rem; }
-.war-squad .row { margin: .2rem 0 0; }
-.war-inbox h3 { margin: 0 0 .3rem; text-align: center; letter-spacing: .1em; }
-.war-squads { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0; }
-.war-squads .btn { flex: 1 1 45%; }
-.war-squads .btn[data-on='1'] { outline: 2px solid #f3d27a; outline-offset: -2px; }
 .sge-mine { font-size: .9rem; text-align: center; margin: .15rem 0 0; }
 .sge-auto-hint { font-size: .9rem; text-align: center; margin: -.1rem 0 .1rem; }
 .sge-target .sge-target-head { text-align: center; }
@@ -10141,6 +10135,9 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .city-forge-btn[data-forge="done"] { animation: frm-alert-glow 1.6s ease-in-out infinite; }
 .city-forge-btn:hover { filter: brightness(1.1); }
 @media (prefers-reduced-motion: reduce) { .city-forge-btn { animation: none; } }
+/* 받은 선전포고 — 알림 묶음 맨 위, 붉은 두루마리(`btn-forcedcancel.png`, 같은 틀 12% 11%)가 숨 쉰다. 누르면 병영 (2026-12-08 기획자) */
+.city-war-btn { border-image: url(ui/btn-forcedcancel.png) 12% 11% fill; color: #f6ecd2; text-shadow: 0 1px 2px #000a; }
+.city-war-btn .sub { color: #ffe08a; }
 
 /* 도적떼 알림 — 프레임 전체를 덮는다(`#frame.meta`가 기준) */
 #frame > .modal-back { z-index: 60; }
@@ -12844,16 +12841,49 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .mch-foe-go .srt-cost { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); font-size: 1.04rem; }
 .mch-foe-go .srt-grain { width: 1.3rem; height: 1.3rem; }
 
-/* 선전포고의 답을 기다리는 화면 — 정관정요 로딩. 화면 전체를 덮고(위 상태 판 · 가운데 격언 두루마리), 매칭 화면의 기다림과 같은 그림 */
-.mch-wait {
-  position: absolute; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; gap: 1rem;
-  padding: 4.5rem .9rem 1rem; background: #050608d9; animation: busy-in .2s ease-out both;
+/* ── 선전포고의 무대 (`WarStage`, 2026-12-08 기획자) — 건 쪽의 기다림 · 양쪽의 「곧 전투에 돌입합니다」 ──
+   화면 전체, 검은 바탕(붉은 판 없음). 세 칸: 위 60%(두루마리 — 그 가운데가 곧 화면 세로 가운데보다 20% 위) · 가운데(달리는 전령 + 글, 위아래 가운데) ·
+   바닥 명령 판(공용 `CmdPanel` 단추 하나 — 바닥 여백은 `.place-body`와 같다). 단추가 없을 때도 판 자리는 남긴다(글이 안 움직이게).
+   황금용 원반(`busy-spin`)은 쓰지 않는다 — 로딩 그림은 화면마다 따로(여기는 달리는 전령 `.war-run`) */
+.war-stage {
+  position: absolute; inset: 0; z-index: 55; display: grid; grid-template-rows: 60% 1fr auto;
+  background: #000; color: #f3ead6; font-family: var(--serif); animation: busy-in .2s ease-out both;
 }
-.scr-bg > .mch-wait, .scr-dim > .mch-wait { position: absolute; }
-.mch-wait > .srl { margin-block: auto; }
-.mch-wait-box { width: min(100%, 23rem); }
-.mch-wait-box .war-box { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: .35rem; }
-.mch-wait-box .war-box .row { margin: 0; font-size: .95rem; font-weight: 700; text-shadow: 0 1px 2px #000a; }
-.mch-wait-box .war-box [data-field="warLeft"] { color: #f0c674; font-variant-numeric: tabular-nums; }
-.mch-wait-box .srt-modal-acts { display: flex; }
-.mch-wait-box .srt-modal-acts:empty { display: none; }
+.scr-bg > .war-stage, .scr-dim > .war-stage { position: absolute; }
+.war-stage-top { display: grid; place-items: center; padding: 0 .9rem; min-height: 0; }
+.war-stage-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; padding: 0 1rem; min-height: 0; }
+.war-stage-foot { padding: .7rem .8rem 1rem; }
+.war-stage-foot[data-empty="1"] { visibility: hidden; }
+/* 달리는 전령 — 깃발 든 전령이 황야를 달리는 한 걸음(16칸 한 줄 · 16/24초, `tools/build_war_run.py` → `ui/war-run.webp`). 칸은 16:9,
+   가장자리는 그림 안에서 검정으로 눕혀 두었다 */
+.war-run {
+  width: 62%; aspect-ratio: 16 / 9; flex: none;
+  background: url(ui/war-run.webp) 0 0 / 1600% 100% no-repeat;
+  animation: war-run .667s steps(16, jump-none) infinite;
+}
+@keyframes war-run { from { background-position-x: 0%; } to { background-position-x: 100%; } }
+@media (prefers-reduced-motion: reduce) { .war-run { animation: none; } }
+.war-box { display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; }
+.war-stage-msg { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.4; text-shadow: 0 1px 2px #000; }
+.war-stage-left { margin: 0; font-size: 1.17rem; font-weight: 800; color: #f0c674; font-variant-numeric: tabular-nums; }
+/* 곧 전투 — 건 쪽 | VS | 받은 쪽 */
+.war-enter-vs { margin: .2rem 0 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .6rem; width: min(100%, 22rem); }
+.war-enter-side { display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 0; }
+.war-enter-side > b { font-size: 1.04rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.war-enter-pw { display: inline-flex; align-items: center; gap: .25rem; font-weight: 800; color: #f0c674; font-variant-numeric: tabular-nums; }
+.war-enter-pw .gic img { height: 1.5rem; display: block; }
+.war-enter-x { font-size: 1.17rem; font-weight: 900; color: #e06a4a; letter-spacing: .06em; }
+
+/* 받은 선전포고 판 — 출정하기 상대 상세(`FoeCard`) 그대로 + 맨 위 머리표 · 보상 밑 한 줄(내 공격대 전투력 | 남은 시간) */
+.war-inbox-tag {
+  margin: 0; text-align: center; font-size: 1.17rem; font-weight: 900; letter-spacing: .3em; color: #8e1d12;
+  text-shadow: 0 1px 0 #fff6, 0 0 6px #ffd27a80;
+}
+.war-inbox-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .1rem .2rem; border-top: 1px solid #6b4a2240; }
+.war-inbox-mine { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; }
+.war-inbox-mine .gic img { height: 1.6rem; display: block; }
+.war-inbox-mine-k { font-size: .95rem; font-weight: 800; color: #4a3218; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.war-inbox-mine > b { font-size: 1.04rem; color: #1f5a46; font-variant-numeric: tabular-nums; }
+.war-inbox-left { flex: none; font-size: 1.17rem; font-weight: 900; color: #8e1d12; font-variant-numeric: tabular-nums; }
+.war-inbox .mch-foe-acts > .btn.mch-foe-go { position: relative; }
+
