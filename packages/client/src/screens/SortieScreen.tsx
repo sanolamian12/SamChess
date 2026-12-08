@@ -251,7 +251,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onReady,
         />
       )}
 
-      {loading && !war && <BusyVeil label={t('sortie.searching')} />}
+      <BusyVeil busy={loading && !war} scene="sortie" />
     </ScreenChrome>
   );
 }

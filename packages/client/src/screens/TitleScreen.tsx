@@ -37,10 +37,20 @@
  * 셋 다 `LoginModal`이 부르고, 성공하면 여기로 올라온 `onSignedIn`이 그대로
  * `App.tsx`로 간다 — 로그인 성공 뒤 "서버에 프로필이 있는가"를 물어 메인으로 갈지
  * 새 계정 화면으로 갈지 정하는 것은 이 화면 일이 아니다.
+ *
+ * ────────────────────────────────────────────────────────────────
+ * 저장된 세션이면 [입장] 한 번 (2026-12-08 기획자)
+ * ────────────────────────────────────────────────────────────────
+ *
+ * 저장된 세션이 있어도 앱은 이 간판부터 연다(`App.tsx`). 그때 [입장]은 팝업 없이 곧장 하늘로 오른다(`enterDirect`) —
+ * 비밀번호를 다시 묻지 않는다. 어느 계정인지는 오른쪽 위 기어(환경설정)가 보여 주고, 거기서 로그아웃하면 [입장]이 다시
+ * 입장 팝업을 연다. 세션이 만료돼 갱신도 실패하면 [입장]이 입장 팝업이다.
  */
 
 import { useState } from 'react';
-import { currentSession } from '../meta/auth.ts';
+import { currentSession, getAccessToken, signOut } from '../meta/auth.ts';
+import { clearCache } from '../meta/storage.ts';
+import { AccountBannedError } from '../meta/ban.ts';
 import { currentBand, mainBackdrop, openBackdrop } from './backdrop.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { LanguageModal } from './LanguageModal.tsx';
@@ -82,6 +92,24 @@ export function TitleScreen({ onSignedIn }: {
   // 배경은 **화면이 뜰 때 한 번** 정한다. 매 렌더마다 새 `Date`를 만들면 자정에 걸친
   // 판에서 그림이 깜빡일 수 있고, 어차피 한 화면에 머무는 동안 바뀔 일이 아니다.
   const [band] = useState(currentBand);
+  /** 저장된 세션의 계정 — 기어(환경설정)가 보여 주고, 로그아웃하면 비어 [입장]이 팝업을 연다 */
+  const [account, setAccount] = useState<string | null>(() => currentSession()?.email ?? null);
+  /** [입장]을 눌러 세션을 확인하는 중 — 두 번 눌리지 않게 */
+  const [checking, setChecking] = useState(false);
+
+  /** [입장] — 세션이 살아 있으면 팝업 없이 하늘로(계정 읽기는 하늘에 숨는다), 없으면 입장 팝업 */
+  const enterDirect = (): void => {
+    preloadSky(currentBand(), mainBackdrop(currentBand()));
+    if (!currentSession()) { setModal('login'); return; }
+    if (checking) return;
+    setChecking(true);
+    void getAccessToken().then(async (token) => {
+      if (!token) { setAccount(null); setModal('login'); return; }
+      // 정지된 계정은 `App`의 정지 안내가 맨 위에 뜬다. 그 밖의 실패(서버가 안 닿음)는 입장 팝업으로 물러난다
+      await onSignedIn().catch((err: unknown) => { if (!(err instanceof AccountBannedError)) setModal('login'); });
+    }).finally(() => setChecking(false));
+  };
+  const logout = (): void => { signOut(); clearCache(); setAccount(null); };
 
   // 「만인의 / 삼국지」반 줄 어긋난 두 줄 배치는 한국어를 보고 정한 것이다
   // (2026-08-25 피드백) — 다른 언어는 낱말 수·길이가 저마다 달라서 그대로 옮기면
@@ -94,7 +122,7 @@ export function TitleScreen({ onSignedIn }: {
   const heroRest = heroSpaceAt < 0 ? '' : heroTitle.slice(heroSpaceAt + 1);
 
   return (
-    <ScreenChrome backdrop={openBackdrop(band)} className="scr-title" account={currentSession()?.email ?? null}>
+    <ScreenChrome backdrop={openBackdrop(band)} className="scr-title" account={account} onLogout={account ? logout : undefined}>
       {/* 배경 그림 위에 얹는 붓글씨 제목 — 진짜 헤더(`.brand`)와는 다른 자리다.
           `pointer-events: none`이라 아래 성문 그림·입력창을 절대 가리지 않는다.
           첫 낱말과 나머지를 반 줄씩 어긋나게 쌓는다(2026-08-25 피드백) — 띄어쓰기가
@@ -109,7 +137,7 @@ export function TitleScreen({ onSignedIn }: {
         <button className="btn wide" data-action="languageOpen" onClick={() => setModal('language')}>
           {t('title.language')}
         </button>
-        <button className="btn primary wide" data-action="loginOpen" onClick={() => { preloadSky(currentBand(), mainBackdrop(currentBand())); setModal('login'); }}>
+        <button className="btn primary wide" data-action="loginOpen" disabled={checking} onClick={enterDirect}>
           {t('title.enter')}
         </button>
         <button className="btn wide" data-action="signupOpen" onClick={() => { preloadSky(currentBand()); setModal('signup'); }}>

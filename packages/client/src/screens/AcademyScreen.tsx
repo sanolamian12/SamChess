@@ -351,7 +351,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
         </div>
       )}
 
-      {busy && <BusyVeil />}
+      <BusyVeil busy={busy} scene="academy" />
     </ScreenChrome>
   );
 }

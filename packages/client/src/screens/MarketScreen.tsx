@@ -209,7 +209,7 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy }: {
 
       </LayerContext.Provider>
 
-      {busy && <BusyVeil label={t('busy.wait')} />}
+      <BusyVeil busy={busy} scene="market" />
     </ScreenChrome>
   );
 }

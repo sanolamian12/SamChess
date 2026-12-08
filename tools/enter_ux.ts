@@ -243,13 +243,16 @@ try {
     if (!art.includes(`main-${band}`) && !art.includes(`main-em-${band}`)) fail(`${band}: 메인 배경이 ${art}`);
     ok(`${band}: 패널 · 단추 페이드아웃(중간 ${mid}프레임) → ${phases.join(' → ')} · 하늘에 닿은 뒤 메인 · 사진 ${n}장`);
 
-    // ③ 저장된 세션으로 새로고침 — 하늘 없이 곧장 메인 (한 번만 본다)
+    // ③ 저장된 세션으로 새로고침 — 간판부터, [입장] 한 번이 팝업 없이 하늘 → 메인 (2026-12-08 기획자, 한 번만 본다)
     if (band === 'day') {
       await page.reload();
+      await page.waitForSelector('.scr-title [data-action="loginOpen"]', { timeout: 20_000 });
+      if (await page.$('.scr-main')) fail('새로고침(저장된 세션)인데 간판을 건너뛰었다');
+      await page.click('[data-action="loginOpen"]');
+      await page.waitForSelector('[data-modal="enterSky"]', { timeout: 10_000 }).catch(() => fail('저장된 세션의 [입장]인데 하늘이 안 섰다'));
+      if (await page.$('[data-modal="login"]')) fail('저장된 세션인데 [입장]이 입장 팝업을 열었다');
       await page.waitForSelector('.scr-main', { timeout: 20_000 });
-      await page.waitForTimeout(500);
-      if (await page.$('[data-modal="enterSky"]')) fail('새로고침(저장된 세션)인데 하늘이 섰다');
-      ok('새로고침 → 하늘 없이 메인');
+      ok('새로고침 → 간판 → [입장] 한 번 → 하늘 → 메인(비밀번호 없이)');
     }
     await logout(page);
     await ctx.close();

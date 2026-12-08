@@ -234,7 +234,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
         </div>
       )}
 
-      {busy && <BusyVeil />}
+      <BusyVeil busy={busy} scene="hospital" />
     </ScreenChrome>
   );
 }

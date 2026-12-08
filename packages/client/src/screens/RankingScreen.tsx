@@ -134,7 +134,7 @@ export function RankingScreen({ profile, from, onBack, onBoard }: {
           </button>
         </CmdPanel>
       </div>
-      {veil && <RankingLoading title={t('board.ranking')} backLabel={backLabel} onBack={onBack} />}
+      {veil && <RankingLoading backLabel={backLabel} onBack={onBack} />}
     </ScreenChrome>
   );
 }

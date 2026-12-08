@@ -128,7 +128,7 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
         {done && <UpgradeDoneModal done={done} onClose={() => setDone(null)} />}
 
         {/* 왕복이 짧으면 안 보인다 — 뜸을 들여 나타난다(`BusyVeil.tsx`) */}
-        {busy && <BusyVeil label={t('city.upgrade.busy')} />}
+        <BusyVeil busy={busy} scene="upgrade" />
       </>)}
     </>
   );

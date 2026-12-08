@@ -46,7 +46,7 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, onLogou
       배경이 드리프트로 옮겨 갈 때 그림과 어긋난다(2026-08-25). */
   artOverlay?: React.ReactNode;
   /** 넘기면 환경설정에 [로그아웃]이 선다 — 메인만 넘긴다(2026-11-18 기획자). 설정을 닫고 부른다 */
-  onLogout?: () => void;
+  onLogout?: (() => void) | undefined;
   children: React.ReactNode;
 }): React.JSX.Element {
   const [settings, setSettings] = useState(false);

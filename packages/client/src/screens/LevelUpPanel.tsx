@@ -223,7 +223,7 @@ export function LevelUpPanel({ profile, officer, onChange, onClose }: {
 
       {/* 레벨업은 서버 왕복이다 — `.lvp-back`(z 55) 안에서 판까지 덮는다. 클릭은 가리개가 먹어
           가리개 뒤의 「바깥 누르면 닫기」도 안 걸린다 */}
-      {busy && <BusyVeil label={t('levelup.busy')} />}
+      <BusyVeil busy={busy} scene="levelup" />
     </div>
   );
 }

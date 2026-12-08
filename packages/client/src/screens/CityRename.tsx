@@ -49,7 +49,7 @@ export function CityRenameButton({ profile, onChange }: {
       </button>
       <Say text={refused} level={profile.cityLevel} name="refused" repeat />
       {renaming && createPortal(<RenameModal profile={profile} onClose={() => setRenaming(false)} onConfirm={rename} />, layer())}
-      {busy && createPortal(<BusyVeil />, layer())}
+      {createPortal(<BusyVeil busy={busy} scene="hawk" />, layer())}
     </>
   );
 }

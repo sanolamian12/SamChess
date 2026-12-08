@@ -55,7 +55,7 @@ import { playSfx } from '../audio/sfx.ts';
 import { installButtonSfx } from '../audio/buttonSfx.ts';
 import { loadDubLang, loadLang, t } from '../i18n/index.ts';
 import { clearCache, deleteProfileOnServer, isOffline, loadProfile, pendingSave, saveProfile } from '../meta/storage.ts';
-import { currentSession, getAccessToken, signOut } from '../meta/auth.ts';
+import { currentSession, signOut } from '../meta/auth.ts';
 import { banTerm, clearBan, onBan } from '../meta/ban.ts';
 import type { BanNotice } from '../meta/ban.ts';
 import { clearOnlineResume, readOnlineResume, saveOnlineResume, touchOnlineResume } from '../meta/onlineResume.ts';
@@ -68,7 +68,6 @@ import { EnterSky } from './EnterSky.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
 import { BoardScreen } from './BoardScreen.tsx';
 import { CollectionScreen } from './CollectionScreen.tsx';
-import { EnterLoading, type EnterPhase } from './EnterLoading.tsx';
 import { NewGameScreen } from './NewGameScreen.tsx';
 import { MainScreen, ForgeCall } from './MainScreen.tsx';
 import { hasUnseenForged } from './forgeSeen.ts';
@@ -279,10 +278,6 @@ export function App(): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({ name: 'title' });
   // 한 마디 안내는 한 건물 안에서 한 번 — 건물이 바뀌면(메인으로 나가면) 다시 선다(2026-11-23 기획자)
   setSayVisit(sayVisitOf(screen));
-  /** 세션·프로필을 아직 확인하는 중 — 로그인이 되어 있는데도 간판이 잠깐 보이지 않게 한다 */
-  const [booting, setBooting] = useState(true);
-  /** 저장된 세션으로 들어오는 중의 걸음 — 이때도 서버 왕복이 둘이라 입성 로딩 화면을 띄운다 */
-  const [bootPhase, setBootPhase] = useState<EnterPhase>('auth');
   /**
    * 입장 하늘(`EnterSky`) — 간판 [입장]의 인증이 끝나면 선다(저장된 세션으로 곧장 들어올 때는 안 선다).
    * `to`는 내려앉을 배경 — 계정을 읽기 전엔 `null`(하늘에서 기다린다), 끊긴 판으로 돌아가면 `'none'`.
@@ -435,18 +430,11 @@ export function App(): React.JSX.Element {
     }, (e: unknown) => { setSky(null); throw e; });
   };
 
-  /** 저장된 세션이 있으면 간판을 건너뛴다 — 없으면(또는 만료돼 갱신도 실패하면) 간판에 머문다 */
-  useEffect(() => {
-    void getAccessToken().then((token) => {
-      if (!token) { setBooting(false); return; }
-      setBootPhase('city');
-      void loadProfile().then((p) => {
-        setProfileState(p);
-        if (p) { setScreen({ name: 'main' }); if (!resumeAiBattle(p)) rejoinOnline(); } else setScreen({ name: 'newgame' });
-        setBooting(false);
-      }, () => setBooting(false)); // 정지된 계정 — 간판에 머물고 정지 안내가 뜬다(`ban`)
-    });
-  }, []);
+  /*
+   * 저장된 세션이 있어도 **간판부터** 보인다 (2026-12-08 기획자) — 예전엔 간판을 건너뛰고 검은 입성 로딩으로 곧장 들어왔는데,
+   * 출시 뒤 앱을 다시 켤 때마다 그 검은 화면이 가장 흔한 입장이 될 뻔했다. 지금은 간판의 [입장] 한 번이 비밀번호 없이
+   * 하늘 → 메인으로 간다(`TitleScreen`의 `enterDirect`) — 계정 읽기는 하늘에 숨는다. 세션이 없거나 만료면 [입장]이 입장 팝업이다.
+   */
 
   /*
    * 확인용 통로 — `audio/bgm.ts`의 `window.__bgm`, `battle/boot.ts`의 `window.__battle`과
@@ -847,10 +835,10 @@ export function App(): React.JSX.Element {
     >
       {/* 머리 줄의 우편함 · 사용 안내 — 기어 옆에 늘 떠 있다(2026-10-23 기획자). 목록 · 팝업 · 다시 듣기는 여기 한 벌이고,
           단추는 `ScreenChrome`이 문맥으로 받아 세운다(`HeadTools.tsx`). 전투 · 매칭 · 결과에서는 안 선다 */}
-      <HeadToolsLayer profile={booting ? null : profile} onChange={setProfile} on={!booting && !!profile && !TOOLS_OFF.includes(screen.name)} refreshKey={screen.name === 'main' ? 'main' : 'away'} chapter={guideChapterOf(screen)}>
+      <HeadToolsLayer profile={profile} onChange={setProfile} on={!!profile && !TOOLS_OFF.includes(screen.name)} refreshKey={screen.name === 'main' ? 'main' : 'away'} chapter={guideChapterOf(screen)}>
       {/* 화면 머리의 [도시로] — 어느 화면이든 메인으로(`PlaceBar.tsx`) */}
       <HomeContext.Provider value={goHome}>
-      {booting ? <EnterLoading phase={bootPhase} solo /> : screen.name === 'title' ? (
+      {screen.name === 'title' ? (
         <TitleScreen onSignedIn={afterSignIn} />
       ) : screen.name === 'newgame' || !profile ? (
         // 계정이 없으면 어느 화면을 향했든 여기부터다 — 도시 이름이 있어야 나머지가 성립한다
@@ -1080,7 +1068,7 @@ export function App(): React.JSX.Element {
       </HeadToolsLayer>
 
       {/* 대장간 완성 부름 — 어느 화면에서든(전투 · 매칭 · 결과 · 대장간 안은 빼고) 대장장이가 아래에서 한 번 부른다 (2026-11-23 기획자) */}
-      {profile && !booting && !TOOLS_OFF.includes(screen.name) && !(screen.name === 'building' && screen.building === 'forge') && (
+      {profile && !TOOLS_OFF.includes(screen.name) && !(screen.name === 'building' && screen.building === 'forge') && (
         <ForgeCall profile={profile} />
       )}
 
@@ -1088,7 +1076,7 @@ export function App(): React.JSX.Element {
       <TapTip />
 
       {/* 안내 내관 — 메인 밖의 화면들(1차 묶음, 2026-10-22). 메인은 `MainScreen`이 직접 세운다(성 안 · 산 너머 · 다시 듣기) */}
-      {profile && !booting && guideAt && (
+      {profile && guideAt && (
         <ScreenGuide
           profile={profile}
           onChange={setProfile}
@@ -1144,7 +1132,7 @@ export function App(): React.JSX.Element {
         </div>
       )}
       {/* 끊긴 온라인 대전 — 다시 붙는 중 · 못 붙었다 (2026-10-15) */}
-      {rejoin === 'busy' && <BusyVeil label={t('online.rejoining')} />}
+      <BusyVeil busy={rejoin === 'busy'} scene="rejoin" />
       {/* 받은 선전포고 — 병영이면 판, 그 밖이면 무관이 한 번 부른다(메인에는 스티커), 전투 화면에서는 아무것도 (2026-12-08 기획자) */}
       {profile && incomingWar && (
         <WarInbox

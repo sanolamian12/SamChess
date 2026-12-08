@@ -95,7 +95,7 @@ export function RankingBoardScreen<B extends RankBoard>({ profile, board, onBack
 
         <RankingBackPanel onBack={onBack} />
       </div>
-      {veil && <RankingLoading title={title} backLabel={stripBackArrow(t('ranking.back'))} onBack={onBack} />}
+      {veil && <RankingLoading backLabel={stripBackArrow(t('ranking.back'))} onBack={onBack} />}
     </ScreenChrome>
   );
 }

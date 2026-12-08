@@ -376,7 +376,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
         </Celebrate>
       )}
 
-      {busy && <BusyVeil />}
+      <BusyVeil busy={busy} scene="forge" />
     </ScreenChrome>
   );
 }

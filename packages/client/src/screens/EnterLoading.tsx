@@ -5,11 +5,10 @@
  *          ╭───────────╮
  *          │  (가마)    │   ← `ui/gate-move.png`, 교군꾼 걸음처럼 들썩인다
  *          ╰───────────╯
- *   ┌──────── 옻칠 판 ────────┐
- *   │         입  성          │
- *   │        ●━━━━○          │   ← 두 걸음: 계정 확인 → 도시 불러오기
- *   │  (원반) 계정을 확인하는 중… │
- *   └─────────────────────────┘
+ *               입  성
+ *              ●━━━━○           ← 두 걸음: 계정 확인 → 도시 불러오기
+ *         계정을 확인하는 중…
+ *   (검은 바탕에 바로 — 2026-12-08 기획자: 옻칠 판 · 황금 원반을 걷었다)
  * ```
  *
  * ────────────────────────────────────────────────────────────────
@@ -23,12 +22,11 @@
  * 「멈춘 것」과 「기다리는 것」은 다르다 — `BusyVeil` 머리말의 그 이야기다.
  *
  * 규약은 `BusyVeil`과 같다 — **막는 일은 처음부터, 보이는 것만 뜸을 들여**(180ms).
- * 그림도 같은 옻칠 판(`panel-busy`)과 금빛 원반이다(「기다린다」는 뜻이 같으면 같은 그림).
- * 다른 점은 둘: 성 안으로 드는 가마(메인 화면 성문의 그 그림)가 들썩이고, 지금 몇째
- * 걸음인지가 보인다. 걸음을 글자로만 바꾸면 「멈췄다가 다시 돈다」가 안 보인다.
+ * 성 안으로 드는 가마(메인 화면 성문의 그 그림)가 들썩이고, 지금 몇째 걸음인지가 보인다 —
+ * 걸음을 글자로만 바꾸면 「멈췄다가 다시 돈다」가 안 보인다.
  *
- * `solo`는 저장된 세션으로 곧장 들어오는 길(`App.tsx`의 `booting`) — 간판 화면이 아직
- * 없어 뒤에 비칠 그림이 없으므로 바탕을 덮는다.
+ * **이제 드문 길이다** (2026-12-08) — 저장된 세션은 간판의 [입장] 한 번으로 하늘에 오르므로(`TitleScreen`의 `enterDirect`),
+ * 이 화면은 입장 팝업으로 이메일 · 비밀번호를 넣었을 때의 인증 왕복만 덮는다.
  */
 
 import { t } from '../i18n/index.ts';
@@ -42,9 +40,8 @@ const STEPS: readonly EnterPhase[] = ['auth', 'city'];
 /** `BusyVeil`의 `SHOW_AFTER_MS`와 같은 값 — 왕복이 짧으면 번쩍임만 남는다 */
 const SHOW_AFTER_MS = 180;
 
-export function EnterLoading({ phase, solo = false }: {
+export function EnterLoading({ phase }: {
   phase: EnterPhase;
-  solo?: boolean;
 }): React.JSX.Element {
   useLang();
   const at = STEPS.indexOf(phase);
@@ -53,7 +50,6 @@ export function EnterLoading({ phase, solo = false }: {
       className="ent-loading"
       data-modal="enterLoading"
       data-phase={phase}
-      data-solo={solo ? '' : undefined}
       style={{ animationDelay: `${SHOW_AFTER_MS}ms` }}
       role="status"
       aria-live="polite"
@@ -67,10 +63,7 @@ export function EnterLoading({ phase, solo = false }: {
             <li key={s} className="ent-step" data-state={i < at ? 'done' : i === at ? 'now' : 'next'} />
           ))}
         </ol>
-        <div className="ent-msg">
-          <span className="busy-spin" aria-hidden="true" />
-          <span className="busy-lbl" data-field="enterMsg">{t(`enter.${phase}`)}</span>
-        </div>
+        <p className="ent-msg" data-field="enterMsg">{t(`enter.${phase}`)}</p>
       </div>
     </div>
   );

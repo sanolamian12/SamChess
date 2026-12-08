@@ -484,7 +484,7 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
           </div>
         </div>
       )}
-      {busy && <BusyVeil label={t('collection.busy')} />}
+      <BusyVeil busy={busy} scene="collection" />
     </div>
   );
 }

@@ -5634,100 +5634,140 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 }
 .modal-ttl { font-size: .95rem; font-weight: 700; letter-spacing: .35em; text-align: center; margin-bottom: .3rem; }
 
-/* ── 서버를 기다리는 가리개 (2026-09-04, `BusyVeil.tsx`) ────────────
+/* ── 서버를 기다리는 가리개 (2026-09-04 · 2026-12-08 장면으로, `BusyVeil.tsx` · `LoadScene.tsx`) ──
  *
  * `.modal-back`과 **같은 자리·같은 규칙**이다(프레임 안 `inset: 0`, `.scr-bg > *`의
  * `relative`를 되짚는 한 줄까지) — 팝업이 이미 밟은 지뢰를 다시 밟지 않으려고 값을
  * 옮겨 적는 대신 선택자를 나란히 세운다.
  *
- * **뜸을 들여 나타난다** — 왕복이 짧으면 번쩍임만 남는다. 막는 일(클릭 가로채기)은
- * 처음부터 하고 **보이는 것만** `animation-delay`로 늦춘다(`BusyVeil.tsx` 참조).
+ * 걸음(`data-phase`)은 컴포넌트가 센다 — `hidden`(입력만 막고 투명) → `on`(흐리게 들어옴) → `leaving`(흐리게 나감).
+ * 옻칠 판 · 황금 원반은 걷었다(2026-12-08 기획자) — 어두운 화면 위에 바로 장면과 금빛 붓선 글.
  */
 .busy-veil {
   position: absolute; inset: 0; z-index: 60;
   display: flex; align-items: center; justify-content: center; padding: 1rem;
-  background: #050608b3; opacity: 0;
-  animation: busy-in .2s ease-out forwards;
+  background: #050608e8; overflow: hidden; container-type: size;
 }
 .scr-bg > .busy-veil, .scr-dim > .busy-veil { position: absolute; }
+.busy-veil[data-phase="hidden"] { background: transparent; }
+.busy-veil[data-phase="on"] { opacity: 0; animation: busy-in .2s ease-out forwards; }
+.busy-veil[data-phase="leaving"] { animation: busy-out .25s ease-in forwards; }
+/* 매는 붓선이 사라지고(0.4초) 날아간 뒤(1초) 어둠이 걷힌다 — 끝 연출 1.4초(`TIMING.hawk.exitMs`) */
+.busy-veil[data-scene="hawk"][data-phase="leaving"] { animation: busy-out .4s ease-in 1s forwards; }
+/* 매는 날아드는 첫 장면부터 보여야 한다 — 가리개 전체를 흐리게 들이지 않고 어둠만 들인다 */
+.busy-veil[data-scene="hawk"][data-phase="on"] { opacity: 1; animation: ld-veil-dark .35s ease-out both; }
+@keyframes ld-veil-dark { from { background-color: transparent; } }
 @keyframes busy-in { to { opacity: 1; } }
+@keyframes busy-out { to { opacity: 0; } }
 
-/* 판 — 옻칠 목판에 금박 구름매듭(2026-09-04). 슬라이스는 그림에서 **잰 값**이다
-   (금박 띠가 끝나는 자리: 세로 11% · 가로 9%). */
-.busy-box {
-  display: flex; flex-direction: column; align-items: center; gap: .5rem;
-  padding: .2rem .4rem .3rem;
-  background: transparent; background-size: 100% 100%;
-  border-style: solid; border-color: transparent; border-width: 1.1rem 1rem;
-  border-image: url(ui/panel-busy.png) 11% 9% fill;
-  border-radius: 0; color: #f3e8c8;
+/* 장면 — 그림 줄 위, 금빛 붓선 글 아래. 그림 높이의 눈금은 `--ld-h`(장면마다) */
+.ld-scene {
+  --ld-h: 5rem;
+  display: flex; flex-direction: column; align-items: center; gap: .9rem;
+  width: 100%; max-width: 100%;
 }
-.busy-lbl { font-size: .9rem; font-weight: 700; text-align: center; text-shadow: 0 1px 2px #000a; }
+.ld-scene[data-scene="rejoin"] { --ld-h: 3.4rem; }
+.ld-stage { display: flex; align-items: flex-end; justify-content: center; gap: .5rem; max-width: 100%; }
+.ld-scene[data-scene="rejoin"] .ld-stage { gap: .15rem; }
+.ld-scene[data-scene="forge"] .ld-stage { gap: 1.4rem; }
+.ld-scene[data-scene="levelup"] .ld-stage,
+.ld-scene[data-scene="hospital"] .ld-stage { gap: .9rem; }
+/* 띠 한 칸을 넘긴다 — 칸 수 · 한 바퀴 · 칸 비율은 `LoadScene.tsx`가 변수로 준다(`war-run`과 같은 방식) */
+.ld-sprite {
+  display: block; flex: none; aspect-ratio: var(--ld-ar);
+  background: var(--ld-img) 0 0 / calc(var(--ld-n) * 100%) 100% no-repeat;
+  animation: ld-play var(--ld-sec) steps(var(--ld-steps), jump-none) infinite;
+  filter: drop-shadow(0 3px 4px #0009);
+}
+@keyframes ld-play { from { background-position-x: 0%; } to { background-position-x: 100%; } }
 
-/* 도는 그림 — **금빛 원반 한 장을 돌린다** (2026-09-11 지정).
-   예전엔 6프레임 스프라이트를 되감았는데(`loading_spin.png` + `steps(6)`),
-   프레임마다 그림이 미세하게 달라 **돌아간다기보다 덜컹거렸다.** 이제 병기
-   후광(`.frg-item-glow`)과 **똑같은 방식·똑같은 값**이다 — `18s steps(180)`은
-   **0.1초에 2도**이고, 그 둘이 같은 화면에서 같은 속도로 돈다.
-   프레임 되감기가 없으니 `background-size`·끝 지점 같은 짝 맞출 값도 없다. */
-.busy-spin {
-  width: 3.2rem; height: 3.2rem;
-  background-image: url(icons/loading-spin2.png);
-  background-repeat: no-repeat;
-  background-size: contain; background-position: center;
-  animation: busy-spin-play 18s steps(180) infinite;
-  /* 판 안에서 살짝 위로 치우쳐 보였다(2026-09-11 지정) — 판 그림(`panel-busy`)의
-     위쪽 금박 띠가 아래쪽보다 두꺼워, 테두리로 잰 가운데가 **눈으로 보는
-     가운데**와 다르다. 글자 쪽으로 몇 px 민다. */
-  margin-top: .25rem;
+/* ④ 산꼭대기 — 바위 위에 셋이 선다(셋의 키는 ⑥ 공사중과 같은 --ld-h).바위는 위쪽 절반만 보이고 아래는 흐려 끊는다
+   (12-09 기획자 — 낭떠러지 아래를 잘라 내고 사람을 키웠다). 바위 그림(794×300)의 윗면 · 발 자리는 위에서 30%(90px)다:
+   보이는 높이 .605 = 폭 3.2 × 150/794, 발 높이 .242 = 폭 3.2 × (150−90)/794, 머리 위 여백 .637 = 1 − 3.2 × 90/794 */
+.ld-peak { position: relative; display: block; padding-top: calc(var(--ld-h) * .637); }
+.ld-peak-rock {
+  animation: none; aspect-ratio: 794 / 150; background-size: 100% auto; background-position: 0 0;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
 }
-@keyframes busy-spin-play { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-/* 「움직임 줄이기」를 켠 사람에게는 안 돈다 — 첫 프레임과 글자는 그대로 보인다 */
+.ld-peak-spot { position: absolute; bottom: calc(var(--ld-h) * .242); transform: translateX(-50%); }
+
+/* 금빛 붓선 위 글 — 폭은 열 언어 가운데 가장 긴 글(포르투갈어 「A calcular a classificação...」)에 맞춰 고정한다 */
+.ld-stroke {
+  margin: 0; width: 18rem; max-width: 100%; box-sizing: border-box;
+  padding: .3rem .4rem; text-align: center; white-space: nowrap; overflow: hidden;
+  font-size: 1rem; font-weight: 800; color: #2a1606; text-shadow: 0 1px 0 #ffe9a866;
+  border-style: solid; border-color: transparent; border-width: 0 1.1em 0 .7em;
+  border-image: url(ui/era-stroke-b-8.png) 0 34% 0 12% fill / 0 1.1em 0 .7em stretch;
+}
+.ld-scene[data-leaving] .ld-stroke { animation: busy-out .4s ease-in forwards; }
+
+/* ② 매 — 화면 왼쪽 밖에서 크게(오른쪽 날개만 보이게) 날아들어 1초 만에 가운데에 지금 크기로 → 떠서 날갯짓하며 살짝
+   흔들림 → 끝나면 붓선이 먼저 사라지고(0.4초) 오른쪽 위 하늘로 날아간다(1초). 날아들 때는 활공 그림, 떠 있을 때는
+   날갯짓 띠(20칸), 떠날 때는 솟구치는 그림 */
+.ld-scene[data-scene="hawk"] { --ld-h: 3.6rem; }
+.ld-hawk {
+  position: relative; display: block; height: var(--ld-h); aspect-ratio: 570 / 300;
+  animation: ld-hawk-in 1s cubic-bezier(.33, .1, .35, 1) both;
+}
+@keyframes ld-hawk-in {
+  from { transform: translate(-62cqw, 0) scale(4.2); }
+  to { transform: none; }
+}
+.ld-hawk > span { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); }
+.ld-hawk > .ld-hawk-glide { width: 100%; background: url(loading/hawk-glide.webp) center / contain no-repeat; animation: ld-hawk-swap 0s 1s forwards; }
+.ld-hawk > .ld-hawk-flap {
+  aspect-ratio: 531 / 300; opacity: 0;
+  background: url(loading/hawk-flap.webp) 0 0 / 2000% 100% no-repeat;
+  animation: ld-play 1.625s steps(20, jump-none) infinite, ld-hawk-show 0s 1s forwards, ld-hawk-bob 2.6s ease-in-out 1s infinite;
+}
+.ld-hawk > .ld-hawk-rise { width: 80%; background: url(loading/hawk-rise.webp) center / contain no-repeat; opacity: 0; }
+@keyframes ld-hawk-swap { to { opacity: 0; } }
+@keyframes ld-hawk-show { to { opacity: 1; } }
+@keyframes ld-hawk-bob {
+  0%, 100% { translate: 0 0; }
+  25% { translate: .35rem -.3rem; }
+  50% { translate: 0 -.5rem; }
+  75% { translate: -.35rem -.2rem; }
+}
+.ld-scene[data-leaving] .ld-hawk { animation: ld-hawk-out 1s ease-in .4s forwards; }
+.ld-scene[data-leaving] .ld-hawk > .ld-hawk-flap { animation: none; opacity: 0; }
+.ld-scene[data-leaving] .ld-hawk > .ld-hawk-glide { animation: none; opacity: 0; }
+.ld-scene[data-leaving] .ld-hawk > .ld-hawk-rise { opacity: 1; }
+@keyframes ld-hawk-out {
+  to { transform: translate(62cqw, -58cqh) scale(.45); opacity: 0; }
+}
+
+/* 확인 통로(`?loading=…`, `LoadingDemo.tsx`)만 쓰는 것 */
+.ld-demo-toggle { position: absolute; right: .6rem; bottom: .6rem; z-index: 80; }
+.ld-demo-all {
+  position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 1.2rem .4rem;
+  padding: .5rem; background: #050608; overflow: hidden;
+}
+.ld-demo-all .ld-scene { --ld-h: 2.6rem; gap: .4rem; }
+.ld-demo-all .ld-stroke { width: 100%; font-size: .9rem; }
+
+/* 「움직임 줄이기」 — 그림은 첫 칸에 서고 글은 그대로 */
 @media (prefers-reduced-motion: reduce) {
-  .busy-veil { opacity: 1; animation: none; }
-  .busy-spin { animation: none; }
+  .busy-veil[data-phase] { opacity: 1; animation: none; }
+  .ld-sprite, .ld-hawk, .ld-hawk > span { animation: none; }
+  .ld-hawk > .ld-hawk-flap { opacity: 1; }
+  .ld-hawk > .ld-hawk-glide { opacity: 0; }
 }
 
-/* ── 랭킹 전용 로딩 화면 (2026-09-22, `RankingLoading.tsx`) ─────────
+/* ── 랭킹 전용 로딩 화면 (2026-09-22 · 2026-12-08 장면으로, `RankingLoading.tsx`) ─────
  *
- * 들어가서 첫 응답이 올 때까지 **화면 전체**를 덮는다. 자리 규칙은 가리개(`.busy-veil`)와
- * 같고(프레임 안 `inset: 0`, `.scr-bg > *`의 `relative`를 되짚는 줄까지), 판도 같은
- * 옻칠 판이다 — 「기다린다」는 뜻이 같으면 같은 그림이다. 다른 점은 셋:
- * 게시판 배경을 더 짙게 눌러 **덜 그려진 화면이 비치지 않게** 하고, 메달 셋이 시상대처럼
- * 차례로 뛰고, 판 아래에 [뒤로]가 있다(가두지 않는다).
- * 뜸(180ms)과 머무름(450ms)은 컴포넌트가 정한다 — 여기의 `busy-in`은 번쩍이지 않게 흐리게 들이는 것뿐이다.
+ * 들어가서 첫 응답이 올 때까지 **화면 전체**를 덮고 적어도 3초 머문다. 자리 규칙은 가리개(`.busy-veil`)와 같고
+ * (프레임 안 `inset: 0`, `.scr-bg > *`의 `relative`를 되짚는 줄까지), 그림은 같은 장면 틀(`LoadScene`의 `ranking`)이다.
+ * 다른 점은 판 아래의 [뒤로]다(가두지 않는다).
  */
 .rk-loading {
   position: absolute; inset: 0; z-index: 60;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
-  padding: 1rem;
-  background: radial-gradient(ellipse at center, #0d0b08d9 0%, #050608f2 75%);
+  padding: 1rem; overflow: hidden;
+  background: #050608f2;
   opacity: 0; animation: busy-in .25s ease-out forwards;
 }
 .scr-bg > .rk-loading, .scr-dim > .rk-loading { position: absolute; }
-.rk-loading-box {
-  display: flex; flex-direction: column; align-items: center; gap: .55rem;
-  width: min(100%, 17rem); padding: .4rem .6rem .5rem;
-  background: transparent; background-size: 100% 100%;
-  border-style: solid; border-color: transparent; border-width: 1.1rem 1rem;
-  border-image: url(ui/panel-busy.png) 11% 9% fill;
-  border-radius: 0; color: #f3e8c8;
-}
-.rk-loading-ttl {
-  margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: .2em; text-align: center;
-  color: #f0c674; text-shadow: 0 1px 2px #000c;
-}
-/* 시상대 — 2위 · 1위 · 3위. 1위만 한 칸 높고 조금 크다 */
-.rk-loading-podium { display: flex; align-items: flex-end; justify-content: center; gap: .7rem; height: 3.6rem; }
-.rk-loading-step { display: block; width: 2.4rem; height: 2.4rem; animation: rk-loading-hop 1.3s ease-in-out infinite; }
-.rk-loading-step[data-place="medal-gold"] { width: 2.9rem; height: 2.9rem; margin-bottom: .6rem; }
-.rk-loading-step img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px #000b); }
-@keyframes rk-loading-hop {
-  0%, 55%, 100% { transform: translateY(0); }
-  25% { transform: translateY(-.45rem); }
-}
-.rk-loading-msg { display: flex; align-items: center; gap: .5rem; }
-.rk-loading-msg .busy-spin { width: 1.9rem; height: 1.9rem; margin-top: 0; }
 /* [도시로] — 5초 뒤에야 선다(`RankingLoading.tsx` 규약 3). 금빛 두루마리를 **통째로** 깐다 — 양끝 축이
    늘어나면 안 되므로 상자를 그림 비율(960:270)에 맞춘다(농지 [도적단 퇴치]와 같은 방식). 판 아래 고정 자리라
    나타나도 판이 안 움직인다 */
@@ -5745,7 +5785,7 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 @keyframes rk-loading-back-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .rk-loading { opacity: 1; animation: none; }
-  .rk-loading-step, .rk-loading-back { animation: none; }
+  .rk-loading-back { animation: none; }
 }
 /* 필터·검색으로 다시 부르는 동안 — 화면은 안 덮고 표만 옅어진다(규약 1) */
 .rk-table-wrap .rk-table { transition: opacity .15s; }
@@ -5753,20 +5793,18 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 
 /* ── 입성 로딩 화면 (2026-10-13, `EnterLoading.tsx`) ───────────────
  *
- * [입장] 뒤 인증 · 프로필 두 왕복을 덮는다. 자리 규칙 · 뜸(`busy-in` + 지연)은 가리개
- * (`.busy-veil`)와 같고, 판도 같은 옻칠 판 · 금빛 원반이다. 다른 점: 판 위에 가마가
- * 교군꾼 걸음처럼 들썩이고, 판 안에 두 걸음 표지(계정 → 도시)가 있다.
- * `data-solo`(저장된 세션으로 곧장 들어올 때)는 뒤에 간판 화면이 없어 바탕을 덮는다.
+ * [입장] 뒤 인증 왕복을 덮는다. 자리 규칙 · 뜸(`busy-in` + 지연)은 가리개(`.busy-veil`)와 같다.
+ * 가마가 교군꾼 걸음처럼 들썩이고, 그 밑에 「입성」 · 두 걸음 표지(계정 → 도시) · 안내 글이 **검은 바탕에 바로** 선다
+ * (2026-12-08 기획자 — 옻칠 판 · 황금 원반을 걷었다).
  */
 .ent-loading {
   position: absolute; inset: 0; z-index: 70;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem;
   padding: 1rem;
-  background: radial-gradient(ellipse at center, #0d0b08cc 0%, #050608ee 75%);
+  background: #050608;
   opacity: 0; animation: busy-in .25s ease-out forwards;
 }
 .scr-bg > .ent-loading, .scr-dim > .ent-loading { position: absolute; }
-.ent-loading[data-solo] { background: radial-gradient(ellipse at center, #1a140d 0%, #050608 75%); }
 /* 가마 — 메인 화면 성문의 그 그림. 왼쪽으로 걸어가는 그림이라 들썩임에 살짝 앞으로 기운다 */
 .ent-palanquin {
   width: min(42%, 9.5rem); height: auto;
@@ -5778,12 +5816,8 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
   50% { transform: translateY(-.3rem) rotate(-1.2deg); }
 }
 .ent-box {
-  display: flex; flex-direction: column; align-items: center; gap: .5rem;
-  width: min(100%, 17rem); padding: .4rem .6rem .5rem;
-  background: transparent; background-size: 100% 100%;
-  border-style: solid; border-color: transparent; border-width: 1.1rem 1rem;
-  border-image: url(ui/panel-busy.png) 11% 9% fill;
-  border-radius: 0; color: #f3e8c8;
+  display: flex; flex-direction: column; align-items: center; gap: .6rem;
+  width: min(100%, 17rem); margin-top: .6rem; color: #f3e8c8;
 }
 .ent-ttl {
   margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: .3em; text-indent: .3em; text-align: center;
@@ -5804,8 +5838,7 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .ent-step[data-state="done"] + .ent-step::before { background: #f0c674; }
 .ent-step[data-state="now"] { background: #f0c674; animation: ent-pulse 1.1s ease-in-out infinite; }
 @keyframes ent-pulse { 50% { opacity: .35; } }
-.ent-msg { display: flex; align-items: center; gap: .5rem; }
-.ent-msg .busy-spin { width: 1.9rem; height: 1.9rem; margin-top: 0; }
+.ent-msg { margin: 0; font-size: .95rem; font-weight: 700; text-align: center; text-shadow: 0 1px 2px #000a; }
 @media (prefers-reduced-motion: reduce) {
   .ent-loading { opacity: 1; animation: none; }
   .ent-palanquin, .ent-step[data-state="now"] { animation: none; }
