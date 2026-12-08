@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import unicodedata
 from pathlib import Path
@@ -67,11 +68,12 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "CharsAction"
 OFFICERS = ROOT / "packages" / "data" / "generated" / "officers.json"
-OUT = ROOT / "packages" / "client" / "public" / "actions"
+# 대조판용으로 다른 폴더에 구울 때 — ACTIONS_OUT(그 밑에 actions · actions-hd)
+OUT = Path(os.environ["ACTIONS_OUT"]) / "actions" if os.environ.get("ACTIONS_OUT") else ROOT / "packages" / "client" / "public" / "actions"
 # 화면(장수 카드·뽑기 결과·장수 상세)용 큰 시트. 110²는 전투 판 한 칸에 맞춘 크기라
 # 화면에서 118px 남짓으로 그리면 2배 화면에서 두 배로 늘어나 번졌다(2026-09-24).
 # 전투 판은 계속 110²를 쓴다 — Phaser의 `frameWidth`가 그 값이다
-OUT_HD = ROOT / "packages" / "client" / "public" / "actions-hd"
+OUT_HD = Path(os.environ["ACTIONS_OUT"]) / "actions-hd" if os.environ.get("ACTIONS_OUT") else ROOT / "packages" / "client" / "public" / "actions-hd"
 HD_SIZE = 240        # 원본 몸통(239~305px)을 칸의 90%에 맞추면 거의 줄이지도 늘리지도 않는 크기
 HD_QUALITY = 88
 
@@ -830,6 +832,10 @@ def fill_box_holes(rgb: np.ndarray, fg: np.ndarray, alpha: np.ndarray, boxes
 EDGE_CUT = {"김선": 6, "노숙": 7, "여범": 8}
 
 
+GRASS_KEEP_ENCLOSED = os.environ.get("ACTIONS_GRASS_HOLES") != "0"   # 대조판의 「지금」 쪽을 구울 때만 끈다
+GRASS_HOLES_SKIP = {"유기"}   # 대조판에서 지금 그림이 낫다고 고른 장수(2026-12-03 기획자)
+
+
 def build_one(path: Path, sizes: tuple[int, ...]) -> tuple[list[Image.Image], bool, str | None]:
     """칸 크기마다 한 장씩. 배경 제거·몸통 찾기·잔디 제거는 **한 번만** 한다 —
     크기별로 따로 돌리면 시간이 배로 들고, 판단이 같으니 결과도 같다."""
@@ -861,8 +867,14 @@ def build_one(path: Path, sizes: tuple[int, ...]) -> tuple[list[Image.Image], bo
         if k in GROUND_PATCH.get(path.stem, {}):
             cell_rgb, fg = patch_boxes(rgb, fg, GROUND_PATCH[path.stem][k])
         if path.stem not in GRASS_FREE and k in GRASS_CELLS.get(path.stem, range(FRAMES)):
-            fg = strip_ground(cell_rgb, fg, body["foot"], GRASS_TOP.get(path.stem), GRASS_GR_FOR.get(path.stem),
+            kept = strip_ground(cell_rgb, fg, body["foot"], GRASS_TOP.get(path.stem), GRASS_GR_FOR.get(path.stem),
                                  GRASS_GB_FOR.get(path.stem))
+            if GRASS_KEEP_ENCLOSED and path.stem not in GRASS_HOLES_SKIP:
+                # 남은 몸에 둘러싸인 자리는 잔디일 수 없다 — 초록 옷단을 깎아 생긴 구멍을 되돌린다(검토 문서 J, 2026-12-03:
+                # 진궁 · 공융 · 진손 … 22명 35칸. 김선은 `GRASS_FREE`로 막았던 같은 일)
+                shut = ndimage.binary_fill_holes(ndimage.binary_closing(kept, EIGHT, iterations=2))
+                kept |= fg & ~kept & shut
+            fg = kept
         if path.stem in SAND_DROP:
             fg = drop_sand(cell_rgb, fg, SAND_DROP[path.stem])
         if k in HOLE_FILL.get(path.stem, {}):

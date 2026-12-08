@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -63,9 +64,10 @@ OFFICERS = ROOT / "packages" / "data" / "generated" / "officers.json"
 SRC = ROOT / "assets" / "CharsAnim" / "원본"
 DONE = ROOT / "assets" / "CharsAnim" / "반영됨"
 EXTS = ("jpg", "jpeg", "png", "webp")
-HD = ROOT / "packages" / "client" / "public" / "actions-hd"
-OUT = ROOT / "packages" / "client" / "public" / "anims"
-OUT_HD = ROOT / "packages" / "client" / "public" / "anims-hd"
+# 대조판용으로 다른 폴더에 구울 때 — ANIM_ACTIONS_HD(읽는 지금 자세) · ANIM_OUT(구운 시트, 그 밑에 anims · anims-hd)
+HD = Path(os.environ.get("ANIM_ACTIONS_HD") or ROOT / "packages" / "client" / "public" / "actions-hd")
+OUT = Path(os.environ["ANIM_OUT"]) / "anims" if os.environ.get("ANIM_OUT") else ROOT / "packages" / "client" / "public" / "anims"
+OUT_HD = Path(os.environ["ANIM_OUT"]) / "anims-hd" if os.environ.get("ANIM_OUT") else ROOT / "packages" / "client" / "public" / "anims-hd"
 HD_QUALITY = 88     # build_action_sheets.py의 큰 시트와 같은 값
 
 CELL = 240          # 굽는 해상도(지금 시트와 같은 칸) — 마지막에 110으로 줄인다
@@ -177,7 +179,7 @@ GROUND_ERASE = {("마량", 13)}
 GROUND_BAND = (40, 12)   # 발(`FOOT`) 위 · 아래로 이만큼(굽는 해상도)
 # 3차(검토 문서 I, 2026-12-02) — 2차까지 구운 그림을 보고 짚은 칸. 위 표들과 XOR(기령은 2차 뒤집기를 도로 되돌린다)
 # 동소 공격 7 ~ 9는 1차 · 2차 표에서 뺐다 — 3차에 공격 세 장을 새로 받아(오른쪽을 본다) 옛 그림에 맞춘 뒤집기가 새 그림을 왼쪽으로 돌렸다
-CELL_FLIP3 = {"기령": {7, 8, 9, 14, 15, 16, 17}, "뇌동": {7, 8, 9, 15, 16, 17}, "장완": {14, 15, 16, 17}}
+CELL_FLIP3 = {"기령": {7, 8, 9, 14, 15, 16, 17}, "뇌동": {7, 8, 9, 15, 16, 17}, "장완": {14, 15, 16, 17}, "관해": {1, 2, 3}}
 # 칸 하나만 키우기(몸통 중심 · 발 자리를 축으로) — 동작째 배율(`anim_frames_fix.tsv`)을 걸면 다른 칸까지 커진다(검토 문서 I)
 CELL_SCALE = {("허저", 9): 1.1}
 
@@ -185,7 +187,7 @@ CELL_SCALE = {("허저", 9): 1.1}
 def check_names() -> None:
     """손으로 적은 표의 이름이 명단에 있는가 — 「후류」(후루)처럼 틀린 이름은 아무 말 없이 안 걸렸다(2026-12-01)."""
     names = {o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
-    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_FLIP3, *(n for n, _ in CELL_SCALE), *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
+    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_FLIP3, *OUTLINE_SKIP, *(n for n, _ in CELL_SCALE), *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
             *(n for n, _ in DROP_BOTTOM), *(s.split("_")[0] for s in TINT_KEEP | SPLIT_BY_PART)}
     bad = sorted(used - names)
     if bad:
@@ -213,6 +215,8 @@ FIXES = load_fix()
 # (가후 평상: 평상 → 원본 1 → 원본 3 → 원본 2 → 평상이 자연스럽다 — 2026-11-17 기획자)
 ORDER: dict[tuple[str, str], tuple[int, ...]] = {
     ("가후", "평상"): (0, 2, 1),
+    ("황건적", "평상"): (2, 0, 1),   # 칸 3 → 1 → 2 (2026-12-03 기획자)
+    ("황건적", "공격"): (1, 0),   # 칸 8 → 7 → 9(9칸은 액션 시트)
 }
 
 # 방향 자동 판정이 틀리는 장 — 뒤집지 않는다(동탁 평상: 받은 칸이 기준 자세와 같은 쪽인데 반전 쪽이 더 닮게 재여
@@ -270,7 +274,7 @@ SPLIT_BY_PART = {"주창_평상"}
 TINT = 10           # 이만큼 넘게 빛깔(최댓값 − 최솟값 채널)이 있으면 어두워도 바탕이 아니다
 
 
-def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False) -> np.ndarray:
+def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: float = 0.0, chunk: bool = False) -> np.ndarray:
     """area — 원본을 줄여 읽었을 때 넓이 비(`SRC_MAX`). 넓이 문턱(`HOLE_MIN` · `SPECK_MIN`)이 원본 픽셀로 적혀 있어서.
     tint — `TINT_KEEP`"""
     mx = rgb.max(-1)
@@ -319,7 +323,36 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False) -> np.nda
     r = rgb.shape[0] * LINE_HALF
     core = ndimage.distance_transform_edt(bg) > r
     bg = ndimage.distance_transform_edt(~core) <= r
-    return _clean(~bg, rgb, area)
+    fg = _clean(~bg, rgb, area)
+    if outline > 0 and bmx < 12:
+        fg = recover_outline(rgb, fg, outline, chunk)
+    return fg
+
+
+# 외곽선 되살리기(검토 문서 J, 2026-12-03) — 이 그림체의 바깥 외곽선은 짙은 남색 · 검정(밝기 10 ~ 25)이라 「밝기 `BLACK` 이하 =
+# 바탕」에 함께 걸려, 바탕에 닿은 바깥 둘레에서 거의 다 지워졌다(안쪽 선만 남았다). 원본의 진짜 바탕은 0 ~ 3(가장자리 잡티 최대 5)이다.
+# 몸에 이어져 있고 바탕보다 밝은(`OUTLINE_LIT` 이상) 픽셀을 몸에서 `OUTLINE_R`px 안까지 몸으로 되돌린다. 바탕이 순검정이 아닌 장
+# (짙은 회색 · 마젠타)은 건너뛴다 — 그 장은 따로 지운다
+OUTLINE_LIT = 9
+OUTLINE_ON = 0 if os.environ.get("ANIM_OUTLINE") == "0" else 1   # 대조판의 「지금」 쪽을 구울 때만 끈다
+OUTLINE_R = 10.0          # 원본(`SRC_MAX`로 줄인 것) px — 외곽선 한 「도트」 남짓
+OUTLINE_R_MAGIC = float(os.environ.get("ANIM_OUTLINE_MAGIC_R", OUTLINE_R))   # 마법 장 — 빛 효과의 어두운 번짐까지 살아나 무거워진다
+# 되살리지 않는 장수 — 대조판에서 지금 그림이 낫다고 고른 넷(2026-12-03 기획자)
+OUTLINE_SKIP = {"사마의", "고창", "민순", "유기"}
+CHUNK_LIT = 14            # 덩어리 되살리기 — 되살린 몸에 이어진 이만큼 밝은 것(머리 · 수염)을
+CHUNK_R = 40.0            # 몸에서 이만큼 안까지
+
+
+def recover_outline(rgb: np.ndarray, fg: np.ndarray, r: float, chunk: bool) -> np.ndarray:
+    eight = np.ones((3, 3), bool)
+    mx = rgb.max(-1)
+    lit = mx >= OUTLINE_LIT
+    near = ndimage.distance_transform_edt(~fg) <= r
+    out = fg | ndimage.binary_propagation(fg, mask=fg | (lit & near), structure=eight)
+    if chunk:
+        near2 = ndimage.distance_transform_edt(~out) <= CHUNK_R
+        out = ndimage.binary_propagation(out, mask=out | ((mx >= CHUNK_LIT) & near2), structure=eight)
+    return out
 
 
 def _clean(fg: np.ndarray, rgb: np.ndarray, area: float) -> np.ndarray:
@@ -355,7 +388,7 @@ def cuts(profile: np.ndarray, n: int) -> list[int]:
     return out
 
 
-def split_cells(path: Path, rows: int, cols: int) -> list[np.ndarray]:
+def split_cells(path: Path, rows: int, cols: int, outline: bool = True) -> list[np.ndarray]:
     src = Image.open(path)
     if "A" in src.getbands() or "transparency" in src.info:
         # 투명 바탕 PNG — 검정 위에 합성해 다른 장(검정 바탕 jpg)과 같은 조건으로 읽는다. RGB만 읽으면 거의 투명한
@@ -367,7 +400,9 @@ def split_cells(path: Path, rows: int, cols: int) -> list[np.ndarray]:
     f = min(1.0, SRC_MAX / max(rgb.shape[:2]))
     if f < 1.0:   # 큰 원본(2752 × 1536 …)은 줄여 읽는다 — 칸은 결국 240으로 줄고, 배경 지우기가 원본 크기로는 장수 하나에 1분이 넘었다
         rgb = np.asarray(Image.fromarray(rgb).resize((round(rgb.shape[1] * f), round(rgb.shape[0] * f)), Image.LANCZOS))
-    fg = foreground(rgb, f * f, path.stem in TINT_KEEP)
+    magic = path.stem.endswith("_마법")
+    outline = outline and path.stem.split("_")[0] not in OUTLINE_SKIP
+    fg = foreground(rgb, f * f, path.stem in TINT_KEEP, (OUTLINE_R_MAGIC if magic else OUTLINE_R) * OUTLINE_ON * outline, not magic)
     ys = cuts(fg.sum(1), rows)
     cells = []
     for r in range(rows):
@@ -618,7 +653,12 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     cells = split_cells(path, rows, cols)
     # 방향 — 기준 자세와 견줘 반전이 더 닮은 칸이 많으면 그 장 전체를 뒤집는다(재작업 그림은 안 건다 — `TRUST`)
     sig = signature(base_rgba if sig_rgba is None else sig_rgba)   # 뒤집기 전 기준 자세 — `TURN`은 그 결과에 더하는 표다
-    flips = sum(float((signature(c) * sig).mean()) < float((signature(c[:, ::-1]) * sig).mean()) for c in cells)
+    # 판정은 외곽선을 되살리기 전 칸으로 한다 — 되살린 외곽선에 판정이 바뀌어 맞춰 둔 장이 뒤집혔다(검토 문서 J, 2026-12-03).
+    # 손으로 맞춘 표(`TURN` · `NO_FLIP` · `CELL_TURN`)가 모두 그 판정 위에 서 있다
+    judge = split_cells(path, rows, cols, outline=False) if OUTLINE_ON and not trust else cells
+    if len(judge) != len(cells):
+        judge = cells
+    flips = sum(float((signature(c) * sig).mean()) < float((signature(c[:, ::-1]) * sig).mean()) for c in judge)
     flip = flips * 2 > len(cells) and (name, motion) not in NO_FLIP and not trust
     if "사이" in TURN.get(name, {}).get(motion, []) and not trust:
         flip = not flip
