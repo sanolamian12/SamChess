@@ -66,6 +66,7 @@ import { SquadDeployScreen } from './SquadDeployScreen.tsx';
 import { Pager } from './PagerButton.tsx';
 import { GarrisonPolicyScreen } from './GarrisonPolicyScreen.tsx';
 import { ROLE_BADGE } from './SquadListScreen.tsx';
+import { DutyChangeModal } from './DutyChange.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
 import { BlinkGlow, STAND_GLOW, equipBlink, itemBlink } from './BlinkGlow.tsx';
 import type { BlinkTone } from './BlinkGlow.tsx';
@@ -576,30 +577,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       {/* 이미 편성된 장수 — 「변경할까요?」 + 「현재: [소속][기물]」, [뒤로 가기](미색) 위 · [변경하기](옥색) 아래 (2026-12-03 기획자).
           장수 고르기 · 장수 상세보다 위에 뜬다 */}
       {dupe && (
-        <div className="modal-back sqe-dupe-back" data-modal="dupeOfficer" onClick={() => setDupe(null)}>
-          <div className="modal mod-plank sqe-leave sqe-dupe" onClick={(e) => e.stopPropagation()}>
-            {/* 명패는 「소속 변경」, 본문은 세 줄 — 「이미 편성된 장수입니다.」 · 「현재: [소속][기물]」 · 「변경할까요?」 (2026-12-03 기획자) */}
-            <p className="modal-ttl" data-field="dupeTitle">{t('squad.dupe.title')}</p>
-            <div className="row sqe-dupe-body" data-field="dupeBody">
-              <span>{t('squad.dupe.body')}</span>
-              <span className="sqe-dupe-now" data-field="dupeNow" data-where={dupe.where} data-piece={dupe.piece}>
-                <span>{t('squad.dupe.now')}</span>
-                {dupe.where === 'guard'
-                  ? <GameIcon name="bld-farm" label={t('place.farm')} />
-                  : <GameIcon name={ROLE_BADGE[dupe.where]} label={t(dupe.where === 'attack' ? 'squad.role.attack' : 'barracks.squad.defense')} />}
-                <PieceArt piece={dupe.piece} side={dupe.where === 'defense' ? 'defense' : 'attack'} />
-              </span>
-              <span>{t('squad.dupe.ask')}</span>
-            </div>
-            <button className="btn wide" data-action="dupeBack" onClick={() => setDupe(null)}>
-              <span className="lbl">{stripBackArrow(t('match.back'))}</span>
-            </button>
-            <button className="btn wide primary" data-action="dupeChange"
-              onClick={() => { setDupe(null); place(dupe.row, dupe.officer); }}>
-              <span className="lbl">{t('squad.dupe.ok')}</span>
-            </button>
-          </div>
-        </div>
+        <DutyChangeModal where={dupe.where} piece={dupe.piece}
+          onBack={() => setDupe(null)} onOk={() => { setDupe(null); place(dupe.row, dupe.officer); }} />
       )}
       {/* 아이템 해제 — 아이템을 든 장수를 수성군에 넣을 때. 「수성군은 아이템을 소지하지 않습니다.」 · 「보유한 아이템은 보관함으로 이동합니다.」 ·
           「계속하시겠습니까?」, [뒤로 가기](미색) 위 · [확인](옥색) 아래 (2026-12-05 기획자). 소속 변경 물음과 같은 판 */}

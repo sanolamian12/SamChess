@@ -42,7 +42,7 @@ import type {
 } from '@samchess/meta';
 import {
   PRESENCE_PING_MS, aiOpponentOf, spendGrain, applyAckResearch, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
-  raidDeadline, buildingLevel, guardsTakenBy, raidDay, raidLastCall,
+  raidDeadline, buildingLevel, raidDay, raidLastCall,
   raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, pendingGuide,
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
@@ -585,7 +585,6 @@ export function App(): React.JSX.Element {
   const screenRef = useRef(screen.name);
   screenRef.current = screen.name;
   /** 부대에 넣으려는데 파수꾼이 끼어 있다 — 확인을 기다리는 저장 */
-  const [guardConfirm, setGuardConfirm] = useState<{ names: string; go: () => void } | null>(null);
   const raid = profile?.raid;
   const raidLive = raid?.status === 'pending' || raid?.status === 'fighting';
 
@@ -796,14 +795,6 @@ export function App(): React.JSX.Element {
     }, () => setProfileState(applyAckResearch(profile)));
   };
 
-  /** 부대를 저장하기 전 — 파수꾼이 끼어 있으면 묻는다 (병영 쪽의 편의, GDD §5.11) */
-  const confirmGuards = (picks: RosterPick[], go: () => void): void => {
-    if (!profile) return;
-    const taken = guardsTakenBy(profile, picks);
-    if (taken.length === 0) { go(); return; }
-    const names = taken.map((id) => pickOfficerNameById(id, officerById.get(id)?.name ?? id)).join(', ');
-    setGuardConfirm({ names, go });
-  };
 
   /** 편성 부대 목록 — 부대 현황 · 수비군 설정이 부대를 못 찾으면(비웠다) 이것으로 물러난다. 빈 칸은 곧장 부대원 편집으로 (2026-11-14) */
   const squadList = profile && (
@@ -983,12 +974,13 @@ export function App(): React.JSX.Element {
           base={screen.base}
           onChange={setProfile}
           onBack={() => setScreen({ name: 'squads' })}
-          // [부대 저장] — 초안을 **지금** 계정에 얹어 한 번에 저장하고 목록으로 (2026-11-17 기획자). 파수꾼이 끼어 있었다면
-          // 규칙(`saveSquadSlot`)이 농지에서 뺀다 — 확인은 여기서 받는다. 만든 시각은 화면이 넣는다(meta는 시계를 안 읽는다)
-          onSave={(apply, picks) => confirmGuards(picks, () => {
+          // [부대 저장] — 초안을 **지금** 계정에 얹어 한 번에 저장하고 목록으로 (2026-11-17 기획자). 다른 부대 · 농지에 섰던 장수는
+          // 규칙(`saveSquadSlot`)이 거기서 뺀다 — 확인은 장수를 고를 때 「소속 변경」으로 이미 받았다(2026-12-09 저장 때 다시 묻던 창 걷음).
+          // 만든 시각은 화면이 넣는다(meta는 시계를 안 읽는다)
+          onSave={(apply) => {
             setProfile(apply(profile, Date.now()));
             setScreen({ name: 'squads' });
-          })}
+          }}
         />
       ) : screen.name === 'sortie' ? (
         <SortieScreen
@@ -1155,22 +1147,6 @@ export function App(): React.JSX.Element {
         </div>
       )}
 
-      {guardConfirm && (
-        <div className="modal-back" data-modal="guardConfirm">
-          <div className="modal frg-confirm">
-            <p className="modal-ttl">{t('squad.guardConfirm.title')}</p>
-            <p className="frg-confirm-body">{t('squad.guardConfirm.body', { names: guardConfirm.names })}</p>
-            <div className="frg-confirm-acts">
-              <button className="btn primary wide" data-action="guardConfirmOk" onClick={() => { const go = guardConfirm.go; setGuardConfirm(null); go(); }}>
-                {t('squad.guardConfirm.ok')}
-              </button>
-              <button className="btn wide" data-action="guardConfirmCancel" onClick={() => setGuardConfirm(null)}>
-                {t('squad.guardConfirm.cancel')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {sky && (
         <EnterSky
           band={sky.band}

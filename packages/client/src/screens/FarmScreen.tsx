@@ -46,6 +46,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { ItemThumb } from './EquipThumb.tsx';
 import { OfficerPickModal } from './OfficerListScreen.tsx';
+import { DutyChangeModal } from './DutyChange.tsx';
 import { raidStateText } from './raidText.ts';
 import { stripBackArrow } from './RankingCommon.tsx';
 import { OfficerDetailModal } from './OfficerDetail.tsx';
@@ -118,6 +119,8 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
   }, []);
   /** [선택]을 누른 줄의 기물 — 장수 일람 팝업이 떠 있는 동안만 */
   const [picking, setPicking] = useState<PieceType | null>(null);
+  /** 부대에 선 장수를 골랐다 — 「소속 변경」을 묻는다(그 장수 · 지금 선 부대 · 그 부대에서 맡은 기물, 2026-12-09 기획자) */
+  const [dupe, setDupe] = useState<{ piece: PieceType; officer: OfficerId; where: 'attack' | 'defense'; from: PieceType } | null>(null);
   const [cardOf, setCardOf] = useState<OfficerId | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** 기물을 바꾸려고 누른 줄 — 기물 고르기 팝업이 떠 있는 동안만 */
@@ -361,18 +364,42 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
         <OfficerPickModal
           profile={profile}
           onChange={onChange}
-          title={t('squad.pickTitle', { piece: picking })}
-          // 부대에 든 장수는 흐리게 — meta는 이제 파수꾼으로 세우면 부대에서 빼 온다(`setGuards`, 2026-11-30 부대 통합).
-          // 확인창을 띄우고 빼 오는 화면은 화면 단계(5단계)에서 붙인다 — 그때까지는 예전처럼 막아 둔다
-          blocked={(id) => { const duty = officerDuty(profile, id); return duty === 'attack' || duty === 'defense' ? t('farm.pick.inSquad') : null; }}
-          // 줄을 누르면 카드 — 카드의 [선택하기]가 곧 등록이다. 부대 장수는 줄째로 안 눌린다 (2026-11-16 기획자)
+          // 병영의 장수 고르기와 같은 판 (2026-12-09 기획자) — 첫 줄 [농지][그 자리의 기물] 「장수를 선택해주세요」 ·
+          // 한 쪽 6명 · 꺾쇠 · 소속 칸 · [선택하기] 초록 네온
+          title={
+            <span className="sqe-pick-ttl">
+              <GameIcon name="bld-farm" label={t('place.farm')} />
+              <PieceArt piece={picking} />
+              <span>{t('squad.pickPrompt')}</span>
+            </span>
+          }
+          pageSize={6}
+          arrows
+          selectGlow
+          duty
+          // 줄을 누르면 카드 — 카드의 [선택하기]가 곧 등록이다 (2026-11-16 기획자)
           cardPick
           // [선택하기]는 [강화] 자리에 — 궁궐의 장수 상세와 단추 수 · 열전 칸이 같다 (2026-11-27 기획자)
           cardPickInLevels
           // 거부돼도 닫는다 — 이유는 줄 밑에 뜨는데 팝업이 그 자리를 가린다
-          onPick={(officer) => { assign(picking, officer); setPicking(null); }}
+          // 부대에 선 장수면 먼저 묻는다 — [변경하기]면 파수꾼으로 세우고 규칙(`setGuards`)이 부대에서 빼 온다(부대 편집과 같은 판)
+          onPick={(officer) => {
+            const duty = officerDuty(profile, officer);
+            if (duty === 'attack' || duty === 'defense') {
+              const from = profile.squads.find((s) => s.role === duty)?.picks.find((p) => p.officer === officer)?.piece ?? 'Pawn';
+              setDupe({ piece: picking, officer, where: duty, from });
+              return;
+            }
+            assign(picking, officer); setPicking(null);
+          }}
           onClose={() => { setPicking(null); setError(null); }}
         />
+      )}
+
+      {dupe && (
+        <DutyChangeModal where={dupe.where} piece={dupe.from}
+          onBack={() => setDupe(null)}
+          onOk={() => { setDupe(null); setPicking(null); assign(dupe.piece, dupe.officer); }} />
       )}
 
       {/* 기물 바꾸기 — King 밖의 다섯 기물. 다른 줄에 있는 기물을 고르면 두 줄이 맞바꾼다 */}
