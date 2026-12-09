@@ -41,6 +41,7 @@ import { stripBackArrow, useRankingBoard } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { PageArrow } from './PageArrow.tsx';
+import { BlinkGlow } from './BlinkGlow.tsx';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -137,7 +138,8 @@ function RankRow({ board, row, mine }: { board: RankBoard; row: BoardRows[RankBo
   const medal = MEDAL[row.rank - 1];
   return (
     <div className="rkm-row" data-city={row.cityName} data-rank={row.rank} data-mine={mine ? '1' : undefined}>
-      <span className="rkm-rk">{medal ? <img src={medal} alt={String(row.rank)} title={String(row.rank)} /> : row.rank}</span>
+      {/* 금 · 은 · 동 메달 뒤 금빛 섬광(`blink_gold`, 2026-12-09 기획자) */}
+      <span className="rkm-rk">{medal ? <><BlinkGlow tone="gold" className="rkm-medal-glow" /><img src={medal} alt={String(row.rank)} title={String(row.rank)} /></> : row.rank}</span>
       <span className="rkm-nm">{row.cityName}</span>
       {valuesOf(board, row).map((v, i) => <span key={i} className="rkm-n">{v}</span>)}
     </div>

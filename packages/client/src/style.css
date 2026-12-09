@@ -3925,7 +3925,9 @@ button.lv-tactic-row {
   min-height: 2.2rem; padding: 0 .3rem; border-bottom: 1px solid #6b4a2a40;
   font-size: .95rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums;
 }
-.rkm-row[data-mine="1"] { background: #f3d98a55; border-radius: .3rem; }
+.rkm-row[data-mine="1"] {   /* 우리 도시 줄 — 초록 네온이 켜진 채로 (2026-12-09 기획자, 노란 음영 → 깜빡임 → 고정 · 조금 두껍게) */
+  border-radius: .3rem; box-shadow: 0 0 .2rem #6dffa6, 0 0 .6rem #3fe07ad9, inset 0 0 .25rem #6dffa6cc, inset 0 0 .75rem #3fe07a99;
+}
 .rkm-thead { min-height: 2rem; border-bottom-color: #6b4a2a80; }
 /* 열 제목 아이콘은 그 열의 값과 같은 쪽에 붙는다 — 값 칸은 오른쪽, 도시는 왼쪽, 순위는 메달처럼 가운데.
    크기는 머리 판의 메달(`.brd-cell .gic img`)과 같은 1.9rem (2026-12-09 기획자) */
@@ -3935,7 +3937,9 @@ button.lv-tactic-row {
 .rkm-thead .gic img { width: 1.9rem; height: 1.9rem; object-fit: contain; display: block; }
 .rkm-thead .rkm-rk .gic img { width: 3.37rem; }   /* 시상대 — 가로로 넓은 그림(227×128) */
 .rkm-rk { display: flex; justify-content: center; white-space: nowrap; }
-.rkm-rk img { width: 1.6rem; height: 1.6rem; object-fit: contain; display: block; }
+.rkm-rk { position: relative; }
+.rkm-rk img { width: 1.6rem; height: 1.6rem; object-fit: contain; display: block; position: relative; z-index: 1; }
+.rkm-medal-glow { inset: 0; --blink-w: 1.9; z-index: 0; }   /* 메달 뒤 금빛 섬광 — 칸(3.4rem)의 한가운데 */
 .rkm-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rkm-n { text-align: right; white-space: nowrap; overflow: hidden; }
 .rkm-empty { color: #7d6a52; font-weight: 600; }
