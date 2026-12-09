@@ -38,7 +38,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RECONNECT_GRACE_MS } from '@samchess/rules';
 import type { OfficerId } from '@samchess/rules';
 import type {
-  AiBattleState, BattleOutcome, BattleResult, BattleRewards, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView, RankBoard,
+  AiBattleState, BattleOutcome, BattleResult, BattleRewards, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView,
 } from '@samchess/meta';
 import {
   PRESENCE_PING_MS, aiOpponentOf, spendGrain, applyAckResearch, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
@@ -47,6 +47,7 @@ import {
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
 import { setSayLevel, setSayVisit } from './Steward.tsx';
+import { setRankingVisit } from '../meta/ranking.ts';
 import { HeadToolsLayer } from './HeadTools.tsx';
 import { HomeContext } from './PlaceBar.tsx';
 import { officerById } from '@samchess/data';
@@ -75,7 +76,6 @@ import { PlaceScreen } from './PlaceScreen.tsx';
 import { BuildingScreen } from './BuildingScreen.tsx';
 import { CityScreen } from './CityScreen.tsx';
 import { RankingScreen } from './RankingScreen.tsx';
-import { RankingBoardScreen } from './RankingBoardScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
 import { OfficerListScreen } from './OfficerListScreen.tsx';
 import { SortieScreen } from './SortieScreen.tsx';
@@ -111,7 +111,7 @@ function guideChapterOf(screen: Screen): GuideChapter | null {
     case 'officers': case 'city': return 'palace';
     case 'tutorials': case 'squads': case 'squadEdit': case 'sortie': return 'barracks';
     case 'market': return 'market';
-    case 'board': case 'collection': case 'ranking': case 'rankingBoard': return 'board';
+    case 'board': case 'collection': case 'ranking': return 'board';
     case 'building': return screen.building;
     default: return null;
   }
@@ -159,7 +159,6 @@ export type Screen =
   | { name: 'collection' }
   | { name: 'ranking'; from: 'city' | 'main' }
   /** 랭킹 한 분야 — 전투 · 도시화 · 컬렉션 (2026-11-20) */
-  | { name: 'rankingBoard'; board: RankBoard; from: 'city' | 'main' }
   | { name: 'market' }
   /** `officer`가 있으면 그 장수의 카드를 연 채로 들어온다 — 장터 초심의 서의 [궁궐로 이동] (2026-09-25) */
   | { name: 'officers'; officer?: OfficerId }
@@ -219,7 +218,7 @@ function sayVisitOf(screen: Screen): string {
     case 'building': return screen.building;
     case 'market': return 'market';
     case 'city': case 'officers': return 'palace';
-    case 'ranking': case 'rankingBoard': return screen.from === 'city' ? 'palace' : 'board';
+    case 'ranking': return screen.from === 'city' ? 'palace' : 'board';
     case 'board': case 'collection': return 'board';
     case 'squads': case 'garrisonPolicy': case 'squadEdit': case 'sortie': case 'battle': case 'result':
     case 'tutorials': case 'tutorialBattle': case 'tutorialResult':
@@ -278,6 +277,8 @@ export function App(): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>({ name: 'title' });
   // 한 마디 안내는 한 건물 안에서 한 번 — 건물이 바뀌면(메인으로 나가면) 다시 선다(2026-11-23 기획자)
   setSayVisit(sayVisitOf(screen));
+  // 순위도 한 건물에 한 번 — 대자보 안을 오가는 동안은 받아 둔 값을 쓴다(2026-12-09 기획자)
+  setRankingVisit(sayVisitOf(screen));
   /**
    * 입장 하늘(`EnterSky`) — 간판 [입장]의 인증이 끝나면 선다(저장된 세션으로 곧장 들어올 때는 안 선다).
    * `to`는 내려앉을 배경 — 계정을 읽기 전엔 `null`(하늘에서 기다린다), 끊긴 판으로 돌아가면 `'none'`.
@@ -931,14 +932,6 @@ export function App(): React.JSX.Element {
           profile={profile}
           from={screen.from}
           onBack={() => setScreen(screen.from === 'main' ? { name: 'board' } : { name: 'city' })}
-          onBoard={(board) => setScreen({ name: 'rankingBoard', board, from: screen.from })}
-        />
-      ) : screen.name === 'rankingBoard' ? (
-        <RankingBoardScreen
-          key={screen.board}
-          profile={profile}
-          board={screen.board}
-          onBack={() => setScreen({ name: 'ranking', from: screen.from })}
         />
       ) : screen.name === 'officers' ? (
         <OfficerListScreen

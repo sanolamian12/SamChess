@@ -3902,6 +3902,60 @@ button.lv-tactic-row {
    같은 자리 · 같은 테 · 같은 높이라 그 상자를 그대로 쓰고 칸만 셋으로 */
 /* 높이는 줄 한 칸으로 맞춘다 — 홈의 건물 레벨 배지(1.9em)가 가장 크다. 두 판의 줄이 같으면 테 · 여백이 같아 판도 같다 */
 .place-panel.mkt-status { grid-auto-rows: 2rem; }
+/* 대자보 머리 판 (2026-12-09 기획자) — 같은 상자에 세 칸(전투 · 도시화 · 컬렉션). 칸마다 메달 왼쪽 · 순위 오른쪽, 칸 사이에 옅은 세로선 */
+.place-panel.mkt-status.brd-head { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding-inline: .2rem; }
+.brd-cell { display: flex; align-items: center; justify-content: space-between; gap: .3rem; min-width: 0; padding: 0 .7rem; }
+.brd-cell + .brd-cell { border-left: 1px solid #6b4a2a55; }
+.brd-cell .gic img { width: 1.9rem; height: 1.9rem; object-fit: contain; display: block; }
+.brd-rank { font-size: 1rem; font-weight: 700; color: #221407; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.brd-line { display: flex; align-items: center; justify-content: space-between; gap: .3rem; width: 100%; }
+/* 랭킹의 머리 판은 두 줄 — 아랫줄에 내 기록(「12승 (57%)」 · 「542 점」 · 「3 수집」), 칸 오른쪽에 붙인다 */
+.place-panel.mkt-status.brd-head-2 { grid-auto-rows: auto; padding-block: .3rem .4rem; }
+.brd-head-2 .brd-cell { flex-direction: column; align-items: stretch; gap: .1rem; }
+.brd-sub { align-self: flex-end; font-size: .9rem; font-weight: 700; color: #5a3d22; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ── 랭킹 중단 판 (2026-12-09 기획자) — 제목 · 열 제목(아이콘) · 1 ~ 3등 · 검색 줄 · 한 줄. 판 가운데 위아래 꺾쇠(`PageArrow`) ── */
+.place-panel.rkm-panel { position: relative; margin: 0; padding: .7rem .9rem .8rem; }
+.rkm-page { display: flex; flex-direction: column; gap: .3rem; }
+/* 점수 기준 한 줄 — 머리 판 아랫줄(`.brd-sub`)과 같은 글씨. 열 언어 모두 한 줄에 든다(가장 긴 스페인어 · 이탈리아어가 폭의 83%, 몽골어는 줄여 맞췄다) */
+.rkm-basis { margin: -.3rem 0 .2rem .1rem; font-size: .9rem; font-weight: 700; color: #5a3d22; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rkm-ttl { margin: 0 0 0 .1rem; text-align: left; font-size: 1.15rem; font-weight: 800; color: #3a2210; letter-spacing: .04em; line-height: 1.6; }
+.rkm-row {
+  display: grid; grid-template-columns: 3rem minmax(0, 1fr) repeat(2, 2.9rem) 3.7rem; gap: .3rem; align-items: center;
+  min-height: 2.2rem; padding: 0 .3rem; border-bottom: 1px solid #6b4a2a40;
+  font-size: .95rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums;
+}
+.rkm-row[data-mine="1"] { background: #f3d98a55; border-radius: .3rem; }
+.rkm-thead { min-height: 2rem; border-bottom-color: #6b4a2a80; }
+/* 열 제목 아이콘은 그 열의 값과 같은 쪽에 붙는다 — 값 칸은 오른쪽, 도시는 왼쪽, 순위는 메달처럼 가운데.
+   크기는 머리 판의 메달(`.brd-cell .gic img`)과 같은 1.9rem (2026-12-09 기획자) */
+.rkm-thead .gic { display: flex; justify-content: flex-start; }
+.rkm-thead .rkm-n .gic { justify-content: flex-end; }
+.rkm-thead .rkm-rk .gic { justify-content: center; }
+.rkm-thead .gic img { width: 1.9rem; height: 1.9rem; object-fit: contain; display: block; }
+.rkm-thead .rkm-rk .gic img { width: 3rem; }   /* 시상대 — 가로로 넓은 그림(203×128) */
+.rkm-rk { display: flex; justify-content: center; white-space: nowrap; }
+.rkm-rk img { width: 1.6rem; height: 1.6rem; object-fit: contain; display: block; }
+.rkm-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rkm-n { text-align: right; white-space: nowrap; overflow: hidden; }
+.rkm-empty { color: #7d6a52; font-weight: 600; }
+.rkm-none { text-align: left; }
+.rkm-empty .rkm-rk img { filter: grayscale(1); opacity: .45; }
+/* 검색 줄 — 글칸 7 : 단추 3 */
+.rkm-search { display: grid; grid-template-columns: 7fr 3fr; gap: .4rem; margin-top: .35rem; align-items: stretch; }
+.rkm-search .rk-search.rkm-input { min-width: 0; width: 100%; font-size: .95rem; }
+.rkm-search .btn.primary.rkm-go {   /* [검색] — 옥색 두루마리(장터의 `.scr-market .btn.primary`와 같은 그림 · 자르기, 2026-12-09 기획자) */
+  min-width: 0; height: auto; min-height: 0; white-space: nowrap; font-size: .95rem; padding-block: 0;
+  background: transparent; border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
+  border-image: url(ui/btn-primary.png) 12% 11% fill;
+  border-radius: 0; color: #f4ecd8; text-shadow: 0 1px 2px #00000080;
+}
+.rkm-search .btn.primary.rkm-go:hover:not(:disabled) { background: transparent; border-color: transparent; filter: brightness(1.12); }
+/* 바닥 명령 판은 화면 바닥에 — 중단 판은 제 높이(줄 여덟)만 */
+.scr-ranking-menu .place-body > .rkm-panel { flex: none; }
+.scr-ranking-menu .place-body > .rk-back { margin-top: auto; flex: none; }
+.rkm-one[data-loading="1"] { opacity: .5; }
+.rkm-one .rkm-row { border-bottom: 0; }
 /* 용병 시장은 셋(금화 · 거느린 장수 · 잉여 카드)을 고르게 */
 .place-panel.mkt-merc-status { grid-template-columns: repeat(3, auto); justify-content: space-evenly; }
 .mkt-merc-status .mkt-cur { justify-self: center; }

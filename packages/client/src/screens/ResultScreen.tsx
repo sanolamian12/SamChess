@@ -253,7 +253,7 @@ export function ResultScreen({
       };
     }
     if (page === 'reward') return rewardSheet(rewards!);
-    return { plain: <RecordPage record={record!} /> };
+    return { plain: <RecordPage record={record!} cityName={profile.cityName} /> };
   };
 
   return (
@@ -511,9 +511,10 @@ function RewardCards({ cards }: { cards: BattleRewards['cards'] }): React.JSX.El
  * 전과 장 — 출전한 꼬마 장수(판 위의 그 그림)가 줄지어 서고 머리 위에 격파 수, 퇴각한 장수는 흑백이다.
  * 이름 아래의 장수별 통산 승 / 무 / 패(2026-10-12)는 2026-11-20에 걷었다 — 장수 전적 칸이 없어졌다(기획자: 전적은 부대로 본다).
  */
-function RecordPage({ record }: { record: BattleOutcome }): React.JSX.Element {
+function RecordPage({ record, cityName }: { record: BattleOutcome; cityName: string }): React.JSX.Element {
   const fallen = new Set(record.fallen ?? []);
-  const mine = record.mySquad ?? t('result.squadNone');
+  // 내 쪽은 도시 이름 — `mySquad`는 칸 id(`atk`)라 글자로 찍으면 안 된다. 남에게 보이는 부대 이름이 도시 이름이고 전투 화면도 양쪽을 도시로 부른다 (2026-12-09)
+  const mine = cityName;
   // AI에게는 부대가 없다 — 이력과 같은 자리에서 「AI」라고 적는다
   const theirs = record.theirSquad ?? (record.opponent === 'ai' ? t('result.ai') : t('result.squadNone'));
   return (

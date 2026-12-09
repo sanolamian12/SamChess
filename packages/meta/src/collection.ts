@@ -211,6 +211,10 @@ export interface CollectionRankRow {
   cityName: string;
   points: number;
   done: number;
+  /** 칸에 낸 장수 카드 수 — 랭킹 표의 「등록 장수」(2026-12-09 기획자) */
+  cards: number;
+  /** 칸에 낸 병기 · 아이템 수 — 랭킹 표의 「등록 아이템」 */
+  items: number;
 }
 
 /**
@@ -224,12 +228,13 @@ export function collectionRankRows(profiles: readonly PlayerProfile[]): Collecti
     .map((p) => {
       const s = collectionSummary(p);
       const at = Object.values(collectionOf(p).completedAt);
-      return { cityName: p.cityName, points: s.points, done: s.done, lastAt: at.length ? Math.max(...at) : 0 };
+      const cards = Object.values(s.invested.cards).reduce((n, c) => n + c, 0);
+      return { cityName: p.cityName, points: s.points, done: s.done, cards, items: s.invested.weapons + s.invested.items, lastAt: at.length ? Math.max(...at) : 0 };
     })
     .filter((r) => r.points > 0)
     .sort((a, b) => b.points - a.points || b.done - a.done || a.lastAt - b.lastAt
       || (a.cityName < b.cityName ? -1 : a.cityName > b.cityName ? 1 : 0))
-    .map((r, i) => ({ rank: i + 1, cityName: r.cityName, points: r.points, done: r.done }));
+    .map((r, i) => ({ rank: i + 1, cityName: r.cityName, points: r.points, done: r.done, cards: r.cards, items: r.items }));
 }
 
 // ── 등록 ────────────────────────────────────────────────────────

@@ -6,15 +6,42 @@
 import type {
   BattleRankRow, CityRankRow, CollectionRankRow, MyRanks, RankBoard, Ranked,
 } from '@samchess/meta';
-import type { BattleMode } from '@samchess/rules';
 import { authedFetch } from './storage.ts';
 
 /**
- * 전투 랭킹 화면의 모드 탭 — **meta · 서버에서는 2026-11-30 부대 통합으로 걷혔다**(랭킹은 하나, 서버는 `mode`를 받아도 버린다).
- * 화면의 탭은 화면 단계(5단계)에서 걷는다 — 그때까지 어느 탭이든 같은 줄이 나온다.
+ * 한 건물에 한 번 (2026-12-09 기획자) — 대자보에 들어오는 순간 순위를 한 번 받아 오고, 그 안(랭킹 메뉴 · 세 분야 표 · 컬렉션)을
+ * 오가는 동안은 다시 부르지 않는다. 실시간으로 안 바뀌어도 된다. 건물을 벗어나면(메인으로) 비운다 — 다시 들어오면 새로 받는다.
+ * 건물은 `App`의 `sayVisitOf(screen)`이 정하고(말풍선 「한 건물에 한 번」과 같은 열쇠) 그리는 자리마다 `setRankingVisit`으로 알린다.
+ * 검색(`q`)은 담지 않는다 — 그때그때 묻는 글자다. 실패한 요청은 담지 않는다(다음 화면이 다시 묻는다).
  */
-export type BattleRankMode = BattleMode | 'all';
-export const BATTLE_RANK_MODES: readonly BattleRankMode[] = ['all', '3v3', '5v5'];
+let visit: string | null = null;
+const pending = new Map<string, Promise<unknown>>();
+const settled = new Map<string, unknown>();
+
+export function setRankingVisit(next: string): void {
+  if (next === visit) return;
+  visit = next;
+  pending.clear();
+  settled.clear();
+}
+
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = pending.get(key);
+  if (hit) return hit as Promise<T>;
+  const at = visit;
+  const p = load().then(
+    (v) => { if (visit === at) settled.set(key, v); return v; },
+    (e: unknown) => { if (pending.get(key) === p) pending.delete(key); throw e; },
+  );
+  pending.set(key, p);
+  return p;
+}
+
+/** 이번 건물에서 이미 받아 둔 값 — 있으면 화면이 로딩 없이 곧장 그린다 */
+function peek<T>(key: string): T | undefined { return settled.get(key) as T | undefined; }
+export const peekMyRanks = (): MyRanks | undefined => peek('mine');
+export const peekRanking = <B extends RankBoard>(board: B): RankingAnswer<B> | undefined => peek(`board:${board}`);
+export const peekCollectionRanking = (points: number): CollectionRanking | undefined => peek(`collection:${points}`);
 
 /** 분야마다 줄의 모양 */
 export interface BoardRows {
@@ -31,8 +58,13 @@ export interface RankingAnswer<B extends RankBoard> {
 }
 
 /** 한 분야의 1~10위(또는 검색) + 내 줄 — `GET /ranking`. 실패하면 던진다 */
-export async function fetchRanking<B extends RankBoard>(board: B, mode: BattleRankMode, q?: string): Promise<RankingAnswer<B>> {
-  const query = new URLSearchParams({ board, mode });
+export function fetchRanking<B extends RankBoard>(board: B, q?: string): Promise<RankingAnswer<B>> {
+  if (!q?.trim()) return cached(`board:${board}`, () => loadRanking(board));
+  return loadRanking(board, q);
+}
+
+async function loadRanking<B extends RankBoard>(board: B, q?: string): Promise<RankingAnswer<B>> {
+  const query = new URLSearchParams({ board });
   if (q?.trim()) query.set('q', q.trim());
   const res = await authedFetch(`/ranking?${query.toString()}`);
   if (!res.ok) throw new Error(`GET /ranking → ${res.status}`);
@@ -40,7 +72,11 @@ export async function fetchRanking<B extends RankBoard>(board: B, mode: BattleRa
 }
 
 /** 세 분야의 내 순위 · 점수 — `GET /ranking/mine` (랭킹 메뉴 · 대자보의 위 판). 실패하면 던진다 */
-export async function fetchMyRanks(): Promise<MyRanks> {
+export function fetchMyRanks(): Promise<MyRanks> {
+  return cached('mine', loadMyRanks);
+}
+
+async function loadMyRanks(): Promise<MyRanks> {
   const res = await authedFetch('/ranking/mine');
   if (!res.ok) throw new Error(`GET /ranking/mine → ${res.status}`);
   return ((await res.json()) as { ranks: MyRanks }).ranks;
@@ -51,8 +87,13 @@ export interface CollectionRanking { top: CollectionRankRow[]; mine: CollectionR
 /**
  * 컬렉션 순위 1~10등 + 내 순위 — `GET /ranking/collection` (2026-10-13). 컬렉션 화면의 상단 판 「순위」와
  * [랭킹 보기] 팝업이 이 한 번으로 함께 찬다. 실패하면 던진다 — 화면은 순위를 「—위」로 두고 팝업에 사정을 적는다.
+ * 담는 열쇠에 내 점수를 넣는다 — 칸을 채워 점수가 바뀌면 같은 건물 안에서도 다시 묻는다.
  */
-export async function fetchCollectionRanking(): Promise<CollectionRanking> {
+export function fetchCollectionRanking(points: number): Promise<CollectionRanking> {
+  return cached(`collection:${points}`, loadCollectionRanking);
+}
+
+async function loadCollectionRanking(): Promise<CollectionRanking> {
   const res = await authedFetch('/ranking/collection');
   if (!res.ok) throw new Error(`GET /ranking/collection → ${res.status}`);
   return (await res.json()) as CollectionRanking;

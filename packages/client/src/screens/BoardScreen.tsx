@@ -3,17 +3,13 @@
  *
  * ```
  * ┌ ← 도시로        대자보 ───────┐
- * ┌ 위 정보 판 ──────────────────┐
- * │           랭킹                 │   ← 2026-11-20 기획자: 제목 + 세 분야(전투 → 도시화 → 컬렉션), 랭킹 메뉴와 같은 줄
- * │ (승리) 전투   : 6위     94 점 │
- * │ (궁궐) 도시화 : 21위   340 점 │
- * │ (관우) 컬렉션 : 3위    250 점 │
- * └─────────────────────────────┘
+ * ┌ 머리 판 ─────────────────────────┐   ← 2026-12-09 기획자: 공용 머리 판(장터 · 병영의 `.mkt-status`)에 세 칸
+ * │ (승리)  6위 │ (궁궐) 21위 │ (관우) —위 │   ← 칸마다 아이콘 왼쪽 · 순위 오른쪽. 제목 「랭킹」 · 점수는 뺐다
+ * └─────────────────────────────────┘
  *              (게시판 그림)
  * ┌ 명령 판 ─────────────────────┐
- * │ [ 컬렉션 보기 ]  → 컬렉션        │
- * │ [  랭킹 보기  ]  → 랭킹 메뉴    │
- * │ [방어 기록 보기] → 방어 기록 (붉은 표지 = 안 본 판, GDD §8.8 단계 5) │
+ * │ [ 컬렉션 ]  → 컬렉션            │
+ * │ [  랭킹  ]  → 랭킹 메뉴         │
  * └─────────────────────────────┘
  * ```
  *
@@ -23,21 +19,20 @@
  * 순위는 서버다. 못 닿으면 「—위」, 줄에 안 서면(컬렉션 0점 · 공격대로 0판) 「—위 (0회 참전)」처럼 짧게 —
  * 숫자를 지어내 채우지 않는다.
  *
- * 위 판은 랭킹 메뉴의 줄(`BoardSummary`)을 그대로 쓴다 — 「이름 : 순위 … 점수」 꼴이
- * 두 화면에서 같아야 한다. 순위는 서버(`GET /ranking/mine` 한 번에 세 분야), 점수는 제 프로필이다.
+ * 머리 판의 순위는 서버(`GET /ranking/mine` 한 번에 세 분야)이고, 그 분야 줄에 안 서면(`myScore`가 `null`) 「—위」다 — 랭킹 메뉴의 줄과 같은 판정.
  * **응답이 올 때까지** 랭킹 화면과 같은 로딩 판이 덮는다 — 한 줄만 먼저 차면 판이 들썩인다.
  */
 
 import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useState } from 'react';
-import { RANK_BOARDS } from '@samchess/meta';
+import { RANK_BOARDS, collectionSummary } from '@samchess/meta';
 import type { MyRanks, PlayerProfile } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
-import { fetchMyRanks } from '../meta/ranking.ts';
+import { fetchCollectionRanking, fetchMyRanks, fetchRanking, peekMyRanks } from '../meta/ranking.ts';
 import { rankingBackdrop } from './backdrop.ts';
 import { stripBackArrow } from './RankingCommon.tsx';
-import { BoardSummary } from './RankingScreen.tsx';
+import { RankHead } from './RankingScreen.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { RankingLoading, useRankingLoading } from './RankingLoading.tsx';
 import { t } from '../i18n/index.ts';
@@ -50,15 +45,19 @@ export function BoardScreen({ profile, onBack, onRanking, onCollection }: {
   onCollection: () => void;
 }): React.JSX.Element {
   useLang();
-  const [ranks, setRanks] = useState<MyRanks | null>(null);
-  const [settled, setSettled] = useState(false);
+  // 대자보에 들어오는 순간 안쪽 화면의 순위까지 한 번에 받는다 — 내 순위 셋 · 세 분야 표 · 컬렉션 순위. 로딩은 여기서 한 번이고,
+  // 안을 오가는 동안은 받아 둔 값을 쓴다(`meta/ranking.ts`의 「한 건물에 한 번」, 2026-12-09 기획자)
+  const [ranks, setRanks] = useState<MyRanks | null>(() => peekMyRanks() ?? null);
+  const [settled, setSettled] = useState(() => peekMyRanks() !== undefined);
   useEffect(() => {
     let live = true;
-    fetchMyRanks()
-      .then((r) => { if (live) setRanks(r); })
-      .catch(() => { /* 순위만 「—」 */ })
-      .finally(() => { if (live) setSettled(true); });
+    void Promise.allSettled([
+      fetchMyRanks().then((r) => { if (live) setRanks(r); }),   // 실패하면 순위만 「—」
+      ...RANK_BOARDS.map((b) => fetchRanking(b)),
+      fetchCollectionRanking(collectionSummary(profile).points),
+    ]).then(() => { if (live) setSettled(true); });
     return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 들어올 때 한 번
   }, []);
   const veil = useRankingLoading(!settled);
   const backLabel = stripBackArrow(t('place.back'));
@@ -72,20 +71,17 @@ export function BoardScreen({ profile, onBack, onRanking, onCollection }: {
     >
       <PlaceBar title={t('main.ranking')} data={{ 'data-screen': 'board' }} />
 
+      {/* 머리 판 — 공용 머리 판(`.mkt-status`)에 세 칸: 전투 · 도시화 · 컬렉션, 칸마다 [아이콘] … 순위 (2026-12-09 기획자). 랭킹 화면과 같은 판(`RankHead`) */}
+      <RankHead profile={profile} ranks={ranks} />
+
       <div className="place-body">
-        <section className="place-panel rk-summary" data-field="board">
-          {/* 랭킹 메뉴의 위 판과 같은 줄 — 점수는 제 프로필, 순위는 서버(`GET /ranking/mine`).
-              2026-11-20 기획자: 「랭킹」 제목 밑에 전투 · 도시화 · 컬렉션 세 줄 */}
-          <b className="rk-sum-head" data-field="boardTitle">{t('board.ranking')}</b>
-          {RANK_BOARDS.map((b) => <BoardSummary key={b} profile={profile} board={b} ranks={ranks} />)}
-        </section>
 
         <CmdPanel className="rk-menu">
           <button className="btn wide" data-action="collection" onClick={onCollection}>
-            <span className="lbl">{t('board.view.collection')}</span>
+            <span className="lbl">{t('collection.title')}</span>
           </button>
           <button className="btn wide" data-action="ranking" onClick={onRanking}>
-            <span className="lbl">{t('board.view.ranking')}</span>
+            <span className="lbl">{t('board.ranking')}</span>
           </button>
         </CmdPanel>
       </div>

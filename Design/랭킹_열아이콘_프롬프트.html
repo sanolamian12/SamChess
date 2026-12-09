@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>랭킹 표 — 열 제목 아이콘 두 장 주문서</title>
+<style>
+:root {
+  --bg: #f6f1e7; --card: #fffdf8; --ink: #2b2620; --sub: #6b6257; --line: #e2d8c6;
+  --accent: #8a5a2b; --code-bg: #2a2520; --code-ink: #f3ead9; --ok: #3f7a3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1815; --card: #24201c; --ink: #ece4d6; --sub: #a99d8c; --line: #3a332b;
+    --accent: #d9a46a; --code-bg: #12100e; --code-ink: #efe6d6; --ok: #7fbf78; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.65 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 1.7rem; margin: 0 0 4px; }
+.meta { color: var(--sub); font-size: .92rem; margin-bottom: 28px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 1.08rem; margin: 0; }
+p, li { margin: 6px 0; }
+ul { padding-left: 1.2em; }
+code { font-family: "D2Coding", Consolas, monospace; font-size: .9em; background: var(--line); padding: 1px 5px; border-radius: 4px; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--sub); font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; margin: 18px 0; }
+.card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.tag { font-size: .8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); }
+.tag.opt { border-color: var(--sub); color: var(--sub); }
+.prompt { position: relative; margin: 10px 0; }
+.prompt pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 16px; border-radius: 8px;
+  font: .88rem/1.55 Consolas, "D2Coding", monospace; white-space: pre-wrap; word-break: break-word; }
+.copy { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: .85rem; font-family: inherit; }
+.copy.done { background: var(--ok); }
+.check { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; color: var(--sub); font-size: .95rem; }
+.note { background: var(--card); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.dot { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -2px; border: 1px solid #0003; }
+</style>
+</head>
+<body>
+<main>
+<h1>랭킹 표 — 열 제목 아이콘 두 장</h1>
+<div class="meta">2026-12-09 · 생성 AI 그림 주문서 · 대자보 → [랭킹] → 중단 판의 「도시화 랭킹」 표</div>
+
+<h2>어디에 쓰나</h2>
+<p>랭킹 중단 판의 표는 열 제목이 글자 대신 <b>아이콘</b>이다(이름은 누르고 있으면 뜨는 title). 여섯 열 중 순위 · 도시는 세 표 공통이고,
+나머지 넷이 표마다 다르다. 지금 그림이 없는 두 자리만 새로 받는다 — 나머지는 이미 있는 그림을 쓴다.</p>
+<table>
+  <tr><th>표</th><th>열</th><th>지금 그림</th></tr>
+  <tr><td>전투</td><td>승리 · 적 격파 · 수성 성공 · 승점</td><td><code>rec-win</code> · <code>rec-kills</code> · <code>stance-hold</code> · <code>rec-points</code> — 그대로</td></tr>
+  <tr><td>도시화</td><td><b>도시 레벨</b> · 장수 수 · <b>레벨 성숙도</b> · 점수</td><td><b><code>city-upgrade</code>(증축 비계 — 임시)</b> · <code>tab-officer</code> · <b><code>stat-level</code>(Lv 계단 — 임시)</b> · <code>rec-points</code></td></tr>
+  <tr><td>컬렉션</td><td>완성 · 등록 장수 · 등록 아이템 · 점수</td><td><code>mk-done</code> · <code>res-card</code> · <code>equip-tab-item</code> · <code>rec-points</code> — 그대로</td></tr>
+</table>
+<p>표 머리에서 <b>1.7rem(휴대폰에서 약 26px)</b>으로 선다 — 작게 보여도 무엇인지 읽혀야 한다. 메달(금테 원)이 아니라 <b>물건 하나</b>로 받는다(옆의 칼 · 카드 · 옥패와 같은 꼴).</p>
+
+<h2>공통 문장 — 아래 두 장 모두 이 문장 뒤에 「Subject:」로 잇는다</h2>
+<div class="prompt"><button class="copy">복사</button><pre>Game UI icon for a Three Kingdoms era Chinese strategy game, a single object, centered, slight three-quarter view,
+isolated on a plain solid pure black background (#000000) with no pattern, no checkerboard, no gradient, no floor and no shadow on the ground, a soft warm rim light outlining the object so dark parts stay separated from the black, the entire object fully inside the frame with empty margin on every side, nothing cut off by the edges, painterly semi-realistic hand-painted game art like polished mobile RPG
+item icons, rich warm colors, soft top-left lighting, subtle dark outline for readability on dark wooden UI,
+readable at 48 pixels, no background scene, absolutely no text, no letters, no Chinese characters, no numbers.
+Subject:</pre></div>
+
+<h2>두 장</h2>
+
+<div class="card">
+  <div class="card-head"><h3>1. 도시 레벨 (city level)</h3><span class="tag">필요</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>a small walled Chinese city seen from slightly above, a crenellated stone wall ring with one gate, and inside it a single tall multi-tiered pagoda-roofed palace tower rising high above the wall, three small golden stars floating in an arc above the tower roof, sense of rank and growth.</pre></div>
+  <p class="check">뜻: 「이 도시가 몇 레벨인가」. 옆 열의 도시 메달(<code>tab-city</code>, 성문 하나)과 헷갈리지 않게 <b>높이 솟은 탑 + 별</b>이 요점. 증축 비계는 넣지 않는다(「공사 중」으로 읽힌다).</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>2. 레벨 성숙도 (level maturity)</h3><span class="tag">필요</span></div>
+  <div class="prompt"><button class="copy">복사</button><pre>three small bronze officer helmets with red plumes standing side by side on three green jade pedestals of rising heights like a little podium staircase from left to right, a thin golden upward arrow curving over all three, sense of many warriors growing stronger together.</pre></div>
+  <p class="check">뜻: 「장수들이 올린 레벨의 합」 — 한 명의 Lv가 아니라 <b>여럿이 함께 자란</b> 것. 장수 수 열의 투구(<code>tab-officer</code>) 하나와 다르게 <b>투구 셋 + 오르는 받침</b>.</p>
+</div>
+
+<div class="note">
+  <b>받은 뒤 할 일(개발)</b> — 바탕을 걷어 <code>assets/icons/ui/record/ic_rank_city_level.png</code> · <code>ic_rank_maturity.png</code>로 두고 <code>npm run ui</code>로 굽는다.
+  <code>ui/gameIcon.ts</code>에 이름 두 줄, <code>RankingScreen.tsx</code>의 <code>COLS.city</code> 두 칸만 바꾼다.
+</div>
+</main>
+<script>
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
+  const text = b.parentElement.querySelector('pre').innerText;
+  try { await navigator.clipboard.writeText(text); b.textContent = '복사됨'; b.classList.add('done'); setTimeout(() => { b.textContent = '복사'; b.classList.remove('done'); }, 1500); } catch {}
+}));
+</script>
+</body>
+</html>

@@ -1322,6 +1322,21 @@ def main() -> int:
         im.save(dst)
         made_icons.append((f"tutorial/{name}", im))
 
+    # ── 랭킹 순위 열의 시상대 (2026-12-09 기획자) — 가로로 넓어 정사각형에 넣지 않고 높이 128로 ──
+    src = TUTORIAL_ICON_SRC / "순위아이콘.png"
+    dst = OUT_ICONS / "rank-podium.png"
+    if not src.exists():
+        missing.append("new/순위아이콘.png")
+    elif up_to_date(dst, src):
+        skipped += 1
+    else:
+        rgba = load(src)
+        top, left, bottom, right = bbox(rgba[:, :, 3])
+        crop = Image.fromarray(rgba[top:bottom, left:right], "RGBA")
+        im = resize_alpha(crop, (round(crop.width * 128 / crop.height), 128))
+        im.save(dst)
+        made_icons.append(("rank-podium", im))
+
     # ── 장수 레벨 배지 — 알파 덩어리로 열 장 ──
     if not LEVEL_BADGE_SRC.exists():
         missing.append(f"new/{LEVEL_BADGE_SRC.name}")

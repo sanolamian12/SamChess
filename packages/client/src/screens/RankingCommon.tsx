@@ -2,7 +2,7 @@
  * 랭킹 화면(전투 · 도시화 · 컬렉션, 2026-11-20)이 같이 쓰는 조각 — pptx 50~52쪽 디자인 가이드.
  * 장수 카드(`OfficerCardModal`)도 여기 산다 — 옛 장수 랭킹에서 태어나 지금은 내 장수 상세 · 농지 · 부대원 고르기가 쓴다.
  *
- * 전투 랭킹의 모드(전체 / 3v3 / 5v5)는 **드롭다운(리스트 박스)**이다. 정렬은
+ * 전투 랭킹은 하나다(2026-11-30 부대 통합 — 옛 모드 드롭다운 「전체 / 3v3 / 5v5」는 2026-12-09에 걷었다). 정렬은
  * **[정렬 필터] 버튼을 누르면 뜨는 팝업**이다(50~52쪽의 화살표가 가리키는 그
  * 뜬 패널). 검색은 입력칸 + [검색] 버튼 — 타이핑마다 서버를 부르지 않고 **누르거나
  * Enter를 쳐야** 나간다(전체 유저를 훑는 요청이라 값싸지 않다).
@@ -15,8 +15,7 @@ import type { EquipmentData } from '@samchess/data';
 import { INJURY_PENALTY, RANK_TOP, injuredStat } from '@samchess/meta';
 import type { OfficerRankRow, RankBoard } from '@samchess/meta';
 import { Say } from './Steward.tsx';
-import { BATTLE_RANK_MODES, fetchRanking } from '../meta/ranking.ts';
-import type { BattleRankMode } from '../meta/ranking.ts';
+import { fetchRanking, peekRanking } from '../meta/ranking.ts';
 import type { BoardRows } from '../meta/ranking.ts';
 import { OfficerActionArt } from './OfficerArt.tsx';
 import { SkillModal, skillPanelGroup } from './SkillModal.tsx';
@@ -85,87 +84,6 @@ export function RankingBackPanel({ onBack }: { onBack: () => void }): React.JSX.
       </button>
     </CmdPanel>
   );
-}
-
-/** 전투 랭킹의 모드 이름 — 「전체」는 두 모드 공격대의 합 */
-export const RANK_MODE_KEY: Record<BattleRankMode, StringKey> = {
-  all: 'records.filter.all', '3v3': 'ranking.mode.3v3', '5v5': 'ranking.mode.5v5',
-};
-
-/**
- * 화면 화풍을 두른 드롭다운 — 원래는 브라우저 기본 `<select>`였는데, 펼쳤을 때
- * 뜨는 목록은 OS가 그려서 **CSS로 손댈 수 없다**(2026-08-27 다섯 번째 피드백 —
- * "닫힌 상자는 두루마리인데 펼친 목록은 이질감이 크다"). `SortMenu`(정렬 팝업)가
- * 이미 쓰던 「버튼 + 뜨는 패널」 모양을 그대로 가져와 진짜 화면 요소로 그린다 —
- *
- * **랭킹 밖에서도 쓴다** (2026-09-16) — 부대 목록(`SquadListScreen`)의
- * 「3 vs 3 / 5 vs 5 / 전체」가 같은 리스트 박스다. `FilterSelect`·`ModeSelect`처럼
- * 값 묶음이 고정된 짝을 하나 더 만드는 대신 **이 일반형을 내보낸다** — 그쪽은
- * `RecordFilter`·`BattleMode`인데 부대 목록은 **「전체」가 섞인 세 값**이라
- * 어느 짝에도 안 맞는다. 그림·팝업은 전역 규칙(`.rk-dropdown`·`.rk-pop`)이라
- * 화면이 달라져도 같은 모양이 된다.
- * 그래서 목록도 나머지와 같은 그림으로 입힐 수 있다. 닫힌 상자는 `.btn`
- * (참나무 목판, [정렬 필터]와 같은 그림 — 2026-08-27 열한 번째 지정: "리스트
- * 중 하나를 고른다는 점이 같으니 세 자리를 한 그림으로") 그대로 쓰고, 펼친
- * 목록은 `.rk-pop`(장부 패널) 안에 언어 칩과 같은 나뭇결/옥색 칩(`.opt`/
- * `.opt.on`)을 늘어놓는다 — 새 그림이 필요 없다, 이미 있는 자산의 재사용이다.
- */
-export function Dropdown<T extends string>({ value, options, label, dataField, buttonLabel, onChange }: {
-  value: T; options: readonly T[]; label: (v: T) => string; dataField: string; onChange: (v: T) => void;
-  /** 닫힌 상자에 **값 대신** 적을 글자(「분류」·「정렬」). 안 주면 예전처럼
-      상자 자신이 값을 적는다(랭킹 셋). 부대 목록은 **아직 안 골랐을 때만** 주고,
-      고른 뒤에는 빼서 값이 보이게 한다(2026-09-16). */
-  buttonLabel?: string;
-}): React.JSX.Element {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rk-dropdown">
-      <button
-        type="button"
-        className="btn sm rk-select"
-        data-field={dataField}
-        data-open={open ? '1' : '0'}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {buttonLabel ?? label(value)}
-      </button>
-      {open && (
-        <>
-          <div className="rk-sortveil" onClick={() => setOpen(false)} />
-          <div className="rk-pop">
-            {options.map((v) => (
-              <button
-                key={v}
-                className={`opt${value === v ? ' on' : ''}`}
-                data-value={v}
-                data-on={value === v ? '1' : '0'}
-                onClick={() => { onChange(v); setOpen(false); }}
-              >
-                {label(v)}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** 전투 랭킹의 모드 — 리스트 박스(드롭다운) 하나. 「전체 / 3 vs 3 / 5 vs 5」 */
-export function RankModeSelect({ value, onChange }: {
-  value: BattleRankMode; onChange: (v: BattleRankMode) => void;
-}): React.JSX.Element {
-  return (
-    <Dropdown
-      value={value} options={BATTLE_RANK_MODES} dataField="mode"
-      label={(v) => t(RANK_MODE_KEY[v])} onChange={onChange}
-    />
-  );
-}
-
-/** 리스트 박스를 한 줄에 놓는다 — 순서 그대로가 곧 왼쪽·오른쪽이다 */
-export function FilterRow({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="rk-filterrow">{children}</div>;
 }
 
 /**
@@ -293,24 +211,28 @@ export const RANK_SEARCH_DEBOUNCE_MS = 500;
  * 한 분야의 1~10위(또는 검색) + 내 줄 — 서버 요청을 갈무리한다(2026-11-20). 서버가 열 줄로 자르지만 여기서 한 번 더
  * 자른다(`RANK_TOP`) — 서버를 다시 안 띄운 채로도 화면이 약속을 지킨다.
  */
-export function useRankingBoard<B extends RankBoard>(board: B, mode: BattleRankMode, q: string): {
+export function useRankingBoard<B extends RankBoard>(board: B, q: string): {
   rows: BoardRows[B][]; mine: BoardRows[B] | null; error: boolean; loading: boolean; ready: boolean;
 } {
-  const [rows, setRows] = useState<BoardRows[B][]>([]);
-  const [mine, setMine] = useState<BoardRows[B] | null>(null);
+  // 대자보에 들어올 때 받아 둔 표가 있으면 곧장 그린다 — 로딩 없이(`meta/ranking.ts`의 「한 건물에 한 번」)
+  const [hit] = useState(() => (q ? undefined : peekRanking(board)));
+  const [rows, setRows] = useState<BoardRows[B][]>(() => hit?.rows.slice(0, RANK_TOP) ?? []);
+  const [mine, setMine] = useState<BoardRows[B] | null>(() => hit?.mine ?? null);
   const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hit);
   /** 첫 응답(성공이든 실패든)이 왔는가 — 전용 로딩 화면(`RankingLoading.tsx`)은 그때까지만 덮는다 */
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!!hit);
 
   useEffect(() => {
     let alive = true;
+    const kept = q ? undefined : peekRanking(board);
+    if (kept) { setRows(kept.rows.slice(0, RANK_TOP)); setMine(kept.mine); setError(false); setLoading(false); setReady(true); return; }
     setLoading(true);
-    fetchRanking(board, mode, q)
+    fetchRanking(board, q)
       .then((r) => { if (alive) { setRows(r.rows.slice(0, RANK_TOP)); setMine(r.mine); setError(false); setLoading(false); setReady(true); } })
       .catch(() => { if (alive) { setRows([]); setError(true); setLoading(false); setReady(true); } });
     return () => { alive = false; };
-  }, [board, mode, q]);
+  }, [board, q]);
 
   return { rows, mine, error, loading, ready };
 }

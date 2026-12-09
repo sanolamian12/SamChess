@@ -28,7 +28,7 @@ import type { CollectionRankRow, CollectionRow, CollectionSort, PlayerProfile, S
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
 import { CityActionRejected, registerCollectionOnServer } from '../meta/city.ts';
-import { fetchCollectionRanking } from '../meta/ranking.ts';
+import { fetchCollectionRanking, peekCollectionRanking } from '../meta/ranking.ts';
 import type { CollectionRanking } from '../meta/ranking.ts';
 import { playSfx } from '../audio/sfx.ts';
 import { sealUrl } from '../ui/art.ts';
@@ -103,7 +103,7 @@ export function CollectionScreen({ profile, onBack, onChange }: {
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   /** 서버 순위 — `undefined`는 불러오는 중, `null`은 못 불러왔다 */
-  const [ranking, setRanking] = useState<CollectionRanking | null | undefined>(undefined);
+  const [ranking, setRanking] = useState<CollectionRanking | null | undefined>(() => peekCollectionRanking(collectionSummary(profile).points));
   const [rankOpen, setRankOpen] = useState(false);
 
   // 표시 언어의 장수 · 품목 이름으로도 찾는다 — meta는 한국어 이름만 안다
@@ -117,7 +117,7 @@ export function CollectionScreen({ profile, onBack, onChange }: {
   // 점수가 바뀌면(상세 판에서 마지막 칸을 채우면) 순위도 다시 묻는다
   useEffect(() => {
     let live = true;
-    fetchCollectionRanking().then((r) => { if (live) setRanking(r); }, () => { if (live) setRanking(null); });
+    fetchCollectionRanking(summary.points).then((r) => { if (live) setRanking(r); }, () => { if (live) setRanking(null); });
     return () => { live = false; };
   }, [summary.points]);
   const rankText = ranking === undefined ? '…'
