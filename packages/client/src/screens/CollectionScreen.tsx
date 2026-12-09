@@ -2,9 +2,8 @@
  * 컬렉션 — 대자보 [컬렉션 보기] (2026-10-13, `Design/컬렉션_기획.md` §7).
  *
  * ```
- * ┌ 상단 판(약 1/5) — 완성 · 등록 중 · 점수 · 순위 · 넣은 것 ┐
- * ├ 검색 · [정렬 필터]                                        ┤
- * └ 목록 판(약 4/5) — 한 줄이 두 줄짜리 카드                  ┘
+ * ┌ 상단 판 네 칸 — [관우] 완성 n / 117 · [카드] n · [보관함] n · [승점] n ┐   (2026-12-09 기획자 — 순위 · 검색 · 정렬을 걷었다)
+ * └ 목록 판(종이 한 장) — 한 줄이 세 줄짜리 카드, 위아래 꺾쇠로 쪽 넘김       ┘
  *     줄을 누르면 **상세 판**(죽간 위의 종이)이 바로 뜬다 — 2026-10-14에 두루마리 펴기 연출을 걷었다
  * ```
  *
@@ -17,27 +16,25 @@
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { COLLECTIONS, equipmentById, marketItemById, officerById } from '@samchess/data';
 import type { CollectionData, CollectionSlotData } from '@samchess/data';
 import {
-  COLLECTION_SORTS, collectionRows, collectionStatus, collectionSummary, searchCollections, slotCounts, slotState,
-  sortCollections,
+  collectionRows, collectionStatus, collectionSummary, slotCounts, slotState, sortCollections,
 } from '@samchess/meta';
-import type { CollectionRankRow, CollectionRow, CollectionSort, PlayerProfile, SlotBlock } from '@samchess/meta';
+import type { CollectionRow, PlayerProfile, SlotBlock } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
 import { CityActionRejected, registerCollectionOnServer } from '../meta/city.ts';
-import { fetchCollectionRanking, peekCollectionRanking } from '../meta/ranking.ts';
-import type { CollectionRanking } from '../meta/ranking.ts';
 import { playSfx } from '../audio/sfx.ts';
 import { sealUrl } from '../ui/art.ts';
 import { rankingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
-import { Pager } from './PagerButton.tsx';
+import { PageArrow } from './PageArrow.tsx';
+import { GameIcon } from './GameIcon.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
-import { RankingBackPanel, SortMenu } from './RankingCommon.tsx';
+import { RankingBackPanel } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { useFitText } from './useFitText.ts';
 import { currentLang, t } from '../i18n/index.ts';
@@ -48,14 +45,22 @@ import {
   collectionDesc, collectionHanja, collectionLore, collectionTitle, effectLine, eraText,
 } from './collectionText.ts';
 
-/** 한 쪽의 줄 수 — 줄이 두 줄짜리라 장수 일람(10)보다 적다 */
-const PAGE_SIZE = 5;
+/** 한 쪽의 줄 수 — 네 줄(2026-12-09 기획자). 줄마다 설명 두 줄 자리를 늘 잡아 높이가 같다 */
+const PAGE_SIZE = 4;
 
-const SORT_KEY: Record<CollectionSort, StringKey> = {
-  era: 'collection.sort.era',
-  points: 'collection.sort.points',
-  reach: 'collection.sort.reach',
+/**
+ * 목록 거르기 — 전체 · 진행 중(하나라도 넣었다) · 수집 완료 셋을 종이 좌우의 파란 꺾쇠로 돌린다(오른쪽 = 다음, 왼쪽 = 거꾸로).
+ * 지금 갈래는 종이 왼쪽 위 제목 줄 (2026-12-09 기획자). 들어오면 전체
+ */
+type ClxFilter = 'all' | 'partial' | 'done';
+const FILTER_ORDER: readonly ClxFilter[] = ['all', 'partial', 'done'];
+const FILTER_TITLE: Record<ClxFilter, StringKey> = {
+  all: 'collection.filter.all', partial: 'collection.filter.partial', done: 'collection.filter.done',
 };
+const FILTER_EMPTY: Record<ClxFilter, StringKey> = {
+  all: 'collection.empty', partial: 'collection.empty.partial', done: 'collection.empty.done',
+};
+
 const BLOCK_KEY: Record<SlotBlock, StringKey> = {
   noSpare: 'collection.slot.noSpare',
   notOwned: 'collection.slot.notOwned',
@@ -96,38 +101,19 @@ export function CollectionScreen({ profile, onBack, onChange }: {
   onChange: (p: PlayerProfile) => void;
 }): React.JSX.Element {
   useLang();
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<CollectionSort>('era');
-  /** 한 번이라도 골랐는가 — 고르기 전엔 단추가 「정렬 필터」, 고른 뒤엔 그 기준을 단다 */
-  const [sorted, setSorted] = useState(false);
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
-  /** 서버 순위 — `undefined`는 불러오는 중, `null`은 못 불러왔다 */
-  const [ranking, setRanking] = useState<CollectionRanking | null | undefined>(() => peekCollectionRanking(collectionSummary(profile).points));
-  const [rankOpen, setRankOpen] = useState(false);
+  const [filter, setFilter] = useState<ClxFilter>('all');
 
-  // 표시 언어의 장수 · 품목 이름으로도 찾는다 — meta는 한국어 이름만 안다
-  const rows = useMemo(
-    () => sortCollections(searchCollections(collectionRows(profile), query,
-      // 지금 언어의 제목 · 설명으로도 걸린다 — 한국어 글은 meta가 이미 본다
-      (c) => [collectionTitle(c), collectionDesc(c), ...c.slots.map(slotLabel)]), sort),
-    [profile, query, sort],
-  );
+  // 시대 차례 하나 — 검색 · [정렬 필터]는 걷었다(2026-12-09 기획자). 배지로 거른다
+  const allRows = useMemo(() => sortCollections(collectionRows(profile), 'era'), [profile]);
+  const rows = useMemo(() => (filter === 'all' ? allRows : allRows.filter((r) => r.status === filter)), [allRows, filter]);
   const summary = useMemo(() => collectionSummary(profile), [profile]);
-  // 점수가 바뀌면(상세 판에서 마지막 칸을 채우면) 순위도 다시 묻는다
-  useEffect(() => {
-    let live = true;
-    fetchCollectionRanking(summary.points).then((r) => { if (live) setRanking(r); }, () => { if (live) setRanking(null); });
-    return () => { live = false; };
-  }, [summary.points]);
-  const rankText = ranking === undefined ? '…'
-    : ranking?.mine ? t('collection.sum.rankN', { n: ranking.mine.rank }) : t('collection.sum.rankNone');
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  useEffect(() => { setPage(0); }, [query, sort]);
   /*
    * **지금 가진 것으로 채울 수 있는 컬렉션으로 데려간다** (2026-11-23 기획자) — 대자보의 「채울 수 있는 컬렉션이 있습니다」(`board.collection`)를
    * 듣고 들어오면 그 줄이 24쪽 중 어디 있는지 몰랐다. 들어오는 순간 첫 그런 줄의 쪽으로 넘기고, 그런 줄은 금빛으로 천천히 깜빡인다(`data-beckon`).
-   * 쪽 넘기기는 **들어올 때 한 번**(위의 「쪽 0으로」 뒤에 선언해 그것보다 늦게 돈다) — 그 뒤 사람이 넘긴 쪽을 빼앗지 않는다
+   * 쪽 넘기기는 **들어올 때 한 번** — 그 뒤 사람이 넘긴 쪽을 빼앗지 않는다
    */
   useEffect(() => {
     const i = rows.findIndex((r) => r.ready > 0);
@@ -135,13 +121,12 @@ export function CollectionScreen({ profile, onBack, onChange }: {
   }, []);
   // 판 높이는 쪽을 넘겨도 그대로 — 가장 긴 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자)
   const listRef = useRef<HTMLElement>(null);
-  const shown = useSteadyPage(listRef, page, pageCount, [rows.map((r) => r.collection.id).join()]);
+  const shown = useSteadyPage(listRef, page, pageCount, [allRows.map((r) => r.collection.id).join()]);
   const pageRows = rows.slice(shown * PAGE_SIZE, shown * PAGE_SIZE + PAGE_SIZE);
   const open = openId ? COLLECTIONS.find((c) => c.id === openId) ?? null : null;
 
-  const invested = (['S', 'A', 'B', 'C', 'D', 'E'] as const)
-    .filter((g) => summary.invested.cards[g])
-    .map((g) => `${g} ${summary.invested.cards[g]}`);
+  const cards = Object.values(summary.invested.cards).reduce((n, c) => n + (c ?? 0), 0);
+  const goods = summary.invested.weapons + summary.invested.items;
 
   return (
     <ScreenChrome
@@ -151,71 +136,54 @@ export function CollectionScreen({ profile, onBack, onChange }: {
     >
       <PlaceBar title={t('collection.title')} data={{ 'data-screen': 'collection' }} />
 
+      {/* 상단 판 네 칸 (2026-12-09 기획자) — [관우 메달] 완성 n / 117 · [장수 카드] 넣은 수 · [보관함] 넣은 병기 + 아이템 · [승점] 점수.
+          옛 순위 · [랭킹 보기]는 걷었다(순위는 대자보의 랭킹 화면이 본다). 판은 대자보 머리 판과 같은 자리 · 크기(`place-body` 밖) */}
+      <section className="place-panel clx-head" data-field="collection-summary">
+        <span className="clx-hc clx-hc-done" data-field="done">
+          <GameIcon name="rec-collection" label={t('collection.sum.done')} />
+          <b>{summary.done} / {summary.total}</b>
+        </span>
+        <span className="clx-hc" data-field="cards">
+          <GameIcon name="res-card" label={t('collection.sum.cards')} />
+          <b>{cards.toLocaleString()}</b>
+        </span>
+        <span className="clx-hc" data-field="goods">
+          <GameIcon name="mk-storage" label={`${t('collection.sum.weapons')} · ${t('collection.sum.items')}`} />
+          <b>{goods.toLocaleString()}</b>
+        </span>
+        <span className="clx-hc" data-field="points">
+          <GameIcon name="rec-points" label={t('collection.sum.points')} />
+          <b>{summary.points.toLocaleString()}</b>
+        </span>
+      </section>
+
       <div className="place-body">
-        {/* 상단 판 (2026-10-13 지정) — 첫 줄 왼쪽 순위 · 점수, 오른쪽 벽 [랭킹 보기] / 둘째 줄 왼쪽 넣은 것, 오른쪽 벽 완성.
-            개인 값은 프로필에서 바로, 순위만 서버(`GET /ranking/collection`) — 늦으면 「…」, 못 닿으면 「—위」 */}
-        <section className="place-panel clx-head" data-field="collection-summary">
-          <div className="clx-head-row">
-            <span className="clx-stat" data-field="rank">
-              <b>{t('collection.sum.rank')}</b> {rankText}
-            </span>
-            <span className="clx-stat clx-points" data-field="points">
-              <b>{t('collection.sum.points')}</b> {summary.points.toLocaleString()}
-            </span>
-            <button className="btn sm clx-rank-btn" data-action="collectionRanking" onClick={() => { playSfx('paper'); setRankOpen(true); }}>
-              {t('collection.rank.view')}
-            </button>
-          </div>
-          <div className="clx-head-row clx-invested" data-field="invested">
-            <b>{t('collection.sum.invested')}</b>
-            <span>
-              {t('collection.sum.cards')} {invested.length ? invested.join(' · ') : '0'}
-              {' · '}{t('collection.sum.weapons')} {summary.invested.weapons}
-              {' · '}{t('collection.sum.items')} {summary.invested.items}
-            </span>
-            <span className="clx-stat clx-done-count" data-field="done">
-              <b>{t('collection.sum.done')}</b> {summary.done} / {summary.total}
-            </span>
-          </div>
-        </section>
 
-        {/* 검색 : 정렬 = 1 : 1 한 줄 (2026-10-13 지정). 「지금 기준」 나무판을 따로 두지 않고 **단추가 그 일을 겸한다** —
-            처음엔 「정렬 필터」, 한 번 고른 뒤엔 고른 기준이 단추 글자가 되고, 눌러서 또 바꾼다 */}
-        <div className="rk-searchbar clx-findbar">
-          <input
-            className="field rk-search"
-            data-field="search"
-            value={query}
-            placeholder={t('collection.search')}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <SortMenu
-            options={COLLECTION_SORTS}
-            value={sort}
-            onChange={(v) => { setSort(v); setSorted(true); }}
-            label={(v) => t(SORT_KEY[v])}
-            {...(sorted ? { buttonLabel: t(SORT_KEY[sort]) } : {})}
-          />
-        </div>
-
+        {/* 종이 한 장 — 쪽 넘김은 종이 가운데 위아래 꺾쇠(`PageArrow`, 장수 일람과 같다 · 2026-12-09 기획자 — 옛 [처음] · [이전] · [다음] · [끝]을 걷었다) */}
         <section ref={listRef} className="place-panel block grow clx-list" data-field="collection-list">
+          <PageArrow dir="prev" show={pageCount > 1} disabled={shown <= 0} onClick={() => setPage(shown - 1)} />
+          {/* 지금 갈래 — 종이 왼쪽 위 제목 줄, 좌우 가운데의 파란 겹 꺾쇠로 돌린다(수성군 방침 종이와 같은 그림, 크기는 위아래 꺾쇠와 같다 · 2026-12-09 기획자) */}
+          <p className="clx-ttl" data-field="filterTitle" data-filter={filter}>{t(FILTER_TITLE[filter])}</p>
+          {(['prev', 'next'] as const).map((d) => (
+            <button key={d} type="button" className="clx-side-arrow" data-dir={d} data-action={d === 'prev' ? 'filterPrev' : 'filterNext'}
+              aria-label={t(FILTER_TITLE[FILTER_ORDER[(FILTER_ORDER.indexOf(filter) + (d === 'prev' ? 2 : 1)) % 3]!])}
+              onClick={() => { setFilter(FILTER_ORDER[(FILTER_ORDER.indexOf(filter) + (d === 'prev' ? 2 : 1)) % 3]!); setPage(0); }}>
+              <img src="icons/policy/chevron-blue.png" alt="" draggable={false} />
+            </button>
+          ))}
           <div className="clx-rows">
-            {pageRows.length === 0 && <p className="clx-empty">{t('collection.empty')}</p>}
-            {pageRows.map((r) => <CollectionLine key={r.collection.id} row={r} onOpen={() => {
+            {pageRows.length === 0 && <p className="clx-empty" data-field="empty">{t(FILTER_EMPTY[filter])}</p>}
+            {pageRows.map((r, i) => <CollectionLine key={r.collection.id} row={r} order={i} onOpen={() => {
               playSfx('paper');
               setOpenId(r.collection.id);
             }} />)}
           </div>
+          <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />
         </section>
-        {/* 쪽 넘김은 **종이 바깥**, 판 아래에 (2026-10-14 지정 — 종이 한 장 안에는 글만 둔다). [처음]·[끝]까지 — 117개라 24쪽이다 */}
-        {pageCount > 1 && <Pager page={page} pageCount={pageCount} onPage={setPage} ends field="collection-pager" />}
         {/* 머리의 [도시로]와 짝 — 한 걸음 뒤(대자보)는 바닥에서 (2026-12-02 기획자) */}
         <RankingBackPanel onBack={onBack} />
       </div>
 
-      {rankOpen && (
-        <CollectionRankingModal ranking={ranking} myCity={profile.cityName} onClose={() => setRankOpen(false)} />
-      )}
       {open && (
         <CollectionScroll
           key={open.id}
@@ -242,7 +210,7 @@ export function CollectionScreen({ profile, onBack, onChange }: {
  * 문장이 늘어 두 줄 자리를 늘 잡는다.
  * 바탕에는 그 컬렉션의 라벨 그림이 옅게 깔린다(`.clx-row-art`) — 글자는 그 위에 선다.
  */
-function CollectionLine({ row, onOpen }: { row: CollectionRow; onOpen: () => void }): React.JSX.Element {
+function CollectionLine({ row, order, onOpen }: { row: CollectionRow; order: number; onOpen: () => void }): React.JSX.Element {
   const c = row.collection;
   const n = slotCounts(c);
   const goods = c.slots.filter((s) => s.kind !== 'card');
@@ -252,8 +220,10 @@ function CollectionLine({ row, onOpen }: { row: CollectionRow; onOpen: () => voi
       className="clx-row"
       data-state={row.status}
       data-collection={c.id}
-      // 지금 가진 것으로 채울 칸이 있다 — 금빛으로 천천히 깜빡인다(`style.css`의 `.clx-row[data-beckon]`)
-      data-beckon={row.ready > 0 ? '' : undefined}
+      // 지금 가진 것으로 채울 칸이 있다 — 노란 네온(`ready`), 남은 칸을 다 채울 수 있으면 초록 네온(`complete`).
+      // 한 쪽 네 줄이 0.2초씩 늦게 숨쉰다 (2026-12-09 기획자, `style.css`의 `.clx-row[data-beckon]`)
+      data-beckon={row.status === 'done' || row.ready === 0 ? undefined : row.missing === 0 ? 'complete' : 'ready'}
+      style={{ '--bk-delay': `${order * 0.2}s` } as CSSProperties}
       onClick={onOpen}
     >
       {/* 라벨 그림을 줄 바탕에 워터마크로 (2026-10-14 지정) — 상세 판과 같은 그림. 아직 안 그린 컬렉션은 404 → 그냥 뺀다 */}
@@ -267,7 +237,6 @@ function CollectionLine({ row, onOpen }: { row: CollectionRow; onOpen: () => voi
       </span>
       <span className="clx-row-pts">
         {row.status === 'partial' && <span className="clx-progress">{row.filled}/{row.total}</span>}
-        {row.status === 'done' && <span className="clx-done-mark" aria-label={t('collection.done')}>完</span>}
         <span className="clx-pts">{t('collection.pointsN', { n: c.points })}</span>
       </span>
       <span className="clx-title">{collectionTitle(c)}</span>
@@ -279,56 +248,17 @@ function CollectionLine({ row, onOpen }: { row: CollectionRow; onOpen: () => voi
         )}
       </span>
       <span className="clx-row-desc">{collectionDesc(c)}</span>
+      {/* 병기 · 아이템은 낱낱의 그림 대신 보관함 아이콘 + 수 — 장수 카드 줄과 같은 꼴 · 크기 (2026-12-09 기획자). 무엇인지는 상세 판이 보인다 */}
+      {/* 완성한 컬렉션 — 오른쪽 아래에 붉은 체크(`button_confirm`, 2026-12-09 기획자). 그 자리의 병기 · 아이템 줄은 비운다 */}
+      {row.status === 'done' && <img className="clx-clear" src="icons/confirm.png" alt={t('collection.done')} title={t('collection.done')} data-field="clear" />}
       <span className="clx-req clx-req-goods">
-        {goods.map((s, i) => (
-          <img key={i} className="clx-req-good" data-kind={s.kind} src={slotImage(s)} alt={slotLabel(s)} title={slotLabel(s)} />
-        ))}
+        {row.status !== 'done' && goods.length > 0 && (
+          <span className="clx-req-card" data-kind="goods" title={goods.map(slotLabel).join(' · ')}>
+            <img src="icons/shop/mk-storage.png" alt={t('collection.sum.items')} /> {goods.length}
+          </span>
+        )}
       </span>
     </button>
-  );
-}
-
-/**
- * [랭킹 보기] — 서버 1~10등 (2026-10-13 지정). 판은 목록과 같은 양피지 장부. 내 도시가 열 안에 있으면 그 줄을
- * 물들이고, 밖이면 줄 하나를 띄운 뒤 맨 아래에 내 줄을 덧붙인다. 아직 완성한 것이 없으면 내 줄은 안 선다.
- */
-function CollectionRankingModal({ ranking, myCity, onClose }: {
-  ranking: CollectionRanking | null | undefined;
-  myCity: string;
-  onClose: () => void;
-}): React.JSX.Element {
-  const line = (r: CollectionRankRow, key: string) => (
-    <div key={key} className="clx-rank-row" data-rank={r.rank} data-mine={r.cityName === myCity ? '1' : '0'}>
-      <span className="c-rk">{r.rank}</span>
-      <span className="c-city">{r.cityName}</span>
-      <span className="c-done">{r.done}</span>
-      <span className="c-pts">{r.points.toLocaleString()}</span>
-    </div>
-  );
-  const mineOutside = ranking?.mine && !ranking.top.some((r) => r.cityName === myCity) ? ranking.mine : null;
-  return (
-    <div className="modal-back clx-rank-back" onClick={onClose}>
-      <section className="place-panel clx-rank" data-modal="collection-ranking" onClick={(e) => e.stopPropagation()}>
-        <div className="clx-rank-titlerow">
-          <span className="clx-rank-title">{t('collection.rank.title')}</span>
-          <button className="ofcard-close" data-action="closeCollectionRanking" onClick={onClose} aria-label={t('ranking.card.close')}>
-            <img className="ofcard-close-icon" src="icons/close.png" alt="" />
-          </button>
-        </div>
-        <div className="clx-rank-row clx-rank-head">
-          <span className="c-rk">{t('collection.rank.col.rank')}</span>
-          <span className="c-city">{t('collection.rank.col.city')}</span>
-          <span className="c-done">{t('collection.rank.col.done')}</span>
-          <span className="c-pts">{t('collection.rank.col.points')}</span>
-        </div>
-        {ranking === undefined && <p className="clx-rank-note">{t('ranking.loading')}</p>}
-        {ranking === null && <p className="clx-rank-note">{t('server.offline')}</p>}
-        {ranking && ranking.top.length === 0 && <p className="clx-rank-note">{t('collection.rank.empty')}</p>}
-        {ranking && ranking.top.map((r) => line(r, r.cityName))}
-        {mineOutside && <div className="clx-rank-gap">⋮</div>}
-        {mineOutside && line(mineOutside, 'mine')}
-      </section>
-    </div>
   );
 }
 

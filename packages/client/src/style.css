@@ -10436,8 +10436,15 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   border-radius: 0; padding: .3rem .5rem .4rem; color: #221407;
 }
 
-/* 상단 판 — 약 1/5 */
-.clx-head { flex: none; gap: .3rem; font-size: .9rem; }
+/* 상단 판 — 네 칸 (2026-12-09 기획자): 칸마다 아이콘 왼쪽 · 글 오른쪽 */
+.scr-collection .place-panel.clx-head {   /* 대자보 머리 판(`.brd-head`)과 같은 자리 · 크기 — 바깥 여백 .75rem · 안 여백 · 줄 높이 2rem (2026-12-09 기획자) */
+  flex: none; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, .8fr) minmax(0, 1.1fr); grid-auto-rows: 2rem;
+  gap: 0; margin: 0 .75rem; padding: .5rem .2rem .6rem; font-size: 1rem; align-items: center;
+}   /* 칸 폭은 가장 긴 값에 맞춘다 — 완성 「117 / 117」 · 카드 384 · 병기 + 아이템 19 · 점수 19,300(모두 채운 때) */
+.clx-hc { display: flex; align-items: center; justify-content: space-between; gap: .25rem; min-width: 0; padding: 0 .4rem; }
+.clx-hc + .clx-hc { border-left: 1px solid #6b4a2a55; }
+.clx-hc .gic img { width: 1.9rem; height: 1.9rem; object-fit: contain; display: block; }
+.clx-hc b { font-weight: 700; color: #221407; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .clx-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; }
 /* 오른쪽 벽에 붙는 것 — 첫 줄 [랭킹 보기], 둘째 줄 「완성 n / 117」 (2026-10-13 지정) */
 .clx-rank-btn, .clx-done-count { margin-left: auto; }
@@ -10489,20 +10496,20 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .scr-collection .place-panel.clx-list {
   border: none; border-image: none;
   background: url(ui/panel-board-paper.png) center / 100% 100% no-repeat;
-  padding: 8% 5% 7% 8%;
+  padding: 12.6% 5% 2.3% 8%;   /* 아래는 얇게 — 제목부터 넷째 카드까지 밑으로 내려 넷째 카드 바닥이 종이 끝과 살짝만 떨어진다 (2026-12-09 기획자) */
 }
-/* 쪽 넘김은 종이 바깥, 판 아래 (2026-10-14 지정) — 배경 그림 위라 쪽 번호에 그림자를 깐다 */
-.scr-collection .place-body > .pager { flex: none; margin: .35rem 0 .2rem; }
-.scr-collection .place-body > .pager .pager-label { text-shadow: 0 1px 3px #000, 0 0 6px #000c; }
-/* 줄만 굴리고 쪽 넘김(`Pager`)은 판 바닥에 붙여 둔다 — 장수 일람과 같은 자리 */
-.clx-rows { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* 쪽 넘김 — 종이 가운데 위아래 꺾쇠(`PageArrow`, 2026-12-09 기획자). 종이엔 테가 없어 꺾쇠를 종이 위아래 여백 안에 앉힌다(`--page-arrow-bar` 음수) */
+.scr-collection .place-panel.clx-list { position: relative; --page-arrow-bar: -1.9rem; }
+.scr-collection .clx-list > .page-arrow-row[data-dir="next"] { bottom: -1.05rem; }   /* 아래 꺾쇠는 종이 밑변에 걸친다 — 넷째 카드를 종이 끝까지 내려 여백이 없어서 (2026-12-09 기획자) */
+.clx-rows { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding-bottom: .25rem; }   /* 밑 여백 — 넷째 줄 네온의 둥근 밑변이 잘리지 않게 (2026-12-09) */
+.clx-rows > .clx-row { flex: none; }   /* 줄은 줄지 않는다 — 설명 두 줄 자리(`.clx-row-desc` 2.8em)까지 늘 같은 높이 (2026-12-09 기획자, 한 쪽 넷) */
 .clx-empty { margin: 1rem 0; text-align: center; color: #5a4128; }
 /* 한 줄 = 세 줄짜리 격자 (2026-10-14 지정) — 왼쪽 [시대] / 제목 / 설명, 오른쪽 점수 / 장수 카드 / 병기 · 아이템.
    오른쪽 칸은 줄마다 제 높이에 맞춰 선다 — 요건이 위 · 아래로 갈려 있어야 한 줄에 몰리지 않는다 */
 .clx-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto;
   align-items: center; gap: .1rem .5rem;
-  width: 100%; padding: .35rem .45rem .4rem; text-align: left;
+  width: 100%; padding: .3rem .45rem .32rem; text-align: left;
   background: transparent; border: none; border-radius: .25rem; cursor: pointer;
   color: #221407; position: relative; font: inherit;
 }
@@ -10512,16 +10519,34 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   background: linear-gradient(to right, transparent, #3a2c1eb3 12%, #3a2c1eb3 88%, transparent);
 }
 .clx-row:hover { background: #ffffff33; }
-/* 지금 가진 것으로 채울 수 있는 줄 — 금빛으로 천천히 숨쉰다 (2026-11-23 기획자). 줄이 `overflow: hidden`이라 바깥 빛은 잘린다 —
-   안쪽 빛 · 금빛 테 · 옅은 금빛 바탕으로 */
-.clx-row[data-beckon] { animation: clx-beckon 1.8s ease-in-out infinite; }
+/* 지금 가진 것으로 채울 수 있는 줄 — 노란 네온(`ready`, 하나라도 넣을 수 있다) · 초록 네온(`complete`, 남은 칸을 다 채워 완성할 수 있다)이
+   천천히 차올랐다 빠진다 (2026-11-23 → 2026-12-09 기획자). 빛은 칸 테두리가 아니라 **시대 붓 획 · 제목 · 설명 글**에 걸린다(`drop-shadow`라
+   붓 모양 · 글자 모양을 따라간다). 한 쪽 네 줄은 0.2초씩 늦게 — 줄이 `--bk-delay`를 싣고 셋이 함께 읽는다 */
+.clx-row[data-beckon] { --bk-a: #ffcf3a; --bk-b: #f0a400; }
+.clx-row[data-beckon="complete"] { --bk-a: #5dff92; --bk-b: #18c45a; }
+.clx-row[data-beckon] :is(.clx-era, .clx-title, .clx-row-desc) { animation: clx-beckon 1.8s ease-in-out var(--bk-delay, 0s) infinite; }
 @keyframes clx-beckon {
-  0%, 100% { background-color: #f0c67400; box-shadow: inset 0 0 0 0 #d9a52f00, inset 0 0 0 0 #e0a82e00; }
-  50% { background-color: #f0c67438; box-shadow: inset 0 0 0 2px #d9a52fcc, inset 0 0 .7rem .15rem #e0a82eaa; }
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 .14rem var(--bk-a)) drop-shadow(0 0 .32rem var(--bk-b)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .clx-row[data-beckon] { animation: none; background-color: #f0c67430; box-shadow: inset 0 0 0 2px #d9a52fcc; }
+  .clx-row[data-beckon] :is(.clx-era, .clx-title, .clx-row-desc) { animation: none; filter: drop-shadow(0 0 .14rem var(--bk-a)); }
 }
+/* 완성 — 오른쪽 아래 붉은 체크. `img`까지 적는다 — 뒤에 오는 `.clx-row > :not(.clx-row-art)`(같은 세기)의 `position: relative`를 이겨야 한다 */
+.clx-row > img.clx-clear { position: absolute; right: .35rem; bottom: .3rem; width: 2.1rem; height: 2.1rem; object-fit: contain; z-index: 2; pointer-events: none; filter: drop-shadow(0 1px 2px #0006); }
+/* 지금 갈래(전체 · 진행 중 · 수집 완료) — 종이 왼쪽 위 제목 줄, 검은 글자 (2026-12-09 기획자). 위 꺾쇠 줄과 같은 띠에 걸쳐 목록을 조금만 내린다.
+   왼쪽은 종이의 핀 구멍(폭 5 ~ 9%)을 비켜 선다 */
+.clx-ttl { flex: none; margin: -1.45rem 0 .05rem 4%; font-size: 1.1rem; font-weight: 800; color: #120a04; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
+/* 갈래를 돌리는 파란 겹 꺾쇠 — 종이 좌우 가운데, 테에 반쯤 걸쳐(수성군 방침 종이 `.gpl-deck-arrow`와 같은 그림 · 통통), 크기는 위아래 쪽 꺾쇠(3rem)와 같다 */
+.clx-side-arrow { position: absolute; z-index: 5; top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
+.clx-side-arrow[data-dir="prev"] { left: -.7rem; }
+.clx-side-arrow[data-dir="next"] { right: -.7rem; }
+.clx-side-arrow > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #0008); animation: gpl-deck-bob .75s ease-in-out infinite alternate; }
+.clx-side-arrow[data-dir="prev"] > img { rotate: 90deg; --bob: -.2rem; }
+.clx-side-arrow[data-dir="next"] > img { rotate: -90deg; --bob: .2rem; }
+.clx-side-arrow:hover > img { filter: drop-shadow(0 2px 3px #000a) brightness(1.15); }
+.clx-side-arrow:active > img { scale: .9; }
+@media (prefers-reduced-motion: reduce) { .clx-side-arrow > img { animation: none; } }
 /* 라벨 그림 워터마크 (2026-10-14 지정) — 두루마리의 `.clx-watermark`와 같은 그림 · 같은 곱하기. 줄이 그림(3:1)보다
  * 납작해 위아래가 잘린다(`object-position`으로 말 · 사람이 있는 아래쪽으로 조금 내린다). 양 끝을 흐려 네모 경계가 안 보이게 한다.
  * **줄에 `isolation` · `z-index`를 걸지 않는다** — 쌓임 맥락이 생기면 곱하기가 줄 안의 투명한 바탕하고만 섞여 라벨의 미색 바탕이
