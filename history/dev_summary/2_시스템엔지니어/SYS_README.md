@@ -80,4 +80,4 @@ TypeScript, 순수 함수 설계, 결정적 시뮬레이션, 테스트 습관. �
 | W15 | 11-08 ~ 11-14 | R25 · `ENGINE_REVISION` 5 · 장부 판정 · `starterProfile` · `fitCarry` · `gachaPool` 되접기 · 저장 형식 v8 |
 | W16 | 11-15 ~ 11-21 | 덜 찬 부대 저장 문 · `defaultSquadCells` · `deployCells` · `rotate180` · 장수 전적 칸 걷음 · 랭킹 세 분야 |
 | W17 | 11-22 ~ 11-28 | `applyCityUpgrade` 건물 셋 · `surplus.ts` · `ItemData` 한 꼴 · `forge.ts` 연구 · `RuleRejected` · `WIN_CARDS` · `ENGINE_REVISION` 6 · 7 |
-| W18 | 11-29 ~ 11-30 | 엔진 인원 3 ~ 5 · 15행 · `rosterPower`와 가드 · meta 모드 걷기(v9) · `tutorialReplay` |
+| W18 | 11-29 ~ 12-05 | 엔진 3 ~ 5명 · 15행 · `rosterPower` · meta 모드 걷기(v9) · `tutorialReplay` · `ladder.ts` · `war.ts` 개편 |

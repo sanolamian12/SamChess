@@ -82,4 +82,4 @@ Node.js, 실시간 게임 서버(Colyseus), Postgres, 인증, 그리고 **「클
 | W15 | 11-08 ~ 11-14 | 변화 장부 · 이상 징후 · 클라이언트 신뢰 구멍 셋 · 시장 아이템 낱개 추적 · 지급 대조 · 관리자 전투 / 가챠 / 시스템 · `mail_claims` |
 | W16 | 11-15 ~ 11-21 | 온라인 북군 배치 구멍 · 수성 성공 셈을 `defense.ts` 한 곳으로 · 랭킹 API 세 분야 · 관리자 MFA 개발 동안 끔 |
 | W17 | 11-22 ~ 11-28 | 거절 `{code, params}` · 옛 길 셋 삭제 · `/raid/auto` · `/forge/research` · 관리자 AI 대전 결과 등록 · 일괄 삭제 · 개발 DB 정리 |
-| W18 | 11-29 ~ 11-30 | `legacyMode.ts`로 모드 기계적 맞춤 · `/tutorial/complete` 재생 검증(422) |
+| W18 | 11-29 ~ 12-05 | `/tutorial/complete` 재생 검증 · `/ladder/match` · 선전포고 경로 넷 · 대기열 · 순수 AI 대전 · DB `mode` 열 걷기 |
