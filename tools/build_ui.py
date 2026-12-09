@@ -1337,6 +1337,30 @@ def main() -> int:
         im.save(dst)
         made_icons.append(("rank-podium", im))
 
+    # ── 랭킹 검색 줄 (2026-12-09 기획자) ──
+    # 글칸 — `textfield.png`를 테두리 없이 잘라 높이 120으로. 양끝 나무 축(높이 195에서 폭 70)이 그대로 서게 CSS가
+    # `border-image: … 0 43 fill`(120 높이에서 축 폭 43)로 깔고 가로 두께를 높이에 비례해 준다 → `.rkm-search .rkm-input`
+    # 찾은 도시 한 줄의 종이 — `대자보 패널.jpg`(검은 바탕)에서 종이만 걷어 폭 600으로 → `.rkm-one` 밑에 9분할로 깐다
+    for stem, out_name, fit in (("textfield.png", "rank-field.png", ("h", 120)), ("대자보 패널.jpg", "rank-paper.png", ("w", 600))):
+        src = SRC / stem
+        dst = OUT_UI / out_name
+        if not src.exists():
+            missing.append(f"ui/{stem}")
+            continue
+        if up_to_date(dst, src):
+            skipped += 1
+            continue
+        rgba = load(src)
+        if src.suffix == ".jpg":
+            rgba = knock_out_black_icon(rgba)
+        top, left, bottom, right = bbox(rgba[:, :, 3])
+        crop = Image.fromarray(rgba[top:bottom, left:right], "RGBA")
+        axis, n = fit
+        size = (round(crop.width * n / crop.height), n) if axis == "h" else (n, round(crop.height * n / crop.width))
+        im = resize_alpha(crop, size)
+        im.save(dst)
+        made_frames.append(out_name)
+
     # ── 장수 레벨 배지 — 알파 덩어리로 열 장 ──
     if not LEVEL_BADGE_SRC.exists():
         missing.append(f"new/{LEVEL_BADGE_SRC.name}")

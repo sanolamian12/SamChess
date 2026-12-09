@@ -171,7 +171,7 @@ export const GAME_ICONS = {
   'rec-kills': 'ui/cmd/attack.png',
   'rec-sorties': 'icons/battle.png',
   'rec-rank': 'icons/medal-gold.png',
-  /** 랭킹 순위 열의 시상대 (2026-12-09 기획자) — 가로로 넓은 그림(203×128), `build_ui.py`가 굽는다 */
+  /** 랭킹 순위 열의 시상대 (2026-12-09 기획자) — 가로로 넓은 그림(227×128), `build_ui.py`가 굽는다 */
   'rank-podium': 'icons/rank-podium.png',
   'st-healing': 'market-items/tang-yak.png',
   'raid-alert': 'icons/raid-prepare.png',

@@ -23,7 +23,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  WAR_POLL_MS, attackSquadOf, grainCost, isWarOpen, rewardTier, stewardTier, warAttackView,
+  WAR_POLL_MS, attackSquadOf, grainCost, isWarOpen, rewardTier, stewardTier, warAttackView, winPoints,
 } from '@samchess/meta';
 import type { MatchOpponent, PlayerProfile, Squad, WarView } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
@@ -290,6 +290,7 @@ export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }
           title={war.attacker.cityName} mark="goal-convert-badge" markLabel={war.attacker.cityName} ai={false}
           power={foe.power} entries={foe.entries} board="field" winKind="field"
           tier={mineView ? rewardTier({ mine: mineView.power, theirs: foe.power }) : 'strong'}
+          points={mineView ? winPoints({ mine: mineView.power, theirs: foe.power }) : null}
           top={<p className="war-inbox-tag" data-field="warTitle">{t('war.sticker')}</p>}
         >
           <div className="war-inbox-foot">

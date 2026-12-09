@@ -2,7 +2,7 @@
  * 상대 군세 상세의 판 (2026-12-07 기획자 — 출정하기의 상대 상세에서 떼어 냄, 2026-12-08). 출정하기(`SortieScreen`의 `FoePopup`)와
  * 받은 선전포고(`WarPanel`의 `WarInbox`)가 같은 판을 본다 — 받는 사람도 「누가 · 얼마나 센 부대로 · 무엇을 걸고」를 같은 눈으로 본다.
  *
- * 위에서부터 머리(상대 이름 + 표) · 「적군」(전투력 + 부대 그림 띠) · 승리 · 패배 조건 · 보상 두 줄, 그 밑은 자리마다 다른 것(`children`).
+ * 위에서부터 머리(상대 이름 + 표) · 「적군」(전투력 + 부대 그림 띠) · 승리 · 패배 조건 · 보상 두 줄(승리 쪽 끝에 승점), 그 밑은 자리마다 다른 것(`children`).
  */
 import type { BattleResult, LadderKind, RewardSpec, WinKind } from '@samchess/meta';
 import { opponentMembers, rewardKey, rewardSpecOf } from '@samchess/meta';
@@ -60,7 +60,7 @@ const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'E'];
  * 보상 한 단 — 카드 줄(그 카드가 나올 수 있는 등급 배지들 + 카드 × n), 그 밑 한 줄에 자재 · 군량(그래야 가장 많은 야전 승리도 석 줄).
  * 같은 풀의 카드는 한 줄로 모은다. 정산이 주는 줄(`rewardSpecOf`)에서 내고 0인 칸은 안 적는다
  */
-function RewardLines({ spec }: { spec: RewardSpec }): React.JSX.Element {
+function RewardLines({ spec, points }: { spec: RewardSpec; points?: number | null | undefined }): React.JSX.Element {
   const cards: { grades: string[]; n: number }[] = [];
   for (const c of spec.cards) {
     const grades = GRADE_ORDER.filter((g) => (c.owned as readonly string[]).includes(g) || (c.fresh as readonly string[]).includes(g));
@@ -76,10 +76,12 @@ function RewardLines({ spec }: { spec: RewardSpec }): React.JSX.Element {
           <span className="mch-rw-n">× {c.n}</span>
         </li>
       ))}
-      {(spec.materials > 0 || spec.grain > 0) && (
+      {(spec.materials > 0 || spec.grain > 0 || points != null) && (
         <li className="mch-rw" data-kind="goods">
           {spec.materials > 0 && <span className="mch-rw-part" data-kind="materials" data-n={spec.materials}><GameIcon name="res-materials" label={t('city.materials')} /><span className="mch-rw-n">+{spec.materials}</span></span>}
           {spec.grain > 0 && <span className="mch-rw-part" data-kind="grain" data-n={spec.grain}><GameIcon name="res-grain" label={t('main.grain')} /><span className="mch-rw-n">+{spec.grain}</span></span>}
+          {/* 승점 — 랭킹의 점수 아이콘(2026-12-09 기획자). 사람 · 사람이 세운 수성군을 이길 때만 쌓이므로 AI 상대에게는 없다 */}
+          {points != null && <span className="mch-rw-part" data-kind="points" data-n={points}><GameIcon name="rec-points" label={t('ranking.col.total')} /><span className="mch-rw-n">+{points}</span></span>}
         </li>
       )}
     </ul>
@@ -93,7 +95,7 @@ function FoeTeam({ entries, board }: { entries: readonly RosterEntry[]; board: L
 }
 
 /** 판 하나 — `top`은 판 맨 위(닫기 단추 · 머리표), `children`은 보상 밑(말 · 단추) */
-export function FoeCard({ title, mark, markLabel, ai, power, entries, board, tier, winKind, top, children, className }: {
+export function FoeCard({ title, mark, markLabel, ai, power, entries, board, tier, winKind, points, top, children, className }: {
   title: string; mark: GameIconName; markLabel: string; ai: boolean;
   power: number; entries: readonly RosterEntry[];
   /** 판의 갈래 — 야전 판 · 수성전 판 (조건 · 띠 배경) */
@@ -102,6 +104,8 @@ export function FoeCard({ title, mark, markLabel, ai, power, entries, board, tie
   tier: 'strong' | 'weak';
   /** 이긴 판의 카드 갈래 */
   winKind: WinKind;
+  /** 이기면 받는 승점(`winPoints`) — AI 상대는 승점이 없어 `null` */
+  points: number | null;
   top?: React.ReactNode; children?: React.ReactNode; className?: string;
 }): React.JSX.Element {
   const reward = (result: BattleResult): RewardSpec => rewardSpecOf(rewardKey(result, tier), winKind);
@@ -141,7 +145,7 @@ export function FoeCard({ title, mark, markLabel, ai, power, entries, board, tie
             <div className="mch-foe-chead" title={t(r === 'win' ? 'sortie.foe.winReward' : 'sortie.foe.loseReward')}>
               <span className="mch-foe-chname">{t(r === 'win' ? 'sortie.foe.onWin' : 'sortie.foe.onLose')}</span>
             </div>
-            <RewardLines spec={reward(r)} />
+            <RewardLines spec={reward(r)} points={r === 'win' ? points : null} />
           </div>
         ))}
       </div>

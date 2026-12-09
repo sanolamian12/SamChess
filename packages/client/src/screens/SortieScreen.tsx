@@ -34,7 +34,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   LADDER_SET, attackSquadOf, grainCost, ladderOf, ladderShown, rewardTier, rosterPower,
-  sumTally, toRosterEntries,
+  sumTally, toRosterEntries, winPoints,
 } from '@samchess/meta';
 import type {
   AiBattleState, FieldTarget, LadderFoe, LadderKind, MatchOpponent, PlayerProfile, SiegeListRow, Squad, SquadRole,
@@ -413,6 +413,7 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
         <FoeCard
           title={title} mark={mark} markLabel={foe.kind === 'ai' ? t('sortie.aiMark') : title} ai={foe.kind === 'ai'}
           power={power} entries={entries} board={board} tier={tier} winKind={winKind}
+          points={foe.kind === 'ai' ? null : winPoints({ mine: myPower, theirs: power })}
           top={
             /* 닫기 — 장수 상세와 같은 붉은 체크(`icons/confirm.png`)가 둥실 (2026-12-07 기획자 — 아래 [닫기]는 걷었다) */
             <button className="srt-peek-x mch-foe-x" data-action="foeClose" disabled={busy} onClick={onClose} aria-label={t('sortie.peek.close')}>

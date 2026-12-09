@@ -34,7 +34,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
-import { grainCost } from '@samchess/meta';
+import { grainCost, winPoints } from '@samchess/meta';
 import type { BattleOutcome, BattleResult, BattleRewards, PlayerProfile, TutorialId } from '@samchess/meta';
 import type { Grade } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
@@ -153,7 +153,7 @@ function WhyLine({ text, kind, field }: { text: string; kind?: string | undefine
 /**
  * 받은 군량 · 재료 줄 — **준 것만**(0이면 줄째 없다, 2026-11-26 기획자). 받은 장수는 그 아래 꼬마 줄(`RewardCards`)이 보여 준다.
  */
-export function gainBeats(given: BattleRewards | null): React.ReactNode[] {
+export function gainBeats(given: BattleRewards | null, points: number | null = null): React.ReactNode[] {
   if (!given) return [];
   const out: React.ReactNode[] = [];
   if (given.grain > 0) {
@@ -172,8 +172,21 @@ export function gainBeats(given: BattleRewards | null): React.ReactNode[] {
       </p>,
     );
   }
+  // 승점 — 랭킹의 점수 아이콘 + 수, 글자 없이(2026-12-09 기획자 — 출정하기 보상 줄과 같은 꼴). 사람 · 사람이 세운 수성군을 이긴 판만(`pointsOf`)
+  if (points !== null) {
+    out.push(
+      <p className="brs-gain" data-field="gain-points">
+        <img src="icons/record/rec-points.png" alt={t('ranking.col.total')} title={t('ranking.col.total')} />
+        <b className="v" data-field="points">+{points}</b>
+      </p>,
+    );
+  }
   return out;
 }
+
+/** 이 판으로 쌓인 승점 — 이긴 판 중 전적에 세는 판(야전 · 공성전)만, 정산(`applyBattleResult`)과 같은 셈. 아니면 `null` */
+export const pointsOf = (record: BattleOutcome | null): number | null =>
+  record && record.result === 'win' && record.opponent !== 'ai' ? winPoints(record.power) : null;
 
 /** 받은 것이 하나라도 있는가 — 없으면 「보상」 장이 없다 */
 export const hasRewards = (given: BattleRewards | null | undefined): given is BattleRewards =>
@@ -183,8 +196,8 @@ export const hasRewards = (given: BattleRewards | null | undefined): given is Ba
  * 「보상」 장 (2026-11-27 기획자) — 캐릭터 보상 연출(있으면)이 **먼저** 뜨고, 닫는 순간 두루마리에 「보 상」 · 군량 · 재료 · 받은 장수가
  * **한꺼번에** 찍힌다. 캐릭터 보상이 없으면 장이 열리자마자 한꺼번에.
  */
-export function rewardSheet(given: BattleRewards): ResultSheet {
-  const gains = gainBeats(given);
+export function rewardSheet(given: BattleRewards, points: number | null = null): ResultSheet {
+  const gains = gainBeats(given, points);
   return {
     together: true,
     beats: [
@@ -252,7 +265,7 @@ export function ResultScreen({
         ],
       };
     }
-    if (page === 'reward') return rewardSheet(rewards!);
+    if (page === 'reward') return rewardSheet(rewards!, pointsOf(record));
     return { plain: <RecordPage record={record!} cityName={profile.cityName} /> };
   };
 

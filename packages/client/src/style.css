@@ -3917,11 +3917,11 @@ button.lv-tactic-row {
 /* ── 랭킹 중단 판 (2026-12-09 기획자) — 제목 · 열 제목(아이콘) · 1 ~ 3등 · 검색 줄 · 한 줄. 판 가운데 위아래 꺾쇠(`PageArrow`) ── */
 .place-panel.rkm-panel { position: relative; margin: 0; padding: .7rem .9rem .8rem; }
 .rkm-page { display: flex; flex-direction: column; gap: .3rem; }
-/* 점수 기준 한 줄 — 머리 판 아랫줄(`.brd-sub`)과 같은 글씨. 열 언어 모두 한 줄에 든다(가장 긴 스페인어 · 이탈리아어가 폭의 83%, 몽골어는 줄여 맞췄다) */
+/* 점수 기준 한 줄 — 머리 판 아랫줄(`.brd-sub`)과 같은 글씨. 열 언어 모두 한 줄에 든다(가장 긴 몽골어가 폭의 92% — 몽골어는 줄여 맞췄다) */
 .rkm-basis { margin: -.3rem 0 .2rem .1rem; font-size: .9rem; font-weight: 700; color: #5a3d22; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rkm-ttl { margin: 0 0 0 .1rem; text-align: left; font-size: 1.15rem; font-weight: 800; color: #3a2210; letter-spacing: .04em; line-height: 1.6; }
 .rkm-row {
-  display: grid; grid-template-columns: 3rem minmax(0, 1fr) repeat(2, 2.9rem) 3.7rem; gap: .3rem; align-items: center;
+  display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) repeat(2, 2.9rem) 3.7rem; gap: .3rem; align-items: center;
   min-height: 2.2rem; padding: 0 .3rem; border-bottom: 1px solid #6b4a2a40;
   font-size: .95rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums;
 }
@@ -3929,11 +3929,11 @@ button.lv-tactic-row {
 .rkm-thead { min-height: 2rem; border-bottom-color: #6b4a2a80; }
 /* 열 제목 아이콘은 그 열의 값과 같은 쪽에 붙는다 — 값 칸은 오른쪽, 도시는 왼쪽, 순위는 메달처럼 가운데.
    크기는 머리 판의 메달(`.brd-cell .gic img`)과 같은 1.9rem (2026-12-09 기획자) */
-.rkm-thead .gic { display: flex; justify-content: flex-start; }
+.rkm-thead .gic { display: flex; justify-content: center; }
 .rkm-thead .rkm-n .gic { justify-content: flex-end; }
 .rkm-thead .rkm-rk .gic { justify-content: center; }
 .rkm-thead .gic img { width: 1.9rem; height: 1.9rem; object-fit: contain; display: block; }
-.rkm-thead .rkm-rk .gic img { width: 3rem; }   /* 시상대 — 가로로 넓은 그림(203×128) */
+.rkm-thead .rkm-rk .gic img { width: 3.37rem; }   /* 시상대 — 가로로 넓은 그림(227×128) */
 .rkm-rk { display: flex; justify-content: center; white-space: nowrap; }
 .rkm-rk img { width: 1.6rem; height: 1.6rem; object-fit: contain; display: block; }
 .rkm-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3943,7 +3943,10 @@ button.lv-tactic-row {
 .rkm-empty .rkm-rk img { filter: grayscale(1); opacity: .45; }
 /* 검색 줄 — 글칸 7 : 단추 3 */
 .rkm-search { display: grid; grid-template-columns: 7fr 3fr; gap: .4rem; margin-top: .35rem; align-items: stretch; }
-.rkm-search .rk-search.rkm-input { min-width: 0; width: 100%; font-size: .95rem; }
+.rkm-search .rk-search.rkm-input {   /* 글칸 — 양끝 나무 축이 얇아지지 않게: 축만 테두리로(가로 두께 = 높이 × 43/120), 종이는 가로로만 늘어난다 (2026-12-09 기획자) */
+  min-width: 0; width: 100%; font-size: .95rem; box-sizing: border-box; height: 2.4rem;
+  border-width: 0 .86rem; border-image: url(ui/rank-field.png) 0 43 fill; padding: 0 .25rem;
+}
 .rkm-search .btn.primary.rkm-go {   /* [검색] — 옥색 두루마리(장터의 `.scr-market .btn.primary`와 같은 그림 · 자르기, 2026-12-09 기획자) */
   min-width: 0; height: auto; min-height: 0; white-space: nowrap; font-size: .95rem; padding-block: 0;
   background: transparent; border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
@@ -3955,6 +3958,8 @@ button.lv-tactic-row {
 .scr-ranking-menu .place-body > .rkm-panel { flex: none; }
 .scr-ranking-menu .place-body > .rk-back { margin-top: auto; flex: none; }
 .rkm-one[data-loading="1"] { opacity: .5; }
+/* 찾은 도시 한 줄 밑에 까는 대자보 종이 — 줄은 그대로 두고 종이가 그 줄을 감싼다(9분할, 찢긴 가장자리 · 압정 구멍이 모서리에 남는다) (2026-12-09 기획자) */
+.rkm-one { border-style: solid; border-color: transparent; border-width: .4rem .5rem; border-image: url(ui/rank-paper.png) 70 fill; margin-inline: -.5rem; }   /* 테두리만큼 밖으로 — 줄의 열이 위 표와 같은 자리에 선다 */
 .rkm-one .rkm-row { border-bottom: 0; }
 /* 용병 시장은 셋(금화 · 거느린 장수 · 잉여 카드)을 고르게 */
 .place-panel.mkt-merc-status { grid-template-columns: repeat(3, auto); justify-content: space-evenly; }
@@ -12919,6 +12924,7 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .mch-rw-grades .gr + .gr { margin-left: -.42rem; }
 .mch-rw-part { display: inline-flex; align-items: center; }
 .mch-rw-part + .mch-rw-part { margin-left: .5rem; }
+.mch-rw-part + .mch-rw-part[data-kind="points"] { margin-left: .9rem; }   /* 승점은 받는 물건이 아니라 한 칸 더 띄운다 (2026-12-09) */
 
 /* [전투] — 1.17rem(옛 0.9rem의 1.3배). 이름은 가운데, 참가비는 오른쪽 끝에 따로 선다 */
 .mch-foe-acts { display: flex; flex-direction: column; gap: .4rem; margin-top: .2rem; }
