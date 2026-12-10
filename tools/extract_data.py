@@ -3300,6 +3300,22 @@ COLLECTION_COST_LEVEL: dict[str, int] = {"태평요술": 3, "적로": 3, "우선
 #   조건: {"with": [...], "min": n, "vs": [...]}
 # 값의 등급별 상한(옛 `COLLECTION_STAT_CAP`)은 이 손질로 걷었다 — 기획자가 +5 · MP+2를 직접 정했다.
 COLLECTION_REMOVE: dict[int, str] = {30: "쫓지 말라 할 때 쫓아라"}
+# 무력 · 지력 · 통솔 +2 → +5 (2026-12-10 기획자) — 효과는 엑셀 그대로 두고 값과 읽는 글의 「+2」만 바꾼다(제목으로 찾는다).
+# 엑셀의 그 줄이 이미 +2가 아니면 실패한다 — 원본이 바뀌었으면 이 표를 다시 본다
+# 다국어 글 줄이기 (2026-12-10) — 완성한 컬렉션은 종이 바닥에 「등록 완료」 줄이 서서, 가장 긴 글(포르투갈어 「도원결의」 상세)이 19px 넘쳤다.
+# 열쇠는 (엑셀 번호, 칸, 언어), 값은 (원문, 고친 글). 원문이 엑셀과 다르면 실패한다 — 번역이 바뀌었으면 이 정정이 아직 필요한지 다시 본다
+COLLECTION_I18N_FIXES: dict[tuple[int, str, str], tuple[str, str]] = {
+    (1, "loreI18n", "pt_PT"): (
+        "No ano em que os Turbantes Amarelos se levantaram, Liu Bei, Guan Yu e Zhang Fei, de Zhuoxian, juraram-se irmãos no pomar de pessegueiros atrás da casa de Zhang Fei. Não tinham nascido no mesmo dia, mas desejavam morrer no mesmo dia — e esse juramento uniu-os para toda a vida.",
+        "No ano da revolta dos Turbantes Amarelos, Liu Bei, Guan Yu e Zhang Fei juraram-se irmãos no pomar de pessegueiros atrás da casa de Zhang Fei. Não nasceram no mesmo dia, mas desejavam morrer juntos — juramento que os uniu para sempre.",
+    ),
+}
+COLLECTION_STAT_RAISE: dict[str, int] = {t: 5 for t in (
+    "세 영웅, 여포와 싸우다", "조조, 동탁을 노리다", "우물 속의 옥새", "강동의 호랑이 지다", "백마를 꺾은 쇠뇌",
+    "술 취한 장비", "홀로 포위를 뚫다", "여포, 백문루에 묶이다", "두 얼굴의 부자", "안은 장소에게, 밖은 주유에게",
+    "아들과 명마를 잃은 밤", "천하의 영웅은 그대와 나뿐", "이길 이유 열 가지", "조조의 장자방", "적로, 강을 뛰어넘다",
+    "여덟 문의 진법",
+)}
 COLLECTION_EDITS: dict[int, dict] = {
     3: {"title": "술이 식기 전에", "fx": ("고유기술SP", ["관우"], {"vs": ["화웅"]})},
     5: {"title": "열여덟 제후, 동탁을 치다", "drop": ["동탁"], "add": ["조조", "손견", "공손찬", "원술"],
@@ -3326,7 +3342,7 @@ COLLECTION_EDITS: dict[int, dict] = {
     40: {"title": "다섯 관문, 여섯 장수", "drop": ["병기 청룡언월도"], "add": ["장료", "하후돈"],
          "fx": ("능력치", ["관우"], "통솔", 5, {})},
     41: {"title": "형제, 다시 모이다", "fx": ("능력치", ["주창"], "통솔", 5, {"with": ["관우"]})},
-    42: {"title": "화살을 뽑아 눈을 삼키다", "fx": ("능력치", ["하후돈"], "무력", 2, {})},
+    42: {"title": "화살을 뽑아 눈을 삼키다", "fx": ("능력치", ["하후돈"], "무력", 5, {})},
     46: {"title": "서서의 어머니", "drop": ["제갈량"]},
     48: {"title": "제갈량의 첫 계책", "fx": ("능력치", ["제갈량"], "MP", 2, {"vs": ["하후돈"]})},
     49: {"title": "형주를 바치다", "drop": ["조조"], "fx": ("능력치", ["채모"], "지력", 5, {})},
@@ -3580,6 +3596,11 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
                 if cells[at].strip():
                     entry.setdefault(field, {})[lang] = cells[at].strip()
             i18n_of[int(float(cells[0]))] = entry
+        for (no, field, lang), (was, now) in COLLECTION_I18N_FIXES.items():
+            got = i18n_of.get(no, {}).get(field, {}).get(lang)
+            if got != was:
+                fail(f"[컬렉션] 다국어 줄이기: {no}번 {field} {lang}의 원문이 다르다 — 번역이 바뀌었으면 이 정정이 아직 필요한지 본다")
+            i18n_of[no][field][lang] = now
 
     def ids_of(cell: str, where: str) -> list[str]:
         out_ids = []
@@ -3617,6 +3638,13 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
             if "fx" in edit:
                 for col, val in _edit_cells(edit["fx"]).items():
                     c[H[col]] = val
+        if (raise_to := COLLECTION_STAT_RAISE.get(shown)) is not None:
+            stat, val, said = c[H["능력치"]], str(c[H["값"]]).strip(), c[H["효과 (읽는 글)"]]
+            if c[H["효과 종류"]] != "능력치" or stat not in ("무력", "지력", "통솔") or val not in ("2", "2.0") \
+                    or said.count(f"{stat}+2") != 1:
+                fail(f"[컬렉션] 능력치 올림표: 「{shown}」이 「{stat} +2」가 아니다({c[H['효과 종류']]} · {val} · {said}) — 표를 다시 본다")
+            c[H["값"]] = str(raise_to)
+            c[H["효과 (읽는 글)"]] = said.replace(f"{stat}+2", f"{stat}+{raise_to}")
         cid = romanize(title)
         if cid in seen_ids:
             fail(f"[컬렉션] {where}: id {cid}가 「{seen_ids[cid]}」와 겹친다")

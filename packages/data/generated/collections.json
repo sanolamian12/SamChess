@@ -71,7 +71,7 @@
       "zh_Hant": "黃巾起事那年，涿縣的劉備、關羽、張飛在張飛家後院的桃園結為兄弟。「不求同年同月同日生，但願同年同月同日死」，這句誓言繫住了三人的一生。",
       "zh_Hans": "黄巾起事那一年，涿县的刘备、关羽、张飞在张飞家后院的桃园中结为兄弟。「不求同年同月同日生，但求同年同月同日死」，这句誓言系住了三人的一生。",
       "pt_BR": "No ano em que os Turbantes Amarelos se ergueram, Liu Bei, Guan Yu e Zhang Fei, de Zhuo, juraram irmandade no pomar de pessegueiros atrás da casa de Zhang Fei. Não nasceram no mesmo dia, mas desejaram morrer no mesmo dia — e esse juramento uniu os três pelo resto da vida.",
-      "pt_PT": "No ano em que os Turbantes Amarelos se levantaram, Liu Bei, Guan Yu e Zhang Fei, de Zhuoxian, juraram-se irmãos no pomar de pessegueiros atrás da casa de Zhang Fei. Não tinham nascido no mesmo dia, mas desejavam morrer no mesmo dia — e esse juramento uniu-os para toda a vida.",
+      "pt_PT": "No ano da revolta dos Turbantes Amarelos, Liu Bei, Guan Yu e Zhang Fei juraram-se irmãos no pomar de pessegueiros atrás da casa de Zhang Fei. Não nasceram no mesmo dia, mas desejavam morrer juntos — juramento que os uniu para sempre.",
       "it": "Nell'anno in cui insorsero i Turbanti Gialli, a Zhuo, Liu Bei, Guan Yu e Zhang Fei si giurarono fratelli nel frutteto di peschi dietro la casa di Zhang Fei. «Non nati nello stesso giorno, ma uniti nel morire nello stesso giorno»: quel giuramento legò le loro vite per sempre.",
       "es_419": "El año en que se alzaron los Turbantes Amarillos, Liu Bei, Guan Yu y Zhang Fei, de Zhuo, se juraron hermanos en el huerto de melocotoneros detrás de la casa de Zhang Fei. «No nacimos el mismo día, pero deseamos morir el mismo día»: ese juramento ató a los tres para toda la vida.",
       "mn": "Шар алчууртны бослого гарсан жил Чжосяний Лю Бэй, Гуань Юй, Чжан Фэй гурав Чжан Фэйн гэрийн арын тоорын цэцэрлэгт ах дүүсийн тангараг өргөв. «Нэг өдөр төрөөгүй ч нэг өдөр үхэхийг хүснэ» гэсэн тангараг гурвын насан туршийг холбосон юм."
@@ -274,12 +274,12 @@
         "jang-bi"
       ],
       "stat": "might",
-      "value": 2,
+      "value": 5,
       "vs": [
         "yeo-po"
       ]
     },
-    "effectText": "적진에 여포 시 장비 무력+2",
+    "effectText": "적진에 여포 시 장비 무력+5",
     "displayTitleI18n": {
       "en": "Three Heroes Fight Lü Bu",
       "ja": "三英、呂布と戦う",
@@ -503,12 +503,12 @@
         "jo-jo"
       ],
       "stat": "might",
-      "value": 2,
+      "value": 5,
       "vs": [
         "dong-tak"
       ]
     },
-    "effectText": "적진에 동탁 시 조조 무력+2",
+    "effectText": "적진에 동탁 시 조조 무력+5",
     "displayTitleI18n": {
       "en": "Cao Cao's Blade for Dong Zhuo",
       "ja": "曹操、董卓を狙う",
@@ -734,9 +734,9 @@
         "son-gyeon"
       ],
       "stat": "leadership",
-      "value": 2
+      "value": 5
     },
-    "effectText": "손견 통솔+2",
+    "effectText": "손견 통솔+5",
     "displayTitleI18n": {
       "en": "The Seal in the Well",
       "ja": "井戸の中の玉璽",
@@ -808,12 +808,12 @@
         "goe-wol"
       ],
       "stat": "intellect",
-      "value": 2,
+      "value": 5,
       "vs": [
         "son-gyeon"
       ]
     },
-    "effectText": "적진에 손견 시 괴월 지력+2",
+    "effectText": "적진에 손견 시 괴월 지력+5",
     "displayTitleI18n": {
       "en": "The Tiger of Jiangdong Falls",
       "ja": "江東の虎、斃れる",
@@ -959,12 +959,12 @@
         "guk-ui"
       ],
       "stat": "might",
-      "value": 2,
+      "value": 5,
       "vs": [
         "gong-son-chan"
       ]
     },
-    "effectText": "적진에 공손찬 시 국의 무력+2",
+    "effectText": "적진에 공손찬 시 국의 무력+5",
     "displayTitleI18n": {
       "en": "Crossbows Break the White Horses",
       "ja": "白馬を砕いた弩",
@@ -1336,12 +1336,12 @@
         "jo-pyo"
       ],
       "stat": "might",
-      "value": 2,
+      "value": 5,
       "vs": [
         "jang-bi"
       ]
     },
-    "effectText": "적진에 장비 시 조표 무력+2",
+    "effectText": "적진에 장비 시 조표 무력+5",
     "displayTitleI18n": {
       "en": "Zhang Fei in His Cups",
       "ja": "酔いどれ張飛",
@@ -1487,12 +1487,12 @@
         "gong-yung"
       ],
       "stat": "leadership",
-      "value": 2,
+      "value": 5,
       "with": [
         "tae-sa-ja"
       ]
     },
-    "effectText": "태사자 함께 참전 시 공융 통솔+2",
+    "effectText": "태사자 함께 참전 시 공융 통솔+5",
     "displayTitleI18n": {
       "en": "Through the Siege Alone",
       "ja": "単騎、囲みを破る",
@@ -1724,12 +1724,12 @@
         "jin-gung"
       ],
       "stat": "intellect",
-      "value": 2,
+      "value": 5,
       "with": [
         "yeo-po"
       ]
     },
-    "effectText": "여포 함께 참전 시 진궁 지력+2",
+    "effectText": "여포 함께 참전 시 진궁 지력+5",
     "displayTitleI18n": {
       "en": "Lü Bu Bound at White Gate",
       "ja": "呂布、白門楼に縛らる",
@@ -1801,9 +1801,9 @@
         "jin-deung"
       ],
       "stat": "intellect",
-      "value": 2
+      "value": 5
     },
-    "effectText": "진등 지력+2",
+    "effectText": "진등 지력+5",
     "displayTitleI18n": {
       "en": "Father and Son of Two Faces",
       "ja": "二つの顔の父子",
@@ -2086,9 +2086,9 @@
         "jang-so"
       ],
       "stat": "leadership",
-      "value": 2
+      "value": 5
     },
-    "effectText": "장소 통솔+2",
+    "effectText": "장소 통솔+5",
     "displayTitleI18n": {
       "en": "Ask Zhang Zhao, Ask Zhou Yu",
       "ja": "内は張昭、外は周瑜",
@@ -2164,9 +2164,9 @@
         "jang-su"
       ],
       "stat": "leadership",
-      "value": 2
+      "value": 5
     },
-    "effectText": "장수 통솔+2",
+    "effectText": "장수 통솔+5",
     "displayTitleI18n": {
       "en": "The Night at Wancheng",
       "ja": "子と名馬を失った夜",
@@ -2234,12 +2234,12 @@
         "jo-jo"
       ],
       "stat": "intellect",
-      "value": 2,
+      "value": 5,
       "vs": [
         "yu-bi"
       ]
     },
-    "effectText": "적진에 유비 시 조조 지력+2",
+    "effectText": "적진에 유비 시 조조 지력+5",
     "displayTitleI18n": {
       "en": "Only You and I Are Heroes",
       "ja": "天下の英雄は君と我のみ",
@@ -2466,9 +2466,9 @@
         "gwak-ga"
       ],
       "stat": "leadership",
-      "value": 2
+      "value": 5
     },
-    "effectText": "곽가 통솔+2",
+    "effectText": "곽가 통솔+5",
     "displayTitleI18n": {
       "en": "Ten Reasons to Win",
       "ja": "勝つ理由は十",
@@ -2540,12 +2540,12 @@
         "sun-yu"
       ],
       "stat": "leadership",
-      "value": 2,
+      "value": 5,
       "with": [
         "sun-uk"
       ]
     },
-    "effectText": "순욱 함께 참전 시 순유 통솔+2",
+    "effectText": "순욱 함께 참전 시 순유 통솔+5",
     "displayTitleI18n": {
       "en": "Cao Cao's Zhang Liang",
       "ja": "曹操の子房",
@@ -3118,9 +3118,9 @@
         "ha-hu-don"
       ],
       "stat": "might",
-      "value": 2
+      "value": 5
     },
-    "effectText": "하후돈 무력+2",
+    "effectText": "하후돈 무력+5",
     "displayTitleI18n": {
       "en": "He Ate His Own Eye",
       "ja": "矢を抜き、目を喰らう",
@@ -3270,9 +3270,9 @@
         "yu-bi"
       ],
       "stat": "intellect",
-      "value": 2
+      "value": 5
     },
-    "effectText": "유비 지력+2",
+    "effectText": "유비 지력+5",
     "displayTitleI18n": {
       "en": "Dilu Leaps the River",
       "ja": "的盧、檀渓を跳ぶ",
@@ -3344,12 +3344,12 @@
         "seo-seo"
       ],
       "stat": "leadership",
-      "value": 2,
+      "value": 5,
       "vs": [
         "jo-in"
       ]
     },
-    "effectText": "적진에 조인 시 서서 통솔+2",
+    "effectText": "적진에 조인 시 서서 통솔+5",
     "displayTitleI18n": {
       "en": "The Eight Gates Formation",
       "ja": "八つの門の陣",

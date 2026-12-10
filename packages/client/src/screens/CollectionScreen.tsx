@@ -33,7 +33,8 @@ import { BusyVeil } from './BusyVeil.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { GameIcon } from './GameIcon.tsx';
-import { BlinkGlow } from './BlinkGlow.tsx';
+import { BlinkGlow, equipBlink, itemBlink, officerBlink } from './BlinkGlow.tsx';
+import type { BlinkTone } from './BlinkGlow.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 import { RankingBackPanel } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -79,6 +80,13 @@ function slotLabel(slot: CollectionSlotData): string {
   }
   const m = marketItemById.get(slot.id);
   return m ? pickMarketItemName(m) : slot.id;
+}
+
+/** 등록된 칸 뒤의 섬광 색 — 장수는 등급, 병기 · 아이템은 레벨(장수 일람 · 대장간 · 장터와 같은 표, 2026-12-10 기획자) */
+function slotBlink(slot: CollectionSlotData): BlinkTone {
+  if (slot.kind === 'card') return officerBlink(officerById.get(slot.id)?.grade ?? 'D');
+  if (slot.kind === 'weapon') return equipBlink(equipmentById.get(slot.id)?.unlockLevel ?? 1);
+  return itemBlink(marketItemById.get(slot.id)?.unlockLevel ?? 1);
 }
 
 const slotImage = (slot: CollectionSlotData): string =>
@@ -376,11 +384,11 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
               <h4 className="clx-sec-ttl">{t('collection.loreTitle')}</h4>
               <p className="clx-sec-body">{collectionLore(c)}</p>
             </section>
-
-            {status === 'done' && (
-              <p className="clx-complete" data-field="complete">{t('collection.done')}</p>
-            )}
           </div>
+          {/* 「등록 완료」 — 종이 바닥 가운데, 아랫변이 낙관의 아랫변과 같다. 글꼴 · 크기는 수집 판의 「상태」 (2026-12-10 기획자) */}
+          {status === 'done' && (
+            <p className="clx-complete" data-field="complete">{t('collection.done')}</p>
+          )}
           {status === 'done' && (
             <img className="clx-seal" data-stamp={stamped ? '1' : '0'} src={sealUrl} alt="" data-field="seal"
               style={{ '--seal-at': `${SEAL_DELAY_MS}ms`, '--seal-ms': `${SEAL_DROP_MS}ms` } as CSSProperties} />
@@ -431,6 +439,8 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
                 onClick={(e) => { e.stopPropagation(); setError(null); setAsking(i); }}
               >
                 <span className="clx-slot-art">
+                  {/* 등록된 칸 — 그림 뒤 종이 위에 등급 · 레벨 색의 섬광 (2026-12-10 기획자) */}
+                  {st.state === 'done' && <BlinkGlow tone={slotBlink(s)} className="clx-slot-glow" />}
                   {s.kind === 'card'
                     ? <OfficerArt officer={s.id} className="clx-slot-img" primary="portrait" />
                     : <img className="clx-slot-img" src={slotImage(s)} alt="" />}
@@ -450,19 +460,29 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
         <div className="modal-back clx-ask-back" onClick={(e) => { e.stopPropagation(); if (!busy) setAsking(null); }}>
           <div className="modal mod-plank clx-ask" data-modal="collection-register" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl">{t('collection.ask.title')}</p>
-            <p className="clx-ask-what">
-              {asked.kind === 'card'
-                ? t('collection.ask.card', { name: slotLabel(asked), from: askedState.have, to: askedState.have - 1 })
-                : t('collection.ask.good', { name: slotLabel(asked), from: askedState.have, to: askedState.have - 1 })}
-            </p>
-            <p className="clx-ask-warn">{t('collection.ask.final')}</p>
+            {/* 그림 줄 · 경고 글 — 경고는 두 줄 자리를 늘 잡아 판 높이가 언어와 무관하게 같다 (2026-12-10 기획자) */}
+            <div className="clx-ask-body">
+              {/* [꼬마 장수][카드] 1 → 0 — 이름 대신 그림 (2026-12-10 기획자). 병기 · 아이템은 그 그림 하나에 수 */}
+              <p className="clx-ask-what" data-kind={asked.kind} aria-label={slotLabel(asked)} title={slotLabel(asked)}>
+                {asked.kind === 'card'
+                  ? <OfficerArt officer={asked.id} className="clx-ask-art" primary="portrait" />
+                  : <img className="clx-ask-art" src={slotImage(asked)} alt="" />}
+                {/* 카드 · 수는 꼬마 오른쪽 아래에 붙는다 — 그림부터 수까지 한 덩어리로 가운데 (2026-12-10 기획자) */}
+                <span className="clx-ask-side">
+                  {asked.kind === 'card' && <GameIcon name="res-card" label={t('collection.req.card')} className="clx-ask-card" />}
+                  <b className="clx-ask-n" data-field="have">{askedState.have} → {askedState.have - 1}</b>
+                </span>
+              </p>
+              <p className="clx-ask-warn">{t('collection.ask.final')}</p>
+            </div>
             <Say text={error} level={profile.cityLevel} name="collectionError" repeat />
+            {/* [등록]이 위, [취소]가 아래 (2026-12-10 기획자) */}
             <div className="clx-ask-btns">
-              <button className="btn" data-action="cancelRegister" disabled={busy} onClick={() => setAsking(null)}>
-                {t('collection.ask.no')}
-              </button>
-              <button className="btn primary" data-action="confirmRegister" disabled={busy} onClick={() => register(asking!)}>
+              <button className="btn primary wide" data-action="confirmRegister" disabled={busy} onClick={() => register(asking!)}>
                 {t('collection.ask.yes')}
+              </button>
+              <button className="btn wide" data-action="cancelRegister" disabled={busy} onClick={() => setAsking(null)}>
+                {t('collection.ask.no')}
               </button>
             </div>
           </div>

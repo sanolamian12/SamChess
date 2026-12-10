@@ -131,7 +131,7 @@ function digest(): string {
 /** 이 엔진 몫 · 데이터 몫에서 고정된 지문. 바뀌면 위 머리말대로 갈아 적는다 */
 const GOLDEN = {
   engine: 11,
-  data: 'ef6cc5e8',
+  data: '65fb6b03',
   digest: 'P2/supplyTaken/617/30/10/P1-King:10,P1-Pawn:8,P1-Rock:8,P2-Bishop:4,P2-King:10,P2-Queen:10 | P1/kingDown/1859/72/42/P1-King:12,P1-Knight:0,P1-Pawn:10,P2-King:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/832/64/23/P1-Bishop:0,P1-King:10,P1-Knight:0,P1-Pawn:10,P1-Rock:10,P2-Bishop:2,P2-King:10,P2-Knight:4,P2-Queen:10,P2-Rock:8 | P1/supplyTaken/636/54/51/P1-Bishop:8,P1-King:10,P1-Knight:0,P1-Queen:0,P1-Rock:6,P2-Bishop:4,P2-King:10,P2-Knight:4,P2-Queen:0,P2-Rock:2 | P2/timeLimit/6008/246/155/P1-Bishop:0,P1-King:20,P1-Knight:0,P1-Pawn:20,P1-Rock:0,P2-Bishop:0,P2-King:20,P2-Knight:0,P2-Queen:0,P2-Rock:0 | P2/supplyTaken/1247/78/49/P1-King:20,P1-Queen:0,P1-Rock:0,P2-Bishop:0,P2-King:10,P2-Knight:6,P2-Queen:10,P2-Rock:6 | P2/kingDown/4241/171/105/P1-King:0,P1-Knight:0,P1-Rock:0,P2-Bishop:0,P2-King:11,P2-Queen:0,P2-Rock:0 | P2/kingDown/1039/duels2/28/P1-Bishop:10,P1-King:0,P1-Knight:0,P2-Bishop:10,P2-King:10,P2-Knight:10',
 };
 
