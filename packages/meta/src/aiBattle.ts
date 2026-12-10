@@ -133,7 +133,7 @@ export function startAiBattle(profile: PlayerProfile, nowMs: number):
   let entries;
   try {
     entries = toRosterEntries(profile, ai.picks, startedAt);
-    next = spendGrain(profile, ai.picks.length);
+    next = spendGrain(profile, ai.picks.length, ai.picks.map((p) => p.officer));
   } catch (e) {
     return fail('ai.cannotStart', e instanceof Error ? e.message : 'cannot start');
   }

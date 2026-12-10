@@ -44,7 +44,7 @@
 import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import {
-  SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, hasEmperor,
+  SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, squadGrainCost, hasEmperor,
   growthCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally,
   tutorialList, tutorialReady,
 } from '@samchess/meta';
@@ -206,7 +206,7 @@ function PalaceStatus({ profile }: {
 function BarracksHead({ profile }: { profile: PlayerProfile }): React.JSX.Element {
   const atk = squadAt(profile, 'attack');
   // 공격군의 참가비(인원수)도 못 내면 못 나간다 — 그때만 숫자를 붉게 · 무관이 말한다
-  const low = profile.grain < grainCost(atk?.picks.length ?? SQUAD_MIN);
+  const low = profile.grain < (atk ? squadGrainCost(profile, atk.picks.map((p) => p.officer)) : grainCost(SQUAD_MIN));
   return (
     <section className="place-panel mkt-status bar-head" data-field="status">
       <span className="mkt-lv" data-field="level">

@@ -23,7 +23,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  WAR_POLL_MS, attackSquadOf, grainCost, isWarOpen, rewardTier, stewardTier, warAttackView, winPoints,
+  WAR_POLL_MS, attackSquadOf, grainCost, squadGrainCost, isWarOpen, rewardTier, stewardTier, warAttackView, winPoints,
 } from '@samchess/meta';
 import type { MatchOpponent, PlayerProfile, Squad, WarView } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
@@ -306,7 +306,7 @@ export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }
           <div className="mch-foe-acts">
             <button className="btn primary wide mch-foe-go" data-action="warFight" disabled={busy || !attack} onClick={fight}>
               <span className="lbl">{t('war.in.fight')}</span>
-              <GrainCost n={grainCost(attack?.picks.length ?? foe.entries.length)} have={profile.grain} />
+              <GrainCost n={attack ? squadGrainCost(profile, attack.picks.map((p) => p.officer)) : grainCost(foe.entries.length)} have={profile.grain} />
             </button>
             <button className="btn wide" data-action="warDecline" disabled={busy} onClick={() => { void reply(false); }}>
               <span className="lbl">{t('war.in.decline')}</span>

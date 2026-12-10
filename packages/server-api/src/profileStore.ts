@@ -254,8 +254,8 @@ export async function applyGrainAction(
     }
     // `items`는 **군량을 안 건드린다** — 방이 열리는 순간 `spend`(참가비)와 따로 부른다(아이템이 먼저 빠져야 판에 싣는다)
     let next = action === 'items' ? profile
-      : action === 'spend' ? spendGrain(profile, size)
-      : refundGrain(profile, size);
+      : action === 'spend' ? spendGrain(profile, size, opts.officers ?? [])
+      : refundGrain(profile, size, opts.officers ?? []);
     // **시장 아이템도 참가비와 같은 자리에서 오간다** (2026-09-23, GDD §6.5) —
     // 판이 열리면 빠지고, 성립하지 않아 참가비를 돌려주는 판에서는 함께 돌아온다.
     if (action === 'spend' || action === 'items') {

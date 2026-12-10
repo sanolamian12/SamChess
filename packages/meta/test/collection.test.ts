@@ -17,13 +17,14 @@ import type { OfficerId, UnitId } from '@samchess/rules';
 import {
   applyRegisterSlot, canRegisterSlot, collectionRankRows, collectionRows, collectionStatus, collectionSummary, createProfile,
   rosterPower, migrateProfile, searchCollections, slotState, sortCollections, spareCards,
-  toRosterEntries,
+  toRosterEntries, grainFeeCut, squadGrainCost, spendGrain, refundGrain, canStartMatch,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
 
 const T = Date.UTC(2026, 9, 13, 3, 0, 0);
 const DOWON = collectionById.get('do-won-gyeol-ui')!;          // 유비 · 관우 · 장비
-const LUBU = COLLECTIONS.find((c) => c.title === '인중여포 마중적토')!;   // 카드 3 · 방천화극 · 적토마
+const LUBU = COLLECTIONS.find((c) => c.title === '인중여포 마중적토')!;   // 카드 4 · 적토마 (방천화극은 2026-12-10에 빠졌다)
+const CHIL = collectionById.get('chil-seong-bo-do-heon-sang')!;   // 조조 · 동탁 · 칠성보도
 
 function base(over: Partial<PlayerProfile> = {}): PlayerProfile {
   const p = createProfile('수집성', 7);
@@ -32,8 +33,8 @@ function base(over: Partial<PlayerProfile> = {}): PlayerProfile {
 const inst = (id: string) => ({ [id]: { officer: id as OfficerId, level: 1, growth: [] } }) as unknown as PlayerProfile['roster'];
 
 describe('데이터 — 추출기가 지킨 규칙이 실제로 실렸다', () => {
-  it('117개 · 칸은 5개까지 · 카드 → 병기 → 아이템 순 · 같은 장수 칸은 하나', () => {
-    assert.equal(COLLECTIONS.length, 117);
+  it('116개(2026-12-10 「쫓지 말라 할 때 쫓아라」를 지웠다) · 칸은 5개까지 · 카드 → 병기 → 아이템 순 · 같은 장수 칸은 하나', () => {
+    assert.equal(COLLECTIONS.length, 116);
     for (const c of COLLECTIONS) {
       assert.ok(c.slots.length <= 5, `${c.title} — 칸 ${c.slots.length}`);
       const order = c.slots.map((s) => ['card', 'weapon', 'item'].indexOf(s.kind));
@@ -65,16 +66,16 @@ describe('칸 판정 — 여분만 낸다', () => {
 });
 
 describe('병기 — 장터 보관함의 낱개 (2026-11-28 — 들려 보낼 예약을 뺀다)', () => {
-  const W = 'bang-cheon-hwa-geuk';
-  const wIdx = LUBU.slots.findIndex((s) => s.kind === 'weapon');
+  const W = 'chil-seong-bo-do';
+  const wIdx = CHIL.slots.findIndex((s) => s.kind === 'weapon');
   it('하나뿐인데 들려 보낼 예정이면 막히고, 없으면 「미보유」', () => {
-    const p = base({ marketOwned: { [W]: 1 }, marketCarry: { ['yeo-po' as OfficerId]: W } });
-    assert.deepEqual(slotState(p, LUBU, wIdx), { state: 'blocked', reason: 'carried', have: 0 });
-    assert.equal(slotState(base(), LUBU, wIdx).reason, 'notOwned');
+    const p = base({ marketOwned: { [W]: 1 }, marketCarry: { ['jo-jo' as OfficerId]: W } });
+    assert.deepEqual(slotState(p, CHIL, wIdx), { state: 'blocked', reason: 'carried', have: 0 });
+    assert.equal(slotState(base(), CHIL, wIdx).reason, 'notOwned');
   });
   it('낸 것은 보관함에서 빠지고 구매일도 가장 오래된 것이 함께 빠진다', () => {
     const p = base({ marketOwned: { [W]: 2 }, marketBoughtAt: { [W]: [T - 2000, T - 1000] } });
-    const next = applyRegisterSlot(p, LUBU.id, wIdx, T);
+    const next = applyRegisterSlot(p, CHIL.id, wIdx, T);
     assert.equal(next.marketOwned?.[W], 1);
     assert.deepEqual(next.marketBoughtAt?.[W], [T - 1000]);
   });
@@ -236,5 +237,25 @@ describe('전투 효과 — `toRosterEntries()`가 판 시작 시각 이전에 �
     assert.deepEqual(king(after).bonuses?.map((b) => b.source), [DOWON.id, SAMGO.id]);
     assert.deepEqual(after.units['P1-Rock' as UnitId]!.bonuses?.map((b) => b.source), [DOWON.id], '오호대장군(3명 이상)은 꺼졌다');
     assert.equal(after.sp.P1, 0);
+  });
+});
+
+describe('출전 군량 감면 (2026-12-10 기획자 — 둔전제 · 목우유마)', () => {
+  const done = (ids: string[]): PlayerProfile => base({ grain: 10, collection: { slots: {}, completedAt: Object.fromEntries(ids.map((id) => [id, T])) } });
+  const squad = ['han-ho', 'je-gal-ryang', 'jo-jo'];
+  it('조건 장수가 부대에 서면 참가비에서 빠지고, 둘 다면 더한다 · 완성 전에는 그대로', () => {
+    assert.equal(squadGrainCost(base({ grain: 10 }), squad), 3);
+    assert.equal(squadGrainCost(done(['dun-jeon-je']), squad), 2);
+    assert.equal(squadGrainCost(done(['dun-jeon-je', 'mok-u-yu-ma']), squad), 1);
+    assert.equal(squadGrainCost(done(['dun-jeon-je', 'mok-u-yu-ma']), ['jo-jo', 'gwan-u', 'jang-bi']), 3, '조건 장수가 없으면 그대로');
+    assert.equal(grainFeeCut(done(['mok-u-yu-ma']), squad), 1);
+  });
+  it('내는 자리 · 돌려주는 자리 · 출전 판정이 같은 값을 본다 — 환불로 군량이 불지 않는다', () => {
+    const p = done(['dun-jeon-je', 'mok-u-yu-ma']);
+    const spent = spendGrain(p, squad.length, squad);
+    assert.equal(spent.grain, 9);
+    assert.equal(refundGrain(spent, squad.length, squad).grain, 10);
+    assert.equal(canStartMatch({ ...p, grain: 1 }, squad.length, squad).ok, true, '감면된 값만 있으면 나간다');
+    assert.equal(canStartMatch({ ...p, grain: 1 }, squad.length).ok, false, '명단을 안 주면 감면이 없다');
   });
 });

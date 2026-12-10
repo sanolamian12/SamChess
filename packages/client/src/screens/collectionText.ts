@@ -60,12 +60,15 @@ export function effectLine(c: CollectionData): string {
     case 'skillSp': {
       const sk = skillById.get(e.skill);
       const from = sk?.spCost ?? 0;
-      return t('collection.fx.skillSp', {
-        who: names(e.who), skill: sk ? pickSkillName(sk) : e.skill, from, to: from + e.delta,
-      });
+      const vars = { who: names(e.who), skill: sk ? pickSkillName(sk) : e.skill, from, to: from + e.delta };
+      // 조건이 붙은 것(2026-12-10 「술이 식기 전에」 — 적진에 화웅 시)은 능력치와 같은 꼴로 앞에 조건을 단다
+      const cond = condition(e);
+      return cond ? t('collection.fx.skillSpIf', { ...vars, cond }) : t('collection.fx.skillSp', vars);
     }
     case 'teamSp':
       return t('collection.fx.teamSp', { cond: condition(e) ?? '', v: e.value });
+    case 'grainFee':
+      return t('collection.fx.grainFee', { cond: condition(e) ?? '', v: e.value });
     case 'city': {
       // 「도적 1명당 10% → 9%」의 10은 계산(`raidLootPct()`)이 빼기 시작하는 바로 그 상수다
       const base = RAID_LOOT_PCT;

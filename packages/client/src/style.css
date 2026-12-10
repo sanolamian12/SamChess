@@ -10078,6 +10078,14 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
 }
 .scr-building-farm .frm-body-guards > .frm-cmd { margin-top: auto; flex: none; }
+/* 보초병 배치 화면 (2026-12-10 기획자) — 머리 한 줄은 병영 부대 한 줄(`.bar-force`)과 같은 칸, 그 밑이 배치 판 */
+.scr-building-farm .frm-body-guards[data-view="guards"] { gap: .6rem; }
+.scr-building-farm .place-panel.frm-gtop { flex: none; padding-top: .35rem; padding-bottom: .45rem; }
+.frm-gtop .bar-forces { margin-top: 0; }
+.frm-gtop .bar-force { cursor: default; }
+/* 맨 왼쪽 금테 망루 — 농지 현황판의 건물 메달과 같은 크기(`--top-bld-ic`) */
+.frm-gtop .bar-forces .frm-gline-badge img { width: var(--top-bld-ic); height: var(--top-bld-ic); }
+.frm-gtop .bar-force-v .v { min-width: 3ch; }
 /* 제목 — `.scr-bg .cap`의 밝은 회색은 양피지 위에서 사라진다(두 칸 세게 적는다) */
 .scr-building-farm .frm-guards-ttl { text-align: left; margin: 0 0 .3rem .2rem; font-size: .9rem; font-weight: 700; color: #5a4128; }
 /* 제목 「보초병 배치 (n/m 명)」 — 현황판에서 옮겨 와 왼쪽 벽에 (2026-11-16 기획자) */
@@ -10391,6 +10399,69 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .raid-fight-acts { visibility: hidden; }
 .raid-fight-acts[data-shown="1"] { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .raid-vs-fighting[data-clash="1"] .raid-vs-hit, .raid-fight-verdict[data-shown="1"] { animation: none; opacity: 1; } }
+/* ── 도적단 퇴치 화면 (2026-12-10 기획자) — 위 대치 판(`.raid-vs`) · 가운데 「전투 방식」 판 · 바닥 명령 판 ─────────────
+   판은 농지의 장부 판(`.scr-building-farm .place-panel`) 그대로다. 가운데 판은 양옆 파란 겹 꺾쇠로 방식을 돌리고,
+   두 방식의 몸을 한 칸에 겹쳐 깔아 판 높이는 늘 긴 쪽이다. 연출이 시작되면 가운데 판이 흐려지고 결말 목판이 그 자리에 뜬다 */
+.scr-raid-prep .place-body.rdp-body { margin-top: 0; padding-top: .5rem; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .7rem; }
+.scr-raid-prep .rdp-body > .rdp-cmd { margin-top: auto; flex: none; }
+.rdp-top { flex: none; margin: 0 .75rem; }
+.rdp-top .raid-vs { margin: 0; }
+.rdp-stage { position: relative; flex: none; }
+/* 높이는 열 언어 중 가장 긴 판(몽골어 AI 자동전투 ≈ 21.1rem)에 못 박는다 — 언어마다 판이 출렁이지 않게. 남는 자리는 말풍선 위로 */
+.scr-raid-prep .place-panel.rdp-mode { position: relative; margin: 0 .75rem; padding: .3rem .9rem .5rem; color: #2a1d10; min-height: 23.5rem; display: flex; flex-direction: column; }
+.rdp-mode-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin: 0 0 .35rem; }
+.rdp-mode-ttl { font-size: 1.05rem; font-weight: 800; color: #5a4128; white-space: nowrap; }
+.rdp-mode-now { display: grid; justify-items: end; font-size: 1.05rem; font-weight: 800; color: #8a1c10; text-align: right; word-break: keep-all; }
+.rdp-mode-now > span { grid-area: 1 / 1; }
+.rdp-mode-now > span[data-on="0"] { visibility: hidden; }
+.rdp-mode-stack { display: grid; }
+.rdp-mode-body { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.rdp-mode-body[data-on="0"] { visibility: hidden; }
+.rdp-mode-body[data-on="1"] { animation: rdp-mode-in .3s ease-out; }
+@keyframes rdp-mode-in { from { opacity: 0; } to { opacity: 1; } }
+.rdp-note { margin: 0; font-size: .9rem; line-height: 1.4; font-weight: 700; color: #5a4128; word-break: keep-all; }
+.rdp-note .rdp-expect.is-win { color: #2c7a1d; font-weight: 800; }
+.rdp-note .rdp-expect.is-lose { color: #b3261e; font-weight: 800; }
+/* 「보상」 — 「전투 방식」과 같은 글씨. 그 밑은 출정하기 상대 판의 보상 두 칸(`.mch-foe-duo[data-field="reward"]`)과 같은 꼴 (2026-12-10 기획자) */
+.rdp-sub { margin: .55rem 0 .1rem; font-size: 1.05rem; font-weight: 800; color: #5a4128; white-space: nowrap; }
+.rdp-rw { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .6rem; }
+.rdp-rw-sec { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.rdp-rw-head {
+  height: 2.2rem; display: flex; align-items: center; border-bottom: 1px solid #6b4a2240;
+  font-size: .95rem; font-weight: 800; color: #4a3218; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rdp-rw-paper > ul {
+  list-style: none; margin: 0; height: 5.06rem; box-sizing: border-box;
+  display: grid; grid-auto-rows: 1.6rem; align-content: center; align-items: center; padding: .88rem 0 .96rem .1rem;
+  border-style: solid; border-color: transparent; border-width: 0 1.35rem;
+  border-image: url(ui/field-frame.png) 0 10% fill / 0 1.35rem stretch;
+}
+.rdp-rw-loss { color: #a8321e; }
+.rdp-rw .cbm { margin-left: .3rem; }
+.rdp-rw-none { color: #6b5a45; }
+.raid-left.rdp-left { margin: auto auto 0; padding-top: .7rem; }
+.rdp-side-arrow[data-dir="prev"] { left: -2rem; }
+.rdp-side-arrow[data-dir="next"] { right: -2rem; }
+/* 연출이 시작되면 가운데 판이 부드럽게 사라진다(자리는 남는다 — 결말 목판이 같은 자리에 선다) */
+.rdp-mode.rdp-out { pointer-events: none; animation: rdp-fade-out .6s ease-out forwards; }
+@keyframes rdp-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.rdp-result { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+.rdp-result[data-shown="1"] { pointer-events: auto; animation: rdp-fade-in .35s ease-out forwards; }
+@keyframes rdp-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.modal.frg-confirm.raid-alert-box.rdp-result-box { width: min(18rem, calc(100% - 1.5rem)); animation: none; background: #2a1e14; background-clip: padding-box; }
+.rdp-verdict {
+  margin: .2rem 0 0; text-align: center; font-size: 2.4rem; font-weight: 900; letter-spacing: .08em; white-space: nowrap;
+  text-shadow: 0 0 .3rem #000, 0 0 .6rem #000c, 0 .12rem .25rem #000c; -webkit-text-stroke: .05em #1a0a04; paint-order: stroke fill;
+}
+.rdp-verdict.win { color: #ffe27a; }
+.rdp-verdict.lose { color: #ff7a5e; }
+.rdp-result[data-shown="1"] .rdp-verdict { animation: raid-verdict-in .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.rdp-after { min-height: 4.4rem; display: grid; place-items: center; }
+.rdp-after .raid-loot-big { margin: .2rem 0; }
+.rdp-result-acts { visibility: hidden; }
+.rdp-result-acts[data-shown="1"] { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .rdp-mode.rdp-out, .rdp-result[data-shown="1"], .rdp-result[data-shown="1"] .rdp-verdict, .rdp-mode-body[data-on="1"] { animation: none; } .rdp-mode.rdp-out { opacity: 0; } .rdp-result[data-shown="1"] { opacity: 1; } }
+
 /* 단추 왼쪽 그림 — 두 단추에서 **한 세로줄**에 선다. 글자는 가운데 그대로 — 좌우 안쪽 여백을 같게 두어 그림과 안 겹친다 */
 .raid-alert-box .raid-acts .btn:not(.raid-btn-close) { --ico-x: 1.75rem; --bw-l: 1.1rem; position: relative; padding: 0 2.1rem; }
 .raid-btn-ico {
@@ -10538,15 +10609,15 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    왼쪽은 종이의 핀 구멍(폭 5 ~ 9%)을 비켜 선다 */
 .clx-ttl { flex: none; margin: -1.45rem 0 .05rem 4%; font-size: 1.1rem; font-weight: 800; color: #120a04; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
 /* 갈래를 돌리는 파란 겹 꺾쇠 — 종이 좌우 가운데, 테에 반쯤 걸쳐(수성군 방침 종이 `.gpl-deck-arrow`와 같은 그림 · 통통), 크기는 위아래 쪽 꺾쇠(3rem)와 같다 */
-.clx-side-arrow { position: absolute; z-index: 5; top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
+.clx-side-arrow, .rdp-side-arrow { position: absolute; z-index: 5; top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
 .clx-side-arrow[data-dir="prev"] { left: -.7rem; }
 .clx-side-arrow[data-dir="next"] { right: -.7rem; }
-.clx-side-arrow > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #0008); animation: gpl-deck-bob .75s ease-in-out infinite alternate; }
-.clx-side-arrow[data-dir="prev"] > img { rotate: 90deg; --bob: -.2rem; }
-.clx-side-arrow[data-dir="next"] > img { rotate: -90deg; --bob: .2rem; }
-.clx-side-arrow:hover > img { filter: drop-shadow(0 2px 3px #000a) brightness(1.15); }
-.clx-side-arrow:active > img { scale: .9; }
-@media (prefers-reduced-motion: reduce) { .clx-side-arrow > img { animation: none; } }
+.clx-side-arrow > img, .rdp-side-arrow > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #0008); animation: gpl-deck-bob .75s ease-in-out infinite alternate; }
+.clx-side-arrow[data-dir="prev"] > img, .rdp-side-arrow[data-dir="prev"] > img { rotate: 90deg; --bob: -.2rem; }
+.clx-side-arrow[data-dir="next"] > img, .rdp-side-arrow[data-dir="next"] > img { rotate: -90deg; --bob: .2rem; }
+.clx-side-arrow:hover > img, .rdp-side-arrow:hover > img { filter: drop-shadow(0 2px 3px #000a) brightness(1.15); }
+.clx-side-arrow:active > img, .rdp-side-arrow:active > img { scale: .9; }
+@media (prefers-reduced-motion: reduce) { .clx-side-arrow > img, .rdp-side-arrow > img { animation: none; } }
 /* 라벨 그림 워터마크 (2026-10-14 지정) — 두루마리의 `.clx-watermark`와 같은 그림 · 같은 곱하기. 줄이 그림(3:1)보다
  * 납작해 위아래가 잘린다(`object-position`으로 말 · 사람이 있는 아래쪽으로 조금 내린다). 양 끝을 흐려 네모 경계가 안 보이게 한다.
  * **줄에 `isolation` · `z-index`를 걸지 않는다** — 쌓임 맥락이 생기면 곱하기가 줄 안의 투명한 바탕하고만 섞여 라벨의 미색 바탕이
@@ -10615,6 +10686,8 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .clx-req-card img { width: 1.3rem; height: 1.3rem; object-fit: contain; }
 .clx-req-good { width: 1.25rem; height: 1.25rem; object-fit: contain; }
 .clx-progress { color: #8a5a10; }
+.clx-pts { display: inline-flex; align-items: center; gap: .15rem; font-variant-numeric: tabular-nums; }
+.clx-pts .gic img { height: 1.3rem; display: block; filter: drop-shadow(0 1px 1px #0005); }
 .clx-done-mark {
   font-family: var(--serif); font-size: .9rem; color: #b3261a;
   border: 2px solid #b3261a; border-radius: .2rem; padding: 0 .1rem; line-height: 1.1; rotate: -8deg;
@@ -10650,20 +10723,21 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .scr-bg > .clx-detail-back, .scr-dim > .clx-detail-back { position: absolute; }
 .clx-detail-back {
   position: absolute; inset: 0; z-index: 40;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .7rem;   /* 죽간 · 등록 판 두 장, 사이는 다른 화면의 위 · 가운데 판 사이와 같은 틈 */
   background: #000000b8; container-type: size;
   animation: clx-detail-in .18s ease both;
 }
 @keyframes clx-detail-in { from { opacity: 0; } to { opacity: 1; } }
 .clx-detail {
-  position: relative; width: 94cqw; max-height: 96cqh; box-sizing: border-box;
+  position: relative; flex: none; width: 94cqw; height: calc(62cqh + 9.4cqw); margin-top: 10cqh; box-sizing: border-box;   /* 윗변은 예전 80% 판을 가운데에 놓던 자리 그대로. 가리개에 `padding`을 주면 크기 컨테이너의 `cqh`가 그만큼 줄어든다 */
+    /* 「설명」까지만 — 등록 칸은 아래 전용 판(`.clx-reg`)으로 (2026-12-09 기획자) */
   display: flex; flex-direction: column;
   border-style: solid; border-color: transparent; border-width: 15.4cqw 10.3cqw 16.8cqw;
   border-image: url(ui/panel-detail-bamboo.png) 11% 11% 12% fill stretch;
   filter: drop-shadow(0 .4rem .8rem #000a);
 }
 .clx-paper {
-  position: relative; flex: 0 1 auto; min-height: 0;
+  position: relative; flex: 1 1 auto; min-height: 0;   /* 판 높이를 다 채운다 — 글은 그 안 가운데(`.clx-paper-body`) */
   display: flex; flex-direction: column;
   container-type: inline-size; overflow: hidden;
 }
@@ -10672,8 +10746,8 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    그림은 종이 폭 가득(본문 여백 4cqw를 넘어) 깔고 머리 높이에 맞춰 자른다. 곱하기로 종이 결이 비치게 옅게, 아래 · 양옆은 녹인다.
    글자는 `relative`로 그림 위에 선다 */
 .clx-hero {
-  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.4cqw;
-  padding: 1cqw 0 2cqw;
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1cqw;
+  padding: .5cqw 0 1cqw;
 }
 .clx-hero > :not(.clx-watermark) { position: relative; }
 .clx-watermark {
@@ -10691,14 +10765,14 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 글은 판 높이를 따라 늘고, 화면보다 길어지면 이 칸만 굴러간다. 아래에 워터마크 여백을 두지 않는다(그림이 머리로 올라갔다) */
 .clx-paper-body {
   position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden;
-  padding: 2.5cqw 4cqw 4cqw; color: #241a10; text-align: center;
-  display: flex; flex-direction: column; align-items: center; gap: 2cqw;   /* 폭 기준 — 위 `--open-h` 참조 */
+  padding: 1.2cqw 3cqw 1cqw; color: #241a10; text-align: center;
+  display: flex; flex-direction: column; align-items: stretch; gap: .8cqw;   /* 폭 기준. 위에서부터 시대 → 머리 → 효과 → 설명 */
   scrollbar-width: thin;
 }
 
 .clx-hanja {
   margin: 0; font-family: var(--serif); font-weight: 400;
-  font-size: 10cqw; line-height: 1.05; letter-spacing: .08em; color: #1c130a;
+  font-size: 9.2cqw; line-height: 1.05; letter-spacing: .08em; color: #1c130a;
 }
 /* 큰 한자 · 제목의 언어별 글꼴 (2026-10-14) — 기본 글꼴(Song Myung)에 간체 글자가 없어 「桃」만 다른 글꼴로 섞였다.
    고유기술 연출(`.fx-root[data-lang]`)과 같은 Noto Serif 셋을 쓴다. 한국어 붓글씨(Nanum Brush Script)는 한글 전용이라
@@ -10712,55 +10786,52 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .clx-name {
   margin: 0; font-family: 'Nanum Brush Script', var(--serif); font-weight: 400;
   font-size: 7cqw; line-height: 1.1; color: #3a2a18; word-break: keep-all; text-wrap: balance;
-}
-/* 제목 옆 점수 「(100점)」 — 제목 글꼴(붓)이 아니라 본문 글꼴로 작게 */
-.clx-name-pts { font-family: var(--serif); font-size: 3.4cqw; font-weight: 700; color: #5a4128; vertical-align: .3em; }
-.clx-detail:not([data-lang="ko"]) .clx-name-pts { font-family: inherit; }
-.clx-meta { margin: 0; display: flex; gap: .5em; align-items: center; font-size: 3.4cqw; font-weight: 700; color: #5a4128; }
-.clx-lore {
-  margin: 0; font-size: 3.7cqw; line-height: 1.45; text-align: left;
-  word-break: keep-all; overflow-wrap: anywhere;
+  max-width: calc(100% - 2 * var(--clx-pts-w, 5.2rem));   /* 오른쪽 아래 점수 자리를 양쪽에 비워 가운데를 지킨다 — 긴 제목(몽골어)이 점수와 겹쳤다 */
 }
 
-/* 「컬렉션 등록」 소제목 — 양옆으로 붓선을 긋는다 */
-.clx-slots-title {
-  margin: 1.2cqw 0 0; width: 100%; display: flex; align-items: center; gap: 2.5cqw;
-  font-size: 3.6cqw; font-weight: 800; letter-spacing: .2em; color: #5a4128;
+.clx-reg-head { display: flex; align-items: center; gap: .5rem; min-width: 0; white-space: nowrap; }
+.clx-reg-ttl { font-size: 1.05rem; font-weight: 800; color: #f6dc9a; text-shadow: 0 1px 2px #3a0804; }
+.clx-reg-state { font-size: .9rem; font-weight: 700; color: #e9d6b0; text-shadow: 0 1px 2px #3a0804; }
+.clx-reg-state[data-state="partial"] { color: #ffd45c; }
+.clx-reg-state[data-state="done"] { color: #8ff0ad; }
+.clx-reg-need { margin-left: auto; display: flex; align-items: center; gap: .7rem; }
+.clx-reg-n { display: flex; align-items: center; gap: .2rem; font-size: .95rem; font-weight: 800; color: #fff1d6; text-shadow: 0 1px 2px #3a0804; }
+.clx-reg-n .clx-ic > img { width: 1.92rem; height: 1.92rem; object-fit: contain; }   /* 1.6rem × 1.2 */
+.clx-slots { display: flex; flex-wrap: nowrap; justify-content: space-between; width: 100%; }   /* 첫 칸 왼변 = 「상태」 왼쪽, 다섯째 칸 오른변 = 오른쪽 수의 끝 — 머리 줄과 같은 안쪽 여백 안에서 양끝 맞춤 */
+/* 수집 판 — 가입 오프닝의 붉은 비단 판(`slot-first.png`)을 통째로. 폭은 죽간과 같고 `cqw`는 이 판의 폭이다.
+   높이는 2:1의 0.8배(2026-12-09 기획자) — 줄어든 47cqw × 0.2 = 9.4cqw를 죽간이 가져간다(`.clx-detail`의 `height`) */
+.clx-reg {
+  flex: none; width: 94cqw; aspect-ratio: 2.5 / 1; box-sizing: border-box; padding: 3.2% 5% 3.6%;
+  display: flex; flex-direction: column; justify-content: center; gap: .35rem; container-type: inline-size;
+  background: url(ui/slot-first.png) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 .4rem .8rem #000a);
 }
-.clx-slots-title::before, .clx-slots-title::after {
-  content: ''; flex: 1; height: 2px;
-  background: linear-gradient(to right, transparent, #5a4128a0 30%, #5a4128a0 70%, transparent);
-}
-.clx-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4cqw; width: 100%; }
 /* 등록 칸 = 그림 한 장 (2026-10-14, `ui/slot-{empty,done}.png` — 붉은 옻칠 테 · 금 귀퉁이). 빈 칸은 미색 종이, 등록됨은 붉은 비단.
    두 장이 같은 틀(360×492)이라 상태가 바뀌어도 칸이 출렁이지 않는다. 안의 두 자리는 **그림에서 잰 %**다:
      · 그림 자리 = 위 5.9% ~ 76.4% · 좌 6.9% ~ 92.2%
      · 이름 띠   = 위 78.9% ~ 94.8% (같은 좌우)
    요건 안 됨은 빈 칸을 흑백으로, 낼 수 있음은 빈 칸에 노란 빛 테두리가 숨 쉰다(의뢰서 ②의 표 그대로) */
 .clx-slot {
-  position: relative; width: 15cqw; aspect-ratio: 360 / 492; padding: 0; border: none; border-radius: 0;
+  position: relative; flex: none; width: 16cqw; aspect-ratio: 360 / 492; padding: 0; border: none; border-radius: 0;
   font: inherit; color: #241a10; cursor: pointer;
   background: url(ui/slot-empty.png) center / 100% 100% no-repeat;
 }
-.clx-slot-art { position: absolute; left: 6.9%; right: 7.8%; top: 5.9%; bottom: 23.6%; }
+/* 그림만 — 흰 종이 · 아래 이름 띠를 안 나누고 안쪽 전체를 한 판으로 (2026-12-09 기획자) */
+.clx-slot-art { position: absolute; left: 6.9%; right: 7.8%; top: 5.9%; bottom: 5.2%; background: #f4ecdb; }
+.clx-slot-blank::after { content: ''; position: absolute; left: 6.9%; right: 7.8%; top: 5.9%; bottom: 5.2%; background: #f4ecdb; }
 .clx-slot-img { width: 100%; height: 100%; object-fit: contain; }
 .clx-slot[data-kind="card"] .clx-slot-img { object-fit: cover; }
-.clx-slot-name {
-  position: absolute; left: 6.9%; right: 7.8%; top: 78.9%; bottom: 5.2%;
-  display: flex; align-items: center; justify-content: center; padding: 0 .4cqw;
-  font-size: 2.9cqw; font-weight: 800;
+/* 지금 낼 수 있는 칸 — 초록 빛이 천천히 차올랐다 빠진다(테두리 선 없이, 2026-12-09 기획자 — 노란 점멸에서 바꿨다) */
+.clx-slot[data-slot-state="ready"] { animation: clx-glow 1.8s ease-in-out infinite; }
+@keyframes clx-glow {
+  0%, 100% { box-shadow: 0 0 0 transparent; }
+  50% { box-shadow: 0 0 .6rem .2rem #5dff92, 0 0 1.4rem .4rem #18c45acc; }
 }
-/* 잘림 · 줄이기는 안쪽 글자 칸에서 — 넘치면 `SlotName`(`useFitText`)이 글자를 줄인다 */
-.clx-slot-text { display: block; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.clx-slot[data-slot-state="ready"] {
-  box-shadow: 0 0 0 1px #fff3b0, 0 0 .45rem #ffd400, 0 0 1rem #ffc400b3;
-  animation: clx-glow 1.6s ease-in-out infinite;
-}
-@keyframes clx-glow { 50% { box-shadow: 0 0 0 1px #fff3b080, 0 0 .2rem #ffd400aa, 0 0 .45rem #ffc40066; } }
+@media (prefers-reduced-motion: reduce) { .clx-slot[data-slot-state="ready"] { animation: none; box-shadow: 0 0 .5rem #5dff92cc; } }
 .clx-slot[data-slot-state="blocked"] { filter: grayscale(1); opacity: .55; cursor: default; }
 .clx-slot[data-slot-state="done"] { cursor: default; background-image: url(ui/slot-done.png); }
-.clx-slot[data-slot-state="done"] .clx-slot-name { color: #fff1d6; text-shadow: 0 1px 2px #4a0e06; }
 .clx-slot:disabled { cursor: default; }
+.clx-slot-blank { cursor: default; }   /* 다섯 자리 중 이 컬렉션에 없는 자리 — 빈 칸 그림만 */
 .clx-slot-done {
   position: absolute; right: -2%; bottom: -2%;
   font-family: var(--serif); font-size: 5cqw; line-height: 1; color: #b3261a;
@@ -10770,20 +10841,48 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   rotate: -10deg;
 }
 
-.clx-effect { margin: 0; font-size: 3.4cqw; line-height: 1.4; }
-.clx-effect b { color: #8a1c10; margin-right: .3em; }
+/* 상세 (2026-12-09 기획자) — 종이 왼쪽 위 시대 붓 획(목록의 `.clx-era` 그대로) · 머리 그림 오른쪽 아래 점수 · 소제목 「효과」 「설명」.
+   소제목 · 내용은 고유기술 팝업(`.ofc-skill-modal .row` · `.k`)과 같은 글꼴 · 크기(.9rem · 줄 1.6), 색만 종이 위에 맞춘다 */
+.clx-detail-era { align-self: flex-start; }
+.clx-hero > .clx-hero-pts {   /* `.clx-hero > :not(.clx-watermark)`의 `relative`를 이겨야 한다 */
+  position: absolute; right: 0; bottom: 1.2cqw; display: flex; align-items: center; gap: .3rem;
+  font-size: 1.05rem; font-weight: 800; color: #3a2a18; text-shadow: 0 1px 0 #fff8e8;
+}
+.clx-hero > .clx-hero-pts .clx-ic > img { width: 2.28rem; height: 2.28rem; object-fit: contain; }   /* 1.9rem × 1.2 (2026-12-09 기획자) */
+/* 상세 화면의 아이콘(점수 · 카드 · 물건) 뒤 흰 섬광 후광(`BlinkGlow` plain) */
+.clx-ic { position: relative; display: inline-flex; flex: none; }
+.clx-ic > img { position: relative; z-index: 1; }
+.clx-ic > .clx-ic-glow { inset: 0; --blink-w: 2.6; z-index: 0; }
+.clx-ic-glow .blink-halo { opacity: 1; animation: blink-turn 14s linear infinite; }
+.clx-ic::before {   /* 섬광 밑의 고른 흰 빛 — 섬광 그림만으로는 붉은 비단 위에서 거의 안 보였다 */
+  content: ''; position: absolute; z-index: 0; left: 50%; top: 50%; translate: -50% -50%; width: 165%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(closest-side, #fffbeecc, #fff6d866 45%, transparent); pointer-events: none;
+}   /* 붉은 비단 · 종이 위에서도 보이게 다 켠다(장터 모집의 섬광과 같은 값) */
+.clx-sec { display: flex; flex-direction: column; text-align: left; }
+.clx-sec-ttl { margin: 0; font-size: .9rem; line-height: 1.5; font-weight: 700; color: #8a1c10; }
+.clx-sec-body { margin: 0; font-size: .9rem; line-height: 1.5; color: #241a10; word-break: keep-all; overflow-wrap: anywhere; }
 .clx-complete { margin: 0; font-size: 4.4cqw; font-weight: 800; color: #8a1c10; letter-spacing: .2em; }
 
-/* 낙관 — 다 채운 것만. 마지막 칸을 채운 그 순간에만 「꾹」 찍힌다 (`.fx-seal`과 같은 몸짓) */
-.clx-seal { position: absolute; right: 3cqw; bottom: 3cqw; width: 14cqw; height: auto; opacity: .92; pointer-events: none; }
-.clx-seal[data-stamp="1"] { animation: fx-stamp .3s cubic-bezier(.3, 1.6, .6, 1) both; }
+/* 낙관 — 다 채운 것만. 열 때마다 「쿵」 찍힌다 (`.fx-seal`과 같은 몸짓, 2026-12-09 기획자) */
+.clx-seal { position: absolute; z-index: 2; right: 3cqw; bottom: 3cqw; width: 20cqw; height: auto; opacity: .92; pointer-events: none; }
+/* 완성한 컬렉션을 열 때마다 「쿵」 — 고유기술 낙관(`.fx-seal`)과 같은 `fx-stamp`. 지연 · 길이는 화면이 넣는다(`SEAL_DELAY_MS` · `SEAL_DROP_MS`, 소리와 같은 값) */
+.clx-seal[data-stamp="1"] { animation: fx-stamp var(--seal-ms, .3s) cubic-bezier(.3, 1.6, .6, 1) var(--seal-at, 0s) both; }
 
-/* 닫기는 종이가 아니라 **죽간 오른쪽 위 귀퉁이**에 — 판의 테(위 15.4cqw · 오른쪽 10.3cqw) 안으로 끌어낸다 */
+/* 닫기 = 통통 튀는 확인 단추, **죽간 오른쪽 위 나무 띠**(위 테 15.4cqw) 가운데 높이에 (2026-12-09 기획자 — X를 바꿨다) */
 .clx-close {
-  position: absolute; right: -8.5cqw; top: -11.5cqw; width: 2rem; height: 2rem; padding: 0; z-index: 1;
-  background: none; border: none; cursor: pointer;
+  position: absolute; right: 0; top: calc(-7.7cqw - 1.5rem); width: 3rem; height: 3rem; padding: 0; z-index: 1;
+  background: none; border: none; cursor: pointer; line-height: 0;
 }
-.clx-close img { width: 100%; height: 100%; }
+.clx-close img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .15rem .2rem #000a); animation: clx-close-hop .9s ease-in-out infinite; }
+@keyframes clx-close-hop {
+  0%, 55%, 100% { translate: 0 0; }
+  25% { translate: 0 -.4rem; }
+  40% { translate: 0 0; }
+  47% { translate: 0 -.12rem; }
+}
+.clx-close:hover img { filter: drop-shadow(0 .15rem .2rem #000a) brightness(1.12); }
+.clx-close:active img { scale: .9; }
+@media (prefers-reduced-motion: reduce) { .clx-close img { animation: none; } }
 
 /* 등록 확인 — 두루마리 위에 */
 .clx-ask-back { z-index: 60; }

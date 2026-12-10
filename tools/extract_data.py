@@ -3246,7 +3246,7 @@ def extract_quotes() -> list[dict]:
 #   · **같은 장수 × 같은 능력치를 받는 컬렉션은 하나뿐이다** — 관우가 다섯 컬렉션에서 효과를
 #     받아도 HP · 무력 · AT · 통솔 · 지력으로 갈린다. 겹치면 한 장수만 계속 세진다.
 #   · 고유기술 SP · 진영 SP는 **전설 이상**만 단다.
-#   · 능력치 값의 상한: 등급별(`COLLECTION_STAT_CAP`), 조건이 걸리면 +1, HP 2 · MP 1이 천장.
+#   · ~~능력치 값의 등급별 상한~~ — 2026-12-10 걷었다(기획자가 +5 · MP+2를 직접 정했다, 아래 손질표).
 #   · 칸은 카드 · 병기 · 아이템을 합쳐 **5개까지**(`COLLECTION_MAX_SLOTS`, 2026-10-13) — 두루마리에 한 줄로 선다.
 #   · 등급은 **비용 합으로만** 낸다(2026-10-14 기획자 확정). 하루 동안 「등급 지정」 열로 5칸 상한 전의 등급을
 #     지켰다가 걷었다 — 비용 34짜리가 천하 500이 되는 어긋남이 생겨서다. 대신 경계를 5칸에 맞췄다(전설 34 · 천하 50).
@@ -3266,8 +3266,6 @@ COLLECTION_SLOT_KIND = {"카드": "card", "병기": "weapon", "아이템": "item
 COLLECTION_TIERS = ["일반", "희귀", "영웅", "전설", "천하"]
 COLLECTION_TIER_ID = {"일반": "common", "희귀": "rare", "영웅": "epic", "전설": "legend", "천하": "realm"}
 COLLECTION_STAT = {"무력": "might", "지력": "intellect", "통솔": "leadership", "HP": "hp", "MP": "mp", "AT": "at"}
-COLLECTION_STAT_CAP = {"일반": 1, "희귀": 2, "영웅": 2, "전설": 3, "천하": 3}
-COLLECTION_STAT_CEIL = {"hp": 2, "mp": 1}
 COLLECTION_CITY_KEYS = {"grainRate", "grainCap", "forge", "heal", "research", "raidLoot", "raidResp"}
 _CIRCLED = "①②③④⑤⑥⑦⑧⑨"
 # 그림 파일 이름 끝의 확장자 — 생성 도구가 `.jpg.jpg` · `.jp.jpg`처럼 겹쳐 붙여 내보낸다(2026-10-13 실측)
@@ -3291,6 +3289,137 @@ COLLECTION_ITEM_SUBST: dict[str, str] = {"절영": "대완마"}
 # 있다 — 그대로 두면 컬렉션 등급이 조용히 바뀐다(정군산이 전설 → 영웅으로 떨어져 고유기술SP 효과가 막혔다). 컬렉션
 # 밸런스는 그 개편의 범위 밖이라 **옛 해금 레벨로 비용을 고정한다.** {엑셀의 이름: 옛 해금 레벨}
 COLLECTION_COST_LEVEL: dict[str, int] = {"태평요술": 3, "적로": 3, "우선": 4, "영기": 5, "절영": 4}
+
+# ── 컬렉션 손질 (2026-12-10 기획자) ─────────────────────────────────
+# 엑셀은 읽기 전용이고 기획자는 이제 엑셀을 안 본다(2026-11-24) — 구성원 · 효과 손질은 여기 적는다.
+# 열쇠는 엑셀의 번호이고 한글 제목이 맞는지 함께 본다(줄이 어긋나면 실패). 칸은 「종류 이름」(종류를 빼면 카드).
+#   drop · add — 구성원 빼기 · 더하기 / fx — 효과를 통째로 바꾼다 (읽는 글은 여기서 조립한다)
+#   fx 꼴: ("능력치", 대상, 능력치, 값, 조건) · ("고유기술SP", 대상, 조건) · ("진영SP", 값, 조건) · ("참가비", 값, 조건)
+#   고유기술SP의 읽는 글은 기술 이름 · 비용을 알아야 해서 효과를 만든 자리에서 조립한다. 등급 하한(전설 이상)도 손질표 줄은 안 본다 —
+#   기획자가 영웅(「술이 식기 전에」)에 직접 달았다(2026-12-10)
+#   조건: {"with": [...], "min": n, "vs": [...]}
+# 값의 등급별 상한(옛 `COLLECTION_STAT_CAP`)은 이 손질로 걷었다 — 기획자가 +5 · MP+2를 직접 정했다.
+COLLECTION_REMOVE: dict[int, str] = {30: "쫓지 말라 할 때 쫓아라"}
+COLLECTION_EDITS: dict[int, dict] = {
+    3: {"title": "술이 식기 전에", "fx": ("고유기술SP", ["관우"], {"vs": ["화웅"]})},
+    5: {"title": "열여덟 제후, 동탁을 치다", "drop": ["동탁"], "add": ["조조", "손견", "공손찬", "원술"],
+        "fx": ("능력치", ["원소"], "통솔", 5, {})},
+    6: {"title": "불타는 낙양", "add": ["헌제"], "fx": ("능력치", ["동탁"], "HP", 2, {})},
+    8: {"title": "진궁, 조조를 떠나다", "fx": ("능력치", ["진궁"], "통솔", 5, {"vs": ["조조"]})},
+    9: {"title": "조홍, 말을 내주다", "drop": ["동탁"]},
+    11: {"title": "강동의 호랑이 지다", "drop": ["유표"]},
+    12: {"title": "흰 말의 기병대", "add": ["엄강"], "fx": ("능력치", ["공손찬"], "통솔", 5, {})},
+    14: {"title": "서로를 물어뜯은 두 장수", "drop": ["동탁", "여포"]},
+    16: {"title": "땅을 일궈 군량을 쌓다", "fx": ("참가비", 1, {"with": ["한호"]})},
+    17: {"title": "세 번 사양한 서주", "drop": ["조조"], "fx": ("능력치", ["유비"], "통솔", 5, {})},
+    18: {"title": "술 취한 장비", "drop": ["여포"]},
+    19: {"title": "백오십 보의 화살", "drop": ["원술"]},
+    21: {"title": "사람 중엔 여포, 말 중엔 적토", "drop": ["병기 방천화극"], "add": ["장료"]},
+    27: {"title": "손책과 태사자, 맞붙다", "add": ["병기 두무"], "fx": ("능력치", ["태사자"], "무력", 5, {})},
+    32: {"title": "옷 띠 속의 밀서", "fx": ("능력치", ["유비"], "무력", 5, {"with": ["헌제"]})},
+    33: {"title": "관우의 세 가지 약속", "drop": ["유비"], "fx": ("능력치", ["장료"], "지력", 5, {})},
+    35: {"title": "조조의 장자방", "drop": ["원소"]},
+    36: {"title": "듣지 않는 주군", "fx": ("능력치", ["전풍", "저수", "심배", "봉기", "곽도"], "MP", 1, {"with": ["원소"]})},
+    37: {"title": "안량과 문추", "fx": ("능력치", ["안량", "문추"], "무력", 5, {"with": ["원소"]})},
+    38: {"title": "관도대전", "fx": ("능력치", ["관우"], "무력", 5, {"with": ["조조", "관우"], "vs": ["안량", "문추"]})},
+    39: {"title": "군량고를 불태우다", "fx": ("능력치", ["허유"], "지력", 5, {"with": ["조조"]})},
+    40: {"title": "다섯 관문, 여섯 장수", "drop": ["병기 청룡언월도"], "add": ["장료", "하후돈"],
+         "fx": ("능력치", ["관우"], "통솔", 5, {})},
+    41: {"title": "형제, 다시 모이다", "fx": ("능력치", ["주창"], "통솔", 5, {"with": ["관우"]})},
+    42: {"title": "화살을 뽑아 눈을 삼키다", "fx": ("능력치", ["하후돈"], "무력", 2, {})},
+    46: {"title": "서서의 어머니", "drop": ["제갈량"]},
+    48: {"title": "제갈량의 첫 계책", "fx": ("능력치", ["제갈량"], "MP", 2, {"vs": ["하후돈"]})},
+    49: {"title": "형주를 바치다", "drop": ["조조"], "fx": ("능력치", ["채모"], "지력", 5, {})},
+    50: {"title": "백만 대군 속의 조운", "drop": ["조조"], "fx": ("능력치", ["조운"], "HP", 5, {"with": ["유선"]})},
+    53: {"title": "노숙, 동맹을 맺다", "fx": ("능력치", ["노숙"], "지력", 5, {})},
+    54: {"title": "말로 선비들을 꺾다", "fx": ("능력치", ["제갈량"], "통솔", 5, {})},
+    55: {"title": "책상을 베다", "fx": ("능력치", ["손권"], "무력", 5, {})},
+    56: {"title": "술자리의 가짜 편지", "fx": ("능력치", ["주유"], "통솔", 5, {})},
+    60: {"title": "동남풍을 부르다", "drop": ["노숙"], "add": ["조운"]},
+    63: {"title": "주유, 화살을 맞다", "fx": ("능력치", ["조인"], "통솔", 5, {"vs": ["주유"]})},
+    65: {"title": "예순의 황충", "add": ["아이템 대완마"], "fx": ("능력치", ["황충"], "무력", 5, {"vs": ["관우"]})},
+    67: {"title": "조식의 노래", "fx": ("능력치", ["조식"], "지력", 5, {})},
+    68: {"title": "수염을 자른 조조", "fx": ("능력치", ["마초"], "통솔", 5, {"with": ["마대"]})},
+    69: {"title": "지도 한 장", "drop": ["조조"], "fx": ("능력치", ["장송"], "지력", 5, {"with": ["유비"]})},
+    70: {"title": "봉황이 떨어지다", "fx": ("능력치", ["장임"], "무력", 5, {"vs": ["방통"]})},
+    72: {"title": "횃불 아래의 승부", "fx": ("능력치", ["마초"], "HP", 2, {"vs": ["장비"]})},
+    73: {"title": "난세에 어울리지 않던 주인", "fx": ("능력치", ["유장"], "통솔", 5, {})},
+    74: {"title": "칼 한 자루면 충분하다", "fx": ("능력치", ["노숙"], "통솔", 5, {"vs": ["관우"]})},
+    75: {"title": "아들을 낳으려면 손권처럼", "fx": ("능력치", ["손권"], "통솔", 5, {})},
+    76: {"title": "빈 찬합", "fx": ("능력치", ["순욱"], "통솔", 5, {})},
+    77: {"title": "기병 백 명의 야습", "fx": ("능력치", ["감녕"], "통솔", 5, {})},
+    79: {"title": "괄목상대", "fx": ("능력치", ["여몽"], "통솔", 5, {})},
+    81: {"title": "계륵", "fx": ("능력치", ["양수"], "지력", 5, {})},
+    82: {"title": "일곱 군을 삼킨 물", "drop": ["조조"], "add": ["조인", "만총"], "fx": ("능력치", ["관우"], "지력", 5, {})},
+    85: {"title": "관우가 붙잡히다", "fx": ("능력치", ["관평", "주창"], "HP", 2, {"with": ["관우"]})},
+    86: {"title": "사백 년이 끝나다", "fx": ("능력치", ["조비"], "지력", 5, {})},
+    88: {"title": "아버지의 이름으로", "fx": ("능력치", ["관흥", "장포"], "무력", 5, {"with": ["관흥", "장포"]})},
+    89: {"title": "감녕을 쓰러뜨린 화살", "fx": ("능력치", ["사마가"], "무력", 5, {"vs": ["감녕"]})},
+    91: {"title": "유비가 운명하다", "drop": ["조비"]},
+    92: {"title": "서성의 가짜 성벽", "fx": ("능력치", ["서성"], "지력", 5, {})},
+    93: {"title": "일곱 번 잡고 일곱 번 놓아주다", "fx": ("능력치", ["축융", "오란"], "통솔", 5, {"with": ["제갈량"]})},
+    94: {"title": "출사표", "add": ["조운", "위연", "마속"], "fx": ("능력치", ["조운"], "통솔", 5, {"with": ["제갈량"]})},
+    95: {"title": "쌀 다섯 말의 교단", "drop": ["조조"], "add": ["염포", "양앙", "양임"], "fx": ("능력치", ["장로"], "통솔", 5, {})},
+    96: {"title": "제갈량, 강유를 만나다", "fx": ("능력치", ["강유"], "통솔", 5, {})},
+    97: {"title": "산 위에 진을 치다", "fx": ("능력치", ["왕평"], "지력", 5, {"with": ["마속"]})},
+    98: {"title": "거문고를 타는 제갈량", "add": ["사마소"]},
+    99: {"title": "스무 날을 버틴 성", "fx": ("능력치", ["학소"], "지력", 5, {})},
+    100: {"title": "나무로 만든 소와 말", "fx": ("참가비", 1, {"with": ["제갈량"]})},
+    101: {"title": "장합, 화살비에 쓰러지다", "add": ["제갈량", "위연", "마충"], "fx": ("능력치", ["위연"], "통솔", 5, {"vs": ["장합"]})},
+    102: {"title": "누가 감히 나를 죽이랴", "drop": ["제갈량"], "fx": ("능력치", ["마대"], "무력", 5, {"vs": ["위연"]})},
+    103: {"title": "하늘이 내린 소나기", "fx": ("능력치", ["사마의", "사마사"], "HP", 2, {"vs": ["제갈량"]})},
+    104: {"title": "죽은 자가 산 자를 물리치다", "fx": ("진영SP", 2, {"with": ["제갈량"], "vs": ["사마의"]})},
+    105: {"title": "늙은 이리가 일어나다", "fx": ("능력치", ["사마의"], "통솔", 5, {"with": ["사마사", "사마소"]})},
+    106: {"title": "아홉 번의 북벌", "add": ["비위", "유선"], "fx": ("능력치", ["강유"], "HP", 2, {})},
+    107: {"title": "제갈량 이후의 촉", "drop": ["제갈량"], "fx": ("능력치", ["장완"], "지력", 5, {"with": ["비위"]})},
+    110: {"title": "강동의 네 도독", "fx": ("진영SP", 1, {"with": ["주유", "노숙", "여몽", "육손"], "min": 2})},
+    111: {"title": "조조의 책사들", "fx": ("진영SP", 1, {"with": ["순욱", "순유", "곽가", "가후", "사마의"], "min": 3})},
+    112: {"title": "손씨 3대를 지킨 장수들", "fx": ("진영SP", 1, {"with": ["정보", "황개", "한당", "주태", "감녕"], "min": 3})},
+    114: {"title": "하후 형제", "fx": ("능력치", ["하후연"], "무력", 5, {"with": ["하후돈"]})},
+    115: {"title": "다섯 형제 중의 백미", "fx": ("능력치", ["마량"], "지력", 5, {"with": ["마속"]})},
+    116: {"title": "서량을 달린 마씨 일가", "fx": ("능력치", ["마등"], "통솔", 5, {"with": ["마초"]})},
+    117: {"title": "두 아들 사이에서", "fx": ("능력치", ["유표"], "통솔", 5, {"with": ["유기", "유종"]})},
+}
+
+
+def _edit_slot(spec: str) -> tuple[str, str]:
+    """「병기 두무」 → (병기, 두무) · 「헌제」 → (카드, 헌제)"""
+    kind, _, name = spec.partition(" ")
+    return (kind, name) if name else ("카드", spec)
+
+
+def _edit_cells(fx: tuple) -> dict[str, str]:
+    """손질표의 효과 → 엑셀 「컬렉션」 시트의 칸 값 (읽는 글은 화면의 한국어 틀 그대로 조립 — `collectionText.ts`)"""
+    kind = fx[0]
+    cond = fx[-1]
+    w, v, n = "·".join(cond.get("with", [])), "·".join(cond.get("vs", [])), cond.get("min")
+    if w and v:
+        said = f"{w} 함께 참전, 적진에 {v} 시"
+    elif w and n:
+        said = f"{w} 중 {n}명 이상 함께 참전 시"
+    elif w:
+        said = f"{w} 함께 참전 시"
+    elif v:
+        said = f"적진에 {v} 시"
+    else:
+        said = ""
+    cells = {"효과 종류": kind, "대상": "", "능력치": "", "값": "", "함께 참전": w,
+             "함께 최소": str(n) if n else "", "적진에": v, "도시 키": ""}
+    if kind == "능력치":
+        _k, who, stat, value, _c = fx
+        body = f"{'·'.join(who)} {stat}+{value}"
+        cells.update({"대상": "·".join(who), "능력치": stat, "값": str(value),
+                      "효과 (읽는 글)": f"{said} {body}" if said else body})
+    elif kind == "고유기술SP":
+        cells.update({"대상": "·".join(fx[1]), "효과 (읽는 글)": f"@{said}"})   # 「@조건」 — 효과를 만든 자리가 마저 조립한다
+    elif kind == "진영SP":
+        cells.update({"값": str(fx[1]), "효과 (읽는 글)": f"{said} 진영 SP +{fx[1]}로 시작"})
+    elif kind == "참가비":
+        cells.update({"값": str(fx[1]), "효과 (읽는 글)": f"{said} 출전 군량 −{fx[1]}"})
+    else:
+        fail(f"[컬렉션] 손질표의 효과 종류 「{kind}」를 모른다")
+    return cells
+
 
 
 def extract_collections(officers: list[dict], skills: list[dict], equipment: list[dict],
@@ -3345,9 +3474,28 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         return []
     slots_of: dict[int, list[dict]] = {}
     last_no = 0
+    # 손질표(2026-12-10) — 지운 컬렉션 · 뺄 칸을 거르고 더할 칸을 그 컬렉션 끝에 붙인다(번호 순은 다시 세운다)
+    slot_body: list[list[str]] = []
+    dropped: set[tuple[int, str, str]] = set()
     for row in slot_rows[1:]:
         if not row or not row[0]:
             continue
+        r_no = int(float(row[0]))
+        if r_no in COLLECTION_REMOVE:
+            continue
+        drops = {_edit_slot(d) for d in COLLECTION_EDITS.get(r_no, {}).get("drop", [])}
+        if (row[2], row[3]) in drops:
+            dropped.add((r_no, row[2], row[3]))
+            continue
+        slot_body.append(row)
+    for r_no, e in COLLECTION_EDITS.items():
+        for d in e.get("drop", []):
+            if (r_no, *_edit_slot(d)) not in dropped:
+                fail(f"[컬렉션] 손질표 {r_no}번: 빼려는 칸 「{d}」이 없다")
+        for a in e.get("add", []):
+            slot_body.append([str(r_no), "", *_edit_slot(a), "1"])
+    slot_body.sort(key=lambda r: int(float(r[0])))
+    for row in slot_body:
         no, _k, raw_kind, name, raw_n = (row + [""] * 5)[:5]
         no = int(float(no))
         if no < last_no:
@@ -3444,6 +3592,7 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         return out_ids
 
     out: list[dict] = []
+    removed_titles: set[str] = set()
     gains: dict[tuple[str, str], list[str]] = {}
     seen_ids: dict[str, str] = {}
     for row in rows[1:]:
@@ -3453,6 +3602,21 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         no = int(float(c[H["#"]]))
         title = c[H["타이틀"]]
         where = f"{no}번 「{title}」"
+        # 손질표(2026-12-10) — 지운 컬렉션은 건너뛰고(번호는 뒤에서 다시 매긴다), 바뀐 효과는 엑셀 칸 값으로 덮는다
+        shown = display_of.get(no, ("", ""))[1]
+        if no in COLLECTION_REMOVE:
+            if shown != COLLECTION_REMOVE[no]:
+                fail(f"[컬렉션] 손질표: 지울 {no}번이 「{COLLECTION_REMOVE[no]}」가 아니라 「{shown}」이다")
+            display_of.pop(no, None)
+            i18n_of.pop(no, None)
+            removed_titles.add(title)
+            continue
+        if (edit := COLLECTION_EDITS.get(no)) is not None:
+            if shown != edit["title"]:
+                fail(f"[컬렉션] 손질표: {no}번이 「{edit['title']}」가 아니라 「{shown}」이다")
+            if "fx" in edit:
+                for col, val in _edit_cells(edit["fx"]).items():
+                    c[H[col]] = val
         cid = romanize(title)
         if cid in seen_ids:
             fail(f"[컬렉션] {where}: id {cid}가 「{seen_ids[cid]}」와 겹친다")
@@ -3492,7 +3656,6 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         i18n.pop("_title", None)
 
         kind = c[H["효과 종류"]]
-        has_cond = bool(c[H["함께 참전"]] or c[H["적진에"]])
         cond: dict = {}
         if c[H["함께 참전"]]:
             cond["with"] = ids_of(c[H["함께 참전"]], where)
@@ -3509,10 +3672,6 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
                 fail(f"[컬렉션] {where}: 능력치 「{c[H['능력치']]}」를 모른다")
                 continue
             who = ids_of(c[H["대상"]], where)
-            if stat != "at":
-                top = min(COLLECTION_STAT_CAP[tier] + (1 if has_cond else 0), COLLECTION_STAT_CEIL.get(stat, 3))
-                if value > top:
-                    fail(f"[컬렉션] {where}: {c[H['능력치']]}+{value}가 {tier}의 상한 {top}을 넘는다")
             for w in who:
                 gains.setdefault((w, stat), []).append(title)
             effect = {"kind": "stat", "who": who, "stat": stat, "value": value, **cond}
@@ -3524,9 +3683,20 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
                 fail(f"[컬렉션] {where}: 고유기술 SP는 고유기술이 있는 장수 한 명에게만 단다")
                 continue
             gains.setdefault((who[0], "sp"), []).append(title)
-            effect = {"kind": "skillSp", "who": who, "skill": skill, "delta": -1}
+            effect = {"kind": "skillSp", "who": who, "skill": skill, "delta": -1, **cond}
+            if c[H["효과 (읽는 글)"]].startswith("@"):
+                sk = skill_by_id[skill]
+                body = f"{_split_names(c[H['대상']])[0]}의 「{sk['name']}」 SP {sk['spCost']} → {sk['spCost'] - 1}"
+                said = c[H["효과 (읽는 글)"]][1:]
+                c[H["효과 (읽는 글)"]] = f"{said} {body}" if said else body
         elif kind == "진영SP":
-            effect = {"kind": "teamSp", "value": 1, **cond}
+            # 값은 1이 기본이고 손질표가 2를 쓴다(2026-12-10 「죽은 자가 산 자를 물리치다」)
+            effect = {"kind": "teamSp", "value": value or 1, **cond}
+        elif kind == "참가비":
+            # 출전 군량 감면 (2026-12-10) — 조건(`with`)이 제 부대에 서면 참가비에서 뺀다(`meta/roster.ts` `squadGrainCost`)
+            if not cond.get("with") or not value:
+                fail(f"[컬렉션] {where}: 참가비 효과는 「함께 참전」과 값이 있어야 한다")
+            effect = {"kind": "grainFee", "value": value, **cond}
         elif kind == "도시":
             key = c[H["도시 키"]]
             if key not in COLLECTION_CITY_KEYS:
@@ -3536,12 +3706,13 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         else:
             fail(f"[컬렉션] {where}: 효과 종류 「{kind}」를 모른다")
             continue
-        if effect["kind"] in ("skillSp", "teamSp") and COLLECTION_TIERS.index(tier) < COLLECTION_TIERS.index("전설"):
+        if (effect["kind"] in ("skillSp", "teamSp") and COLLECTION_TIERS.index(tier) < COLLECTION_TIERS.index("전설")
+                and "fx" not in (COLLECTION_EDITS.get(no) or {})):
             fail(f"[컬렉션] {where}: {kind} 효과는 전설 이상만 단다 — 지금 {tier}(비용 {cost})")
 
         out.append({
             "id": cid,
-            "no": no,
+            "no": len(out) + 1,
             "era": era,
             "eraLabel": m.group(2).strip(),
             **({"eraYears": m.group(3).strip()} if m.group(3) else {}),
@@ -3571,6 +3742,8 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         fail(f"[컬렉션] 「칸」 시트에 {no}번 컬렉션의 칸이 있는데 「컬렉션」 시트에는 그 번호가 없다")
     if [x["no"] for x in out] != list(range(1, len(out) + 1)):
         fail("[컬렉션] 번호가 1부터 연속이 아니다")
+    if removed_titles:
+        note(f"[컬렉션] 손질표로 지운 것 {len(removed_titles)}개 — 뒤 번호가 당겨졌다")
     for (who, stat), titles in sorted(gains.items()):
         if len(titles) > 1:
             fail(f"[컬렉션] {who}의 {stat}을 올리는 컬렉션이 둘 이상이다 — {', '.join(titles)}")
@@ -3593,7 +3766,7 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         missing = [x["title"] for x in out if x["title"] not in art]
         note(f"[컬렉션] 라벨 그림 {len(out) - len(missing)}/{len(out)}장"
              + (f" — 아직 없는 것 {len(missing)}건(그리는 중)" if missing else ""))
-        for o in sorted(art - {x["title"] for x in out}):
+        for o in sorted(art - {x["title"] for x in out} - removed_titles):
             fail(f"[컬렉션] 그림 「{o}」에 맞는 컬렉션 타이틀이 없다")
     else:
         note(f"[컬렉션] {COLLECTION_ART} 가 없어 그림 대조를 건너뛴다")

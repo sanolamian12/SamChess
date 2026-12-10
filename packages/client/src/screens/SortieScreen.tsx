@@ -33,7 +33,7 @@
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
-  LADDER_SET, attackSquadOf, grainCost, ladderOf, ladderShown, rewardTier, rosterPower,
+  LADDER_SET, attackSquadOf, squadGrainCost, ladderOf, ladderShown, rewardTier, rosterPower,
   sumTally, toRosterEntries, winPoints,
 } from '@samchess/meta';
 import type {
@@ -360,7 +360,7 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
   // 보상 — 이긴 판의 카드는 판의 갈래(사람 야전 = field, 그 밖 = siege — `winKindOf`), 군량 · 자재는 센가 약한가
   const tier = rewardTier({ mine: myPower, theirs: power });
   const winKind: WinKind = foe.kind === 'field' ? 'field' : 'siege';
-  const cost = grainCost(squad.picks.length);
+  const cost = squadGrainCost(profile, squad.picks.map((p) => p.officer));
 
   const declare = async (): Promise<void> => {
     if (busy || foe.kind !== 'field') return;

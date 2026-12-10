@@ -217,7 +217,7 @@ export function BattleScreen({ profile, picks, seed: given, squad, opponent, onl
       if (close) {
         const refunded = close.refund.includes(humanSide);
         done.current({
-          profile: refunded ? refundGrain(profile, picks.length) : profile,
+          profile: refunded ? refundGrain(profile, picks.length, picks.map((p) => p.officer)) : profile,
           screen: {
             size: picks.length, result: 'draw', outcome: '', rewards: null, record: null, power, seed,
             voided: { reason: close.reason, refunded },

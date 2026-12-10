@@ -25,6 +25,7 @@ import type { Grade, OfficerId, PieceType, RosterEntry, TacticId } from '@samche
 import { rawTargetFor, rosterPower, unitRawPower } from './power.ts';
 import { statsFrom, tacticChoices } from './profile.ts';
 import { PIECE_TYPES, grainCost } from './roster.ts';
+import { grainFeeCut } from './collection.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick, StatPick } from './types.ts';
 
 const no = (reason: string, code?: string, params?: ReasonParams): MetaResult =>
@@ -36,8 +37,8 @@ const no = (reason: string, code?: string, params?: ReasonParams): MetaResult =>
 
 /** 출전할 수 있는가 — 참가비(나가는 부대의 인원 `size`)만큼 있으면 된다. **AI도 온라인도 같다**
  * (매칭 거절 「다시 찾기」 −1 · 30초 대기열은 2026-12-08에 걷었다 — 야전은 선전포고, 부대 통합 5단계) */
-export function canStartMatch(profile: PlayerProfile, size: number): MetaResult {
-  const cost = grainCost(size);
+export function canStartMatch(profile: PlayerProfile, size: number, officers: readonly string[] = []): MetaResult {
+  const cost = Math.max(0, grainCost(size) - grainFeeCut(profile, officers));
   if (profile.grain < cost) return no(`군량이 모자랍니다 — ${profile.grain}/${cost}`, 'match.grain', { have: profile.grain, need: cost });
   return { ok: true };
 }

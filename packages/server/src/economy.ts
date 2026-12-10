@@ -44,6 +44,7 @@ export type GrainAction = 'spend' | 'refund' | 'items';
 export async function chargeGrain(
   uid: string, size: number, action: GrainAction, officers: readonly OfficerId[] = [],
 ): Promise<void> {
+  // `officers`는 참가비 · 환불에도 싣는다 — 컬렉션 「출전 군량 −n」이 그 명단으로 정해진다(2026-12-10)
   try {
     const res = await fetch(`${SERVER_API_URL}/internal/grain`, {
       method: 'POST',

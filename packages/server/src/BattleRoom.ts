@@ -181,7 +181,8 @@ export class BattleRoom extends Room {
      * 무엇이 빠지는지는 서버가 가진 `marketCarry`가 정하며, 그 빠진 것이 판에 실린다
      * (위 `consumeItems` → `withCarried`, 2026-11-12). 참가비는 그 부대의 인원수다. 방이 접히면 `chargeGrain(…, 'refund')`이 함께 돌려준다.
      */
-    for (const e of [p1, p2]) void chargeGrain(e.playerId, e.entries.length, 'spend');
+    // 나가는 장수도 싣는다 — 컬렉션 「출전 군량 −n」을 서버가 그 명단으로 잰다(2026-12-10)
+    for (const e of [p1, p2]) void chargeGrain(e.playerId, e.entries.length, 'spend', e.entries.map((x) => x.officer));
 
     /*
      * **상대는 값으로 간다** — 화면이 「누구와 싸우는가」를 다시 만들지 않는다.
@@ -227,7 +228,7 @@ export class BattleRoom extends Room {
     if (res.closed) {
       for (const side of res.closed.refund) {
         const uid = this.uidOf(this.seats.get(side));
-        if (uid) void chargeGrain(uid, this.room.seats[side].enlist.entries.length, 'refund');
+        if (uid) void chargeGrain(uid, this.room.seats[side].enlist.entries.length, 'refund', this.room.seats[side].enlist.entries.map((x) => x.officer));
       }
       this.disconnect();
       return;

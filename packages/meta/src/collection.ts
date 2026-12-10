@@ -303,6 +303,25 @@ export function applyRegisterSlot(profile: PlayerProfile, id: string, index: num
   return next;
 }
 
+// ── 출전 군량 감면 ─────────────────────────────────────────────
+
+/**
+ * 완성한 컬렉션의 「참전 시 출전 군량 −n」(2026-12-10 기획자) — 나가는 부대 `officers`에 조건(`with`, `min`)이 서는 것을 **다 더한다**.
+ * 참가비를 내는 자리 · 돌려주는 자리 · 화면의 표시가 모두 `squadGrainCost()`(`roster.ts`)를 지나 이것을 부른다 — 한 곳만 빼면 화면과 실제가 갈린다.
+ * 판이 열리는 그 순간의 계정으로 잰다(완성 시각은 안 본다 — 돈을 내는 순간이 「지금」이다).
+ */
+export function grainFeeCut(profile: PlayerProfile, officers: readonly string[]): number {
+  const done = collectionOf(profile).completedAt;
+  let cut = 0;
+  for (const c of COLLECTIONS) {
+    const e = c.effect;
+    if (e.kind !== 'grainFee' || done[c.id] === undefined || !e.with) continue;
+    const here = e.with.filter((id) => officers.includes(id)).length;
+    if (here >= (e.min ?? e.with.length)) cut += e.value;
+  }
+  return cut;
+}
+
 // ── 전투 효과 ───────────────────────────────────────────────────
 
 /**
@@ -333,7 +352,7 @@ export function collectionBonusesFor(profile: PlayerProfile, officer: string, at
     if (e.kind === 'stat' && e.who.includes(officer)) {
       out.push({ source: c.id, kind: 'stat', stat: e.stat, value: e.value, ...cond });
     } else if (e.kind === 'skillSp' && e.who.includes(officer)) {
-      out.push({ source: c.id, kind: 'skillSp', skill: e.skill, delta: e.delta });
+      out.push({ source: c.id, kind: 'skillSp', skill: e.skill, delta: e.delta, ...cond });
     } else if (e.kind === 'teamSp' && e.with?.includes(officer)) {
       out.push({ source: c.id, kind: 'teamSp', value: e.value, ...cond });
     }

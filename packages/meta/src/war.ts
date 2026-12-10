@@ -177,11 +177,11 @@ export function warEnlist(profile: PlayerProfile, squadId: string, side: Side, n
 }
 
 /** 출전할 수 있는 사람인가 — 걸 때 · 수락할 때 같은 것을 본다. 참가비(나가는 부대의 인원 `size`)는 방이 열릴 때 낸다 */
-export function warReadyGate(profile: PlayerProfile, size: number): MetaResult {
+export function warReadyGate(profile: PlayerProfile, size: number, officers: readonly string[] = []): MetaResult {
   const gate = sortieGate(profile);
   if (!gate.ok) return gate;
   if (fightingAi(profile)) return no('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
-  const grain = canStartMatch(profile, size);
+  const grain = canStartMatch(profile, size, officers);
   if (!grain.ok) return { ...grain, code: 'war.noGrain' };
   return { ok: true };
 }
@@ -192,13 +192,13 @@ export function warReadyGate(profile: PlayerProfile, size: number): MetaResult {
  * (화면이 「도적떼를 두고 응전하시겠습니까?」를 한 번 더 묻는다). 도적떼와 **싸우는 중**이면 막는다.
  * `size`는 받은 쪽 공격대의 인원(참가비).
  */
-export function warAnswerGate(profile: PlayerProfile, size: number): MetaResult {
+export function warAnswerGate(profile: PlayerProfile, size: number, officers: readonly string[] = []): MetaResult {
   if (!sortieTutorialsDone(profile)) return no('tutorial.required', '전투 기초 튜토리얼을 먼저 마치셔야 합니다');
   const garrison = garrisonGate(profile);
   if (!garrison.ok) return garrison;
   if (profile.raid?.status === 'fighting') return no('raid.fighting', '도적떼와 싸우는 중입니다');
   if (fightingAi(profile)) return no('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
-  const grain = canStartMatch(profile, size);
+  const grain = canStartMatch(profile, size, officers);
   if (!grain.ok) return { ...grain, code: 'war.noGrain' };
   return { ok: true };
 }
@@ -208,6 +208,8 @@ export interface DeclareFacts {
   attacker: PlayerProfile;
   /** 거는 쪽 부대(공격대)의 인원 — 참가비를 본다 */
   size: number;
+  /** 나가는 장수 — 참가비의 컬렉션 감면(`squadGrainCost`)을 잰다 */
+  officers?: readonly string[];
   /** 상대가 지금 접속 중인가 · 전투 중인가(핑이 실어 온 값) */
   defenderOnline: boolean;
   defenderBusy: boolean;
@@ -235,7 +237,7 @@ export function declareGate(f: DeclareFacts): MetaResult {
   if (f.cooldownSec !== null) {
     return { ok: false, code: 'war.cooldown', reason: '같은 도시에는 잠시 뒤 다시 거실 수 있습니다', params: { sec: f.cooldownSec } };
   }
-  return warReadyGate(f.attacker, f.size);
+  return warReadyGate(f.attacker, f.size, f.officers ?? []);
 }
 
 // ── 야전 목록 ──────────────────────────────────────────────────

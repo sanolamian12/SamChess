@@ -498,8 +498,10 @@ export interface CollectionCondition {
 }
 export type CollectionEffect =
   | ({ kind: 'stat'; who: string[]; stat: CollectionStat; value: number } & CollectionCondition)
-  | { kind: 'skillSp'; who: string[]; skill: string; delta: number }
+  | ({ kind: 'skillSp'; who: string[]; skill: string; delta: number } & CollectionCondition)
   | ({ kind: 'teamSp'; value: number } & CollectionCondition)
+  /** 출전 군량 감면 (2026-12-10) — `with`가 제 부대에 서면 참가비에서 `value`를 뺀다(`meta` `squadGrainCost`) */
+  | ({ kind: 'grainFee'; value: number } & CollectionCondition)
   | { kind: 'city'; key: CollectionCityKey; value: number };
 export interface CollectionData {
   /** 타이틀의 로마자 — 그림 파일(`public/collections/{id}.jpg`)의 이름이기도 하다 */

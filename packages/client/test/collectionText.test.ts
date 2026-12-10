@@ -8,7 +8,7 @@ import { COLLECTIONS } from '@samchess/data';
 import { BASE_LANG, LANGS, setLang } from '../src/i18n/index.ts';
 import { effectLine, eraText } from '../src/screens/collectionText.ts';
 
-test('조립한 한국어 효과 글이 엑셀의 「효과 (읽는 글)」 117개와 글자까지 같다', () => {
+test('조립한 한국어 효과 글이 엑셀의 「효과 (읽는 글)」 전부(116개)와 글자까지 같다', () => {
   setLang('ko');
   const off = COLLECTIONS.filter((c) => effectLine(c) !== c.effectText)
     .map((c) => `${c.no} ${c.title}\n  엑셀: ${c.effectText}\n  조립: ${effectLine(c)}`);

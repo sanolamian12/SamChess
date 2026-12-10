@@ -17,7 +17,7 @@ import { statPicksOf, tacticsOf } from './profile.ts';
 import { grainCap, isInjured } from './city.ts';
 import { upgradeTactics } from './academy.ts';
 import { heldFor } from './market.ts';
-import { collectionBonusesFor } from './collection.ts';
+import { collectionBonusesFor, grainFeeCut } from './collection.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick } from './types.ts';
 
 /** 편성에 쓸 수 있는 기물 6종. King은 반드시 들어간다 */
@@ -25,6 +25,13 @@ export const PIECE_TYPES: PieceType[] = ['King', 'Rock', 'Bishop', 'Knight', 'Qu
 
 /** 대전 참가 군량 — **부대 인원수만큼**(3 ~ 5, 기획자 결정 2 · 2026-11-30 부대 통합). 받는 것은 나가는 부대의 인원이다 */
 export const grainCost = (size: number): number => size;
+
+/**
+ * 이 부대가 실제로 내는 참가비 — 인원수에서 컬렉션 감면(`grainFeeCut`)을 뺀다(0 밑으로는 안 간다, 2026-12-10).
+ * **내는 자리(`spendGrain`) · 돌려주는 자리(`refundGrain`) · 화면의 숫자가 모두 이것이다** — `grainCost(인원)`을 직접 쓰면 감면이 빠진다.
+ */
+export const squadGrainCost = (profile: PlayerProfile, officers: readonly string[]): number =>
+  Math.max(0, grainCost(officers.length) - grainFeeCut(profile, officers));
 
 /** 부대 인원 범위 — 엔진의 것 그대로(3 ~ 5명) */
 export { SQUAD_MAX, SQUAD_MIN };
@@ -58,8 +65,8 @@ export function validateRoster(
       return no(`거느리지 않으신 장수입니다 — ${name}`, 'squad.notOwned', { officer: pick.officer });
     }
   }
-  if (checkGrain && profile.grain < grainCost(picks.length)) {
-    const need = grainCost(picks.length);
+  if (checkGrain && profile.grain < squadGrainCost(profile, picks.map((p) => p.officer))) {
+    const need = squadGrainCost(profile, picks.map((p) => p.officer));
     return no(`군량이 모자랍니다 — ${profile.grain}/${need}`, 'match.grain', { have: profile.grain, need });
   }
   return { ok: true };
@@ -138,9 +145,12 @@ export function toRosterEntries(
   });
 }
 
-/** 군량을 낸다(나가는 부대의 인원 `size`만큼). 전투를 시작할 때 한 번 부른다 */
-export function spendGrain(profile: PlayerProfile, size: number): PlayerProfile {
-  const cost = grainCost(size);
+/**
+ * 군량을 낸다(나가는 부대의 인원 `size`만큼). 전투를 시작할 때 한 번 부른다.
+ * 나가는 장수 `officers`를 주면 컬렉션 감면을 뺀다(`squadGrainCost`) — 판을 여는 자리는 언제나 준다.
+ */
+export function spendGrain(profile: PlayerProfile, size: number, officers: readonly string[] = []): PlayerProfile {
+  const cost = Math.max(0, grainCost(size) - grainFeeCut(profile, officers));
   if (profile.grain < cost) throw new Error(`군량이 모자란다: ${profile.grain}/${cost}`);
   return { ...profile, grain: profile.grain - cost };
 }
@@ -159,9 +169,11 @@ export function spendGrain(profile: PlayerProfile, size: number): PlayerProfile 
  * 있어 「다시 찾기」(군량 −1)가 통째로 무력해진다(§5-65). 누구에게 돌려주는지는
  * 서버가 `RoomClose.refund`로 말한다.
  */
-export function refundGrain(profile: PlayerProfile, size: number): PlayerProfile {
+export function refundGrain(profile: PlayerProfile, size: number, officers: readonly string[] = []): PlayerProfile {
   const cap = grainCap(profile);
-  return { ...profile, grain: Math.min(profile.grain + grainCost(size), cap) };
+  // 돌려주는 양은 낸 양 그대로 — 감면을 빼고 냈으면 빼고 돌려준다(안 그러면 환불로 군량을 불린다)
+  const paid = Math.max(0, grainCost(size) - grainFeeCut(profile, officers));
+  return { ...profile, grain: Math.min(profile.grain + paid, cap) };
 }
 
 /*

@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { COLLECTIONS, RAID } from '@samchess/data';
+import { COLLECTIONS, RAID, collectionById } from '@samchess/data';
 import type { CollectionCityKey, CollectionData } from '@samchess/data';
 import type { OfficerId, TacticId } from '@samchess/rules';
 import {
@@ -24,6 +24,30 @@ import type { PlayerProfile, RaidState } from '../src/index.ts';
 
 const T0 = 1_700_000_000_000;
 const MIN = 60_000;
+
+/**
+ * 실제 데이터의 도시 효과 합 (2026-12-10 기획자 손질 — 군량 충전 · 치료 · 연구 · 응전을 주던 컬렉션이 능력치 · 참가비로 바뀌었다).
+ * 그 키들의 계산은 그대로 남아 있어, 아래 시험은 **가짜 컬렉션**을 심어 옛 값 그대로 민다 — 이 파일의 프로세스 안에서만.
+ */
+const REAL_SUMS = { grainRate: 0, grainCap: 2, forge: 10, heal: 0, research: 0, raidLoot: 10, raidResp: 0 };
+const REAL = COLLECTIONS.slice();
+/** 카드만 셋인 칸 — 「완성 순간 먼저 정산」 시험이 마지막 칸을 채운다 */
+const CARDS = ['yu-bi', 'gwan-u', 'jang-bi'].map((id) => ({ kind: 'card' as const, id }));
+function fake(key: CollectionCityKey, value: number, n: number): void {
+  const c = {
+    ...REAL[0]!, id: `test-city-${key}-${n}`, no: 1000 + COLLECTIONS.length, title: `시험 ${key} ${n}`, displayTitle: `시험 ${key} ${n}`,
+    slots: CARDS, effect: { kind: 'city', key, value },
+  } as CollectionData;
+  COLLECTIONS.push(c);
+  collectionById.set(c.id, c);
+}
+// 옛 데이터의 합(군량 충전 15 · 최대 군량 6 · 치료 50 · 연구 5 · 약탈 20 · 응전 1)이 되도록 채운다
+[1, 2, 3].forEach((n) => fake('grainRate', 5, n));
+[1, 2].forEach((n) => fake('grainCap', 2, n));
+fake('heal', 50, 1);
+fake('research', 5, 1);
+fake('raidLoot', 10, 1);
+fake('raidResp', 1, 1);
 
 const cityOf = (key: CollectionCityKey): CollectionData[] =>
   COLLECTIONS.filter((c) => c.effect.kind === 'city' && c.effect.key === key);
@@ -41,7 +65,16 @@ function done(p: PlayerProfile, cs: readonly CollectionData[], at = T0): PlayerP
 }
 
 describe('데이터 — 도시 효과 일곱 키', () => {
-  it('키마다 한 개 이상 있고, 117개를 다 모으면 합이 기획 §3.2의 천장이다', () => {
+  it('실제 데이터의 키별 합 — 2026-12-10 손질 뒤', () => {
+    const real = (k: CollectionCityKey) => REAL.filter((c) => c.effect.kind === 'city' && c.effect.key === k).reduce((s, c) => s + valueOf(c), 0);
+    assert.deepEqual(
+      { grainRate: real('grainRate'), grainCap: real('grainCap'), forge: real('forge'), heal: real('heal'),
+        research: real('research'), raidLoot: real('raidLoot'), raidResp: real('raidResp') },
+      REAL_SUMS,
+    );
+  });
+
+  it('가짜를 더한 합이 옛 기획 §3.2의 천장 그대로다 — 아래 시험의 바탕', () => {
     const sum = (k: CollectionCityKey) => cityOf(k).reduce((s, c) => s + valueOf(c), 0);
     assert.deepEqual(
       { grainRate: sum('grainRate'), grainCap: sum('grainCap'), forge: sum('forge'), heal: sum('heal'),

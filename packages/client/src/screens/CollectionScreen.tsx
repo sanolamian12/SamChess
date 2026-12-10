@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { COLLECTIONS, equipmentById, marketItemById, officerById } from '@samchess/data';
 import type { CollectionData, CollectionSlotData } from '@samchess/data';
 import {
-  collectionRows, collectionStatus, collectionSummary, slotCounts, slotState, sortCollections,
+  collectionRows, collectionStatus, collectionSummary, filledSlots, slotCounts, slotState, sortCollections,
 } from '@samchess/meta';
 import type { CollectionRow, PlayerProfile, SlotBlock } from '@samchess/meta';
 import { Say } from './Steward.tsx';
@@ -33,10 +33,10 @@ import { BusyVeil } from './BusyVeil.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { GameIcon } from './GameIcon.tsx';
+import { BlinkGlow } from './BlinkGlow.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 import { RankingBackPanel } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { useFitText } from './useFitText.ts';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -93,6 +93,12 @@ const artUrl = (c: CollectionData): string => `collections/${c.id}.jpg`;
 const ERA_STROKE = new URLSearchParams(location.search).get('stroke') === 'a' ? 'a' : 'b';
 
 /** 시대마다 컬렉션 하나 — 칩 폭을 맞추는 숨은 이름들(`.clx-era-sizer`)의 재료 */
+/** 등록 판의 자리 수 — 가장 많은 컬렉션이 다섯 칸이다(2026-12-09 기준 31개) */
+const REG_SLOTS = 5;
+/** 도장 — 판이 뜬 뒤 잠깐 쉬었다가(`SEAL_DELAY_MS`) 떨어진다(`SEAL_DROP_MS`, 고유기술 낙관 `SEAL_MS`와 같은 길이) */
+const SEAL_DELAY_MS = 350;
+const SEAL_DROP_MS = 300;
+const REG_STATE = { none: 'collection.state.none', partial: 'collection.state.partial', done: 'collection.state.done' } as const satisfies Record<string, StringKey>;
 const ERA_SAMPLES = [...new Map(COLLECTIONS.map((c) => [c.era, c])).values()];
 
 export function CollectionScreen({ profile, onBack, onChange }: {
@@ -237,7 +243,11 @@ function CollectionLine({ row, order, onOpen }: { row: CollectionRow; order: num
       </span>
       <span className="clx-row-pts">
         {row.status === 'partial' && <span className="clx-progress">{row.filled}/{row.total}</span>}
-        <span className="clx-pts">{t('collection.pointsN', { n: c.points })}</span>
+        {/* 점수 — 「200점」 글자 대신 [점수 아이콘] 200 (2026-12-10 기획자, 머리 판 · 상세와 같은 아이콘) */}
+        <span className="clx-pts" data-field="points" data-n={c.points}>
+          <GameIcon name="rec-points" label={t('collection.sum.points')} />
+          <b>{c.points.toLocaleString()}</b>
+        </span>
       </span>
       <span className="clx-title">{collectionTitle(c)}</span>
       <span className="clx-req clx-req-cards">
@@ -273,11 +283,6 @@ function CollectionLine({ row, order, onOpen }: { row: CollectionRow; order: num
  * 등록 칸의 이름 띠 — 넘치면 잘리지 않고 글자를 줄인다(2026-10-15). 「Zhuge …」처럼 라틴 · 키릴 이름이 칸 폭(15cqw)을 넘었다.
  * 재는 것은 안쪽 글자 칸이다 — 띠는 가운데 정렬 flex라 넘친 왼쪽이 `scrollWidth`에 안 잡힌다.
  */
-function SlotName({ label }: { label: string }): React.JSX.Element {
-  const ref = useFitText<HTMLSpanElement>(label);
-  return <span className="clx-slot-name"><span ref={ref} className="clx-slot-text">{label}</span></span>;
-}
-
 function CollectionScroll({ collection: c, profile, onChange, onClose }: {
   collection: CollectionData;
   profile: PlayerProfile;
@@ -287,16 +292,30 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
   const [asking, setAsking] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [stamped, setStamped] = useState(false);
+  // 완성된 컬렉션은 열 때마다 도장이 「쿵」 찍힌다 (2026-12-09 기획자 — 고유기술 연출 끝의 낙관과 같은 몸짓)
+  const [stamped, setStamped] = useState(() => collectionStatus(profile, c) === 'done');
   const [noArt, setNoArt] = useState(false);
 
   const status = collectionStatus(profile, c);
   const wasDone = useRef(status === 'done');
+  const filled = new Set(filledSlots(profile, c.id));
+  const kindCount = (card: boolean): { have: number; total: number } => {
+    const idx = c.slots.flatMap((s, i) => ((s.kind === 'card') === card ? [i] : []));
+    return { have: idx.filter((i) => filled.has(i)).length, total: idx.length };
+  };
+  const cards = kindCount(true);
+  const goods = kindCount(false);
 
-  // 마지막 칸을 채운 순간에만 도장이 「꾹」 찍힌다 — 이미 완성된 것을 열 때는 그냥 찍혀 있다
+  // 마지막 칸을 채운 순간에도 찍힌다
   useEffect(() => {
     if (status === 'done' && !wasDone.current) { setStamped(true); wasDone.current = true; }
   }, [status]);
+  // 「쿵」 — 도장이 내려앉는 순간(`.clx-seal`의 지연 · 길이와 같은 값)
+  useEffect(() => {
+    if (!stamped) return;
+    const id = window.setTimeout(() => playSfx('result_pop', { volume: 0.8 }), SEAL_DELAY_MS + SEAL_DROP_MS);
+    return () => window.clearTimeout(id);
+  }, [stamped]);
 
   const close = (): void => {
     if (busy) return;
@@ -330,66 +349,101 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
         {/* `data-show`는 늘 1이다 — 펴는 연출이 있던 때의 속성을 스모크가 기다린다 */}
         <div className="clx-paper" data-collection={c.id} data-state={status} data-show="1">
           <div className="clx-paper-body">
-            {/* 머리 = 한자 · 제목(점수) · 시대, 그 뒤에 라벨 그림이 깔린다 (2026-10-14 지정 — 하단 워터마크를 위로 올렸다).
-                한자 읽기 줄(「손견과 전국옥새」)은 걷었다 */}
+            {/* 종이 왼쪽 위 = 목록과 같은 시대 붓 획 (2026-12-09 기획자) */}
+            <span className="clx-era clx-detail-era" data-era={c.era} data-stroke={ERA_STROKE}>
+              <span className="clx-era-txt">{eraText(c)}</span>
+              {ERA_SAMPLES.map((e) => <span key={e.era} className="clx-era-sizer" aria-hidden="true">{eraText(e)}</span>)}
+            </span>
+            {/* 머리 = 라벨 그림 위에 한자 · 그 언어의 제목, 점수는 그림 오른쪽 아래에 [점수 아이콘] 수 (2026-12-09 기획자) */}
             <header className="clx-hero" data-art={noArt ? '0' : '1'}>
               {!noArt && (
                 <img className="clx-watermark" src={artUrl(c)} alt="" onError={() => setNoArt(true)} />
               )}
               <h2 className="clx-hanja">{collectionHanja(c)}</h2>
-              {/* 중국어권은 제목이 한자 성어 그대로인 것이 많다(간체 14 · 번체 9) — 큰 한자와 같으면 제목 줄 없이 점수만 */}
-              {collectionTitle(c) !== collectionHanja(c)
-                ? <h3 className="clx-name">{collectionTitle(c)} <small className="clx-name-pts">({t('collection.pointsN', { n: c.points })})</small></h3>
-                : <p className="clx-meta">({t('collection.pointsN', { n: c.points })})</p>}
-              <p className="clx-meta">{eraText(c)}</p>
+              {/* 중국어권은 제목이 한자 성어 그대로인 것이 많다(간체 14 · 번체 9) — 큰 한자와 같으면 제목 줄 없이 */}
+              {collectionTitle(c) !== collectionHanja(c) && <h3 className="clx-name">{collectionTitle(c)}</h3>}
+              <span className="clx-hero-pts" data-field="points">
+                <span className="clx-ic"><BlinkGlow tone="plain" className="clx-ic-glow" /><GameIcon name="rec-points" label={t('collection.sum.points')} /></span>
+                <b>{c.points.toLocaleString()}</b>
+              </span>
             </header>
-            <p className="clx-lore">{collectionLore(c)}</p>
-            <p className="clx-effect"><b>{t('collection.effect')}</b> {effectLine(c)}</p>
-
-            {/* 상세에서는 목록의 설명(`c.desc`)을 다시 안 적는다 — 상세 설명이 그 자리다 */}
-            <h4 className="clx-slots-title">{t('collection.slots.title')}</h4>
-            <div className="clx-slots">
-              {c.slots.map((s, i) => {
-                const st = slotState(profile, c, i);
-                return (
-                  <button
-                    key={i}
-                    className="clx-slot"
-                    data-slot-state={st.state}
-                    data-kind={s.kind}
-                    data-slot={i}
-                    disabled={st.state !== 'ready' || busy}
-                    title={st.state === 'blocked' ? t(BLOCK_KEY[st.reason!])
-                      : st.state === 'ready' ? t(s.kind === 'card' ? 'collection.slot.spare' : 'collection.slot.have', { n: st.have })
-                      : t('collection.slot.done')}
-                    onClick={(e) => { e.stopPropagation(); setError(null); setAsking(i); }}
-                  >
-                    <span className="clx-slot-art">
-                      {s.kind === 'card'
-                        ? <OfficerArt officer={s.id} className="clx-slot-img" primary="portrait" />
-                        : <img className="clx-slot-img" src={slotImage(s)} alt="" />}
-                      {st.state === 'done' && <span className="clx-slot-done">完</span>}
-                    </span>
-                    {/* 칸 아래 설명 줄은 걷었다(기획자 지정) — 상태는 칸의 모습(회색 · 노란 네온 · 등록됨)이
-                        말하고, 이유 · 여분 수는 `title`과 등록 확인창이 말한다 */}
-                    <SlotName label={slotLabel(s)} />
-                  </button>
-                );
-              })}
-            </div>
+            {/* 효과 · 설명 — 고유기술 팝업처럼 소제목 한 줄, 그 아래 내용 (2026-12-09 기획자) */}
+            <section className="clx-sec" data-field="effect">
+              <h4 className="clx-sec-ttl">{t('collection.effect')}</h4>
+              <p className="clx-sec-body">{effectLine(c)}</p>
+            </section>
+            <section className="clx-sec" data-field="lore">
+              <h4 className="clx-sec-ttl">{t('collection.loreTitle')}</h4>
+              <p className="clx-sec-body">{collectionLore(c)}</p>
+            </section>
 
             {status === 'done' && (
               <p className="clx-complete" data-field="complete">{t('collection.done')}</p>
             )}
           </div>
           {status === 'done' && (
-            <img className="clx-seal" data-stamp={stamped ? '1' : '0'} src={sealUrl} alt="" />
+            <img className="clx-seal" data-stamp={stamped ? '1' : '0'} src={sealUrl} alt="" data-field="seal"
+              style={{ '--seal-at': `${SEAL_DELAY_MS}ms`, '--seal-ms': `${SEAL_DROP_MS}ms` } as CSSProperties} />
           )}
         </div>
         <button className="clx-close" data-action="closeCollection" onClick={(e) => { e.stopPropagation(); close(); }}
           aria-label={t('ranking.card.close')}>
-          <img src="icons/close.png" alt="" />
+          <img src="icons/confirm.png" alt="" />
         </button>
+      </div>
+
+      {/* 수집 판 — 죽간 밑의 전용 판(`ui/slot-first.png`, 붉은 비단), 언제나 다섯 자리 한 줄. 모자란 자리는 빈 칸 그림만 (2026-12-09 기획자).
+          머리 줄 = 왼쪽 「수집」 + 상태(수집 전 · 진행 · 완료), 오른쪽 무엇을 몇 개(카드 · 물건 아이콘 + 수) */}
+      <div className="clx-reg" data-field="slots" onClick={(e) => e.stopPropagation()}>
+        <div className="clx-reg-head">
+          <span className="clx-reg-ttl">{t('collection.reg.title')}</span>
+          <span className="clx-reg-state" data-field="state" data-state={status}>{t(REG_STATE[status])}</span>
+          <span className="clx-reg-need">
+            {cards.total > 0 && (
+              <span className="clx-reg-n" data-kind="card">
+                <span className="clx-ic"><BlinkGlow tone="plain" className="clx-ic-glow" /><GameIcon name="res-card" label={t('collection.req.card')} /></span>
+                <b>{cards.have}/{cards.total}</b>
+              </span>
+            )}
+            {goods.total > 0 && (
+              <span className="clx-reg-n" data-kind="goods">
+                <span className="clx-ic"><BlinkGlow tone="plain" className="clx-ic-glow" /><GameIcon name="mk-storage" label={`${t('collection.sum.weapons')} · ${t('collection.sum.items')}`} /></span>
+                <b>{goods.have}/{goods.total}</b>
+              </span>
+            )}
+          </span>
+        </div>
+        <div className="clx-slots">
+          {c.slots.map((s, i) => {
+            const st = slotState(profile, c, i);
+            return (
+              <button
+                key={i}
+                className="clx-slot"
+                data-slot-state={st.state}
+                data-kind={s.kind}
+                data-slot={i}
+                aria-label={slotLabel(s)}
+                disabled={st.state !== 'ready' || busy}
+                title={st.state === 'blocked' ? t(BLOCK_KEY[st.reason!])
+                  : st.state === 'ready' ? t(s.kind === 'card' ? 'collection.slot.spare' : 'collection.slot.have', { n: st.have })
+                  : t('collection.slot.done')}
+                onClick={(e) => { e.stopPropagation(); setError(null); setAsking(i); }}
+              >
+                <span className="clx-slot-art">
+                  {s.kind === 'card'
+                    ? <OfficerArt officer={s.id} className="clx-slot-img" primary="portrait" />
+                    : <img className="clx-slot-img" src={slotImage(s)} alt="" />}
+                  {st.state === 'done' && <span className="clx-slot-done">完</span>}
+                </span>
+                {/* 이름 띠도 걷었다(2026-12-09 기획자 — 그림만) — 이름은 `aria-label` · 등록 확인창이 말한다 */}
+              </button>
+            );
+          })}
+          {Array.from({ length: Math.max(0, REG_SLOTS - c.slots.length) }, (_, i) => (
+            <span key={`blank-${i}`} className="clx-slot clx-slot-blank" aria-hidden="true" />
+          ))}
+        </div>
       </div>
 
       {asked && askedState && (
