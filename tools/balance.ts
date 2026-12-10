@@ -1,7 +1,7 @@
 /**
  * 밸런스 통계 — 자동 대전을 대량으로 돌려 승률과 결착 시간을 뽑는다.
  *
- *   npm run balance -- [판수] [--mode 3v3] [--level 1] [--stat mix] [--cap 6000]
+ *   npm run balance -- [판수] [--size 5] [--level 1] [--stat mix] [--cap 6000]
  *
  * 편성은 시드에서 결정적으로 뽑으므로 **같은 판수·같은 옵션이면 결과가 완전히 같다.**
  * 무승부 상한은 엔진(`FORMULA.drawTimeLimit`)이 판정하므로 여기서 따로 걸지 않는다.
@@ -34,8 +34,10 @@ const flag = (name: string, fallback: string): string => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] ? argv[i + 1]! : fallback;
 };
-const mode = flag('mode', '3v3') as BattleConfig['mode'];
-const perSide = { '3v3': 3, '5v5': 5 }[mode];
+/** 한 진영의 인원 3 ~ 5 (2026-12-10 — 부대 통합으로 옛 `--mode 3v3 | 5v5`를 걷었다. 보통 만나는 것이 5인 부대라 기본 5) */
+const perSide = Math.max(3, Math.min(5, Number(flag('size', '5'))));
+if (argv.includes('--mode')) throw new Error('--mode는 없어졌다 — --size 3 | 4 | 5 (한 진영의 인원)');
+const sizeLabel = `${perSide}인`;
 const level = Math.max(1, Math.min(9, Number(flag('level', '1'))));
 /**
  * 능력 선택 정책. **모든 장수에게 똑같이 적용**하므로 등급 비교에서는 상쇄된다 —
@@ -67,7 +69,7 @@ const started = process.hrtime.bigint();
 for (let g = 0; g < games; g++) {
   const seed = 1_000_003 + g * 7919;
   const rosters = { P1: roster(seed, 1), P2: roster(seed, 2) };
-  const state = createBattle({ matchId: `bal-${g}`, seed, mode, rosters });
+  const state = createBattle({ matchId: `bal-${g}`, seed, rosters });
   const r = autoBattle(state);
 
   outcomes[r.outcome] = (outcomes[r.outcome] ?? 0) + 1;
@@ -99,7 +101,7 @@ const percentile = (arr: number[], q: number) => {
 };
 
 const growthNote = level === 1 ? 'Lv1 (성장 없음)' : `Lv${level} · 능력 ${statMode} · 책략 ${level - 1}종`;
-console.log(`\n${mode} 자동 대전 ${games}판 · ${growthNote} (무승부 상한 time ${FORMULA.drawTimeLimit}) — ${elapsed.toFixed(1)}초\n`);
+console.log(`\n${sizeLabel} 자동 대전 ${games}판 · ${growthNote} (무승부 상한 time ${FORMULA.drawTimeLimit}) — ${elapsed.toFixed(1)}초\n`);
 console.log(`선공(P1) 승 ${p1} (${pct(p1, games)})  후공(P2) 승 ${p2} (${pct(p2, games)})`);
 console.log(`  그중 상한 판정승 ${judged} (${pct(judged, games)})  ·  진짜 무승부 ${draws} (${pct(draws, games)})`);
 console.log(`  결말 ${Object.entries(outcomes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n} (${pct(n, games)})`).join(' · ')}`);

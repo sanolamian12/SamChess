@@ -1,7 +1,7 @@
 /**
  * 수성전 밸런스 — 수비군 방침마다 공격자 승률 · 결말 · 결착 시간을 잰다 (GDD §8.8 「단계 6에서 정한 것」 · §12 「수비군 방침의 값어치」)
  *
- *   npm run balance:siege -- [시드 수] [--mode 3v3] [--level 1] [--stat mix] [--cap 6000]
+ *   npm run balance:siege -- [시드 수] [--size 5] [--level 1] [--stat mix] [--cap 6000]
  *                            [--attack ai,advance,assassinate] [--defend default,occupy,…]
  *
  * ## 무엇과 무엇을 견주나
@@ -36,8 +36,10 @@ const flag = (name: string, fallback: string): string => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] ? argv[i + 1]! : fallback;
 };
-const mode = flag('mode', '3v3') as BattleConfig['mode'];
-const perSide = { '3v3': 3, '5v5': 5 }[mode];
+/** 한 진영의 인원 3 ~ 5 (2026-12-10 — 부대 통합으로 옛 `--mode 3v3 | 5v5`를 걷었다. 보통 만나는 것이 5인 부대라 기본 5) */
+const perSide = Math.max(3, Math.min(5, Number(flag('size', '5'))));
+if (argv.includes('--mode')) throw new Error('--mode는 없어졌다 — --size 3 | 4 | 5 (한 진영의 인원)');
+const sizeLabel = `${perSide}인`;
 const level = Math.max(1, Math.min(9, Number(flag('level', '1'))));
 const statMode = flag('stat', 'mix') as StatPick | 'mix';
 /** **측정 전용** — 60일(time 6000)을 바꿔 재 본다. `balance --cap`과 같이 이 프로세스 안에서만 덮는다 */
@@ -134,7 +136,7 @@ function play(seed: number, attackR: RosterEntry[], defendR: RosterEntry[], sieg
   if (dp) policy[SIEGE_DEFENDER] = dp;
   if (ap) policy[ATT] = ap;
   const cfg: BattleConfig = {
-    matchId: `siege-bal-${seed}`, seed, mode,
+    matchId: `siege-bal-${seed}`, seed,
     rosters: { [ATT]: attackR, [SIEGE_DEFENDER]: defendR } as BattleConfig['rosters'],
     ...(siege ? { scenario: 'siege' as const } : {}),
     ...(Object.keys(policy).length > 0 ? { policy } : {}),
@@ -201,7 +203,7 @@ for (const a of attacks) for (const d of defends) cells.set(`${a.key}/${d.key}`,
 const elapsed = Number(process.hrtime.bigint() - started) / 1e9;
 
 const growthNote = level === 1 ? 'Lv1 (성장 없음)' : `Lv${level} · 능력 ${statMode} · 책략 ${level - 1}종`;
-console.log(`\n수성전 ${mode} · ${growthNote} · 시드 ${seeds} × 2방향 = 칸마다 ${seeds * 2}판 (상한 time ${FORMULA.drawTimeLimit}) — ${elapsed.toFixed(0)}초`);
+console.log(`\n수성전 ${sizeLabel} · ${growthNote} · 시드 ${seeds} × 2방향 = 칸마다 ${seeds * 2}판 (상한 time ${FORMULA.drawTimeLimit}) — ${elapsed.toFixed(0)}초`);
 const fr = rate(field);
 console.log(`\n야전 기준선(같은 명단 · 기본 AI): 남군 승 ${pct(fr.p)} ± ${(fr.se * 196).toFixed(1)}%p`);
 

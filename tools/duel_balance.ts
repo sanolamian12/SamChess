@@ -1,7 +1,7 @@
 /**
  * 일기토 · 설전 밸런스 — 대결 AI와 이긴 쪽의 효과(일기토 효과 · 설전 효과)가 판을 어떻게 바꾸나 (GDD §3.11, 설계서 §8 단계 2)
  *
- *   npm run balance:duel -- [시드 수] [--mode 3v3] [--level 1] [--stat mix] [--cells off,both,p1]
+ *   npm run balance:duel -- [시드 수] [--size 5] [--level 1] [--stat mix] [--cells off,both,p1]
  *
  * ## 칸
  *
@@ -31,8 +31,10 @@ const flag = (name: string, fallback: string): string => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] ? argv[i + 1]! : fallback;
 };
-const mode = flag('mode', '3v3') as BattleConfig['mode'];
-const perSide = { '3v3': 3, '5v5': 5 }[mode];
+/** 한 진영의 인원 3 ~ 5 (2026-12-10 — 부대 통합으로 옛 `--mode 3v3 | 5v5`를 걷었다. 보통 만나는 것이 5인 부대라 기본 5) */
+const perSide = Math.max(3, Math.min(5, Number(flag('size', '5'))));
+if (argv.includes('--mode')) throw new Error('--mode는 없어졌다 — --size 3 | 4 | 5 (한 진영의 인원)');
+const sizeLabel = `${perSide}인`;
 const level = Math.max(1, Math.min(9, Number(flag('level', '1'))));
 const statMode = flag('stat', 'mix') as StatPick | 'mix';
 const opts = { perSide, level, statMode };
@@ -65,7 +67,7 @@ interface Cell {
 }
 
 function play(seed: number, a: RosterEntry[], b: RosterEntry[], def: CellDef): BattleState {
-  return autoBattle(createBattle({ matchId: `duel-bal-${seed}`, seed, mode, rosters: { P1: a, P2: b } }), { duels: def.duels }).state;
+  return autoBattle(createBattle({ matchId: `duel-bal-${seed}`, seed, rosters: { P1: a, P2: b } }), { duels: def.duels }).state;
 }
 
 /** 로그를 따라가며 「일기토 효과를 두른 채 친 공격」을 센다 */
@@ -138,7 +140,7 @@ for (const def of cells) out.set(def.key, measure(def));
 const elapsed = Number(process.hrtime.bigint() - started) / 1e9;
 
 const growthNote = level === 1 ? 'Lv1 (성장 없음)' : `Lv${level} · 능력 ${statMode} · 책략 ${level - 1}종`;
-console.log(`\n일기토 · 설전 ${mode} · ${growthNote} · 시드 ${seeds} × 2방향 = 칸마다 ${seeds * 2}판 — ${elapsed.toFixed(0)}초`);
+console.log(`\n일기토 · 설전 ${sizeLabel} · ${growthNote} · 시드 ${seeds} × 2방향 = 칸마다 ${seeds * 2}판 — ${elapsed.toFixed(0)}초`);
 console.log(['칸', '남군 승 ±95%', '비교', '남군 승 차 ±SE', '판 길이 차(일) ±SE', '시간 중앙', '90%', '무승부', '대결/판', '남군이 건 것 승률', '효과 공격', '고유기술/판'].join(' | '));
 const compare: Record<string, string> = { both: 'off', p1: 'off' };
 for (const def of cells) {

@@ -64,9 +64,9 @@ npm run look:growth  # 첫 증축의 길 눈 확인 — 안내를 켜고 메인 
 npm run look:doneLang # 완료 팝업 열 언어 — 도시 증축 · 건물 일곱 완료의 제목 · 큰 글씨가 한 줄인지(5173 · 게임 API 필요)
 npm run look:firstSquad # 첫 편성 눈 확인 — 안내를 켜고 부대 관리 → 새 편성 → 부대원 → 배치 미션 → 부대 현황(5173 · 게임 API 필요)
 npm run db:check     # Supabase 점검 — 스키마 · RLS · Auth 설정 · 서비스 키 (읽기만). 운영은 db:check:prod
-npm run balance:siege -- 1000 --mode 5v5 --level 9   # 수성전 밸런스 — 수비 방침 × 공격 전략, 짝지은 승률 · 표준오차 (6벌 병렬로 약 2시간)
+npm run balance:siege -- 1000 --size 5 --level 9   # 수성전 밸런스 — 수비 방침 × 공격 전략, 짝지은 승률 · 표준오차 (6벌 병렬로 약 2시간)
 npm run duel         # 일기토 · 설전 그림 굽기 — 아이콘 13 · 라벨 · 배경 · 섬광 (그 뒤 npm run ui)
-npm run balance:duel -- 1000 --mode 3v3 --level 1   # 일기토 · 설전 밸런스 — 대결 AI · SP MAX 버프, 짝지은 비교
+npm run balance:duel -- 1000 --size 5 --level 1   # 일기토 · 설전 밸런스 — 대결 AI · SP MAX 버프, 짝지은 비교
 npm run smoke:duel   # 일기토 · 설전 스모크 — 데모 판으로 물음 → 신청 → 합 → 받는 팝업 (Vite만 필요)
 npm run smoke:meta   # 메타 스모크 — 약 12분. 10분 제한이 있는 도구에서는 반드시 백그라운드로 (아래 「Target crashed」 참조)
 ```
@@ -123,7 +123,8 @@ TypeScript는 타입 검사와 `.d.ts` 생성에만 쓴다(`emitDeclarationOnly`
   룰 엔진의 `RosterEntry`는 평면 형식 그대로이고 펴는 자리는 `toRosterEntries()` 하나다.
 - **부대는 장수의 「소속」이지 「스냅샷」이 아니다 — 레벨을 들지 않는다** (2026-09-16,
   2026-08-18의 「레벨 상한 눈금」을 뒤집음). `RosterPick`은 `{piece, officer}` 둘뿐이고
-  한 장수가 여러 부대에 동시에 소속된다. 어느 부대에서든 **지금 보유 레벨 그대로** 서며,
+  **한 장수는 한 자리에만 선다**(2026-11-30 부대 통합 — 공격대 · 수비대 · 농지 보초병 사이에 겹치지 않는다, 저장하는 쪽이
+  다른 자리에서 빼 온다 `releaseOfficers`. 그전 09-16 ~ 11-29에는 여러 부대에 동시에 소속됐다). 그 자리에서 **지금 보유 레벨 그대로** 서며,
   레벨·능력 선택·책략은 **궁궐(레벨업·둔갑천서)에서만** 바뀐다. 부대마다 레벨을 낮추던
   하향 눈금은 **레벨업을 해도 부대에 옛 눈금이 남아** 「반영이 안 된다」로 읽히고 부대마다
   손으로 올려야 해서 걷어 냈다. 성장 스택을 자르던 `cap` 인자도 함께 없앴다 — 남기면
@@ -329,7 +330,7 @@ TypeScript는 타입 검사와 `.d.ts` 생성에만 쓴다(`emitDeclarationOnly`
   `overflow: auto | scroll`은 쓰지 않는다(그날 32곳을 `hidden`으로 바꿨다 — 넘친 것은 이제 잘려 보이니 그 화면을 고친다).
   **한 축만 `hidden`으로 적지 않는다** — `overflow-y: hidden`만 두면 브라우저가 다른 축을 `auto`로 계산해 가로로 스크롤된다
   (돌아가는 섬광 `BlinkGlow`가 용병 시장에 가로 스크롤을 만든 까닭). `overflow: hidden` 하나로 적는다. 뿌리(`html` · `body` · `#root` · `#frame` · `.scr`)와
-  스크롤 막대는 `style.css` 맨 끝의 「스크롤 없음」 규칙이 막는다. 예외는 개발용 장수 카드 목록(`MarketScreen`의 devtools) 하나다.
+  스크롤 막대는 `style.css` 맨 끝의 「스크롤 없음」 규칙이 막는다. 예외는 없다(옛 예외 — 장터의 개발용 장수 카드 목록 — 은 화면째 없어졌다, 2026-12-10 CSS 걷기).
 - **판 안에 숨었다가 조작에 따라 나타나는 안내 · 오류 줄을 만들지 않는다** (2026-11-19 기획자 — 판 크기가 출렁인다).
   빤한 것(이름 변경 판의 「같은 이름」처럼 그 판에 들어온 까닭으로 알 수 있는 것)은 단추만 막고 말하지 않는다. 말이 필요하면 —
   막힌 이유든 서버 거절 · 실패든 — **`Say`**(`screens/Steward.tsx`)로 그 자리의 사람(내관 · 무관 · 학사 · 농부 · 의원 · 대장장이)이
@@ -641,7 +642,7 @@ TypeScript는 타입 검사와 `.d.ts` 생성에만 쓴다(`emitDeclarationOnly`
 - **판 크기는 판마다 다르다 — 판 안을 묻는 자리는 `state.boardSize`를 읽는다** (2026-09-21).
   도적떼 방어전(GDD §5.11)이 25×15라 `FORMULA.board`(25×20)를 읽으면 판 밖 5행으로 걸어
   나가고, 화면은 빈 칸을 그리고 클릭이 판 밖을 짚는다. 엔진은 `inBounds(p, size)` ·
-  `deployZoneOf(state, side)`, 전투 화면은 `BoardDims`(`battle/layout.ts`)다. `deployZone(mode, side)`는
+  `deployZoneOf(state, side)`, 전투 화면은 `BoardDims`(`battle/layout.ts`)다. `deployZone(side)`는
   **대전만 다루는 자리**(부대 배치 편집기)의 것이다. 대전이 아닌 판은 `BattleMode`에 값을 더하지
   않고 `BattleConfig.scenario`로 가른다 — `BattleMode`는 전투력·보상·전적 표의 열쇠라서다.
 - **전투 안에서 장수를 찾는 자리는 `combatantById`다 — `officerById`는 260명뿐이다** (2026-09-21).
@@ -840,19 +841,19 @@ TypeScript는 타입 검사와 `.d.ts` 생성에만 쓴다(`emitDeclarationOnly`
   이음매는 흰색이다 — 앞이 흰색으로 끝나고 뒤가 흰색에서 시작해야 화면이 바뀌는 순간이 안 보인다.
   로그인하는 `*_ux` 도구들은 이제 [입장] 뒤 약 4초 동안 하늘 층이 메인을 덮는다 — Playwright의 `click`은 가려진 동안 기다렸다 누르므로 그대로 돈다.
 - **보상은 「센가 약한가」 × 승 · 무 · 패 네 줄이고, 무승부는 패배 줄이다** (2026-10-27). 경계는 `rewardTier()` 하나 (`상대 전투력 ≥ 내 전투력 − MATCH_BAND`면 센 상대) — 화면이 「보상이 줄어듭니다」를 띄울 때도 그것을 부른다. 표는 `economy.json`(← `ECONOMY.battleRewards`)이고 `rewards.ts`는 읽기만 한다. **무승부 택1과 `/battle/draw-result`는 없어졌다** — 위 H3c · H3d · 시장 아이템 절이 그 경로를 말하는 것은 그때의 기록이다. 랭킹의 정렬 값은 **승점**(이긴 판마다 `winPoints()` = 100 × (1 − 예상 승률), `RecordTally.points`)이고 읽는 자리는 `battleScore()` 하나다. 공성전 · 야전 설계는 GDD §8.8(아직 미구현).
-- **부대는 칸 넷 고정이다 — 모드마다 공격대 하나 · 수비대 하나, 부대 id = 칸 id(`atk-3v3` …), 이름 없음** (2026-11-14 부대 개편, 저장 형식 v8 —
-  `Design/부대개편_공격대수비대.md`). 빈 칸은 `squads` 배열에 없다. 남에게 보이는 부대 이름(`squadName` — `defenses.squad_name` · 대기열 · 선전포고 · 공성전)은
-  **도시 이름**이고, 내 이력의 `mySquad`는 **칸 id**(부대 전적을 그 칸에 센다 — 온라인은 enlist의 `squadId`가 싣는다)라 화면이 `squadText()`로 「3vs3 공격대」로 그린다.
+- **부대는 칸 둘 고정이다 — 공격대 하나 · 수비대 하나, 각 3 ~ 5명(King 필수), 부대 id = 칸 id(`atk` · `def`), 이름 없음** (2026-11-30 부대 통합 —
+  `docs/부대통합/로드맵.md`. 그전 2026-11-14 부대 개편(저장 형식 v8, `Design/부대개편_공격대수비대.md`)은 모드마다 둘씩 칸 넷 `atk-3v3` …). 빈 칸은 `squads` 배열에 없다. 남에게 보이는 부대 이름(`squadName` — `defenses.squad_name` · 대기열 · 선전포고 · 공성전)은
+  **도시 이름**이고, 내 이력의 `mySquad`는 **칸 id**(부대 전적을 그 칸에 센다 — 온라인은 enlist의 `squadId`가 싣는다)라 화면이 `squadText()`로 「공격대」 · 「수비대」로 그린다.
   출정 · 매칭 · 선전포고를 거는 쪽은 **공격대**, 선전포고를 받는 쪽은 **수비대**로 선다(서버의 `declareWarAction` · `replyWarAction`이 칸을 본다).
-  옛 계정은 `migrateProfile()`이 접는다 — 수비대 = 옛 수비군, 공격대 = 나머지 중 가장 최근에 싸운 부대 → 전투력 최고 → 수비대 복사, 나머지는 버린다.
-  **도구가 부대를 손으로 심을 때는 칸 id로 심는다** — `sq1` 같은 옛 id는 v8 되접기가 조용히 버린다.
+  옛 계정은 `migrateProfile()`이 접는다(v8: 수비대 = 옛 수비군, 공격대 = 나머지 중 가장 최근에 싸운 부대 → 전투력 최고 → 수비대 복사 · 부대 통합: 모드 칸 넷 → 둘).
+  **도구가 부대를 손으로 심을 때는 칸 id(`atk` · `def`)로 심는다** — `sq1` · `atk-3v3` 같은 옛 id는 되접기가 조용히 버린다.
 - **덜 찬 부대도 저장된다 — 판에 서는 자리가 성립을 본다** (2026-11-17 기획자, `history/2026-11-17_부대편집_농지틀.md`). 칸은 빈 칸 · 덜 참 · 완성 셋이고
   (`squadStateAt`), 저장은 모양만 본다(`validateSquadShape` — 정원 이하 · 겹침 없음 · 보유 장수). 되접기도 덜 찬 부대를 남긴다. 판에 세우는 자리 —
   `attackSquadOf` · `garrisonOf` · `warSquadView` · `warEnlist` · `squadDeployment` · `squadPower` — 는 전부 `validateSquad`로 거른다.
   **판에 세우는 자리를 새로 만들면 `squadAt`을 그대로 쓰지 말고 성립을 본다** — 안 보면 덜 찬 부대가 판까지 가서 `createBattle`에서 던진다.
   첫 편성 안내(`firstSquadPending`)도 「칸이 있다」가 아니라 「완성된 공격대가 있다」다. 부대 편집은 [부대 저장] 한 번에 부대 · 배치 · 방침 · 아이템을
   얹는다(`saveSquadSlot` — 부대원이 없으면 칸을 비운다) — 부대 현황 화면과 [부대 비우기]는 없어졌다.
-- **수비군은 저장하지 않고 읽을 때 낸다 — `garrisonOf()` 하나** (2026-10-27, GDD §8.8). 그 모드의 **수비대 칸**이 성립하면 그것(2026-11-14 — 그전에는 고른 부대 아니면 첫 부대). 출정 조건(`sortieGate`)이 두 모드의 수비군을 본다(튜토리얼 → 수비군 → 도적떼). 서버는 계정을 쓰는 트랜잭션 안에서 수비군 스냅샷을 **`defenses` 표**에 맞춘다(`server-api/src/defenses.ts`) — **그래서 새 서버 코드는 표가 없으면 계정 쓰기가 전부 실패한다.** 운영에 올리기 전에 `npm run db:migrate:prod`가 먼저다(표가 생기기 전 계정의 줄도 그때 채운다). 시험 계정을 심는 도구는 3v3 · 5v5 부대를 함께 심는다 (`meta/test/fixtures.ts`의 `withGarrisons`) — 안 그러면 출정 문에서 막힌다.
+- **수비군은 저장하지 않고 읽을 때 낸다 — `garrisonOf()` 하나** (2026-10-27, GDD §8.8). **수비대 칸**(`def`)이 성립하면 그것(2026-11-14 — 그전에는 고른 부대 아니면 첫 부대 · 2026-11-30 부대 통합으로 모드마다 하나 → 계정에 하나). 출정 조건(`sortieGate`)이 수비군을 본다(튜토리얼 → 수비군 → 도적떼). 서버는 계정을 쓰는 트랜잭션 안에서 수비군 스냅샷을 **`defenses` 표**에 맞춘다(`server-api/src/defenses.ts`) — **그래서 새 서버 코드는 표가 없으면 계정 쓰기가 전부 실패한다.** 운영에 올리기 전에 `npm run db:migrate:prod`가 먼저다(표가 생기기 전 계정의 줄도 그때 채운다). 시험 계정을 심는 도구는 공격대 · 수비대를 함께 심는다 (`meta/test/fixtures.ts`의 `withGarrisons`) — 안 그러면 출정 문에서 막힌다.
 - **공성전은 AI 대전이다 — 상대만 다르다** (2026-10-27, GDD §8.8 단계 2). 서버에 굳힌 판(`AiBattleState`)에 `defender`가 있으면 공성전이고, 시작 · 덧붙이기 · 정산 · 60분 방치는 AI 대전 함수 그대로다 — **공성전 전용 경로를 새로 만들지 않는다.** 수비군의 북군 배치는 재생기의 `aiDeploy`이고, 화면의 첫 판과 서버 재생이 **같은 `openReplay()`**로 판을 연다(따로 깔면 둘이 갈린다). 상대 모양(`MatchOpponent.kind`)은 공성전도 `online`이지만 **전적 갈래는 `siege`**다(2026-10-28) — 그래서 전투 화면의 「온라인이면 `'settled'`를 기다린다」는 **방에 붙은 판(`online` 판정 주체)일 때만**이고 정산 갈래는 `ai`가 있는가로 가른다. 방어 기록(`defense_log`)은 **공격자의 계정을 쓰는 트랜잭션** 안에서만 덧붙인다(정산의 `onWrite` · `transact`의 방치 감지) — 방어자의 행은 안 잡는다. **접속 중인 도시는 공성전으로 못 친다**(단계 3, 2026-10-28) — 판정은 meta의 `isPresent()`(시각은 서버 시계), 표는 `presence`(`profiles`에 안 적는다), 거절은 `/siege/match`가 **그 순간**을 다시 읽어서 한다(목록은 낡는다). 핑을 보내는 자리는 `App.tsx` 하나. **접속 중인 도시에는 선전포고**(단계 4, `meta/war.ts`) — 걸음의 만료는 저장하지 않고 읽을 때 내고(`warStatusAt`), 받은 선전포고는 핑 응답에 실려 오며, 수락된 방은 `BattleRoom`의 `war` 옵션이 **계정에서 낸 명단으로** 연다(클라 편성을 안 쓴다). 그 방은 만들며 게임 API를 불러 몇 초가 걸리고 Colyseus는 동시 `joinOrCreate`를 0.5초만 묶으므로 **늦게 온 쪽은 다시 붙는다**(`connectWarBattle`) — 먼저 붙은 쪽이 `started`로 옮기니 화면은 `started`에서도 붙는다. **방어 기록의 리플레이는 수만 다시 두므로 규칙 버전에 묶인다**(단계 5) — `REPLAY_VERSION = ENGINE_REVISION.DATA_HASH`(`rules/replayVersion.ts`), 데이터 몫은 저절로 바뀌지만 **엔진이 같은 수에서 다른 판을 내게 고쳤으면 `ENGINE_REVISION`을 올린다** — `rules/test/replayVersion.test.ts`의 황금 재생이 깨지며 묻는다(안 올리면 옛 기록이 실제와 다른 판을 보여 준다). 리플레이 판정 주체는 `ReplayTransport`이고 관전에서 아군 자리는 `Playback.viewSide` 하나가 정한다.
 - **수비군 방침이 실린 공성전은 수성전 판이다 — 방침 AI는 `policyTurn()` 하나** (2026-10-30, GDD §8.8 단계 6). 판은 `scenario: 'siege'`(성채 3×3 · 북군 군량고 없음 · 60일이면 수비 승, 좌표는 `rules/siege.ts` 하나)이고, 방침(`BattleState.policy`)이 실린 진영의 차례만 `takeTurn`이 `rules/policy.ts`로 넘긴다 — **기본 AI 경로는 손대지 않는다**(손대면 황금 재생이 깨지고 `ENGINE_REVISION`을 올려야 한다). 계정에는 `Squad.policy`(칸마다 없으면 기본 — 그때그때 낸다), 판에는 `resolvePolicy()`가 낸 값(성립 안 하는 줄을 뺀다)이 스냅샷 → `AiBattleState.defender.policy` → 방어 기록 `replay.policy`로 **같은 값**이 흐른다. **판을 가르는 것은 `defender.policy`가 있는가**다 — 없는 옛 판 · 옛 방어 기록은 야전 판으로 다시 둔다. 되접기는 그 방침을 **다듬지 않고 그대로** 담는다(한 글자라도 바뀌면 서버 재생이 갈린다). 시험이 떨어지면 함수를 의심하기 전에 **자리가 정말 그 상태인지 먼저 잰다** — 조우 검사가 떨어지자 `threatRangeFor`가 적의 칸을 뺀다고 짐작해 함수를 하나 더 만들었는데, 이 게임의 Rock은 대각선으로 쳐서 그 자리가 애초에 조우가 아니었다.
 - **방침의 값은 `npm run balance:siege`가 잰다 — 「방침대로 움직이는가」와 「방침이 득이 되는가」는 다른 검사다** (2026-10-31). 단계 6의 회귀는
