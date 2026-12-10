@@ -389,8 +389,14 @@ export function autoRaid(profile: PlayerProfile, nowMs: number, expectWin?: bool
   return {
     ...profile,
     grain: profile.grain - f.loot,
+    ...(f.win ? { raidWins: raidWinsOf(profile) + 1 } : {}),
     raid: { ...raid, status: f.win ? 'won' : 'lost', loot: f.loot, auto: true, settledAt: at },
   };
+}
+
+/** 도적떼를 막아 낸 횟수 — 직접 전투 · AI 자동전투의 승리 (`PlayerProfile.raidWins`, 없으면 0) */
+export function raidWinsOf(profile: PlayerProfile): number {
+  return profile.raidWins ?? 0;
 }
 
 // ── 전투 (서버) ─────────────────────────────────────────────
@@ -519,7 +525,7 @@ export function settleRaid(profile: PlayerProfile, end: RaidBattleEnd, nowMs: nu
 
   if (end.winner === GUARD_SIDE) {
     const { profile: rewarded, rewards } = grantBattleRewards(next, RAID_WIN_REWARD, raid.battle.seed, 'raid');
-    return { ...rewarded, raid: { ...raid, status: 'won', loot: 0, rewards, settledAt: at } };
+    return { ...rewarded, raidWins: raidWinsOf(rewarded) + 1, raid: { ...raid, status: 'won', loot: 0, rewards, settledAt: at } };
   }
   if (end.winner === null) {
     return { ...next, raid: { ...raid, status: 'drawn', loot: 0, settledAt: at } };

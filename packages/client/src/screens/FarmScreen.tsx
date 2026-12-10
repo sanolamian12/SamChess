@@ -36,7 +36,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
   buildingLevel, heldItemOf, grainPerHour, guardSlots, guardsOf, isInjured, officerDuty, officerRankRows,
-  setGuards, toRosterEntries, unitSumPower, validateGuards,
+  raidWinsOf, setGuards, toRosterEntries, unitSumPower, validateGuards,
 } from '@samchess/meta';
 import type { PlayerProfile, RosterPick } from '@samchess/meta';
 import type { OfficerId, PieceType } from '@samchess/rules';
@@ -145,9 +145,10 @@ function GuardLine({ profile }: { profile: PlayerProfile }): React.JSX.Element {
             label={t(state === 'done' ? 'farm.guards.full' : 'farm.guards.partial')} className="bar-force-badge bar-force-ok" />
         </>
       )}
-      <span className="bar-force-v" data-field="slots">
-        <GameIcon name="guard" label={t('farm.info.guardsLabel')} />
-        <span className="bar-force-vr"><b className="v">{guards.length}/{slots}</b></span>
+      {/* 맨 오른쪽 — 도적떼를 막아 낸 횟수(직접 · AI 자동 승리, 2026-12-10 기획자). 넉 자리까지 오른쪽 정렬 */}
+      <span className="bar-force-v" data-field="raidWins" data-n={raidWinsOf(profile)}>
+        <GameIcon name="rec-win" label={t('farm.guards.wins')} />
+        <span className="bar-force-vr"><b className="v">{Math.min(raidWinsOf(profile), 9999)}</b></span>
       </span>
     </div>
   );

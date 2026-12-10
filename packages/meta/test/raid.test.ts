@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 import { createBattle } from '@samchess/rules';
 import type { Intent, OfficerId, PieceType } from '@samchess/rules';
 import {
+  raidWinsOf,
   RAID_ABANDON_MS, RAID_LAST_CALL_MS, RAID_RESPONSE_MS, addSquad, appendRaidIntents, autoRaid, canAutoRaid, canStartRaid, createProfile, guardSlots,
   REWARD_TABLE, grantBattleRewards, guardsOf, guardsTakenBy, initialBuildings, migrateProfile, newInstance, officerDuty, raidActive,
   raidAbandonRemainingMs, raidAbandoned, raidBattleConfig, raidBlocksSortie, raidDay, raidIntentsOf, raidLastCall, raidLoot,
@@ -466,6 +467,21 @@ describe('자동 전투 — 전투력으로 결말 (2026-11-27)', () => {
     assert.equal(canAutoRaid(p, T0 + RAID_RESPONSE_MS).ok, false);
     const fighting = startRaid(setGuards(p, [P('King', 'gwan-u')]), T0 + MIN, 7);
     assert.equal(canAutoRaid(fighting, T0 + 2 * MIN).ok, false);
+  });
+
+  it('막아 낸 횟수 — 직접 · 자동 승리만 세고, 되접기를 지나도 남는다 (2026-12-10)', () => {
+    const fighting = (guards: RosterPick[]): PlayerProfile => startRaid(setGuards(spawned(3), guards), T0 + MIN, 77);
+    const won = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P1', banditsAlive: 0, fallen: [] }, T0 + 5 * MIN);
+    assert.equal(raidWinsOf(won), 1);
+    const lost = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P2', banditsAlive: 1, fallen: [] }, T0 + 5 * MIN);
+    assert.equal(raidWinsOf(lost), 0, '패배는 안 센다');
+    const drawn = settleRaid(fighting([P('King', 'yu-bi')]), { winner: null, banditsAlive: 1, fallen: [] }, T0 + 5 * MIN);
+    assert.equal(raidWinsOf(drawn), 0, '무승부는 안 센다');
+    assert.equal(raidWinsOf(surrenderRaid(spawned(2), T0 + MIN)), 0, '항복은 안 센다');
+    assert.equal(raidWinsOf(autoRaid(spawned(2), T0 + MIN)), 0, '자동 패배는 안 센다');
+    const autoWon = autoRaid({ ...setGuards(spawned(2), [P('King', 'gwan-u'), P('Queen', 'jo-un')]), raidWins: 41 }, T0 + MIN);
+    assert.equal(raidWinsOf(autoWon), 42);
+    assert.equal(raidWinsOf(migrateProfile(JSON.parse(JSON.stringify(autoWon)))!), 42);
   });
 
   it('auto 표시는 되접기를 지나도 남는다', () => {

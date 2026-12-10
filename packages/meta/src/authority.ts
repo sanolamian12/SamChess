@@ -66,7 +66,7 @@ export const SERVER_OWNED_FIELDS = [
   // 잉여 카드 — 가챠 · 정산 · 레벨업이 쌓고 `POST /market/surplus`만 쓴다 (2026-11-24)
   'surplusCards',
   // 도적떼 — 출몰·정산이 서버 시계로만 일어난다 (GDD §5.11). `farmGuards`는 클라이언트 것이다
-  'raid',
+  'raid', 'raidWins',
   // 태학 연구 — 전투의 책략을 바꾼다 (GDD §5.12). `POST /academy/*`만 바꾼다
   'academy',
   // 시장 아이템 — 금화로 산다 (GDD §6.5). `marketCarry`(누가 들고 갈지)는

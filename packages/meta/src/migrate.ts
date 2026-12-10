@@ -166,6 +166,8 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   // 수비군 고르기(`garrison`, 2026-10-27)는 v8에서 없어졌다 — 수비대 칸이 곧 수비군이다
   const raid = readRaid(raw.raid);
   if (raid) profile.raid = raid;
+  // 도적떼를 막아 낸 횟수(2026-12-10) — 더해지기만 해서 버전을 안 올린다. **여기 없으면 읽을 때마다 0으로 돌아간다**
+  if (Number.isSafeInteger(raw.raidWins) && (raw.raidWins as number) > 0) profile.raidWins = raw.raidWins as number;
   // AI 대전(2026-10-15) — **여기 없으면 서버가 읽을 때마다 버려 같은 판을 다시 정산할 수 있게 된다**
   const aiBattle = readAiBattle(raw.aiBattle);
   // v8 이하의 판은 옛 칸으로 싸우던 판 — 부대가 버려졌으니 부대 없이 나간 판(`null`)이다

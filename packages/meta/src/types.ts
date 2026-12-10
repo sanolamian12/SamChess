@@ -363,6 +363,12 @@ export interface PlayerProfile {
    */
   raid?: RaidState;
   /**
+   * **도적떼를 막아 낸 횟수** (2026-12-10 기획자 — 보초병 배치 화면의 머리 줄). 직접 전투 · AI 자동전투의 승리만 센다
+   * (항복 · 패배 · 무승부는 안 센다). 없으면 0 — 이 칸이 생기기 전의 승리는 기록이 없어 세지 않는다.
+   * **서버 소유다**(`SERVER_OWNED_FIELDS`) — 올리는 자리는 `settleRaid` · `autoRaid` 둘뿐이다.
+   */
+  raidWins?: number;
+  /**
    * **진행 중인 AI 대전** (2026-10-15) — 끊겨도 같은 자리에서 이어 두고, 같은 판을 두 번 정산하지 못하게 한다.
    * 없으면 서버에 적힌 AI 대전이 없다. **서버 소유다**(`SERVER_OWNED_FIELDS`) — `aiBattle.ts` 머리말.
    */

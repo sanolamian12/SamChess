@@ -50,6 +50,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     'cityName', 'cityNameChangedAt',
     // 도적떼(2026-09-21) — 출몰·정산이 서버 시계로만 일어난다. 파수꾼(`farmGuards`)은 클라이언트 것이다
     'raid',
+    // 도적떼를 막아 낸 횟수(2026-12-10) — 정산(`settleRaid` · `autoRaid`)만 올린다
+    'raidWins',
     // 태학 연구(2026-09-22) — 전투의 책략을 바꾼다. `POST /academy/*`만 정한다
     'academy',
     // 시장 아이템 — 금화로 산다 (2026-09-23, GDD §6.5). `marketCarry`는 여기 없다:
@@ -86,6 +88,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       ...base, gold: 30, gachaPool: { seed: 11, drawn: 7 }, surplusCards: 3, cards: { [who!]: 2 } as PlayerProfile['cards'],
       cityNameChangedAt: T0,
       raid: { day: '2026-09-21', bandits: 5, spawnedAt: T0, grainAtSpawn: 40, status: 'pending' },
+      raidWins: 3,
       academy: { done: [], research: { level: 1, tactic: 'jeung-pok-plus' as TacticId, startedAt: T0 } },
       marketOwned: { 'tang-yak': 1 },
       marketInPlay: [{ officer: who!, item: 'tang-yak', battle: 'online' }],
@@ -111,6 +114,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       cityName: '남의성', cityNameChangedAt: 0,
       // 도적떼를 「이미 이겼다」로 적는다 — 약탈을 피하고 출정의 막힘도 푼다
       raid: { day: '2026-09-21', bandits: 5, spawnedAt: T0, grainAtSpawn: 40, status: 'won', loot: 0 },
+      // 막아 낸 횟수를 불린다 — 보초병 배치 화면의 머리 줄에 뜬다
+      raidWins: 9999,
       // 태학 연구를 1시간 기다리지 않고 「끝났다」로 적는다 — 개량형으로 싸운다
       academy: { done: [{ level: 1, tactic: 'jeung-pok-plus' as TacticId, doneAt: 0 }] },
       // 금화를 안 쓰고 아이템을 채워 넣는다 — 보관함 상한을 넘겨 쌓는다
