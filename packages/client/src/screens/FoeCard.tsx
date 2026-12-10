@@ -60,7 +60,8 @@ const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'E'];
  * 보상 한 단 — 카드 줄(그 카드가 나올 수 있는 등급 배지들 + 카드 × n), 그 밑 한 줄에 자재 · 군량(그래야 가장 많은 야전 승리도 석 줄).
  * 같은 풀의 카드는 한 줄로 모은다. 정산이 주는 줄(`rewardSpecOf`)에서 내고 0인 칸은 안 적는다
  */
-function RewardLines({ spec, points }: { spec: RewardSpec; points?: number | null | undefined }): React.JSX.Element {
+/** 보상 줄 — 두루마리 종이 안의 목록. 도적단 퇴치 화면(`RaidPrepScreen`)도 같은 줄을 쓴다 */
+export function RewardLines({ spec, points }: { spec: RewardSpec; points?: number | null | undefined }): React.JSX.Element {
   const cards: { grades: string[]; n: number }[] = [];
   for (const c of spec.cards) {
     const grades = GRADE_ORDER.filter((g) => (c.owned as readonly string[]).includes(g) || (c.fresh as readonly string[]).includes(g));

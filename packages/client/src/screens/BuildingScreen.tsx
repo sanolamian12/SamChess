@@ -33,15 +33,13 @@ import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 
-export function BuildingScreen({ profile, building, onBack, onChange, onRaidFight, raidBusy }: {
+export function BuildingScreen({ profile, building, onBack, onChange, onRaid }: {
   profile: PlayerProfile;
   building: ExtBuildingId;
   onBack: () => void;
   onChange: (next: PlayerProfile) => void;
-  /** 농지의 [도적단 퇴치] — 메인의 단추와 같은 길(App이 서버에 시작을 시킨다) */
-  onRaidFight: () => void;
-  /** 시작 요청이 가는 중 — 단추를 막는다 */
-  raidBusy: boolean;
+  /** 농지의 [도적단 퇴치] — 도적단 퇴치 화면으로 */
+  onRaid: () => void;
 }): React.JSX.Element {
   useLang();
   const row = buildingRows(profile).find((r) => r.id === building);
@@ -55,7 +53,7 @@ export function BuildingScreen({ profile, building, onBack, onChange, onRaidFigh
   }
   // 농지도 제 상태(파수꾼 · 오늘의 도적떼)가 있어 넘긴다 (GDD §5.11, 2026-09-21)
   if (building === 'farm') {
-    return <FarmScreen profile={profile} onBack={onBack} onChange={onChange} onFight={onRaidFight} fightBusy={raidBusy} />;
+    return <FarmScreen profile={profile} onBack={onBack} onChange={onChange} onRaid={onRaid} />;
   }
   // 태학 — 책략 개량 연구 (GDD §5.12, 2026-09-22). 이로써 넷 다 제 화면을 갖는다
   if (building === 'academy') {

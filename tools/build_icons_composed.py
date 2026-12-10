@@ -492,6 +492,8 @@ def build() -> dict[str, Image.Image]:
         "ic_mode_3v3_foe": pieces_row(["rock", "king", "bishop"], [0, .06, 0], .62, .78, side="foe"),
         "ic_mode_5v5_foe": pieces_w(["pawn", "king", "knight"], ["rock", "bishop"], side="foe"),
         # 병영 부대 판의 공격군 표 (2026-12-01 기획자) — 교차한 칼(`button_sword-cross.png`)을 금테 메달에. 수성군 표(튜토리얼 「다음」 투구 메달)와 짝
+        # 보초병 배치 화면의 머리 한 줄 표 (2026-12-10 기획자) — 농지 「보초병 배치」 제목의 투구(`facility/ic_guard.png`)를 같은 금테 메달에
+        "ic_guard_badge": medal(trim(Image.open(icon_path("ic_guard")).convert("RGBA")), bg=DARK, fill=.84),
         "ic_mode_attack_badge": medal(trim(Image.open(ICONS / "button_sword-cross.png").convert("RGBA")), bg=DARK, fill=.84),
         # 병영 부대 판의 전투력 표 (2026-12-01 기획자) — 레벨업 축하 그림(`celebrate_levelup.png`)을 같은 금테 메달에
         "ic_stat_power_badge": medal(trim(Image.open(ICONS / "celebrate_levelup.png").convert("RGBA")), bg=DARK, fill=.86),

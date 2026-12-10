@@ -7,17 +7,21 @@
  * │   농지 Lv3        │   🌾 +6/시간        │
  * │ 도적단 출현 (3 명)    출현 (09:31 후 전투)│   ← 수는 출몰한 순간에 굳은 값. 상태는 오른쪽 벽 —
  * └──────────────────────────────────────┘      출현 붉음 · 약탈 회색 · 퇴치 완료 파랑(둥근 승리 인장)
- * ┌ 보초병 배치 (1/3 명) ─────────────────┐   ← 들어오자마자 보이고, 여기서 다 한다
- * │ 기물  명단          레벨  상태  병기구   │
- * │ ♚    (꼬마) 가후    Lv5   건강   [검]    │   ← 누르면 장수 카드 — 붉은 [해제하기] · [뒤로 가기]
- * │ ♜    ~~ 부대원 지정 ~~(옥색 붓 획)    │   ← 누르면 장수 일람 팝업(줄 → 카드의 [선택하기])
- * │ ♝    ~~ 레벨 4 해금 ~~(주홍 붓 획)       │   ← 자리는 늘 다섯, 못 연 자리는 잠김
+ * ┌ 명령 ─ [ 도적단 퇴치 ] · [ 보초병 배치 ] ┐   ← 화면 바닥. [도적단 퇴치]는 늘 서고, 도적떼가 와 있을 때만 켜진다
+ *                                                (항복 · 퇴치 완료 · 없음이면 꺼짐, 2026-12-10 기획자) → 도적단 퇴치 화면
+ *
+ * [보초병 배치] → 보초병 배치 화면 (2026-12-10 기획자 — 옛 농지 가운데 판을 옮겼다)
+ * [←] 보초병 배치
+ * ┌ (금테 망루) (King) ♜ 2  💪 909  ✔   ♟ 2/3 ┐   ← 병영 부대 한 줄(`ForceLine`)과 같은 꼴(`GuardLine`)
+ * ┌ 기물  명단          상태  병기구 ──────────┐
+ * │ ♚    (꼬마) 가후 Lv5  건강   [검]        │   ← 누르면 장수 상세 — 붉은 [해제하기] · [뒤로 가기]
+ * │ ♜    ~~ 부대원 지정 ~~(옥색 붓 획)        │   ← 누르면 장수 일람 팝업(줄 → 카드의 [선택하기])
+ * │ ♝    ~~ 레벨 4 해금 ~~(주홍 붓 획)        │   ← 자리는 늘 다섯, 못 연 자리는 잠김
  * └──────────────────────────────────────┘
- *          [ 도적단 퇴치 ]                     ← 도적떼가 와 있을 때만
- * ┌ 명령 ─ [ 마을로 가기 ] ─────────────────┐   ← 화면 바닥
+ * ┌ 명령 ─ [ 뒤로 가기 ] ┐                     ← 농지로
  * ```
  *
- * 한 화면이다 — 옛 [보초병 관리] 걸음(2026-09-21 ~ 11-16)은 걷었다. 기물 아이콘을 누르면 기물 바꾸기
+ * 두 걸음은 한 컴포넌트의 상태(`view`)다 — 화면을 나갔다 오면 농지부터. 기물 아이콘을 누르면 기물 바꾸기
  * (King 줄 제외 — 다른 줄의 기물을 고르면 두 줄이 맞바꾼다).
  *
  * 기물 차례는 King 다음 Rock · Bishop · Knight · Pawn(남는 Queen은 바꿀 때 고른다, `layoutOf`). 자리 i는 농지 Lv i+1에
@@ -32,7 +36,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
   buildingLevel, heldItemOf, grainPerHour, guardSlots, guardsOf, isInjured, officerDuty, officerRankRows,
-  setGuards, validateGuards,
+  setGuards, toRosterEntries, unitSumPower, validateGuards,
 } from '@samchess/meta';
 import type { PlayerProfile, RosterPick } from '@samchess/meta';
 import type { OfficerId, PieceType } from '@samchess/rules';
@@ -62,6 +66,7 @@ import type { GameIconName } from '../ui/gameIcon.ts';
 import type { RaidTone } from './raidText.ts';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel } from './LevelBadge.tsx';
+import { OfficerArt } from './OfficerArt.tsx';
 
 /** 도적단 상태 — 글 앞의 그림(없음 · 출현 · 약탈 · 퇴치) */
 const RAID_TONE_ICON: Record<RaidTone, GameIconName> = { none: 'raid-none', alert: 'raid-alert', looted: 'raid-looted', cleared: 'rec-win' };   // 퇴치 완료 = 튜토리얼 클리어의 둥근 승리 인장(2026-11-16 기획자)
@@ -99,17 +104,63 @@ function PieceArt({ piece }: { piece: PieceType }): React.JSX.Element {
   return <img className="frm-piece" src={pieceArtUrl(piece, true)} alt={piece} title={piece} draggable={false} data-field="piece" />;
 }
 
-/** `home`은 들어오자마자 보이는 현황(눌러 보기만), `guards`는 [보초병 관리]로 한 번 더 들어간 고치기 */
+/** 미배치 자리의 검은 장수 — 병영 「미편성」 줄과 같은 실루엣 */
+const UNKNOWN_STAND = 'gwan-u';
 
-export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
+/**
+ * 보초병 한 줄 — 병영 메인의 부대 한 줄(`ForceLine`)과 같은 칸 · 같은 그림 (2026-12-10 기획자).
+ * [금테 망루] [King 얼굴] [기물 수] [전투력] [✔ 다 참 · ⚠ 빈 자리] │ [기물 수/열린 자리].
+ * 전투력은 도적단 퇴치의 「아군」과 같은 값(`unitSumPower` — 파수꾼은 1 ~ 5명이라 부대 전투력의 꼴을 못 쓴다). 아무도 없으면 「미배치」 붓 획
+ */
+function GuardLine({ profile }: { profile: PlayerProfile }): React.JSX.Element {
+  const guards = guardsOf(profile);
+  const slots = guardSlots(profile);
+  const king = guards.find((g) => g.piece === 'King')?.officer ?? null;
+  const state = guards.length === 0 ? 'empty' : guards.length >= slots ? 'done' : 'partial';
+  const power = guards.length ? unitSumPower(toRosterEntries(profile, guards)) : null;
+  return (
+    <div className="bar-force frm-gline" data-field="guardLine" data-state={state} data-n={guards.length} data-max={slots} data-power={power ?? ''}>
+      <GameIcon name="guard-badge" label={t('farm.info.guardsLabel')} className="bar-force-badge frm-gline-badge" />
+      {!king ? (
+        <span className="bar-king bar-king-unknown" data-field="king">
+          <OfficerArt officer={UNKNOWN_STAND} primary="portrait" className="bar-king-img bar-king-shadow" />
+          <b className="bar-king-q">?</b>
+        </span>
+      ) : (
+        <span className="bar-king" data-field="king" title={pickOfficerName(officerById.get(king)!)}>
+          <OfficerArt officer={king} primary="portrait" className="bar-king-img" />
+        </span>
+      )}
+      {state === 'empty' ? (
+        <span className="frm-stroke frm-stroke-locked bar-force-mark" data-field="unformed">
+          <span className="bar-mark-t">{t('farm.guards.none')}</span>
+        </span>
+      ) : (
+        <>
+          <GameIcon name="mode-3v3" label={t('barracks.force.count')} className="bar-force-ic" />
+          <b className="bar-force-num" data-field="count">{guards.length}</b>
+          <GameIcon name="stat-power-badge" label={t('barracks.force.power')} className="bar-force-badge bar-force-pwic" />
+          <b className="bar-force-num bar-force-pw" data-field="power">{power!.toLocaleString()}</b>
+          <GameIcon name={state === 'done' ? 'mk-done-blue' : 'mk-warn'}
+            label={t(state === 'done' ? 'farm.guards.full' : 'farm.guards.partial')} className="bar-force-badge bar-force-ok" />
+        </>
+      )}
+      <span className="bar-force-v" data-field="slots">
+        <GameIcon name="guard" label={t('farm.info.guardsLabel')} />
+        <span className="bar-force-vr"><b className="v">{guards.length}/{slots}</b></span>
+      </span>
+    </div>
+  );
+}
+
+
+export function FarmScreen({ profile, onBack, onChange, onRaid }: {
   profile: PlayerProfile;
   onBack: () => void;
   /** 파수꾼을 바꾼 계정 — 부르는 쪽이 저장한다 */
   onChange: (next: PlayerProfile) => void;
-  /** [도적단 퇴치] — 서버에 시작을 시키고 전투로 가는 일은 App이 한다(메인의 단추와 같은 길) */
-  onFight: () => void;
-  /** 시작 요청이 가는 중 — 두 번 누르지 못하게 */
-  fightBusy: boolean;
+  /** [도적단 퇴치] — 도적단 퇴치 화면으로(싸울지 · 어떻게 싸울지는 거기서 고른다, 2026-12-10 기획자) */
+  onRaid: () => void;
 }): React.JSX.Element {
   useLang();
   const [now, setNow] = useState(() => Date.now());
@@ -125,8 +176,11 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
   const [error, setError] = useState<string | null>(null);
   /** 기물을 바꾸려고 누른 줄 — 기물 고르기 팝업이 떠 있는 동안만 */
   const [swapRow, setSwapRow] = useState<number | null>(null);
+  /** 농지(현황 · 명령) · 보초병 배치 화면 (2026-12-10 기획자) */
+  const [view, setView] = useState<'home' | 'guards'>('home');
 
   const level = buildingLevel(profile, 'farm');
+  const guardsView = view === 'guards' && level > 0;
   const slotCount = guardSlots(profile);
   const guards = guardsOf(profile);
   // 다섯 줄의 기물 — 빈 줄에서 바꾼 기물을 기억하려고 상태로 든다. 보초병이 바뀌면 그것을 품게 다시 맞춘다
@@ -194,8 +248,10 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
       className="scr-place scr-building-farm"
       account={currentSession()?.email ?? null}
     >
-      <PlaceBar title={t('place.farm')} onHome={onBack} />
+      <PlaceBar title={guardsView ? t('farm.info.guardsLabel') : t('place.farm')}
+        onHome={guardsView ? () => { setError(null); setView('home'); } : onBack} />
 
+      {!guardsView && (<>
       {/* 현황판 — 두 칸(레벨 | 🌾 +n/시간) 아래 「도적단 출현」, 그 아래 「파수꾼 배치」와 자리 다섯 */}
       <div className="place-panel frm-status" data-field="status">
         <div className="bst-top frm-top">
@@ -246,16 +302,33 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
         )}
       </div>
 
+      {/* 바닥 명령 판 — [도적단 퇴치](금빛 두루마리 + 노란 네온) · [보초병 배치] (2026-12-10 기획자 — [도적단 퇴치]는 늘 서고,
+          도적떼가 와 있거나 끊긴 판이 있을 때만 켜진다. 누르면 도적단 퇴치 화면 — 거기서 방식을 고르고 싸운다.
+          옛 [마을로 가기] 자리에 [보초병 배치] — 가운데 판이 그 화면으로 옮겨 갔다) */}
       <div className="place-body frm-body-guards">
+        <CmdPanel className="frm-cmd">
+          <button className="btn wide frm-alert-btn" data-field="raidAlertPanel" data-action="raidOpen"
+            disabled={!(level > 0 && (raid?.status === 'pending' || raid?.status === 'fighting'))} onClick={onRaid}>
+            <span className="lbl">{t('farm.raidFight')}</span>
+          </button>
+          <button className="btn wide" data-action="openGuards" disabled={level <= 0} onClick={() => { setError(null); setView('guards'); }}>
+            <span className="lbl">{t('farm.info.guardsLabel')}</span>
+          </button>
+        </CmdPanel>
+      </div>
+      </>)}
+
+      {guardsView && (
+      <div className="place-body frm-body-guards" data-view="guards">
+        {/* 머리 한 줄 — 병영 메인의 부대 한 줄과 같은 꼴(`GuardLine`) */}
+        <section className="place-panel sqd-list frm-gtop" data-field="guardHead">
+          <div className="bar-status"><div className="bar-forces"><GuardLine profile={profile} /></div></div>
+        </section>
         {/* 보초병 배치 판 — 들어오자마자 보이고 여기서 다 한다(2026-11-16 기획자). 자리는 늘 다섯, 농지 레벨이 못 연 자리는 잠김.
             빈 자리 「부대원 지정」 → 장수 고르기, 찬 줄 → 장수 카드의 [해제하기], 기물 아이콘 → 기물 바꾸기(King 줄 제외) */}
         {level > 0 && (
           <section className="place-panel frm-guards" data-field="guardList">
-            {/* 제목 — 「보초병 배치 (n/m 명)」, 왼쪽 벽 (현황판에서 옮겨 왔다) */}
-            <h2 className="cap frm-guards-ttl" data-field="guards" data-count={guards.length}>
-              <GameIcon name="guard" label={t('farm.info.guardsLabel')} text />{' '}
-              <span className="frm-gl-count">{t('farm.info.guardsCount', { n: guards.length, max: slotCount })}</span>
-            </h2>
+            {/* 제목 「보초병 배치 (n/m 명)」은 걷었다 — 머리 한 줄(`GuardLine`)이 그 수를 말한다 (2026-12-10 기획자) */}
             {/* 열 — 기물 · 명단 · 상태 · 병기구 (2026-11-16 기획자). 레벨은 열이 아니라 이름 오른쪽 배지(2026-11-18) */}
             <div className="frm-grow frm-thead" aria-hidden="true">
               <span className="pc">{t('squad.col.piece')}</span>
@@ -344,21 +417,13 @@ export function FarmScreen({ profile, onBack, onChange, onFight, fightBusy }: {
           </section>
         )}
 
-        {/* 바닥 명령 판 — [마을로 가기](2026-11-16 기획자 — 보초병은 위 판에서 바로 고친다).
-            싸워야 할 때만 그 위에 같은 크기의 [도적단 퇴치](금빛 두루마리 + 노란 네온, 2026-11-20 기획자 — 옛 제 판에서 옮겼다).
-            끊긴 판(`fighting`)도 같은 자리에 [전투 재개] — 앱이 상태를 보고 재개로 가른다 (2026-10-15) */}
         <CmdPanel className="frm-cmd">
-          {level > 0 && (raid?.status === 'pending' || raid?.status === 'fighting') && (
-            <button className="btn wide frm-alert-btn" data-field="raidAlertPanel" data-action={raid.status === 'pending' ? 'raidFight' : 'raidResume'}
-              disabled={fightBusy} onClick={onFight}>
-              <span className="lbl">{t(raid.status === 'pending' ? 'farm.raidFight' : 'raid.resume')}</span>
-            </button>
-          )}
-          <button className="btn wide" data-action="toTown" onClick={onBack}>
-            <span className="lbl">{t('farm.toTown')}</span>
+          <button className="btn wide" data-action="guardsBack" onClick={() => { setError(null); setView('home'); }}>
+            <span className="lbl">{stripBackArrow(t('match.back'))}</span>
           </button>
         </CmdPanel>
       </div>
+      )}
 
       {picking && (
         <OfficerPickModal

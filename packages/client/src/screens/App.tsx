@@ -89,6 +89,7 @@ import { RaidBattleScreen, RaidResultScreen } from './RaidBattleScreen.tsx';
 import { TutorialBattleScreen } from './TutorialBattleScreen.tsx';
 import { TutorialListScreen } from './TutorialListScreen.tsx';
 import { RaidAlert } from './RaidAlert.tsx';
+import { RaidPrepScreen } from './RaidPrepScreen.tsx';
 import { AcademyNotice } from './AcademyNotice.tsx';
 import { ackResearchOnServer } from '../meta/city.ts';
 import { pingPresence } from '../meta/presence.ts';
@@ -205,6 +206,8 @@ export type Screen =
   | { name: 'tutorialResult'; id: TutorialId; rewards: BattleRewards | null }
   /** 도적떼 방어전 (GDD §5.11) — 판은 서버가 굳혀 둔 `raid.battle`로 만든다 */
   | { name: 'raidBattle' }
+  /** 도적단 퇴치 — 농지의 [도적단 퇴치]. 방식(직접 · AI 자동)을 고르고 싸우거나 항복한다 (2026-12-10 기획자) */
+  | { name: 'raidPrep' }
   | { name: 'raidResult'; banditsLeft: number; outcomeKind: string | null; error: string | null };
 
 /**
@@ -223,6 +226,7 @@ function sayVisitOf(screen: Screen): string {
     case 'squads': case 'garrisonPolicy': case 'squadEdit': case 'sortie': case 'battle': case 'result':
     case 'tutorials': case 'tutorialBattle': case 'tutorialResult':
       return 'barracks';
+    case 'raidPrep': return 'farm';
     case 'raidBattle': case 'raidResult': return 'raid';
     case 'main': return 'main';
     case 'title': case 'newgame': return screen.name;
@@ -562,7 +566,7 @@ export function App(): React.JSX.Element {
   /** 선전포고가 수락돼 대전 방에 붙었다 — 양쪽 다 이 길로 야전에 든다. 참가비는 방이 열릴 때 서버가 냈다(화면에는 미리 뺀다) */
   const enterWar: WarBattle = (transport, opponent, squad) => {
     setIncomingWar(null);
-    if (profile) { try { setProfileState(spendGrain(profile, squad.picks.length)); } catch { /* 서버 값이 정본이다 — 정산 뒤 다시 읽는다 */ } }
+    if (profile) { try { setProfileState(spendGrain(profile, squad.picks.length, squad.picks.map((p) => p.officer))); } catch { /* 서버 값이 정본이다 — 정산 뒤 다시 읽는다 */ } }
     enterOnline({ picks: squad.picks, seed: 0, squad, opponent }, transport);
   };
 
@@ -632,10 +636,13 @@ export function App(): React.JSX.Element {
     if (!raid) return;
     if (raidAlert) {
       // 떠 있던 알림의 사건이 끝났다(다른 탭에서 싸웠다 등) — 거둔다
-      if (raidAlert !== 'settled' && raidAlert !== 'autoDone' && raid.status !== 'pending') setRaidAlert(null);
+      if (raidAlert !== 'settled' && raid.status !== 'pending') setRaidAlert(null);
       return;
     }
+    // 농지 · 도적단 퇴치 화면에서는 「농지로 가기」를 묻지 않는다 — 이미 거기 있다 (2026-12-10 기획자)
+    const atFarm = screen.name === 'raidPrep' || (screen.name === 'building' && screen.building === 'farm');
     if (raid.status === 'pending') {
+      if (atFarm) return;
       if (profile && raidLastCall(profile, raid, raidNow) && raidAck.current.lastCall !== raid.spawnedAt) setRaidAlert('lastCall');
       else if (screen.name === 'main' && raidAck.current.first !== raid.spawnedAt) setRaidAlert('first');
       return;
@@ -659,7 +666,7 @@ export function App(): React.JSX.Element {
     // 도적떼가 걸려 있는 동안은 배치 · 정탐 곡 (2026-11-27 기획자) — 알림이 뜬 순간부터 그 도적떼가 끝날 때까지:
     // 토벌 판에 들어서기 직전(판은 제 곡) · 항복 정산의 [확인] · 자동 전투 결말의 [확인]. [닫기]로 알림만 닫아도 출몰 중이면 이어진다.
     // 결과 화면 · 판(곡이 따로 정해진 화면)은 건드리지 않는다
-    const raidOn = raidAlert !== null
+    const raidOn = raidAlert !== null || screen.name === 'raidPrep'
       || (raid?.status === 'pending' && (raidAck.current.first === raid.spawnedAt || raidAck.current.lastCall === raid.spawnedAt));
     const raidTrack = raidOn && track && screen.name !== 'result' && screen.name !== 'raidResult' && !NO_ALERT.includes(screen.name);
     if (raidTrack) playBgm('prep');
@@ -709,45 +716,42 @@ export function App(): React.JSX.Element {
       // 그사이 판 안으로 들어갔으면 말할 자리가 없다 — 판이 이미 서 있다
       if (NO_ALERT.includes(screenRef.current)) return;
       setRaidError(e instanceof RaidRequestFailed ? e.message : String(e));
-      // 메인·농지의 단추로 왔으면 알림이 없다 — 이유를 말할 자리로 연다
-      setRaidAlert((k) => k ?? 'first');
+      // 도적단 퇴치 화면은 농부가 그 자리에서 말한다(`raidError`)
     }).finally(() => { raidInFlight.current = false; setRaidBusy(false); });
   };
 
   /**
-   * [자동 전투] (2026-11-27 기획자) — 예측 판을 열고([취소]면 열었던 알림으로), [실행]이면 서버가 같은 셈으로 정산한다.
-   * 보여 준 예측을 함께 보내 그사이 형세가 바뀌었으면 거절받는다 — 그때는 계정을 다시 읽어 새 예측을 보여 준다
+   * 도적단 퇴치 화면의 [전투] — AI 자동전투 (2026-11-27 기획자, 2026-12-10 화면으로 옮김). 보여 준 예측을 함께 보내
+   * 그사이 형세가 바뀌었으면 거절받는다 — 그때는 계정을 다시 읽어 새 예측을 보여 준다. 정산되면 `true` — 연출은 화면이 튼다
    */
-  const raidAutoFrom = useRef<RaidAlertKind>('first');
-  const openRaidAuto = (): void => {
-    if (raidAlert && raidAlert !== 'auto') raidAutoFrom.current = raidAlert;
-    setRaidError(null);
-    setRaidAlert('auto');
-  };
-  const cancelRaidAuto = (): void => { setRaidError(null); setRaidAlert(raidAutoFrom.current); };
-  const runRaidAuto = (expectWin: boolean): void => {
-    if (raidInFlight.current) return;
+  const autoRaid = (expectWin: boolean): Promise<boolean> => {
+    if (raidInFlight.current) return Promise.resolve(false);
     raidInFlight.current = true;
     setRaidBusy(true);
     setRaidError(null);
-    void autoRaidOnServer(expectWin).then((next) => {
+    return autoRaidOnServer(expectWin).then((next) => {
       setProfileState(next);
-      setRaidAlert('autoDone');
+      return true;
     }, (e: unknown) => {
       setRaidError(e instanceof RaidRequestFailed ? e.message : String(e));
       if (e instanceof RaidRequestFailed && e.code === 'raid.autoChanged') void loadProfile().then((p) => { if (p) setProfileState(p); });
+      return false;
     }).finally(() => { raidInFlight.current = false; setRaidBusy(false); });
   };
 
-  const surrenderRaid = (): void => {
+  /** 도적단 퇴치 화면의 [항복](보초병이 없을 때) — 정산되면 `true`. 약탈 연출은 화면이 튼다 */
+  const surrenderRaid = (): Promise<boolean> => {
+    if (raidInFlight.current) return Promise.resolve(false);
+    raidInFlight.current = true;
     setRaidBusy(true);
     setRaidError(null);
-    void surrenderRaidOnServer().then((next) => {
+    return surrenderRaidOnServer().then((next) => {
       setProfileState(next);
-      setRaidAlert('settled');
+      return true;
     }, (e: unknown) => {
       setRaidError(e instanceof RaidRequestFailed ? e.message : String(e));
-    }).finally(() => setRaidBusy(false));
+      return false;
+    }).finally(() => { raidInFlight.current = false; setRaidBusy(false); });
   };
 
   /*
@@ -852,7 +856,8 @@ export function App(): React.JSX.Element {
             status: raid.status === 'fighting' ? 'fighting' : 'pending',
             remainingMs: raid.status === 'fighting' ? raidAbandonRemainingMs(raid, raidNow) : raidRemainingMs(profile, raid, raidNow),
             busy: raidBusy,
-            onFight: fightRaid,
+            // 출몰 중이면 농지로(싸우는 길은 농지의 도적단 퇴치 화면 하나다, 2026-12-10), 끊긴 판이면 곧장 재개
+            onFight: raid.status === 'fighting' ? fightRaid : () => setScreen({ name: 'building', building: 'farm' }),
           } : null}
           // 대장간 연구 — 연구 중이면 남은 시간, 다 됐는데 대장간에서 축하를 못 봤으면 [연구 완료]. 누르면 대장간으로(거기서 축하가 뜬다)
           forge={profile.forge?.research
@@ -898,8 +903,17 @@ export function App(): React.JSX.Element {
           building={screen.building}
           onBack={() => setScreen({ name: 'main', view: 'ext' })}
           onChange={setProfile}
-          onRaidFight={fightRaid}
-          raidBusy={raidBusy}
+          onRaid={() => { setRaidError(null); setScreen({ name: 'raidPrep' }); }}
+        />
+      ) : screen.name === 'raidPrep' ? (
+        <RaidPrepScreen
+          profile={profile}
+          busy={raidBusy}
+          error={raidError}
+          onBack={() => { setRaidError(null); setScreen({ name: 'building', building: 'farm' }); }}
+          onDirect={fightRaid}
+          onAuto={autoRaid}
+          onSurrender={surrenderRaid}
         />
       ) : screen.name === 'market' ? (
         <MarketScreen
@@ -1076,14 +1090,7 @@ export function App(): React.JSX.Element {
           kind={raidAlert}
           profile={profile}
           nowMs={raidNow}
-          busy={raidBusy}
-          error={raidError}
-          onFight={fightRaid}
-          onSurrender={surrenderRaid}
           onToFarm={() => { closeRaidAlert(); setScreen({ name: 'building', building: 'farm' }); }}
-          onAuto={openRaidAuto}
-          onAutoRun={runRaidAuto}
-          onAutoCancel={cancelRaidAuto}
           onClose={closeRaidAlert}
         />
       )}

@@ -97,6 +97,8 @@ export const GAME_ICONS = {
   'forge-craft': 'icons/facility/forge-craft.png',
   'grain-rate': 'icons/facility/grain-rate.png',
   'guard': 'icons/facility/guard.png',
+  /** 보초병 배치 화면의 머리 한 줄 — 같은 망루를 금테 메달에 (2026-12-10) */
+  'guard-badge': 'icons/facility/guard-badge.png',
   'hosp-admit': 'icons/facility/hosp-admit.png',
   'hosp-cooldown': 'icons/facility/hosp-cooldown.png',
   'hosp-ward': 'icons/facility/hosp-ward.png',
