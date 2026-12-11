@@ -24,8 +24,10 @@ import { defaultSquadCells, newInstance } from '@samchess/meta';
 import type { RosterPick, Squad } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { quietRaid } from './quietRaid.ts';
+import { reenter } from './reenter.ts';
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const OUT = process.env['OUT'] ?? 'Design/가로모드/가안';
@@ -82,28 +84,22 @@ async function seed(): Promise<void> {
   const own = Object.keys(roster).filter((id) => OFFICERS.find((o) => o.id === id)?.grade !== 'E') as OfficerId[];
   const now = Date.now();
   roster[own[2]!] = { ...roster[own[2]!]!, injuredAt: now };
-  const P3 = ['King', 'Rock', 'Queen'] as const;
   const P5 = ['King', 'Rock', 'Bishop', 'Knight', 'Queen'] as const;
-  // 칸 넷 (2026-11-14 부대 개편) — 3v3 공격 · 수비, 5v5 공격 · 수비
-  const squads: Squad[] = [];
-  for (let i = 0; i < 4; i++) {
-    const five = i >= 2;
-    const role = i % 2 === 0 ? 'attack' : 'defense';
-    const pieces = five ? P5 : P3;
-    const picks: RosterPick[] = pieces.map((piece, k) => ({ piece, officer: own[(i * 2 + k) % own.length]! }));
-    const mode = five ? '5v5' : '3v3';
-    squads.push({
-      id: `${role === 'attack' ? 'atk' : 'def'}-${mode}`, role, mode, picks,
-      deploy: { P1: defaultSquadCells(mode, 'P1', picks), P2: null },
-      record: i === 0 ? { 'field/3v3': { plays: 9, wins: 5, draws: 1, losses: 3, kills: 14, points: 230 } } : {},
+  // 칸 둘 (2026-11-30 부대 통합) — 공격대 · 수비대 각 5명, 한 장수는 한 자리에만
+  const squads: Squad[] = (['attack', 'defense'] as const).map((role, i) => {
+    const picks: RosterPick[] = P5.map((piece, k) => ({ piece, officer: own[(i * 5 + k) % own.length]! }));
+    return {
+      id: role === 'attack' ? 'atk' : 'def', role, picks,
+      deploy: { P1: defaultSquadCells('P1', picks), P2: null },
+      record: i === 0 ? { field: { plays: 9, wins: 5, draws: 1, losses: 3, kills: 14, points: 230 } } : {},
       createdAt: now - (4 - i) * 60_000,
-    } as Squad);
-  }
-  await saveProfileTrusted(uid, {
+    } as Squad;
+  });
+  await saveProfileTrusted(uid, quietRaid({
     ...stored, cityLevel: 6, gold: 480, materials: 60, grain: 40,
     buildings: { ...stored.buildings, palace: 5, barracks: 5, market: 5, academy: 3, hospital: 2, forge: 3 },
     roster, squads,
-  } as Parameters<typeof saveProfileTrusted>[1]);
+  } as Parameters<typeof saveProfileTrusted>[1]));
 }
 
 // ── 장면 ──────────────────────────────────────────────────────────
@@ -173,14 +169,15 @@ async function metaTour(browser: Browser, size: Size, first: boolean): Promise<v
     await settle(page, 1_000);
     await seed();
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('.scr-main', { timeout: 30_000 });
+    await reenter(page);   // 새로고침은 입장 간판에서 선다 — [입장] 한 번
+    await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 30_000 });
   } else {
     await login(page, size.orient, false);
   }
   await settle(page, 1_500);
 
   const prof = await page.evaluate(() => (window as unknown as { __profile: { current: { squads: Squad[]; roster: Record<string, unknown> } } }).__profile.current);
-  const sq3 = prof.squads.find((s) => s.id === 'def-3v3')!;
+  const sq3 = prof.squads.find((s) => s.id === 'def')!;   // 칸 둘 (2026-11-30 부대 통합) — 수비대
   const firstOfficer = Object.keys(prof.roster)[0]!;
 
   const scenes: [string, Go, ((p: Page) => Promise<void>)?][] = [
@@ -196,27 +193,27 @@ async function metaTour(browser: Browser, size: Size, first: boolean): Promise<v
     ['32-squads', { name: 'squads' }],
     ['35-squad-edit', { name: 'squadEdit', draft: sq3, base: sq3 }],
     ['36-garrison-policy', { name: 'garrisonPolicy', id: sq3.id }],
+    // 출정 지도 — 첫 쪽 야전 · 둘째 쪽 공성전 (2026-12-08). 옛 공성전 목록 화면은 걷혔다
     ['37-sortie', { name: 'sortie' }],
-    ['38-siege', { name: 'siege', mode: '3v3', squad: sq3 }],
+    ['38-sortie-siege', { name: 'sortie' }, async (p) => { await p.click('.mch-list [data-action="nextPage"]'); }],
     ['40-market', { name: 'market' }],
     ['50-board', { name: 'board' }],
     ['51-ranking', { name: 'ranking', from: 'main' }],
-    ['52-ranking-battle', { name: 'rankingBoard', board: 'battle', from: 'main' }],
-    ['53-ranking-city', { name: 'rankingBoard', board: 'city', from: 'main' }],
-    ['54-ranking-collection', { name: 'rankingBoard', board: 'collection', from: 'main' }],
+    // 랭킹 판 셋은 한 화면의 꺾쇠로 (2026-12-09). 방어 기록 화면은 걷혔다
+    ['53-ranking-city', { name: 'ranking', from: 'main' }, async (p) => { await p.click('[data-field="rankBoard"] [data-action="nextPage"]'); }],
     ['55-collection', { name: 'collection' }],
-    ['56-defense', { name: 'defense' }],
     ['60-academy', { name: 'building', building: 'academy' }],
     ['61-farm', { name: 'building', building: 'farm' }],
     ['62-hospital', { name: 'building', building: 'hospital' }],
     ['63-forge', { name: 'building', building: 'forge' }],
+    ['64-raid-prep', { name: 'raidPrep' }],
     ['70-result-win', {
-      name: 'result', mode: '3v3', result: 'win', outcome: '', rewards: { grain: 3, materials: 1, cards: [{ officer: firstOfficer, grade: 'C' }] },
-      record: { result: 'win', mode: '3v3', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
+      name: 'result', size: 5, result: 'win', outcome: '', rewards: { grain: 3, materials: 1, cards: [{ officer: firstOfficer, grade: 'C' }] },
+      record: { result: 'win', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
     }],
     ['71-result-lose', {
-      name: 'result', mode: '3v3', result: 'lose', outcome: '', rewards: { grain: 1, materials: 0, cards: [{ officer: firstOfficer, grade: 'C' }] },
-      record: { result: 'lose', mode: '3v3', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
+      name: 'result', size: 5, result: 'lose', outcome: '', rewards: { grain: 1, materials: 0, cards: [{ officer: firstOfficer, grade: 'C' }] },
+      record: { result: 'lose', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
     }],
   ];
 

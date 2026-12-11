@@ -24,7 +24,7 @@ const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1]! : join(tmp
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const LANGS = ['ko', 'en', 'es_419', 'it', 'ja', 'mn', 'pt_BR', 'pt_PT', 'zh_Hans', 'zh_Hant'] as const;
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 
 /** 증축 조건이 찬 Lv1 계정 — 언어마다 다시 심는다(한 번 증축하면 Lv2가 되므로) */
 const seed = (): PlayerProfile => {

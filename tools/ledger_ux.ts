@@ -17,12 +17,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { OfficerId } from '@samchess/rules';
-import { createProfile, gachaPullCost, squadsOf } from '../packages/meta/src/index.ts';
+import { SORTIE_TUTORIALS, createProfile, gachaPullCost } from '../packages/meta/src/index.ts';
 import { withGarrisons } from '../packages/meta/test/fixtures.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, mutateProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { scanAnomalies } from '../packages/server-api/src/anomaly.ts';
 import { refuseProduction } from './devOnly.ts';
+import { quietRaid } from './quietRaid.ts';
 
 refuseProduction('ledger_ux');
 
@@ -32,7 +33,7 @@ const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;
 
 // 던진다 — `process.exit`는 `finally`(시험 계정 지우기)를 건너뛴다
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);
 const step = (m: string) => console.log(`▶ ${m}`);
 
@@ -104,11 +105,11 @@ try {
   ok(`action 한 줄 · 출처 tool · 판정 ${r5[0]!.unexpected}`);
 
   step('6. 수 덧붙이기 틈 5번');
-  const ready = withGarrisons({ ...(await getProfile(uid))!, tutorial: { done: ['basic-1', 'basic-2', 'basic-3'] } });
+  // AI 판은 출정하기 지도의 AI 상대(`/ladder/match`)로 연다(2026-12-07 — 옛 `/battle/ai-match`는 없어졌다). 오늘 도적떼는 물리친 것으로
+  const ready = quietRaid(withGarrisons({ ...(await getProfile(uid))!, tutorial: { done: [...SORTIE_TUTORIALS] } }));
   await saveProfileTrusted(uid, ready);
-  const squad = squadsOf(ready, '3v3')[0]!;
-  const match = await call('POST', '/battle/ai-match', { mode: '3v3', picks: squad.picks, squadId: squad.id });
-  if (!match.ok) fail(`ai-match → ${match.status} ${await match.text()}`);
+  const match = await call('POST', '/ladder/match', { kind: 'field', stage: 1 });
+  if (!match.ok) fail(`ladder/match → ${match.status} ${await match.text()}`);
   const start = await call('POST', '/battle/ai-start');
   if (!start.ok) fail(`ai-start → ${start.status} ${await start.text()}`);
   for (let i = 0; i < 5; i++) {

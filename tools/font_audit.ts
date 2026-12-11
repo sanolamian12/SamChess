@@ -21,8 +21,10 @@ import type { RosterPick, Squad } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
+import { quietRaid } from './quietRaid.ts';
+import { reenter } from './reenter.ts';
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const OUT = process.env['OUT'] ?? shotDir('font_audit');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
@@ -102,7 +104,7 @@ async function audit(page: Page, key: string): Promise<void> {
       else if (el instanceof HTMLElement && el.offsetWidth > 0 && getComputedStyle(el).display !== 'inline') scale = r.width / el.offsetWidth;
       else if (el instanceof HTMLElement && el.offsetHeight > 0) scale = r.height / el.offsetHeight;
       const rem = (px * scale) / rootPx;
-      if (el.classList.contains('ofcard-story')) story = rem;
+      if (el.classList.contains('ofcard-lore-first')) story = rem;   // 장수 열전 첫 줄(옛 .ofcard-story)
       // 조상의 살짝 줄인 변형(0.95배 이상 — 판 등장 연출의 끝자락 등)은 CSS 크기로 판정한다
       const cssRem = px / rootPx;
       const shown = scale >= 0.95 ? cssRem : rem;
@@ -195,31 +197,27 @@ async function seed(): Promise<void> {
   const own = Object.keys(roster).filter((id) => OFFICERS.find((o) => o.id === id)?.grade !== 'E') as OfficerId[];
   const now = Date.now();
   roster[own[2]!] = { ...roster[own[2]!]!, injuredAt: now };
-  const P3 = ['King', 'Rock', 'Queen'] as const;
   const P5 = ['King', 'Rock', 'Bishop', 'Knight', 'Queen'] as const;
-  const squads: Squad[] = [];
-  for (let i = 0; i < 4; i++) {
-    const five = i >= 2;
-    const role = i % 2 === 0 ? 'attack' : 'defense';
-    const pieces = five ? P5 : P3;
-    const picks: RosterPick[] = pieces.map((piece, k) => ({ piece, officer: own[(i * 2 + k) % own.length]! }));
-    const mode = five ? '5v5' : '3v3';
-    squads.push({
-      id: `${role === 'attack' ? 'atk' : 'def'}-${mode}`, role, mode, picks,
-      deploy: { P1: defaultSquadCells(mode, 'P1', picks), P2: null },
-      record: i === 0 ? { 'field/3v3': { plays: 9, wins: 5, draws: 1, losses: 3, kills: 14, points: 230 } } : {},
+  // 칸 둘 (2026-11-30 부대 통합) — 공격대 · 수비대 각 5명, 한 장수는 한 자리에만
+  const squads: Squad[] = (['attack', 'defense'] as const).map((role, i) => {
+    const picks: RosterPick[] = P5.map((piece, k) => ({ piece, officer: own[(i * 5 + k) % own.length]! }));
+    return {
+      id: role === 'attack' ? 'atk' : 'def', role, picks,
+      deploy: { P1: defaultSquadCells('P1', picks), P2: null },
+      record: i === 0 ? { field: { plays: 9, wins: 5, draws: 1, losses: 3, kills: 14, points: 230 } } : {},
       createdAt: now - (4 - i) * 60_000,
-    } as Squad);
-  }
-  await saveProfileTrusted(uid, {
+    } as Squad;
+  });
+  await saveProfileTrusted(uid, quietRaid({
     ...stored, cityLevel: 6, gold: 480, materials: 60, grain: 40,
-    buildings: { ...stored.buildings, palace: 5, barracks: 5, market: 5, academy: 3, hospital: 2, forge: 3 },
+    buildings: { ...stored.buildings, palace: 5, barracks: 5, market: 5, academy: 3, hospital: 2, forge: 3, farm: 2 },
     roster, squads,
     // CARDS=1 — 장수 전부에게 카드를 쥐여 레벨업 대상으로(장수 일람의 초록 네온 이름 · 카드 수 · 겹 갈매기를 볼 때)
-    ...(process.env['CARDS'] ? { cards: { ...stored.cards, ...Object.fromEntries(own.map((id) => [id, 10])) } } : {}),
+    // 공격대 King(장면의 장수)에게는 언제나 — [강화]가 꺼져 있으면 레벨업 장면에 못 닿는다
+    cards: { ...stored.cards, [own[0]!]: 10, ...(process.env['CARDS'] ? Object.fromEntries(own.map((id) => [id, 10])) : {}) },
     // ACADEMY_DONE=1 — 태학 Lv3 주제를 끝낸 계정(도시 관리 건물 한 장의 「연구: [엠블럼]」 · 흑백 둘을 보려고)
     ...(process.env['ACADEMY_DONE'] ? { academy: { done: [{ level: 3, tactic: 'ham-jeong-plus', doneAt: now - 3_600_000 }] } } : {}),
-  } as Parameters<typeof saveProfileTrusted>[1]);
+  } as Parameters<typeof saveProfileTrusted>[1]));
 }
 
 type Go = Record<string, unknown>;
@@ -272,14 +270,17 @@ async function metaTour(browser: Browser, size: Size, first: boolean): Promise<v
     await settle(page, 1_000);
     await seed();
     await page.reload({ waitUntil: 'networkidle' });
+    await reenter(page);   // 새로고침은 입장 간판에서 선다 — [입장] 한 번
   }
   await page.waitForSelector('#frame:not([data-sky]) .scr-main', { timeout: 30_000 });
   await settle(page, 1_500);
 
   const prof = await page.evaluate(() => (window as unknown as { __profile: { current: { squads: Squad[]; roster: Record<string, unknown> } } }).__profile.current);
-  const sq3 = prof.squads.find((s) => s.id === 'def-3v3')!;
-  const atk3 = prof.squads.find((s) => s.id === 'atk-3v3')!;
-  const firstOfficer = process.env['OFFICER'] ?? Object.keys(prof.roster)[0]!;
+  // 칸 둘 (2026-11-30 부대 통합) — 수비대 · 공격대
+  const sq3 = prof.squads.find((s) => s.id === 'def')!;
+  const atk3 = prof.squads.find((s) => s.id === 'atk')!;
+  // 공격대 King — 수비대 장수는 [아이템]이 꺼지고(12-05), 카드를 쥐여 둔 장수라야 [강화]가 켜진다
+  const firstOfficer = process.env['OFFICER'] ?? atk3.picks[0]!.officer;
 
   const scenes: [string, Go, ((p: Page) => Promise<void>)?][] = [
     ['10-main', { name: 'main' }],
@@ -313,37 +314,39 @@ async function metaTour(browser: Browser, size: Size, first: boolean): Promise<v
     ['32-squads', { name: 'squads' }],
     ['35-squad-edit', { name: 'squadEdit', draft: sq3, base: sq3 }],
     ['35b-squad-edit-atk', { name: 'squadEdit', draft: atk3, base: atk3 }],
-    ['35c-squad-deploy', { name: 'squadEdit', draft: atk3, base: atk3 }, async (p) => { await click(p, '[data-action="toDeploy"]'); }],
+    // 배치는 [부대 배치하기] → 「배치까지 하시겠습니까?」 → [배치하기] (2026-12-02)
+    ['35c-squad-deploy', { name: 'squadEdit', draft: atk3, base: atk3 }, async (p) => { await click(p, '[data-action="saveSquad"]'); await settle(p, 400); await click(p, '[data-action="saveToDeploy"]'); }],
     ['35d-squad-swap', { name: 'squadEdit', draft: atk3, base: atk3 }, async (p) => { await click(p, '[data-action="swapPiece"]'); }],
     ['35e-squad-pick', { name: 'squadEdit', draft: { ...atk3, picks: atk3.picks.slice(0, 2) }, base: atk3 }, async (p) => { await jsClick(p, '[data-action="pickOfficer"]'); }],
     ['36-garrison-policy', { name: 'garrisonPolicy', id: sq3.id }],
+    // 출정 지도 — 첫 쪽 야전(선전포고 · AI) · 둘째 쪽 공성전 (2026-12-08). 옛 모드 고르기 · 공성전 목록 · 매칭은 걷혔다
     ['37-sortie', { name: 'sortie' }],
-    ['37b-sortie-peek', { name: 'sortie' }, async (p) => { await click(p, '[data-action="peekSquad"]'); }],
-    ['38-siege', { name: 'siege', mode: '3v3', squad: atk3 }],
-    ['39-match', { name: 'match', mode: '3v3', squad: atk3, seed: 7 }],
+    ['37b-sortie-siege', { name: 'sortie' }, async (p) => { await click(p, '.mch-list [data-action="nextPage"]'); }],
+    ['37c-sortie-foe', { name: 'sortie' }, async (p) => { await p.waitForSelector('.mch-pin[data-ai="1"]:not([disabled])', { timeout: 15_000 }); await click(p, '.mch-pin[data-ai="1"]:not([disabled])'); }],
     ['40-market', { name: 'market' }],
     ['50-board', { name: 'board' }],
     ['51-ranking', { name: 'ranking', from: 'main' }],
-    ['52-ranking-battle', { name: 'rankingBoard', board: 'battle', from: 'main' }],
-    ['53-ranking-city', { name: 'rankingBoard', board: 'city', from: 'main' }],
-    ['54-ranking-collection', { name: 'rankingBoard', board: 'collection', from: 'main' }],
+    // 랭킹 판 셋은 한 화면의 꺾쇠로 — 전투 → 도시화 → 컬렉션 (2026-12-09). 컬렉션 랭킹 · 방어 기록 화면은 걷혔다
+    ['53-ranking-city', { name: 'ranking', from: 'main' }, async (p) => { await click(p, '[data-field="rankBoard"] [data-action="nextPage"]'); }],
+    ['54-ranking-collection', { name: 'ranking', from: 'main' }, async (p) => { await click(p, '[data-field="rankBoard"] [data-action="nextPage"]'); await settle(p, 400); await click(p, '[data-field="rankBoard"] [data-action="nextPage"]'); }],
     ['55-collection', { name: 'collection' }],
-    ['55b-collection-ranking', { name: 'collection' }, async (p) => { await click(p, '[data-action="collectionRanking"]'); }],
-    ['56-defense', { name: 'defense' }],
     ['60-academy', { name: 'building', building: 'academy' }],
     ['61-farm', { name: 'building', building: 'farm' }],
     ['62-hospital', { name: 'building', building: 'hospital' }],
     ['63-forge', { name: 'building', building: 'forge' }],
     ['60b-academy-pick', { name: 'building', building: 'academy' }, async (p) => { await click(p, '[data-action="openResearch"]'); }],
     ['62b-hospital-admit', { name: 'building', building: 'hospital' }, async (p) => { await click(p, '[data-action="admit"]'); }],
-    ['63b-forge-craft', { name: 'building', building: 'forge' }, async (p) => { await click(p, '[data-action="craft"]'); }],
+    // 대장간 — 제조는 연구로 바뀌었다(2026-11-28). 농지 — 보초병 배치 · 도적단 퇴치(2026-12-10)
+    ['63b-forge-research', { name: 'building', building: 'forge' }, async (p) => { await click(p, '[data-action="openResearch"]'); }],
+    ['61b-farm-guards', { name: 'building', building: 'farm' }, async (p) => { await click(p, '[data-action="openGuards"]'); }],
+    ['61c-raid-prep', { name: 'raidPrep' }],
     ['70-result-win', {
-      name: 'result', mode: '3v3', result: 'win', outcome: '', rewards: { grain: 3, materials: 1, cards: [{ officer: firstOfficer, grade: 'C' }] },
-      record: { result: 'win', mode: '3v3', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
+      name: 'result', size: 5, result: 'win', outcome: '', rewards: { grain: 3, materials: 1, cards: [{ officer: firstOfficer, grade: 'C' }] },
+      record: { result: 'win', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
     }],
     ['71-result-lose', {
-      name: 'result', mode: '3v3', result: 'lose', outcome: '', rewards: { grain: 1, materials: 0, cards: [{ officer: firstOfficer, grade: 'C' }] },
-      record: { result: 'lose', mode: '3v3', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
+      name: 'result', size: 5, result: 'lose', outcome: '', rewards: { grain: 1, materials: 0, cards: [{ officer: firstOfficer, grade: 'C' }] },
+      record: { result: 'lose', opponent: 'ai', picks: sq3.picks, kills: {} }, power: { mine: 812, theirs: 840 }, seed: 1, voided: null,
     }],
   ];
 
@@ -364,6 +367,7 @@ async function metaTour(browser: Browser, size: Size, first: boolean): Promise<v
     // 그 위에 덮인 채로 뒤 장면의 클릭을 전부 막았다(열 언어 순회에서 장면 여덟이 함께 떨어졌다)
     if (after) {
       await page.reload({ waitUntil: 'networkidle' });
+      await reenter(page).catch(() => {});
       await page.waitForSelector('#frame:not([data-sky]) .scr-main', { timeout: 30_000 }).catch(() => {});
       await settle(page, 600);
     }
@@ -477,7 +481,7 @@ try {
   for (const [leaf, v] of [...bb.entries()].sort((a, b) => a[1].min - b[1].min)) {
     log(`${v.min.toFixed(3)}rem · ${v.w}  ${leaf}  「${v.text}」  [${[...v.scenes].join(', ')}]`);
   }
-  log(`\n기준 .ofcard-story 실측 =${refSeen ?? '(못 봄)'} rem · 작은 글자 묶음 ${by.size}개`);
+  log(`\n기준 .ofcard-lore-first 실측 =${refSeen ?? '(못 봄)'} rem · 작은 글자 묶음 ${by.size}개`);
   for (const [leaf, v] of [...by.entries()].sort((a, b) => a[1].min - b[1].min)) {
     log(`${v.min.toFixed(3)}rem  ${leaf}  「${v.text}」  [${[...v.scenes].join(', ')}]`);
   }

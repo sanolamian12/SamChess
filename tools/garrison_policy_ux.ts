@@ -1,18 +1,19 @@
 /**
- * 수비군 방침 눈 확인 · 흐름 검사 (2026-10-30, GDD §8.8 단계 6) — **시험 계정 둘 · 진짜 DB**로 민다.
+ * 수비군 방침 눈 확인 · 흐름 검사 (2026-10-30, GDD §8.8 단계 6 · 2026-12-11 방침 화면 개편 · 출정 지도에 맞춤) — **시험 계정 둘 · 진짜 DB**로 민다.
  *
  *   npm run smoke:policy-ux -- [--url http://localhost:5173] [--out 폴더]   (UI_LANG=mn 이면 그 언어 화면으로 — 글자가 줄에서 잘리는가는 언어마다 다르다)
  *
  * dev 화면과 그 화면이 부르는 server-api가 **새 코드로** 떠 있어야 한다(스모크처럼 제 안에서 띄우지 않는다).
  *
- * 계정 — 수비(D, 도시 Lv2, 3v3 수비군의 둘째 · 셋째 장수가 Lv2로 증폭 · 공포를 안다) · 공격(A, Lv2)
- *  1. 방침 화면 — D가 병영 → 부대 → 수비군 부대 → [수비군 설정]. 탭 셋을 찍는다(700px)
- *     · 행동: 둘째 기물을 호위로 · 책략: [방침 추가](누구든지 → 공포 → HP 절반 이하 적군 → 30%) · 첫 줄을 아래로
- *     · 고유기술: 첫 줄의 조건을 「본인이 적군과 조우」로 → [저장]
- *  2. 서버 — 계정의 부대 방침과 `defenses` 표의 스냅샷 방침이 화면에서 고른 그대로다
- *  3. 저장하지 않고 나가면 묻는다 · 새 책략 알림 — D가 책략을 하나 더 배우면 들어올 때 한 번 뜨고, 닫으면 다시 안 뜬다
- *  4. 공성전 — A가 D를 친다. 상세에 수성전 규칙 · 판은 수성전(성채 9칸 · 북군 군량고 없음) · 판에 실린 방침 = 스냅샷 방침
- *     · 항복 → 방어 기록에 판 종류(siege)와 방침이 실렸다 · 서버 재생(정산)이 같은 판을 냈다(이력이 남았다)
+ * 계정 — 수비(D, 도시 Lv2, 수비대 King = 고유기술 장수 · 둘째 · 셋째가 Lv2로 증폭 · 공포를 안다) · 공격(A, Lv2). 둘 다 오늘 도적떼는 막은 것으로
+ *  1. 방침 화면 — 병영 → 수성군 편집 → [저장하기] → [배치하기] → [수비 방침 설정] → 물음 [방침 설정] (방침은 부대 저장 흐름 안에 있다, 12-03)
+ *     · 머리 판 장수 카드 = 부대원 · 행동: 둘째 장수를 호위로(King 아닌 기물엔 수성이 꺼져 있다)
+ *     · 책략: 셋째 장수의 1순위 빈 칸 → 책략 판(이 장수가 배운 것만, 고르기 전 [등록] 꺼짐) → 공포 등록 → 최소 확률 +10
+ *     · 고유기술: 첫 줄(King) SP 하한 +1 → [저장] = 부대 · 배치 · 방침을 한 번에 저장하고 부대 관리로
+ *  2. 서버 — 계정의 부대 방침이 화면 그대로 · `defenses` 스냅샷 = `resolvePolicy()`(키 차례는 jsonb가 바꾸므로 맞춰 견준다)
+ *  3. 저장하지 않고 나가면 묻고 배치 편집으로(저장 안 됨) · 새 책략 알림 — 책략을 하나 더 배우면 다시 들어올 때 한 번 뜨고, 닫으면 다시 안 뜬다
+ *  4. 공성전 — A가 출정 지도 공성전 쪽에서 D를 친다. 상세는 공성전 판(방침은 안 보인다) · 판은 수성전(성채 9칸 · 북군 군량고 없음) ·
+ *     판 · 서버에 굳힌 방침 = 스냅샷 · 항복 → 방어 기록에 판 종류(siege)와 방침 · 서버 재생(정산)이 같은 판을 냈다(이력이 남았다)
  * 끝나면(실패해도) 계정을 지운다.
  */
 
@@ -22,12 +23,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import type { Browser, BrowserContext, Page } from 'playwright';
-import { SORTIE_TUTORIALS, createProfile, effectivePolicy, garrisonOf } from '@samchess/meta';
-import type { PlayerProfile } from '@samchess/meta';
+import { SORTIE_TUTORIALS, createProfile, effectivePolicy, garrisonOf, newInstance, officerDuty, resolvePolicy } from '@samchess/meta';
+import type { PlayerProfile, SquadPolicy } from '@samchess/meta';
 import type { OfficerId, TacticId } from '@samchess/rules';
+import { OFFICERS } from '@samchess/data';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { withGarrisons } from '../packages/meta/test/fixtures.ts';
+import { MIN_SPEC_PORTRAIT } from './minSpec.ts';
+import { quietRaid } from './quietRaid.ts';
+import { reenter } from './reenter.ts';
 
 const argv = process.argv.slice(2);
 const flag = (name: string, fallback: string): string => {
@@ -50,7 +55,7 @@ let browser: Browser | null = null;
 let failed = false;
 const ok = (msg: string): void => console.log(`✓ ${msg}`);
 class Stop extends Error {}
-const fail = (msg: string): never => { failed = true; console.error(`✗ ${msg}`); throw new Stop(msg); };
+function fail(msg: string): never { failed = true; console.error(`✗ ${msg}`); throw new Stop(msg); }
 
 async function cleanup(): Promise<void> {
   await browser?.close().catch(() => {});
@@ -82,9 +87,9 @@ async function account(tag: string, shape: (p: PlayerProfile) => PlayerProfile =
   const { id } = await res.json() as { id: string };
   uids.push(id);
   const base = createProfile(`방침-${tag}-${randomUUID().slice(0, 4)}`, 9);
-  const profile = shape(withGarrisons({
+  const profile = shape(quietRaid(withGarrisons({
     ...base, cityLevel: 2, grain: 20, grainAt: Date.now(), tutorial: { done: [...SORTIE_TUTORIALS] },
-  }));
+  })));
   await saveProfileTrusted(id, profile);
   return { uid: id, email, password, profile };
 }
@@ -122,158 +127,177 @@ async function until<T>(read: () => Promise<T>, good: (v: T) => boolean, what: s
   }
 }
 
+/** 키 차례를 맞춘 JSON — `jsonb`는 키를 제 차례(길이 · 글자)로 다시 늘어놓아 그대로 견주면 같은 방침도 다르게 나온다 */
+const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x));
+
 try {
-  const D = await account('D', (p) => {
-    const sq = garrisonOf(p, '3v3')!;
+  let skilled = '' as OfficerId;
+  const D = await account('D', (p0) => {
+    // King을 고유기술이 있는 장수로 — 고유기술 판은 부대에 고유기술 장수가 있어야 열린다(심은 D급 셋은 없다).
+    // 한 장수는 한 자리에만 서므로 어느 부대에도 없는 장수를 고른다(공격대에 선 장수를 넣으면 저장이 수비대에서 뺀다)
+    const def0 = garrisonOf(p0)!;
+    skilled = OFFICERS.find((o) => o.uniqueSkill && o.grade !== 'E' && officerDuty(p0, o.id as OfficerId) === null)!.id as OfficerId;
+    const p: PlayerProfile = {
+      ...p0, roster: { ...p0.roster, [skilled]: p0.roster[skilled] ?? newInstance(skilled) },
+      squads: p0.squads.map((s) => (s.id !== def0.id ? s : { ...s, picks: s.picks.map((x, i) => (i === 0 ? { ...x, officer: skilled } : x)) })),
+    };
+    const sq = garrisonOf(p)!;
     return teach(teach(p, sq.picks[1]!.officer, ['jeung-pok' as TacticId]), sq.picks[2]!.officer, ['gong-po' as TacticId]);
   });
   const A = await account('A');
-  const dSquad = garrisonOf(D.profile, '3v3')!;
+  const dSquad = garrisonOf(D.profile)!;
   const before = effectivePolicy(D.profile, dSquad);
-  if (before.tactics.length !== 2) fail(`D의 기본 책략 방침이 둘(증폭 · 공포)이 아니다 — ${JSON.stringify(before.tactics)}`);
+  // 기본 방침에는 책략 줄이 없다(12-03 방침 화면 개편 — 칸에 직접 등록한다)
+  if (before.tactics.length !== 0) fail(`D의 기본 책략 방침이 비어 있지 않다 — ${JSON.stringify(before.tactics)}`);
   const second = dSquad.picks[1]!;
+  const third = dSquad.picks[2]!;
+  const policyOf = async (): Promise<SquadPolicy | undefined> => (await getProfile(D.uid))!.squads.find((s) => s.id === dSquad.id)?.policy;
+  const snapOf = async (): Promise<any> => (await pool.query<{ snapshot: any }>('select snapshot from defenses where uid = $1', [D.uid])).rows[0]?.snapshot;
 
   browser = await chromium.launch();
   const errors: string[] = [];
 
+  /** 병영 → 수성군 편집 → [저장하기] → [배치하기] → 배치 [수비 방침 설정] → 물음 [방침 설정] — 방침 화면은 부대 저장 흐름 안에 있다(12-03) */
+  const openPolicy = async (page: Page): Promise<void> => {
+    await page.click('.scr-main [data-place="barracks"]', { force: true });
+    await page.waitForSelector('.scr-place-barracks');
+    await page.click('[data-action="editSquad"][data-role="defense"]');
+    await page.waitForSelector(`[data-screen="squadEdit"][data-squad="${dSquad.id}"]`, { timeout: 10_000 }).catch(() => fail('수성군 편집이 안 뜬다'));
+    await page.click('[data-action="saveSquad"]');
+    await page.click('[data-modal="saveAsk"] [data-action="saveToDeploy"]');
+    await page.waitForSelector('[data-screen="squadDeploy"]', { timeout: 10_000 }).catch(() => fail('[배치하기]가 배치 편집을 안 연다'));
+    await page.click('[data-action="deploySave"]');
+    await page.waitForSelector('[data-modal="policyAsk"]', { timeout: 5_000 }).catch(() => fail('수성군 배치를 마쳤는데 방침을 묻지 않는다'));
+    await page.click('[data-modal="policyAsk"] [data-action="policyOpen"]');
+    await page.waitForSelector(`[data-screen="garrisonPolicy"][data-squad="${dSquad.id}"][data-tab="stance"]`, { timeout: 10_000 })
+      .catch(() => fail('[방침 설정]이 방침 화면을 안 연다'));
+  };
+  const chance = async (page: Page): Promise<number> => Number(await page.getAttribute('[data-field="chance"]', 'data-value'));
+
   // ── 1. 방침 화면 ──
-  const dCtx = await browser.newContext({ viewport: { width: 700, height: 1400 } });
+  const dCtx = await browser.newContext({ viewport: MIN_SPEC_PORTRAIT });
   let page = await login(dCtx, D, errors);
-  await page.click('.scr-main [data-place="barracks"]', { force: true });
-  await page.click('[data-action="squads"]');
-  await page.click(`.sql-row[data-slot="${dSquad.id}"]`);
-  await page.waitForSelector(`[data-screen="squadEdit"][data-squad="${dSquad.id}"]`, { timeout: 10_000 }).then(() => page.waitForSelector('[data-action="garrisonPolicy"]:not([disabled])', { timeout: 3_000 }))
-    .catch(() => fail('수성군 부대 편집에 [행동 방침]이 없다'));
-  await shot(page, 'p0-squad-view');
-  await page.click('[data-action="garrisonPolicy"]');
-  await page.waitForSelector('[data-screen="garrisonPolicy"][data-tab="stance"]', { timeout: 10_000 }).catch(() => fail('수비군 설정이 안 뜬다'));
-  const stances = await page.$$eval('.gpl-srow', (rows) => rows.map((r) => [r.getAttribute('data-piece'), r.getAttribute('data-stance')]));
-  if (stances.length !== 3 || stances.find(([p]) => p === 'King')?.[1] !== 'hold') fail(`행동 탭의 기본이 이상하다 — ${JSON.stringify(stances)}`);
+  await openPolicy(page);
+  const who = await page.$$eval('[data-action="policyWho"]', (b) => b.map((x) => x.getAttribute('data-officer')));
+  if (who.length !== dSquad.picks.length || !dSquad.picks.every((x) => who.includes(x.officer))) fail(`머리 판의 장수 카드가 부대원과 다르다 — ${who.join(',')}`);
   await shot(page, 'p1-stance');
 
-  await page.click(`.gpl-srow[data-piece="${second.piece}"] [data-action="stance"]`);
-  await page.waitForSelector('[data-modal="policyPicker"][data-kind="stance"]');
-  const offered = await page.$$eval('[data-modal="policyPicker"] [data-choice]', (b) => b.map((x) => x.getAttribute('data-choice')));
-  if (offered.includes('hold') || !offered.includes('escort')) fail(`King 아닌 기물에 수성이 있거나 호위가 없다 — ${offered.join(',')}`);
-  await shot(page, 'p2-stance-picker');
-  await page.click('[data-modal="policyPicker"] [data-choice="escort"]');
-  if (await page.getAttribute(`.gpl-srow[data-piece="${second.piece}"]`, 'data-stance') !== 'escort') fail('호위를 골랐는데 줄이 안 바뀌었다');
+  // 행동 — 둘째 장수를 호위로(King 아닌 기물에는 수성이 없다)
+  await page.click(`[data-action="policyWho"][data-officer="${second.officer}"]`);
+  await page.waitForSelector(`.gpl-body[data-officer="${second.officer}"]`, { timeout: 3_000 }).catch(() => fail('장수 카드를 눌렀는데 가운데 판이 안 바뀐다'));
+  if (!await page.$('.gpl-st[data-choice="hold"][disabled]')) fail('King 아닌 기물에 수성이 켜져 있다');
+  await page.click('.gpl-st[data-choice="escort"]');
+  await page.waitForSelector('.gpl-stance-tab[data-stance="escort"]', { timeout: 3_000 }).catch(() => fail('호위를 골랐는데 판이 안 바뀐다'));
+  if (await page.getAttribute('[data-screen="garrisonPolicy"]', 'data-dirty') !== '1') fail('고쳤는데 화면이 「고침」을 모른다');
+  await shot(page, 'p2-stance-escort');
 
-  await page.click('.gpl-tabs [data-tab="tactic"]');
-  await page.waitForSelector('.gpl-body[data-tab="tactic"] [data-field="rules"][data-count="2"]', { timeout: 5_000 })
-    .catch(() => fail('책략 탭에 기본 두 줄(증폭 · 공포)이 없다'));
-  if (await page.getAttribute('[data-field="policyMode"]', 'data-custom') !== '0') fail('손대지 않은 책략 방침이 「기본」으로 안 보인다');
-  await shot(page, 'p3-tactic');
-  await page.click('[data-action="ruleAdd"]');
-  await page.click('[data-modal="policyPicker"] [data-choice="anyone"]');
-  await page.click('[data-modal="policyPicker"] [data-choice="gong-po"]');
-  await page.click('[data-modal="policyPicker"] [data-choice="enemyHalfHp"]');
-  await shot(page, 'p4-chance-picker');
-  await page.click('[data-modal="policyPicker"] [data-choice="30"]');
-  await page.waitForSelector('[data-field="rules"][data-count="3"]', { timeout: 3_000 }).catch(() => fail('[방침 추가]가 줄을 안 늘렸다'));
-  await page.click('.gpl-row[data-rule="0"]');
-  await page.click('[data-action="ruleDown"]');
-  const order = await page.$$eval('.gpl-row.gpl-tactic:not(.gpl-thead)', (r) => r.map((x) => x.getAttribute('data-tactic')));
-  if (order[1] !== before.tactics[0]!.tactic) fail(`[아래로]가 첫 줄을 안 내렸다 — ${order.join(',')}`);
-  await shot(page, 'p5-tactic-edited');
+  // 책략 — 셋째 장수의 1순위 칸이 비어 있다 → 책략 판에서 공포 등록 → 최소 확률 한 눈금 올림
+  await page.click(`[data-action="policyWho"][data-officer="${third.officer}"]`);
+  await page.click('[data-action="policyTurnNext"]');
+  await page.waitForSelector('[data-screen="garrisonPolicy"][data-tab="tactic"]', { timeout: 3_000 }).catch(() => fail('[>]가 책략 판으로 안 넘긴다'));
+  await page.waitForSelector(`.gpl-tac-tab[data-officer="${third.officer}"][data-slot="0"][data-learned="1"]:not([data-tactic])`, { timeout: 3_000 })
+    .catch(() => fail('셋째 장수의 1순위 칸이 빈 칸(배운 책략 있음)이 아니다'));
+  if (await page.getAttribute('[data-field="chance"]', 'data-empty') !== '1') fail('빈 칸인데 확률이 적혀 있다');
+  await shot(page, 'p3-tactic-empty');
+  await page.click('[data-action="pickSlot"][data-slot="0"]');
+  await page.waitForSelector('[data-modal="tacticPick"]', { timeout: 3_000 }).catch(() => fail('순위 칸을 눌렀는데 책략 판이 안 뜬다'));
+  const offered = await page.$$eval('[data-modal="tacticPick"] [data-action="pickTactic"]', (b) => b.map((x) => x.getAttribute('data-tactic')));
+  if (!offered.includes('gong-po') || offered.includes('jeung-pok')) fail(`책략 판에 이 장수가 배운 것만 있어야 한다 — ${offered.join(',')}`);
+  if (!await page.$('[data-modal="tacticPick"] [data-action="pickOk"][disabled]')) fail('아무것도 안 골랐는데 [등록]이 켜져 있다');
+  await page.click('[data-modal="tacticPick"] [data-action="pickTactic"][data-tactic="gong-po"]');
+  await shot(page, 'p4-tactic-pick');
+  await page.click('[data-modal="tacticPick"] [data-action="pickOk"]');
+  await page.waitForSelector(`.gpl-tac-tab[data-slot="0"][data-tactic="gong-po"]`, { timeout: 3_000 }).catch(() => fail('[등록]했는데 1순위 칸이 공포가 아니다'));
+  const c0 = await chance(page);
+  await page.click('[data-action="chanceUp"]');
+  const c1 = await chance(page);
+  if (c1 !== c0 + 10) fail(`[+]가 확률을 한 눈금(10) 안 올렸다 — ${c0} → ${c1}`);
+  await shot(page, 'p4b-tactic');
 
-  const skillOpen = !(await page.$('.gpl-tabs [data-tab="skill"][disabled]'));
-  let firstSkill: string | null = null;
-  if (skillOpen) {
-    await page.click('.gpl-tabs [data-tab="skill"]');
-    await page.waitForSelector('[data-screen="garrisonPolicy"][data-tab="skill"]');
-    firstSkill = await page.getAttribute('.gpl-row.gpl-skill[data-rule="0"]', 'data-officer');
-    if (firstSkill) {
-      await page.click('.gpl-row.gpl-skill[data-rule="0"] [data-action="ruleWhen"]');
-      await page.click('[data-modal="policyPicker"] [data-choice="selfEngaged"]');
-    }
-    await shot(page, 'p6-skill');
+  // 고유기술 — 열려 있으면 King(첫 장수)의 SP 하한을 1 올린다
+  await page.click('[data-action="policyTurnNext"]');
+  await page.waitForSelector('[data-screen="garrisonPolicy"][data-tab="skill"]', { timeout: 3_000 });
+  let skillOfficer: string | null = null;
+  let minSp: number | null = null;
+  if (await page.$('[data-field="skillOff"]')) fail(`고유기술 장수(${skilled})가 있는데 고유기술 판이 닫혀 있다`);
+  {
+    skillOfficer = await page.getAttribute('[data-field="skillRule"]', 'data-officer');
+    const sp0 = Number(await page.getAttribute('[data-field="minSp"]', 'data-value'));
+    await page.click('[data-action="spUp"]');
+    minSp = Number(await page.getAttribute('[data-field="minSp"]', 'data-value'));
+    if (skillOfficer !== skilled) fail(`고유기술 판의 첫 줄이 King(${skilled})이 아니다 — ${skillOfficer}`);
+    if (minSp !== sp0 + 1) fail(`[+]가 SP 하한을 1 안 올렸다 — ${sp0} → ${minSp}`);
+    await shot(page, 'p5-skill');
   }
+  // [저장] — 부대 저장 흐름으로 들어왔으니 부대 · 배치 · 방침을 한 번에 저장하고 부대 관리로
   await page.click('[data-action="savePolicy"]');
-  // 「저장했다」 줄은 걷었다(2026-11-19 기획자) — 저장하면 [저장]이 다시 잠긴다
-  await page.waitForSelector('[data-action="savePolicy"]:disabled', { timeout: 3_000 }).catch(() => fail('[저장]을 눌렀는데 [저장]이 다시 안 잠긴다'));
-  ok(`방침 화면 — 행동(${second.piece} → 호위) · 책략 3줄(공포 30% 추가 · 첫 줄 아래로) · 고유기술(${firstSkill ?? '없음'}) · [저장]`);
-
-  // 방침 화면의 [저장]은 초안이다 — 부대 편집으로 돌아가 [저장]해야 계정에 얹힌다 (2026-11-17)
-  await page.waitForTimeout(800);
-  if ((await getProfile(D.uid))!.squads.find((s) => s.id === dSquad.id)?.policy?.tactics?.length === 3) fail('[저장] 전에 방침이 계정에 들어갔다');
-  await page.click('[data-screen="garrisonPolicy"] [data-action="back"]');
-  await page.waitForSelector(`[data-screen="squadEdit"][data-squad="${dSquad.id}"][data-dirty="1"]`, { timeout: 5_000 }).catch(() => fail('방침을 저장하고 돌아왔는데 부대 편집이 바뀐 것을 모른다'));
-  await page.click('[data-action="saveSquad"]');
-  await page.waitForSelector('[data-screen="squads"]', { timeout: 5_000 });
+  await page.waitForSelector('[data-screen="squads"]', { timeout: 10_000 }).catch(() => fail('방침 [저장]이 부대 관리로 안 간다'));
+  ok(`방침 화면 — 장수 카드 ${who.length} · 행동(${second.piece} → 호위) · 책략(공포 등록 · ${c0} → ${c1}%) · 고유기술(${skillOfficer ?? '닫힘'}${minSp !== null ? ` SP ≥ ${minSp}` : ''}) · [저장] → 부대 관리`);
 
   // ── 2. 서버 ──
-  const saved = await until(async () => (await getProfile(D.uid))!.squads.find((s) => s.id === dSquad.id)?.policy,
-    (p) => !!p?.tactics && p.tactics.length === 3, '계정의 부대 방침');
-  if (saved!.stances?.[second.piece] !== 'escort') fail('계정에 호위가 안 남았다');
-  const added = saved!.tactics!.find((r) => r.tactic === 'gong-po' && r.when === 'enemyHalfHp');
-  if (added?.minChance !== 30 || added.caster !== null) fail(`추가한 줄이 다르다 — ${JSON.stringify(added)}`);
-  if (firstSkill && saved!.skills?.find((r) => r.officer === firstSkill)?.when !== 'selfEngaged') fail('고유기술 조건이 안 남았다');
-  const snap = await until(async () => (await pool.query<{ snapshot: any }>('select snapshot from defenses where uid = $1 and mode = $2', [D.uid, '3v3'])).rows[0]?.snapshot,
-    (s) => s?.policy?.stances?.[second.piece] === 'escort', '수비군 스냅샷의 방침');
-  if (snap.policy.tactics.length !== 3) fail(`스냅샷의 책략 방침이 3줄이 아니다 — ${snap.policy.tactics.length}`);
-  ok(`서버 — 부대 방침(호위 · 공포 30% · 본 책략 ${saved!.seenTactics?.length ?? 0}개) · defenses 스냅샷이 같은 값`);
+  const saved = (await until(policyOf, (p) => p?.stances?.[second.piece] === 'escort', '계정의 부대 방침'))!;
+  const rule = saved.tactics?.find((r) => r.caster === third.officer && r.tactic === 'gong-po');
+  if (rule?.minChance !== c1) fail(`책략 줄이 화면과 다르다 — ${JSON.stringify(rule)}`);
+  if (skillOfficer && saved.skills?.find((r) => r.officer === skillOfficer)?.minSp !== minSp) fail(`고유기술 SP 하한이 안 남았다 — ${JSON.stringify(saved.skills)}`);
+  const snap = await until(snapOf, (s) => s?.policy?.stances?.[second.piece] === 'escort', '수비군 스냅샷의 방침');
+  // 판에 싣는 값은 `resolvePolicy()` 하나가 낸다(성립하지 않는 줄을 빼고 · 빈 칸은 기본)
+  const nowD = (await getProfile(D.uid))!;
+  if (canon(snap.policy) !== canon(resolvePolicy(nowD, garrisonOf(nowD)!))) {
+    fail(`defenses 스냅샷의 방침이 계정에서 낸 방침과 다르다 — ${JSON.stringify(snap.policy).slice(0, 300)}`);
+  }
+  ok(`서버 — 부대 방침(호위 · 공포 ${c1}% · 본 책략 ${saved.seenTactics?.length ?? 0}개) · defenses 스냅샷 = 계정에서 낸 방침`);
 
   // ── 3. 나가기 확인 · 새 책략 알림 ──
-  await page.click(`.sql-row[data-slot="${dSquad.id}"]`);
-  await page.click('[data-action="garrisonPolicy"]');
-  await page.waitForSelector('[data-screen="garrisonPolicy"]', { timeout: 5_000 });
-  await page.click('.gpl-tabs [data-tab="stance"]');
-  await page.click(`.gpl-srow[data-piece="${second.piece}"] [data-action="stance"]`);
-  await page.click('[data-modal="policyPicker"] [data-choice="advance"]');
-  await page.click('[data-screen="garrisonPolicy"] [data-action="back"]');
-  await page.waitForSelector('[data-modal="policyPicker"][data-kind="leave"]', { timeout: 3_000 }).catch(() => fail('저장하지 않고 나가는데 묻지 않는다'));
+  await page.click('[data-action="home"]');
+  await page.waitForSelector('.scr-main', { timeout: 10_000 });
+  await openPolicy(page);
+  await page.click(`[data-action="policyWho"][data-officer="${second.officer}"]`);
+  await page.click('.gpl-st[data-choice="advance"]');
+  await page.click('[data-action="backBottom"]');
+  await page.waitForSelector('[data-modal="leavePolicy"]', { timeout: 3_000 }).catch(() => fail('저장하지 않고 나가는데 묻지 않는다'));
+  await shot(page, 'p6-leave');
   await page.click('[data-action="leaveConfirm"]');
-  await page.waitForSelector('[data-screen="squadEdit"]', { timeout: 5_000 });
-  const stillEscort = (await getProfile(D.uid))!.squads.find((s) => s.id === dSquad.id)!.policy!.stances![second.piece];
-  if (stillEscort !== 'escort') fail('저장하지 않고 나갔는데 바뀐 것이 저장됐다');
+  await page.waitForSelector('[data-screen="squadDeploy"]', { timeout: 5_000 }).catch(() => fail('[나가기]가 한 걸음 앞(배치 편집)으로 안 간다'));
+  await page.waitForTimeout(800);
+  if ((await policyOf())?.stances?.[second.piece] !== 'escort') fail('저장하지 않고 나갔는데 바뀐 것이 저장됐다');
 
   // D가 책략을 하나 더 배운다(셋째 장수 Lv3: 공포 → 반감) — 들어올 때 한 번 뜬다
   const cur = (await getProfile(D.uid))!;
-  await saveProfileTrusted(D.uid, teach(cur, dSquad.picks[2]!.officer, ['gong-po' as TacticId, 'ban-gam' as TacticId]));
-  await page.close();
-  // 같은 브라우저 저장소 — 저장된 세션으로 곧장 들어온다(로그인 화면이 없다)
-  page = await dCtx.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 }).catch(() => fail('다시 열었는데 메인이 안 뜬다'));
+  await saveProfileTrusted(D.uid, teach(cur, third.officer, ['gong-po' as TacticId, 'ban-gam' as TacticId]));
+  await page.reload({ waitUntil: 'networkidle' });
+  await reenter(page);
   await page.waitForSelector('[data-modal="policyNotice"]', { timeout: 10_000 }).catch(() => fail('새 책략을 배웠는데 알림이 안 뜬다'));
   const noticeText = await page.textContent('[data-modal="policyNotice"] [data-field="tactics"]');
   await shot(page, 'p7-notice');
   await page.click('[data-action="policyClose"]');
-  await until(async () => (await getProfile(D.uid))!.squads.find((s) => s.id === dSquad.id)!.policy!.seenTactics ?? [],
-    (seen) => seen.includes('ban-gam' as TacticId), '닫은 뒤 본 책략');
+  await until(async () => (await policyOf())?.seenTactics ?? [], (seen) => seen.includes('ban-gam' as TacticId), '닫은 뒤 본 책략');
   await page.reload({ waitUntil: 'networkidle' });
+  await reenter(page);
   await page.waitForTimeout(2_500);
   if (await page.$('[data-modal="policyNotice"]')) fail('닫았는데 다시 뜬다');
-  ok(`나가기 확인 · 새 책략 알림(「${noticeText}」) → 닫으면 다시 안 뜬다`);
+  ok(`나가기 확인 → 배치 편집으로 · 저장 안 됨 · 새 책략 알림(「${noticeText}」) → 닫으면 다시 안 뜬다`);
   await dCtx.close();
 
   // ── 4. 공성전 ──
-  // D는 방금까지 접속해 있었다 — 마지막 핑을 3분 전으로(접속 중이면 공성전이 아니라 선전포고다)
+  // D는 방금까지 접속해 있었다 — 마지막 핑을 3분 전으로(접속 중인 도시는 공성전 목록에 없다)
   await pool.query(`update presence set last_seen_at = now() - interval '3 minutes' where uid = $1`, [D.uid]);
-  // 전투 화면은 공성전 도구와 같은 창 — 1400 높이에서는 헤드리스의 WebGL이 「Incomplete Attachment」를 낸다
-  const aCtx = await browser.newContext({ viewport: { width: 700, height: 1000 } });
+  const aCtx = await browser.newContext({ viewport: MIN_SPEC_PORTRAIT });
   const ap = await login(aCtx, A, errors);
   await ap.click('.scr-main [data-place="barracks"]', { force: true });
-  await ap.click('[data-action="sortie"]');
-  await ap.click('[data-mode="3v3"]');
-  await ap.click('.srt-row [data-action="pickSquad"]');
-  await ap.click('[data-action="seek"]');
-  await ap.waitForSelector('[data-screen="siege"][data-load="ok"]', { timeout: 15_000 }).catch(() => fail('도시 목록이 안 선다'));
-  for (let i = 0; i < 10 && !await ap.$(`.srt-row[data-city="${D.uid}"]`); i++) {
-    const next = await ap.$('.scr-siege .srt-list [data-action="nextPage"]:not([disabled])');
-    if (!next) break;
-    await next.click();
-  }
-  if (!await ap.$(`.srt-row[data-city="${D.uid}"]`)) fail('A의 목록에 D가 없다');
-  await ap.click(`.srt-row[data-city="${D.uid}"] [data-action="openCity"]`);
-  await ap.waitForSelector('[data-modal="siegeTarget"][data-online="0"] [data-field="siegeRule"]', { timeout: 5_000 }).catch(() => fail('상세에 수성전 규칙이 없다'));
-  if (await ap.$('[data-modal="siegeTarget"] .gpl-row, [data-modal="siegeTarget"] [data-stance]')) fail('공격자 화면에 수비군 방침이 보인다');
+  await ap.click('[data-action="prepare"]');
+  await ap.click('[data-action="march"]');
+  await ap.waitForSelector('[data-screen="sortie"][data-load="ok"]', { timeout: 20_000 }).catch(() => fail('출정 지도가 안 선다'));
+  await ap.click('.mch-list [data-action="nextPage"]');
+  await ap.waitForSelector('.mch-list[data-page="siege"]', { timeout: 3_000 }).catch(() => fail('[>]가 공성전 쪽으로 안 넘긴다'));
+  await ap.waitForSelector(`.mch-pin[data-target="${D.uid}"]`, { timeout: 5_000 }).catch(() => fail('A의 공성전 지도에 D가 없다'));
+  await ap.click(`.mch-pin[data-target="${D.uid}"]`);
+  await ap.waitForSelector('[data-modal="foe"][data-kind="siege"][data-board="siege"]', { timeout: 5_000 }).catch(() => fail('상대 상세가 공성전 판으로 안 뜬다'));
+  if (await ap.$('[data-modal="foe"] [data-stance], [data-modal="foe"] .gpl-one')) fail('공격자 화면에 수비군 방침이 보인다');
   await shot(ap, 'p8-target');
-  await ap.click('[data-action="siegeReady"]');
+  await ap.click('[data-modal="foe"] [data-action="foeReady"]');
   await ap.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.state, undefined, { timeout: 20_000 })
-    .catch(() => fail('[전투준비]를 눌렀는데 판이 안 선다'));
+    .catch(() => fail('[출전]을 눌렀는데 판이 안 선다'));
   const board = await ap.evaluate(() => {
     const s = (window as any).__battle.scene.debugPlayback.state;
     const depots = [...((window as any).__battle.scene.depotViews as Map<string, unknown>).keys()];
@@ -281,31 +305,26 @@ try {
   });
   if (JSON.stringify(board.depots) !== '["P1"]') fail(`군량고 그림이 남군 것 하나가 아니다 — ${JSON.stringify(board.depots)}`);
   if (board.scenario !== 'siege' || board.forts !== 9) fail(`판이 수성전이 아니다 — ${JSON.stringify({ ...board, policy: undefined })}`);
-  const snapNow = (await pool.query<{ snapshot: any }>('select snapshot from defenses where uid = $1 and mode = $2', [D.uid, '3v3'])).rows[0]!.snapshot;
-  if (JSON.stringify(board.policy) !== JSON.stringify(snapNow.policy)) fail('판에 실린 방침이 스냅샷과 다르다');
+  const snapNow = await snapOf();
+  if (canon(board.policy) !== canon(snapNow.policy)) fail('판에 실린 방침이 스냅샷과 다르다');
   const fighting = (await getProfile(A.uid))!.aiBattle;
-  if (JSON.stringify(fighting?.defender?.policy) !== JSON.stringify(snapNow.policy)) fail('서버에 굳힌 판의 방침이 스냅샷과 다르다');
+  if (canon(fighting?.defender?.policy) !== canon(snapNow.policy)) fail('서버에 굳힌 판의 방침이 스냅샷과 다르다');
   await ap.waitForTimeout(1_500);
   await shot(ap, 'p9-battle');
-  // 판 전체 — 성채가 북군 진영 가운데에 섰는가(눈 확인)
-  await ap.evaluate(() => (window as any).__battle.scene.resetView?.());
-  await ap.waitForTimeout(900);
-  await shot(ap, 'p9b-board');
-  ok('공성전 — 상세에 수성전 규칙(방침은 안 보인다) · 판은 수성전(성채 9칸) · 판 · 서버에 굳힌 방침 = 스냅샷');
+  ok('공성전 — 지도의 D → 상세는 공성전 판(방침은 안 보인다) · 판은 수성전(성채 9칸 · 북군 군량고 없음) · 판 · 서버에 굳힌 방침 = 스냅샷');
 
   await ap.click('#ctx-prep button.go');
   await ap.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'awaitingInput'
     && (window as any).__battle.scene.debugPlayback.state.phase === 'control', undefined, { timeout: 90_000 })
     .catch(() => fail('준비를 마쳤는데 내 차례가 안 온다'));
-  await shot(ap, 'p10-my-turn');
-  await ap.click('#gameinfo .gi-act[data-action="surrender"]:not([disabled])');
+  // [항복]은 위 머리 막대의 나가기 문(`#bexit`)이다 — 게임 정보 칸에서 옮겨 왔다
+  await ap.click('#bexit:not([disabled])');
   await ap.click('[data-modal="surrender"] button[data-action="surrender"]', { timeout: 5_000 }).catch(() => fail('[항복] 물음 팝업이 안 뜬다'));
   await ap.waitForSelector('[data-screen="result"]', { timeout: 30_000 }).catch(() => fail('항복했는데 결과 화면이 안 뜬다'));
-  const after = (await getProfile(A.uid))!;
-  if (after.aiBattle) fail('정산했는데 판이 남았다 — 서버 재생이 어긋났을 수 있다');
-  if (after.matches.at(-1)?.opponent !== 'siege') fail('이력이 공성전이 아니다');
+  const after = await until(async () => (await getProfile(A.uid))!, (p) => !p.aiBattle, '정산 뒤 판 지우기');
+  if (after.matches.at(-1)?.opponent !== 'siege') fail(`이력이 공성전이 아니다 — ${after.matches.at(-1)?.opponent}`);
   const log = (await pool.query<{ replay: any; winner: string }>('select replay, winner from defense_log where defender_id = $1', [D.uid])).rows;
-  if (log.length !== 1 || log[0]!.replay?.scenario !== 'siege' || JSON.stringify(log[0]!.replay.policy) !== JSON.stringify(snapNow.policy)) {
+  if (log.length !== 1 || log[0]!.replay?.scenario !== 'siege' || canon(log[0]!.replay.policy) !== canon(snapNow.policy)) {
     fail(`방어 기록에 판 종류 · 방침이 안 실렸다 — ${JSON.stringify(log.map((l) => ({ scenario: l.replay?.scenario, hasPolicy: !!l.replay?.policy })))}`);
   }
   ok(`항복 → 서버 재생 정산(이력 공성전) · 방어 기록에 판 종류 siege · 방침 · 수비 승 ${log[0]!.winner}`);

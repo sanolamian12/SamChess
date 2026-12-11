@@ -13,12 +13,14 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { SORTIE_TUTORIALS, addSquad, garrisonOf, newInstance, raidDay, raidLoot, squadAt } from '../packages/meta/src/index.ts';
-import type { OfficerId, PieceType } from '@samchess/rules';
+import { SORTIE_TUTORIALS, newInstance, raidDay, raidLoot } from '../packages/meta/src/index.ts';
+import type { OfficerId } from '@samchess/rules';
 import type { PlayerProfile } from '../packages/meta/src/index.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { shotDir } from './shotDir.ts';
+import { withGarrisons as fillSquads } from '../packages/meta/test/fixtures.ts';
+import { MIN_SPEC_PORTRAIT } from './minSpec.ts';
 
 const BASE = 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
@@ -62,7 +64,7 @@ cleanup = async () => {
   console.log('\n✓ 테스트 계정 정리');
 };
 
-const page = await browser.newPage({ viewport: { width: 900, height: 760 } });
+const page = await browser.newPage({ viewport: MIN_SPEC_PORTRAIT });
 const errors: string[] = [];
 page.on('dialog', (d) => void d.accept());
 page.on('response', (r) => { if (r.status() === 404) errors.push(`404 ${r.url()}`); });
@@ -96,22 +98,13 @@ async function until<T>(read: () => Promise<T>, good: (v: T) => boolean, label: 
 }
 
 /**
- * 수비군 둘(3v3 · 5v5)을 세운다 — 없으면 [출정하기]를 막는 것이 수비군이 돼 도적떼 막힘을 못 본다(2026-10-27).
- * 새 계정의 장수 다섯이 5v5에 다 들면 보초병으로 세울 장수가 없으므로(부대 장수는 보초병이 못 된다) **부대 밖에 둘**을 더한다.
+ * 공격대 · 수비대를 세운다 — 수비대가 없으면 출정을 막는 것이 수비군이 돼 도적떼 막힘을 못 본다(2026-10-27).
+ * 한 장수는 한 자리에만 선다(2026-11-30) — 부대 밖에 보초병으로 세울 장수 셋을 더 둔다.
  */
 function withGarrisons(p: PlayerProfile): PlayerProfile {
-  if (garrisonOf(p, '3v3') && garrisonOf(p, '5v5')) return p;
-  const pieces: PieceType[] = ['King', 'Rock', 'Bishop', 'Knight', 'Queen'];
-  const ids = (Object.keys(p.roster) as OfficerId[]).filter((id) => id !== 'heon-je').slice(0, 5);
-  let next: PlayerProfile = p;
-  for (const size of [3, 5]) {
-    const picks = ids.slice(0, size).map((officer, i) => ({ piece: pieces[i]!, officer }));
-    // 수비대 칸 — 수비대가 곧 수비군이다(2026-11-14 부대 개편)
-    const mode = size === 3 ? '3v3' : '5v5';
-    if (!squadAt(next, mode, 'defense')) next = addSquad(next, { mode, role: 'defense', picks }).profile;
-  }
+  const next = fillSquads(p);
   const roster = { ...next.roster };
-  for (const id of ['yu-bi', 'gwan-u'] as OfficerId[]) if (!roster[id]) roster[id] = newInstance(id);
+  for (const id of ['yu-bi', 'gwan-u', 'jang-bi'] as OfficerId[]) if (!roster[id]) roster[id] = newInstance(id);
   return { ...next, roster };
 }
 
@@ -122,7 +115,14 @@ async function seed(patch: (p: PlayerProfile) => PlayerProfile): Promise<void> {
   // 기본 튜토리얼은 끝낸 계정으로 둔다 — 안 그러면 [출정하기]를 막는 것이 도적떼인지 튜토리얼인지 갈리지 않는다(G3)
   await saveProfileTrusted(uid, { ...withGarrisons(patch(stored!)), tutorial: { done: [...SORTIE_TUTORIALS] } });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await enterMain();
+}
+
+/** 새로고침 뒤 간판 — 세션이 있으면 [입장] 한 번(2026-12-08) */
+async function enterMain(): Promise<void> {
+  await page.waitForSelector('[data-action="loginOpen"], .scr-main', { timeout: 30_000 });
+  if (await page.$('[data-action="loginOpen"]:not([disabled])')) await page.click('[data-action="loginOpen"]');
+  await page.waitForSelector('.scr-main', { timeout: 30_000 });
 }
 
 const alertKind = () => page.evaluate(() =>
@@ -163,45 +163,45 @@ try {
 
   await page.waitForSelector('[data-modal="raidAlert"][data-kind="first"]', { timeout: 5_000 })
     .catch(() => fail('메인에 들어왔는데 첫 알림이 안 떴다'));
-  const guardsShown = await page.getAttribute('[data-modal="raidAlert"] [data-field="guards"]', 'data-guards');
-  if (guardsShown !== '0') await fail(`파수꾼 수 표시가 이상하다 — ${guardsShown}`);
-  // 파수꾼이 없으면 [지금 전투]가 빛나며 농지로 이끈다 (2026-11-20 — 옛 [전투 준비]는 [닫기]가 됐다)
-  if (!(await page.$('[data-action="raidFightNow"][data-lead="1"]'))) await fail('파수꾼이 없는데 [지금 전투]가 농지로 이끌지 않는다');
-  if (!(await page.$('[data-modal="raidAlert"] [data-field="bandits"] .raid-vs-stand'))) await fail('대치 판에 도적 꼬마가 없다');
-  if (!(await page.$('[data-action="raidClose"]'))) await fail('[닫기]가 없다');
+  // 알림의 단추는 [농지로 가기] 하나다 — 싸우는 길은 농지의 [도적단 퇴치] 화면 하나(2026-12-10 기획자)
+  const alertActs = await page.$$eval('[data-modal="raidAlert"] button', (e) => e.map((b) => (b as HTMLElement).dataset['action']).filter(Boolean).join());
+  if (alertActs !== 'raidToFarm') await fail(`알림 단추가 [${alertActs}]다 — [농지로 가기] 하나여야`);
   await shot('raid-01-alert-first');
-  ok('첫 알림 — 파수꾼이 없어 [지금 전투]가 농지로 보낸다');
+  ok('첫 알림 — [농지로 가기] 하나');
 
   // ── 농지 — 파수꾼 둘 ─────────────────────────────────────────
-  step('[지금 전투](파수꾼 없음) → 농지의 보초병 배치 판에서 King · Rock을 세운다');
-  await page.click('[data-action="raidFightNow"]');
+  step('[농지로 가기] → 농지 → [보초병 배치]에서 King · Rock을 세운다');
+  await page.click('[data-action="raidToFarm"]');
   await page.waitForSelector('.scr-building-farm [data-field="raid"] dd[data-tone="alert"]', { timeout: 10_000 })
     .catch(() => fail('농지 현황판에 「출현」(붉음)이 없다'));
-  if (!(await page.$('.scr-building-farm .frm-cmd [data-action="raidFight"]'))) await fail('도적떼가 와 있는데 [도적단 퇴치] 판이 없다');
-  // 보초병 배치 판은 들어오자마자 보이고 여기서 다 한다 — 자리는 늘 다섯, 농지 Lv2라 셋은 잠김 (2026-11-16)
-  const farm = await page.$eval('.scr-building-farm', (root) => {
-    const el = root.querySelector('[data-field="guardList"]');
+  const home = await page.$eval('.scr-building-farm', (root) => {
     const cmd = root.querySelector('.frm-cmd')!.getBoundingClientRect();
     return {
-      list: !!el,
-      rows: el?.querySelectorAll('.frm-grow:not(.frm-thead)').length ?? 0,
-      locked: [...(el?.querySelectorAll('.frm-grow[data-locked="1"]') ?? [])].map((r) => r.textContent?.trim() ?? ''),
-      pieces: [...(el?.querySelectorAll('.frm-grow[data-row]') ?? [])].map((r) => (r as HTMLElement).dataset['piece']).join(),
       raidLine: root.querySelector('[data-field="raid"] dt')?.textContent ?? '',
-      sizeLine: !!root.querySelector('[data-field="raidSize"]'),
-      cmdActs: [...root.querySelectorAll('.frm-cmd [data-action]')].map((b) => (b as HTMLElement).dataset['action']).join(),
+      cmdActs: [...root.querySelectorAll('.frm-cmd button[data-action]')].map((b) => `${(b as HTMLElement).dataset['action']}${(b as HTMLButtonElement).disabled ? ':off' : ''}`).join(),
       cmdInView: cmd.bottom <= window.innerHeight + 1,
     };
   });
-  if (!farm.list) await fail('농지에 들어오자마자 보초병 배치 판이 안 보인다');
+  if (!/2/.test(home.raidLine)) await fail(`「도적단 출현 (2 명)」 줄이 아니다 — 「${home.raidLine}」`);
+  // 바닥 판 — [도적단 퇴치](도적떼가 와 있으면 켜짐) · [보초병 배치] (2026-12-10 기획자)
+  if (home.cmdActs !== 'raidOpen,openGuards') await fail(`바닥 판이 [도적단 퇴치] · [보초병 배치]가 아니다 — [${home.cmdActs}]`);
+  if (!home.cmdInView) await fail('바닥 판이 화면 밖으로 밀렸다');
+  await shot('raid-02a-farm-home');
+  await page.click('[data-action="openGuards"]');
+  await page.waitForSelector('[data-view="guards"] [data-field="guardList"]');
+  // 보초병 배치 화면 — 자리는 늘 다섯, 농지 Lv2라 셋은 잠김 (2026-11-16)
+  const farm = await page.$eval('[data-view="guards"]', (root) => {
+    const el = root.querySelector('[data-field="guardList"]')!;
+    return {
+      rows: el.querySelectorAll('.frm-grow:not(.frm-thead)').length,
+      locked: [...el.querySelectorAll('.frm-grow[data-locked="1"]')].map((r) => r.textContent?.trim() ?? ''),
+      pieces: [...el.querySelectorAll('.frm-grow[data-row]')].map((r) => (r as HTMLElement).dataset['piece']).join(),
+      line: (root.querySelector('[data-field="guardLine"]') as HTMLElement | null)?.dataset['state'] ?? '',
+    };
+  });
   if (farm.rows !== 5) await fail(`보초병 배치 판이 다섯 줄이 아니다 — ${farm.rows}`);
   if (farm.pieces !== 'King,Rock,Bishop,Knight,Pawn') await fail(`기물 차례가 다르다 — [${farm.pieces}]`);
   if (farm.locked.length !== 3 || !/3/.test(farm.locked[0]!)) await fail(`잠긴 자리가 이상하다 — ${JSON.stringify(farm.locked)}`);
-  if (!/2/.test(farm.raidLine) || farm.sizeLine) await fail(`「도적단 출현 (2 명)」 한 줄이 아니다 — 「${farm.raidLine}」 · 규모 줄 ${farm.sizeLine}`);
-  // 바닥 판 — 도적떼가 와 있으면 [도적단 퇴치]가 [마을로 가기] 위에 선다 (2026-11-20 기획자)
-  if (farm.cmdActs !== 'raidFight,toTown') await fail(`바닥 판이 [도적단 퇴치] · [마을로 가기]가 아니다 — [${farm.cmdActs}]`);
-  if (!farm.cmdInView) await fail('바닥 판이 화면 밖으로 밀렸다');
-  await shot('raid-02a-farm-home');
   const empties = await page.$$eval('.frm-grow[data-empty="1"]', (els) => els.map((e) => (e as HTMLElement).dataset['piece']));
   if (empties.join() !== 'King,Rock') await fail(`빈 줄이 농지 Lv2의 두 자리가 아니다 — [${empties.join()}]`);
   if (await page.$('.frm-grow [data-action="releaseGuard"]')) await fail('줄에 [해제]가 남아 있다 — 장수 카드로 옮겼다');
@@ -210,7 +210,8 @@ try {
     await page.click(`.frm-grow[data-piece="${piece}"] [data-action="pickGuard"]`);
     await page.waitForSelector('[data-modal="officerPick"]');
     if (await page.$('[data-modal="officerPick"] [data-action="equipPick"]')) await fail('보초병 고르기에 체크 칸이 남아 있다');
-    await page.click(`[data-modal="officerPick"] .ofc-row[data-officer]:not([data-blocked]) >> nth=${nth}`);
+    // 다른 자리에 선 장수도 줄에 서고 누르면 「소속 변경」을 묻는다(2026-12-09) — 아무 데도 안 선 장수만 고른다
+    await page.click(`[data-modal="officerPick"] .ofc-row[data-officer]:not([data-blocked]):has([data-field="duty"][data-duty="none"]) >> nth=${nth}`);
     await page.click('.ofcard [data-action="cardSelect"]');
     await page.waitForSelector('[data-modal="officerPick"]', { state: 'detached' });
   };
@@ -220,7 +221,7 @@ try {
   if (!(await page.waitForSelector('.stw[data-say="error"] [data-field="guideText"]', { timeout: 3_000 }).catch(() => null))) await fail('King 없이 Rock을 세웠는데 이유가 안 뜬다');
   await pickFor('King');
   // 첫 장수는 이미 King이다 — 그를 Rock으로 옮기면 King이 비어 규칙이 거부한다. 다른 장수를 세운다
-  await pickFor('Rock', 1);
+  await pickFor('Rock');
   const rows = await page.$$eval('.frm-grow[data-officer]', (els) => els.map((e) => (e as HTMLElement).dataset['piece']));
   if (rows.join() !== 'King,Rock') await fail(`보초병 줄이 이상하다 — [${rows.join()}]`);
   // 찬 줄에는 단추가 없다(기물 바꾸기 밖) — [해제하기]는 줄을 눌러 뜬 장수 카드에 있다
@@ -246,35 +247,48 @@ try {
   await page.click('.ofcard [data-action="cardRelease"]:not([disabled])');
   await page.waitForSelector('.frm-grow[data-piece="Rock"][data-empty="1"]', { timeout: 5_000 }).catch(() => fail('[해제하기] 뒤 Rock 자리가 비지 않았다'));
   await until(row, (p) => (p.farmGuards ?? []).length === 1, '[해제하기]가 서버에 저장');
-  await pickFor('Rock', 1);
+  await pickFor('Rock');
   await shot('raid-02-farm-guards');
   await until(row, (p) => (p.farmGuards ?? []).length === 2, '보초병 둘이 서버에 저장');
   ok('보초병 King · Rock — 한 화면에서 세우고 · 기물을 바꾸고 · 해제했다, King은 혼자일 때만 뺀다');
 
   // ── 출정이 막힌다 ────────────────────────────────────────────
-  step('병영 [출정하기]가 막혀 있다');
-  const guardCount = await page.getAttribute('.scr-building-farm [data-field="guards"]', 'data-count');
-  if (guardCount !== '2') await fail(`현황판의 파수꾼 수가 이상하다 — ${guardCount}`);
-  await page.click('[data-action="back"]');
+  step('출정하기 지도에서 AI 상대와 싸우려 하면 막힌다(서버가 거절)');
+  const guardCount = await page.getAttribute('[data-view="guards"] [data-field="guardLine"]', 'data-n');
+  if (guardCount !== '2') await fail(`보초병 배치 위 줄의 수가 이상하다 — ${guardCount}`);
+  await page.click('[data-action="guardsBack"]');
+  await page.waitForSelector('.scr-building-farm [data-action="raidOpen"]');
+  await page.click('[data-action="home"]');
   await page.waitForSelector('.scr-main');
   // 산 너머에서 돌아왔다 — 성 안으로 들어간다
   if (!(await page.$('[data-place="barracks"]'))) await page.click('.city-gate rect');
-  await page.click('[data-place="barracks"]');
-  await page.waitForSelector('[data-action="sortie"]');
-  const sortieDisabled = await page.$eval('[data-action="sortie"]', (b) => (b as HTMLButtonElement).disabled);
-  if (!sortieDisabled) await fail('도적떼가 살아 있는데 [출정하기]가 눌린다');
-  // 막은 쪽이 **도적떼**여야 한다 — 기본 튜토리얼도 같은 단추를 잠그므로 「잠겼다」만 보면 도적떼 없이도 통과한다
-  if (!(await page.$('.stw[data-say="sortieBlocked"][data-say-code="raid.blocksSortie"]'))) await fail('막힌 이유(도적떼)가 제 단추 밑에 없다');
+  await page.click('[data-place="barracks"]', { force: true });
+  await page.click('[data-action="prepare"]');
+  await page.click('[data-action="march"]');
+  await page.waitForSelector('.mch-pin[data-ai="1"]:not([disabled])', { timeout: 20_000 });
+  await page.click('.mch-pin[data-ai="1"]:not([disabled])');
+  await page.click('[data-modal="foe"] [data-action="foeReady"]');
+  await page.waitForSelector('.stw[data-say="foeError"]', { timeout: 10_000 })
+    .catch(() => fail('도적떼가 살아 있는데 AI 상대와 싸움이 시작됐다'));
+  const blocked = await row();
+  if (blocked.aiBattle?.status === 'fighting' || blocked.raid?.status !== 'pending') await fail(`막혔어야 — 판 ${blocked.aiBattle?.status} · 도적떼 ${blocked.raid?.status}`);
   await shot('raid-03-sortie-blocked');
-  ok('출정이 막혔고 이유가 적혀 있다');
+  ok('출정이 막혔다 — 판은 시작되지 않았고 도적떼는 그대로');
+  await page.click('[data-modal="foe"] [data-action="foeClose"]');
+  await page.click('[data-action="backBottom"]');
 
-  // ── 메인의 [전투하기] → 방어전 ──────────────────────────────
-  step('메인의 [전투하기] → 25×15 방어전');
-  await page.click('[data-action="back"]');
+  // ── 메인의 [토벌] → 농지 → 도적단 퇴치 → 직접 전투 ──────────────
+  step('메인의 [토벌] → 농지 → [도적단 퇴치] → 직접 전투 → 25×15 방어전');
+  await page.click('[data-action="home"]');
   await page.waitForSelector('.scr-main [data-action="raidFight"]', { timeout: 10_000 })
-    .catch(() => fail('메인의 도시 이름 옆에 [전투하기]가 없다'));
+    .catch(() => fail('메인의 도시 이름 옆에 [토벌]이 없다'));
   await shot('raid-04-main-fight');
   await page.click('.scr-main [data-action="raidFight"]');
+  await page.waitForSelector('.scr-building-farm [data-action="raidOpen"]:not([disabled])', { timeout: 10_000 })
+    .catch(() => fail('[토벌]이 농지로 안 간다'));
+  await page.click('[data-action="raidOpen"]');
+  await page.waitForSelector('.scr-raid-prep [data-field="modeName"][data-mode="direct"]');
+  await page.click('[data-action="raidPrepFight"]');
   // AI와 싸우는 판은 배치 30초를 건너뛰고 정찰부터 연다 (2026-11-27 기획자)
   await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'scouting', undefined, { timeout: 20_000 })
     .catch(() => fail('[전투하기]를 눌렀는데 정찰 단계가 안 온다 — 배치를 건너뛰지 않았다'));
@@ -315,11 +329,15 @@ try {
 
   // ── 끊긴 판 되살리기 (2026-10-15) ─────────────────────────────
   step('한 수 두고 새로고침 → 메인 [전투 재개] → 끊긴 그 자리에서 이어진다');
-  await page.evaluate(() => (window as any).__battle.scene.debugPlayback.submit({ t: 'endTurn' }));
+  // `submit()`은 내 차례가 아닌 의도를 말없이 버린다(CLAUDE.md) — 차례의 연출(카메라 · 장수 팝업)이 도는 동안 낸 것이 버려지지 않게,
+  // 턴 종료가 기록에 남을 때까지 내 차례마다 다시 낸다
   await page.waitForFunction(() => {
     const pb = (window as any).__battle?.scene?.debugPlayback;
-    return pb?.phase === 'awaitingInput' && pb.state.log.some((e: any) => e.e === 'turnEnded');
-  }, undefined, { timeout: 60_000 }).catch(() => fail('턴을 넘겼는데 다시 내 차례가 안 온다'));
+    if (!pb) return false;
+    const ended = pb.state.log.some((e: any) => e.e === 'turnEnded');
+    if (!ended && pb.phase === 'awaitingInput') pb.submit({ t: 'endTurn' });
+    return ended && pb.phase === 'awaitingInput';
+  }, undefined, { timeout: 60_000, polling: 500 }).catch(() => fail('턴을 넘겼는데 다시 내 차례가 안 온다'));
   // 서버에 수가 쌓였다 — 준비 · 턴 종료 둘
   const savedRow = await until(row, (p) => (p.raid?.battle?.intents?.length ?? 0) >= 2, '서버에 둔 수가 덧붙었다');
   const snap = () => page.evaluate(() => {
@@ -331,6 +349,7 @@ try {
   });
   const before = await snap();
   await page.reload({ waitUntil: 'networkidle' });
+  await enterMain();
   await page.waitForSelector('.scr-main [data-action="raidResume"]', { timeout: 20_000 })
     .catch(() => fail('끊긴 판인데 메인에 [전투 재개]가 없다'));
   if (await page.$('.scr-main [data-action="raidSurrender"]')) await fail('옛 [항복] 단추가 남아 있다');
@@ -348,7 +367,8 @@ try {
   await page.waitForTimeout(600);
   await shot('raid-06c-resumed');
   // [항복]은 게임 정보(위 칸)에 있다 — 전투 UI 개편 3단계(2026-10-06)에 기록 안에서 나왔다
-  await page.click('#gameinfo .gi-act[data-action="surrender"]:not([disabled])');
+  // [항복]은 위 머리 막대의 나가기 문(`#bexit`)이다 — 게임 정보 칸에서 옮겨 왔다
+  await page.click('#bexit:not([disabled])');
   // 되돌릴 수 없어 한 번 더 묻는다 — 판 위 목판 팝업(2026-10-10). 이 스모크가 그 팝업을 몰라 10-10부터 여기서 떨어지고 있었다(2026-10-12)
   await page.click('[data-modal="surrender"] button[data-action="surrender"]', { timeout: 5_000 })
     .catch(() => fail('[항복] 물음 팝업이 안 뜬다'));
@@ -386,34 +406,50 @@ try {
   await page.click('[data-screen="raidResult"][data-last="1"] [data-action="farm"]', { timeout: 5_000 })
     .catch(() => fail('결과 마지막 장에 [농지로]가 안 선다'));
   await page.waitForSelector('.scr-building-farm');
-  await page.click('[data-action="back"]');
+  await page.click('[data-action="home"]');
   await page.waitForSelector('.scr-main');
   if (await page.$('.scr-main [data-action="raidFight"]')) await fail('끝났는데 [전투하기]가 남아 있다');
   if (!(await page.$('[data-place="barracks"]'))) await page.click('.city-gate rect');
-  await page.click('[data-place="barracks"]');
-  await page.waitForSelector('[data-action="sortie"]');
-  if (await page.$eval('[data-action="sortie"]', (b) => (b as HTMLButtonElement).disabled)) await fail('끝났는데 [출정하기]가 막혀 있다');
-  ok('출정이 열렸다 · 메인의 [전투하기]가 사라졌다');
-  await page.click('[data-action="back"]');
-  await page.waitForSelector('.scr-main');
+  await page.click('[data-place="barracks"]', { force: true });
+  await page.click('[data-action="prepare"]');
+  await page.click('[data-action="march"]');
+  await page.waitForSelector('.mch-pin[data-ai="1"]:not([disabled])', { timeout: 20_000 });
+  await page.click('.mch-pin[data-ai="1"]:not([disabled])');
+  await page.click('[data-modal="foe"] [data-action="foeReady"]');
+  await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback, undefined, { timeout: 20_000 })
+    .catch(() => fail('끝났는데 AI 상대와의 판이 안 열린다'));
+  ok('도적떼가 끝나자 출정이 열렸다 · 메인의 [토벌]이 사라졌다');
+  // 연 판은 항복으로 정리한다 — 결과 화면을 거쳐 메인으로
+  await until(row, (p) => p.aiBattle?.status === 'fighting', 'AI 판이 서버에 굳었다');
+  await pool.query("update profiles set data = data - 'aiBattle' where uid = $1", [uid]);
+  await page.reload({ waitUntil: 'networkidle' });
+  await enterMain();
 
   // ── 마지막 알림 (남은 1분) ────────────────────────────────────
-  step('남은 1분 — 마지막 알림이 [지금 전투]/[항복]을 묻는다 (출몰 시각을 9분 30초 전으로 심는다)');
+  step('남은 1분 — 마지막 알림([농지로 가기] 하나) → 보초병 없이 [전투] → [항복] (출몰 시각을 9분 30초 전으로 심는다)');
   const today = raidDay(Date.now());
   await seed((p) => ({
-    ...p, grain: 40,
+    ...p, grain: 40, farmGuards: [],
     raid: { day: today, bandits: 2, spawnedAt: Date.now() - 9.5 * MIN, grainAtSpawn: 40, status: 'pending' },
   }));
   await page.waitForSelector('[data-modal="raidAlert"][data-kind="lastCall"]', { timeout: 5_000 })
     .catch(async () => fail(`마지막 알림이 안 떴다 (떠 있는 것: ${await alertKind()})`));
+  const lastActs = await page.$$eval('[data-modal="raidAlert"] button', (e) => e.map((b) => (b as HTMLElement).dataset['action']).filter(Boolean).join());
+  if (lastActs !== 'raidToFarm') await fail(`마지막 알림 단추가 [${lastActs}]다`);
   await shot('raid-08-last-call');
-  await page.click('[data-action="raidSurrender"]');
-  await page.waitForSelector('[data-modal="raidAlert"][data-kind="settled"]', { timeout: 10_000 })
-    .catch(() => fail('[항복]을 눌렀는데 약탈 알림이 안 뜬다'));
+  await page.click('[data-action="raidToFarm"]');
+  await page.click('.scr-building-farm [data-action="raidOpen"]');
+  await page.click('.scr-raid-prep [data-action="raidPrepFight"]');
+  await page.click('[data-modal="raidNoGuards"] [data-action="raidSurrender"]');
+  await page.waitForSelector('.rdp-result[data-done="1"]', { timeout: 20_000 })
+    .catch(() => fail('[항복]을 눌렀는데 약탈 결과가 안 선다'));
   const surrendered = await until(row, (p) => p.raid?.status === 'surrendered', '서버 항복 정산');
   if (surrendered.raid!.loot !== 12) await fail(`항복 약탈이 이상하다 — ${surrendered.raid!.loot} (40 × 30% = 12)`);
   await page.click('[data-action="raidOk"]');
-  ok('마지막 알림 → [항복] → 40 × 30% = 12 약탈 (도적 수와 무관)');
+  await page.waitForSelector('.scr-building-farm');
+  await page.click('[data-action="home"]');
+  await page.waitForSelector('.scr-main');
+  ok('마지막 알림 → 농지 → [항복] → 40 × 30% = 12 약탈 (도적 수와 무관)');
 
   // ── 자동 항복 (10분이 지났다) ─────────────────────────────────
   step('10분이 지났다 — 들어오면 서버가 이미 항복으로 정산해 두었고 화면은 알리기만 한다');
@@ -429,7 +465,7 @@ try {
   await page.click('[data-action="raidOk"]');
   // 같은 사건의 알림은 새로고침해도 다시 안 뜬다(브라우저 편의)
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main');
+  await enterMain();
   await page.waitForTimeout(1500);
   if (await alertKind()) await fail(`이미 본 자동 항복 알림이 새로고침에 다시 떴다 (${await alertKind()})`);
   ok('자동 항복 — 서버가 정산하고 화면은 한 번만 알린다');

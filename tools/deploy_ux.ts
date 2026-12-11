@@ -7,23 +7,25 @@
  *
  *   VW=760 VH=1200 SHOTS=<dir> [UI_LANG=mn] node --experimental-strip-types --env-file=.env tools/deploy_ux.ts
  *
- * 5173(Vite) · 8787(게임 API)가 떠 있어야 한다. 시험 계정을 만들고 칸 넷을 다 채운 뒤 각 칸의 배치 화면을 찍고,
+ * 5173(Vite) · 8787(게임 API)가 떠 있어야 한다. 시험 계정을 만들고 칸 둘을 채운 뒤 각 칸의 배치 화면을 찍고,
  * 끝나면 계정을 지운다.
  */
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { OFFICERS } from '@samchess/data';
-import { newInstance } from '@samchess/meta';
+import { SORTIE_TUTORIALS, newInstance } from '@samchess/meta';
 import type { RosterPick, Squad } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
+import { reenter } from './reenter.ts';
+import { quietRaid } from './quietRaid.ts';
 
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('deploy_ux');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
-/** 무엇만 찍을지 — `atk-3v3,def-5v5`처럼. 없으면 넷 다 */
+/** 무엇만 찍을지 — `atk` · `def`. 없으면 둘 다 (2026-12-10 부대 통합 — 칸 둘, 공격대 3명 · 수비대 5명으로 둘 다의 인원을 본다) */
 const ONLY = (process.env['SLOTS'] ?? '').split(',').filter(Boolean);
 
 const failures: string[] = [];
@@ -73,38 +75,36 @@ try {
   await page.waitForTimeout(1_000);
 
   // 안내 무관은 Playwright(`navigator.webdriver`)에서 저절로 꺼진다(`guidesEnabled`)
-  step('장수 20명 · 칸 넷을 다 채운다');
+  step('장수 20명 · 칸 둘을 채운다');
   const stored = await getProfile(uid);
   const roster = { ...stored!.roster } as Record<string, ReturnType<typeof newInstance>>;
   for (const o of OFFICERS.slice(0, 20)) if (!roster[o.id]) roster[o.id] = newInstance(o.id as OfficerId);
   const own = Object.keys(roster) as OfficerId[];
   const now = Date.now();
-  const picks = (mode: '3v3' | '5v5', o: number): RosterPick[] => (mode === '3v3'
+  const picks = (size: 3 | 5, o: number): RosterPick[] => (size === 3
     ? (['King', 'Rock', 'Queen'] as const) : (['King', 'Rock', 'Bishop', 'Knight', 'Queen'] as const))
     .map((piece, i) => ({ piece, officer: own[o + i]! }));
   const squads: Squad[] = [
-    { id: 'atk-3v3', role: 'attack', mode: '3v3', picks: picks('3v3', 0), deploy: { P1: null, P2: null }, record: {}, createdAt: now - 4e5 },
-    { id: 'def-3v3', role: 'defense', mode: '3v3', picks: picks('3v3', 3), deploy: { P1: null, P2: null }, record: {}, createdAt: now - 3e5 },
-    { id: 'atk-5v5', role: 'attack', mode: '5v5', picks: picks('5v5', 6), deploy: { P1: null, P2: null }, record: {}, createdAt: now - 2e5 },
-    { id: 'def-5v5', role: 'defense', mode: '5v5', picks: picks('5v5', 11), deploy: { P1: null, P2: null }, record: {}, createdAt: now - 1e5 },
+    { id: 'atk', role: 'attack', picks: picks(3, 0), deploy: { P1: null, P2: null }, record: {}, createdAt: now - 4e5 },
+    { id: 'def', role: 'defense', picks: picks(5, 3), deploy: { P1: null, P2: null }, record: {}, createdAt: now - 3e5 },
   ];
-  await saveProfileTrusted(uid, {
-    ...stored!, cityLevel: 11, buildings: { ...stored!.buildings, palace: 11 }, roster, squads,
-  } as Parameters<typeof saveProfileTrusted>[1]);
-  ok(`장수 ${own.length}명 · 칸 넷`);
+  await saveProfileTrusted(uid, quietRaid({
+    ...stored!, cityLevel: 11, buildings: { ...stored!.buildings, palace: 11 }, roster, squads, tutorial: { done: [...SORTIE_TUTORIALS] },
+  } as Parameters<typeof saveProfileTrusted>[1]));
+  ok(`장수 ${own.length}명 · 칸 둘(공격대 3 · 수비대 5)`);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await reenter(page);
 
-  for (const slot of ['atk-3v3', 'def-3v3', 'atk-5v5', 'def-5v5']) {
+  for (const slot of ['atk', 'def']) {
     if (ONLY.length && !ONLY.includes(slot)) continue;
     step(`${slot} — 배치 편집`);
     await page.click('.scr-main [data-place="barracks"]', { force: true });
     await page.waitForSelector('.scr-place-barracks');
-    await page.click('[data-action="squads"]');
-    await page.waitForSelector('[data-screen="squads"]');
-    await page.click(`.sql-row[data-slot="${slot}"]`);
+    await page.click(`[data-action="editSquad"][data-role="${slot === 'atk' ? 'attack' : 'defense'}"]`);
     await page.waitForSelector('[data-screen="squadEdit"]');
-    await page.click('[data-action="toDeploy"]');
+    // [부대 배치하기] → 「부대 배치 화면으로 이동합니다」 [확인] (2026-12-03)
+    await page.click('[data-action="saveSquad"]');
+    await page.click('[data-modal="saveAsk"] [data-action="saveToDeploy"]');
     await page.waitForSelector('[data-screen="squadDeploy"]');
     await page.waitForTimeout(900);
     await shot(`${slot}-1`);
@@ -200,13 +200,13 @@ try {
         arrows: [...document.querySelectorAll('[data-action="deployPan"]')].map((b) => (b as HTMLElement).dataset.dir).join(','),
         bob: [...document.querySelectorAll('[data-action="deployPan"]')].every((b) => getComputedStyle(b, '::before').animationName === 'sqb-pan-bob'),
         acts: [...document.querySelectorAll('.sqb-acts button')].map((b) => (b as HTMLElement).dataset.action).join(','),
-        resetAbove: top('.sqb-acts [data-action="deployReset"]') < top('[data-action="deploySave"]'),
+        saveAbove: top('.sqb-acts [data-action="deploySave"]') < top('.sqb-acts [data-action="deployBack"]'),
         help: !!document.querySelector('[data-action="deployHelp"]'),
       };
     });
     console.log(`  ${JSON.stringify(look)}`);
-    const defense = slot.startsWith('def-');
-    const want = slot.endsWith('3v3') ? 3 : 5;
+    const defense = slot === 'def';
+    const want = defense ? 5 : 3;
     // 수비대는 북군 고정에 깃발도 없다 · 성채 아홉 칸. 공격대는 남군 고정 · 탭 없음(2026-11-18 — 북군은 남군 배치를 돌려 깐다)
     if (defense) {
       if (look.side !== 'P2' || look.tabs !== 0 || look.flag) fail(`${slot}: 북군 고정 · 깃발 없음이 아니다 — ${look.side} · 탭 ${look.tabs} · 깃발 ${look.flag}`);
@@ -227,7 +227,9 @@ try {
     const ms = await miniSpot();
     const homeAt = look.side === 'P1' ? 'top' : 'bottom';
     if (ms.at !== homeAt || !ms.right || !(homeAt === 'top' ? ms.top : ms.bottom) || Math.abs(ms.cols - 4) > 0.15 || !ms.square || ms.fill < 0.9) fail(`${slot}: 미니맵 자리 ${JSON.stringify(ms)}`);
-    if (Math.abs(look.gaps[0]! - look.gaps[1]!) > 2) fail(`${slot}: 본 판 위아래 여백이 ${look.gaps.join(' · ')}px다`);
+    // 7 — 본 판 위아래 여백: 2026-12-03 바닥 명령 판이 공용 크기가 되며 모자란 12px을 판 아래 여백에서 덜었다(`.scr-squad-deploy .sqb-panel`).
+    // 그래서 위(화살표 자리 포함)가 아래보다 넓다 — 아래가 위보다 넓어지거나 어느 쪽이든 판이 붕 뜨면 떨어뜨린다
+    if (look.gaps[1]! > look.gaps[0]! || Math.max(...look.gaps) > 60) fail(`${slot}: 본 판 위아래 여백이 ${look.gaps.join(' · ')}px다`);
     // 5 · 6 — 본 판에는 단추가 없다([게임 안내] 포함)
     if (look.panelBtns.length || look.help) fail(`${slot}: 본 판에 단추 [${look.panelBtns.join(',')}] · 게임 안내 ${look.help}`);
     // 1 · 2 · 4 · 5 — 제목 왼쪽 · 카드 다섯 칸 · 장수마다 카드
@@ -236,14 +238,15 @@ try {
     if (look.cards !== 5 || look.locked !== 5 - want || !look.sets || look.placeBtns !== want || look.oldBits) fail(`${slot}: 장수 카드가 아니다 — 칸 ${look.cards} · 자물쇠 ${look.locked} · 카드 ${look.placeBtns} · 옛 조각 ${look.oldBits} · 모양 ${look.sets}`);
     if (look.ellipse || !look.bigPiece) fail(`${slot}: 판 위 기물 — 타원 ${look.ellipse} · 칸보다 큼 ${look.bigPiece}`);
     if (!look.scroll) fail(`${slot}: 안내 한 줄이 두루마리 위가 아니다`);
-    const HALO: Record<string, string> = { S: 'purple', A: 'plain', E: 'gold' };
+    // 등급 섬광 — 장수 일람 · 부대 편집 · 농지와 같은 표(`BlinkGlow.tsx`의 `officerBlink`, 2026-12 — B 푸른 · C 초록 · D 흰 별빛까지)
+    const HALO: Record<string, string> = { E: 'gold', S: 'purple', A: 'red', B: 'blue', C: 'green', D: 'plain' };
     const badHalo = look.halo.filter((h) => { const [g, tone] = h.split(':'); return (HALO[g!] ?? '-') !== tone; });
     if (badHalo.length) fail(`${slot}: 꼬마 후광이 등급과 안 맞는다 [${badHalo.join(',')}]`);
     if (!look.msgPos) fail(`${slot}: 안내 한 줄이 제목 밑 · 카드 위 왼쪽 정렬이 아니다`);
     if (look.head.split(',').length !== want || !look.head.split(',').every((a) => /^[A-Y]\d{1,2}$/.test(a))) fail(`${slot}: 머리 판 좌표가 [${look.head}]다`);
     if (look.headOld) fail(`${slot}: 머리 판에 옛 부대 줄(모드 · 준비 표지)이 남았다`);
-    // 10 · 11 — 조작 판은 [기본 배치로] 위 · [배치 완료] 아래 둘뿐
-    if (look.acts !== 'deployReset,deploySave' || !look.resetAbove) fail(`${slot}: 조작 판이 [${look.acts}]다`);
+    // 10 · 11 — 조작 판은 [배치 완료] 위 · [뒤로 가기] 아래 둘뿐(2026-12-03 기획자 — [기본 배치로]를 걷었다)
+    if (look.acts !== 'deploySave,deployBack' || !look.saveAbove) fail(`${slot}: 조작 판이 [${look.acts}]다`);
     // 화살표 숫자 없음 · 판 위 장수는 기물 그림 · 좌표(위 줄 열 15 · 왼 줄 행 8)
     if (look.badge) fail(`${slot}: 화살표에 숫자가 남았다`);
     if (look.stands !== look.mine || look.standsOld) fail(`${slot}: 판 위 장수 ${look.mine}명 중 기물 그림 ${look.stands}명 · 꼬마 ${look.standsOld}명`);
@@ -313,21 +316,30 @@ try {
       const before = await state();
       const frames = [before.frame];
       if (before.kind !== 'idle' || before.icon || (KO && !before.msg.includes('카드'))) fail(`${slot}: 처음 안내가 ${JSON.stringify(before)}`);
-      // 우리 기물을 누르면 이동 범위가 부드럽게 깜빡이고 안내가 [이동] 그림 + 「…의 이동 범위를 봅니다」. 다시 누르면 끈다
+      // 세 번 누르기(2026-12-03 기획자) — ① 우리 기물을 누르면 그 장수 차례(카드 · 기물 금빛) → ② 빈 우리 칸을 누르면 거기 서고
+      // 움직일 칸이 부드럽게 깜빡이며 안내가 [이동] 그림 + 「…의 이동 범위를 봅니다」 → ③ 아무 데나 누르면 끝난다
+      const closeRange = async () => { await page.click('.sqb-head-ttl'); await page.waitForTimeout(60); };
       {
         const own = (await openCell('.sqb-cell[data-team="ours"]'))!.split(',');
+        const ownPiece = (await page.getAttribute(`.sqb-cell[data-x="${own[0]}"][data-y="${own[1]}"]`, 'data-piece'))!;
         await page.click(`.sqb-cell[data-x="${own[0]}"][data-y="${own[1]}"]`);
+        const pick = await state();
+        const pickIdx = await page.$$eval('[data-field="deployWho"]', (e, pc) => e.findIndex((x) => (x as HTMLElement).dataset.piece === pc), ownPiece);
+        if (pick.kind !== 'ask' || pick.turn !== pickIdx || !pick.glow) fail(`${slot}: 판의 우리 기물을 눌렀는데 ${JSON.stringify(pick)}`);
+        const [fx, fy] = (await openCell('.sqb-cell[data-zone="ours"][data-team=""]:not([data-depot])'))!.split(',');
+        await page.click(`.sqb-cell[data-x="${fx}"][data-y="${fy}"]`);
         const rg = await state();
         const pulse = await page.evaluate(() => {
           const c = document.querySelector('.sqb-cell.range');
           return c ? getComputedStyle(c).animationName : 'none';
         });
-        if (rg.kind !== 'range' || !rg.icon.endsWith('cmd/move.png') || (KO && !rg.msg.includes('이동 범위를 봅니다')) || pulse !== 'sqb-range-pulse') fail(`${slot}: 이동 범위 안내가 ${JSON.stringify(rg)} · 깜빡임 ${pulse}`);
+        if (rg.kind !== 'range' || rg.turn !== -1 || !rg.icon.endsWith('cmd/move.png') || (KO && !rg.msg.includes('이동 범위를 봅니다')) || pulse !== 'sqb-range-pulse') fail(`${slot}: 이동 범위 안내가 ${JSON.stringify(rg)} · 깜빡임 ${pulse}`);
         await shot(`${slot}-2b-range`);
-        await page.click(`.sqb-cell[data-x="${own[0]}"][data-y="${own[1]}"]`);
+        await closeRange();
         if ((await state()).kind !== 'idle') fail(`${slot}: 이동 범위를 껐는데 안내가 그대로다`);
-        frames.push(rg.frame);
+        frames.push(pick.frame, rg.frame);
       }
+      const base = await state();
       await btn(0);
       let st = await state();
       if (st.turn !== 0 || st.kind !== 'ask' || (KO && !st.msg.includes('배치합니다')) || st.icon || st.badge !== `${(await page.getAttribute('[data-field="deployWho"][data-turn]', 'data-piece'))}:30` || !st.glow || st.neon > 1) fail(`${slot}: 첫 장수 카드가 ${JSON.stringify(st)}`);
@@ -349,17 +361,20 @@ try {
       await page.click(`.sqb-cell[data-x="${ex}"][data-y="${ey}"]`);
       st = await state();
       const name0 = `${String.fromCharCode(65 + Number(ex))}${Number(ey) + 1}`;
-      if (st.at[0] !== name0 || st.turn !== -1 || st.kind !== 'idle') fail(`${slot}: 첫 장수를 ${name0}에 세웠는데 ${JSON.stringify(st)}`);
+      if (st.at[0] !== name0 || st.turn !== -1 || st.kind !== 'range') fail(`${slot}: 첫 장수를 ${name0}에 세웠는데 ${JSON.stringify(st)}`);
+      await closeRange();
       // 둘째 장수 카드 → 첫 장수가 선 칸 = 자리를 바꾼다
+      const mid = await state();
       await btn(1);
       await page.click(`.sqb-cell[data-x="${ex}"][data-y="${ey}"]`);
       st = await state();
-      if (st.at[1] !== name0 || st.at[0] !== before.at[1] || st.turn !== -1) fail(`${slot}: 자리 바꾸기가 안 됐다 — 전 [${before.at}] 후 [${st.at}]`);
+      if (st.at[1] !== name0 || st.at[0] !== mid.at[1] || st.turn !== -1) fail(`${slot}: 자리 바꾸기가 안 됐다 — 전 [${mid.at}] 후 [${st.at}]`);
+      await closeRange();
       // 같은 카드를 두 번 누르면 꺼진다
       await btn(2); await btn(2);
       if ((await state()).turn !== -1) fail(`${slot}: 카드를 다시 눌렀는데 차례가 안 꺼졌다`);
       await shot(`${slot}-3c-placed`);
-      ok(`${slot}: 카드 한 명씩 [${before.at}] → [${st.at}]`);
+      ok(`${slot}: 카드 한 명씩 [${base.at}] → [${st.at}]`);
     }
     if (want === 5) {
       const colsBefore = await page.$$eval('[data-field="colLabel"]', (e) => e.map((x) => x.textContent).join(''));
@@ -406,20 +421,51 @@ try {
     await shot(`${slot}-2-foe`);
     if (!errors.length) ok(`${slot}: 칸 ${look.cell} · 화살표 [${look.arrows}] 둥실 · 미니맵 ${ms.cols}칸 정사각 → 상대 ${enemies}`);
 
-    // 11 — 머리 막대의 [뒤로 가기]도 배치를 저장하고 부대 편집으로 돌아간다(옮긴 것이 있으니 부대 편집이 「바뀜」)
-    await page.click('[data-action="back"]');
+    // 11 — 바닥의 [뒤로 가기]는 옮긴 것을 버리고 부대 편집으로 돌아간다(2026-12-03 — 저장은 [배치 완료] 하나, 머리의 [도시로]는 언제나 도시)
+    const heads = () => page.$$eval('[data-field="deployHead"] [data-field="deployWho"] [data-field="at"]', (e) => e.map((x) => x.textContent ?? '').join(','));
+    const toDeploy = async () => {
+      await page.click('[data-action="saveSquad"]');
+      await page.click('[data-modal="saveAsk"] [data-action="saveToDeploy"]');
+      await page.waitForSelector('[data-screen="squadDeploy"]');
+    };
+    await page.click('[data-action="deployBack"]');
     await page.waitForSelector('[data-screen="squadEdit"]');
-    if (!await page.$('[data-screen="squadEdit"][data-dirty="1"]')) fail(`${slot}: [뒤로 가기]가 배치를 저장하지 않았다`);
-    await page.click('[data-action="back"]');
-    await page.click('[data-action="leaveYes"]');
-    await page.waitForSelector('[data-screen="squads"]');
-    await page.click('[data-action="back"]');
-    await page.click('[data-action="back"]').catch(() => undefined);
+    await toDeploy();
+    if (await heads() !== look.head) fail(`${slot}: [뒤로 가기] 뒤 다시 열었는데 자리가 [${await heads()}]다 — 처음 [${look.head}]`);
+    // [배치 완료] — 한 명을 옮겨 저장한다. 공격대는 곧장 병영으로, 수성군은 방침을 한 번 더 묻는다([기본 방침] → 병영)
+    await page.click('.sqb-roster > .sqb-card:nth-child(1)');
+    const freeCell = await page.evaluate(() => [...document.querySelectorAll('.sqb-cell[data-zone="ours"][data-team=""]:not([data-depot])')].map((c) => {
+      const r = c.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.sqb-cell') === c ? `${(c as HTMLElement).dataset.x},${(c as HTMLElement).dataset.y}` : null;
+    }).find(Boolean) ?? null);
+    const [sx, sy] = freeCell!.split(',');
+    await page.click(`.sqb-cell[data-x="${sx}"][data-y="${sy}"]`);
+    await page.click('.sqb-head-ttl');
+    const moved = await heads();
+    await page.click('[data-action="deploySave"]');
+    if (defense) {
+      await page.waitForSelector('[data-modal="policyAsk"]');
+      await page.click('[data-modal="policyAsk"] [data-action="policyDefault"]');
+    }
+    // 저장하면 부대 관리(`SquadListScreen`)로 — 다시 열면 저장한 자리 그대로
+    await page.waitForSelector('[data-screen="squads"]', { timeout: 15_000 });
+    await page.click(`[data-action="open"][data-role="${defense ? 'defense' : 'attack'}"]`);
+    await page.waitForSelector('[data-screen="squadEdit"]');
+    await toDeploy();
+    const saved = await heads();
+    if (saved !== moved) fail(`${slot}: [배치 완료]로 저장했는데 다시 열면 [${saved}]다 — 저장한 것 [${moved}]`);
+    else ok(`${slot}: [뒤로 가기]는 버리고 [배치 완료]는 남긴다 [${look.head}] → [${saved}]`);
+    // 도시로 — 머리의 [도시로]는 고치던 것을 묻는다
+    await page.click('[data-action="deployBack"]');
+    await page.waitForSelector('[data-screen="squadEdit"]');
+    await page.click('[data-action="home"]');
+    await page.click('[data-action="leaveYes"]').catch(() => undefined);
     await page.waitForSelector('.scr-main', { timeout: 10_000 });
   }
 
   if (errors.length) fail(`콘솔 오류 — ${errors.slice(0, 5).join(' | ')}`);
 } catch (e) {
+  await page.screenshot({ path: `${SHOTS}/fail.png` }).catch(() => {});
   fail(String(e));
   await shot('zz-error').catch(() => undefined);
 } finally {

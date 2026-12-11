@@ -22,7 +22,7 @@ const argv = process.argv.slice(2);
 const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1]! : join(tmpdir(), 'samchess-forced-pick');
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string): void => console.log(`  ✓ ${m}`);
 
 /** Lv3 증축 조건이 찬 Lv2 계정 — 보유 20명 · 승리 5 · 자재 15 */

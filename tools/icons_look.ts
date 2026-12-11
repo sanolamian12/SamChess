@@ -4,25 +4,30 @@
  *   VW=760 VH=1200 SHOTS=<dir> node --experimental-strip-types --env-file=.env tools/icons_look.ts
  *
  * 병영 · 부대 화면은 `squad_ux.ts`가 찍는다 — 여기는 그 도구가 안 지나는 자리(궁궐 장수 일람 · 장수 카드 · 레벨업 판 · 출정).
- * 계정을 심는 부분은 `squad_ux.ts`와 같다(부상 하나 · 병기 하나 · 부대 여섯) + 기본 튜토리얼 완료(출정이 열리게).
+ * 계정은 장수 20여 명 · 부상 하나 · 병기 하나 · 공격대 · 수비대(칸 둘, 2026-11-30 부대 통합) + 기본 튜토리얼 완료(출정이 열리게).
+ * 랭킹은 한 화면에서 꺾쇠로 전투 → 도시화 → 컬렉션(2026-12-09), 출정은 병영 [출정 준비] → [출정] → 지도의 AI 핀 → 상대 판(2026-12-08).
  */
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { OFFICERS } from '@samchess/data';
-import { defaultSquadCells, newInstance } from '@samchess/meta';
+import { defaultSquadCells, newInstance, SORTIE_TUTORIALS } from '@samchess/meta';
+import { withGarrisons } from '../packages/meta/test/fixtures.ts';
 import type { RosterPick, Squad } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
+import { MIN_SPEC_PORTRAIT } from './minSpec.ts';
+import { quietRaid } from './quietRaid.ts';
+import { reenter } from './reenter.ts';
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('icons_look');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
 /** 화면 언어 — 가장 긴 번역(몽골어 `mn`)으로 넘침을 본다. 없으면 한국어 */
 const LANG = process.env['LANG_UI'] ?? '';
 
-const fail = (m: string): never => { console.error(`✗ ${m}`); process.exit(1); };
+function fail(m: string): never { console.error(`✗ ${m}`); process.exit(1); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);
 const step = (m: string) => console.log(`\n▶ ${m}`);
 
@@ -37,7 +42,7 @@ const uid = (await created.json() as { id: string }).id;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({
-  viewport: { width: Number(process.env['VW'] ?? 760), height: Number(process.env['VH'] ?? 1200) },
+  viewport: process.env['VW'] ? { width: Number(process.env['VW']), height: Number(process.env['VH'] ?? 1200) } : MIN_SPEC_PORTRAIT,
 });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -46,6 +51,13 @@ page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Fa
 // 새 계정의 첫 `GET /profile`은 도시가 아직 없어 404가 정상이다(새 게임 화면으로 간다)
 page.on('response', (r) => { if (r.status() === 404 && new URL(r.url()).pathname !== '/profile') errors.push(`404 ${new URL(r.url()).pathname}`); });
 const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${name}.png` });
+const MAIN = '#frame:not([data-sky]):not([data-arrive]) .scr-main';
+/** 새로 읽어 메인으로 — 새로고침은 입장 간판에서 선다([입장] 한 번) */
+async function toMain(): Promise<void> {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await reenter(page);
+  await page.waitForSelector(MAIN, { timeout: 20_000 });
+}
 
 try {
   await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -69,7 +81,7 @@ try {
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1_000);
 
-  step('장수 20명 · 부대 여섯(최근 셋이 갈리게) · 부상 하나 · 병기 하나를 심는다');
+  step('장수 20여 명 · 공격대 · 수비대 · 부상 하나 · 병기 하나를 심는다');
   const stored = await getProfile(uid);
   const roster = { ...stored!.roster } as Record<string, ReturnType<typeof newInstance>>;
   const ids = OFFICERS.map((o) => o.id as OfficerId);
@@ -79,39 +91,32 @@ try {
   const own = Object.keys(roster) as OfficerId[];
   const now = Date.now();
   roster[own[1]!] = { ...roster[own[1]!]!, injuredAt: now };
-  const picks3 = (o: number): RosterPick[] => [
-    { piece: 'King', officer: own[o]! }, { piece: 'Rock', officer: own[o + 1]! }, { piece: 'Queen', officer: own[o + 2]! },
-  ];
-  // 칸 넷 (2026-11-14 부대 개편) — 3v3 공격대 · 수비대, 5v5 공격대 · 수비대
+  // 칸 둘 (2026-11-30 부대 통합) — 공격대 · 수비대 각 5명, 한 장수는 한 자리에만
+  const picks5 = (o: number): RosterPick[] => (['King', 'Rock', 'Bishop', 'Knight', 'Queen'] as const)
+    .map((piece, k) => ({ piece, officer: own[o + k]! }));
   const squads: Squad[] = (['attack', 'defense'] as const).map((role, i) => {
-    const picks = picks3(i);
+    const picks = picks5(i * 5);
     return {
-      id: role === 'attack' ? 'atk-3v3' : 'def-3v3', role, mode: '3v3', picks,
-      deploy: { P1: defaultSquadCells('3v3', 'P1', picks).map((c) => ({ ...c, y: c.y - 1 })), P2: null },
-      record: i === 0 ? { 'field/3v3': { plays: 9, wins: 3, draws: 2, losses: 4, kills: 12, points: 150 } } : {},
+      id: role === 'attack' ? 'atk' : 'def', role, picks,
+      deploy: { P1: defaultSquadCells('P1', picks), P2: null },
+      record: i === 0 ? { field: { plays: 9, wins: 3, draws: 2, losses: 4, kills: 12, points: 150 } } : {},
       createdAt: now - (6 - i) * 60_000,
-    };
+    } as Squad;
   });
-  await saveProfileTrusted(uid, {
+  await saveProfileTrusted(uid, quietRaid(withGarrisons({
     ...stored!, cityLevel: 11, buildings: { ...stored!.buildings, palace: 11 },
-    // 5v5 부대도 하나 — 두 모드 모두 수비군이 서야 [출정하기]가 열린다(2026-10-27)
-    roster, squads: [...squads, ...(['attack', 'defense'] as const).map((role) => ({
-      id: role === 'attack' ? 'atk-5v5' : 'def-5v5', role, mode: '5v5' as const,
-      picks: (['King', 'Rock', 'Bishop', 'Knight', 'Queen'] as const).map((piece, i) => ({ piece, officer: own[10 + i]! })),
-      deploy: { P1: null, P2: null }, record: {}, createdAt: now - 7 * 60_000,
-    }))],
-    // 출정 화면은 기본 튜토리얼 셋을 끝내야 열린다
-    tutorial: { done: ['basic-1', 'basic-2', 'basic-3'] },
+    roster, squads,
+    // 출정은 전투 기초 다섯(기본 셋 + 일기토 · 설전)을 끝내야 열린다
+    tutorial: { done: [...SORTIE_TUTORIALS] },
     // 병기도 보관함의 1회용 낱개 — 들려 보낸다(2026-11-28)
     marketOwned: { 'dae-gam-do': 1 }, marketCarry: { [own[0]!]: 'dae-gam-do' },
-    // 3v3 공격대가 가장 최근에 싸웠다 — 가장 먼저 만든 부대가 맨 위로 올라와야 한다
-    matches: [{ seq: 1, at: now, mode: '3v3', opponent: 'siege', opponentId: null, mySquad: 'atk-3v3', theirSquad: null, myPower: 0, theirPower: 0, chance: 0.5, result: 'win', picks: [] }],
+    matches: [{ seq: 1, at: now, opponent: 'siege', opponentId: null, mySquad: 'atk', theirSquad: null, myPower: 0, theirPower: 0, chance: 0.5, result: 'win', picks: [] }],
     matchSeq: 2,
-  } as Parameters<typeof saveProfileTrusted>[1]);
-  ok(`장수 ${own.length}명 · 부대 4 · 부상 ${own[1]} · 대감도 ${own[0]}`);
+  } as Parameters<typeof saveProfileTrusted>[1])));
+  ok(`장수 ${own.length}명 · 부대 2 · 부상 ${own[1]} · 대감도 ${own[0]}`);
 
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await reenter(page);
 
   step('궁궐 — 장수 일람 · 장수 카드 · 레벨업 판');
   await page.click('.scr-main [data-place="palace"]', { force: true });
@@ -133,8 +138,7 @@ try {
     await shot('a3-levelup');
   } else console.log('  · 장수 카드의 [강화]가 없거나 꺼져 있다(카드 모자람 · 도시 상한)');
   // 장수 카드 — 맨 윗줄 전적(출전 · 승 · 무 · 패 · 격파). [전적 보기] 판은 2026-11-19에 걷었다
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await toMain();
   await page.click('.scr-main [data-place="palace"]', { force: true });
   await page.click('[data-action="officers"]');
   await page.waitForSelector('[data-screen="officer-list"]');
@@ -143,15 +147,15 @@ try {
   await shot('a2b-officer-card-first');
   ok('궁궐');
 
-  step('대자보 — 랭킹 셋');
-  // 랭킹마다 메인에서 다시 들어간다 — 랭킹 화면의 「뒤로」가 어디로 가는지는 들어온 길이 가른다
-  for (const [act, name] of [['rankingBattle', 'c1-rank-battle'], ['rankingCity', 'c2-rank-city'], ['rankingCollection', 'c3-rank-collection']] as const) {
-    await page.goto(BASE, { waitUntil: 'networkidle' });
-    await page.waitForSelector('.scr-main', { timeout: 20_000 });
-    await page.click('.scr-main [data-place="ranking"]', { force: true });
-    await page.click('[data-action="ranking"]');
-    await page.waitForSelector('[data-screen="ranking"]');
-    await page.click(`[data-action="${act}"]`);
+  step('대자보 — 랭킹 셋(한 화면 · 꺾쇠로 전투 → 도시화 → 컬렉션)');
+  await toMain();
+  await page.click('.scr-main [data-place="ranking"]', { force: true });
+  await page.click('[data-action="ranking"]');
+  await page.waitForSelector('[data-screen="ranking"]');
+  for (const [board, name] of [['battle', 'c1-rank-battle'], ['city', 'c2-rank-city'], ['collection', 'c3-rank-collection']] as const) {
+    if (name !== 'c1-rank-battle') await page.click('[data-field="rankBoard"] [data-action="nextPage"]');
+    await page.waitForSelector(`[data-field="rankBoard"][data-board="${board}"]`, { timeout: 20_000 })
+      .catch(() => fail(`랭킹 판이 ${board}로 안 넘어간다`));
     // 「불러오는 중」 가리개가 걷히고 줄이 선 뒤에 찍는다
     await page.waitForSelector('.rk-row:not(.rk-thead)', { timeout: 20_000 }).catch(() => {});
     await page.waitForTimeout(800);
@@ -160,15 +164,21 @@ try {
   ok('랭킹');
 
   step('병영 — 튜토리얼 소개 패널');
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await toMain();
   await page.click('.scr-main [data-place="barracks"]', { force: true });
   await page.waitForSelector('.scr-place-barracks');
   await page.click('[data-action="tutorial"]');
-  await page.waitForSelector('[data-tutorial="basic-1"]');
+  await page.waitForSelector('[data-screen="tutorials"]');
+  await page.waitForSelector('[data-tutorial]');
   await shot('t0-tutorial-list');
+  // 기본 셋은 첫 쪽, S급은 다음 쪽들 — 판의 꺾쇠로 넘기며 찾는다(한 쪽 5줄)
   for (const id of ['basic-1', 's-jang-bi', 's-ga-hu', 's-jo-un']) {
-    const btn = await page.$(`[data-tutorial="${id}"]:not([disabled])`);
+    while (await page.$('.tut-list [data-action="prevPage"]:not([disabled])')) await page.click('.tut-list [data-action="prevPage"]');
+    let btn = await page.$(`[data-tutorial="${id}"]:not([disabled])`);
+    while (!btn && await page.$('.tut-list [data-action="nextPage"]:not([disabled])')) {
+      await page.click('.tut-list [data-action="nextPage"]');
+      btn = await page.$(`[data-tutorial="${id}"]:not([disabled])`);
+    }
     if (!btn) { console.log(`  · ${id} 단추가 없거나 잠겼다`); continue; }
     await btn.click();
     await page.waitForSelector('[data-modal="tutorialIntro"]');
@@ -179,27 +189,23 @@ try {
   }
   ok('튜토리얼 소개');
 
-  step('병영 — 출정 (모드 고르기)');
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  step('병영 — 출정 (공격대 → 지도 → AI 상대)');
+  await toMain();
   await page.click('.scr-main [data-place="barracks"]', { force: true });
   await page.waitForSelector('.scr-place-barracks');
-  await page.click('[data-action="sortie"]');
-  await page.waitForSelector('[data-screen="sortie"]');
-  await shot('b1-sortie-mode');
-  // 매칭 — 3v3 · 첫 부대 · [대전상대 찾기] → 찾는 중 → [AI 대전하기](5초 뒤) → 찾았다
-  await page.click('[data-mode="3v3"]');
-  await page.click('[data-action="pickSquad"]');
-  await page.click('[data-action="seek"]');
-  // 공성전 도시 목록(GDD §8.8 단계 2)을 지나 지금까지의 매칭으로 — [자동 매칭]
-  await page.click('[data-action="autoMatch"]');
-  await page.waitForTimeout(1_500);
-  await shot('b2-match-search');
-  await page.waitForSelector('[data-action="aiNow"]:not([disabled])', { timeout: 15_000 }).catch(() => {});
-  await shot('b3-match-ai-btn');
-  const ai = await page.$('[data-action="aiNow"]:not([disabled])');
-  if (ai) { await ai.click(); await page.waitForSelector('.mtc-foe', { timeout: 15_000 }).catch(() => {}); await page.waitForTimeout(500); await shot('b4-match-found'); }
-  ok('출정 · 매칭');
+  await page.click('[data-action="prepare"]');
+  await page.click('[data-action="march"]');
+  await page.waitForSelector('.mch-map');
+  await page.waitForFunction(() => document.querySelector('[data-load]')?.getAttribute('data-load') !== 'loading', null, { timeout: 20_000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  await shot('b1-sortie-map');
+  const aiPin = await page.waitForSelector('.mch-pin[data-ai="1"]:not([disabled])', { timeout: 20_000 }).catch(() => null);
+  if (!aiPin) fail('출정 지도에 AI 상대 핀이 없다');
+  await aiPin.click();
+  await page.waitForSelector('[data-modal="foe"] [data-field="foeTitle"][data-ai="1"]', { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  await shot('b2-foe-ai');
+  ok('출정 · AI 상대 판');
 
   if (errors.length) fail(`콘솔 오류 — ${errors.join(' | ')}`);
   console.log('\n✓ 아이콘 눈 확인 한 바퀴');

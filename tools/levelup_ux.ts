@@ -30,7 +30,7 @@ const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('levelup_ux');
 const UI_LANG = process.env['UI_LANG'];
 
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);
 const step = (m: string) => console.log(`\n▶ ${m}`);
 const admin = { apikey: SUPABASE_SECRET_KEY, Authorization: `Bearer ${SUPABASE_SECRET_KEY}`, 'Content-Type': 'application/json' };

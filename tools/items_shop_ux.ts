@@ -20,7 +20,7 @@ const KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('items_shop_ux');
 const LANG = process.env['UI_LANG'] ?? '';
 
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string): void => console.log(`  ✓ ${m}`);
 
 const email = `items-ux-${randomUUID()}@samchess.test`;

@@ -25,7 +25,7 @@ const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;
 const BATTLE_URL = 'ws://localhost:2567';
 
-const fail = (m: string): never => { throw new Error(`✗ ${m}`); };
+function fail(m: string): never { throw new Error(`✗ ${m}`); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);
 const step = (m: string) => console.log(`\n▶ ${m}`);
 

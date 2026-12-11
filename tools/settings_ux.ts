@@ -17,7 +17,7 @@ import { shotDir } from './shotDir.ts';
 
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SHOTS = process.env['SHOTS'] ?? shotDir('settings_ux');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string): void => console.log(`  ✓ ${m}`);
 
 const browser = await chromium.launch();

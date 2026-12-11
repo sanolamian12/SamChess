@@ -18,9 +18,12 @@ import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { EQUIPMENT, MARKET_ITEMS, OFFICERS } from '@samchess/data';
 import { GACHA_GRADES, academyTopics, applyLevelUp, cardsSpentOn, cardsToLevelUp, gachaPullCost, newInstance, poolCap, poolUsed, surplusCost } from '@samchess/meta';
+import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
+import { quietRaid } from './quietRaid.ts';
+import { reenter } from './reenter.ts';
 import { walkerArtOf } from '../packages/client/src/screens/market/walkerArt.ts';
 
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
@@ -29,7 +32,7 @@ const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('market_ux');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
 const LANG = process.env['LANG_UI'] ?? '';
 
-const fail = (m: string): never => { console.error(`✗ ${m}`); process.exit(1); };
+function fail(m: string): never { console.error(`✗ ${m}`); process.exit(1); }
 const ok = (m: string): void => console.log(`  ✓ ${m}`);
 const step = (m: string): void => console.log(`\n▶ ${m}`);
 
@@ -69,12 +72,13 @@ const goldOf = async (): Promise<number> => (await getProfile(uid))!.gold;
 const pickRows = async (): Promise<string[]> =>
   page.$$eval('[data-modal="officerPick"] .ofc-rows .ofc-row[data-officer]', (els) => els.map((e) => e.getAttribute('data-officer')!));
 const pickOfficer = async (id: string): Promise<void> => {
-  // 목록이 여러 쪽이라 **이름으로 찾아** 첫 쪽에 올린다(검색은 이름을 본다)
-  if (!await page.$(`[data-modal="officerPick"] .ofc-row[data-officer="${id}"]`)) {
-    await page.fill('[data-modal="officerPick"] [data-field="search"]', OFFICERS.find((o) => o.id === id)!.name);
+  // 한 쪽 여섯 명 · 판 가운데 꺾쇠로 넘긴다(검색 칸은 없다) — 첫 쪽부터 그 장수가 나올 때까지. 줄을 누르면 곧장 고른다(`directPick`)
+  while (await page.$('[data-modal="officerPick"] [data-action="prevPage"]:not([disabled])')) await page.click('[data-modal="officerPick"] [data-action="prevPage"]');
+  while (!await page.$(`[data-modal="officerPick"] .ofc-row[data-officer="${id}"]`)) {
+    if (!await page.$('[data-modal="officerPick"] [data-action="nextPage"]:not([disabled])')) fail(`장수 고르기에 ${id}가 없다`);
+    await page.click('[data-modal="officerPick"] [data-action="nextPage"]');
   }
-  await page.click(`[data-modal="officerPick"] .ofc-row[data-officer="${id}"] [data-action="equipPick"]`);
-  await page.click('[data-modal="officerPick"] [data-action="equipConfirm"]');
+  await page.click(`[data-modal="officerPick"] .ofc-row[data-officer="${id}"]`);
 };
 /** 그림이 실제로 떴는가 — 404면 폭 0으로 그린다 */
 const brokenImages = async (sel: string): Promise<string[]> => page.$$eval(sel, (els) => els
@@ -127,7 +131,7 @@ try {
   const fresh = (grade: string): OfficerId[] =>
     OFFICERS.filter((o) => o.grade === grade && !base.roster[o.id as OfficerId] && !base.cards[o.id as OfficerId]).map((o) => o.id as OfficerId);
   [X] = fresh('D');
-  let seeded = {
+  let seeded: PlayerProfile = {
     ...base,
     gold: 1000,
     cityLevel: 5,
@@ -145,14 +149,15 @@ try {
   // Lv3은 **정상 레벨업 두 번**으로 만든다 — 성장 스택을 손으로 적으면 `growth.length === level − 1`이 깨진다
   seeded = applyLevelUp(applyLevelUp(seeded, X!, 'hp', 'support'), X!, 'at', 'support');
   const topic = academyTopics(1)[0]!;
-  await saveProfileTrusted(uid, {
+  await saveProfileTrusted(uid, quietRaid({
     ...seeded,
     // 병기도 보관함의 1회용 낱개 — X가 들고 있다(2026-11-28)
     marketOwned: { ...seeded.marketOwned, [WEAPON.id]: 1 }, marketCarry: { [X!]: WEAPON.id },
     academy: { done: [{ level: 1, tactic: topic.id as never, doneAt: Date.now() - 3_600_000 }] },
-  });
+  }));
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await reenter(page);   // 새로고침은 입장 간판에서 선다
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 20_000 });
   ok(`심었다 — 빈자리 ${FREE_SEATS} · 잉여 카드 ${SURPLUS_SEED} · Lv3 ${X} + ${WEAPON.id}`);
 
   step('장터 홈 (76쪽 왼쪽) — 도시의 장터 자리가 곧장 연다');
@@ -523,67 +528,49 @@ try {
   ok('S급 확정 — 모자라면 막고 까닭을 말한다');
   await page.click('[data-action="backHome"]');
 
-  step('전투 아이템 (82·83쪽) — 쪽을 넘겨도 장바구니가 남는다');
+  step('전투 아이템 (2026-11-27 카드 판) — 한 쪽 세 장 · 카드를 누르면 「구매하시겠습니까?」 · 한 번에 하나');
   await page.click('[data-action="openItems"]');
-  await page.waitForSelector('[data-field="itemShop"] .mkt-irow[data-item]', { timeout: 5_000 });
-  const firstPage = await page.$$('[data-field="itemShop"] .mkt-irow[data-item]');
-  if (firstPage.length !== 4) fail(`한 쪽에 ${firstPage.length}줄이다 — 4줄이라야 한다`);
-  if (await page.getAttribute('[data-action="checkout"]', 'disabled') === null) fail('고른 것이 없는데 [결제하기]가 열려 있다');
-  await page.click(`[data-item="${ITEM_A.id}"] [data-action="pickItem"]`);
-  if (await page.getAttribute('[data-action="checkout"]', 'disabled') !== null) fail('체크했는데 [결제하기]가 잠겨 있다');
+  await page.waitForSelector('[data-field="itemShop"] .mkt-item-card[data-item]', { timeout: 5_000 });
+  const firstPage = await page.$$('[data-field="itemShop"] .mkt-item-cards .mkt-item-card[data-item]');
+  if (firstPage.length !== 3) fail(`한 쪽에 카드가 ${firstPage.length}장이다 — 세 장이라야 한다`);
+  if (await page.$('[data-action="checkout"], [data-action="pickItem"]')) fail('걷은 체크 · [결제하기]가 남아 있다');
   await shot('items');
-  await page.click('[data-field="itemPager"] [data-action="nextPage"]');
-  await page.waitForSelector(`[data-item="${ITEM_B.id}"]`, { timeout: 5_000 });
-  await page.click(`[data-item="${ITEM_B.id}"] [data-action="pickItem"]`);
-  await page.click('[data-field="itemPager"] [data-action="prevPage"]');
-  const kept = await page.getAttribute(`[data-item="${ITEM_A.id}"]`, 'data-picked');
-  if (kept !== '1') fail('쪽을 넘겼다 오니 체크가 풀렸다');
-  ok('4줄씩 · 체크하면 [결제하기]가 켜지고 쪽을 넘겨도 체크가 남는다');
-  const overflow = await page.$$eval('.mkt-irow', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.getAttribute('data-item')));
-  if (overflow.length > 0) fail(`줄이 넘쳤다 — ${overflow.join(', ')}`);
+  const overflow = await page.$$eval('[data-field="itemShop"] .mkt-item-cards .mkt-item-card', (els) => els
+    .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.getAttribute('data-item')));
+  if (overflow.length > 0) fail(`카드가 넘쳤다 — ${overflow.join(', ')}`);
   gold = await goldOf();
-  await page.click('[data-action="checkout"]');
-  await page.waitForSelector('[data-modal="order"]', { timeout: 5_000 });
-  await shot('order');
-  const lines = await page.$$('.mkt-order-lines li');
-  if (lines.length !== 2) fail(`주문서가 ${lines.length}줄이다 — 2줄이라야 한다`);
-  // ★ 판이 주문 크기와 상관없이 **두 단 × 여덟 줄 높이**로 서 있는가 · 줄에는 이름만
-  const box = await page.evaluate(() => {
-    const ul = document.querySelector('.mkt-order-lines') as HTMLElement;
-    const cs = getComputedStyle(ul);
-    return { h: ul.clientHeight, lh: parseFloat(cs.lineHeight), cols: cs.gridTemplateColumns.split(' ').length, text: ul.textContent ?? '' };
-  });
-  if (box.h < box.lh * 8) fail(`주문서 높이 ${box.h}px — 여덟 줄(${box.lh * 8}px)이 안 들어간다`);
-  if (box.cols !== 2) fail(`주문서가 ${box.cols}단이다 — 2단이라야 한다`);
-  if (/×|냥/.test(box.text)) fail(`주문서 줄에 이름 말고 다른 것이 있다 — ${box.text}`);
-  ok(`주문서 두 줄 · 이름만 · 판은 2단 × 여덟 줄(${box.h}px)`);
-  // 판 폭 — 두 단이 안 잘리게 22.8rem(19rem × 1.2). 기본 `.modal`의 19rem 상한에 눌리면 여기서 잡힌다
-  const orderW = await page.$eval('[data-modal="order"] .modal', (m) => m.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize));
-  // 좁은 화면에선 94%가 먼저 막으므로 「옛 상한 19rem을 확실히 넘었는가」만 본다
-  if (orderW < 21) fail(`주문 확인 판이 ${orderW.toFixed(1)}rem이다 — 19rem 상한에 눌렸다(22.8rem이라야 한다)`);
-  // 이름이 「…」로 잘리지 않는가
-  const clipped = await page.$$eval('.mkt-order-lines li', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-  if (clipped.length > 0) fail(`주문서 이름이 잘렸다 — ${clipped.join(', ')}`);
-  // [구매 (🪙 × n)] — 값은 글자 「냥」이 아니라 닢 그림이 단위다
-  const buyLbl = await page.$eval('[data-modal="order"] [data-action="confirmOk"]', (b) => ({
-    coin: !!b.querySelector('.mkt-gold img'), text: b.textContent ?? '',
-  }));
-  if (!buyLbl.coin || !buyLbl.text.includes(`× ${ITEM_A.gold + ITEM_B.gold}`)) fail(`[구매] 단추가 「${buyLbl.text}」다 — 금화 그림 × 값이라야 한다`);
-  ok(`[구매] 단추 — 「${buyLbl.text.trim()}」 + 금화 그림`);
-  await page.click('[data-modal="order"] [data-action="confirmOk"]');
-  await page.waitForSelector('[data-modal="bought"]', { timeout: 10_000 });
-  await page.waitForTimeout(300);
-  await shot('bought');
-  const cols = await page.getAttribute('.mkt-bought', 'data-cols');
-  if (cols !== '2') fail(`두 종류인데 ${cols}열이다 — 2×1이라야 한다`);
+  /** 카드를 누르고 → 묻는 판 [구매 (🪙 × n)] → 구매 완료 무대 → 아무 데나 눌러 닫는다 */
+  const buyOne = async (item: typeof ITEM_A, first: boolean): Promise<void> => {
+    await page.click(`[data-field="itemShop"] .mkt-item-card[data-item="${item.id}"]`);
+    await page.waitForSelector('[data-modal="itemAsk"]', { timeout: 5_000 });
+    if (first) {
+      await shot('item-ask');
+      // [구매 (🪙 × n)] — 값은 글자 「냥」이 아니라 닢 그림이 단위다
+      const buyLbl = await page.$eval('[data-modal="itemAsk"] [data-action="confirmOk"]', (b) => ({
+        coin: !!b.querySelector('.mkt-gold img'), text: b.textContent ?? '',
+      }));
+      if (!buyLbl.coin || !buyLbl.text.includes(`× ${item.gold}`)) fail(`[구매] 단추가 「${buyLbl.text}」다 — 금화 그림 × 값이라야 한다`);
+      ok(`묻는 판 — 「${(await page.textContent('[data-modal="itemAsk"] [data-field="itemAskWhat"]'))?.trim()}」 · [구매] 「${buyLbl.text.trim()}」 + 금화 그림`);
+    }
+    await page.click('[data-modal="itemAsk"] [data-action="confirmOk"]');
+    await page.waitForSelector(`[data-modal="bought"] [data-field="doneItem"][data-item="${item.id}"]`, { timeout: 10_000 });
+    if (first) { await page.waitForTimeout(2_200); await shot('bought'); }
+    await page.click('[data-modal="bought"] [data-action="boughtClose"]', { force: true });
+    await page.waitForSelector('[data-modal="bought"]', { state: 'detached', timeout: 5_000 });
+  };
+  await buyOne(ITEM_A, true);
+  // 둘째 쪽 — 판 가운데 아래 꺾쇠
+  await page.click('[data-field="itemShop"] [data-action="nextPage"]');
+  await page.waitForSelector(`[data-field="itemShop"] .mkt-item-cards .mkt-item-card[data-item="${ITEM_B.id}"]`, { timeout: 5_000 });
+  await buyOne(ITEM_B, false);
   const afterBuy = (await getProfile(uid))!;
   const spent = ITEM_A.gold + ITEM_B.gold;
   if (afterBuy.gold !== gold - spent) fail(`금화가 ${gold} → ${afterBuy.gold}다 — ${spent}냥이 나가야 한다`);
-  if (afterBuy.marketOwned?.[ITEM_A.id] !== 1 || afterBuy.marketOwned?.[ITEM_B.id] !== 1) fail('서버의 보유가 주문서와 다르다');
-  ok(`한 번에 샀다 — 금화 −${spent} · 격자 2×1`);
+  if (afterBuy.marketOwned?.[ITEM_A.id] !== 1 || afterBuy.marketOwned?.[ITEM_B.id] !== 1) fail('서버의 보유가 산 것과 다르다');
+  ok(`하나씩 샀다 — 금화 −${spent} · 둘째 쪽의 카드도`);
+  await page.click('[data-action="openStorage"]');
 
   step('보관함 (2026-11-28 카드 판) — 낱개마다 카드 · 정원만큼 칸(나머지 빈 공간) · 미지급 카드를 누르면 장수 고르기');
-  await page.click('[data-action="boughtStorage"]');
   await page.waitForSelector('[data-field="storage"] .mkt-store-card[data-item]', { timeout: 5_000 });
   await shot('storage');
   const store = await page.evaluate(() => {
@@ -596,18 +583,23 @@ try {
       perPage: 3 * Number(panel.dataset['rows']),
       clipped: [...panel.querySelectorAll('.mkt-store-nm')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent),
       bottomGive: !!document.querySelector('.mkt-cmds [data-action="giveItem"]'),
-      scrolls: body ? body.scrollHeight > body.clientHeight + 1 : false,
-      pageOverflow: document.documentElement.scrollHeight > window.innerHeight + 1,
+      // 스크롤은 어디에도 없다(2026-11-25) — 「스크롤이 켜진 칸」과 「바닥 명령 판이 판 밖으로 밀렸나」를 본다.
+      // scrollHeight로는 못 잰다: 판 안의 열 언어 측정용 사본(흐름 밖)까지 높이에 든다
+      scrolls: [...document.querySelectorAll('#frame *')].some((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1),
+      pageOverflow: !!body && (body.querySelector(':scope > .mkt-cmds')?.getBoundingClientRect().bottom ?? 0) > body.getBoundingClientRect().bottom + 1,
     };
   });
-  // 산 것은 탕약 1 · 태평요술 1 — 낱개 둘이 **카드 둘**이고 나머지 칸은 빈 공간
-  if (store.cards.length !== 2) fail(`보관함 카드가 ${store.cards.length}장이다 — 낱개 둘이면 두 장이라야 한다`);
+  // 산 것 둘 + X가 든 병기 하나(병기도 보관함의 1회용 낱개, 2026-11-28) — 낱개 셋이 **카드 셋**이고 나머지 칸은 빈 공간
+  if (store.cards.length !== 3) fail(`보관함 카드가 ${store.cards.length}장이다 — 낱개 셋(산 것 둘 + 든 병기)이면 세 장이라야 한다`);
   if (store.cards.length + store.empty !== store.perPage) fail(`한 쪽 칸이 ${store.cards.length + store.empty}개다 — ${store.perPage}칸이라야 한다`);
   if (store.clipped.length > 0) fail(`보관함 글자가 잘렸다 — ${store.clipped.join(', ')}`);
   if (store.bottomGive) fail('아래 명령 판에 [아이템 지급]이 남았다');
-  if (!store.cards.every((r) => r.assigned === '0' && r.action === 'giveItem')) fail('미지급 카드가 장수 고르기(giveItem)가 아니다');
+  const loose = store.cards.filter((r) => r.item !== WEAPON.id);
+  if (loose.length !== 2 || !loose.every((r) => r.assigned === '0' && r.action === 'giveItem')) fail(`산 것 둘이 미지급 · 장수 고르기(giveItem)가 아니다 — ${JSON.stringify(store.cards)}`);
+  const held = store.cards.find((r) => r.item === WEAPON.id);
+  if (!held || held.action !== 'revokeItem') fail(`X가 든 병기 카드가 회수(revokeItem)가 아니다 — ${JSON.stringify(held)}`);
   if (store.scrolls || store.pageOverflow) fail('보관함 화면에 스크롤이 생겼다');
-  ok(`보관함 — 카드 둘 · 빈 공간 ${store.empty} · 미지급 카드는 장수 고르기`);
+  ok(`보관함 — 카드 셋(산 것 둘 · 든 병기) · 빈 공간 ${store.empty} · 미지급 카드는 장수 고르기 · 든 것은 회수`);
   await page.click(`[data-field="storage"] .mkt-store-card[data-item="${ITEM_A.id}"][data-action="giveItem"]`);
   await page.waitForSelector('[data-modal="officerPick"]', { timeout: 5_000 });
   await page.waitForTimeout(200);
@@ -621,7 +613,7 @@ try {
     return {
       gap: (modal.top - bar.bottom) / rem,
       rows: document.querySelectorAll('[data-modal="officerPick"] .ofc-rows .ofc-row[data-officer]').length,
-      scrolls: body.scrollHeight > body.clientHeight + 1,
+      scrolls: /auto|scroll/.test(getComputedStyle(body).overflowY) && body.scrollHeight > body.clientHeight + 1,
       fits: modal.bottom <= window.innerHeight + 1,
       stats: document.querySelectorAll('[data-modal="officerPick"] .c-st').length,
       status: document.querySelectorAll('[data-modal="officerPick"] .ofc-rows [data-field="status"]').length,
@@ -638,10 +630,11 @@ try {
   if (pick.eqClipped.length > 0) fail(`상태·병기 글자가 잘렸다 — ${pick.eqClipped.join(', ')}`);
   ok(`장수 고르기 — 제목 바 아래 ${pick.gap.toFixed(2)}rem · 여섯 명 · 스크롤 없음`);
   await pickOfficer(X!);
-  await page.waitForSelector('[data-modal="giveSwap"]', { timeout: 5_000 });
+  // 「OO에게 지급합니다」 — 이미 다른 것을 든 장수면 그것이 보관함으로 돌아간다는 줄이 더 붙는다(옛 「교체」 판을 합쳤다, 2026-11-28)
+  await page.waitForSelector('[data-modal="giveItem"] [data-field="giveSwap"]', { timeout: 5_000 });
   await shot('give-swap');
-  ok('병기를 든 장수에게 주면 되묻는다');
-  await page.click('[data-modal="giveSwap"] [data-action="confirmOk"]');
+  ok('병기를 든 장수에게 주면 「든 것은 보관함으로」를 함께 묻는다');
+  await page.click('[data-modal="giveItem"] [data-action="confirmOk"]');
   await page.waitForSelector('.stw[data-say="storageNote"] [data-field="guideText"]', { timeout: 5_000 });
   const heldRow = `[data-field="storage"] .mkt-store-card[data-holder="${X}"]`;
   if (!await page.$(heldRow)) fail('지급한 카드에 장수가 안 붙었다');
@@ -682,7 +675,8 @@ try {
       marketBoughtAt: { [ITEM_A.id]: [at - 4000, at - 3000, at - 2000, at - 1000], [ITEM_B.id]: [at - 500, at - 400, at - 300, at - 200] },
     });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('.scr-main', { timeout: 20_000 });
+    await reenter(page);
+    await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 20_000 });
     await openMarket();
     await page.click('[data-action="openItems"]');
     await page.click('[data-action="openStorage"]');
@@ -700,8 +694,8 @@ try {
         cap: Number(document.querySelector('[data-field="storageStatus"] [data-field="items"]')?.getAttribute('data-cap')),
         next: !!panel.querySelector('[data-action="nextPage"]'),
         prevOn: !!panel.querySelector('[data-action="prevPage"]:not([disabled])'),
-        scrolls: body ? body.scrollHeight > body.clientHeight + 1 : false,
-        pageOverflow: document.documentElement.scrollHeight > window.innerHeight + 1,
+        scrolls: [...document.querySelectorAll('#frame *')].some((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1),
+        pageOverflow: !!body && cmds.bottom > body.getBoundingClientRect().bottom + 1,
         cmdsVisible: cmds.bottom <= window.innerHeight + 1,
         clipped: [...panel.querySelectorAll('.mkt-store-nm, .mkt-store-empty')]
           .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent),
@@ -766,7 +760,8 @@ try {
 
   step('장수 재설계 (88쪽) — Lv2 이상만, 무대는 눌러서 닫힌다');
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await reenter(page);
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 20_000 });
   await openMarket();
   await page.click('[data-action="openGoods"]');
   await page.click('[data-good="respec"]');
@@ -800,7 +795,7 @@ try {
   ok(`재설계 — Lv2 이상만 · ×${cardsSpentOn(3)} · 무대는 눌러서 닫힌다`);
 
   if (errors.length > 0) fail(`콘솔 오류 ${errors.length}건 — ${errors.slice(0, 3).join(' | ')}`);
-  console.log('\n장터 UX 통과 — 홈 · 용병 시장(1 · 3명 모집 · 빈자리 자물쇠 · 잉여 카드 모집) · 아이템 장바구니 · 보관함 지급 · 도시 물자 · 초기화 둘');
+  console.log('\n장터 UX 통과 — 홈 · 용병 시장(1 · 3명 모집 · 빈자리 자물쇠 · 잉여 카드 모집) · 아이템 카드 구매 · 보관함 지급 · 도시 물자 · 초기화 둘');
 } finally {
   await browser.close();
   await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${uid}`, {

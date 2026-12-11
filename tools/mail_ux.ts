@@ -28,7 +28,7 @@ const API = process.env['API'] ?? 'http://localhost:8787';
 const SUPABASE_ANON_KEY = process.env['SUPABASE_ANON_KEY']!;
 const SENDER = 'mail-ux@samchess.test';
 
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string): void => console.log(`  ✓ ${m}`);
 
 const email = `mail-ux-${randomUUID()}@samchess.test`;

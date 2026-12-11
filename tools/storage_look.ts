@@ -11,11 +11,12 @@ import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { MARKET_ITEMS, OFFICERS } from '@samchess/data';
 import { raidDay } from '@samchess/meta';
+import { reenter } from './reenter.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
 import { MIN_SPEC, MIN_SPEC_PORTRAIT } from './minSpec.ts';
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('storage_look');
@@ -70,10 +71,11 @@ try {
     ...stored, roster, cityLevel: 2, gold: 99, buildings: { ...stored.buildings, market: 2, farm: 1 },
     // 오늘 도적떼는 이미 막아 냈다 — 농지가 있으면 도적떼 방어전이 떠 화면을 덮는다
     raid: { day: raidDay(now), bandits: 1, spawnedAt: now - 60_000, grainAtSpawn: 0, status: 'won', settledAt: now - 30_000 },
-    // 소속 아이콘을 보려고 — 넷째 장수는 공격대 · 수비대 둘 다, 다섯째는 공격대만, 여섯째는 농지 파수꾼
+    // 소속 아이콘을 보려고 — 넷째 · 다섯째는 공격대, 일곱째는 수비대, 여섯째는 농지 파수꾼.
+    // 한 장수는 한 자리에만 선다(2026-11-30 부대 통합) — 옛 「공격대 · 수비대 둘 다」 표시는 없어졌다. 덜 찬 부대도 저장된다
     squads: [
-      { id: 'atk-3v3', role: 'attack', mode: '3v3', picks: [{ piece: 'King', officer: extra[0]!.id }, { piece: 'Rock', officer: extra[1]!.id }], deploy: { P1: null, P2: null }, record: {} },
-      { id: 'def-3v3', role: 'defense', mode: '3v3', picks: [{ piece: 'King', officer: extra[0]!.id }], deploy: { P1: null, P2: null }, record: {} },
+      { id: 'atk', role: 'attack', picks: [{ piece: 'King', officer: extra[0]!.id }, { piece: 'Rock', officer: extra[1]!.id }], deploy: { P1: null, P2: null }, record: {} },
+      { id: 'def', role: 'defense', picks: [{ piece: 'King', officer: extra[3]!.id }], deploy: { P1: null, P2: null }, record: {} },
     ],
     farmGuards: [{ piece: 'King', officer: extra[2]!.id }],
     marketOwned: Object.fromEntries(items.map((id) => [id, 2])),
@@ -81,7 +83,8 @@ try {
     marketCarry: { [officers[0]!]: items[0]!, [officers[1]!]: items[3]!, [extra[0]!.id]: items[5]! },
   } as typeof stored);
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('#frame:not([data-arrive]) .scr-main', { timeout: 20_000 });
+  await reenter(page);   // 새로고침은 입장 간판에서 선다 — [입장] 한 번
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 20_000 });
   await page.click('[data-place="market"]', { force: true });
   await page.click('[data-action="openItems"]');
   await page.click('[data-action="openStorage"]');
@@ -248,7 +251,7 @@ try {
   console.log(`장수 고르기 — 「${pick.title}」 · 열 ${pick.heads} · 줄 ${pick.rows} · 꺾쇠 ${pick.next ? '있음' : '없음'} · 소속 ${pick.affil} · 병기 그림 ${pick.eqArt}`);
   pick.affil.split(' ').forEach((a) => affilSeen.add(a));
   eqSeen += pick.eqArt;
-  if (!affilSeen.has('attack,defense') || !affilSeen.has('attack') || !affilSeen.has('farm')) errors.push('소속 아이콘(공격대 · 수비대 · 농지)이 다 안 보였다');
+  if (!affilSeen.has('defense') || !affilSeen.has('attack') || !affilSeen.has('farm')) errors.push('소속 아이콘(공격대 · 수비대 · 농지)이 다 안 보였다');
   if (eqSeen < 3) errors.push(`병기 그림이 ${eqSeen}개다 — 지급한 셋이 보여야 한다`);
   if (pick.heads !== 4) errors.push(`장수 고르기 열이 ${pick.heads}개다 — 이름 · 소속 · 상태 · 병기 넷`);
   if (pick.rows !== 6) errors.push(`장수 고르기 한 쪽이 ${pick.rows}줄이다 — 여섯`);

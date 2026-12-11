@@ -23,10 +23,10 @@ import { pool } from '../packages/server-api/src/db.ts';
 import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 
 const ok = (msg: string): void => console.log(`✓ ${msg}`);
-const fail = (msg: string): never => {
+function fail(msg: string): never {
   console.error(`✗ ${msg}`);
   process.exit(1);
-};
+}
 
 const SUPABASE_URL = process.env['SUPABASE_URL'];
 const SUPABASE_ANON_KEY = process.env['SUPABASE_ANON_KEY'];
@@ -47,14 +47,14 @@ async function makeUser(): Promise<{ uid: string; token: string; email: string; 
   const pw = randomUUID();
   const c = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
     method: 'POST',
-    headers: { apikey: SUPABASE_SECRET_KEY, Authorization: `Bearer ${SUPABASE_SECRET_KEY}`, 'Content-Type': 'application/json' },
+    headers: { apikey: SUPABASE_SECRET_KEY!, Authorization: `Bearer ${SUPABASE_SECRET_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: em, password: pw, email_confirm: true }),
   });
   if (!c.ok) fail(`테스트 계정 생성 실패 — ${c.status}`);
   const id = ((await c.json()) as { id: string }).id;
   const l = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: 'POST',
-    headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    headers: { apikey: SUPABASE_ANON_KEY!, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: em, password: pw }),
   });
   if (!l.ok) fail(`로그인 실패 — ${l.status}`);
@@ -62,7 +62,7 @@ async function makeUser(): Promise<{ uid: string; token: string; email: string; 
 }
 const deleteUser = (id: string): Promise<Response> => fetch(`${SUPABASE_URL}/auth/v1/admin/users/${id}`, {
   method: 'DELETE',
-  headers: { apikey: SUPABASE_SECRET_KEY, Authorization: `Bearer ${SUPABASE_SECRET_KEY}` },
+  headers: { apikey: SUPABASE_SECRET_KEY!, Authorization: `Bearer ${SUPABASE_SECRET_KEY}` },
 });
 
 // ── 1. Admin API로 테스트 계정을 만든다 ──────────────────────────
@@ -142,12 +142,12 @@ try {
   // ── 7. 덮어쓴다 — 두 번째 PUT이 upsert인지 ─────────────────────
   // **클라이언트가 정하는 칸**으로 잰다 — 카드는 2026-09-14(A2)부터 서버 소유라 `PUT`이
   // 버린다. 예전엔 여기서 `addCard`로 쟀는데 그 뒤로 이 검사가 낡아 있었다
-  // 부대 칸 하나를 채워 올린다 — 부대는 클라이언트 것이다(2026-11-14 칸 넷 — 예전엔 `squadSeq`를 하나 올렸다)
+  // 부대 칸 하나를 채워 올린다 — 부대는 클라이언트 것이다(2026-11-30 부대 통합 — 칸 둘 `atk` · `def`, 모드 없음)
   const own = Object.keys(roundTrip.roster);
   const updated = {
     ...roundTrip,
     squads: [{
-      id: 'atk-3v3', role: 'attack' as const, mode: '3v3' as const,
+      id: 'atk', role: 'attack' as const,
       picks: [{ piece: 'King' as const, officer: own[0]! }, { piece: 'Rock' as const, officer: own[1]! }, { piece: 'Queen' as const, officer: own[2]! }],
       deploy: { P1: null, P2: null }, record: {},
     }],

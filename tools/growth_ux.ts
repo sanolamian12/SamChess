@@ -24,7 +24,7 @@ const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1]! : join(tmp
 mkdirSync(OUT, { recursive: true });
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const ok = (m: string) => console.log(`✓ ${m}`);
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 
 try {
   const u = await makeUser('growth', 'u');

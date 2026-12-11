@@ -8,7 +8,7 @@
  * 2. 장바구니 구매 → `buy` 낱개, 금화 전 → 후가 차례로, 징후 없음
  * 3. 들려 보내기(`PUT`) → 보유자 · 양도일
  * 4. ★ 산 적 없는 아이템을 들려 보내는 `PUT` → 서버가 걷어 낸다 + 거절 `market.overCarry`
- * 5. 판이 열림(`/internal/grain` items) → 그 장수가 들던 낱개가 판에 나감 · 실제로 빠진 것만 돌려준다
+ * 5. 판이 열림(`/internal/grain` items — 인원 `size`, 2026-11-30 부대 통합) → 그 장수가 들던 낱개가 판에 나감 · 실제로 빠진 것만 돌려준다
  * 6. 판이 무름(refund) → 보유로 돌아옴 / 다시 나가 정산 → 사용으로 굳음
  * 7. 우편 보상 받기 → 낱개 · 장부 줄에 `mail:{id}`, 지급 대조 맞음
  * 8. ★ 감사 로그만 있고 계정이 안 바뀐 지급(일부러 만든다) → 대조 「안 들어감」 · 점검이 징후 `grant`
@@ -32,7 +32,7 @@ const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;
 const INTERNAL = process.env['INTERNAL_API_SECRET']!;
 
-const fail = (m: string): never => { throw new Error(m); };
+function fail(m: string): never { throw new Error(m); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);
 const step = (m: string) => console.log(`▶ ${m}`);
 
@@ -118,7 +118,7 @@ try {
 
   step('5. 판이 열림 — 들던 낱개가 나가고, 실제로 빠진 것만 돌려준다');
   const holderOf1 = (await byId(uid, `${TANG}#1`)).holder!;
-  const res = await internal({ uid, mode: '3v3', action: 'items', officers: [holderOf1] });
+  const res = await internal({ uid, size: 3, action: 'items', officers: [holderOf1] });
   if (!res.ok) fail(`/internal/grain → ${res.status}`);
   const body = await res.json() as { carried?: Record<string, string> };
   if (JSON.stringify(body.carried) !== JSON.stringify({ [holderOf1]: TANG })) fail(`돌려준 것 — ${JSON.stringify(body)}`);
@@ -126,19 +126,19 @@ try {
   if (played.status !== 'inPlay' || played.used_by !== holderOf1 || played.used_battle !== 'online') fail(`판에 나간 줄 — ${JSON.stringify(played)}`);
   ok(`${TANG}#1 · 판에 나감 · 사용자 ${played.used_by}`);
   // 안 들린 장수(C)만 내보내면 아무것도 안 빠진다
-  const none = await (await internal({ uid, mode: '3v3', action: 'items', officers: [C] })).json() as { carried?: Record<string, string> };
+  const none = await (await internal({ uid, size: 3, action: 'items', officers: [C] })).json() as { carried?: Record<string, string> };
   if (Object.keys(none.carried ?? {}).length) fail(`안 든 장수에게서 빠졌다 — ${JSON.stringify(none)}`);
   ok('안 든 장수 → 빠진 것 없음');
 
   step('6. 무르면 돌아오고, 끝나면 사용으로 굳는다');
-  await internal({ uid, mode: '3v3', action: 'refund' });
+  await internal({ uid, size: 3, action: 'refund' });
   const back = await byId(uid, `${TANG}#1`);
   if (back.status !== 'held' || back.used_by) fail(`환불 — ${JSON.stringify(back)}`);
   ok(`${TANG}#1 · 보유로 돌아옴`);
   // 다시 들려 보내 내보낸 뒤 정산(도구 길 — 판 정산과 같은 settleCarried)
   const again = (await getProfile(uid))!;
   await call('PUT', '/profile', { ...again, marketCarry: { [A]: TANG } });
-  await internal({ uid, mode: '3v3', action: 'items', officers: [A] });
+  await internal({ uid, size: 3, action: 'items', officers: [A] });
   const goneUnit = (await units(uid)).find((u) => u.status === 'inPlay') ?? fail('다시 나간 낱개가 없다');
   await mutateProfile(uid, (pr) => { const n = settleCarried(pr!, true, 'online'); return { next: n, value: n }; });
   const used = await byId(uid, goneUnit.unit);

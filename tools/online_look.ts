@@ -1,5 +1,5 @@
 /**
- * 온라인 대전 눈 확인 — **브라우저 둘 · 계정 둘 · 진짜 대기열**로 한 판을 열어 화면을 찍는다.
+ * 온라인 대전 눈 확인 — **브라우저 둘 · 계정 둘 · 진짜 선전포고**로 한 판을 열어 화면을 찍는다.
  *
  *   npm run look:online -- [--out 폴더] [--lang ja]
  *
@@ -13,7 +13,8 @@
  * 「탭 둘에 `?seat=1` · `?seat=2`」로 혼자 온라인을 보던 통로는 **H3a(계정 · 로그인)에서 사라졌다** —
  * 탭 둘은 `localStorage`의 세션을 함께 써서 **같은 계정**이 된다. 지금은 계정이 둘 있어야 하고
  * 브라우저 저장소도 둘이어야 한다(Playwright 컨텍스트 둘). 계정은 Supabase Admin API로 만들고
- * 프로필은 서버 함수로 곧바로 심는다(같은 시드 = 같은 시작 장수 = 같은 전투력 → 서로 매칭된다).
+ * 프로필은 서버 함수로 곧바로 심는다. 매칭 대기열은 부대 통합(2026-12-04)에서 걷혔다 — 사람끼리의 판은
+ * **선전포고** 하나다: A가 출정 지도(야전 쪽)에서 B의 핀 → [선전포고] → B의 메인 스티커 → 병영 선전포고 판 → [응전].
  *
  * 찍는 것 — 온라인으로만 닿는 갈래 둘:
  * 1. **배치 대기(`waiting`)** — A가 먼저 [준비완료], B는 몇 초 뒤.
@@ -31,8 +32,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
-import { SORTIE_TUTORIALS, addSquad, createProfile } from '@samchess/meta';
-import type { RosterPick } from '@samchess/meta';
+import { SORTIE_TUTORIALS, createProfile } from '@samchess/meta';
+import { withGarrisons } from '../packages/meta/test/fixtures.ts';
+import { quietRaid } from './quietRaid.ts';
 import { challengeTargets, legalMovesFor } from '@samchess/rules';
 import type { BattleState, Side } from '@samchess/rules';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -60,11 +62,8 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SECRET_KEY) {
 const uids: string[] = [];
 let browser: Browser | null = null;
 
-const fail = async (msg: string): Promise<never> => {
-  console.error(`✗ ${msg}`);
-  await cleanup();
-  process.exit(1);
-};
+/** 던져서 멈춘다 — 계정은 맨 끝 `finally`의 `cleanup()`이 지운다 */
+function fail(msg: string): never { throw new Error(msg); }
 
 async function cleanup(): Promise<void> {
   await browser?.close().catch(() => {});
@@ -76,8 +75,10 @@ async function cleanup(): Promise<void> {
   if (uids.length) console.log(`✓ 테스트 계정 ${uids.length}개 정리`);
 }
 
-/** 계정 하나 + 3v3 부대 하나를 든 프로필 — 시드가 같으면 시작 장수가 같다 */
-async function seat(tag: string): Promise<{ email: string; password: string }> {
+interface Seat { uid: string; email: string; password: string }
+
+/** 계정 하나 — 기본 튜토리얼을 끝냈고 공격대(5명 — 일기토를 거는 Knight가 서게) · 수비대가 선 Lv2 도시, 오늘 도적떼는 막은 것으로 */
+async function seat(tag: string, seed: number): Promise<Seat> {
   const email = `look-${tag}-${randomUUID()}@samchess.test`;
   const password = randomUUID();
   const res = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
@@ -85,26 +86,16 @@ async function seat(tag: string): Promise<{ email: string; password: string }> {
     headers: { apikey: SUPABASE_SECRET_KEY!, Authorization: `Bearer ${SUPABASE_SECRET_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, email_confirm: true }),
   });
-  if (!res.ok) await fail(`「${tag}」 계정 생성 실패 — ${res.status} ${await res.text()}`);
+  if (!res.ok) fail(`「${tag}」 계정 생성 실패 — ${res.status} ${await res.text()}`);
   const { id } = await res.json() as { id: string };
   uids.push(id);
-
-  let profile = createProfile(`눈확인-${tag}-${randomUUID().slice(0, 4)}`, 7);
-  const officers = Object.keys(profile.roster);
-  const picks: RosterPick[] = (['King', 'Queen', 'Rock'] as const)
-    .map((piece, i) => ({ piece, officer: officers[i]! }) as RosterPick);
-  profile = addSquad(profile, { name: `${tag}부대`, mode: '3v3', picks }, Date.now()).profile;
-  // 5v5 부대도 하나 — 두 모드 모두 수비군이 서야 [출정하기]가 열린다(2026-10-27)
-  const picks5: RosterPick[] = (['King', 'Queen', 'Rock', 'Bishop', 'Knight'] as const)
-    .map((piece, i) => ({ piece, officer: officers[i]! }) as RosterPick);
-  profile = addSquad(profile, { name: `${tag}오대`, mode: '5v5', picks: picks5 }, Date.now()).profile;
-  // 기본 튜토리얼을 끝낸 계정 — 안 끝냈으면 [출정하기]가 잠긴다(G3, `sortieGate`)
-  await saveProfileTrusted(id, { ...profile, grainAt: Date.now(), tutorial: { done: [...SORTIE_TUTORIALS] } });
-  return { email, password };
+  const base = createProfile(`눈확인-${tag}-${randomUUID().slice(0, 4)}`, seed);
+  await saveProfileTrusted(id, quietRaid(withGarrisons({ ...base, cityLevel: 2, grain: 20, grainAt: Date.now(), tutorial: { done: [...SORTIE_TUTORIALS] } }, { attack: 5 })));
+  return { uid: id, email, password };
 }
 
-/** 간판 → 로그인 → 메인 → 병영 → [출정하기] → 3v3 → 부대 → [대전상대 찾기] */
-async function toQueue(page: Page, who: { email: string; password: string }): Promise<void> {
+/** 간판 → 로그인 → 메인(입장 하늘이 내려앉은 뒤) */
+async function login(page: Page, who: Seat): Promise<void> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   if (LANG) {
     await page.evaluate((l) => localStorage.setItem('samchess.lang', l), LANG);
@@ -114,17 +105,8 @@ async function toQueue(page: Page, who: { email: string; password: string }): Pr
   await page.fill('[data-modal="login"] [data-field="email"]', who.email);
   await page.fill('[data-modal="login"] [data-field="password"]', who.password);
   await page.click('[data-modal="login"] [data-action="enter"]');
-  await page.waitForSelector('.scr-main', { timeout: 20_000 }).catch(() => fail('로그인했는데 메인이 안 뜬다'));
-  // 입장 하늘이 메인을 덮는 동안(약 4초) 누르면 `force` 클릭이 가리개에 먹힌다 — 내려앉은 뒤에 누른다
-  await page.waitForSelector('#frame:not([data-sky])', { timeout: 20_000 });
-  await page.waitForTimeout(800);
-  await page.click('.scr-main [data-place="barracks"]', { force: true });
-  await page.click('[data-action="sortie"]');
-  await page.click('[data-mode="3v3"]');
-  await page.click('.srt-row [data-action="pickSquad"]');
-  await page.click('[data-action="seek"]');
-  // 공성전 도시 목록(GDD §8.8 단계 2)을 지나 지금까지의 매칭으로 — [자동 매칭]
-  await page.click('[data-action="autoMatch"]');
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 30_000 }).catch(() => fail('로그인했는데 메인이 안 뜬다'));
+  await page.waitForTimeout(600);
 }
 
 const phaseOf = (page: Page): Promise<string> =>
@@ -140,9 +122,9 @@ async function shot(page: Page, name: string): Promise<void> {
 
 try {
 
-const A = await seat('A');
-const B = await seat('B');
-console.log('✓ 계정 둘 · 3v3 부대');
+const A = await seat('A', 7);
+const B = await seat('B', 9);
+console.log('✓ 계정 둘 · 공격대 · 수비대');
 
 browser = await chromium.launch();
 // 판이 700px — 프레임이 1:2라 세로 1400
@@ -160,20 +142,35 @@ for (const [p, n] of [[pa, 'A'], [pb, 'B']] as const) {
   });
 }
 
-await Promise.all([toQueue(pa, A), toQueue(pb, B)]);
-for (const p of [pa, pb]) {
-  await p.waitForFunction(() => (document.querySelector('[data-screen="match"]') as HTMLElement | null)?.dataset.state === 'found', null, { timeout: 40_000 })
-    .catch(() => fail('서로 못 찾았다 — 대전 서버(2567) · 계정 API(8787)가 떠 있나?'));
+await Promise.all([login(pa, A), login(pb, B)]);
+// A — 병영 [출진 준비] → [출진하기] → 출정 지도 첫 쪽(야전, 접속 중인 사람) → B의 핀 → [선전포고]
+await pa.click('.scr-main [data-place="barracks"]', { force: true });
+await pa.click('[data-action="prepare"]');
+await pa.click('[data-action="march"]');
+await pa.waitForSelector('[data-screen="sortie"][data-page="field"][data-load="ok"]', { timeout: 20_000 }).catch(() => fail('출정 지도가 안 선다'));
+const pinB = `.mch-pin[data-target="${B.uid}"]`;
+for (let i = 0; i < 5 && !await pa.$(pinB); i++) {
+  await pa.waitForTimeout(1_500);
+  await pa.click('[data-action="reseek"]');
+  await pa.waitForSelector('[data-screen="sortie"][data-load="ok"]', { timeout: 15_000 }).catch(() => {});
 }
-const kinds = await Promise.all([pa, pb].map((p) => p.evaluate(() => (document.querySelector('[data-screen="match"]') as HTMLElement).dataset.kind)));
-if (kinds.some((k) => k !== 'online')) await fail(`온라인으로 안 붙었다 — ${kinds}`);
-console.log('✓ 진짜 대기열에서 서로 매칭');
-await shot(pa, '01-match-found');
-await Promise.all([pa, pb].map((p) => p.click('.mtc-acts [data-action="ready"]')));
+if (!await pa.$(pinB)) fail('접속 중인 B가 야전 지도에 없다 — 계정 API(8787)가 떠 있나?');
+await pa.click(pinB);
+await pa.click('[data-modal="foe"] [data-action="declare"]:not([disabled])', { timeout: 5_000 });
+await pa.waitForSelector('[data-modal="warStage"][data-war-role="attacker"]', { timeout: 10_000 }).catch(() => fail('[선전포고]를 눌렀는데 기다림 무대가 안 선다'));
+// B — 다음 핑을 기다리지 않고 곧장(화면이 다시 보인 것과 같은 길) → 메인 스티커 → 병영 선전포고 판 → [응전]
+await pb.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+await pb.waitForSelector('[data-action="warGo"]', { timeout: 40_000 }).catch(() => fail('B의 메인에 [선전포고] 스티커가 안 뜬다'));
+await shot(pa, '01-war-sent');
+await pb.click('[data-action="warGo"]');
+await pb.waitForSelector('[data-modal="warInbox"] [data-action="warFight"]', { timeout: 10_000 }).catch(() => fail('스티커를 눌렀는데 선전포고 판이 안 뜬다'));
+await shot(pb, '01b-war-inbox');
+await pb.click('[data-modal="warInbox"] [data-action="warFight"]');
 for (const p of [pa, pb]) {
-  await p.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'deploying', null, { timeout: 30_000 })
-    .catch(() => fail('전투 화면의 배치 단계로 안 들어간다'));
+  await p.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'deploying', null, { timeout: 40_000 })
+    .catch(() => fail('전투 화면의 배치 단계로 안 들어간다 — 대전 서버(2567)가 떠 있나?'));
 }
+console.log('✓ 선전포고 → 응전 → 두 화면 배치');
 await pa.waitForTimeout(1500);
 await shot(pa, '02-deploy');
 
@@ -209,15 +206,20 @@ for (let i = 0; i < 200 && !waiter; i++) {
   }
   await pa.waitForTimeout(250);
 }
-if (!waiter || !thinker) await fail('「한쪽은 기다리고 한쪽은 생각하는」 순간에 닿지 않았다');
+if (!waiter || !thinker) fail('「한쪽은 기다리고 한쪽은 생각하는」 순간에 닿지 않았다');
 console.log(`✓ 상대 차례 — 기다리는 쪽 ${waiter === pa ? 'A' : 'B'}(${waiter === pa ? sa : '상대'})`);
 await waiter!.waitForTimeout(800);
 await shot(waiter!, '05-their-turn');
 
 // 순서 판의 둘째 줄(지금 차례가 아닌 장수)을 눌러 팝업을 연다
-await waiter!.click('#order [data-unit]:nth-child(2)').catch(async () => {
-  await waiter!.click('#order [data-unit]');
+// (연출용 유령 줄 `ord-row-ghost`는 빼고, 지금 차례가 아닌 첫 줄 — 순서 판이 접혀 있어도 줄의 click이 팝업을 연다)
+const opened = await waiter!.evaluate(() => {
+  const row = document.querySelector<HTMLElement>('#order .ord-row[data-unit]:not(.ord-row-ghost):not([data-active])')
+    ?? document.querySelector<HTMLElement>('#order .ord-row[data-unit]:not(.ord-row-ghost)');
+  row?.click();
+  return row?.dataset.unit ?? '';
 });
+if (!opened) fail('순서 판에 줄이 없다');
 for (const ms of [400, 3000, 7000]) {
   await waiter!.waitForTimeout(ms === 400 ? 400 : ms - 400);
   await shot(waiter!, `06-their-turn-popup-${ms}ms`);
@@ -238,9 +240,11 @@ console.log(`✓ 팝업 ${cam.popup || '(닫힘)'} · 카메라 zoom ${cam.zoom.
 
 // 3. 끊긴 대전에 다시 붙기 (2026-10-15) — A가 판 도중 새로고침한다(브라우저를 껐다 켠 것과 같다)
 const ticket = await pa.evaluate(() => localStorage.getItem('samchess.online.resume'));
-if (!ticket) await fail('온라인 판인데 다시 붙을 표가 기기에 없다');
+if (!ticket) fail('온라인 판인데 다시 붙을 표가 기기에 없다');
 const timeBefore = await pb.evaluate(() => (window as any).__battle.scene.debugPlayback.state.time);
 await pa.reload({ waitUntil: 'domcontentloaded' });
+// 새로고침은 간판에 선다(2026-12-08) — [입장]을 누르면 끊긴 판으로 곧장 붙는다
+await pa.waitForSelector('[data-action="loginOpen"]:not([disabled])', { timeout: 20_000 }).then((b) => b.click()).catch(() => {});
 // 가리개는 붙는 동안만 뜬다 — 빠르면 못 볼 수 있어 「봤는지」만 적는다(판정은 아래 「같은 판으로 돌아왔나」)
 const veil = await pa.waitForSelector('.busy-veil', { timeout: 8_000 }).then(() => true, () => false);
 if (veil) await shot(pa, '08a-rejoining');
@@ -252,8 +256,8 @@ const back = await pa.evaluate(() => ({
   side: (window as any).__battle.scene.debugPlayback.humanSide,
   time: (window as any).__battle.scene.debugPlayback.state.time,
 }));
-if (back.side !== sa) await fail(`다시 붙었는데 진영이 바뀌었다 — ${sa} → ${back.side}`);
-if (back.time < timeBefore) await fail(`다시 붙은 판이 끊기기 전보다 앞이다 — ${back.time} < ${timeBefore}`);
+if (back.side !== sa) fail(`다시 붙었는데 진영이 바뀌었다 — ${sa} → ${back.side}`);
+if (back.time < timeBefore) fail(`다시 붙은 판이 끊기기 전보다 앞이다 — ${back.time} < ${timeBefore}`);
 await pa.waitForTimeout(1500);
 await shot(pa, '08b-rejoined');
 console.log(`✓ 새로고침 → ${veil ? '「다시 붙는 중」 → ' : ''}같은 판(${back.side}, 시각 ${back.time})`);
@@ -266,10 +270,11 @@ const ownerOf = (st: BattleState): Side | null => {
   const u = st.activeUnit ? st.units[st.activeUnit] : undefined;
   return u ? (u.control ? st.units[u.control.by]!.side : u.side) : null;
 };
+/** 다가갈 적까지의 거리 — 판이 15 × 25라(2026-11-30) 아무 적이나 쫓으면 Knight가 판 끝 열에서 맴돈다. 양쪽 Knight가 서로를 향해 간다 */
 const nearestFoe = (st: BattleState, at: { x: number; y: number }, side: Side): number =>
-  Math.min(...Object.values(st.units).filter((u) => u.alive && u.side !== side).map((u) => Math.abs(u.pos.x - at.x) + Math.abs(u.pos.y - at.y)));
+  Math.min(...Object.values(st.units).filter((u) => u.alive && u.side !== side && u.piece === 'Knight').map((u) => Math.abs(u.pos.x - at.x) + Math.abs(u.pos.y - at.y)));
 let challenger: Page | null = null;
-for (let i = 0; i < 600 && !challenger; i++) {
+for (let i = 0; i < 2400 && !challenger; i++) {
   for (const p of [pa, pb]) {
     if (await phaseOf(p) !== 'awaitingInput') continue;
     const st = await stateOf(p);
@@ -278,7 +283,8 @@ for (let i = 0; i < 600 && !challenger; i++) {
     const unit = st.units[st.activeUnit!]!;
     const target = unit.control ? undefined : challengeTargets(st, side, 'duel')[0];
     if (target && await submitOn(p, { t: 'challenge', kind: 'duel', target })) { challenger = p; break; }
-    if (!st.activeTurn?.moved) {
+    // 일기토는 Knight만 건다 — Knight만 적에게 다가가고 나머지는 차례를 넘긴다(다른 장수가 싸워 판이 먼저 끝나지 않게)
+    if (!st.activeTurn?.moved && unit.piece === 'Knight') {
       const best = legalMovesFor(st, unit.id).map((to) => ({ to, d: nearestFoe(st, to, side) })).sort((a, b) => a.d - b.d)[0];
       if (best && best.d < nearestFoe(st, unit.pos, side)) { await submitOn(p, { t: 'move', to: best.to }); continue; }
     }
@@ -286,7 +292,7 @@ for (let i = 0; i < 600 && !challenger; i++) {
   }
   if (!challenger) await pa.waitForTimeout(250);
 }
-if (!challenger) await fail('일기토를 걸 자리에 닿지 않았다');
+if (!challenger) fail('일기토를 걸 자리에 닿지 않았다');
 const defender = challenger === pa ? pb : pa;
 const cn = challenger === pa ? 'A' : 'B';
 const dn = challenger === pa ? 'B' : 'A';
@@ -301,7 +307,9 @@ await challenger!.click('#duel .dl-pick:not([disabled]) >> nth=0');
 await challenger!.waitForTimeout(300);
 await shot(challenger!, `10-duel-picked-${cn}`);
 await shot(defender, `10-duel-round-${dn}`);
-await Promise.all([challenger!, defender].map((p) => p.waitForSelector('#duel .dl-reveal, #duel .dl-end', { timeout: 10_000 })))
+// 받는 쪽도 패를 낸다 — 첫 합은 준비 장면(DUEL_INTRO_MS 17초) + 첫 카운트(3초) 뒤에야 공개된다
+await defender.click('#duel .dl-pick:not([disabled]) >> nth=0').catch(() => {});
+await Promise.all([challenger!, defender].map((p) => p.waitForSelector('#duel .dl-reveal, #duel .dl-end', { timeout: 30_000 })))
   .catch(() => fail('카운트가 끝났는데 공개가 안 온다 — 방이 카운트 마감을 안 넘긴다'));
 await shot(challenger!, `11-duel-reveal-${cn}`);
 await shot(defender, `11-duel-reveal-${dn}`);
@@ -327,7 +335,7 @@ await pa.waitForTimeout(2500);
 // 결과 화면으로 넘어가면(보상 통보를 몇 초 기다린다) 표가 지워진다
 const where = await pa.waitForFunction(() => !localStorage.getItem('samchess.online.resume'), null, { timeout: 20_000 })
   .then(() => null, () => pa.evaluate(() => ({ frame: document.getElementById('frame')?.className, screen: (document.querySelector('[data-screen]') as HTMLElement | null)?.dataset.screen, phase: (window as any).__battle?.scene?.debugPlayback?.phase })));
-if (where) await fail(`판이 끝났는데 다시 붙을 표가 남았다 — ${JSON.stringify(where)}`);
+if (where) fail(`판이 끝났는데 다시 붙을 표가 남았다 — ${JSON.stringify(where)}`);
 await shot(pa, '08-result-A');
 await shot(pb, '08-result-B');
 console.log(`완주 — 스크린샷은 ${OUT}/`);
