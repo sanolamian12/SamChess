@@ -2687,6 +2687,8 @@ button.lv-tactic-row {
    빠져 있었다 — 다국어로 문구 길이가 달라져도 흔들리지 않게 이 두 화면의
    버튼은 전부 가운데로 통일한다(2026-08-25 피드백). */
 .scr-title .btn, .scr-new .btn { justify-content: center; text-align: center; }
+/* 간판의 세 단추([언어] · [입장] · [계정 생성])는 건물 바닥 명령 판(`.cmd-panel`)과 같은 글자 — 1.17rem 굵게 (2026-12-11 기획자) */
+.scr-title .title-form > .btn { font-size: 1.17rem; font-weight: 700; }
 
 /* ── 가입 오프닝 (2026-10-19, `NewGameScreen.tsx`) ────────────────
  * 도시 이름을 지은 뒤 — 입력칸 · 머리글이 걷히고, 배경 층(`.scr-art`) 안에서 그림이 한 장씩
