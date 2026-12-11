@@ -43,8 +43,8 @@ export function playIntroSfx(id: IntroId): void {
 export const INTRO_MS = { fade: 520, hold: 240, dark: 650, out: 560, loadMax: 1500 } as const;
 
 export function EnterIntro({ frames, dark = false, onStart, onCovered, onDone }: {
-  /** 1 → 2 → 3 */
-  frames: string[];
+  /** 1 → 2 → 3. 한 장이 배열이면 앞에서부터 받아지는 첫 그림을 쓴다(아직 안 온 시간대판 → 한 벌판) */
+  frames: (string | string[])[];
   /** 3 뒤에 검게 가라앉았다가 넘어간다 — 들어가자마자 로딩 판이 서는 화면(대자보) */
   dark?: boolean;
   /** 첫 장이 떠오르기 시작한다(그림이 없으면 곧장 넘어가기 직전) — 진입 효과음 자리 */
@@ -55,6 +55,8 @@ export function EnterIntro({ frames, dark = false, onStart, onCovered, onDone }:
 }): React.JSX.Element {
   /** 0 = 받는 중, 1 ~ n = 그만큼 떠 있다 */
   const [step, setStep] = useState(0);
+  /** 실제로 받아진 그림 — 받기 전에는 첫 후보 */
+  const [srcs, setSrcs] = useState(() => frames.map((f) => (Array.isArray(f) ? f[0]! : f)));
   /** 끝자락 — 검게 가라앉는 중(`dark`), 흐려지는 중(`out`) */
   const [end, setEnd] = useState<'dark' | 'out' | null>(null);
   const n = frames.length;
@@ -77,13 +79,23 @@ export function EnterIntro({ frames, dark = false, onStart, onCovered, onDone }:
 
   useEffect(() => {
     let alive = true;
-    const loads = frames.map((src) => {
+    const decode = (src: string): Promise<boolean> => {
       const img = new Image();
       img.src = src;
       return img.decode().then(() => true, () => false);
+    };
+    /** 후보를 앞에서부터 — 받아진 첫 그림, 다 안 되면 `null` */
+    const pick = async (f: string | string[]): Promise<string | null> => {
+      for (const src of Array.isArray(f) ? f : [f]) if (await decode(src)) return src;
+      return null;
+    };
+    const loads = Promise.all(frames.map(pick)).then((got) => {
+      if (got.some((s) => s === null)) return false;
+      if (alive) setSrcs(got as string[]);
+      return true;
     });
     const late = new Promise<boolean>((r) => window.setTimeout(() => r(false), INTRO_MS.loadMax));
-    void Promise.race([Promise.all(loads).then((ok) => ok.every(Boolean)), late]).then((ok) => {
+    void Promise.race([loads, late]).then((ok) => {
       if (!alive) return;
       cbs.current.onStart();
       if (!ok) { covered.current = true; cbs.current.onCovered(); cbs.current.onDone(); return; }
@@ -117,8 +129,8 @@ export function EnterIntro({ frames, dark = false, onStart, onCovered, onDone }:
       data-step={end ?? step}
       onClick={(e) => { e.stopPropagation(); if (step >= 1) finish(); }}
     >
-      {frames.map((src, i) => (
-        <div key={src} className="intro-frame" data-on={i < step ? '' : undefined} style={{ backgroundImage: `url(${src})` }} />
+      {srcs.map((src, i) => (
+        <div key={i} className="intro-frame" data-on={i < step ? '' : undefined} style={{ backgroundImage: `url(${src})` }} />
       ))}
       {dark && <div className="intro-dark" />}
     </div>

@@ -36,14 +36,14 @@ pre { background: #2b2620; color: #f1e7d0; padding: 2.4rem 1.1rem 1rem; border-r
 #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; z-index: 9; }
 #zoom img { max-height: 95vh; max-width: 95vw; }
 </style></head><body>
-<div class="top"><h1>건물 진입 인트로 — 세트별 작업 안내 <small id="cnt"></small></h1><nav><a href="#g-1">궁궐</a><a href="#g-8">궁궐 황궁판</a><a href="#g-14">병영</a><a href="#g-21">장터</a><a href="#g-28">대자보</a><a href="#g-35">태학</a><a href="#g-42">농지</a><a href="#g-49">병원</a><a href="#g-56">대장간</a></nav><div class="bar"><i id="bar"></i></div></div>
+<div class="top"><h1>건물 진입 인트로 — 세트별 작업 안내 <small id="cnt"></small></h1><nav><a href="#g-1">궁궐</a><a href="#g-8">궁궐 황궁판</a><a href="#g-14">병영</a><a href="#g-21">장터</a><a href="#g-28">대자보</a><a href="#g-35">태학</a><a href="#g-42">농지</a><a href="#g-51">병원</a><a href="#g-58">대장간</a></nav><div class="bar"><i id="bar"></i></div></div>
 <div class="intro">
 <p><b>세트 하나 = 그림 한 장</b>이다. 위에서부터 순서대로 한다 — 뒤 세트가 앞에서 만든 그림을 붙이기 때문이다.</p>
 <ul>
 <li><b>이미지 복사</b>를 누르고 생성형 AI 입력창에 Ctrl+V. 점선 칸은 앞 세트에서 <b>직접 만든 그림</b>이라 그 파일을 붙인다.</li>
 <li>번호(①②③) 순서대로 붙인다 — 프롬프트가 「첫 그림 · 둘째 그림」으로 가리킨다.</li>
 <li>건물마다 <b>낮 1 → 낮 2 → 3 → 황혼 · 밤</b> 순서다. 황혼 · 밤은 낮판의 빛만 바꾸게 해 구도를 맞춘다.</li>
-<li>[완료] 표시는 이 브라우저에 남는다. 모두 62세트.</li>
+<li>[완료] 표시는 이 브라우저에 남는다. 모두 64세트.</li>
 </ul>
 <p>원본 프롬프트 문서: <code>Design/건물진입_인트로_프롬프트.md</code></p>
 </div>
@@ -982,8 +982,50 @@ a thatched-roof farmhouse and green hills beyond.
 
 Same scene at night, matching the attached night reference: deep indigo moonlit sky, cool blue tones,
   warm lantern and window light, torches at gates, fewer people.</pre></div>
-</section><h2 id="g-49">병원</h2><section class="set" id="s-49" data-set="hospital-1-day.jpg">
-<header><span class="no">#49</span> <span class="ttl">병원 · 인트로 1 · 낮</span>
+</section><section class="set" id="s-49" data-set="farm-3-dusk.jpg">
+<header><span class="no">#49</span> <span class="ttl">농지 · 인트로 3 · 황혼 (추가)</span>
+<code class="out">farm-3-dusk.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
+<p class="note">2026-12-11 추가 — 농지는 인트로 3도 야외라 시간대판이 있다. 이미 만든 낮판 farm-3.jpg의 빛만 바꾼다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/farm-3-dusk.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
+<div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>farm-3.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-dusk"><button class="imgcopy" data-img="ext-dusk">이미지 복사</button><figcaption>출발 — 마을 · 황혼<br><code>ext-dusk.jpg</code></figcaption></figure></div></div>
+<div class="pre"><button class="copy">프롬프트 복사</button><pre>Traditional East Asian ink-and-watercolor illustration in exactly the same style as the attached reference images:
+fine dark ink outlines, soft washed watercolor colors, slightly desaturated palette, light paper texture,
+Three Kingdoms era (ancient China) architecture, clothing and armor. Consistent lighting and color temperature
+with the references. Tall portrait composition, aspect ratio 9:20 (e.g. 1100 x 2460 px).
+No text, no letters, no calligraphy, no signboard writing, no UI, no borders or frames, no watermark.
+This is one frame of a smooth camera move: keep the same buildings, layout and perspective logic as the references,
+the camera only moves forward / lower toward the destination.
+
+Repaint the FIRST attached image (the finished day version of this exact frame) at a different time of day. Keep the composition, camera position, buildings, people and every shape identical — change only the sky, lighting and colors. Use the SECOND attached image only as the reference for the time-of-day mood.
+
+Low view at the edge of the paddy: the ox and plough close and centered, farmers bending to plant rice seedlings,
+straw sacks of grain on the bank, misty mountains behind the thatched house
+(matching the attached farm reference).
+
+Same scene at dusk, matching the attached dusk reference: warm orange-pink sunset sky, long soft shadows,
+  lanterns beginning to glow, slightly warmer and darker palette.</pre></div>
+</section><section class="set" id="s-50" data-set="farm-3-night.jpg">
+<header><span class="no">#50</span> <span class="ttl">농지 · 인트로 3 · 밤 (추가)</span>
+<code class="out">farm-3-night.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
+<p class="note">2026-12-11 추가 — 농지는 인트로 3도 야외라 시간대판이 있다. 이미 만든 낮판 farm-3.jpg의 빛만 바꾼다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/farm-3-night.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
+<div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>farm-3.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-night"><button class="imgcopy" data-img="ext-night">이미지 복사</button><figcaption>출발 — 마을 · 밤<br><code>ext-night.jpg</code></figcaption></figure></div></div>
+<div class="pre"><button class="copy">프롬프트 복사</button><pre>Traditional East Asian ink-and-watercolor illustration in exactly the same style as the attached reference images:
+fine dark ink outlines, soft washed watercolor colors, slightly desaturated palette, light paper texture,
+Three Kingdoms era (ancient China) architecture, clothing and armor. Consistent lighting and color temperature
+with the references. Tall portrait composition, aspect ratio 9:20 (e.g. 1100 x 2460 px).
+No text, no letters, no calligraphy, no signboard writing, no UI, no borders or frames, no watermark.
+This is one frame of a smooth camera move: keep the same buildings, layout and perspective logic as the references,
+the camera only moves forward / lower toward the destination.
+
+Repaint the FIRST attached image (the finished day version of this exact frame) at a different time of day. Keep the composition, camera position, buildings, people and every shape identical — change only the sky, lighting and colors. Use the SECOND attached image only as the reference for the time-of-day mood.
+
+Low view at the edge of the paddy: the ox and plough close and centered, farmers bending to plant rice seedlings,
+straw sacks of grain on the bank, misty mountains behind the thatched house
+(matching the attached farm reference).
+
+Same scene at night, matching the attached night reference: deep indigo moonlit sky, cool blue tones,
+  warm lantern and window light, torches at gates, fewer people.</pre></div>
+</section><h2 id="g-51">병원</h2><section class="set" id="s-51" data-set="hospital-1-day.jpg">
+<header><span class="no">#51</span> <span class="ttl">병원 · 인트로 1 · 낮</span>
 <code class="out">hospital-1-day.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">출발 그림에서 첫 걸음.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-1-day.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure><img data-img="ext-day"><button class="imgcopy" data-img="ext-day">이미지 복사</button><figcaption>출발 — 마을 · 낮<br><code>ext-day.jpg</code></figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="building-hospital"><button class="imgcopy" data-img="building-hospital">이미지 복사</button><figcaption>도착 — 건물 화면<br><code>building-hospital.jpg</code></figcaption></figure></div></div>
@@ -998,8 +1040,8 @@ the camera only moves forward / lower toward the destination.
 Camera has moved toward the medicine house on the right side of the attached village view:
 a wooden building with dark tiled roof, a rack of hanging dried herbs, rows of clay medicine jars,
 a steaming iron cauldron, a wooden cot under a cloth awning, a healer in robes. Building centered.</pre></div>
-</section><section class="set" id="s-50" data-set="hospital-2-day.jpg">
-<header><span class="no">#50</span> <span class="ttl">병원 · 인트로 2 · 낮</span>
+</section><section class="set" id="s-52" data-set="hospital-2-day.jpg">
+<header><span class="no">#52</span> <span class="ttl">병원 · 인트로 2 · 낮</span>
 <code class="out">hospital-2-day.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">방금 만든 인트로 1을 첫 그림으로 붙인다 — 이어지는 장면이 된다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-2-day.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>hospital-1-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="building-hospital"><button class="imgcopy" data-img="building-hospital">이미지 복사</button><figcaption>도착 — 건물 화면<br><code>building-hospital.jpg</code></figcaption></figure></div></div>
@@ -1014,8 +1056,8 @@ the camera only moves forward / lower toward the destination.
 In the herb courtyard in front of the medicine house: bundles of drying herbs on wooden racks, flat baskets of roots,
 the steaming cauldron with an assistant stirring, patients waiting on a bench.
 The open doorway of the house centered ahead.</pre></div>
-</section><section class="set" id="s-51" data-set="hospital-3.jpg">
-<header><span class="no">#51</span> <span class="ttl">병원 · 인트로 3 (한 벌)</span>
+</section><section class="set" id="s-53" data-set="hospital-3.jpg">
+<header><span class="no">#53</span> <span class="ttl">병원 · 인트로 3 (한 벌)</span>
 <code class="out">hospital-3.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">시간대 없이 한 벌. 문턱 안쪽의 빛이 화면을 채운다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-3.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>hospital-2-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="building-hospital"><button class="imgcopy" data-img="building-hospital">이미지 복사</button><figcaption>도착 — 건물 화면<br><code>building-hospital.jpg</code></figcaption></figure></div></div>
@@ -1030,8 +1072,8 @@ the camera only moves forward / lower toward the destination.
 At the open doorway of the medicine house. Inside: a tall wall cabinet of many small wooden drawers,
 shelves of jars, an old physician taking a patient&#x27;s pulse at a low table, assistants grinding herbs
 and tending a boiling pot (matching the attached pharmacy reference). Warm indoor light.</pre></div>
-</section><section class="set" id="s-52" data-set="hospital-1-dusk.jpg">
-<header><span class="no">#52</span> <span class="ttl">병원 · 인트로 1 · 황혼</span>
+</section><section class="set" id="s-54" data-set="hospital-1-dusk.jpg">
+<header><span class="no">#54</span> <span class="ttl">병원 · 인트로 1 · 황혼</span>
 <code class="out">hospital-1-dusk.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-1-dusk.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>hospital-1-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-dusk"><button class="imgcopy" data-img="ext-dusk">이미지 복사</button><figcaption>출발 — 마을 · 황혼<br><code>ext-dusk.jpg</code></figcaption></figure></div></div>
@@ -1051,8 +1093,8 @@ a steaming iron cauldron, a wooden cot under a cloth awning, a healer in robes. 
 
 Same scene at dusk, matching the attached dusk reference: warm orange-pink sunset sky, long soft shadows,
   lanterns beginning to glow, slightly warmer and darker palette.</pre></div>
-</section><section class="set" id="s-53" data-set="hospital-1-night.jpg">
-<header><span class="no">#53</span> <span class="ttl">병원 · 인트로 1 · 밤</span>
+</section><section class="set" id="s-55" data-set="hospital-1-night.jpg">
+<header><span class="no">#55</span> <span class="ttl">병원 · 인트로 1 · 밤</span>
 <code class="out">hospital-1-night.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-1-night.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>hospital-1-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-night"><button class="imgcopy" data-img="ext-night">이미지 복사</button><figcaption>출발 — 마을 · 밤<br><code>ext-night.jpg</code></figcaption></figure></div></div>
@@ -1072,8 +1114,8 @@ a steaming iron cauldron, a wooden cot under a cloth awning, a healer in robes. 
 
 Same scene at night, matching the attached night reference: deep indigo moonlit sky, cool blue tones,
   warm lantern and window light, torches at gates, fewer people.</pre></div>
-</section><section class="set" id="s-54" data-set="hospital-2-dusk.jpg">
-<header><span class="no">#54</span> <span class="ttl">병원 · 인트로 2 · 황혼</span>
+</section><section class="set" id="s-56" data-set="hospital-2-dusk.jpg">
+<header><span class="no">#56</span> <span class="ttl">병원 · 인트로 2 · 황혼</span>
 <code class="out">hospital-2-dusk.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-2-dusk.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>hospital-2-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-dusk"><button class="imgcopy" data-img="ext-dusk">이미지 복사</button><figcaption>출발 — 마을 · 황혼<br><code>ext-dusk.jpg</code></figcaption></figure></div></div>
@@ -1093,8 +1135,8 @@ The open doorway of the house centered ahead.
 
 Same scene at dusk, matching the attached dusk reference: warm orange-pink sunset sky, long soft shadows,
   lanterns beginning to glow, slightly warmer and darker palette.</pre></div>
-</section><section class="set" id="s-55" data-set="hospital-2-night.jpg">
-<header><span class="no">#55</span> <span class="ttl">병원 · 인트로 2 · 밤</span>
+</section><section class="set" id="s-57" data-set="hospital-2-night.jpg">
+<header><span class="no">#57</span> <span class="ttl">병원 · 인트로 2 · 밤</span>
 <code class="out">hospital-2-night.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/hospital-2-night.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>hospital-2-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-night"><button class="imgcopy" data-img="ext-night">이미지 복사</button><figcaption>출발 — 마을 · 밤<br><code>ext-night.jpg</code></figcaption></figure></div></div>
@@ -1114,8 +1156,8 @@ The open doorway of the house centered ahead.
 
 Same scene at night, matching the attached night reference: deep indigo moonlit sky, cool blue tones,
   warm lantern and window light, torches at gates, fewer people.</pre></div>
-</section><h2 id="g-56">대장간</h2><section class="set" id="s-56" data-set="forge-1-day.jpg">
-<header><span class="no">#56</span> <span class="ttl">대장간 · 인트로 1 · 낮</span>
+</section><h2 id="g-58">대장간</h2><section class="set" id="s-58" data-set="forge-1-day.jpg">
+<header><span class="no">#58</span> <span class="ttl">대장간 · 인트로 1 · 낮</span>
 <code class="out">forge-1-day.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">출발 그림에서 첫 걸음.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-1-day.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure><img data-img="ext-day"><button class="imgcopy" data-img="ext-day">이미지 복사</button><figcaption>출발 — 마을 · 낮<br><code>ext-day.jpg</code></figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="building-forge"><button class="imgcopy" data-img="building-forge">이미지 복사</button><figcaption>도착 — 건물 화면<br><code>building-forge.jpg</code></figcaption></figure></div></div>
@@ -1130,8 +1172,8 @@ the camera only moves forward / lower toward the destination.
 Camera has descended toward the forge yard at the bottom of the attached village view:
 a timber-framed open workshop with three suits of lamellar armor on display, a rack of spears,
 blacksmiths hammering glowing metal on an anvil with sparks flying, ploughs and tools on the ground. Workshop centered.</pre></div>
-</section><section class="set" id="s-57" data-set="forge-2-day.jpg">
-<header><span class="no">#57</span> <span class="ttl">대장간 · 인트로 2 · 낮</span>
+</section><section class="set" id="s-59" data-set="forge-2-day.jpg">
+<header><span class="no">#59</span> <span class="ttl">대장간 · 인트로 2 · 낮</span>
 <code class="out">forge-2-day.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">방금 만든 인트로 1을 첫 그림으로 붙인다 — 이어지는 장면이 된다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-2-day.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>forge-1-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="building-forge"><button class="imgcopy" data-img="building-forge">이미지 복사</button><figcaption>도착 — 건물 화면<br><code>building-forge.jpg</code></figcaption></figure></div></div>
@@ -1146,8 +1188,8 @@ the camera only moves forward / lower toward the destination.
 Ground level in the forge yard, walking toward the workshop entrance: the armor display and weapon racks close
 on one side, a smith striking the anvil with sparks, quench barrels and charcoal sacks.
 The darker interior with an orange furnace glow visible through the wide doorway, centered.</pre></div>
-</section><section class="set" id="s-58" data-set="forge-3.jpg">
-<header><span class="no">#58</span> <span class="ttl">대장간 · 인트로 3 (한 벌)</span>
+</section><section class="set" id="s-60" data-set="forge-3.jpg">
+<header><span class="no">#60</span> <span class="ttl">대장간 · 인트로 3 (한 벌)</span>
 <code class="out">forge-3.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">시간대 없이 한 벌. 문턱 안쪽의 빛이 화면을 채운다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-3.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>forge-2-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="building-forge"><button class="imgcopy" data-img="building-forge">이미지 복사</button><figcaption>도착 — 건물 화면<br><code>building-forge.jpg</code></figcaption></figure></div></div>
@@ -1162,8 +1204,8 @@ the camera only moves forward / lower toward the destination.
 Just inside the forge doorway. A brick furnace with roaring orange fire, a muscular bare-chested blacksmith
 raising a hammer over the anvil, swords, axes and tongs hanging on the plastered wall, apprentices working bellows
 (matching the attached forge reference). Firelight mixing with daylight from the door.</pre></div>
-</section><section class="set" id="s-59" data-set="forge-1-dusk.jpg">
-<header><span class="no">#59</span> <span class="ttl">대장간 · 인트로 1 · 황혼</span>
+</section><section class="set" id="s-61" data-set="forge-1-dusk.jpg">
+<header><span class="no">#61</span> <span class="ttl">대장간 · 인트로 1 · 황혼</span>
 <code class="out">forge-1-dusk.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-1-dusk.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>forge-1-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-dusk"><button class="imgcopy" data-img="ext-dusk">이미지 복사</button><figcaption>출발 — 마을 · 황혼<br><code>ext-dusk.jpg</code></figcaption></figure></div></div>
@@ -1183,8 +1225,8 @@ blacksmiths hammering glowing metal on an anvil with sparks flying, ploughs and 
 
 Same scene at dusk, matching the attached dusk reference: warm orange-pink sunset sky, long soft shadows,
   lanterns beginning to glow, slightly warmer and darker palette.</pre></div>
-</section><section class="set" id="s-60" data-set="forge-1-night.jpg">
-<header><span class="no">#60</span> <span class="ttl">대장간 · 인트로 1 · 밤</span>
+</section><section class="set" id="s-62" data-set="forge-1-night.jpg">
+<header><span class="no">#62</span> <span class="ttl">대장간 · 인트로 1 · 밤</span>
 <code class="out">forge-1-night.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-1-night.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>forge-1-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-night"><button class="imgcopy" data-img="ext-night">이미지 복사</button><figcaption>출발 — 마을 · 밤<br><code>ext-night.jpg</code></figcaption></figure></div></div>
@@ -1204,8 +1246,8 @@ blacksmiths hammering glowing metal on an anvil with sparks flying, ploughs and 
 
 Same scene at night, matching the attached night reference: deep indigo moonlit sky, cool blue tones,
   warm lantern and window light, torches at gates, fewer people.</pre></div>
-</section><section class="set" id="s-61" data-set="forge-2-dusk.jpg">
-<header><span class="no">#61</span> <span class="ttl">대장간 · 인트로 2 · 황혼</span>
+</section><section class="set" id="s-63" data-set="forge-2-dusk.jpg">
+<header><span class="no">#63</span> <span class="ttl">대장간 · 인트로 2 · 황혼</span>
 <code class="out">forge-2-dusk.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-2-dusk.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>forge-2-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-dusk"><button class="imgcopy" data-img="ext-dusk">이미지 복사</button><figcaption>출발 — 마을 · 황혼<br><code>ext-dusk.jpg</code></figcaption></figure></div></div>
@@ -1225,8 +1267,8 @@ The darker interior with an orange furnace glow visible through the wide doorway
 
 Same scene at dusk, matching the attached dusk reference: warm orange-pink sunset sky, long soft shadows,
   lanterns beginning to glow, slightly warmer and darker palette.</pre></div>
-</section><section class="set" id="s-62" data-set="forge-2-night.jpg">
-<header><span class="no">#62</span> <span class="ttl">대장간 · 인트로 2 · 밤</span>
+</section><section class="set" id="s-64" data-set="forge-2-night.jpg">
+<header><span class="no">#64</span> <span class="ttl">대장간 · 인트로 2 · 밤</span>
 <code class="out">forge-2-night.jpg</code><label class="chk"><input type="checkbox"> 완료</label></header>
 <p class="note">낮판을 그대로 두고 빛만 바꾼다 — 시간대끼리 구도가 같아야 크로스페이드가 맞는다.</p><ol class="steps"><li>새 대화(또는 새 생성)를 연다.</li><li>아래 그림 2장을 <b>순서대로</b> 붙여 넣는다.</li><li>프롬프트를 복사해 붙여 넣고 생성한다.</li><li>마음에 드는 결과를 <code>assets/Backgrounds/intro/forge-2-night.jpg</code>로 저장하고 [완료]를 누른다.</li></ol>
 <div class="atts"><div class="att"><span class="ord">1</span><figure class="made"><div class="ph"><div>직접 만든 그림<br><b>forge-2-day.jpg</b><br>를 붙여 넣는다</div></div><figcaption>앞에서 만든 그림</figcaption></figure></div><div class="att"><span class="ord">2</span><figure><img data-img="ext-night"><button class="imgcopy" data-img="ext-night">이미지 복사</button><figcaption>출발 — 마을 · 밤<br><code>ext-night.jpg</code></figcaption></figure></div></div>

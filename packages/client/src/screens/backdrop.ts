@@ -137,14 +137,19 @@ export type IntroId = 'palace' | 'barracks' | 'market' | 'ranking' | ExtBuilding
  * (메인 그림이 `main-em`으로 갈리는 것과 짝, 3은 같은 왕좌 전각이라 같이 쓴다).
  * 굽는 것은 `tools/build_backgrounds.py`의 `INTRO_DIR`.
  */
-export const introFrames = (id: IntroId, band: TimeBand, emperor = false): string[] => {
+export const introFrames = (id: IntroId, band: TimeBand, emperor = false): (string | string[])[] => {
   const outer = id === 'palace' && emperor ? 'palace-em' : id;
+  const third = `backgrounds/intro/${id}-3.jpg`;
   return [
     `backgrounds/intro/${outer}-1-${band}.jpg`,
     `backgrounds/intro/${outer}-2-${band}.jpg`,
-    `backgrounds/intro/${id}-3.jpg`,
+    // 농지는 인트로 3도 야외라 황혼 · 밤판이 따로 있다(2026-12-11 기획자) — 낮은 한 벌판(`farm-3.jpg`) 그대로, 아직 없으면 그것으로 물러난다
+    OUTDOOR_THIRD.has(id) && band !== 'day' ? [`backgrounds/intro/${id}-3-${band}.jpg`, third] : third,
   ];
 };
+
+/** 인트로 3(문턱)이 야외라 시간대판이 있는 건물 */
+const OUTDOOR_THIRD: ReadonlySet<IntroId> = new Set(['farm']);
 
 /** 대전 결과의 갈래 — 원본 띠(`battleResults.jpg`)의 왼쪽부터 승 · 무 · 패 · 성립 안 함. */
 export type ResultBackdropId = 'win' | 'draw' | 'lose' | 'void';

@@ -316,7 +316,7 @@ export function App(): React.JSX.Element {
    * 건물 진입 인트로 (2026-12-11, `EnterIntro.tsx`) — 메인에서 건물을 누르면 세 장을 크로스페이드로 지나 들어간다.
    * 화면을 바꾸는 것(`go`)은 마지막 장이 다 덮은 뒤다. 움직임을 꺼 둔 사람에게는 곧장 바꾼다.
    */
-  const [intro, setIntro] = useState<{ id: IntroId; frames: string[]; dark: boolean; go: () => void } | null>(null);
+  const [intro, setIntro] = useState<{ id: IntroId; frames: ReturnType<typeof introFrames>; dark: boolean; go: () => void } | null>(null);
   const enterWithIntro = (id: IntroId, go: () => void): void => {
     if (intro) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { playIntroSfx(id); go(); return; }
