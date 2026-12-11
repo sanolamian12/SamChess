@@ -185,9 +185,11 @@ async function enlistAndWait(
  */
 export async function connectWarBattle(
   warId: string, opts: EnlistOptions, url = serverUrl(),
+  /** 액세스 토큰 — 안 주면 이 브라우저의 로그인(`getAccessToken`). 브라우저 밖의 스모크(`smoke_online`)가 계정마다 준다 */
+  token?: string,
 ): Promise<{ transport: OnlineTransport; opponent: MatchOpponent }> {
   const client = new Client(url);
-  const auth = await getAccessToken();
+  const auth = token ?? await getAccessToken();
   if (auth) client.auth.token = auth;
   /*
    * ★ **거절되면 잠시 뒤 다시 붙는다.** 두 사람이 거의 같이 오면 Colyseus는 늦은 쪽을 0.5초만 묶어 두는데

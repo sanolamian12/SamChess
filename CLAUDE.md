@@ -53,7 +53,7 @@ npm run opening      # assets/opening/ → 가입 오프닝 그림 7장
 npm run typecheck    # tsc --build
 npm test             # node --test
 npm run server       # 대전 서버 (ws://localhost:2567). 꺼져 있어도 AI 대전은 돈다
-npm run smoke:online # 온라인 스모크 — 제 안에서 서버를 띄운다 (dev 서버 불필요)
+npm run smoke:online # 온라인 스모크 — 선전포고 → 대전 방 · 재접속 · 일기토 · 항복. 대전 서버는 제 안에서 띄운다 (게임 API 필요 · dev 서버 불필요)
 npm run look:online  # 온라인 눈 확인 — 계정 둘 · 브라우저 둘로 진짜 대기열에서 붙여 찍는다 (dev · server-api · server 필요)
 npm run admin-api    # 관리자 API (http://localhost:8788) — 화면은 별도 저장소 ../SamChessAdmin
 npm run typecheck:admin  # 관리자 화면의 typecheck — 관리자 계약 · PlayerProfile · 우편 계약을 바꾼 뒤
