@@ -11659,3 +11659,170 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .war-inbox-left { flex: none; font-size: 1.17rem; font-weight: 900; color: #8e1d12; font-variant-numeric: tabular-nums; }
 .war-inbox .mch-foe-acts > .btn.mch-foe-go { position: relative; }
 
+
+/* ── 컬렉션 완성 — 전장의 한 장면을 붓으로 붙잡다 (2026-12-11 기획자, `Design/축하연출_컬렉션완성_기획안.html`) ─────────────────
+   `Celebrate`의 `collection` 도입부(5초, 「쾅」은 5.0초). 박자:
+   0 ~ 1.4초 언덕에서 내려다본 수묵 전장(941:1672, 화면을 덮는다) — 가운데 둔덕(그림 50% · 48.5%)에서 앞발 든 말 위의 장수가
+     언월도를 휘두르고 카메라가 그쪽으로 다가간다(1 → 1.25배) ·
+   1.4 ~ 1.8초 시선이 내려온다(전장이 위로 밀리며 가라앉는다) — 무릎 위 종이와 붓 쥔 손이 올라온다 ·
+   1.8 ~ 3.55초 투구 → 몸 → 말머리 → 말의 몸 → 언월도 → 땅, 여섯 번 긋는다(점점 빨라진다 — 스케치는 묶음마다 `mask-size`로 드러나고
+     붓끝이 그 자리를 따라간다) · 3.6 ~ 4.3초 손이 빠지고 종이가 들려 정면으로 서며 「팽」(4.15초) ·
+   4.3 ~ 5초 먹선에 금빛이 번지고 하얘진다 → 무대에서 **종이가 섰던 그 자리에** 컬렉션 그림이 등급 액자에 담겨 선다.
+   종이(`.ccl-sheet`)의 크기 · 자리(가운데 41%)는 무대의 그림 칸과 같은 셈이다 — 무대 액자 폭 `min(30rem, 100cqw − 2rem)` × 그림 칸 0.877. */
+.cin-collection { container-type: size; background: #000; perspective: 70rem; }
+.ccl-frame {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  aspect-ratio: 941 / 1672; height: max(100cqh, calc(100cqw * 1672 / 941));
+  container-type: size;
+}
+.ccl-window { position: absolute; inset: 0; overflow: hidden; opacity: 0; animation: cir-open .4s ease-out both; }
+.ccl-world { position: absolute; inset: 0; transform-origin: 50% 48%; animation: ccl-world 5s both; }
+@keyframes ccl-world {
+  0% { transform: scale(1); filter: brightness(1); animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
+  28% { transform: scale(1.25); filter: brightness(1); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  36% { transform: translateY(-16%) scale(1.3); filter: brightness(.55) blur(1px); }
+  72% { transform: translateY(-17%) scale(1.31); filter: brightness(.5) blur(1.5px); }
+  86%, 100% { transform: translateY(-17%) scale(1.31); filter: brightness(.25) blur(2px); }
+}
+.ccl-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 장수 — 둔덕 위, 발끝이 그림 높이 96%. 말이 앞발을 들었다 내리듯 뒷발을 축으로 흔들린다 */
+.ccl-general {
+  position: absolute; left: 50%; top: 48.6%; width: 22cqw; translate: -50% -96%; transform-origin: 40% 96%;
+  filter: drop-shadow(0 0 .1rem #0006); animation: ccl-rear .7s ease-in-out infinite alternate;
+}
+@keyframes ccl-rear { from { rotate: -4deg; } to { rotate: 3deg; } }
+/* 휘두를 때마다 먼지 — 둔덕 발치에서 */
+.ccl-dust {
+  position: absolute; left: 50%; top: 48.6%; width: 30cqw; aspect-ratio: 3 / 1; translate: -50% -60%; border-radius: 50%;
+  background: radial-gradient(closest-side, #e9e1cfaa, #e9e1cf00); animation: ccl-dust .7s ease-out infinite;
+}
+@keyframes ccl-dust { from { scale: .5; opacity: .9; } to { scale: 1.3; opacity: 0; } }
+
+/* 종이 — 무대의 그림 칸과 같은 크기 · 자리(가운데 41%)를 기준으로 두고, 무릎 위 자세(아래 · 살짝 기울어짐)에서 들려 선다 */
+.ccl-sheet {
+  position: absolute; left: 50%; top: 41%; width: calc(min(30rem, 100cqw - 2rem) * .877); aspect-ratio: 1927 / 816;
+  container-type: size; transform-origin: 50% 100%;
+  animation: ccl-sheet 5s both;
+}
+@keyframes ccl-sheet {
+  0%, 28% { transform: translate(-50%, 110cqh) rotate(-4deg); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  36%, 72% { transform: translate(-50%, 18cqh) rotate(-2.5deg) scale(1.02); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  78% { transform: translate(-50%, 4cqh) rotateX(32deg) rotate(-1deg) scale(1.04); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  83% { transform: translate(-50%, -50%) rotateX(-7deg) scale(1.05); animation-timing-function: ease-out; }
+  87%, 100% { transform: translate(-50%, -50%) scale(1); }
+}
+.ccl-paper, .ccl-sketch, .ccl-gold { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ccl-paper { filter: drop-shadow(0 .5rem 1rem #000c); }
+.ccl-sketch {
+  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
+  mask-repeat: no-repeat;
+  mask-position: 44.61cqw 11.64cqh, 25.41cqw 19.61cqh, 51.87cqw 13.48cqh, 27.49cqw 36.76cqh, 33.71cqw 0.00cqh, 25.41cqw 92.52cqh;
+  animation: ccl-draw 5s linear both;
+}
+@keyframes ccl-draw {
+  0.0% { mask-size: 10.89cqw 0.00cqh, 29.56cqw 0.00cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  36.0% { mask-size: 10.89cqw 0.00cqh, 29.56cqw 0.00cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  43.0% { mask-size: 10.89cqw 19.84cqh, 29.56cqw 0.00cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  44.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 5.72cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  50.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 40.03cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  52.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 3.70cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  56.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 11.11cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  57.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 8.93cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  62.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 53.57cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  63.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 4.54cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  67.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 22.69cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  67.6% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 25.41cqw 25.74cqh, 6.46cqw 7.48cqh; }
+  71.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 25.41cqw 25.74cqh, 43.05cqw 7.48cqh; }
+  100.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 25.41cqw 25.74cqh, 43.05cqw 7.48cqh; }
+}
+/* 금빛 — 다 그린 먹선 위에 같은 그림을 금으로 물들여 겹치고 4.3초부터 번진다 */
+.ccl-gold {
+  filter: sepia(1) saturate(5) hue-rotate(-8deg) brightness(1.5) drop-shadow(0 0 .25rem #ffd877) drop-shadow(0 0 .8rem #f0c674);
+  opacity: 0; animation: ccl-gold 5s both;
+}
+@keyframes ccl-gold { 0%, 86% { opacity: 0; } 96%, 100% { opacity: 1; } }
+/* 종이 뒤에서 차오르는 빛 — 하얘지기 직전 */
+.ccl-shine {
+  position: absolute; left: 50%; top: 41%; width: 130cqw; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff6d8, #ffe08a88 40%, #ffe08a00); mix-blend-mode: screen;
+  opacity: 0; animation: ccl-shine 5s both;
+}
+@keyframes ccl-shine { 0%, 84% { opacity: 0; scale: .3; } 100% { opacity: 1; scale: 1.4; } }
+/* 먹 튐 — 긋는 붓에서 세 번 튄다(자리 · 때는 화면이 준다) */
+.ccl-ink {
+  position: absolute; width: 22cqw; translate: -50% -50%; opacity: 0;
+  animation: ccl-ink .14s ease-out both;
+}
+@keyframes ccl-ink { from { opacity: 0; scale: .25; } to { opacity: .9; scale: 1; } }
+/* 손 — 붓끝(그림의 7.8% · 8.2%)이 원점에 오게 놓고, 원점을 종이 안 자리로 옮긴다. 긋는 동안 손목이 잘게 떨린다 */
+.ccl-hand { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: ccl-hand 5s linear both; }
+.ccl-hand > img {
+  position: absolute; left: -5.07cqw; top: -5.33cqw; width: 65cqw; transform-origin: 7.8% 8.2%;
+  filter: drop-shadow(.4rem .8rem .6rem #0008); animation: ccl-scribble .11s ease-in-out infinite alternate;
+}
+@keyframes ccl-scribble { from { rotate: -2.5deg; } to { rotate: 2deg; } }
+@keyframes ccl-hand {
+  0%, 30% { translate: 75cqw 140cqh; opacity: 0; }
+  31% { opacity: 1; }
+  36.0% { translate: 45.0cqw 12.0cqh; }
+  38.7% { translate: 53.0cqw 22.0cqh; }
+  41.4% { translate: 48.0cqw 33.0cqh; }
+  43.0% { translate: 30.0cqw 30.0cqh; }
+  45.7% { translate: 44.0cqw 48.0cqh; }
+  48.4% { translate: 50.0cqw 70.0cqh; }
+  50.0% { translate: 52.0cqw 18.0cqh; }
+  52.2% { translate: 60.0cqw 30.0cqh; }
+  54.4% { translate: 64.0cqw 38.0cqh; }
+  56.0% { translate: 34.0cqw 48.0cqh; }
+  58.2% { translate: 60.0cqw 70.0cqh; }
+  60.4% { translate: 70.0cqw 94.0cqh; }
+  62.0% { translate: 35.0cqw 20.0cqh; }
+  63.7% { translate: 48.0cqw 10.0cqh; }
+  65.4% { translate: 58.0cqw 3.0cqh; }
+  67.0% { translate: 26.0cqw 96.0cqh; }
+  69.0% { translate: 48.0cqw 95.0cqh; }
+  71.0% { translate: 68.0cqw 96.0cqh; }
+  75% { opacity: 1; }
+  78%, 100% { translate: 150cqw 420cqh; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ccl-general, .ccl-dust, .ccl-hand > img { animation: none; }
+}
+
+/* 무대 — 하얘진 화면에서 곧장 어둠으로(장수 모집 무대와 같은 흰빛 걷힘). 그림 칸이 종이가 섰던 자리에 선다.
+   액자는 고유기술 배너 테두리(`skill-frame-{se,a,b}`, 1100 폭)를 **가운데 띠만 늘려**(9분할, 위아래 152 · 옆 122) 그림(2.36:1)을 다 담는다
+   (2026-12-10 기획자 — 기획안 ③). 그림 칸 · 액자 높이는 액자 원본에서 잰 값(기획안 §4)을 액자 폭의 %로 */
+.modal-back.cel-back:has(> .modal.clc-done) { animation: none; }
+.modal-back.cel-back:has(> .modal.clc-done) .cel-unwhite { animation: rcr-unwhite 1.1s ease-out both; }
+.modal-back.cel-back .modal.cel.clc-done { width: min(30rem, 100%); gap: .6rem; }
+.clc-done .cel-stage { width: 100%; aspect-ratio: 100 / var(--clc-h, 50.56); animation: cel-shake .32s ease-out .52s both; }
+.clc-done .cel-stage:has(.clc-frame[data-grade="2"]) { --clc-h: 49.39; }
+.clc-done .cel-stage:has(.clc-frame[data-grade="3"]) { --clc-h: 49.40; }
+.clc-done .cel-stage .cel-art { inset: 0; z-index: 2; animation: clc-rise .5s ease-out both; }   /* 빛줄기(z 1)는 액자 뒤로 */
+@keyframes clc-rise { from { scale: 1.04; opacity: .2; } to { scale: 1; opacity: 1; } }
+.clc-done .cel-stage .cel-rays { left: 50%; top: 50%; width: 120%; height: auto; aspect-ratio: 1; translate: -50% -50%; --blink-w: 2.6; }
+.clc-frame {
+  position: absolute; inset: 0; container-type: inline-size;
+  --ax: 6.12cqw; --ay: 6.58cqw; --aw: 87.71cqw; --ah: 37.16cqw; --src: url(ui/skill-frame-se.png);
+}
+.clc-frame[data-grade="2"] { --ax: 6.39cqw; --ay: 5.88cqw; --aw: 87.26cqw; --ah: 36.98cqw; --src: url(ui/skill-frame-a.png); }
+.clc-frame[data-grade="3"] { --ax: 6.81cqw; --ay: 5.29cqw; --aw: 86.37cqw; --ah: 36.60cqw; --src: url(ui/skill-frame-b.png); }
+/* 후광 — 액자 뒤에서 등급의 빛(금 · 진홍 · 남빛)이 숨 쉰다 */
+.clc-halo {
+  position: absolute; left: 50%; top: 50%; width: 130%; height: 190%; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--clc-glow, #ffe08a) 0%, #0000 100%); opacity: .55; mix-blend-mode: screen;
+  animation: clc-halo 2.4s ease-in-out infinite alternate;
+}
+.clc-frame[data-grade="2"] .clc-halo { --clc-glow: #ff8a7a; }
+.clc-frame[data-grade="3"] .clc-halo { --clc-glow: #8ab8ff; }
+@keyframes clc-halo { from { opacity: .35; scale: .92; } to { opacity: .7; scale: 1.04; } }
+.clc-art { position: absolute; left: var(--ax); top: var(--ay); width: var(--aw); height: var(--ah); object-fit: cover; }
+.clc-border {
+  position: absolute; inset: 0; box-sizing: border-box;
+  border-style: solid; border-color: transparent; border-width: 13.82cqw 11.09cqw;
+  border-image: var(--src) 152 122 fill / 13.82cqw 11.09cqw stretch;
+}
+/* 이름 — 다른 축하와 같은 붓 획 한 줄(효과는 길어 이름만, 2026-12-10 기획자). 크기는 열 언어 중 가장 긴 이름에 맞춘 한 값 —
+   es_419 「El juramento del jardín de melocotoneros」가 최소사양(393 폭, 판 363px)에서 한 줄에 드는 1.1rem(2026-12-11 실측: 1.4rem이면 447px) */
+.clc-done .clc-name { align-self: center; min-width: 66%; max-width: 100%; min-height: 3rem; font-size: 1.1rem; white-space: nowrap; animation: cel-rise .45s ease-out .75s both; }
+.clc-done .clc-name b { font-weight: 700; }

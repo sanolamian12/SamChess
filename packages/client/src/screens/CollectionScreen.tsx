@@ -30,6 +30,7 @@ import { playSfx } from '../audio/sfx.ts';
 import { sealUrl } from '../ui/art.ts';
 import { rankingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
+import { CollectionDone } from './CollectionDone.tsx';
 import { OfficerArt } from './OfficerArt.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { GameIcon } from './GameIcon.tsx';
@@ -314,9 +315,10 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
   const cards = kindCount(true);
   const goods = kindCount(false);
 
-  // 마지막 칸을 채운 순간에도 찍힌다
+  // 마지막 칸을 채운 순간 — 7초 축하(`CollectionDone`)를 띄우고, 닫으면 그제야 도장이 찍힌다 (2026-12-11 기획자)
+  const [celebrating, setCelebrating] = useState(false);
   useEffect(() => {
-    if (status === 'done' && !wasDone.current) { setStamped(true); wasDone.current = true; }
+    if (status === 'done' && !wasDone.current) { setCelebrating(true); wasDone.current = true; }
   }, [status]);
   // 「쿵」 — 도장이 내려앉는 순간(`.clx-seal`의 지연 · 길이와 같은 값)
   useEffect(() => {
@@ -326,7 +328,7 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
   }, [stamped]);
 
   const close = (): void => {
-    if (busy) return;
+    if (busy || celebrating) return;
     setAsking(null);
     playSfx('paper');
     onClose();
@@ -488,7 +490,14 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
           </div>
         </div>
       )}
-      <BusyVeil busy={busy} scene="collection" />
+      {/* 마지막 칸이면 축하가 곧장 뜬다 — 가리개가 제 최소 시간(3초)만큼 남아 도입부를 덮지 않게 내린다(레벨업처럼) */}
+      {!celebrating && <BusyVeil busy={busy} scene="collection" />}
+      {/* 축하는 가리개 안에 뜨지만, 그 누름이 가리개(닫기)까지 올라가지 않게 막는다 — 포털이 아니어도 React 이벤트는 부모로 간다 */}
+      {celebrating && (
+        <div style={{ display: 'contents' }} onClick={(e) => e.stopPropagation()}>
+          <CollectionDone collection={c} onClose={() => { setCelebrating(false); setStamped(true); }} />
+        </div>
+      )}
     </div>
   );
 }

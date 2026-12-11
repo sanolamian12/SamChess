@@ -1040,6 +1040,7 @@
   "collection.state.done": "已完成",
   "collection.slots.title": "收藏登記",
   "collection.done": "登記完成",
+  "collection.celebrate": "收藏完成",
   "collection.slot.done": "已登記",
   "collection.slot.spare": "多餘 {n} 張",
   "collection.slot.have": "持有 {n}",

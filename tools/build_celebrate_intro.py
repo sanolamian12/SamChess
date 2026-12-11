@@ -4,6 +4,7 @@
 
 - 물건(모루 · 망치)은 **순수 초록 바탕**으로 받는다 — 달궈진 검의 붉은빛이 꼬마 그림의 자홍과 가까워 함께 깎이므로.
   초록이 얼마나 섞였나(`g − max(r, b)`)로 알파를 매기고 색을 되섞는다(`F = B + (P − B) / a`).
+- 먹(스케치 · 먹 튐)은 **흰 바탕**으로 받아 어두운 만큼 불투명하게 오린다 — 종이 그림 위에 얹으므로 흰 바탕째 두면 종이를 가린다.
 - 빛(섬광 · 불꽃)은 **순수 검정 바탕** 그대로 JPG로 굽는다 — 화면에서 `mix-blend-mode: screen`으로 더하므로 오릴 것이 없다.
 
 물건 그림은 경계상자로 자르지 않는다 — 화면(`style.css`의 `.cin-forge`)이 망치가 칼날을 맞는 자리를 **원본 그림 안의 비율**로
@@ -61,6 +62,15 @@ ITEMS: dict[tuple[str, str], tuple[str, int, str]] = {
     ("respec", "respec_scholar.png"): ("intro-respec-scholar.png", 1000, "green"),
     ("respec", "respec_orb.png"): ("intro-respec-orb.jpg", 1000, "black"),
     **{("respec", f"respec_mote_{i}.png"): (f"intro-respec-mote-{i}.jpg", 360, "black") for i in range(1, 5)},
+    # 컬렉션 완성(2026-12-11 기획자, `Design/축하연출_컬렉션완성_기획안.html`) — 수묵 전장(세로, 화면 전체 — 가운데 둔덕) ·
+    # 말 탄 장수 · 붓 쥔 손 · 빈 종이(2.36:1)는 오리고, 먹선 스케치(종이와 같은 2.36:1) · 먹 튐은 **흰 바탕을 걷어**
+    # 먹만 남긴다(`white` — 종이 위에 얹으므로). 액자는 고유기술 배너 테두리(`skill-frame-*`, `build_ui.py`)를 그대로 쓴다
+    ("collection", "collection_bg.png"): ("intro-collection-bg.jpg", 1672, "photo"),
+    ("collection", "collection_general.png"): ("intro-collection-general.png", 1000, "green"),
+    ("collection", "collection_hand.png"): ("intro-collection-hand.png", 900, "green"),
+    ("collection", "collection_paper.png"): ("intro-collection-paper.png", 1400, "green"),
+    ("collection", "collection_sketch.png"): ("intro-collection-sketch.png", 1400, "white"),
+    **{("collection", f"collection_ink_{i}.png"): (f"intro-collection-ink-{i}.png", 500, "white") for i in range(1, 4)},
 }
 
 # 초록이 이만큼 이하로 섞였으면 불투명, 이만큼 이상이면 투명(바탕 실측 g − max(r,b) ≈ 237)
@@ -77,6 +87,20 @@ def key_green(rgb: np.ndarray) -> np.ndarray:
     fg = np.clip(bg + (p - bg) / safe, 0, 255)
     # 남은 초록 기(가장자리 · 금속에 비친 것)를 걷는다 — 초록이 빨강 · 파랑 중 큰 쪽을 넘지 않게
     fg[:, :, 1] = np.minimum(fg[:, :, 1], np.maximum(fg[:, :, 0], fg[:, :, 2]) + 6)
+    out = np.zeros((*rgb.shape[:2], 4), dtype=np.uint8)
+    out[:, :, :3] = fg.astype(np.uint8)
+    out[:, :, 3] = (a * 255).round().astype(np.uint8)
+    out[out[:, :, 3] == 0, :3] = 0
+    return out
+
+
+def key_white(rgb: np.ndarray) -> np.ndarray:
+    """흰 바탕의 먹 — 어두운 만큼 불투명(가장 어두운 채널로 잰다), 색은 흰 바탕을 되빼서(`F = (P − (1 − a)·255) / a`)"""
+    p = rgb.astype(np.float32)
+    dark = 255.0 - p.min(axis=2)
+    a = np.clip((dark - 10.0) / 200.0, 0, 1)
+    safe = np.maximum(a, 1e-3)[:, :, None]
+    fg = np.clip((p - (1.0 - safe) * 255.0) / safe, 0, 255)
     out = np.zeros((*rgb.shape[:2], 4), dtype=np.uint8)
     out[:, :, :3] = fg.astype(np.uint8)
     out[:, :, 3] = (a * 255).round().astype(np.uint8)
@@ -106,6 +130,8 @@ def main() -> int:
     made = 0
     for (kind, name), (out_name, longest, bg) in ITEMS.items():
         src, dst = SRC / kind / name, OUT / out_name
+        if not src.exists() and (SRC / kind / f"{name}.png").exists():
+            src = SRC / kind / f"{name}.png"   # 「저장」이 확장자를 한 번 더 붙인 이름(`x.png.png`, 2026-12-11)도 받는다
         if not src.exists():
             print(f"  없음: {kind}/{name}")
             continue
@@ -115,6 +141,8 @@ def main() -> int:
             rgb = np.array(im.convert("RGB"))
         if bg == "green":
             shrink(Image.fromarray(key_green(rgb), "RGBA"), longest).save(dst, optimize=True)
+        elif bg == "white":
+            shrink(Image.fromarray(key_white(rgb), "RGBA"), longest).save(dst, optimize=True)
         else:
             shrink(Image.fromarray(rgb, "RGB"), longest).save(dst, quality=86)
         made += 1

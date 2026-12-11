@@ -346,6 +346,7 @@
   "collection.state.done": "완료",
   "collection.slots.title": "컬렉션 등록",
   "collection.done": "등록 완료",
+  "collection.celebrate": "컬렉션 완성",
   "collection.slot.done": "등록됨",
   "collection.slot.spare": "여분 {n}장",
   "collection.slot.have": "보유 {n}",

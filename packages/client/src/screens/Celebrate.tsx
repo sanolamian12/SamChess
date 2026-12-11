@@ -20,6 +20,8 @@
  * 도시 증축은 용머리 올리기(`city`, 2026-11-22 — 거중기 기어에 바짝 붙어 시작해 궁궐 공사장 전체로 물러나며 짐이 올라가고, 용마루 끝으로 다가가
  * 용머리가 「쿵」 놓이자 곧바로 햇빛에 「쨍」 빛나 화면이 빛으로 찬다). 초심의 서는 명상하는 선비(`respec`, 2026-11-26 — 가슴에서 빠져나간 빛이
  * 머리 위에 모여 기의 구슬이 되고, 그 원이 커져 화면을 덮는다 — 무대는 장수 모집과 같은 바탕).
+ * 컬렉션 완성은 전장의 스케치(`collection`, 2026-12-11 기획자 — 먼 둔덕 위에서 용맹을 떨치는 장수를 「나」가 무릎 위 종이에 붓으로 여섯 번에
+ * 그려 내고, 종이를 빳빳하게 펼치면 먹선이 금빛으로 번져 하얘진다 → 무대에서 그 컬렉션의 그림이 등급 액자에 담겨 선다, `CollectionDone`).
  * 전투 아이템 구매는 금화 분수(`coins`, 2026-11-27 기획자 — **작은 급인데 제 도입부를 쓰는 하나**, 1.8초): 화면이 어두워지고 아래에서 금화가
  * 「짤그랑」 하며 약한 분수처럼 터져 오르다 하얘진다 → 물자 상자 위에 산 아이템의 금테 메달이 튀어나온다.
  * 길이(5초) · 하얘지는 끝 · 그 뒤 무대는 어느 도입부든 같다. 그림은 `tools/build_celebrate_intro.py`가 굽는다.
@@ -64,7 +66,7 @@ export const CHARGE_MS_OF: Record<CelebrateTier, number> = { big: CHARGE_MS, sma
 /** 축하음을 어디서부터 트나(초) — 「쾅」이 5.0초에 있으니 작은 급은 4.1초부터 틀어 0.9초에 「쾅」 */
 const SOUND_FROM: Record<CelebrateTier, number> = { big: 0, small: 4.1 };
 /** 도입부 — 모으는 5초 동안 무엇을 보여 주나 */
-export type CelebrateIntro = 'swirl' | 'forge' | 'academy' | 'academyDipper' | 'academyWeb' | 'city' | 'recruit' | 'respec' | 'coins';
+export type CelebrateIntro = 'swirl' | 'forge' | 'academy' | 'academyDipper' | 'academyWeb' | 'city' | 'recruit' | 'respec' | 'coins' | 'collection';
 /**
  * 금화 분수 도입부의 길이 — 작은 급(0.9초)보다 조금 길다: 분수가 오를 틈(2026-11-27 기획자 「짧은 애니메이션」).
  * CSS의 `.cco-*`(1.8초)와 같은 값이다 — 바꾸면 함께. 축하음은 「쾅」(5.0초)이 이 끝에 오게 3.2초부터 튼다
@@ -445,6 +447,53 @@ function CoinsIntro(): React.JSX.Element {
   );
 }
 
+/**
+ * 컬렉션 완성 도입부 (2026-12-11 기획자, `Design/축하연출_컬렉션완성_기획안.html`) — 자리 · 시각은 CSS(`.ccl-*`)에 있다.
+ * 소리: 함성 · 말발굽(일기토 소리)이 전장에서 들리다 시선이 내려오며 잦아들고, 종이가 정면으로 서는 4.15초에 「팽」
+ */
+const COLLECTION_SOUNDS: readonly (readonly [SfxId, number, number])[] = [
+  ['duel_crowd', 0, 0.55], ['duel_hooves', 150, 0.7], ['paper', 4050, 1],
+];
+/** 전장 소리가 잦아드는 때 · 길이 — 시선이 종이로 내려오는 1.4초부터 */
+const COLLECTION_FIELD_FADE_AT = 1400;
+const COLLECTION_FIELD_FADE_MS = 900;
+/** 먹 튐 — [그림 번호, 종이 안 가로 %, 세로 %, 트는 시각 ms] (긋는 묶음의 끝에서) */
+const COLLECTION_INKS: readonly (readonly [number, number, number, number])[] = [
+  [3, 22, 46, 2300], [2, 84, 26, 2780], [1, 20, 88, 3420],
+];
+
+function CollectionIntro(): React.JSX.Element {
+  return (
+    <div className="modal-back cel-back" data-phase="charge" data-intro="collection" aria-hidden>
+      <div className="cel-charge cin-collection">
+        {/* 전장(941:1672, 화면을 덮는다) — 안쪽 자리는 그림 안의 비율 */}
+        <div className="ccl-frame">
+          <div className="ccl-window">
+            <div className="ccl-world">
+              <img className="ccl-bg" src="ui/intro-collection-bg.jpg" alt="" />
+              <i className="ccl-dust" />
+              <img className="ccl-general" src="ui/intro-collection-general.png" alt="" />
+            </div>
+          </div>
+        </div>
+        <span className="ccl-shine" />
+        {/* 종이 — 무대의 그림 칸과 같은 크기. 안쪽 자리는 종이의 비율(`cqw` · `cqh`) */}
+        <div className="ccl-sheet">
+          <img className="ccl-paper" src="ui/intro-collection-paper.png" alt="" />
+          <img className="ccl-sketch" src="ui/intro-collection-sketch.png" alt="" />
+          {COLLECTION_INKS.map(([n, x, y, at]) => (
+            <img key={n} className="ccl-ink" src={`ui/intro-collection-ink-${n}.png`} alt=""
+              style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${at}ms` }} />
+          ))}
+          <img className="ccl-gold" src="ui/intro-collection-sketch.png" alt="" />
+          <i className="ccl-hand"><img src="ui/intro-collection-hand.png" alt="" /></i>
+        </div>
+        <span className="cin-whiteout" />
+      </div>
+    </div>
+  );
+}
+
 /** 흰 · 보라 · 금 — 삼각형 꼭짓점 셋(120°씩) */
 const FLARES = ['white', 'purple', 'gold'] as const;
 
@@ -539,7 +588,13 @@ export function Celebrate({ modal, title, art, badge, big, bigField = 'doneLevel
     const stepFade = recruit ? window.setTimeout(() => steps.forEach((el) => fades.push(fadeOut(el, RECRUIT_STEPS_FADE_MS))), RECRUIT_STEPS_FADE_AT) : 0;
     const clangs = intro === 'forge' ? FORGE_STRIKES_MS.map((ms) => window.setTimeout(() => playSfx(FORGE_CLANG), ms))
       : intro === 'city' ? CITY_SOUNDS.map(([id, ms]) => window.setTimeout(() => playSfx(id, { volume: 0.85 }), ms))
-      : intro === 'coins' ? COIN_CLINKS.map(([ms, volume, rate]) => window.setTimeout(() => playSfx('coin_clink', { volume, rate }), ms)) : [];
+      : intro === 'coins' ? COIN_CLINKS.map(([ms, volume, rate]) => window.setTimeout(() => playSfx('coin_clink', { volume, rate }), ms))
+      : intro === 'collection' ? COLLECTION_SOUNDS.map(([id, ms, volume]) => window.setTimeout(() => {
+        const el = playSfx(id, { volume });
+        if (el && id !== 'paper') steps.push(el);
+      }, ms)) : [];
+    const fieldFade = intro === 'collection'
+      ? window.setTimeout(() => steps.forEach((el) => fades.push(fadeOut(el, COLLECTION_FIELD_FADE_MS))), COLLECTION_FIELD_FADE_AT) : 0;
     const open = (): void => { chargingRef.current = false; openedAt.current = recruit ? performance.now() : 0; setCharging(false); };
     let shown = instant ? 0 : window.setTimeout(open, chargeMs);
     // 걷는 중에 누르면 곧장 번쩍으로 — 걸음은 끊고, 축하음은 그 자리(4.6초)부터 다시 튼다. 한 번만
@@ -568,7 +623,7 @@ export function Celebrate({ modal, title, art, badge, big, bigField = 'doneLevel
     window.addEventListener('keydown', onKey);
     return () => {
       window.clearTimeout(shown); window.clearTimeout(arm); clangs.forEach((c) => window.clearTimeout(c));
-      stepTimers.forEach((c) => window.clearTimeout(c)); window.clearTimeout(stepFade);
+      stepTimers.forEach((c) => window.clearTimeout(c)); window.clearTimeout(stepFade); window.clearTimeout(fieldFade);
       fades.forEach((f) => window.clearInterval(f)); steps.forEach((el) => el.pause());
       skipRef.current = () => {};
       window.removeEventListener('keydown', onKey);
@@ -639,6 +694,8 @@ export function Celebrate({ modal, title, art, badge, big, bigField = 'doneLevel
   if (charging && intro === 'respec') return <RespecIntro />;
 
   if (charging && intro === 'coins') return <CoinsIntro />;
+
+  if (charging && intro === 'collection') return <CollectionIntro />;
 
   if (charging) return <SwirlCharge tier={tier} />;
 

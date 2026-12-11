@@ -1040,6 +1040,7 @@
   "collection.state.done": "Completa",
   "collection.slots.title": "Registrar en la colección",
   "collection.done": "Registro completo",
+  "collection.celebrate": "¡Colección completa!",
   "collection.slot.done": "Registrado",
   "collection.slot.spare": "{n} de sobra",
   "collection.slot.have": "Tiene {n}",

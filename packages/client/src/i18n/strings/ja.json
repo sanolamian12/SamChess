@@ -1040,6 +1040,7 @@
   "collection.state.done": "完了",
   "collection.slots.title": "コレクション登録",
   "collection.done": "登録完了",
+  "collection.celebrate": "コレクション完成",
   "collection.slot.done": "登録済み",
   "collection.slot.spare": "余り{n}枚",
   "collection.slot.have": "所持 {n}",

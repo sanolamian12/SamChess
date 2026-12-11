@@ -1040,6 +1040,7 @@
   "collection.state.done": "Дууссан",
   "collection.slots.title": "Цуглуулгад бүртгэх",
   "collection.done": "Бүртгэл дууссан",
+  "collection.celebrate": "Цуглуулга бүрдлээ",
   "collection.slot.done": "Бүртгэгдсэн",
   "collection.slot.spare": "Илүү {n}",
   "collection.slot.have": "Эзэмшсэн {n}",

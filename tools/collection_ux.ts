@@ -213,6 +213,14 @@ try {
     const st = await page.getAttribute(`.clx-slot[data-slot="${i}"]`, 'data-slot-state');
     if (st !== 'done') fail(`${i}번 칸이 등록 뒤 done이 아니다 — ${st}`);
   }
+  // 마지막 칸이면 7초 축하가 뜬다(2026-12-11) — 액자 등급 · 이름을 보고 닫으면 그제야 도장이 찍힌다
+  await page.waitForSelector('[data-modal="collectionDone"]', { timeout: 15_000 });
+  if (await page.getAttribute('[data-field="collectionFrame"]', 'data-grade') !== '2') fail('도원결의(epic)의 액자가 2등급이 아니다');
+  if (await page.getAttribute('[data-field="collectionName"]', 'data-collection') !== DOWON.id) fail('축하의 이름 줄이 도원결의가 아니다');
+  await shot('clx-07a-celebrate');
+  await page.click('[data-action="collectionDoneOk"]');
+  await page.waitForSelector('[data-modal="collectionDone"]', { state: 'detached', timeout: 5000 });
+  ok('마지막 칸 → 컬렉션 완성 축하(은룡 액자 · 이름) → 닫기');
   await page.waitForSelector('.clx-paper[data-state="done"] [data-field="complete"]');
   await page.waitForTimeout(500);
   await shot('clx-07-dowon-done');

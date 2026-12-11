@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컬렉션 완성 연출 기획안</title>
+<style>
+  :root { --ink: #2a1e14; --paper: #f6efe1; --line: #d8c8a8; --accent: #8a2b1a; --jade: #1f6a5a; --gold: #c8932e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Serif KR", "Malgun Gothic", serif; background: #e9dfca; color: var(--ink); line-height: 1.6; }
+  main { max-width: 1080px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.2rem; margin: 2.4rem 0 .6rem; padding-bottom: .3rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 1.2rem 0 .4rem; }
+  .lead { color: #5b4a36; margin: 0 0 1rem; }
+  .box { background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem 1.2rem; margin: .8rem 0; }
+  .warn { border-left: 4px solid var(--accent); }
+  .tip { border-left: 4px solid var(--jade); }
+  .ask { border-left: 4px solid var(--gold); }
+  .new { display: inline-block; font-size: .74rem; padding: 0 .4rem; margin-left: .3rem; border-radius: 1rem; background: var(--accent); color: #fff; vertical-align: .1em; }
+  ol, ul { margin: .3rem 0; padding-left: 1.4rem; }
+  li { margin: .2rem 0; }
+  code { background: #efe4cc; padding: 0 .3rem; border-radius: .2rem; font-size: .9em; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid var(--line); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  th { background: #efe4cc; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .cards { display: grid; gap: .9rem; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; }
+  .card header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .5rem .8rem; background: #efe4cc; flex-wrap: wrap; }
+  .card header b { font-size: 1rem; }
+  .card .why { padding: .5rem .8rem 0; font-size: .9rem; color: #4a3a28; }
+  .card pre { margin: 0; padding: .8rem; white-space: pre-wrap; word-break: break-word; font-family: Consolas, "D2Coding", monospace; font-size: .82rem; line-height: 1.5; }
+  .card .ko { margin: 0; padding: .7rem .8rem .8rem; border-top: 1px dashed var(--line); font-size: .86rem; line-height: 1.6; color: #3e3022; background: #fbf7ee; }
+  .card .ko .ko-h { display: inline-block; font-size: .78rem; padding: 0 .45rem; margin-right: .4rem; border-radius: 1rem; background: #6d5a45; color: #fff; }
+  .copy, .copyimg { font: inherit; font-size: .85rem; padding: .25rem .7rem; border: 0; border-radius: .3rem; background: var(--jade); color: #fff; cursor: pointer; white-space: nowrap; }
+  .copyimg { background: #6d5a45; }
+  .copy.done, .copyimg.done { background: #4a7a3a; }
+  .copyimg.fail { background: var(--accent); }
+  .file { font-family: Consolas, monospace; font-size: .82rem; color: #6d5a45; }
+  .tag { display: inline-block; font-size: .78rem; padding: 0 .45rem; border-radius: 1rem; background: var(--gold); color: #fff; margin-left: .3rem; }
+  .tag.opt { background: #8f8068; }
+  /* 프롬프트마다 함께 넣을 참조 그림 — [그림 복사] → 생성 도구에 붙여 넣기 */
+  .refrow { display: flex; gap: .8rem; flex-wrap: wrap; align-items: flex-start; padding: .6rem .8rem; border-top: 1px dashed var(--line); background: #f1e8d4; }
+  .refrow > b { width: 100%; font-size: .86rem; }
+  .refrow figure { margin: 0; width: 210px; display: flex; flex-direction: column; gap: .3rem; }
+  .refrow img { width: 100%; height: 118px; object-fit: cover; border: 1px solid var(--line); border-radius: .3rem; background: #ddd; }
+  .refrow figcaption { font-size: .78rem; color: #5b4a36; line-height: 1.4; }
+  .refrow .own { height: 118px; display: grid; place-items: center; text-align: center; padding: .5rem; border: 2px dashed #b9a27a; border-radius: .3rem; font-size: .82rem; color: #6d5a45; }
+  .refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+  .refs figure { margin: 0; }
+  .refs img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: .4rem; display: block; }
+  .refs figcaption { font-size: .85rem; color: #4a3a28; margin-top: .3rem; }
+  .pop { position: fixed; inset: 0; background: #000c; display: none; place-items: center; z-index: 50; padding: 2rem; }
+  .pop.on { display: grid; }
+  .pop div { background: var(--paper); padding: 1rem; border-radius: .5rem; max-width: 90vw; text-align: center; }
+  .pop img { max-width: 80vw; max-height: 70vh; display: block; margin: .6rem auto 0; }
+
+  .tl { position: relative; height: 3.4rem; margin: 1.6rem 0 2.8rem;
+    background: linear-gradient(90deg, #b9b2a2 0%, #cfc6b0 20%, #efe6d0 26%, #f4ecd8 50%, #f7efda 51%, #fff1c4 62%, #fff 71%, #0b0906 76%, #120d08 100%); border-radius: .3rem; }
+  .tl .mk { position: absolute; top: -0.2rem; bottom: -0.2rem; width: 2px; background: var(--gold); }
+  .tl .mk span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: .78rem; white-space: nowrap; color: var(--ink); padding-top: .2rem; }
+  .tl .mk.alt span { top: auto; bottom: 100%; padding: 0 0 .2rem; }
+  .tl .mk.big { width: 4px; background: #fff; box-shadow: 0 0 6px #ffd27a; }
+
+  /* ── 액자 — 그림을 뒤에, 액자를 앞에 ── */
+  .frm { position: absolute; }
+  .frm > img { position: absolute; object-fit: cover; object-position: 50% 50%; }
+  .frm > i { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 100% 100%; border: 0 solid transparent; }
+  .cmp { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; margin: .8rem 0; }
+  .cmp figure { margin: 0; background: radial-gradient(circle at 50% 45%, #2a2013 0%, #0b0906 75%); border-radius: .5rem; padding: 1rem .6rem .7rem; }
+  .cmp .box2 { position: relative; height: 230px; display: grid; place-items: center; }
+  .cmp figcaption { color: #e8dcc0; font-size: .85rem; text-align: center; margin-top: .5rem; }
+  .modes { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .modes button { font: inherit; font-size: .9rem; padding: .35rem .9rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--paper); cursor: pointer; }
+  .modes button.on { background: var(--jade); color: #fff; border-color: var(--jade); }
+
+  /* ── 미리 보기 — 1:2 세로 판(게임의 #frame과 같은 비율) ── */
+  .pv { display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+  .stage { position: relative; width: 340px; max-width: 100%; aspect-ratio: 1 / 2; background: #000; border-radius: .5rem; overflow: hidden;
+    container-type: inline-size; perspective: 900px; }
+  .stage > svg.world { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage .clock { position: absolute; right: .5rem; top: .4rem; font: .8rem Consolas, monospace; color: #8d8471; z-index: 9; }
+  .stage .layer { position: absolute; inset: 0; pointer-events: none; }
+  .stage .veil { background: #0b0906; opacity: 0; z-index: 2; }
+  .stage .white { background: radial-gradient(circle at 50% 42%, #fff 0%, #fff8e2 60%, #ffeab0 100%); opacity: 0; z-index: 7; }
+  .stage .dark { background: radial-gradient(circle at 50% 40%, #2a2013 0%, #0b0906 72%); opacity: 0; z-index: 3; }
+  /* 종이 — 앉은 무릎 위에서 비스듬히 → 들어 올려 정면으로 「팽」 */
+  .paper { position: absolute; left: 0; top: 0; z-index: 4; transform-origin: 50% 50%;
+    background: radial-gradient(ellipse at 50% 45%, #fbf5e6 0%, #efe4c9 70%, #e2d3b0 100%);
+    border-radius: 2px; box-shadow: 0 6px 18px #0008; overflow: hidden; }
+  .paper svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .paper .gild { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, #fff6d0 0%, #ffd77a88 45%, transparent 75%); opacity: 0; mix-blend-mode: screen; }
+  .hand { position: absolute; z-index: 5; width: 26%; height: 18%; left: 0; top: 0; transform-origin: 8% 6%; opacity: 0; }
+  .hand svg { width: 100%; height: 100%; overflow: visible; }
+  /* 무대 */
+  .stage .frm { z-index: 5; opacity: 0; }
+  .rays { position: absolute; z-index: 4; left: 50%; width: 150cqw; aspect-ratio: 1; translate: -50% -50%; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, #ffe7a033 0deg 6deg, transparent 6deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 0%, #0008 35%, transparent 62%); mask: radial-gradient(circle, #000 0%, #0008 35%, transparent 62%); }
+  .halo { position: absolute; z-index: 4; left: 50%; width: 125cqw; height: 80cqw; translate: -50% -50%; opacity: 0;
+    background: radial-gradient(ellipse, #fff1c8cc 0%, #ffd27a66 30%, transparent 65%); }
+  .ttl { position: absolute; z-index: 6; left: 0; right: 0; text-align: center; margin: 0; opacity: 0;
+    font: 700 9.4cqw "Song Myung", "Noto Serif KR", serif; color: #ffe9b0; letter-spacing: .06em;
+    text-shadow: 0 0 .25em #f0b94a, 0 0 .7em #c8841f, 0 2px 3px #000; }
+  .name { position: absolute; z-index: 6; left: 50%; translate: -50% 0; display: flex; align-items: center; justify-content: center; opacity: 0;
+    min-height: 11cqw; padding: .4cqw 8cqw .4cqw 5cqw; font: 700 5cqw "Song Myung", "Noto Serif KR", serif; color: #f6ecd2; text-shadow: 0 1px 2px #000b; white-space: nowrap; isolation: isolate; }
+  .name::before { content: ''; position: absolute; inset: 0; z-index: -1;
+    border: 0 solid transparent; border-image: url(../packages/client/public/ui/era-stroke-b-8.png) 0 34% 0 12% fill / 0 6.5cqw 0 3.8cqw stretch;
+    filter: drop-shadow(0 0 .5px #fff1b8) drop-shadow(0 0 1.5px #f0c674) drop-shadow(0 0 4px #f0c67499); }
+  .tap { position: absolute; z-index: 6; left: 0; right: 0; bottom: 6%; text-align: center; margin: 0; opacity: 0; font-size: 3.6cqw; color: #e8dcc0; }
+  .ctl { display: flex; flex-direction: column; gap: .6rem; min-width: 220px; max-width: 320px; }
+  .ctl button { font: inherit; padding: .5rem 1.2rem; border: 0; border-radius: 2rem; background: var(--accent); color: #fff; cursor: pointer; }
+  .ctl button.sub { background: #8f8068; }
+  .ctl label { font-size: .88rem; }
+  .ctl small { color: #6d5a45; font-size: .82rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>컬렉션 완성 — 「역사의 한 장면을 붓으로 잡다」 연출 기획안</h1>
+  <p class="lead">대자보 → 컬렉션에서 <b>마지막 칸을 등록해 컬렉션 하나를 완성한 순간</b> 띄울 큰 급(7초) 축하 연출입니다. 레벨업 · 도시 증축 · 태학 연구 · 대장간 제작과 같은 틀이고
+    (5초 도입부 → 「쾅」에 하얘짐 → 무대), 도입부만 이 갈래의 것입니다.
+    먼 발치 전장에서 장수가 용맹을 떨치고, 그것을 바라보는 <b>「나」의 눈</b>으로 무릎 위 종이에 붓으로 빠르게 스케치합니다. 다 그린 종이를 <b>빳빳하게 펼치면</b>
+    번쩍하며 화면이 어두워지고, 그 종이 자리에 <b>이 컬렉션의 그림이 등급의 용 액자에 담겨</b> 후광을 받으며 섭니다. 위에는 「컬렉션 완성」, 아래 붓선에는 <b>이 컬렉션의 이름</b>, 맨 아래에는 다른 축하와 같은 「화면을 터치해주세요.」</p>
+  <div class="box tip"><b>12-10 고침 (기획자)</b> — ① 붓선에는 효과 대신 <b>컬렉션 이름</b>(효과는 길이가 한정 없어 붓선이 끝없이 길어질 수 있다) ·
+    ② 무대의 그림에 <b>액자</b> — 컬렉션 등급을 셋으로 다시 나눠 1등급 금룡 · 2등급 은룡 · 3등급 동룡(<code>assets/icons/new/고유스킬_*_프레임.png</code>) — §4 ·
+    ③ 프롬프트마다 함께 넣을 참조 그림을 <b>[그림 복사]</b>로 바로 붙여 넣기 — §6.</div>
+  <div class="box tip">컬렉션 그림 117장(<code>public/collections/*.jpg</code>)은 <b>옅은 먹선 스케치에 회색 담채</b>입니다 — 도입부에서 붓으로 그린 종이가 그대로 「완성된 역사화」로 바뀌는 흐름이
+    화풍으로도 이어집니다. 그래서 스케치는 <b>같은 결(가는 먹선 · 크림색 종이)</b>로 받습니다.</div>
+
+  <h2>1. 시나리오</h2>
+  <ol>
+    <li><b>먼 발치의 전장</b> — 어둠에서 수묵 전장이 떠오른다. 언덕 위 높은 곳에서 내려다보는 구도: 먼지 · 깃발 · 창끝이 물결치는 들판, 그 한가운데 둔덕에서
+      <b>말을 앞발 들어 세운 장수가 언월도를 휘두른다</b>. 카메라가 천천히 장수 쪽으로 다가간다. 함성 · 말발굽 소리.</li>
+    <li><b>시선이 내려온다</b> — 화면 아래에서 <b>무릎 위 종이와 붓을 쥔 「나」의 손</b>이 올라온다(1인칭). 위에는 여전히 먼 장수가 보이고, 아래 종이에 그를 옮긴다.</li>
+    <li><b>빠른 스케치</b> — 붓이 종이 위를 튀듯 오가며 먹선이 그어진다: 투구 → 몸 → 말머리 → 말의 몸 · 다리 → 언월도 → 땅과 먹 번짐. 획 묶음 사이 간격이 점점 좁아져(「쓱 · 쓱 · 쓱쓱쓱」) 숨 가쁘게 끝난다.</li>
+    <li><b>빳빳하게 펼친다</b> — 손이 빠지고, 비스듬하던 종이가 <b>정면으로 서며 화면 가운데에 「팽」</b> 펴진다(살짝 넘쳤다 제자리). 뒤의 전장은 흐려지며 어두워진다.</li>
+    <li><b>먹선이 빛난다</b> — 종이 가운데부터 먹선에 금빛이 번져 종이 전체가 빛나고, <b>5.0초에 번쩍</b> — 화면이 하얘진다(축하음의 「쾅」 자리, 다른 축하와 같은 박자).</li>
+    <li><b>어둠 속의 역사화</b> — 흰빛이 걷히자마자 화면은 어둡고, <b>종이가 있던 바로 그 자리</b>에 이 컬렉션의 그림이 <b>등급의 용 액자</b>에 담겨 서 있다. 액자 뒤에서 후광(빛 무리 + 천천히 도는 빛줄기)이 받친다.</li>
+    <li><b>글</b> — 액자 위에 「컬렉션 완성」(다른 축하 제목과 같은 글꼴 · 금빛), 액자 아래 붓선(다른 축하 무대의 붓 획 줄)에 <b>이 컬렉션의 이름</b>(목록 · 상세의 제목과 같은 글).
+      맨 아래 「화면을 터치해주세요.」 — 아무 데나 · 아무 키나 누르면 닫힌다.</li>
+    <li><b>닫은 뒤</b> — 지금처럼 컬렉션 상세 종이에 낙관이 「쿵」 찍힌다(연출이 끝난 다음에 찍히도록 순서만 바꿉니다).</li>
+  </ol>
+  <h3>스케치하는 장수는 한 사람</h3>
+  <p>컬렉션은 116개이고 그림 내용도 제각각(의식 · 회맹 · 전투 · 인물)이라, 도입부의 전장 장수 · 스케치는 <b>한 벌로 통일</b>합니다(초심의 서의 선비와 같은 결정).
+    「이 컬렉션다운 그림」은 흰빛 뒤 무대에서 그 컬렉션의 실제 그림이 맡습니다 — 「한 장면을 붓으로 잡았더니, 그것이 역사의 그 장면이 되었다」.</p>
+
+  <h2>2. 어떤 방식으로 만드나 — 다른 도입부와 같이: 낱장 그림을 받아 제가 움직인다</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>방식</th><th>받는 것</th><th>좋은 점</th><th>걸리는 점</th></tr>
+    <tr><td><b>A. 낱장 층 (추천)</b></td><td>전장 배경 · 말 탄 장수 · 붓 쥔 손 · 먹선 스케치 (· 있으면 종이 · 먹 튐)</td>
+      <td><b>스케치가 그려지는 순서와 빠르기를 제가 ms 단위로</b> 정합니다 — 스케치 그림을 획 묶음 여섯 구역으로 나눠 붓 끝을 따라 드러내고, 손이 그 자리로 튑니다.
+        카메라(전장으로 다가감 → 시선이 종이로 내려옴) · 종이 펼침 · 5.0초 흰빛도 코드 한 곳의 시각 표로 맞춥니다.</td>
+      <td>장수 · 말은 한 장이라 크게 움직이지 못합니다 — 대신 앞발을 든 채 몸을 들썩이고 언월도 쪽을 조금씩 휘둘러(회전) 「용맹」을 냅니다. 멀리 있어 이 정도로 충분합니다.</td></tr>
+    <tr><td>B. 영상 (이미지 → 영상)</td><td>5초 클립 하나</td>
+      <td>붓이 실제로 긋는 질감이 가장 자연스럽습니다.</td>
+      <td>붓 끝과 먹선이 어긋나기 쉽고, 「쾅」 5.0초와 펼침 박자를 맞추기 어렵습니다. 종이가 펼쳐진 자리 = 액자 속 그림 자리라는 이음매도 영상으로는 맞추기 어렵습니다.</td></tr>
+  </table>
+  </div>
+
+  <h2>3. 박자 — 5초 도입부 + 무대 약 2초</h2>
+  <div class="tl">
+    <div class="mk" style="left:0%"><span>0.0 전장</span></div>
+    <div class="mk alt" style="left:19.4%"><span>1.4 시선이 종이로</span></div>
+    <div class="mk" style="left:25%"><span>1.8 첫 획</span></div>
+    <div class="mk alt" style="left:50%"><span>3.6 손 빠짐 · 펼침</span></div>
+    <div class="mk" style="left:59.7%"><span>4.3 「팽」 · 금빛</span></div>
+    <div class="mk big alt" style="left:69.4%"><span>5.0 번쩍 · 쾅</span></div>
+    <div class="mk" style="left:73.6%"><span>5.3 어둠 · 액자</span></div>
+    <div class="mk alt" style="left:86%"><span>6.2 이름 · 터치</span></div>
+  </div>
+  <div class="scroll">
+  <table>
+    <tr><th>시각</th><th>화면</th><th>소리</th></tr>
+    <tr><td>0.0 – 1.4</td><td>어둠에서 전장이 떠오르며(0.4초) 카메라가 둔덕의 장수 쪽으로 천천히 다가간다(1 → 약 1.25배). 장수는 앞발 든 말 위에서 들썩이며 언월도를 휘두른다. 먼지가 흐른다.</td>
+      <td>함성(<code>duel_crowd</code>) · 0.3초 말발굽(<code>duel_hooves</code>) — 이미 있는 일기토 소리</td></tr>
+    <tr><td>1.4 – 1.8</td><td>시선이 내려온다 — 전장이 위로 밀려 올라가고, 화면 아래에서 비스듬히 누운 종이와 붓 쥔 손이 올라온다. 먼 장수는 화면 위쪽에 남는다.</td><td>종이 스치는 소리(<code>paper</code>)</td></tr>
+    <tr><td>1.8 – 3.6</td><td>스케치 여섯 묶음 — 1.8 투구 · 2.15 몸 · 2.5 말머리 · 2.8 말의 몸 · 다리 · 3.1 언월도 · 3.35 땅 · 먹 번짐. 묶음마다 붓이 그 자리로 튀어 긋고, 간격과 긋는 시간이 점점 짧아진다.</td>
+      <td>붓 긋는 소리 「쓱」(새로 받으면 — 없으면 무음)</td></tr>
+    <tr><td>3.6 – 4.3</td><td>손이 빠지고 종이가 들려 정면으로 서며(기운 각도 38° → 0°) <b>액자 속 그림이 설 자리</b>로 커진다. 4.15초에 「팽」 — 살짝 넘쳤다 제자리. 전장은 흐려지며 어두워진다.</td><td>종이 펴는 「팽」(새로 받으면 — 없으면 <code>paper</code>)</td></tr>
+    <tr><td>4.3 – 5.0</td><td>먹선에 가운데부터 금빛이 번지고 종이가 밝아진다. 4.6초부터 흰빛이 차올라 <b>5.0초에 화면을 하얗게</b>.</td><td>축하음(<code>celebrate</code>, 처음부터 틀어 「쾅」이 5.0초)</td></tr>
+    <tr><td>5.0 – 5.3</td><td>흰빛이 빠르게 걷히며 화면은 어둠 — 종이가 있던 그 사각형에 <b>컬렉션 그림</b>, 그 둘레에 <b>등급의 용 액자</b>.</td><td></td></tr>
+    <tr><td>5.2 – 7.0</td><td>액자 뒤 후광이 피어나고 빛줄기가 천천히 돈다 · 5.4 「컬렉션 완성」 · 5.7 이름 붓선 · 6.2 「화면을 터치해주세요.」(숨 쉬듯)</td><td></td></tr>
+  </table>
+  </div>
+  <p>다른 축하의 무대에 있는 「배지가 쾅 내려찍힘 · 금가루」는 이 무대에는 없습니다 — 주인공이 배지가 아니라 액자 속 그림이라, 그림은 내려찍히지 않고 <b>제자리에 선 채 후광을 받습니다</b>.</p>
+
+  <h3>박자 미리 보기 (그림 없이 흉내)</h3>
+  <p class="file">전장 · 장수 · 손은 먹색 도형으로만 흉내 냅니다. 무대의 그림 · 액자 · 붓 획은 게임의 실제 그림을 씁니다 — 이 저장소 안에서 열어 주세요. 액자 맞춤은 §4에서 고른 방식을 따릅니다.</p>
+  <div class="pv">
+    <div class="stage" id="stage">
+      <svg class="world" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8e2d2"/><stop offset=".55" stop-color="#d9d1bd"/><stop offset="1" stop-color="#c5bba3"/>
+          </linearGradient>
+          <radialGradient id="dust"><stop offset="0" stop-color="#bfb59c" stop-opacity=".8"/><stop offset="1" stop-color="#bfb59c" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g id="world">
+          <rect x="-40" y="-40" width="180" height="280" fill="url(#sky)"/>
+          <path d="M-20 62 L10 44 L26 54 L46 36 L66 52 L84 42 L120 60 L120 70 L-20 70 Z" fill="#b3ac9b" opacity=".6"/>
+          <path d="M-20 78 Q20 66 50 70 Q80 74 120 66 L120 200 L-20 200 Z" fill="#cbc2aa"/>
+          <g id="troops" fill="#6d6758" opacity=".75"></g>
+          <path d="M30 92 Q50 80 70 92 Z" fill="#a9a08a"/>
+          <g id="dusts"></g>
+          <g id="general" transform="translate(50 84)">
+            <g id="genBody">
+              <path d="M-9 4 Q-2 -2 8 0 Q11 3 8 7 Q0 9 -8 8 Z" fill="#3d3a33"/>
+              <path d="M6 1 Q10 -7 13 -8 Q15 -7 13 -5 Q11 -3 10 2 Z" fill="#3d3a33"/>
+              <path d="M-7 8 L-9 14 M-3 8 L-4 14 M5 7 L9 3 M7 6 L12 4" stroke="#3d3a33" stroke-width="1.1"/>
+              <path d="M-2 0 L-1 -7 Q1 -9 2 -7 L3 0 Z" fill="#2c2924"/>
+              <circle cx=".6" cy="-9" r="1.6" fill="#2c2924"/>
+              <g id="glaive"><path d="M0 -5 L-9 -15" stroke="#2c2924" stroke-width=".9"/><path d="M-9 -15 Q-12 -17 -11 -20 Q-8 -18 -8 -16 Z" fill="#2c2924"/></g>
+            </g>
+          </g>
+          <rect id="worldDim" x="-40" y="-40" width="180" height="280" fill="#0b0906" opacity="0"/>
+        </g>
+      </svg>
+      <div class="layer veil" id="veil"></div>
+      <div class="layer dark" id="dark"></div>
+      <div class="halo" id="halo"></div>
+      <div class="rays" id="rays"></div>
+      <div class="paper" id="paper">
+        <svg viewBox="0 0 236 100" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke="#2a241c" stroke-linecap="round" stroke-linejoin="round" id="sketch">
+            <path data-g="0" stroke-width="1.6" d="M118 24 Q122 13 130 18 Q134 25 128 30 Q121 32 118 24 M124 15 Q128 6 137 8"/>
+            <path data-g="1" stroke-width="1.6" d="M121 32 Q116 44 121 56 M129 33 Q138 36 143 26 M118 45 Q128 49 137 44"/>
+            <path data-g="2" stroke-width="1.8" d="M150 44 Q163 24 176 27 Q183 31 177 37 Q169 39 165 48 Q161 58 156 63"/>
+            <path data-g="3" stroke-width="1.8" d="M96 64 Q120 50 152 58 Q163 64 157 76 Q137 84 104 78 Q94 74 96 64 M108 77 L101 95 M142 77 L145 95 M152 59 Q165 53 171 63"/>
+            <path data-g="4" stroke-width="1.4" d="M146 56 L98 10 M98 10 Q90 18 99 23 Q102 17 98 10"/>
+            <path data-g="5" stroke-width="1.2" d="M36 96 Q100 89 206 95 M66 90 L78 86 M182 92 L195 87 M62 70 Q52 77 48 89 M86 36 Q80 42 84 50"/>
+          </g>
+          <g id="blots" fill="#2a241c"></g>
+        </svg>
+        <div class="gild" id="gild"></div>
+      </div>
+      <div class="hand" id="hand">
+        <svg viewBox="0 0 100 70" aria-hidden="true">
+          <path d="M4 4 L46 40" stroke="#4a3622" stroke-width="4" stroke-linecap="round"/>
+          <path d="M0 0 Q5 1 7 6 L5 7 Z" fill="#1a1410"/>
+          <path d="M38 30 Q58 26 74 40 Q86 52 96 70 L60 70 Q48 56 36 44 Z" fill="#8d7a62"/>
+          <path d="M40 34 Q48 30 54 36" stroke="#6a5844" stroke-width="2" fill="none"/>
+        </svg>
+      </div>
+      <div class="frm" id="stageFrm"><img alt=""><i></i></div>
+      <p class="ttl" id="ttl">컬렉션 완성</p>
+      <p class="name" id="name"></p>
+      <p class="tap" id="tap">화면을 터치해주세요.</p>
+      <div class="layer white" id="white"></div>
+      <div class="clock" id="clock">0.00s</div>
+    </div>
+    <div class="ctl">
+      <button id="play">▶ 재생</button>
+      <button class="sub" id="slow">0.5배로 재생</button>
+      <label><input type="radio" name="col" value="g1" checked> 1등급 — 오호대장군 (금룡)</label>
+      <label><input type="radio" name="col" value="g2"> 2등급 — 도원결의 (은룡)</label>
+      <label><input type="radio" name="col" value="g3"> 3등급 — 백오십 보의 화살 (동룡)</label>
+      <small>이름은 한국어로 길어야 14자(「열여덟 제후, 동탁을 치다」)라 붓선 한 줄에 듭니다. 다른 언어에서 더 긴 이름은 접지 않고 글자를 하한(0.9rem)까지 줄입니다 —
+        열 언어 중 가장 긴 이름에 맞춰 붓선 크기를 정해 두어 언어마다 들쭉날쭉하지 않게 합니다.</small>
+    </div>
+  </div>
+
+  <h2>4. 액자 — 등급 셋 · 맞추는 방법 (③으로 확정)</h2>
+  <h3>등급 셋으로 나누기</h3>
+  <p>컬렉션 등급은 지금 다섯입니다(점수로 갈림). 이것을 액자 셋에 이렇게 묶는 것을 기본으로 잡았습니다 — <b>점수 300 이상 · 200 · 100 이하</b>.</p>
+  <div class="scroll">
+  <table>
+    <tr><th>액자</th><th>그림</th><th>묶는 등급 (점수)</th><th>개수</th></tr>
+    <tr><td><b>1등급</b> 금룡</td><td class="file">고유스킬_S_E_프레임.png</td><td>realm (500) · legend (300)</td><td>4 + 25 = <b>29</b></td></tr>
+    <tr><td><b>2등급</b> 은룡</td><td class="file">고유스킬_A_프레임.png</td><td>epic (200)</td><td><b>17</b></td></tr>
+    <tr><td><b>3등급</b> 동룡</td><td class="file">고유스킬_B_프레임.png</td><td>rare (100) · common (50)</td><td>52 + 18 = <b>70</b></td></tr>
+  </table>
+  </div>
+  <p>다르게 묶고 싶으시면 말씀만 주세요 — 예) 2등급을 epic + rare(69개)로 넓히고 3등급을 common(18개)만으로.</p>
+
+  <h3>그림과 액자의 비율이 다르다 — 셋 중 하나를 골라 주세요</h3>
+  <p>액자는 가로 3:1이고 <b>안쪽 창은 약 4.6:1</b>로 아주 납작합니다. 컬렉션 그림은 <b>2.36:1</b>이라 그대로 끼우면 맞지 않습니다.
+    액자의 네 변이 용 · 구름 장식으로 꽉 차 있어 늘려도 티 안 나는 민무늬 구간이 없습니다. 아래 단추로 세 방법을 견줘 보세요(위의 미리 보기도 함께 바뀝니다).</p>
+  <div class="modes" id="modes">
+    <button data-mode="crop">① 그림을 액자 창에 맞춰 자르기</button>
+    <button data-mode="stretch">② 액자를 통째로 세로로 늘리기</button>
+    <button data-mode="slice">③ 액자의 가운데 띠만 늘리기 (확정)</button>
+  </div>
+  <div class="cmp" id="cmp"></div>
+  <div class="scroll">
+  <table>
+    <tr><th>방법</th><th>그림</th><th>액자</th></tr>
+    <tr><td>① 자르기</td><td>그림의 <b>가운데 띠만</b> 보입니다(위아래 약 45%가 잘림). 인물 · 깃발 끝이 잘리는 그림이 생깁니다.</td><td>받은 그대로 — 용이 가장 반듯합니다.</td></tr>
+    <tr><td>② 통째로 늘리기</td><td>그림 전체가 보입니다.</td><td>용 · 구름 장식이 <b>세로로 약 1.8배</b> 늘어납니다.</td></tr>
+    <tr><td>③ 가운데 띠만 늘리기</td><td>그림 전체가 보입니다.</td><td>네 귀퉁이의 용은 그대로, 좌우 기둥 가운데(구름 · 마름모 장식 자리)만 늘어납니다.</td></tr>
+  </table>
+  </div>
+  <div class="box tip"><b>12-10 결정 (기획자) — ③ 액자의 가운데 띠만 늘리기.</b> 그림은 자르지 않고 다 보이며, 네 귀퉁이의 용은 받은 그대로 두고 좌우 기둥 가운데 띠만 늘립니다.<br>등급 묶음은 위 표(300점 이상 · 200 · 100 이하) 그대로 갑니다. 위의 단추 ① · ②는 견줘 본 기록으로 남깁니다.</div>
+
+  <h2>5. 참조 그림 — 프롬프트에 함께 넣는다</h2>
+  <div class="refs">
+    <figure><img src="../assets/icons/skills/actionbook/용맹전진/용맹전진_1.png" alt="">
+      <figcaption><span class="file">actionbook/용맹전진/용맹전진_1.png</span><br><b>P1 전장 배경 · P2 장수</b>에 첨부 — 깃발 · 군사가 흐린 수묵 전장, 먹 튐의 결.</figcaption></figure>
+    <figure><img src="../assets/icons/skills/actionbook/일당백/일당백_1.png" alt="">
+      <figcaption><span class="file">actionbook/일당백/일당백_1.png</span><br><b>P2 장수 · P4 손</b>에 첨부 — 말 탄 장수의 갑옷 · 얼굴 · 필치.</figcaption></figure>
+    <figure><img src="../packages/client/public/collections/ban-dong-tak-yeon-hap-gun.jpg" alt="">
+      <figcaption><span class="file">public/collections/ban-dong-tak-yeon-hap-gun.jpg</span><br><b>P3 스케치</b>에 첨부 — 컬렉션 그림의 가는 먹선 · 크림색 종이. 스케치가 이 결이어야 흰빛 뒤 그림과 이어집니다.</figcaption></figure>
+  </div>
+  <div class="box warn">
+    <b>바탕색 세 가지를 지켜 주세요 — 다른 도입부와 같습니다.</b>
+    <ul>
+      <li><b>장수(P2) · 붓 쥔 손(P4) · 종이(P5)</b>는 <b>순수 초록(#00FF00)</b> 바탕 — 제가 오려 냅니다. 말 · 갑옷 · 소매에 초록 물이 들거나 땅 · 그림자가 함께 그려져 나오면 다시 뽑아 주세요.</li>
+      <li><b>스케치(P3) · 먹 튐(P6)</b>은 <b>순수 흰색(#FFFFFF)</b> 바탕의 검은 먹선 — 「곱하기」로 종이에 얹습니다(흰색은 사라지고 먹만 남습니다). 회색 바탕 · 종이 결이 있으면 종이 위에 네모 얼룩이 생깁니다.</li>
+      <li><b>전장 배경(P1)</b>은 그 자체가 바탕이라 오리지 않습니다 — 대신 <b>둔덕 위 장수 자리를 비워 달라</b>고 적었습니다.</li>
+      <li>글자 · 낙관 · 테두리 · 워터마크가 들어간 것도 다시 뽑아 주세요.</li>
+    </ul>
+  </div>
+
+  <h2>6. 프롬프트</h2>
+  <p>받은 그림은 <code>assets/icons/ui/celebrate_intro/collection/</code>에 아래 파일 이름으로 넣어 주세요. 여러 장 뽑았으면 마음에 드는 것만 넣으면 됩니다.<br>
+    쓰는 법: [복사]로 영어 원문을 붙여 넣고, 카드 밑 「함께 넣을 그림」의 <b>[그림 복사]</b>를 눌러 생성 도구의 입력 칸에 <b>Ctrl+V</b>로 그림을 붙여 넣으세요(그림이 여럿이면 하나씩 복사 → 붙여 넣기).
+    각 프롬프트 밑의 <b>「한글 뜻」</b>은 읽고 고치기 위한 번역입니다.</p>
+  <div class="cards">
+    <div class="card">
+      <header><b>P1. 전장 배경 — 언덕에서 내려다본 들판 (주인공 장수 없이)<span class="tag">필수</span></b><span class="file">collection_bg.png</span><button class="copy">복사</button></header>
+      <p class="why">세로로 긴 그림이고, 높은 언덕에서 내려다보는 구도입니다. 그림 높이 40% 즈음 가운데에 <b>비어 있는 둔덕</b>(장수가 설 자리)이 있어야 합니다.
+        아래쪽 절반은 나중에 종이가 덮으므로 들판이 넉넉하면 됩니다.</p>
+      <pre>Use the attached image as the exact reference for the art style: traditional Chinese ink-wash painting (shuimo) on aged cream rice paper, grey and sepia ink tones, fine expressive brush lines, misty washes, scattered ink splatters.
+A TALL PORTRAIT view of an ancient Three Kingdoms era battlefield, seen from a high hill looking down and far into the distance: a wide plain filled with dust clouds, waves of tiny soldiers with spears and many tattered war banners, cavalry charging, smoke rising, distant mountains fading into pale fog in the upper third.
+In the CENTER of the image, at about 40% of the image height, there is a small low grassy mound in the middle of the battle that is EMPTY and clearly visible (a mounted general will be placed there later), with soldiers swirling around it at a respectful distance.
+The lower half of the image is the near plain with dust and blurred soldiers, simpler and lighter in detail.
+Dramatic but soft; lots of misty space; low contrast; muted colors only.
+NO main hero figure on the mound, NO text, NO calligraphy, NO seal stamps, NO border, NO watermark.
+Portrait 9:16, 1152 x 2048 (taller is better if your tool allows, e.g. 1:2).</pre>
+      <div class="ko"><span class="ko-h">한글 뜻</span>첨부한 그림을 화풍의 정확한 기준으로 삼는다 — 낡은 크림색 화선지 위의 전통 수묵화, 회색 · 세피아 먹빛, 힘 있는 가는 붓선, 안개 같은 번짐, 흩뿌린 먹 튐.<br>
+        삼국시대 전장을 <b>세로로 긴</b> 구도로, 높은 언덕에서 멀리 내려다본 모습 — 먼지 구름이 가득한 넓은 들판, 창을 든 작은 군사들의 물결과 찢긴 군기 여럿, 돌격하는 기병, 피어오르는 연기, 위쪽 3분의 1에는 옅은 안개로 사라지는 먼 산.<br>
+        그림 <b>가운데, 높이 약 40%</b> 자리에 전투 한가운데의 낮은 풀 둔덕이 <b>비어 있는 채</b> 또렷이 보인다(나중에 말 탄 장수가 그 위에 선다). 군사들은 둔덕 둘레에서 조금 떨어져 소용돌이친다.<br>
+        아래쪽 절반은 가까운 들판 — 먼지와 흐린 군사들, 더 단순하고 옅게.<br>
+        극적이되 부드럽게, 안개 낀 빈 공간 넉넉히, 낮은 대비, 차분한 색만.<br>
+        둔덕 위 주인공 없음, 글자 · 서예 · 낙관 · 테두리 · 워터마크 없음.<br>
+        세로 9:16, 1152 × 2048 (도구가 허락하면 1:2처럼 더 길수록 좋다).</div>
+      <div class="refrow"><b>함께 넣을 그림 (1장)</b>
+        <figure><img data-ref="yongmaeng" alt=""><button class="copyimg" data-ref="yongmaeng">그림 복사</button><figcaption>용맹전진_1 — 화풍</figcaption></figure>
+      </div>
+    </div>
+    <div class="card">
+      <header><b>P2. 앞발 든 말 위에서 언월도를 휘두르는 장수<span class="tag">필수</span></b><span class="file">collection_general.png</span><button class="copy">복사</button></header>
+      <p class="why">멀리 보이므로 세부보다 <b>실루엣이 또렷한 것</b>이 중요합니다 — 앞발 든 말, 높이 든 언월도, 휘날리는 망토.
+        <b>오른쪽을 보는</b> 모습으로 받아 주세요(스케치 P3도 같은 자세 · 같은 방향이어야 합니다).</p>
+      <pre>Use the attached images as the exact reference for the art style: traditional Chinese ink-wash painting (shuimo), grey and sepia ink tones, fine expressive brush lines, painterly, slightly rough.
+A heroic Three Kingdoms era GENERAL on a REARING warhorse, seen from the side, facing RIGHT: the horse stands on its hind legs with both front legs raised high, mane flying; the general wears scaled armor and a helmet with a long plume, his cape streaming behind him, and he swings a long guandao (crescent-bladed polearm) raised high above his head, blade pointing up and back. Fierce, valiant, full of motion.
+A clear, strong, readable silhouette. The whole horse and rider fully visible and centered, from the tip of the raised blade to the hind hooves, filling about 80% of the image height, with clear margin on every side.
+Background: perfectly flat solid pure green (#00FF00) chroma key, no gradient, no ground, no dust, no cast shadow, no green tint on the armor or the horse.
+No text, no seal, no watermark, no other people.
+Square 1:1, 2048 x 2048.</pre>
+      <div class="ko"><span class="ko-h">한글 뜻</span>첨부한 그림들을 화풍의 정확한 기준으로 삼는다 — 전통 수묵화, 회색 · 세피아 먹빛, 힘 있는 가는 붓선, 회화풍, 약간 거칠게.<br>
+        <b>앞발을 든 군마</b> 위의 용맹한 삼국시대 <b>장수</b>, 옆에서 본 모습, <b>오른쪽</b>을 본다 — 말은 뒷다리로 서서 두 앞발을 높이 들고 갈기가 휘날린다. 장수는 비늘 갑옷에 긴 깃털 달린 투구, 뒤로 휘날리는 망토, 머리 위로 높이 치켜든 긴 언월도(날이 위 · 뒤를 향함)를 휘두른다. 사납고 용맹하며 움직임이 가득하다.<br>
+        또렷하고 힘 있는, 한눈에 읽히는 실루엣. 치켜든 날 끝부터 뒷발굽까지 말과 사람 전체가 가운데에 다 보이고, 그림 높이의 약 80%를 채우며 사방에 여백.<br>
+        바탕은 완전히 평평한 순수 초록(#00FF00) 크로마키 — 그라데이션 · 땅 · 먼지 · 그림자 없음, 갑옷 · 말에 초록 물 없음.<br>
+        글자 · 낙관 · 워터마크 없음, 다른 사람 없음.<br>
+        정사각 1:1, 2048 × 2048.</div>
+      <div class="refrow"><b>함께 넣을 그림 (2장)</b>
+        <figure><img data-ref="ildangbaek" alt=""><button class="copyimg" data-ref="ildangbaek">그림 복사</button><figcaption>일당백_1 — 말 탄 장수의 갑옷 · 필치</figcaption></figure>
+        <figure><img data-ref="yongmaeng" alt=""><button class="copyimg" data-ref="yongmaeng">그림 복사</button><figcaption>용맹전진_1 — 화풍</figcaption></figure>
+      </div>
+    </div>
+    <div class="card">
+      <header><b>P3. 빠른 먹선 스케치 — P2와 같은 장수 · 같은 자세<span class="tag">필수</span></b><span class="file">collection_sketch.png</span><button class="copy">복사</button></header>
+      <p class="why">종이 위에 「빠르게 옮긴」 그림이라 <b>선만</b> 있고, 면을 칠하지 않습니다.
+        제가 이 그림을 여섯 구역(투구 · 몸 · 말머리 · 말의 몸과 다리 · 언월도 · 땅)으로 나눠 차례로 드러내므로, 선이 서로 너무 엉키지 않게 받는 것이 좋습니다. 가로로 긴 그림입니다(종이 = 컬렉션 그림의 비율).
+        <b>첨부 순서가 중요합니다</b> — 첫째가 P2에서 고른 장수, 둘째가 컬렉션 그림.</p>
+      <pre>Use the FIRST attached image as the exact reference for the subject and pose, and the SECOND attached image as the exact reference for the line style.
+A FAST, loose, confident ink-brush SKETCH of the same Three Kingdoms general on his rearing warhorse, facing RIGHT, in exactly the same pose as the first image: horse on its hind legs with front legs raised, rider swinging a long guandao raised high, cape streaming.
+Drawn quickly from life like a war artist's field sketch: black ink LINES ONLY, varied brush line weight, a few quick hatching strokes for shadow under the horse, one or two quick strokes for the ground line, a couple of small ink drips. No filled areas, no grey wash, no shading gradients, no background scenery.
+The drawing is centered and fills about 70% of the image height, with clear empty margin on all sides.
+Background: perfectly flat pure white (#FFFFFF), no paper texture, no grey, no border, no shadow.
+No text, no signature, no seal, no watermark.
+Landscape 2.36:1, 2400 x 1016 (or 21:9 if your tool only offers presets).</pre>
+      <div class="ko"><span class="ko-h">한글 뜻</span><b>첫째 첨부</b>를 대상과 자세의, <b>둘째 첨부</b>를 선의 결의 정확한 기준으로 삼는다.<br>
+        같은 삼국시대 장수가 앞발 든 말 위에 있는 모습을 <b>빠르고 거침없이 붓으로 그린 스케치</b>, <b>오른쪽</b>을 보고, 첫째 그림과 <b>똑같은 자세</b> — 말은 뒷다리로 서서 앞발을 들고, 장수는 높이 치켜든 언월도를 휘두르며 망토가 휘날린다.<br>
+        종군 화가가 현장에서 재빨리 옮긴 듯 — <b>검은 먹선만</b>, 붓선 굵기에 강약, 말 밑 그림자로 빠른 빗금 몇 획, 땅은 한두 획, 작은 먹 방울 둘쯤. 칠한 면 · 회색 담채 · 명암 그라데이션 · 배경 풍경 없음.<br>
+        그림은 가운데, 높이의 약 70%를 채우고 사방에 빈 여백.<br>
+        바탕은 완전히 평평한 순수 흰색(#FFFFFF) — 종이 결 · 회색 · 테두리 · 그림자 없음.<br>
+        글자 · 서명 · 낙관 · 워터마크 없음.<br>
+        가로 2.36:1, 2400 × 1016 (도구가 정해진 비율만 주면 21:9).</div>
+      <div class="refrow"><b>함께 넣을 그림 (2장, 이 순서로)</b>
+        <figure><div class="own">① P2에서 고른<br>장수 그림<br>(직접 넣어 주세요)</div><figcaption>첫째 — 대상 · 자세</figcaption></figure>
+        <figure><img data-ref="collection" alt=""><button class="copyimg" data-ref="collection">그림 복사</button><figcaption>② 컬렉션 그림 「열여덟 제후, 동탁을 치다」 — 선의 결</figcaption></figure>
+      </div>
+    </div>
+    <div class="card">
+      <header><b>P4. 붓을 쥔 「나」의 오른손 (1인칭)<span class="tag">필수</span></b><span class="file">collection_hand.png</span><button class="copy">복사</button></header>
+      <p class="why">화면 오른쪽 아래에서 들어와 종이 위를 오가는 손입니다. <b>붓 끝이 그림의 왼쪽 위</b>를 향해야 제가 그 끝을 먹선 자리에 맞춥니다. 소매는 넓은 도포 소매 — 「나」는 종군 화사(畵師)입니다.</p>
+      <pre>Use the attached image as the exact reference for the art style: traditional Chinese ink-wash painting (shuimo), grey and sepia ink tones with a little warm skin tone, fine brush lines, painterly.
+A first-person view of a RIGHT HAND holding a Chinese calligraphy brush in the proper upright calligraphy grip, ready to draw: the hand and a wide flowing pale robe sleeve enter from the BOTTOM-RIGHT corner of the image, and the brush points diagonally toward the TOP-LEFT, with its black-inked tip as the top-left-most point of the drawing. A slender bamboo brush handle, a soft pointed tip wet with black ink.
+Seen slightly from above, as if the viewer is looking down at their own hand over a sheet of paper.
+Only the hand, brush and sleeve; the sleeve is cut off by the bottom-right edge of the image.
+Background: perfectly flat solid pure green (#00FF00) chroma key, no gradient, no paper, no table, no cast shadow, no green tint on the sleeve or skin.
+No text, no seal, no watermark.
+Square 1:1, 2048 x 2048.</pre>
+      <div class="ko"><span class="ko-h">한글 뜻</span>첨부한 그림을 화풍의 정확한 기준으로 삼는다 — 전통 수묵화풍, 회색 · 세피아 먹빛에 살짝 따뜻한 살빛, 가는 붓선, 회화풍.<br>
+        붓을 바른 서예 쥐는 법으로 곧추 쥐고 그리려는 <b>오른손</b>을 1인칭으로 — 손과 넓게 흐르는 옅은 도포 소매가 그림의 <b>오른쪽 아래 귀퉁이</b>에서 들어오고, 붓은 <b>왼쪽 위</b>를 향해 비스듬히, 먹 묻은 붓 끝이 그림에서 가장 왼쪽 위의 점이다. 가는 대나무 붓대, 검은 먹에 젖은 부드럽고 뾰족한 붓 끝.<br>
+        종이 위의 제 손을 내려다보듯 살짝 위에서 본 모습.<br>
+        손 · 붓 · 소매만. 소매는 그림의 오른쪽 아래 가장자리에서 잘린다.<br>
+        바탕은 완전히 평평한 순수 초록(#00FF00) 크로마키 — 그라데이션 · 종이 · 탁자 · 그림자 없음, 소매 · 살에 초록 물 없음.<br>
+        글자 · 낙관 · 워터마크 없음.<br>
+        정사각 1:1, 2048 × 2048.</div>
+      <div class="refrow"><b>함께 넣을 그림 (1장)</b>
+        <figure><img data-ref="ildangbaek" alt=""><button class="copyimg" data-ref="ildangbaek">그림 복사</button><figcaption>일당백_1 — 필치 · 살빛</figcaption></figure>
+      </div>
+    </div>
+    <div class="card">
+      <header><b>P5. 빈 종이 한 장<span class="tag opt">있으면 좋음</span></b><span class="file">collection_paper.png</span><button class="copy">복사</button></header>
+      <p class="why">스케치가 얹히는 종이입니다. 없으면 컬렉션 상세의 종이 결을 빌려 제가 그립니다. 펼친 뒤 컬렉션 그림으로 바뀌므로 <b>컬렉션 그림과 같은 크림색</b>이면 이음매가 매끄럽습니다.</p>
+      <pre>Use the attached image as the exact reference for the paper color and texture only (ignore everything drawn on it).
+A single blank sheet of aged handmade rice paper (xuan paper), seen perfectly flat and straight-on from the front, filling almost the whole image: warm cream color with subtle visible fibers, very slightly uneven soft deckled edges, faint natural stains near the edges, perfectly flat (no folds, no curl).
+Nothing written or drawn on it.
+Background around the sheet: perfectly flat solid pure green (#00FF00) chroma key, a thin even margin of green on all four sides, no cast shadow.
+No text, no seal, no watermark.
+Landscape 2.36:1, 2400 x 1016 (or 21:9).</pre>
+      <div class="ko"><span class="ko-h">한글 뜻</span>첨부한 그림은 <b>종이의 색과 결만</b> 기준으로 삼는다(그 위에 그려진 것은 무시).<br>
+        낡은 수제 화선지 한 장, 정면에서 반듯하고 평평하게, 그림을 거의 다 채운다 — 섬유 결이 은은히 보이는 따뜻한 크림색, 아주 조금 고르지 않은 부드러운 손뜬 가장자리, 가장자리 근처의 옅은 얼룩, 완전히 평평함(접힘 · 말림 없음).<br>
+        아무것도 쓰거나 그리지 않음.<br>
+        종이 둘레 바탕은 완전히 평평한 순수 초록(#00FF00) — 네 변에 고르고 얇은 초록 여백, 그림자 없음.<br>
+        글자 · 낙관 · 워터마크 없음.<br>
+        가로 2.36:1, 2400 × 1016 (또는 21:9).</div>
+      <div class="refrow"><b>함께 넣을 그림 (1장)</b>
+        <figure><img data-ref="collection" alt=""><button class="copyimg" data-ref="collection">그림 복사</button><figcaption>컬렉션 그림 — 종이 색 · 결</figcaption></figure>
+      </div>
+    </div>
+    <div class="card">
+      <header><b>P6. 먹 튐 (2~3장)<span class="tag opt">있으면 좋음</span></b><span class="file">collection_ink_1.png · collection_ink_2.png · …</span><button class="copy">복사</button></header>
+      <p class="why">붓이 빠르게 그을 때 종이에 튀는 먹 방울입니다. 없으면 제가 작은 먹점으로 그립니다. 참조 그림은 필요 없습니다.</p>
+      <pre>A single small splash of black Chinese ink on paper, as if flicked from a fast brush stroke: one main blot with a few tiny droplets and a short thin streak trailing to one side. Painterly, organic, natural ink edges.
+Pure black ink on a perfectly flat pure white (#FFFFFF) background, no paper texture, no grey.
+The splash is centered and small, filling about 50% of the image, with wide empty margin.
+No text, no watermark.
+Square 1:1, 1024 x 1024.</pre>
+      <div class="ko"><span class="ko-h">한글 뜻</span>빠른 붓질에서 튄 듯한 작은 먹 튐 하나 — 큰 방울 하나와 아주 작은 방울 몇 개, 한쪽으로 끌린 짧고 가는 먹줄. 회화풍, 자연스러운 먹 가장자리.<br>
+        완전히 평평한 순수 흰색(#FFFFFF) 바탕 위 검은 먹만 — 종이 결 · 회색 없음.<br>
+        튐은 가운데에 작게, 그림의 약 50%, 넓은 여백.<br>
+        글자 · 워터마크 없음.<br>
+        정사각 1:1, 1024 × 1024.</div>
+    </div>
+  </div>
+
+  <h2>7. 무대 — 새 그림 없이 있는 것으로</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>자리</th><th>무엇</th><th>쓰는 것</th></tr>
+    <tr><td>바탕</td><td>따뜻한 먹색 어둠, 액자 둘레가 조금 밝다</td><td>CSS 그라데이션(초심의 서 무대와 같은 계열)</td></tr>
+    <tr><td>후광</td><td>액자 뒤의 옅은 금빛 무리 + 천천히 도는 빛줄기</td><td>다른 축하 무대의 빛줄기(<code>BlinkGlow</code>) — 액자가 가로로 길어 무리는 가로로 넓게</td></tr>
+    <tr><td>가운데 — 액자 속 그림</td><td>이 컬렉션의 그림, 액자 폭은 화면 폭의 약 96%. <b>펼친 종이가 섰던 바로 그 사각형</b>에 그림이 서고 둘레에 등급의 용 액자</td>
+      <td>그림 <code>public/collections/{id}.jpg</code>(상세 · 목록이 쓰는 그 그림), 액자 셋 <code>assets/icons/new/고유스킬_*_프레임.png</code> → <code>public/ui/</code>로 굽기.
+        그림이 아직 없는 컬렉션이면 펼친 스케치 종이가 그대로 액자에 남는다</td></tr>
+    <tr><td>위 — 제목</td><td>「컬렉션 완성」 — 다른 축하 제목과 같은 글꼴(Song Myung) · 금빛</td><td><b>새 문구</b> <code>collection.celebrate</code> 하나(열 언어, 한 줄에 들게)</td></tr>
+    <tr><td>아래 — 이름</td><td>붓 획 한 줄(강화 · 증축 · 대장간 무대와 같은 <code>.lvd-row</code> — 같은 붓 획 + 금빛 네온)에 이 컬렉션의 이름</td>
+      <td>목록 · 상세의 제목과 같은 것(<code>collectionTitle</code> — 열 언어 이미 있음). 붓선 크기는 열 언어 중 가장 긴 이름에 맞춰 고정</td></tr>
+    <tr><td>맨 아래</td><td>「화면을 터치해주세요.」 — 숨 쉬듯</td><td>지금 문구 <code>celebrate.tap</code></td></tr>
+  </table>
+  </div>
+
+  <h2>8. 받은 뒤 제가 하는 일 (다른 도입부와 같은 길)</h2>
+  <ol>
+    <li><code>tools/build_celebrate_intro.py</code>에 <code>collection</code> 묶음을 더해 굽기 — 장수 · 손 · 종이는 초록 바탕을 오려 PNG, 스케치 · 먹 튐은 흰 바탕 그대로(화면에서 곱하기), 배경은 JPG. 용 액자 셋도 함께.</li>
+    <li><code>Celebrate</code>의 도입부 갈래에 <code>collection</code>을 더하기 — 카메라 · 획 여섯 묶음의 드러남 · 손의 자리 · 펼침 · 금빛 · 흰빛을 시각 표 하나에. 흰빛 뒤 무대는 어둡게(초심의 서처럼) 열고 <b>종이 자리 = 액자 속 그림 자리</b>를 한 값으로.</li>
+    <li>등급 → 액자 셋의 묶음은 코드 한 곳(등급 표)에 두기.</li>
+    <li>컬렉션 상세에서 <b>마지막 칸을 등록해 완성한 순간</b>에만 띄우기(이미 완성된 것을 다시 열 때는 안 뜸) — 닫은 뒤 낙관 「쿵」.</li>
+    <li>완성본 재생 페이지(<code>Design/축하연출_컬렉션완성_도입부_완성본.html</code>)를 만들어 시각마다 멈춰 찍어 보고 보여 드리기 · 열 언어에서 제목 · 이름이 한 줄에 드는지 재기(가장 긴 언어 기준으로 같은 크기).</li>
+    <li>붓 긋는 소리 · 종이 펴는 「팽」을 주시면 박자에 얹기(없으면 위 표처럼 있는 소리로).</li>
+  </ol>
+</main>
+<div class="pop" id="pop"><div><b>이 브라우저는 그림을 바로 복사하지 못했습니다.</b><br>아래 그림을 <b>오른쪽 클릭 → 이미지 복사</b>로 복사해 주세요. 바깥을 누르면 닫힙니다.<img id="popImg" alt=""></div></div>
+<script src="축하연출_컬렉션완성_참조그림.js"></script>
+<script>
+  // ── 프롬프트 복사 ─────────────────────────────────────────
+  document.querySelectorAll('.copy').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const text = btn.closest('.card').querySelector('pre').innerText;
+      try { await navigator.clipboard.writeText(text); }
+      catch {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+      }
+      btn.textContent = '복사됨'; btn.classList.add('done');
+      setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('done'); }, 1400);
+    });
+  });
+
+  // ── 참조 그림 복사 — 클립보드는 PNG만 받는다: 데이터 그림을 캔버스에 그려 PNG로 ──
+  const REFS = window.REF_IMAGES || {};
+  document.querySelectorAll('img[data-ref]').forEach((img) => { const r = REFS[img.dataset.ref]; if (r) img.src = r.data; });
+  const pop = document.getElementById('pop');
+  pop.addEventListener('click', (e) => { if (e.target === pop) pop.classList.remove('on'); });
+  async function pngOf(dataUrl) {
+    const img = new Image(); img.src = dataUrl; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return new Promise((res) => c.toBlob(res, 'image/png'));
+  }
+  document.querySelectorAll('.copyimg').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const r = REFS[btn.dataset.ref];
+      if (!r) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(r.data) })]);
+        btn.textContent = '복사됨 — Ctrl+V'; btn.classList.add('done');
+        setTimeout(() => { btn.textContent = '그림 복사'; btn.classList.remove('done'); }, 1800);
+      } catch {
+        document.getElementById('popImg').src = r.data; pop.classList.add('on');
+      }
+    });
+  });
+
+  // ── 액자 ─────────────────────────────────────────────────
+  // 안쪽 창(원본 px)은 가운데 줄 · 칸에서 잰 값. 그림은 창보다 PAD만큼 기둥 밑으로 들어간다
+  const FR = {
+    1: { src: '../assets/icons/new/고유스킬_S_E_프레임.png', w: 2172, h: 724, x0: 147, x1: 2024, y0: 157, y1: 562 },
+    2: { src: '../assets/icons/new/고유스킬_A_프레임.png', w: 2159, h: 728, x0: 152, x1: 2008, y0: 141, y1: 573 },
+    3: { src: '../assets/icons/new/고유스킬_B_프레임.png', w: 2172, h: 724, x0: 162, x1: 2010, y0: 129, y1: 547 },
+  };
+  const PAD = 14, ART = 2.36, SLICE_TB = 300, SLICE_LR = 240;
+  const COLS = {
+    g1: { grade: 1, img: '../packages/client/public/collections/o-ho-dae-jang-gun.jpg', name: '오호대장군' },
+    g2: { grade: 2, img: '../packages/client/public/collections/do-won-gyeol-ui.jpg', name: '도원결의' },
+    g3: { grade: 3, img: '../packages/client/public/collections/won-mun-sa-geuk.jpg', name: '백오십 보의 화살' },
+  };
+  let MODE = 'slice';
+  /** 액자 폭 Fw일 때 상자 크기와 그림 자리 */
+  function frameLayout(grade, mode, Fw) {
+    const f = FR[grade], s = Fw / f.w;
+    const ax = (f.x0 - PAD) * s, aw = (f.x1 - f.x0 + 2 * PAD) * s, ah0 = (f.y1 - f.y0 + 2 * PAD) * s;
+    if (mode === 'crop') return { w: Fw, h: f.h * s, ax, ay: (f.y0 - PAD) * s, aw, ah: ah0, s };
+    const ah = aw / ART;
+    if (mode === 'stretch') { const k = ah / ah0; return { w: Fw, h: f.h * s * k, ax, ay: (f.y0 - PAD) * s * k, aw, ah, s }; }
+    return { w: Fw, h: f.h * s + (ah - ah0), ax, ay: (f.y0 - PAD) * s, aw, ah, s };
+  }
+  function paintFrame(el, grade, mode, L, imgSrc) {
+    const f = FR[grade];
+    el.style.width = L.w + 'px'; el.style.height = L.h + 'px';
+    const img = el.querySelector('img'), fr = el.querySelector('i');
+    if (img.getAttribute('src') !== imgSrc) img.src = imgSrc;
+    Object.assign(img.style, { left: L.ax + 'px', top: L.ay + 'px', width: L.aw + 'px', height: L.ah + 'px' });
+    if (mode === 'slice') {
+      fr.style.backgroundImage = 'none';
+      fr.style.borderImage = `url("${f.src}") ${SLICE_TB} ${SLICE_LR} fill / ${SLICE_TB * L.s}px ${SLICE_LR * L.s}px stretch`;
+    } else {
+      fr.style.borderImage = 'none';
+      fr.style.backgroundImage = `url("${f.src}")`;
+    }
+  }
+  const cmp = document.getElementById('cmp');
+  cmp.innerHTML = Object.entries(COLS).map(([k, c]) =>
+    `<figure><div class="box2"><div class="frm" data-k="${k}"><img alt=""><i></i></div></div><figcaption>${c.grade}등급 — ${c.name}</figcaption></figure>`).join('');
+  function paintCompare() {
+    cmp.querySelectorAll('.frm').forEach((el) => {
+      const c = COLS[el.dataset.k], box = el.parentElement;
+      const L = frameLayout(c.grade, MODE, Math.min(box.clientWidth, 330));
+      paintFrame(el, c.grade, MODE, L, c.img);
+      el.style.left = (box.clientWidth - L.w) / 2 + 'px'; el.style.top = (box.clientHeight - L.h) / 2 + 'px';
+    });
+    document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === MODE));
+  }
+  document.querySelectorAll('#modes button').forEach((b) => b.addEventListener('click', () => { MODE = b.dataset.mode; paintCompare(); render(lastT); }));
+  addEventListener('resize', () => { paintCompare(); render(lastT); });
+
+  // ── 미리 보기 ─────────────────────────────────────────────
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), world = $('world'), gen = $('genBody'), glaive = $('glaive');
+  const paper = $('paper'), hand = $('hand'), gild = $('gild'), sFrm = $('stageFrm');
+  const strokes = [...document.querySelectorAll('#sketch path')];
+  strokes.forEach((p) => { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.dataset.len = L; });
+  const troops = $('troops');
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 37) % 100, y = 74 + ((i * 53) % 60), s = .5 + (y - 74) / 90;
+    troops.insertAdjacentHTML('beforeend', `<rect x="${x}" y="${y}" width="${s}" height="${s * 2.2}"/><line x1="${x + s / 2}" y1="${y - s * 2}" x2="${x + s / 2}" y2="${y + s}" stroke="#6d6758" stroke-width=".25"/>`);
+  }
+  const dusts = $('dusts');
+  for (let i = 0; i < 8; i++) dusts.insertAdjacentHTML('beforeend', `<ellipse data-i="${i}" cx="${20 + i * 9}" cy="${86 + (i % 3) * 6}" rx="10" ry="4" fill="url(#dust)"/>`);
+  const blots = $('blots');
+  [[92, 30], [180, 70], [70, 84], [160, 18]].forEach(([x, y], i) => blots.insertAdjacentHTML('beforeend', `<circle data-at="${[2.3, 2.9, 3.2, 3.45][i]}" cx="${x}" cy="${y}" r="0"/>`));
+
+  const G_AT = [1.8, 2.15, 2.5, 2.8, 3.1, 3.35], G_DUR = [.32, .3, .27, .24, .2, .18];
+  const G_PATH = [[[118, 24], [137, 8]], [[121, 32], [137, 44]], [[150, 44], [156, 63]], [[96, 64], [171, 63]], [[146, 56], [98, 10]], [[36, 96], [206, 95]]];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const eio = (x) => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
+  const eout = (x) => 1 - (1 - x) ** 3;
+  const back = (x) => { const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+  const lerp = (a, b, k) => a + (b - a) * k;
+
+  let col = COLS.g1, lastT = 0;
+  document.querySelectorAll('input[name=col]').forEach((r) => r.addEventListener('change', () => { col = COLS[r.value]; render(7.2); }));
+
+  function render(t) {
+    lastT = t;
+    const W = stage.clientWidth, H = stage.clientHeight;
+    $('clock').textContent = t.toFixed(2) + 's';
+    // 무대의 액자 — 그 속 그림 자리가 펼친 종이의 끝자리다
+    const yc1 = .42 * H;
+    const FL = frameLayout(col.grade, MODE, .96 * W);
+    const fx = (W - FL.w) / 2, fy = yc1 - FL.h / 2;
+    paintFrame(sFrm, col.grade, MODE, FL, col.img);
+    sFrm.style.left = fx + 'px'; sFrm.style.top = fy + 'px';
+    const pw1 = FL.aw, ph1 = FL.ah, py1 = fy + FL.ay + FL.ah / 2;
+    // 세계 — 다가감 → 시선이 내려옴(세계가 위로)
+    const push = eio(seg(t, 0, 1.4)), down = eio(seg(t, 1.4, 1.8));
+    world.setAttribute('transform', `translate(50 84) scale(${1 + .25 * push}) translate(-50 -84) translate(0 ${-34 * down})`);
+    $('veil').style.opacity = 1 - seg(t, 0, .4);
+    $('worldDim').setAttribute('opacity', .82 * eio(seg(t, 3.6, 4.4)));
+    gen.setAttribute('transform', `translate(0 ${Math.sin(t * 7) * .8}) rotate(${Math.sin(t * 7) * 3})`);
+    glaive.setAttribute('transform', `rotate(${Math.sin(t * 5.2) * 18} 0 -5)`);
+    dusts.querySelectorAll('ellipse').forEach((e, i) => e.setAttribute('cx', 20 + i * 9 + ((t * (3 + i)) % 14) - 7));
+    // 종이 — 아래에서 올라와 비스듬히 → 펼침(끝자리 = 액자 속 그림)
+    const ratio = pw1 / ph1;
+    const pw0 = .84 * W, y0 = .64 * H;
+    const up = eout(seg(t, 1.4, 1.8)), sp = seg(t, 3.6, 4.3), spb = back(sp);
+    const yc = sp > 0 ? lerp(y0, py1, spb) : lerp(H * 1.25, y0, up);
+    const pw = lerp(pw0, pw1, clamp(spb, 0, 1.05)), ph = pw / ratio;
+    const tilt = lerp(38, 0, clamp(spb, 0, 1.1));
+    const snap = t > 4.12 && t < 4.4 ? 1 + .05 * Math.sin((t - 4.12) / .28 * Math.PI) * (1 - (t - 4.12) / .28) : 1;
+    paper.style.width = pw + 'px'; paper.style.height = ph + 'px';
+    paper.style.transform = `translate(${(W - pw) / 2}px, ${yc - ph / 2}px) rotateX(${tilt}deg) scale(${snap}, ${2 - snap})`;
+    paper.style.opacity = t < 1.4 || t >= 5.05 ? 0 : 1;
+    strokes.forEach((p, i) => { const k = eout(seg(t, G_AT[i], G_AT[i] + G_DUR[i])); p.style.strokeDashoffset = p.dataset.len * (1 - k); });
+    blots.querySelectorAll('circle').forEach((c) => c.setAttribute('r', t > +c.dataset.at ? 1.6 * eout(seg(t, +c.dataset.at, +c.dataset.at + .08)) : 0));
+    const gl = seg(t, 4.3, 5.0);
+    gild.style.opacity = gl;
+    $('sketch').setAttribute('stroke', gl > 0 ? `rgb(${42 + 180 * gl},${36 + 150 * gl},${28 + 60 * gl})` : '#2a241c');
+    $('white').style.opacity = t < 4.6 ? 0 : t < 5.0 ? eio(seg(t, 4.6, 5.0)) : 1 - eout(seg(t, 5.0, 5.3));
+    // 손
+    let hk = -1, hx, hy;
+    for (let i = 0; i < 6; i++) if (t >= G_AT[i] - .12) hk = i;
+    if (hk >= 0 && t < 3.75) {
+      const k = eout(seg(t, G_AT[hk], G_AT[hk] + G_DUR[hk]));
+      const [[ax, ay], [bx, by]] = G_PATH[hk];
+      hx = (W - pw) / 2 + lerp(ax, bx, k) / 236 * pw; hy = yc - ph / 2 + lerp(ay, by, k) / 100 * ph * Math.cos(tilt * Math.PI / 180);
+    } else { hx = W * .62; hy = y0 + pw0 / ratio * .1; }
+    const handIn = eout(seg(t, 1.45, 1.85)), handOut = eio(seg(t, 3.55, 3.85));
+    hand.style.opacity = t < 1.45 || t > 3.85 ? 0 : 1;
+    hand.style.transform = `translate(${hx + W * .45 * handOut}px, ${hy + H * (.3 * (1 - handIn) + .25 * handOut)}px) rotate(${Math.sin(t * 40) * 2}deg)`;
+    // 무대
+    const on = t >= 5.0;
+    $('dark').style.opacity = on ? 1 : 0;
+    sFrm.style.opacity = on ? 1 : 0;
+    const halo = eout(seg(t, 5.2, 5.8));
+    for (const id of ['halo', 'rays']) { const e = $(id); e.style.top = yc1 + 'px'; e.style.opacity = halo * (id === 'rays' ? .9 : 1); }
+    $('rays').style.rotate = (t * 6) + 'deg';
+    const tt = $('ttl'), tk = eout(seg(t, 5.4, 5.8));
+    tt.style.top = fy - W * .17 + 'px'; tt.style.opacity = tk; tt.style.translate = `0 ${(1 - tk) * 8}px`;
+    const nm = $('name'), nk = eout(seg(t, 5.7, 6.05));
+    nm.textContent = col.name; nm.style.top = fy + FL.h + W * .04 + 'px'; nm.style.opacity = nk; nm.style.translate = `calc(-50% + ${(1 - nk) * -14}px) 0`;
+    $('tap').style.opacity = t < 6.2 ? 0 : .55 + .45 * Math.sin((t - 6.2) * 3);
+  }
+
+  let raf = 0;
+  function play(rate) {
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = (now - t0) / 1000 * rate;
+      render(Math.min(t, 7.2));
+      if (t < 7.2) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  $('play').onclick = () => play(1);
+  $('slow').onclick = () => play(.5);
+  paintCompare();
+  render(0);
+  addEventListener('load', () => { paintCompare(); render(0); });
+</script>
+</body>
+</html>

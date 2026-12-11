@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컬렉션 완성 연출 완성본</title>
+<style>
+  :root { --ink: #2a1e14; --line: #d8c8a8; --accent: #8a2b1a; --jade: #1f6a5a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Serif KR", "Malgun Gothic", serif; background: #e9dfca; color: var(--ink); line-height: 1.6; }
+  main { max-width: 1080px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
+  .lead { color: #5b4a36; margin: 0 0 1.2rem; }
+  .file { font-family: Consolas, monospace; font-size: .82rem; color: #6d5a45; }
+  .wrap { display: flex; gap: 1.6rem; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+  .side { flex: 1 1 300px; max-width: 480px; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid var(--line); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  th { background: #efe4cc; white-space: nowrap; }
+  .frame { position: relative; width: min(393px, 100%); aspect-ratio: 393 / 852; background: #0b0a09; border-radius: .6rem; overflow: hidden;
+    box-shadow: 0 6px 24px #0005; container-type: size; font-size: 15.1px; }
+  .frame .idle { position: absolute; inset: 0; display: grid; place-items: center; color: #c9b38b; font-size: .95rem; text-align: center; padding: 1rem; }
+  .clock { position: absolute; right: .5rem; top: .4rem; font: .8rem Consolas, monospace; color: #c9b38b; z-index: 9; mix-blend-mode: difference; }
+  .ctl { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: .9rem; align-items: center; }
+  .ctl button { font: inherit; padding: .45rem 1.1rem; border: 0; border-radius: 2rem; background: #8f8068; color: #fff; cursor: pointer; }
+  .ctl button.play { background: var(--accent); padding: .5rem 1.5rem; }
+  .ctl button.on { background: var(--jade); }
+  .ctl select { font: inherit; padding: .3rem .4rem; max-width: 16rem; }
+  .note { font-size: .85rem; color: #6d5a45; text-align: center; margin: .4rem 0 0; }
+
+  /* ↓↓ 게임과 같은 바탕 몇 줄 ↓↓ */
+  .cel-charge { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .cin-whiteout { position: absolute; inset: 0; background: #fff; opacity: 0; animation: cin-whiteout 5s ease-in both; }
+  @keyframes cin-whiteout { 0%, 92% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes cir-open { to { opacity: 1; } }
+
+  /* ↓↓ 여기부터 packages/client/src/style.css의 컬렉션 완성 도입부(.ccl-*) 그대로 — 그림 경로만 고쳤다 ↓↓ */
+/* ── 컬렉션 완성 — 전장의 한 장면을 붓으로 붙잡다 (2026-12-11 기획자, `Design/축하연출_컬렉션완성_기획안.html`) ─────────────────
+   `Celebrate`의 `collection` 도입부(5초, 「쾅」은 5.0초). 박자:
+   0 ~ 1.4초 언덕에서 내려다본 수묵 전장(941:1672, 화면을 덮는다) — 가운데 둔덕(그림 50% · 48.5%)에서 앞발 든 말 위의 장수가
+     언월도를 휘두르고 카메라가 그쪽으로 다가간다(1 → 1.25배) ·
+   1.4 ~ 1.8초 시선이 내려온다(전장이 위로 밀리며 가라앉는다) — 무릎 위 종이와 붓 쥔 손이 올라온다 ·
+   1.8 ~ 3.55초 투구 → 몸 → 말머리 → 말의 몸 → 언월도 → 땅, 여섯 번 긋는다(점점 빨라진다 — 스케치는 묶음마다 `mask-size`로 드러나고
+     붓끝이 그 자리를 따라간다) · 3.6 ~ 4.3초 손이 빠지고 종이가 들려 정면으로 서며 「팽」(4.15초) ·
+   4.3 ~ 5초 먹선에 금빛이 번지고 하얘진다 → 무대에서 **종이가 섰던 그 자리에** 컬렉션 그림이 등급 액자에 담겨 선다.
+   종이(`.ccl-sheet`)의 크기 · 자리(가운데 41%)는 무대의 그림 칸과 같은 셈이다 — 무대 액자 폭 `min(30rem, 100cqw − 2rem)` × 그림 칸 0.877. */
+.cin-collection { container-type: size; background: #000; perspective: 70rem; }
+.ccl-frame {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  aspect-ratio: 941 / 1672; height: max(100cqh, calc(100cqw * 1672 / 941));
+  container-type: size;
+}
+.ccl-window { position: absolute; inset: 0; overflow: hidden; opacity: 0; animation: cir-open .4s ease-out both; }
+.ccl-world { position: absolute; inset: 0; transform-origin: 50% 48%; animation: ccl-world 5s both; }
+@keyframes ccl-world {
+  0% { transform: scale(1); filter: brightness(1); animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
+  28% { transform: scale(1.25); filter: brightness(1); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  36% { transform: translateY(-16%) scale(1.3); filter: brightness(.55) blur(1px); }
+  72% { transform: translateY(-17%) scale(1.31); filter: brightness(.5) blur(1.5px); }
+  86%, 100% { transform: translateY(-17%) scale(1.31); filter: brightness(.25) blur(2px); }
+}
+.ccl-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 장수 — 둔덕 위, 발끝이 그림 높이 96%. 말이 앞발을 들었다 내리듯 뒷발을 축으로 흔들린다 */
+.ccl-general {
+  position: absolute; left: 50%; top: 48.6%; width: 22cqw; translate: -50% -96%; transform-origin: 40% 96%;
+  filter: drop-shadow(0 0 .1rem #0006); animation: ccl-rear .7s ease-in-out infinite alternate;
+}
+@keyframes ccl-rear { from { rotate: -4deg; } to { rotate: 3deg; } }
+/* 휘두를 때마다 먼지 — 둔덕 발치에서 */
+.ccl-dust {
+  position: absolute; left: 50%; top: 48.6%; width: 30cqw; aspect-ratio: 3 / 1; translate: -50% -60%; border-radius: 50%;
+  background: radial-gradient(closest-side, #e9e1cfaa, #e9e1cf00); animation: ccl-dust .7s ease-out infinite;
+}
+@keyframes ccl-dust { from { scale: .5; opacity: .9; } to { scale: 1.3; opacity: 0; } }
+
+/* 종이 — 무대의 그림 칸과 같은 크기 · 자리(가운데 41%)를 기준으로 두고, 무릎 위 자세(아래 · 살짝 기울어짐)에서 들려 선다 */
+.ccl-sheet {
+  position: absolute; left: 50%; top: 41%; width: calc(min(30rem, 100cqw - 2rem) * .877); aspect-ratio: 1927 / 816;
+  container-type: size; transform-origin: 50% 100%;
+  animation: ccl-sheet 5s both;
+}
+@keyframes ccl-sheet {
+  0%, 28% { transform: translate(-50%, 110cqh) rotate(-4deg); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  36%, 72% { transform: translate(-50%, 18cqh) rotate(-2.5deg) scale(1.02); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  78% { transform: translate(-50%, 4cqh) rotateX(32deg) rotate(-1deg) scale(1.04); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  83% { transform: translate(-50%, -50%) rotateX(-7deg) scale(1.05); animation-timing-function: ease-out; }
+  87%, 100% { transform: translate(-50%, -50%) scale(1); }
+}
+.ccl-paper, .ccl-sketch, .ccl-gold { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ccl-paper { filter: drop-shadow(0 .5rem 1rem #000c); }
+.ccl-sketch {
+  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
+  mask-repeat: no-repeat;
+  mask-position: 44.61cqw 11.64cqh, 25.41cqw 19.61cqh, 51.87cqw 13.48cqh, 27.49cqw 36.76cqh, 33.71cqw 0.00cqh, 25.41cqw 92.52cqh;
+  animation: ccl-draw 5s linear both;
+}
+@keyframes ccl-draw {
+  0.0% { mask-size: 10.89cqw 0.00cqh, 29.56cqw 0.00cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  36.0% { mask-size: 10.89cqw 0.00cqh, 29.56cqw 0.00cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  43.0% { mask-size: 10.89cqw 19.84cqh, 29.56cqw 0.00cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  44.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 5.72cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  50.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 40.03cqh, 0.00cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  52.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 3.70cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  56.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 11.11cqw 26.96cqh, 44.61cqw 0.00cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  57.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 8.93cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  62.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 53.57cqh, 0.00cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  63.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 4.54cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  67.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 22.69cqw 25.74cqh, 0.00cqw 7.48cqh; }
+  67.6% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 25.41cqw 25.74cqh, 6.46cqw 7.48cqh; }
+  71.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 25.41cqw 25.74cqh, 43.05cqw 7.48cqh; }
+  100.0% { mask-size: 10.89cqw 22.67cqh, 29.56cqw 51.47cqh, 12.97cqw 26.96cqh, 44.61cqw 62.50cqh, 25.41cqw 25.74cqh, 43.05cqw 7.48cqh; }
+}
+/* 금빛 — 다 그린 먹선 위에 같은 그림을 금으로 물들여 겹치고 4.3초부터 번진다 */
+.ccl-gold {
+  filter: sepia(1) saturate(5) hue-rotate(-8deg) brightness(1.5) drop-shadow(0 0 .25rem #ffd877) drop-shadow(0 0 .8rem #f0c674);
+  opacity: 0; animation: ccl-gold 5s both;
+}
+@keyframes ccl-gold { 0%, 86% { opacity: 0; } 96%, 100% { opacity: 1; } }
+/* 종이 뒤에서 차오르는 빛 — 하얘지기 직전 */
+.ccl-shine {
+  position: absolute; left: 50%; top: 41%; width: 130cqw; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff6d8, #ffe08a88 40%, #ffe08a00); mix-blend-mode: screen;
+  opacity: 0; animation: ccl-shine 5s both;
+}
+@keyframes ccl-shine { 0%, 84% { opacity: 0; scale: .3; } 100% { opacity: 1; scale: 1.4; } }
+/* 먹 튐 — 긋는 붓에서 세 번 튄다(자리 · 때는 화면이 준다) */
+.ccl-ink {
+  position: absolute; width: 22cqw; translate: -50% -50%; opacity: 0;
+  animation: ccl-ink .14s ease-out both;
+}
+@keyframes ccl-ink { from { opacity: 0; scale: .25; } to { opacity: .9; scale: 1; } }
+/* 손 — 붓끝(그림의 7.8% · 8.2%)이 원점에 오게 놓고, 원점을 종이 안 자리로 옮긴다. 긋는 동안 손목이 잘게 떨린다 */
+.ccl-hand { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: ccl-hand 5s linear both; }
+.ccl-hand > img {
+  position: absolute; left: -5.07cqw; top: -5.33cqw; width: 65cqw; transform-origin: 7.8% 8.2%;
+  filter: drop-shadow(.4rem .8rem .6rem #0008); animation: ccl-scribble .11s ease-in-out infinite alternate;
+}
+@keyframes ccl-scribble { from { rotate: -2.5deg; } to { rotate: 2deg; } }
+@keyframes ccl-hand {
+  0%, 30% { translate: 75cqw 140cqh; opacity: 0; }
+  31% { opacity: 1; }
+  36.0% { translate: 45.0cqw 12.0cqh; }
+  38.7% { translate: 53.0cqw 22.0cqh; }
+  41.4% { translate: 48.0cqw 33.0cqh; }
+  43.0% { translate: 30.0cqw 30.0cqh; }
+  45.7% { translate: 44.0cqw 48.0cqh; }
+  48.4% { translate: 50.0cqw 70.0cqh; }
+  50.0% { translate: 52.0cqw 18.0cqh; }
+  52.2% { translate: 60.0cqw 30.0cqh; }
+  54.4% { translate: 64.0cqw 38.0cqh; }
+  56.0% { translate: 34.0cqw 48.0cqh; }
+  58.2% { translate: 60.0cqw 70.0cqh; }
+  60.4% { translate: 70.0cqw 94.0cqh; }
+  62.0% { translate: 35.0cqw 20.0cqh; }
+  63.7% { translate: 48.0cqw 10.0cqh; }
+  65.4% { translate: 58.0cqw 3.0cqh; }
+  67.0% { translate: 26.0cqw 96.0cqh; }
+  69.0% { translate: 48.0cqw 95.0cqh; }
+  71.0% { translate: 68.0cqw 96.0cqh; }
+  75% { opacity: 1; }
+  78%, 100% { translate: 150cqw 420cqh; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ccl-general, .ccl-dust, .ccl-hand > img { animation: none; }
+}
+
+
+  /* ↑↑ 여기까지 그대로 ↑↑ */
+
+  /* 무대 — 게임의 Celebrate 무대(clc-done)를 흉내 낸 것. 액자 · 후광 · 이름 붓 획은 게임의 값 그대로 */
+  .stage { position: absolute; inset: 0; background: #000000eb; color: #f6ead8; }
+  .st-box { position: absolute; left: 50%; top: 41%; width: min(30rem, calc(100cqw - 2rem)); translate: -50% -50%; aspect-ratio: 100 / var(--h); animation: shake .32s ease-out .52s both; }
+  @keyframes shake { 0%, 100% { translate: -50% -50%; } 20% { translate: calc(-50% - .22rem) calc(-50% + .12rem); } 40% { translate: calc(-50% + .2rem) calc(-50% - .1rem); } 60% { translate: calc(-50% - .14rem) calc(-50% - .08rem); } }
+  .rays { position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; translate: -50% -50%; }
+  .rays i { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 260%; aspect-ratio: 640 / 357; background: center / 100% 100% no-repeat;
+    animation: rays-in .5s ease-out both, blink-turn 14s linear infinite; }
+  @keyframes rays-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes blink-turn {
+  0% { transform: rotate(0deg) scale(.82); }    10% { transform: rotate(36deg) scale(1.08); }
+  20% { transform: rotate(72deg) scale(.82); }  30% { transform: rotate(108deg) scale(1.08); }
+  40% { transform: rotate(144deg) scale(.82); } 50% { transform: rotate(180deg) scale(1.08); }
+  60% { transform: rotate(216deg) scale(.82); } 70% { transform: rotate(252deg) scale(1.08); }
+  80% { transform: rotate(288deg) scale(.82); } 90% { transform: rotate(324deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(.82); }
+}
+  .clc-frame { position: absolute; inset: 0; container-type: inline-size; z-index: 2; animation: clc-rise .5s ease-out both;
+    --ax: 6.12cqw; --ay: 6.58cqw; --aw: 87.71cqw; --ah: 37.16cqw; --src: url(../packages/client/public/ui/skill-frame-se.png); }
+  @keyframes clc-rise { from { scale: 1.04; opacity: .2; } to { scale: 1; opacity: 1; } }
+  .clc-frame[data-grade="2"] { --ax: 6.39cqw; --ay: 5.88cqw; --aw: 87.26cqw; --ah: 36.98cqw; --src: url(../packages/client/public/ui/skill-frame-a.png); }
+  .clc-frame[data-grade="3"] { --ax: 6.81cqw; --ay: 5.29cqw; --aw: 86.37cqw; --ah: 36.60cqw; --src: url(../packages/client/public/ui/skill-frame-b.png); }
+  .clc-halo { position: absolute; left: 50%; top: 50%; width: 130%; height: 190%; translate: -50% -50%; border-radius: 50%;
+    background: radial-gradient(closest-side, var(--clc-glow, #ffe08a) 0%, #0000 100%); opacity: .55; mix-blend-mode: screen;
+    animation: clc-halo 2.4s ease-in-out infinite alternate; }
+  .clc-frame[data-grade="2"] .clc-halo { --clc-glow: #ff8a7a; }
+  .clc-frame[data-grade="3"] .clc-halo { --clc-glow: #8ab8ff; }
+  @keyframes clc-halo { from { opacity: .35; scale: .92; } to { opacity: .7; scale: 1.04; } }
+  .clc-art { position: absolute; left: var(--ax); top: var(--ay); width: var(--aw); height: var(--ah); object-fit: cover; }
+  .clc-border { position: absolute; inset: 0; box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 13.82cqw 11.09cqw;
+    border-image: var(--src) 152 122 fill / 13.82cqw 11.09cqw stretch; }
+  .st-text { position: absolute; left: 50%; top: calc(41% + min(30rem, calc(100cqw - 2rem)) * var(--h) / 200 + .2rem); width: min(30rem, calc(100cqw - 2rem)); translate: -50% 0;
+    display: flex; flex-direction: column; align-items: center; gap: .6rem; text-align: center; }
+  .ttl { margin: 0; white-space: nowrap; letter-spacing: .12em; font-size: 2.5rem; font-weight: 700; color: #f6e2cc; line-height: 1.25;
+    text-shadow: 0 .15rem .5rem #000, 0 0 1.2rem #f0c67455; animation: rise .5s cubic-bezier(.2, 1.2, .4, 1) .55s both; }
+  @keyframes rise { from { transform: scale(.6) translateY(1.2rem); opacity: 0; } to { transform: none; opacity: 1; } }
+  .name { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; margin: 0; min-width: 66%; max-width: 100%; min-height: 3rem;
+    padding: .15rem 1.7em .15rem 1.1em; font-size: 1.1rem; white-space: nowrap; color: #f6ecd2; text-shadow: 0 1px 2px #000b; animation: rise .45s ease-out .75s both; }
+  .name::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 0 solid transparent;
+    border-image: url(../packages/client/public/ui/era-stroke-b-8.png) 0 34% 0 12% fill / 0 1.6em 0 .9em stretch;
+    filter: drop-shadow(0 0 .5px #fff1b8) drop-shadow(0 0 1.5px #f0c674) drop-shadow(0 0 4px #f0c67499); }
+  .name b { font-weight: 700; color: #fff4d6; }
+  .tap { margin: .5rem 0 0; font-size: 1.1rem; font-weight: 700; letter-spacing: .06em; color: #f6e2cc; text-shadow: 0 .1rem .4rem #000;
+    opacity: 0; animation: tap 1.8s ease-in-out 1.1s infinite; }
+  @keyframes tap { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  .unwhite { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: unwhite 1.1s ease-out both; }
+  @keyframes unwhite { 0%, 18% { opacity: 1; } 100% { opacity: 0; } }
+  .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 40%, #fff 0%, #fffbe8d9 28%, #fff0 70%);
+    animation: flash .55s ease-out .32s both; }
+  @keyframes flash { 0% { opacity: 0; } 30% { opacity: .9; } 100% { opacity: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>컬렉션 완성 — 연출 완성본</h1>
+  <p class="lead">게임에 붙인 것과 <b>같은 CSS · 같은 그림</b>으로 다시 튼 것입니다(<span class="file">packages/client/public/ui/intro-collection-*</span>).
+    5초 도입부 — 먼 둔덕의 장수 → 시선이 내려와 무릎 위 종이에 붓으로 여섯 번 → 종이를 펼치면 먹선이 금빛으로 → 흰빛 — 뒤에 어두운 무대가 이어집니다.
+    무대는 게임의 무대(<span class="file">CollectionDone.tsx</span>)를 흉내 낸 것이고 액자 · 후광 · 이름 붓 획의 값은 같습니다. 화면 크기는 최소사양 휴대폰(393×852)입니다.</p>
+  <div class="wrap">
+    <div>
+      <div class="frame" id="frame"><div class="idle">▶ 재생을 누르세요</div></div>
+      <div class="ctl">
+        <button class="play" id="play">▶ 재생</button>
+        <label style="display:flex;align-items:center;gap:.3rem;font-size:.9rem"><input type="checkbox" id="sound" checked> 소리</label>
+      </div>
+      <div class="ctl" id="speeds">
+        <button data-rate="1" class="on">1배</button>
+        <button data-rate="0.5">0.5배</button>
+        <button data-rate="0.25">0.25배</button>
+      </div>
+      <div class="ctl">
+        <select id="pick"></select>
+        <select id="lang"></select>
+      </div>
+      <p class="note">느리게 틀면 소리는 끕니다. 무대에서 화면을 누르면 처음으로.</p>
+    </div>
+    <div class="side">
+      <table>
+        <tr><th>시각</th><th>화면</th></tr>
+        <tr><td>0.0 – 1.4</td><td>언덕에서 내려다본 수묵 전장 — 가운데 둔덕에서 앞발 든 말 위의 장수가 언월도를 휘두르고(먼지), 카메라가 그쪽으로 다가간다(1 → 1.25배). 함성 · 말발굽.</td></tr>
+        <tr><td>1.4 – 1.8</td><td>시선이 내려온다 — 전장이 위로 밀리며 어두워지고, 무릎 위 종이와 붓 쥔 손이 올라온다. 전장 소리가 잦아든다.</td></tr>
+        <tr><td>1.8 – 3.55</td><td>투구 → 몸 → 말머리 → 말의 몸 → 언월도 → 땅, 여섯 번 긋는다(점점 빨라진다). 붓끝이 긋는 자리를 따라가고 먹이 세 번 튄다.</td></tr>
+        <tr><td>3.6 – 4.3</td><td>손이 빠지고 종이가 들려 정면으로 서며 「팽」(4.15초).</td></tr>
+        <tr><td>4.3 – 5.0</td><td>먹선에 금빛이 번지고 종이 뒤에서 빛이 차올라 하얘진다 — 5.0초 「쾅」.</td></tr>
+        <tr><td>5.0 –</td><td>흰빛이 걷히며 어둠 위, <b>종이가 섰던 그 자리에</b> 그 컬렉션의 그림이 등급 액자에 담겨 선다 — 뒤에 등급 색 후광 · 빛줄기. 위 「컬렉션 완성」, 아래 이름 붓 획, 「화면을 터치해주세요.」</td></tr>
+      </table>
+      <table style="margin-top:1rem">
+        <tr><th>액자</th><th>등급</th><th>빛</th></tr>
+        <tr><td>1 금룡 (고유스킬_S_E_프레임)</td><td>realm · legend</td><td>금</td></tr>
+        <tr><td>2 은룡 (고유스킬_A_프레임)</td><td>epic</td><td>붉은</td></tr>
+        <tr><td>3 동룡 (고유스킬_B_프레임)</td><td>rare · common</td><td>푸른</td></tr>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+  const UI = '../packages/client/public/ui/';
+  const PUB = '../packages/client/public/';
+  const COLS = [{"id": "do-won-gyeol-ui", "g": 2, "tier": "epic", "name": {"ko": "도원결의", "en": "Oath of the Peach Garden", "es_419": "El juramento del jardín de melocotoneros", "it": "Il giuramento del giardino dei peschi", "ja": "桃園の誓い", "mn": "Тоорын цэцэрлэгийн тангараг", "pt_BR": "Juramento do Jardim de Pessegueiros", "pt_PT": "Juramento do Jardim dos Pessegueiros", "zh_Hans": "桃园结义", "zh_Hant": "桃園三結義"}}, {"id": "hwang-geon-jeok-to-beol", "g": 1, "tier": "legend", "name": {"ko": "황건적 토벌", "en": "Against the Yellow Turbans", "es_419": "Contra los Turbantes Amarillos", "it": "La rivolta dei Turbanti Gialli", "ja": "黄巾賊を討つ", "mn": "Шар алчууртныг дарах нь", "pt_BR": "Contra os Turbantes Amarelos", "pt_PT": "Contra os Turbantes Amarelos", "zh_Hans": "讨伐黄巾贼", "zh_Hant": "討伐黃巾賊"}}, {"id": "on-ju-cham-hwa-ung", "g": 2, "tier": "epic", "name": {"ko": "술이 식기 전에", "en": "Before the Wine Grew Cold", "es_419": "Antes de que se enfríe el vino", "it": "Prima che il vino si raffreddi", "ja": "酒が冷めぬうちに", "mn": "Дарс хөрөхөөс өмнө", "pt_BR": "Antes que o Vinho Esfrie", "pt_PT": "Antes que o Vinho Arrefeça", "zh_Hans": "酒尚温时", "zh_Hant": "酒尚溫時"}}, {"id": "ho-roe-gwan-sam-yeong-jeon-yeo-po", "g": 1, "tier": "legend", "name": {"ko": "세 영웅, 여포와 싸우다", "en": "Three Heroes Fight Lü Bu", "es_419": "Tres héroes contra Lü Bu", "it": "Tre eroi contro Lü Bu", "ja": "三英、呂布と戦う", "mn": "Гурван баатар ба Люй Бу", "pt_BR": "Três Heróis Contra Lü Bu", "pt_PT": "Três Heróis Contra Lü Bu", "zh_Hans": "三英战吕布", "zh_Hant": "三英戰呂布"}}, {"id": "ban-dong-tak-yeon-hap-gun", "g": 2, "tier": "epic", "name": {"ko": "열여덟 제후, 동탁을 치다", "en": "Eighteen Lords Against Dong Zhuo", "es_419": "Dieciocho señores contra Dong Zhuo", "it": "Diciotto signori contro Dong Zhuo", "ja": "十八諸侯、董卓を討つ", "mn": "Дун Чжогийн эсрэг 18 ван", "pt_BR": "Dezoito Senhores Contra Dong Zhuo", "pt_PT": "Dezoito Senhores Contra Dong Zhuo", "zh_Hans": "十八路诸侯讨董卓", "zh_Hant": "十八路諸侯討董卓"}}, {"id": "jang-an-cheon-do", "g": 3, "tier": "rare", "name": {"ko": "불타는 낙양", "en": "Luoyang in Flames", "es_419": "Luoyang en llamas", "it": "Luoyang in fiamme", "ja": "燃える洛陽", "mn": "Шатаж буй Лоян", "pt_BR": "Luoyang em Chamas", "pt_PT": "Luoyang em Chamas", "zh_Hans": "燃烧的洛阳", "zh_Hant": "焚燒的洛陽"}}, {"id": "chil-seong-bo-do-heon-sang", "g": 3, "tier": "rare", "name": {"ko": "조조, 동탁을 노리다", "en": "Cao Cao's Blade for Dong Zhuo", "es_419": "Cao Cao apunta a Dong Zhuo", "it": "Cao Cao punta su Dong Zhuo", "ja": "曹操、董卓を狙う", "mn": "Цао Цао Дун Чжог онилов", "pt_BR": "Cao Cao Mira Dong Zhuo", "pt_PT": "Cao Cao Atenta Contra Dong Zhuo", "zh_Hans": "曹操刺董卓", "zh_Hant": "曹操欲刺董卓"}}, {"id": "jin-gung-ui-gyeol-byeol", "g": 3, "tier": "rare", "name": {"ko": "진궁, 조조를 떠나다", "en": "Chen Gong Leaves Cao Cao", "es_419": "Chen Gong deja a Cao Cao", "it": "Chen Gong lascia Cao Cao", "ja": "陳宮、曹操と決別す", "mn": "Чэнь Гун Цао Цаогоос салав", "pt_BR": "Chen Gong Deixa Cao Cao", "pt_PT": "Chen Gong Abandona Cao Cao", "zh_Hans": "陈宫离去", "zh_Hant": "陳宮離曹而去"}}, {"id": "hyeong-yang-ui-chu-gyeok", "g": 3, "tier": "rare", "name": {"ko": "조홍, 말을 내주다", "en": "Cao Hong Gives His Horse", "es_419": "Cao Hong cede su caballo", "it": "Cao Hong cede il suo cavallo", "ja": "曹洪、馬を譲る", "mn": "Цао Хун морио өгөв", "pt_BR": "Cao Hong Cede seu Cavalo", "pt_PT": "Cao Hong Cede o Cavalo", "zh_Hans": "曹洪让马", "zh_Hant": "曹洪讓馬"}}, {"id": "son-gyeon-gwa-jeon-guk-ok-sae", "g": 3, "tier": "rare", "name": {"ko": "우물 속의 옥새", "en": "The Seal in the Well", "es_419": "El sello en el fondo del pozo", "it": "Il sigillo nel pozzo", "ja": "井戸の中の玉璽", "mn": "Худгийн ёроол дахь тамга", "pt_BR": "O Selo no Fundo do Poço", "pt_PT": "O Selo no Fundo do Poço", "zh_Hans": "井中玉玺", "zh_Hant": "井中玉璽"}}, {"id": "hyeon-san-ui-son-gyeon", "g": 3, "tier": "rare", "name": {"ko": "강동의 호랑이 지다", "en": "The Tiger of Jiangdong Falls", "es_419": "Cae el Tigre de Jiangdong", "it": "Cade la Tigre di Jiangdong", "ja": "江東の虎、斃れる", "mn": "Цзяндуны бар унав", "pt_BR": "Cai o Tigre de Jiangdong", "pt_PT": "Cai o Tigre de Jiangdong", "zh_Hans": "江东猛虎陨落", "zh_Hant": "江東之虎殞落"}}, {"id": "baek-ma-ui-jong", "g": 3, "tier": "common", "name": {"ko": "흰 말의 기병대", "en": "The White Horse Riders", "es_419": "Los jinetes del caballo blanco", "it": "La cavalleria dai cavalli bianchi", "ja": "白馬の騎兵隊", "mn": "Цагаан морьт хүлэг цэрэг", "pt_BR": "A Cavalaria dos Cavalos Brancos", "pt_PT": "Os Cavaleiros dos Cavalos Brancos", "zh_Hans": "白马骑兵", "zh_Hant": "白馬騎兵"}}, {"id": "gye-gyo-jeon-tu", "g": 3, "tier": "common", "name": {"ko": "백마를 꺾은 쇠뇌", "en": "Crossbows Break the White Horses", "es_419": "Ballestas contra el caballo blanco", "it": "Le balestre e i cavalli bianchi", "ja": "白馬を砕いた弩", "mn": "Цагаан морьтныг дарсан нум", "pt_BR": "As Bestas que Quebraram o Branco", "pt_PT": "As Bestas que Venceram o Branco", "zh_Hans": "折断白马的强弩", "zh_Hant": "折斷白馬的強弩"}}, {"id": "i-gak-gwa-gwak-sa", "g": 3, "tier": "common", "name": {"ko": "서로를 물어뜯은 두 장수", "en": "Two Generals at War", "es_419": "Dos generales que se devoraron", "it": "Due generali che si sbranarono", "ja": "噛み合う二将", "mn": "Бие биенээ зуусан хоёр жанжин", "pt_BR": "Dois Generais que se Devoraram", "pt_PT": "Dois Generais a Devorar-se", "zh_Hans": "互相撕咬的两将", "zh_Hant": "相互撕咬的二將"}}, {"id": "heon-je-ui-dong-gwi", "g": 1, "tier": "legend", "name": {"ko": "황제를 맞이하다", "en": "Welcoming the Emperor", "es_419": "Acoger al emperador", "it": "Accogliere l'imperatore", "ja": "天子を迎える", "mn": "Хааныг угтан авав", "pt_BR": "Acolhendo o Imperador", "pt_PT": "Acolher o Imperador", "zh_Hans": "迎奉天子", "zh_Hant": "迎奉天子"}}, {"id": "dun-jeon-je", "g": 3, "tier": "common", "name": {"ko": "땅을 일궈 군량을 쌓다", "en": "Tilling the Land for Grain", "es_419": "Labrar la tierra, llenar graneros", "it": "Arare la terra, ammassare grano", "ja": "地を拓き、兵糧を積む", "mn": "Газар хагалж тэжээл хураах", "pt_BR": "Arar a Terra, Encher os Celeiros", "pt_PT": "Lavrar a Terra, Juntar Cereais", "zh_Hans": "垦田积粮", "zh_Hant": "開墾屯糧"}}, {"id": "seo-ju-yang-do", "g": 3, "tier": "rare", "name": {"ko": "세 번 사양한 서주", "en": "Xuzhou, Thrice Declined", "es_419": "Tres veces rechazó Xu", "it": "Xuzhou, tre volte rifiutata", "ja": "三たび譲られた徐州", "mn": "Гурван удаа татгалзсан Сюйчжоу", "pt_BR": "Xu Recusada Três Vezes", "pt_PT": "Xuzhou Três Vezes Recusada", "zh_Hans": "三让徐州", "zh_Hant": "三讓徐州"}}, {"id": "sul-chwi-han-jang-bi", "g": 3, "tier": "common", "name": {"ko": "술 취한 장비", "en": "Zhang Fei in His Cups", "es_419": "Zhang Fei, borracho", "it": "Zhang Fei ubriaco", "ja": "酔いどれ張飛", "mn": "Согтуу Чжан Фэй", "pt_BR": "Zhang Fei Embriagado", "pt_PT": "Zhang Fei Embriagado", "zh_Hans": "醉酒的张飞", "zh_Hant": "醉酒的張飛"}}, {"id": "won-mun-sa-geuk", "g": 3, "tier": "rare", "name": {"ko": "백오십 보의 화살", "en": "The Arrow at 150 Paces", "es_419": "La flecha de los 150 pasos", "it": "La freccia a centocinquanta passi", "ja": "百五十歩の矢", "mn": "Зуун тавин алхмын сум", "pt_BR": "Flecha a Cento e Cinquenta Passos", "pt_PT": "Uma Flecha a 150 Passos", "zh_Hans": "一百五十步的一箭", "zh_Hant": "一百五十步的箭"}}, {"id": "gong-yung-gwa-tae-sa-ja", "g": 3, "tier": "rare", "name": {"ko": "홀로 포위를 뚫다", "en": "Through the Siege Alone", "es_419": "Solo a través del cerco", "it": "Da solo attraverso l'assedio", "ja": "単騎、囲みを破る", "mn": "Ганцаараа бүслэлтийг нэвтлэв", "pt_BR": "Sozinho Através do Cerco", "pt_PT": "Sozinho Através do Cerco", "zh_Hans": "单骑突围", "zh_Hant": "單騎突圍"}}, {"id": "in-jung-yeo-po-ma-jung-jeok-to", "g": 1, "tier": "legend", "name": {"ko": "사람 중엔 여포, 말 중엔 적토", "en": "Lü Bu and Red Hare", "es_419": "Lü Bu y Liebre Roja, sin igual", "it": "Lü Bu e Lepre Rossa", "ja": "人中の呂布、馬中の赤兎", "mn": "Хүнд Люй Бу, морьд Читу", "pt_BR": "Lü Bu e o Lebre Vermelha", "pt_PT": "Entre os Homens, Lü Bu", "zh_Hans": "人中吕布，马中赤兔", "zh_Hant": "人中呂布，馬中赤兔"}}, {"id": "ham-jin-yeong", "g": 3, "tier": "common", "name": {"ko": "깨지 못한 진은 없다", "en": "No Line It Could Not Break", "es_419": "No hubo línea que no rompieran", "it": "Nessuna linea resiste", "ja": "破れぬ陣はなし", "mn": "Эвдэж чадаагүй эгнээ гэж үгүй", "pt_BR": "Nenhuma Linha Resistiu", "pt_PT": "Nenhuma Formação Lhe Resistiu", "zh_Hans": "无坚不摧", "zh_Hant": "無陣不破"}}, {"id": "ha-bi-seong-baek-mun-ru", "g": 3, "tier": "rare", "name": {"ko": "여포, 백문루에 묶이다", "en": "Lü Bu Bound at White Gate", "es_419": "Lü Bu, atado en la Puerta Blanca", "it": "Lü Bu legato alla Porta Bianca", "ja": "呂布、白門楼に縛らる", "mn": "Люй Бу Байменьлоуд хүлэгдэв", "pt_BR": "Lü Bu Amarrado em Baimen", "pt_PT": "Lü Bu Amarrado na Torre Branca", "zh_Hans": "吕布被缚白门楼", "zh_Hant": "呂布受縛白門樓"}}, {"id": "jin-deung-bu-ja", "g": 3, "tier": "rare", "name": {"ko": "두 얼굴의 부자", "en": "Father and Son of Two Faces", "es_419": "Padre e hijo de dos caras", "it": "Padre e figlio dalla doppia faccia", "ja": "二つの顔の父子", "mn": "Хоёр нүүртэй эцэг хүү", "pt_BR": "Pai e Filho de Duas Caras", "pt_PT": "Pai e Filho de Duas Caras", "zh_Hans": "两副面孔的父子", "zh_Hant": "兩面的父子"}}, {"id": "won-sul-ching-je", "g": 3, "tier": "common", "name": {"ko": "꿀물 한 그릇", "en": "A Bowl of Honey Water", "es_419": "Un cuenco de agua con miel", "it": "Una ciotola d'acqua e miele", "ja": "一杯の蜜水", "mn": "Нэг аяга балны ус", "pt_BR": "Uma Tigela de Água com Mel", "pt_PT": "Uma Taça de Água com Mel", "zh_Hans": "一碗蜜水", "zh_Hant": "一碗蜜水"}}, {"id": "yeok-gyeong-ham-rak", "g": 3, "tier": "common", "name": {"ko": "불타는 누대", "en": "The Burning Tower", "es_419": "La torre en llamas", "it": "La torre in fiamme", "ja": "燃える楼台", "mn": "Шатаж буй цамхаг", "pt_BR": "A Torre em Chamas", "pt_PT": "A Torre em Chamas", "zh_Hans": "燃烧的高楼", "zh_Hant": "燃燒的高樓"}}, {"id": "sin-jeong-san-ui-il-gi-to", "g": 3, "tier": "rare", "name": {"ko": "손책과 태사자, 맞붙다", "en": "Sun Ce Meets Taishi Ci", "es_419": "Sun Ce contra Taishi Ci", "it": "Sun Ce contro Taishi Ci", "ja": "孫策と太史慈、相打つ", "mn": "Сунь Цэ, Тайши Цы тулав", "pt_BR": "Sun Ce e Taishi Ci se Enfrentam", "pt_PT": "Sun Ce e Taishi Ci Frente a Frente", "zh_Hans": "孙策与太史慈交锋", "zh_Hant": "孫策對決太史慈"}}, {"id": "nae-sa-neun-jang-so-e-ge", "g": 3, "tier": "rare", "name": {"ko": "안은 장소에게, 밖은 주유에게", "en": "Ask Zhang Zhao, Ask Zhou Yu", "es_419": "Dentro, Zhang Zhao; fuera, Zhou Yu", "it": "Dentro Zhang Zhao, fuori Zhou Yu", "ja": "内は張昭、外は周瑜", "mn": "Чжан Чжао ба Чжоу Юй", "pt_BR": "Zhang Zhao Dentro, Zhou Yu Fora", "pt_PT": "Dentro, Zhang Zhao; Fora, Zhou Yu", "zh_Hans": "内事问张昭，外事问周瑜", "zh_Hant": "內問張昭，外問周瑜"}}, {"id": "wan-seong-ui-bam", "g": 2, "tier": "epic", "name": {"ko": "아들과 명마를 잃은 밤", "en": "The Night at Wancheng", "es_419": "La noche que perdió hijo y caballo", "it": "Notte di un figlio e un destriero", "ja": "子と名馬を失った夜", "mn": "Хүү, хүлгээ алдсан шөнө", "pt_BR": "Perdeu Filho e Cavalo numa Noite", "pt_PT": "Perdeu o Filho e o Cavalo", "zh_Hans": "失子丧马之夜", "zh_Hant": "失去愛子與名馬之夜"}}, {"id": "cheong-mae-ja-ju-yeong-ung-ron", "g": 3, "tier": "rare", "name": {"ko": "천하의 영웅은 그대와 나뿐", "en": "Only You and I Are Heroes", "es_419": "Los únicos héroes: tú y yo", "it": "Gli unici eroi siamo voi e io", "ja": "天下の英雄は君と我のみ", "mn": "Баатар гэвэл чи бид хоёр", "pt_BR": "Só Você e Eu Somos Heróis", "pt_PT": "Os Únicos Heróis: Tu e Eu", "zh_Hans": "天下英雄，唯君与操", "zh_Hant": "天下英雄唯你我"}}, {"id": "ui-dae-jo", "g": 1, "tier": "legend", "name": {"ko": "옷 띠 속의 밀서", "en": "The Secret Edict in the Sash", "es_419": "El edicto en el cinturón", "it": "Il decreto nella cintura", "ja": "衣帯の密書", "mn": "Бүсэн доторх нууц зарлиг", "pt_BR": "O Decreto no Cinturão", "pt_PT": "O Édito Escondido no Cinto", "zh_Hans": "衣带中的密诏", "zh_Hant": "衣帶中的密詔"}}, {"id": "to-san-ui-se-ga-ji-yak-sok", "g": 2, "tier": "epic", "name": {"ko": "관우의 세 가지 약속", "en": "Guan Yu's Three Conditions", "es_419": "Las tres condiciones de Guan Yu", "it": "Le tre condizioni di Guan Yu", "ja": "関羽の三つの約束", "mn": "Гуань Юйн гурван болзол", "pt_BR": "As Três Condições de Guan Yu", "pt_PT": "As Três Condições de Guan Yu", "zh_Hans": "关羽的三个约定", "zh_Hant": "關羽的三個約定"}}, {"id": "sip-seung-sip-pae-ron", "g": 3, "tier": "rare", "name": {"ko": "이길 이유 열 가지", "en": "Ten Reasons to Win", "es_419": "Diez razones para vencer", "it": "Dieci ragioni per vincere", "ja": "勝つ理由は十", "mn": "Ялах арван шалтгаан", "pt_BR": "Dez Razões para Vencer", "pt_PT": "Dez Razões para Vencer", "zh_Hans": "十个必胜的理由", "zh_Hant": "十個必勝的理由"}}, {"id": "wang-jwa-ji-jae", "g": 3, "tier": "rare", "name": {"ko": "조조의 장자방", "en": "Cao Cao's Zhang Liang", "es_419": "El Zhang Liang de Cao Cao", "it": "Lo Zhang Liang di Cao Cao", "ja": "曹操の子房", "mn": "Цао Цаогийн Чжан Лян", "pt_BR": "O Zhang Liang de Cao Cao", "pt_PT": "O Zifang de Cao Cao", "zh_Hans": "曹操的子房", "zh_Hant": "曹操的張子房"}}, {"id": "won-so-ui-mo-sa-deul", "g": 3, "tier": "rare", "name": {"ko": "듣지 않는 주군", "en": "The Lord Who Would Not Listen", "es_419": "El señor que no escuchaba", "it": "Il signore che non ascoltava", "ja": "耳を貸さぬ主君", "mn": "Сонсдоггүй эзэн", "pt_BR": "O Senhor que Não Ouvia", "pt_PT": "O Senhor que Não Escutava", "zh_Hans": "不肯听的主公", "zh_Hant": "不肯聽的主公"}}, {"id": "ha-buk-ui-du-gi-dung", "g": 3, "tier": "common", "name": {"ko": "안량과 문추", "en": "Yan Liang and Wen Chou", "es_419": "Yan Liang y Wen Chou", "it": "Yan Liang e Wen Chou", "ja": "顔良と文醜", "mn": "Янь Лян, Вэнь Чоу", "pt_BR": "Yan Liang e Wen Chou", "pt_PT": "Yan Liang e Wen Chou", "zh_Hans": "颜良与文丑", "zh_Hant": "顏良與文醜"}}, {"id": "gwan-do-dae-jeon", "g": 1, "tier": "legend", "name": {"ko": "관도대전", "en": "Battle of Guandu", "es_419": "La batalla de Guandu", "it": "La battaglia di Guandu", "ja": "官渡の戦い", "mn": "Гуаньдугийн их тулаан", "pt_BR": "Batalha de Guandu", "pt_PT": "A Batalha de Guandu", "zh_Hans": "官渡之战", "zh_Hant": "官渡之戰"}}, {"id": "o-so-gi-seup", "g": 3, "tier": "rare", "name": {"ko": "군량고를 불태우다", "en": "Burning the Granary", "es_419": "Fuego en los graneros de Wuchao", "it": "Bruciare i granai", "ja": "兵糧庫を焼く", "mn": "Тэжээлийн агуулахыг шатаах", "pt_BR": "Os Celeiros em Chamas", "pt_PT": "Os Celeiros em Chamas", "zh_Hans": "火烧粮仓", "zh_Hant": "火燒糧倉"}}, {"id": "o-gwan-cham-yuk-jang", "g": 1, "tier": "realm", "name": {"ko": "다섯 관문, 여섯 장수", "en": "Five Passes, Six Generals", "es_419": "Cinco pasos, seis generales", "it": "Cinque passi, sei generali", "ja": "五つの関、六人の将", "mn": "Таван хаалга, зургаан жанжин", "pt_BR": "Cinco Passos, Seis Generais", "pt_PT": "Cinco Passagens, Seis Generais", "zh_Hans": "五道关隘，六员大将", "zh_Hant": "五道關口，六員大將"}}, {"id": "go-seong-ui-jae-hoe", "g": 1, "tier": "legend", "name": {"ko": "형제, 다시 모이다", "en": "Brothers Reunited", "es_419": "Los hermanos se reencuentran", "it": "I fratelli di nuovo uniti", "ja": "兄弟、ふたたび集う", "mn": "Ах дүүс дахин нийлэв", "pt_BR": "Os Irmãos se Reencontram", "pt_PT": "Os Irmãos Reencontram-se", "zh_Hans": "兄弟重聚", "zh_Hant": "兄弟重聚"}}, {"id": "bal-si-dam-jeong", "g": 3, "tier": "rare", "name": {"ko": "화살을 뽑아 눈을 삼키다", "en": "He Ate His Own Eye", "es_419": "Se tragó su propio ojo", "it": "Via la freccia, giù l'occhio", "ja": "矢を抜き、目を喰らう", "mn": "Сумаа сугалж нүдээ залгив", "pt_BR": "Arrancou a Flecha, Engoliu o Olho", "pt_PT": "Arrancar a Flecha, Engolir o Olho", "zh_Hans": "拔箭吞睛", "zh_Hant": "拔箭吞眼"}}, {"id": "baek-rang-san", "g": 1, "tier": "legend", "name": {"ko": "북방 끝의 싸움", "en": "Battle of White Wolf Mountain", "es_419": "Batalla en el confín del norte", "it": "La battaglia ai confini del nord", "ja": "北の果ての戦い", "mn": "Хойд хязгаарын тулаан", "pt_BR": "Batalha no Extremo Norte", "pt_PT": "Combate no Extremo Norte", "zh_Hans": "北方尽头之战", "zh_Hant": "北方盡頭之戰"}}, {"id": "jeok-ro-ui-dan-gye-do-yak", "g": 3, "tier": "rare", "name": {"ko": "적로, 강을 뛰어넘다", "en": "Dilu Leaps the River", "es_419": "Dilu salta el río", "it": "Dilu salta il torrente", "ja": "的盧、檀渓を跳ぶ", "mn": "Дилу голыг харайв", "pt_BR": "Dilu Salta o Rio", "pt_PT": "Dilu Salta o Rio", "zh_Hans": "的卢跃过檀溪", "zh_Hant": "的盧躍過檀溪"}}, {"id": "pal-mun-geum-swae-jin", "g": 3, "tier": "rare", "name": {"ko": "여덟 문의 진법", "en": "The Eight Gates Formation", "es_419": "La formación de las ocho puertas", "it": "Lo schieramento delle otto porte", "ja": "八つの門の陣", "mn": "Найман хаалганы байрлал", "pt_BR": "A Formação das Oito Portas", "pt_PT": "A Formação das Oito Portas", "zh_Hans": "八门之阵", "zh_Hant": "八門之陣"}}, {"id": "seo-seo-ui-eo-meo-ni", "g": 1, "tier": "legend", "name": {"ko": "서서의 어머니", "en": "Xu Shu's Mother", "es_419": "La madre de Xu Shu", "it": "La madre di Xu Shu", "ja": "徐庶の母", "mn": "Сюй Шугийн эх", "pt_BR": "A Mãe de Xu Shu", "pt_PT": "A Mãe de Xu Shu", "zh_Hans": "徐庶之母", "zh_Hant": "徐庶之母"}}, {"id": "sam-go-cho-ryeo", "g": 1, "tier": "realm", "name": {"ko": "삼고초려", "en": "Three Visits to the Cottage", "es_419": "Tres visitas a la cabaña de paja", "it": "Tre visite alla capanna di paglia", "ja": "三顧の礼", "mn": "Гурван удаа зочилсон овоохой", "pt_BR": "Três Visitas à Cabana de Palha", "pt_PT": "Três Visitas à Cabana de Colmo", "zh_Hans": "三顾茅庐", "zh_Hant": "三顧茅廬"}}, {"id": "bak-mang-pa-ui-bul", "g": 1, "tier": "realm", "name": {"ko": "제갈량의 첫 계책", "en": "Zhuge Liang's First Plan", "es_419": "El primer plan de Zhuge Liang", "it": "Il primo piano di Zhuge Liang", "ja": "諸葛亮の初陣", "mn": "Чжугэ Ляны анхны заль", "pt_BR": "O Primeiro Plano de Zhuge Liang", "pt_PT": "O Primeiro Plano de Zhuge Liang", "zh_Hans": "诸葛亮的第一计", "zh_Hant": "諸葛亮的第一計"}}, {"id": "hyeong-ju-ui-hang-bok", "g": 3, "tier": "common", "name": {"ko": "형주를 바치다", "en": "Jing Province Surrenders", "es_419": "La entrega de Jing", "it": "Jingzhou consegnata", "ja": "荊州を差し出す", "mn": "Цзинчжоуг өргөн барив", "pt_BR": "Jing Entregue", "pt_PT": "A Entrega de Jingzhou", "zh_Hans": "献出荆州", "zh_Hant": "獻出荊州"}}, {"id": "jang-pan-pa-dan-gi-gu-ju", "g": 3, "tier": "rare", "name": {"ko": "백만 대군 속의 조운", "en": "Zhao Yun at Changban", "es_419": "Zhao Yun entre un millón", "it": "Zhao Yun tra un milione di nemici", "ja": "百万の軍中の趙雲", "mn": "Сая цэргийн дундах Чжао Юнь", "pt_BR": "Zhao Yun Entre um Milhão", "pt_PT": "Zhao Yun Entre Um Milhão", "zh_Hans": "百万军中的赵云", "zh_Hant": "百萬軍中的趙雲"}}, {"id": "jang-pan-gyo-ui-il-gal", "g": 1, "tier": "legend", "name": {"ko": "다리 위의 호통", "en": "The Roar on the Bridge", "es_419": "El grito sobre el puente", "it": "Il ruggito sul ponte", "ja": "橋上の大喝", "mn": "Гүүрэн дээрх хашгираан", "pt_BR": "O Brado Sobre a Ponte", "pt_PT": "O Brado Sobre a Ponte", "zh_Hans": "桥上一声吼", "zh_Hant": "橋上一聲喝"}}, {"id": "sang-ok-chu-je", "g": 3, "tier": "rare", "name": {"ko": "사다리를 치우다", "en": "Removing the Ladder", "es_419": "Quitar la escalera", "it": "Via la scala", "ja": "梯子を外す", "mn": "Шатыг авч хаяв", "pt_BR": "Retirada a Escada", "pt_PT": "Retirar a Escada", "zh_Hans": "撤去梯子", "zh_Hant": "撤去梯子"}}, {"id": "no-suk-ui-hap-jong", "g": 1, "tier": "legend", "name": {"ko": "노숙, 동맹을 맺다", "en": "Lu Su Forges an Alliance", "es_419": "Lu Su sella la alianza", "it": "Lu Su stringe l'alleanza", "ja": "魯粛、同盟を結ぶ", "mn": "Лу Су холбоо байгуулав", "pt_BR": "Lu Su Firma a Aliança", "pt_PT": "Lu Su Forja a Aliança", "zh_Hans": "鲁肃结盟", "zh_Hant": "魯肅締結同盟"}}, {"id": "seol-jeon-gun-yu", "g": 3, "tier": "rare", "name": {"ko": "말로 선비들을 꺾다", "en": "Debating the Scholars", "es_419": "Venció a los letrados con palabras", "it": "Sconfiggere i letterati a parole", "ja": "弁舌で儒者を論破す", "mn": "Үгээр эрдэмтдийг дийлэв", "pt_BR": "Duelo de Palavras com os Letrados", "pt_PT": "Vencer os Letrados com Palavras", "zh_Hans": "舌战群儒", "zh_Hant": "舌戰群儒"}}, {"id": "chaek-sang-eul-be-da", "g": 2, "tier": "epic", "name": {"ko": "책상을 베다", "en": "Cutting the Desk", "es_419": "El tajo en la mesa", "it": "Il tavolo spezzato", "ja": "机を斬る", "mn": "Ширээг цавчив", "pt_BR": "A Espada Corta a Mesa", "pt_PT": "A Mesa Cortada", "zh_Hans": "拔剑斫案", "zh_Hant": "拔劍斬案"}}, {"id": "gun-yeong-hoe", "g": 3, "tier": "rare", "name": {"ko": "술자리의 가짜 편지", "en": "The Forged Letter at the Feast", "es_419": "La carta falsa del banquete", "it": "La lettera falsa del banchetto", "ja": "宴席の偽手紙", "mn": "Найран дээрх хуурамч захидал", "pt_BR": "A Carta Falsa no Banquete", "pt_PT": "A Carta Falsa do Banquete", "zh_Hans": "酒宴上的假信", "zh_Hant": "酒席上的假信"}}, {"id": "cho-seon-cha-jeon", "g": 2, "tier": "epic", "name": {"ko": "풀배로 화살을 빌리다", "en": "Borrowing Arrows with Straw", "es_419": "Flechas con barcos de paja", "it": "Frecce prese in prestito", "ja": "草船で矢を借りる", "mn": "Сүрэл завиар сум зээлэх", "pt_BR": "Flechas com Barcos de Palha", "pt_PT": "Pedir Flechas com Barcos de Palha", "zh_Hans": "草船借箭", "zh_Hant": "草船借箭"}}, {"id": "go-yuk-ji-chaek", "g": 2, "tier": "epic", "name": {"ko": "고육지책", "en": "The Self-Inflicted Wound", "es_419": "La estratagema del sufrimiento", "it": "Lo stratagemma della carne ferita", "ja": "苦肉の策", "mn": "Махаа зовоох заль", "pt_BR": "O Estratagema da Própria Carne", "pt_PT": "A Estratégia da Carne Ferida", "zh_Hans": "苦肉计", "zh_Hant": "苦肉計"}}, {"id": "bang-tong-ui-yeon-hwan-gye", "g": 3, "tier": "rare", "name": {"ko": "쇠사슬로 묶은 배", "en": "The Chained Ships", "es_419": "Barcos atados con cadenas", "it": "Navi incatenate", "ja": "鎖でつないだ船", "mn": "Гинжээр холбосон завьнууд", "pt_BR": "Navios Presos por Correntes", "pt_PT": "Barcos Presos por Correntes", "zh_Hans": "铁索连舟", "zh_Hant": "鐵鍊鎖船"}}, {"id": "chil-seong-dan-ui-dong-nam-pung", "g": 1, "tier": "legend", "name": {"ko": "동남풍을 부르다", "en": "Calling the Southeast Wind", "es_419": "Invocar el viento del sureste", "it": "Evocare il vento di sud-est", "ja": "東南の風を呼ぶ", "mn": "Зүүн өмнөдийн салхийг дуудах", "pt_BR": "Invocando o Vento Sudeste", "pt_PT": "Invocar o Vento de Sudeste", "zh_Hans": "借东风", "zh_Hant": "借東風"}}, {"id": "jeok-byeok-dae-jeon", "g": 1, "tier": "legend", "name": {"ko": "적벽대전", "en": "Battle of Red Cliffs", "es_419": "La batalla de los Acantilados Rojos", "it": "La battaglia delle Scogliere Rosse", "ja": "赤壁の戦い", "mn": "Чибигийн их тулаан", "pt_BR": "Batalha dos Penhascos Vermelhos", "pt_PT": "A Batalha das Falésias Vermelhas", "zh_Hans": "赤壁大战", "zh_Hant": "赤壁之戰"}}, {"id": "hwa-yong-do", "g": 3, "tier": "rare", "name": {"ko": "관우, 길을 열다", "en": "Guan Yu Opens the Road", "es_419": "Guan Yu abre el paso", "it": "Guan Yu apre la strada", "ja": "関羽、道を開く", "mn": "Гуань Юй зам тавьж өгөв", "pt_BR": "Guan Yu Abre o Caminho", "pt_PT": "Guan Yu Abre o Caminho", "zh_Hans": "关羽放行", "zh_Hant": "關羽讓路"}}, {"id": "nam-gun-gong-bang", "g": 3, "tier": "rare", "name": {"ko": "주유, 화살을 맞다", "en": "Zhou Yu Takes an Arrow", "es_419": "Zhou Yu recibe una flecha", "it": "Zhou Yu colpito dalla freccia", "ja": "周瑜、矢を受ける", "mn": "Чжоу Юй суманд оногдов", "pt_BR": "Zhou Yu Ferido por uma Flecha", "pt_PT": "Zhou Yu Atingido por uma Flecha", "zh_Hans": "周瑜中箭", "zh_Hant": "周瑜中箭"}}, {"id": "sam-gi-ju-yu", "g": 3, "tier": "rare", "name": {"ko": "하늘은 어찌 나를 낳고…", "en": "Why Make Me, Then Him?", "es_419": "¿Por qué nació también él?", "it": "Perché il Cielo mi fece nascere…", "ja": "天はなぜ亮をも生んだ", "mn": "Тэнгэр яахин намайг төрүүлээд…", "pt_BR": "Por que o Céu nos Fez a Ambos", "pt_PT": "Porque Fez o Céu os Dois…", "zh_Hans": "既生瑜，何生亮", "zh_Hant": "既生瑜，何生亮"}}, {"id": "jang-sa-ui-no-jang", "g": 3, "tier": "rare", "name": {"ko": "예순의 황충", "en": "Huang Zhong at Sixty", "es_419": "Huang Zhong, a los sesenta", "it": "Huang Zhong, sessant'anni", "ja": "六十の黄忠", "mn": "Жаран настай Хуан Чжун", "pt_BR": "Huang Zhong aos Sessenta", "pt_PT": "Huang Zhong aos Sessenta", "zh_Hans": "六十岁的黄忠", "zh_Hant": "六十歲的黃忠"}}, {"id": "gam-ro-sa", "g": 2, "tier": "epic", "name": {"ko": "진짜가 된 혼인", "en": "A Marriage Made Real", "es_419": "La boda que se volvió real", "it": "Il matrimonio diventato vero", "ja": "まことになった婚礼", "mn": "Үнэн болсон гэрлэлт", "pt_BR": "O Casamento que Virou Verdade", "pt_PT": "O Casamento que Ficou a Sério", "zh_Hans": "弄假成真的婚事", "zh_Hant": "弄假成真的婚事"}}, {"id": "dong-jak-dae-bu", "g": 3, "tier": "common", "name": {"ko": "조식의 노래", "en": "Cao Zhi's Song", "es_419": "El poema de Cao Zhi", "it": "Il canto di Cao Zhi", "ja": "曹植の賦", "mn": "Цао Чжигийн дуулал", "pt_BR": "O Poema de Cao Zhi", "pt_PT": "O Canto de Cao Zhi", "zh_Hans": "曹植之赋", "zh_Hant": "曹植之賦"}}, {"id": "dong-gwan-ui-ma-cho", "g": 1, "tier": "legend", "name": {"ko": "수염을 자른 조조", "en": "Cao Cao Cuts His Beard", "es_419": "Cao Cao se corta la barba", "it": "Cao Cao si taglia la barba", "ja": "髭を切った曹操", "mn": "Сахлаа тайрсан Цао Цао", "pt_BR": "Cao Cao Corta a Barba", "pt_PT": "Cao Cao Corta a Barba", "zh_Hans": "割须弃袍", "zh_Hant": "割鬚棄袍的曹操"}}, {"id": "seo-cheon-ji-do", "g": 3, "tier": "rare", "name": {"ko": "지도 한 장", "en": "A Single Map", "es_419": "Un solo mapa", "it": "Una sola mappa", "ja": "一枚の地図", "mn": "Нэг хуудас газрын зураг", "pt_BR": "Um Único Mapa", "pt_PT": "Um Único Mapa", "zh_Hans": "一张地图", "zh_Hant": "一張地圖"}}, {"id": "nak-bong-pa", "g": 2, "tier": "epic", "name": {"ko": "봉황이 떨어지다", "en": "The Fallen Phoenix", "es_419": "Cae el Fénix", "it": "La caduta della Fenice", "ja": "鳳凰、落つ", "mn": "Галт шувуу унав", "pt_BR": "A Queda da Fênix", "pt_PT": "A Queda da Fénix", "zh_Hans": "凤雏坠落", "zh_Hant": "鳳凰墜落"}}, {"id": "ui-seok-eom-an", "g": 3, "tier": "rare", "name": {"ko": "감동을 주고 충신을 얻다", "en": "Sparing Yan Yan", "es_419": "Ganar a un leal con respeto", "it": "Commuovere e conquistare", "ja": "義をもって厳顔を放つ", "mn": "Сэтгэл хөдөлгөж үнэнчийг олов", "pt_BR": "Comovido, Ganhou um Leal", "pt_PT": "Comover para Ganhar um Leal", "zh_Hans": "以义服忠臣", "zh_Hant": "以義感動忠臣"}}, {"id": "ga-maeng-gwan-ya-jeon", "g": 2, "tier": "epic", "name": {"ko": "횃불 아래의 승부", "en": "Duel by Torchlight", "es_419": "Duelo a la luz de las antorchas", "it": "Il duello alla luce delle torce", "ja": "松明の下の勝負", "mn": "Бамбарын доорх тулаан", "pt_BR": "Duelo à Luz das Tochas", "pt_PT": "Duelo à Luz das Tochas", "zh_Hans": "火把下的胜负", "zh_Hant": "火把下的勝負"}}, {"id": "ik-ju-ui-yu-jang", "g": 3, "tier": "rare", "name": {"ko": "난세에 어울리지 않던 주인", "en": "A Lord Unfit for Chaos", "es_419": "Un señor fuera de su tiempo", "it": "Un signore fuori dal suo tempo", "ja": "乱世に似合わぬ主", "mn": "Самуун үед тохироогүй эзэн", "pt_BR": "Um Senhor Fora de seu Tempo", "pt_PT": "Um Senhor Fora do Seu Tempo", "zh_Hans": "不合乱世的主公", "zh_Hant": "不合亂世的主人"}}, {"id": "dan-do-bu-hoe", "g": 3, "tier": "rare", "name": {"ko": "칼 한 자루면 충분하다", "en": "One Blade Is Enough", "es_419": "Basta una sola espada", "it": "Basta una spada", "ja": "刀一本あれば足りる", "mn": "Ганц илд хангалттай", "pt_BR": "Basta uma Espada", "pt_PT": "Basta Uma Espada", "zh_Hans": "一把刀足矣", "zh_Hant": "一把刀就夠了"}}, {"id": "yu-su-gu", "g": 3, "tier": "rare", "name": {"ko": "아들을 낳으려면 손권처럼", "en": "A Son Like Sun Quan", "es_419": "Un hijo como Sun Quan", "it": "Un figlio come Sun Quan", "ja": "子を生まば孫権の如く", "mn": "Хүү төрүүлбэл Сунь Цюань шиг", "pt_BR": "Um Filho Como Sun Quan", "pt_PT": "Um Filho Como Sun Quan", "zh_Hans": "生子当如孙仲谋", "zh_Hant": "生子當如孫仲謀"}}, {"id": "bin-chan-hap", "g": 3, "tier": "rare", "name": {"ko": "빈 찬합", "en": "The Empty Food Box", "es_419": "La caja vacía", "it": "La scatola vuota", "ja": "空の器", "mn": "Хоосон хоолны сав", "pt_BR": "A Caixa Vazia", "pt_PT": "A Caixa Vazia", "zh_Hans": "空食盒", "zh_Hant": "空空的食盒"}}, {"id": "baek-gi-geop-wi-yeong", "g": 1, "tier": "legend", "name": {"ko": "기병 백 명의 야습", "en": "A Hundred Riders by Night", "es_419": "El asalto nocturno de cien jinetes", "it": "Cento cavalieri nella notte", "ja": "百騎の夜襲", "mn": "Зуун морьтны шөнийн дайралт", "pt_BR": "Ataque Noturno de Cem Cavaleiros", "pt_PT": "Cem Cavaleiros na Noite", "zh_Hans": "百骑夜袭", "zh_Hant": "百騎夜襲"}}, {"id": "hap-bi-so-yo-jin", "g": 1, "tier": "legend", "name": {"ko": "울음을 그치게 한 이름", "en": "The Name That Stops Tears", "es_419": "El nombre que callaba el llanto", "it": "Il nome che zittiva i bambini", "ja": "泣く子も黙る名", "mn": "Уйлахыг зогсоосон нэр", "pt_BR": "O Nome que Calava o Choro", "pt_PT": "O Nome que Calava o Choro", "zh_Hans": "止住啼哭的名字", "zh_Hant": "止住哭聲的名字"}}, {"id": "gwal-mok-sang-dae", "g": 2, "tier": "epic", "name": {"ko": "괄목상대", "en": "Seeing with New Eyes", "es_419": "Mirar con otros ojos", "it": "Strofinarsi gli occhi", "ja": "刮目して相待すべし", "mn": "Нүдээ нухаж дахин харах", "pt_BR": "Olhos Esfregados de Espanto", "pt_PT": "Esfregar os Olhos e Voltar a Ver", "zh_Hans": "刮目相待", "zh_Hant": "刮目相看"}}, {"id": "jeong-gun-san", "g": 1, "tier": "legend", "name": {"ko": "절대 노인을 무시하지 마라", "en": "Never Underestimate an Old Man", "es_419": "Nunca subestimes a un anciano", "it": "Mai sottovalutare un vecchio", "ja": "老将を侮るなかれ", "mn": "Хөгшчүүдийг бүү басамжил", "pt_BR": "Nunca Subestime um Velho", "pt_PT": "Nunca Subestimes um Velho", "zh_Hans": "莫小看老将", "zh_Hant": "千萬別小看老人"}}, {"id": "gye-reuk", "g": 3, "tier": "common", "name": {"ko": "계륵", "en": "Chicken Ribs", "es_419": "Costilla de pollo", "it": "Costola di pollo", "ja": "鶏肋", "mn": "Тахианы хавирга", "pt_BR": "Costela de Galinha", "pt_PT": "Costelas de Galinha", "zh_Hans": "鸡肋", "zh_Hant": "雞肋"}}, {"id": "su-eom-chil-gun", "g": 3, "tier": "rare", "name": {"ko": "일곱 군을 삼킨 물", "en": "Flooding the Seven Armies", "es_419": "El agua que tragó siete ejércitos", "it": "L'acqua che inghiottì sette armate", "ja": "七軍を呑んだ水", "mn": "Долоон цэргийг залгисан ус", "pt_BR": "Águas que Tragaram Sete Exércitos", "pt_PT": "A Cheia que Engoliu Sete Exércitos", "zh_Hans": "吞没七军的大水", "zh_Hant": "吞沒七軍的大水"}}, {"id": "gwan-eul-men-bang-deok", "g": 3, "tier": "rare", "name": {"ko": "관을 멘 방덕", "en": "Pang De and His Coffin", "es_419": "Pang De y su ataúd", "it": "Pang De e la bara", "ja": "棺を担ぐ龐徳", "mn": "Авс үүрсэн Пан Дэ", "pt_BR": "Pang De e seu Caixão", "pt_PT": "Pang De e o Caixão", "zh_Hans": "抬棺出战的庞德", "zh_Hant": "抬棺出戰的龐德"}}, {"id": "baek-ui-do-gang", "g": 1, "tier": "legend", "name": {"ko": "흰 옷을 입고 강을 건너다", "en": "Crossing the River in White", "es_419": "Cruzar el río vestidos de blanco", "it": "Attraverso il fiume in bianco", "ja": "白衣、江を渡る", "mn": "Цагаан хувцастай голыг гатлав", "pt_BR": "Vestidos de Branco Cruzam o Rio", "pt_PT": "Atravessar o Rio de Branco", "zh_Hans": "白衣渡江", "zh_Hant": "白衣渡江"}}, {"id": "maek-seong", "g": 2, "tier": "epic", "name": {"ko": "관우가 붙잡히다", "en": "Guan Yu Is Captured", "es_419": "La captura de Guan Yu", "it": "La cattura di Guan Yu", "ja": "関羽、捕らわる", "mn": "Гуань Юй баригдав", "pt_BR": "Guan Yu é Capturado", "pt_PT": "Guan Yu É Capturado", "zh_Hans": "关羽被擒", "zh_Hant": "關羽被擒"}}, {"id": "su-seon-dae", "g": 3, "tier": "rare", "name": {"ko": "사백 년이 끝나다", "en": "Four Centuries End", "es_419": "Fin de cuatro siglos", "it": "La fine dei quattrocento anni", "ja": "四百年の終わり", "mn": "Дөрвөн зуун жил өндөрлөв", "pt_BR": "Fim de Quatrocentos Anos", "pt_PT": "Quatrocentos Anos Chegam ao Fim", "zh_Hans": "四百年终结", "zh_Hant": "四百年的終結"}}, {"id": "chil-bo-si", "g": 3, "tier": "common", "name": {"ko": "일곱 걸음의 시", "en": "Poem of Seven Steps", "es_419": "El poema de los siete pasos", "it": "La poesia dei sette passi", "ja": "七歩の詩", "mn": "Долоон алхмын шүлэг", "pt_BR": "O Poema dos Sete Passos", "pt_PT": "O Poema dos Sete Passos", "zh_Hans": "七步之诗", "zh_Hant": "七步之詩"}}, {"id": "a-beo-ji-ui-won-su", "g": 1, "tier": "legend", "name": {"ko": "아버지의 이름으로", "en": "In Their Fathers' Names", "es_419": "En nombre de los padres", "it": "Nel nome dei padri", "ja": "父の名にかけて", "mn": "Эцгүүдийн нэрээр", "pt_BR": "Em Nome dos Pais", "pt_PT": "Em Nome dos Pais", "zh_Hans": "以父之名", "zh_Hant": "以父親之名"}}, {"id": "o-gye-ui-man-wang", "g": 3, "tier": "rare", "name": {"ko": "감녕을 쓰러뜨린 화살", "en": "The Arrow That Felled Gan Ning", "es_419": "La flecha que abatió a Gan Ning", "it": "La freccia che abbatté Gan Ning", "ja": "甘寧を射倒した矢", "mn": "Гань Ниныг унагасан сум", "pt_BR": "A Flecha que Derrubou Gan Ning", "pt_PT": "A Flecha que Derrubou Gan Ning", "zh_Hans": "射倒甘宁的一箭", "zh_Hant": "射倒甘寧之箭"}}, {"id": "i-reung-dae-jeon", "g": 1, "tier": "legend", "name": {"ko": "칠백 리를 태운 불", "en": "Battle of Yiling", "es_419": "El fuego de setecientos li", "it": "Il fuoco lungo settecento li", "ja": "七百里を焼いた炎", "mn": "Долоон зуун газрыг шатаасан гал", "pt_BR": "O Fogo de Setecentos Li", "pt_PT": "O Fogo que Varreu Setecentos Li", "zh_Hans": "火烧七百里", "zh_Hant": "焚盡七百里的火"}}, {"id": "baek-je-seong-tak-go", "g": 3, "tier": "rare", "name": {"ko": "유비가 운명하다", "en": "Liu Bei's Final Charge", "es_419": "La muerte de Liu Bei", "it": "Gli ultimi giorni di Liu Bei", "ja": "劉備、逝く", "mn": "Лю Бэй таалал төгсөв", "pt_BR": "A Morte de Liu Bei", "pt_PT": "A Morte de Liu Bei", "zh_Hans": "刘备驾崩", "zh_Hant": "劉備辭世"}}, {"id": "seo-seong-ui-ga-jja-seong-byeok", "g": 3, "tier": "common", "name": {"ko": "서성의 가짜 성벽", "en": "Xu Sheng's False Walls", "es_419": "La falsa muralla de Xu Sheng", "it": "Le false mura di Xu Sheng", "ja": "徐盛の偽りの城壁", "mn": "Сюй Шэнгийн хуурамч хэрэм", "pt_BR": "As Falsas Muralhas de Xu Sheng", "pt_PT": "As Falsas Muralhas de Xu Sheng", "zh_Hans": "徐盛的假城墙", "zh_Hant": "徐盛的假城牆"}}, {"id": "chil-jong-chil-geum", "g": 3, "tier": "rare", "name": {"ko": "일곱 번 잡고 일곱 번 놓아주다", "en": "Seven Times Caught and Freed", "es_419": "Siete veces preso, siete libre", "it": "Sette catture, sette rilasci", "ja": "七度捕らえ、七度放つ", "mn": "Долоо барьж долоо суллав", "pt_BR": "Sete Vezes Preso, Sete Vezes Solto", "pt_PT": "Sete Vezes Preso, Sete Libertado", "zh_Hans": "七擒七纵", "zh_Hant": "七擒七縱"}}, {"id": "chul-sa-pyo", "g": 2, "tier": "epic", "name": {"ko": "출사표", "en": "The Memorial on Deployment", "es_419": "El memorial de la campaña", "it": "Il memoriale della spedizione", "ja": "出師の表", "mn": "Аянд мордох айлтгал", "pt_BR": "O Memorial de Partida", "pt_PT": "O Memorial da Partida", "zh_Hans": "出师表", "zh_Hant": "出師表"}}, {"id": "o-du-mi-do", "g": 3, "tier": "common", "name": {"ko": "쌀 다섯 말의 교단", "en": "The Five Pecks of Rice", "es_419": "La secta de los cinco celemines", "it": "La setta delle cinque staia", "ja": "米五斗の教団", "mn": "Таван шанага будааны шашин", "pt_BR": "A Seita das Cinco Medidas", "pt_PT": "A Seita das Cinco Medidas de Arroz", "zh_Hans": "五斗米之教", "zh_Hant": "五斗米的教團"}}, {"id": "cheon-su-ui-gang-yu", "g": 3, "tier": "rare", "name": {"ko": "제갈량, 강유를 만나다", "en": "Zhuge Liang Meets Jiang Wei", "es_419": "Zhuge Liang conoce a Jiang Wei", "it": "Zhuge Liang incontra Jiang Wei", "ja": "諸葛亮、姜維を得る", "mn": "Чжугэ Лян Цзян Вэйтэй учрав", "pt_BR": "Zhuge Liang Encontra Jiang Wei", "pt_PT": "Zhuge Liang Encontra Jiang Wei", "zh_Hans": "诸葛亮遇姜维", "zh_Hant": "諸葛亮得姜維"}}, {"id": "ga-jeong", "g": 2, "tier": "epic", "name": {"ko": "산 위에 진을 치다", "en": "Camp on the Hilltop", "es_419": "Acampar en la cima", "it": "L'accampamento sulla collina", "ja": "山上に陣を敷く", "mn": "Уулан дээр буудаллав", "pt_BR": "Acampamento no Alto do Monte", "pt_PT": "Acampar no Alto do Monte", "zh_Hans": "山上扎营", "zh_Hant": "山上紮營"}}, {"id": "gong-seong-gye", "g": 3, "tier": "rare", "name": {"ko": "거문고를 타는 제갈량", "en": "Empty Fort Strategy", "es_419": "La estratagema de la ciudad vacía", "it": "Lo stratagemma della fortezza vuota", "ja": "空城の計", "mn": "Хуур тоглосон Чжугэ Лян", "pt_BR": "Estratégia da Fortaleza Vazia", "pt_PT": "Estratégia da Fortaleza Vazia", "zh_Hans": "城楼抚琴", "zh_Hant": "撫琴的諸葛亮"}}, {"id": "jin-chang-su-seong", "g": 3, "tier": "rare", "name": {"ko": "스무 날을 버틴 성", "en": "Twenty Days at Chencang", "es_419": "La ciudad que resistió veinte días", "it": "Venti giorni di assedio", "ja": "二十日耐えた城", "mn": "Хорь хоног тэссэн хот", "pt_BR": "A Cidade que Resistiu Vinte Dias", "pt_PT": "A Cidade que Resistiu Vinte Dias", "zh_Hans": "坚守二十日之城", "zh_Hant": "堅守二十日的城"}}, {"id": "mok-u-yu-ma", "g": 3, "tier": "rare", "name": {"ko": "나무로 만든 소와 말", "en": "Wooden Oxen, Flowing Horses", "es_419": "Bueyes y caballos de madera", "it": "Buoi e cavalli di legno", "ja": "木の牛と流るる馬", "mn": "Модон үхэр, модон морь", "pt_BR": "Bois de Madeira, Cavalos Rolantes", "pt_PT": "Bois e Cavalos de Madeira", "zh_Hans": "木制的牛马", "zh_Hant": "木製的牛與馬"}}, {"id": "mok-mun-do", "g": 2, "tier": "epic", "name": {"ko": "장합, 화살비에 쓰러지다", "en": "Zhang He Falls at Mumen", "es_419": "Zhang He cae bajo las flechas", "it": "Zhang He sotto le frecce", "ja": "張郃、矢の雨に斃る", "mn": "Чжан Хэ сумны бороонд унав", "pt_BR": "Zhang He Cai Sob as Flechas", "pt_PT": "Zhang He Cai Sob as Flechas", "zh_Hans": "张郃倒在箭雨中", "zh_Hant": "張郃倒在箭雨中"}}, {"id": "ban-gol", "g": 3, "tier": "common", "name": {"ko": "누가 감히 나를 죽이랴", "en": "Who Dares Kill Me?", "es_419": "¿Quién se atreve a matarme?", "it": "Chi osa uccidermi?", "ja": "誰か我を殺さん", "mn": "Хэн намайг алж зүрхлэх вэ", "pt_BR": "Quem Ousa me Matar?", "pt_PT": "Quem Ousa Matar-me?", "zh_Hans": "谁敢杀我", "zh_Hant": "誰敢殺我"}}, {"id": "sang-bang-gok-ui-bi", "g": 2, "tier": "epic", "name": {"ko": "하늘이 내린 소나기", "en": "The Heaven-Sent Downpour", "es_419": "La lluvia que envió el Cielo", "it": "L'acquazzone del Cielo", "ja": "天の降らせた雨", "mn": "Тэнгэрийн илгээсэн аадар", "pt_BR": "A Chuva que Veio do Céu", "pt_PT": "Um Aguaceiro Vindo do Céu", "zh_Hans": "天降骤雨", "zh_Hant": "天降驟雨"}}, {"id": "o-jang-won", "g": 1, "tier": "legend", "name": {"ko": "죽은 자가 산 자를 물리치다", "en": "The Dead Rout the Living", "es_419": "El muerto ahuyenta al vivo", "it": "Il morto che mise in fuga il vivo", "ja": "死せる孔明、仲達を走らす", "mn": "Үхэгсэд амьдыг няцаав", "pt_BR": "O Morto Põe o Vivo em Fuga", "pt_PT": "O Morto que Afugentou o Vivo", "zh_Hans": "死者退生者", "zh_Hant": "死人嚇退活人"}}, {"id": "go-pyeong-reung", "g": 3, "tier": "rare", "name": {"ko": "늙은 이리가 일어나다", "en": "The Old Wolf Rises", "es_419": "Se alza el viejo lobo", "it": "Il vecchio lupo si alza", "ja": "老狼、起つ", "mn": "Хөгшин чоно бослоо", "pt_BR": "O Velho Lobo se Ergue", "pt_PT": "O Velho Lobo Ergue-se", "zh_Hans": "老狼起身", "zh_Hant": "老狼起身"}}, {"id": "gu-beol-jung-won", "g": 3, "tier": "rare", "name": {"ko": "아홉 번의 북벌", "en": "Nine Campaigns North", "es_419": "Nueve campañas al norte", "it": "Nove spedizioni a nord", "ja": "九たびの北伐", "mn": "Есөн удаагийн хойд аян", "pt_BR": "Nove Campanhas nas Planícies", "pt_PT": "Nove Campanhas do Norte", "zh_Hans": "九次北伐", "zh_Hant": "九次北伐"}}, {"id": "chok-ui-sa-sang", "g": 3, "tier": "common", "name": {"ko": "제갈량 이후의 촉", "en": "Shu After Zhuge Liang", "es_419": "Shu después de Zhuge Liang", "it": "Shu dopo Zhuge Liang", "ja": "諸葛亮亡きあとの蜀", "mn": "Чжугэ Ляны дараах Шу", "pt_BR": "Shu Depois de Zhuge Liang", "pt_PT": "Shu Depois de Zhuge Liang", "zh_Hans": "诸葛亮之后的蜀", "zh_Hant": "諸葛亮之後的蜀"}}, {"id": "o-ho-dae-jang-gun", "g": 1, "tier": "realm", "name": {"ko": "오호대장군", "en": "The Five Tiger Generals", "es_419": "Los Cinco Tigres", "it": "I Cinque Generali Tigre", "ja": "五虎大将軍", "mn": "Таван бар жанжин", "pt_BR": "Os Cinco Generais Tigres", "pt_PT": "Os Cinco Tigres", "zh_Hans": "五虎大将", "zh_Hant": "五虎大將"}}, {"id": "o-ja-yang-jang", "g": 1, "tier": "legend", "name": {"ko": "조조의 다섯 명장", "en": "Cao Cao's Five Generals", "es_419": "Los cinco grandes de Cao Cao", "it": "I cinque generali di Cao Cao", "ja": "曹操の五人の名将", "mn": "Цао Цаогийн таван нэрт жанжин", "pt_BR": "Os Cinco Generais de Cao Cao", "pt_PT": "Os Cinco Generais de Cao Cao", "zh_Hans": "曹操的五员名将", "zh_Hant": "曹操的五員名將"}}, {"id": "dong-o-4-dae-do-dok", "g": 1, "tier": "legend", "name": {"ko": "강동의 네 도독", "en": "Four Commanders of Wu", "es_419": "Los cuatro comandantes de Wu", "it": "I quattro comandanti di Jiangdong", "ja": "江東の四都督", "mn": "Цзяндуны дөрвөн жанжин", "pt_BR": "Os Quatro Comandantes de Wu", "pt_PT": "Os Quatro Comandantes de Wu", "zh_Hans": "江东四都督", "zh_Hant": "江東四都督"}}, {"id": "wi-ui-mo-sa-deul", "g": 1, "tier": "legend", "name": {"ko": "조조의 책사들", "en": "Cao Cao's Strategists", "es_419": "Los estrategas de Cao Cao", "it": "Gli strateghi di Cao Cao", "ja": "曹操の策士たち", "mn": "Цао Цаогийн зөвлөхүүд", "pt_BR": "Os Estrategistas de Cao Cao", "pt_PT": "Os Conselheiros de Cao Cao", "zh_Hans": "曹操的谋士们", "zh_Hant": "曹操的謀士們"}}, {"id": "gang-dong-ho-sin", "g": 1, "tier": "legend", "name": {"ko": "손씨 3대를 지킨 장수들", "en": "Tiger Officers of Jiangdong", "es_419": "Guardianes de tres generaciones", "it": "Tre generazioni di Sun", "ja": "孫家三代を守った将", "mn": "Сунь гурван үеийн жанжид", "pt_BR": "Guardiões de Três Gerações Sun", "pt_PT": "Os Guardiões de Três Gerações Sun", "zh_Hans": "守护孙氏三代的将领", "zh_Hant": "守護孫氏三代的將領"}}, {"id": "ju-tae-ui-hyung-teo", "g": 3, "tier": "rare", "name": {"ko": "흉터마다 한 잔", "en": "A Cup for Every Scar", "es_419": "Una copa por cada cicatriz", "it": "Una coppa per ogni cicatrice", "ja": "傷ごとに一杯", "mn": "Сорви бүрт нэг хундага", "pt_BR": "Uma Taça por Cicatriz", "pt_PT": "Uma Taça por Cada Cicatriz", "zh_Hans": "一道伤疤一杯酒", "zh_Hant": "每道傷疤一杯酒"}}, {"id": "ha-hu-hyeong-je", "g": 3, "tier": "rare", "name": {"ko": "하후 형제", "en": "The Xiahou Brothers", "es_419": "Los hermanos Xiahou", "it": "I fratelli Xiahou", "ja": "夏侯兄弟", "mn": "Сяхоу ах дүү", "pt_BR": "Os Irmãos Xiahou", "pt_PT": "Os Irmãos Xiahou", "zh_Hans": "夏侯兄弟", "zh_Hant": "夏侯兄弟"}}, {"id": "ma-ssi-o-sang-baek-mi-choe-ryang", "g": 3, "tier": "common", "name": {"ko": "다섯 형제 중의 백미", "en": "The Best of Five Brothers", "es_419": "Las cejas blancas, lo mejor", "it": "Le sopracciglia bianche", "ja": "五兄弟の白眉", "mn": "Таван ах дүүгийн цагаан хөмсөг", "pt_BR": "Sobrancelhas Brancas", "pt_PT": "A Sobrancelha Branca", "zh_Hans": "五兄弟中的白眉", "zh_Hant": "五兄弟中的白眉"}}, {"id": "seo-ryang-ui-ma-ssi", "g": 3, "tier": "rare", "name": {"ko": "서량을 달린 마씨 일가", "en": "The Ma Clan of Xiliang", "es_419": "Los Ma, jinetes de Xiliang", "it": "I Ma, cavalieri di Xiliang", "ja": "西涼を駆けた馬一族", "mn": "Силяныг давхисан Ма овог", "pt_BR": "Os Ma de Xiliang", "pt_PT": "Os Ma de Xiliang", "zh_Hans": "驰骋西凉的马氏一族", "zh_Hant": "馳騁西涼的馬氏一族"}}, {"id": "hyeong-ju-ui-yu-pyo", "g": 3, "tier": "rare", "name": {"ko": "두 아들 사이에서", "en": "Torn Between Two Sons", "es_419": "Entre dos hijos", "it": "Tra due figli", "ja": "二人の息子のはざまで", "mn": "Хоёр хүүгийн дунд", "pt_BR": "Entre Dois Filhos", "pt_PT": "Entre Dois Filhos", "zh_Hans": "两个儿子之间", "zh_Hant": "在兩個兒子之間"}}];
+  const TEXT = {"ko": ["컬렉션 완성", "화면을 터치해주세요."], "en": ["Collection Complete", "Tap to continue."], "es_419": ["¡Colección completa!", "Toca la pantalla para continuar."], "it": ["Collezione completata", "Tocca lo schermo per continuare."], "ja": ["コレクション完成", "画面をタッチしてください。"], "mn": ["Цуглуулга бүрдлээ", "Дэлгэц дээр дарна уу."], "pt_BR": ["Coleção completa", "Toque na tela para continuar."], "pt_PT": ["Coleção completa", "Toque no ecrã para continuar."], "zh_Hans": ["收藏完成", "请点击屏幕。"], "zh_Hant": ["收藏完成", "請點擊螢幕。"]};
+  const LANG_NAMES = { ko: '한국어', en: 'English', es_419: 'Español', it: 'Italiano', ja: '日本語', mn: 'Монгол', pt_BR: 'Português (BR)', pt_PT: 'Português (PT)', zh_Hans: '简体中文', zh_Hant: '繁體中文' };
+  const H = { 1: 50.56, 2: 49.39, 3: 49.40 };
+  const RAYS = { 1: 'gold', 2: 'red', 3: 'blue' };
+  const TIER = { realm: '천하', legend: '전설', epic: '영웅', rare: '희귀', common: '일반' };
+  // Celebrate.tsx의 COLLECTION_SOUNDS · COLLECTION_INKS와 같은 값
+  const SOUNDS = [['duel_crowd', 0, .55], ['duel_hooves', 150, .7], ['paper', 4050, 1]];
+  const INKS = [[3, 22, 46, 2300], [2, 84, 26, 2780], [1, 20, 88, 3420]];
+
+  const pick = document.getElementById('pick'), lang = document.getElementById('lang');
+  const firstOf = (g) => COLS.find((c) => c.g === g).id;
+  const order = ['do-won-gyeol-ui', 'o-ho-dae-jang-gun', 'won-mun-sa-geuk'];
+  const rank = (c) => (order.includes(c.id) ? order.indexOf(c.id) : 10 + c.g);
+  const sorted = [...COLS].sort((a, b) => rank(a) - rank(b));
+  pick.innerHTML = sorted.map((c) => `<option value="${c.id}">[${c.g}등급 · ${TIER[c.tier]}] ${c.name.ko}</option>`).join('');
+  lang.innerHTML = Object.entries(LANG_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+
+  const intro = () => `<div class="cel-charge cin-collection">
+    <div class="ccl-frame"><div class="ccl-window"><div class="ccl-world">
+      <img class="ccl-bg" src="${UI}intro-collection-bg.jpg" alt=""><i class="ccl-dust"></i>
+      <img class="ccl-general" src="${UI}intro-collection-general.png" alt="">
+    </div></div></div>
+    <span class="ccl-shine"></span>
+    <div class="ccl-sheet">
+      <img class="ccl-paper" src="${UI}intro-collection-paper.png" alt="">
+      <img class="ccl-sketch" src="${UI}intro-collection-sketch.png" alt="">
+      ${INKS.map(([n, x, y, at]) => `<img class="ccl-ink" src="${UI}intro-collection-ink-${n}.png" alt="" style="left:${x}%;top:${y}%;animation-delay:${at}ms">`).join('')}
+      <img class="ccl-gold" src="${UI}intro-collection-sketch.png" alt="">
+      <i class="ccl-hand"><img src="${UI}intro-collection-hand.png" alt=""></i>
+    </div>
+    <span class="cin-whiteout"></span></div>`;
+  const stage = (c, l) => `<div class="stage" style="--h:${H[c.g]}">
+    <div class="st-box" style="--h:${H[c.g]}">
+      <div class="rays"><i style="background-image:url(${UI}glow-blink-${RAYS[c.g]}.png)"></i></div>
+      <span class="clc-frame" data-grade="${c.g}"><i class="clc-halo"></i>
+        <img class="clc-art" src="${PUB}collections/${c.id}.jpg" alt=""><i class="clc-border"></i></span>
+    </div>
+    <div class="st-text">
+      <p class="ttl" id="ttl">${TEXT[l][0]}</p>
+      <p class="name"><b>${c.name[l]}</b></p>
+      <p class="tap">${TEXT[l][1]}</p>
+    </div>
+    <span class="flash"></span><span class="unwhite"></span></div>`;
+
+  const frame = document.getElementById('frame');
+  let rate = 1, timers = [], raf = 0, sounds = [];
+  const rateAll = () => document.getAnimations().forEach((a) => { a.playbackRate = rate; });
+  function stop() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); sounds.forEach((a) => a.pause()); sounds = []; }
+  const sfx = (id, vol) => { const a = new Audio(`${PUB}effects/${id}.mp3`); a.volume = vol; a.play().catch(() => {}); sounds.push(a); return a; };
+  function fit() {
+    // 제목은 언제나 한 줄 — 안 들면 그 글만 줄인다(게임의 FitLine)
+    const el = document.getElementById('ttl'); if (!el) return;
+    const max = el.parentElement.clientWidth; el.style.fontSize = '';
+    if (el.scrollWidth > max) el.style.fontSize = `${2.5 * max / el.scrollWidth}rem`;
+  }
+  function play() {
+    stop();
+    const c = COLS.find((x) => x.id === pick.value), l = lang.value;
+    frame.innerHTML = intro() + '<span class="clock" id="clock">0.00s</span>';
+    const ck = document.getElementById('clock');
+    requestAnimationFrame(rateAll);
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms / rate));
+    if (rate === 1 && document.getElementById('sound').checked) {
+      sfx('celebrate', 1);
+      const field = [];
+      SOUNDS.forEach(([id, ms, vol]) => at(ms, () => { const a = sfx(id, vol); if (id !== 'paper') field.push(a); }));
+      at(1400, () => field.forEach((a) => { const v0 = a.volume, t0 = performance.now();
+        const f = () => { const k = Math.min(1, (performance.now() - t0) / 900); a.volume = v0 * (1 - k); if (k < 1) requestAnimationFrame(f); else a.pause(); }; f(); }));
+    }
+    const t0 = performance.now();
+    const tick = () => { ck.textContent = ((performance.now() - t0) * rate / 1000).toFixed(2) + 's'; raf = requestAnimationFrame(tick); };
+    tick();
+    at(5000, () => {
+      cancelAnimationFrame(raf);
+      frame.innerHTML = stage(c, l);
+      fit();
+      requestAnimationFrame(rateAll);
+    });
+  }
+  document.getElementById('play').addEventListener('click', play);
+  frame.addEventListener('click', () => { if (frame.querySelector('.stage')) { stop(); frame.innerHTML = '<div class="idle">▶ 재생을 누르세요</div>'; } });
+  document.querySelectorAll('#speeds button').forEach((b) => b.addEventListener('click', () => {
+    rate = +b.dataset.rate;
+    document.querySelectorAll('#speeds button').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+</script>
+</body>
+</html>
