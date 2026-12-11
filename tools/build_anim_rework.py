@@ -71,10 +71,26 @@ R3_SINCE = 1796171608
 R3_NAMES = set(R3_ATTACK3) | set(R3_WALK3)
 
 # ── 4차(2026-12-11, 검토 문서 K). 작업판은 4차만 보인다. 평상은 옛 꼴과 같은 세 장이라 옛 그림도 그대로 잘린다
-R4_IDLE3 = ["두습", "등현", "마대"]
-# 마속 — 2차에 색만 바꿔 받은 디자인을 버리고 카드 초상(assets/Chars/마속.png)에서 새로 그린다. 평상을 먼저 받고 그것으로 나머지 넷
+R4_IDLE3 = ["두습", "마대", "여몽", "여범"]
+# 평상 동작을 표(anim_idle.tsv) 대신 이것으로 (2026-12-11 기획자)
+R4_IDLE_EN = {
+    "여몽": "rests the large axe on his shoulder with one hand and reads a book held open in the other hand, eyes "
+            "moving over the page, nodding a little as he reads",
+    "두습": "raises one hand flat like a visor (the edge of the hand) above his brow and looks around — first to the "
+            "left, then to the right, scanning the distance (only the head turns; the body keeps facing right)",
+    "여범": "rolls up his bamboo slips, clasps his hands behind his back holding them and bows his head in thought, "
+            "then lifts his head to look up at the sky",
+    "마속": "taps the rolled bamboo scroll against his open palm and nods confidently, the red cape swaying a little",
+    "마대": "lifts the spear, plants its butt end in the ground while snapping to a stiff attention stance, then "
+            "salutes with his free hand while still gripping the planted spear",
+}
+# 칸0을 기준으로 모든 동작을 새로 받는 장수 — 등현은 지금 0칸(2 ~ 2.5등신)을 그대로 지키고, 다른 칸의 머리가 작아진 것을 바로잡는다.
+# 마속은 카드 초상에서 새 디자인(붉은 망토 · 파란 갑옷)으로 ① 0칸을 먼저 받고 → ② 그 0칸으로 나머지 동작(2026-12-11 기획자)
+R4_KEEP0 = {"등현", "마속"}
 R4_REDESIGN = {"마속"}
-R4_NAMES = set(R4_IDLE3) | R4_REDESIGN
+# 작업판에서 뺀 옛 공격 요청 — 두습 2차 공격은 더 안 받는다(2026-12-11 기획자)
+R4_DROP_ATTACK = {"두습"}
+R4_NAMES = set(R4_IDLE3) | R4_KEEP0
 
 # 기획자가 준 까닭 — 작업판 머리에 보인다
 WHY: dict[str, list[str]] = {}
@@ -117,8 +133,9 @@ why2(["동소"], "3차 — 공격 세 장을 다시")
 why2(["오의"], "3차 — 공격 세 장을 다시 — 공격 자세(9칸)의 칼끝이 옛 액션 시트에서 잘려 있다")
 why2(R3_WALK3, "3차 — 이동 세 장을 다시")
 why2(R4_IDLE3, "4차 — 평상 세 장(1 ~ 3칸)을 다시")
-why2(["마속"], "4차 — 디자인부터 새로: 카드 초상을 보고 꼬마를 다시 그린다. "
-     "① 평상 3칸을 먼저 받아 원본/에 저장 → 알려 주시면 그 평상으로 나머지(0칸 · 이동 · 공격 · 마법 · 피격)의 참고 그림을 다시 만든다")
+why2(["마속"], "4차 — 디자인부터 새로: 카드 초상의 얼굴 · 머리에 붉은 망토 · 파란 갑옷. "
+     "① 0칸(기본 자세)을 먼저 받아 원본/마속_칸0 으로 저장 → 알려 주시면 그 0칸으로 ②(평상 · 이동 · 공격 · 마법 · 피격)의 참고 그림을 다시 만든다")
+why2(["등현"], "4차 — 동작 전부 새로: 0칸을 기준으로 다른 칸의 머리가 너무 작아졌다. 0칸 모습(2 ~ 2.5등신)을 그대로 지키며 평상 · 이동 · 공격 · 마법 · 피격")
 why2("마속(2차)", "2차 — 초록 옷 · 검은 머리가 지우기에 상한다 → 머리는 짙은 갈색, 옷은 밝은 비취색으로 다시 그린다. "
      "① 평상을 먼저 받아 원본/에 저장 → 알려 주시면 그 평상으로 나머지 넷의 참고 그림을 다시 만든다")
 
@@ -433,7 +450,71 @@ def walk2(o, row):
     return text(o, row, "the walk pose", body, 1, 2)
 
 
+# 평상 동작에 참고 그림에 없는 새 소품이 드는 장수 — 「글과 그림이 다르면 그림을 따른다」 때문에 적어 두기만 하면 빠진다
+# (2026-12-11 여몽 첫 결과에 책이 아예 없었다). 소품을 따로 못 박고 칸마다 무엇을 쥐는지 적는다
+IDLE_NEW_PROP = {
+    "여몽": (
+        "NEW PROP — THE MOST IMPORTANT RULE: in this animation he ALSO holds an OPEN BOOK (a bound book with light "
+        "beige pages and a dark blue cover, held open). The book is NOT in the attached image — it is a new prop that "
+        "MUST be drawn, clearly visible, in ALL 3 frames, in his LEFT hand in front of his chest, while his RIGHT hand "
+        "holds the large axe resting on his shoulder (the axe head behind his shoulder, the handle down along his "
+        "arm). Never draw a frame without the book.",
+        "Frame 1: the axe lifted onto his right shoulder, the open book raised in his left hand, his eyes lowered to "
+        "the page. Frame 2 (peak): reading intently, the book held a little higher and closer to his face, head bent "
+        "forward over the page, a small nod. Frame 3: still holding the book open and the axe on the shoulder, he "
+        "looks up from the page, halfway back to the attached pose."),
+}
+
+
+# 칸마다 무엇을 그리는지 못 박는 평상 — 일반 문구(「1칸 중반 · 2칸 절정 · 3칸 되돌아옴」)로는 동작이 흐려진다(2026-12-11)
+IDLE_FRAMES = {
+    "두습": (
+        "Frame 1: his RIGHT hand raised flat to his brow like a visor (the edge of the hand touching the forehead, "
+        "palm down, shading the eyes), the left arm at his side, looking straight ahead to the right into the "
+        "distance. Frame 2 (peak): the hand still at the brow, he leans forward and rises a little on his toes, "
+        "squinting hard, the head turned slightly up as he peers far away to the right. Frame 3: the hand still at "
+        "the brow, he turns only his HEAD to glance back over his left shoulder (the body and feet still facing "
+        "right), scanning the other way. The visor hand stays at the brow in ALL 3 frames — no nodding, no folded "
+        "arms."),
+    "마대": (
+        "The spear is held in his LEFT hand in ALL 3 frames — he never lets go of it. "
+        "Frame 1 (LIFT): he lifts the spear straight up with his left hand, the shaft vertical and the blade pointing "
+        "UP, the butt end (the bottom end of the shaft) raised clearly off the ground at about knee height, ready to "
+        "be driven down; his right arm is at his side. "
+        "Frame 2 (PLANT + ATTENTION): he drives the butt end of the spear down into the ground beside his left foot "
+        "with a firm thump (a small puff of dust where it hits), the shaft standing vertical with the blade up, his "
+        "left hand gripping the shaft at shoulder height; at the same moment he snaps to a stiff, rigid ATTENTION "
+        "stance — back straight, chest out, chin up, heels together, his right arm held straight down along his side. "
+        "Frame 3 (SALUTE): exactly the frame 2 stance, the spear still planted upright and still gripped in his left "
+        "hand, and now his RIGHT hand is raised to his brow in a crisp military salute (fingers together and straight, "
+        "the edge of the hand touching the brow, the elbow out to the side)."),
+    "여범": (
+        "Frame 1 (ROLL UP): he rolls up / folds the open bamboo slips with both hands in front of his chest — the "
+        "strips gathered into a closed, rolled bundle tied shut, his eyes on the bundle. "
+        "Frame 2 (HANDS BEHIND + HEAD DOWN): both hands are now clasped BEHIND his back, holding the closed bundle of "
+        "bamboo slips there (only a small end of the bundle may peek out behind his waist); his head is bowed forward "
+        "and down, eyes looking at the ground, as if deep in thought; he stands upright and still. "
+        "Frame 3 (HEAD UP TO THE SKY): exactly the frame 2 stance with the hands still clasped behind his back holding "
+        "the bundle, but now his head is tilted far back and his face turned UP toward the sky, eyes looking upward. "
+        "In frames 2 and 3 neither hand is visible in front of the body; the head is the only thing that moves between "
+        "frame 2 and frame 3."),
+}
+
+
 def idle3(o, row):
+    if o["name"] in IDLE_FRAMES:
+        body = (
+            f"IDLE FLOURISH (3 frames) — played once when it becomes this character's turn: {row['idle_en']}. The "
+            "attached idle pose plays right before frame 1 and right after frame 3, so do NOT draw the idle pose "
+            f"itself. {IDLE_FRAMES[o['name']]} Big, easy-to-read movement; the character stays on the spot.")
+        return text(o, row, "the idle pose", body, 1, 3)
+    if o["name"] in IDLE_NEW_PROP:
+        rule, frames = IDLE_NEW_PROP[o["name"]]
+        body = (
+            f"IDLE FLOURISH (3 frames) — played once when it becomes this character's turn: {row['idle_en']}. The "
+            "attached idle pose plays right before frame 1 and right after frame 3, so do NOT draw the idle pose "
+            f"itself. {frames} The character stays on the spot.\n\n{rule}")
+        return text(o, row, "the idle pose", body, 1, 3, extra="EXCEPTION to that rule: the open book described below is a NEW prop — draw it even though it is not in the picture.")
     body = (
         f"IDLE FLOURISH (3 frames) — played once when it becomes this character's turn: {row['idle_en']}. The "
         "attached idle pose plays right before frame 1 and right after frame 3, so do NOT draw the idle pose itself. "
@@ -506,7 +587,7 @@ REF_BG = (0, 0, 0, 255)   # 검정 — 11-30에 잠깐 회색으로 했다가 �
 # 2026-11-30 기획자 — 마속은 옛 그림(이동 · 공격 · 피격)의 하체가 뭉개져, 그걸 참고로 주면 새로 받아도 하체가 훼손돼 왔다.
 # 새로 받은 평상 3칸(원본/마속_평상.jpg)만 참고 그림으로 주고 나머지 동작을 전부 새로 그리게 한다 — 옛 시트는 안 쓴다.
 FULL = {"마속": "마속_평상.jpg"}
-FULL_HOLD = {"마속": "a bamboo-slip scroll (a rolled bundle of bamboo strips)"}
+FULL_HOLD = {"마속": "a bamboo-slip scroll (a rolled bundle of bamboo strips)", "등현": "a rolled scroll"}
 
 
 def full_ref(name: str) -> Image.Image:
@@ -518,8 +599,26 @@ def full_ref(name: str) -> Image.Image:
     return im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if im.width > w else im
 
 
+def keep0_ref(name: str, sheet: np.ndarray) -> Image.Image:
+    """4차 — 0칸 기준 장수의 참고 그림. 마속은 새로 받은 원본/마속_칸0(없으면 카드 초상 — ①을 받은 뒤 다시 만든다), 등현은 지금 0칸."""
+    if name in R4_REDESIGN:
+        cand = [p for d in ("원본", "반영됨") for e in ("png", "jpg", "jpeg", "webp") for p in [OUT / d / f"{name}_칸0.{e}"] if p.exists()]
+        return Image.open(max(cand, key=lambda p: p.stat().st_mtime)).convert("RGB") if cand else portrait_ref(name)
+    return ref_image(sheet, (0,))
+
+
 def full_text(o, row, body, rows, cols):
     hold = FULL_HOLD[o["name"]]
+    if o["name"] in R4_KEEP0:
+        return (
+            "Attached image: this character's STANDING POSE (frame 0, black background). It is the ONLY reference. Draw "
+            "the SAME character exactly as in it: same face, hairstyle and hair ornament, same outfit, armour, cape and "
+            f"boots, EXACTLY the same colours, the same pixel-art style and outline. The character holds {hold}, as in "
+            "the attached image.\n\nPROPORTIONS — THE MOST IMPORTANT RULE: keep the attached image's chibi proportions, "
+            "about 2 to 2.5 heads tall. The head must be exactly as BIG relative to the body as in the attached image in "
+            "EVERY frame — never shrink the head, never make the body taller or more realistic. Every frame is the same "
+            "character at the same size as the attached image.\n\n"
+            f"{HEAD}\n\n{body}\n\n{FEET}\n\n{RIGHT}\n\n{grid(rows, cols)}\n\n{BG}")
     return (
         "Attached image: this character's NEW idle animation (3 frames, black background). It is the ONLY reference — "
         "there is no other picture of this character. Draw the SAME character exactly as in it: same face, hairstyle "
@@ -545,6 +644,14 @@ def full_walk(o, row):
         "foot — the LEFT leg now forward and the arm swing reversed. Both legs and both boots are clearly visible "
         "below the robe in every frame. The head is the SAME size in every frame; only the body bobs a little. The "
         "scroll is carried the same way in all three frames."), 1, 3)
+
+
+def full_idle(o, row):
+    return full_text(o, row, (
+        f"IDLE FLOURISH (3 frames) — played once when it becomes this character's turn: {row['idle_en']}. The "
+        "attached standing pose plays right before frame 1 and right after frame 3, so do NOT draw the standing pose "
+        "itself. Frame 1: already a good way into the action. Frame 2: the peak. Frame 3: winding down, halfway back. "
+        "Big, easy-to-read movement; the character stays on the spot."), 1, 3)
 
 
 def full_attack(o, row):
@@ -643,23 +750,24 @@ def portrait_ref(name: str) -> Image.Image:
     return out.resize((out.width * 2, out.height * 2), Image.NEAREST) if out.width < 800 else out
 
 
-def redesign4_idle(o, row):
-    """4차 — 마속을 카드 초상에서 새로. 옛 꼬마(2차)는 보이지 않는다 — 머리가 크고 하체가 뭉개진 꼴을 따라 그리지 않게."""
+def redesign4_stand(o, row):
+    """4차 — 마속을 카드 초상에서 새로: 붉은 망토 · 파란 갑옷. 0칸 하나를 먼저 받고 그것으로 나머지 동작."""
     body = (
-        "NEW CHARACTER DESIGN — IDLE (3 frames). The attached image is this character's card portrait; it is the ONLY "
-        "reference. Redraw him as a small full-body chibi game sprite in the same pixel-art style, with the SAME "
-        "design as the portrait: a young strategist with dark brown hair in a topknot held by a gold hair ornament, "
-        "firm eyebrows and a calm, confident face; a long green robe with ornate orange-and-gold patterned trim and "
-        "a pale inner collar; the robe reaches the shins, with light trousers and brown boots below; he holds a "
-        "rolled bamboo-slip scroll in one hand. Chibi proportions: the head about one third of the total height (not "
-        "bigger), a clear body with arms, waist, legs and feet — the lower body must be fully drawn, legs and both "
-        "boots clearly separated, nothing smeared or melted. Use clean, closed dark outlines everywhere so the figure "
-        "separates from a black background; the hair is dark BROWN with lighter brown strands, never pure black.\n\n"
-        f"IDLE FLOURISH: {row['idle_en']}. Frame 1: standing calmly, the scroll held at the chest. Frame 2: the peak "
-        "of the flourish (big, easy-to-read movement, staying on the spot). Frame 3: winding down, halfway back to "
-        "frame 1. All three frames are the same character at the same size.")
+        "NEW CHARACTER DESIGN — STANDING POSE (1 frame). The attached image is this character's card portrait. Keep "
+        "his FACE and HAIR exactly as in the portrait: a young strategist-general with dark brown hair in a topknot "
+        "held by a gold hair ornament, firm eyebrows and a calm, confident face. CHANGE HIS OUTFIT: he now wears "
+        "BLUE ARMOUR — a blue lamellar breastplate and blue shoulder guards with gold trim and rivets, a brown leather "
+        "belt, blue armoured skirt panels over light trousers, and brown boots — and a long RED CAPE hanging from the "
+        "shoulders down behind him to about the calves. He holds a rolled bamboo-slip scroll in one hand, as in the "
+        "portrait.\n\nPROPORTIONS: a chibi game sprite about 2 to 2.5 heads tall, like the portrait — a big head and "
+        "a short, clear body with arms, waist, legs and feet; the lower body is fully drawn, both legs and both boots "
+        "clearly separated, nothing smeared or melted.\n\nPOSE: the plain, calm standing pose the game shows while "
+        "the character waits — standing upright and relaxed, the scroll held at the chest, the body turned slightly "
+        "toward the right, the cape hanging behind. Use clean, closed dark outlines everywhere so the figure separates "
+        "from a black background; the hair is dark BROWN with lighter brown strands and the armour shadows are dark "
+        "blue — never pure black.")
     return (f"Attached image: this character's card portrait.\n\n{HEAD}\n\n{body}\n\n{FEET}\n\n{RIGHT}\n\n"
-            f"{grid(1, 3)}\n\n{BG}")
+            f"{grid(1, 1)}\n\n{BG}")
 
 
 def ref_image(sheet: np.ndarray, cells) -> Image.Image:
@@ -691,7 +799,9 @@ def main() -> int:
     (OUT / "ref2").mkdir(parents=True, exist_ok=True)
     data = []
     for name in sorted(names):
-        o, row = officers[name], table[name]
+        o, row = officers[name], dict(table[name])
+        if name in R4_IDLE_EN:
+            row["idle_en"] = R4_IDLE_EN[name]
         sheet = np.asarray(Image.open(SHEETS / f"{o['id']}.webp").convert("RGBA"))
         reqs = []
 
@@ -702,17 +812,27 @@ def main() -> int:
             reqs.append({"key": key, "save": save, "img": img, "imgLabel": label, "what": what, "text": txt,
                          **({"variants": variants, "cat": cat} if variants else {})})
 
-        if name in R4_REDESIGN:
-            img = f"ref2/{name}_portrait.png"
-            portrait_ref(name).save(OUT / img)
-            reqs.append({"key": "4차 평상", "save": f"{name}_평상", "img": img, "imgLabel": "카드 초상",
-                         "what": "<b>① 평상 3칸</b> — 새 디자인 (먼저 받는다)", "text": redesign4_idle(o, row)})
-            lab = "평상 3칸 (이것만 참고 — ①을 받은 뒤 다시 만든다)"
-            add("4차 칸0", f"{name}_칸0", "full", lab, "<b>② 평상 기본 자세 1칸</b> — 0칸", full_stand(o, row))
-            add("4차 이동", f"{name}_이동", "full", lab, "<b>② 이동 3칸</b> — 4 · 5 · 6칸 전부", full_walk(o, row))
-            add("4차 공격", f"{name}_공격", "full", lab, "<b>② 공격 3칸</b> — 7 · 8 · 9칸 전부", full_attack(o, row))
-            add("4차 마법", f"{name}_마법", "full", lab, "<b>② 마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부", full_magic(o, row))
-            add("4차 피격", f"{name}_피격", "full", lab, "<b>② 피격 4칸</b> — 14 ~ 17칸 전부", full_hurt(o, row))
+        if name in R4_KEEP0:
+            if name in R4_REDESIGN:
+                img = f"ref2/{name}_portrait.png"
+                portrait_ref(name).save(OUT / img)
+                reqs.append({"key": "4차 칸0", "save": f"{name}_칸0", "img": img, "imgLabel": "카드 초상",
+                             "what": "<b>① 0칸 기본 자세 1칸</b> — 새 디자인: 붉은 망토 · 파란 갑옷 (먼저 받는다)",
+                             "text": redesign4_stand(o, row)})
+                lab = "0칸 (이것만 참고 — ①을 받은 뒤 다시 만든다)"
+            else:
+                lab = "지금 0칸 (이 모습 · 2 ~ 2.5등신을 지킨다)"
+            img = f"ref2/{name}_keep0.png"
+            keep0_ref(name, sheet).save(OUT / img)
+            for key, what, fn in (("평상", "<b>② 평상 3칸</b> — 1 · 2 · 3칸", full_idle),
+                                  ("이동", "<b>② 이동 3칸</b> — 4 · 5 · 6칸 전부", full_walk),
+                                  ("공격", "<b>② 공격 3칸</b> — 7 · 8 · 9칸 전부", full_attack),
+                                  ("마법", "<b>② 마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부", full_magic),
+                                  ("피격", "<b>② 피격 4칸</b> — 14 ~ 17칸 전부", full_hurt)):
+                if name not in R4_REDESIGN:
+                    what = what.replace("② ", "")
+                reqs.append({"key": f"4차 {key}", "save": f"{name}_{key}", "img": img, "imgLabel": lab,
+                             "what": what, "text": fn(o, row)})
         if name in R4_IDLE3:
             add("4차 평상", f"{name}_평상", "idle3", "평상 자세",
                 "<b>평상 3칸</b> — 1 · 2 · 3칸 (0칸 평상 자세 뒤에 이어진다)", idle3(o, row))
@@ -731,7 +851,7 @@ def main() -> int:
         if name in R3_WALK3:
             add("3차 이동", f"{name}_이동", "walk3", "평상 · 옛 이동 자세",
                 "<b>이동 3칸</b> — 4 · 5 · 6칸을 모두 대신한다 (옆모습, 오른쪽으로)", walk3(o, row))
-        if name in R2_ATTACK3 or name in R3_ATTACK3:
+        if (name in R2_ATTACK3 or name in R3_ATTACK3) and name not in R4_DROP_ATTACK:
             if name in SPECIAL_ATTACK:
                 lab = SPECIAL_ATTACK[name][0]
                 variants, cat = {lab: attack3(o, row, None)}, lab
