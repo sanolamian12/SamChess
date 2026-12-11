@@ -1331,6 +1331,8 @@
   "raid.auto.doneWonNote": "군량을 지켰습니다",
   "raid.lastCall.title": "도적떼 — 곧 마감이다",
   "raid.surrendered.title": "항복",
+  "raid.surrendered.lede": "도적떼가 농지를 침략했습니다.",
+  "raid.surrendered.body": "군량을 잃었습니다.",
   "raid.abandoned.title": "전투가 끊긴 채 끝났다",
   "raid.abandoned.body": "{min}분 안에 전투를 끝내지 않아 항복으로 처리됐다 — 군량 {loot}을 빼앗겼다.",
   "raid.mode.title": "전투 방식",

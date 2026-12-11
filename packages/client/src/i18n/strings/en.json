@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "Your grain was kept safe",
   "raid.lastCall.title": "Bandits — Time Is Running Out",
   "raid.surrendered.title": "Surrendered",
+  "raid.surrendered.lede": "Bandits raided your farmland.",
+  "raid.surrendered.body": "You lost grain.",
   "raid.abandoned.title": "The Battle Was Abandoned",
   "raid.abandoned.body": "The battle wasn't finished within {min} min, so it counted as a surrender — {loot} grain was taken.",
   "raid.mode.title": "Battle Mode",

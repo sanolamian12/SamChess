@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "軍糧已保全",
   "raid.lastCall.title": "盜賊 — 即將截止",
   "raid.surrendered.title": "投降",
+  "raid.surrendered.lede": "盜賊侵襲了農田。",
+  "raid.surrendered.body": "失去了軍糧。",
   "raid.abandoned.title": "戰鬥中斷後結束",
   "raid.abandoned.body": "{min}分鐘內未結束戰鬥，按投降處理 — 被劫走軍糧{loot}。",
   "raid.mode.title": "戰鬥方式",

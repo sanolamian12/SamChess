@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "Il grano è salvo",
   "raid.lastCall.title": "Banditi — il tempo stringe",
   "raid.surrendered.title": "Resa",
+  "raid.surrendered.lede": "I banditi hanno razziato i tuoi campi.",
+  "raid.surrendered.body": "Hai perso grano.",
   "raid.abandoned.title": "La battaglia è stata abbandonata",
   "raid.abandoned.body": "La battaglia non è finita entro {min} min ed è stata considerata una resa — razziati {loot} di grano.",
   "raid.mode.title": "Modalità di battaglia",

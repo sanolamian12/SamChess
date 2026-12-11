@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "Protegiste tu grano",
   "raid.lastCall.title": "Bandidos — Se acaba el tiempo",
   "raid.surrendered.title": "Rendición",
+  "raid.surrendered.lede": "Los bandidos asaltaron tus tierras de cultivo.",
+  "raid.surrendered.body": "Perdiste grano.",
   "raid.abandoned.title": "La batalla quedó abandonada",
   "raid.abandoned.body": "La batalla no terminó en {min} min y contó como rendición — saquearon {loot} de grano.",
   "raid.mode.title": "Modo de batalla",

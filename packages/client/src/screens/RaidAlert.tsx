@@ -238,7 +238,14 @@ export function RaidAlert({ kind, profile, nowMs, onToFarm, onClose }: {
                 {t('raid.abandoned.body', { loot: raid.loot ?? 0, min: RAID_ABANDON_MS / 60_000 })}
               </p>
             ) : (
-              <LootBig loot={raid.loot ?? 0} />
+              /* 「도적떼가 농지를 침략했습니다.」 · 「군량을 잃었습니다.」 두 줄을 군량 위에 — 제목과 같은 글꼴 (2026-12-11 기획자) */
+              <div className="raid-loot-main">
+                <div className="raid-loot-text">
+                  <p className="raid-loot-msg" data-field="lede">{t('raid.surrendered.lede')}</p>
+                  <p className="raid-loot-msg">{t('raid.surrendered.body')}</p>
+                </div>
+                <LootBig loot={raid.loot ?? 0} />
+              </div>
             )}
             {/* [확인]도 [지금 전투]와 같은 옥색 판이다(2026-09-22 지정) */}
             <div className="frg-confirm-acts raid-acts">

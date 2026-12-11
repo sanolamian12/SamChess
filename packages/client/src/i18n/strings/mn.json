@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "Үр тариагаа хамгааллаа",
   "raid.lastCall.title": "Дээрэмчид — хугацаа дуусч байна",
   "raid.surrendered.title": "Бууж өглөө",
+  "raid.surrendered.lede": "Дээрэмчид тариалангийн талбай руу дайрлаа.",
+  "raid.surrendered.body": "Тэжээлээ алдлаа.",
   "raid.abandoned.title": "Тулаан тасарсаар дууслаа",
   "raid.abandoned.body": "{min} минутад тулаанаа дуусгаагүй тул бууж өгсөнд тооцлоо — {loot} тэжээл булаалгав.",
   "raid.mode.title": "Тулалдааны горим",

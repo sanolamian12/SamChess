@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "Seus grãos foram protegidos",
   "raid.lastCall.title": "Bandidos — o tempo está acabando",
   "raid.surrendered.title": "Rendição",
+  "raid.surrendered.lede": "Bandidos invadiram suas lavouras.",
+  "raid.surrendered.body": "Você perdeu grãos.",
   "raid.abandoned.title": "A batalha foi abandonada",
   "raid.abandoned.body": "A batalha não terminou em {min} min e contou como rendição — levaram {loot} de grãos.",
   "raid.mode.title": "Modo de batalha",

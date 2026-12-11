@@ -1263,6 +1263,8 @@
   "raid.auto.doneWonNote": "兵糧を守りました",
   "raid.lastCall.title": "盗賊団 — まもなく締切だ",
   "raid.surrendered.title": "降伏",
+  "raid.surrendered.lede": "盗賊団が農地を襲いました。",
+  "raid.surrendered.body": "兵糧を失いました。",
   "raid.abandoned.title": "戦闘が途切れたまま終わった",
   "raid.abandoned.body": "{min}分以内に戦闘を終えなかったため降伏扱いになった — 兵糧{loot}を奪われた。",
   "raid.mode.title": "戦闘方式",
