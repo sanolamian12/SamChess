@@ -21,16 +21,18 @@ import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { Client } from 'colyseus.js';
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { OFFICERS, UNIQUE_SKILLS } from '@samchess/data';
-import { PROFILE_VERSION, RESPEC_GOLD, SORTIE_TUTORIALS, makeAiOpponent } from '@samchess/meta';
-import { BattleRoom, QueueRoom, SERVER_PORT } from '@samchess/server';
+import type { OfficerId } from '@samchess/rules';
+import { PROFILE_VERSION, RESPEC_GOLD, SORTIE_TUTORIALS } from '@samchess/meta';
+import { BattleRoom, SERVER_PORT } from '@samchess/server';
 import { registerRoutes } from '../packages/server-api/src/routes.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { tutorialWinLogs } from './tutorialLogs.ts';
+import { reenter as enterFromTitle } from './reenter.ts';
+import { quietRaid } from './quietRaid.ts';
 
 const argv = process.argv.slice(2);
 const i = argv.indexOf('--url');
@@ -40,10 +42,12 @@ const BASE = i >= 0 && argv[i + 1] ? argv[i + 1]! : 'http://localhost:5173';
 const API_PORT = Number(process.env['SMOKE_API_PORT'] ?? 8787);
 const API = `http://localhost:${API_PORT}`;
 
-const fail = (msg: string): never => {
-  console.error(`✗ ${msg}`);
-  process.exit(1);
-};
+/**
+ * 실패는 **던진다** — 끝의 `finally`가 시험 계정 · 서버를 정리하게(2026-12-11 — 옛 `process.exit`는 계정을 남겼다).
+ * `.catch(() => fail(...))`처럼 약속 안에서 불려도 그 약속을 기다리는 자리에서 다시 던져져 같은 길로 간다
+ */
+class SmokeFail extends Error {}
+const fail = (msg: string): never => { throw new SmokeFail(msg); };
 
 const SUPABASE_URL = process.env['SUPABASE_URL'];
 const SUPABASE_ANON_KEY = process.env['SUPABASE_ANON_KEY'];
@@ -61,8 +65,8 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SECRET_KEY) {
 let ownServer: Server | null = null;
 try {
   ownServer = new Server({ transport: new WebSocketTransport() });
+  // 대기열(`queue`)은 2026-12-01에 걷혔다 — 야전은 선전포고(사람 둘)라 이 스모크는 대전 방을 안 쓴다. 판 재생 확인 겸 방 정의만 남긴다
   ownServer.define('battle', BattleRoom);
-  ownServer.define('queue', QueueRoom);
   await ownServer.listen(SERVER_PORT);
   console.log(`✓ 대전 서버(스모크 전용) — ws://localhost:${SERVER_PORT}`);
 } catch {
@@ -144,6 +148,10 @@ async function cleanupAccounts(): Promise<void> {
   console.log(`✓ 테스트 계정 ${createdUids.length}개 정리`);
 }
 
+const browser = await chromium.launch();
+let exitCode = 0;
+// ── 여기부터 끝까지 한 `try` — 어디서 떨어지든 `finally`가 계정 · 서버를 정리한다 (들여쓰기는 옛 그대로 둔다) ──
+try {
 /** 이번 스모크의 주인공 — 화면을 직접 조작하는 그 계정 */
 const player = await newAccount('player');
 console.log(`✓ 테스트 계정 — ${player.uid}`);
@@ -171,31 +179,6 @@ async function dbSetRaw(profile: unknown): Promise<void> {
   await pool.query('update profiles set data = $1 where uid = $2', [JSON.stringify(profile), player.uid]);
 }
 
-/**
- * **거절 흉내를 대신할 가짜 상대** — 대기열에 붙어 확인 없이 기다린다.
- *
- * 「군량이 딱 최소라 [다시 찾기]가 없다」·「거절하면 다른 상대로 바뀐다」를 보려면
- * **매번 다른, 아직 안 거절당한** 상대가 필요하다(§5-63의 거절 기억 때문에 같은
- * 봇과는 다시 안 붙는다). 매번 새 봇을 하나씩 띄운다 — 확인은 안 보낸다, 스모크가
- * 보는 것은 매칭 화면 상태이지 실제 전투가 아니다. `QueueRoom.onAuth`가 토큰을
- * 요구하므로(§5-91) 봇마다 계정도 하나씩 만든다.
- */
-async function queueBot(power: number, seed: number): Promise<{ close: () => Promise<void> }> {
-  const ai = makeAiOpponent('3v3', power, seed);
-  const bot = await newAccount(`bot${seed}`);
-  const client = new Client(`ws://localhost:${SERVER_PORT}`);
-  client.auth.token = bot.token;
-  const room = await client.joinOrCreate('queue', {});
-  room.send('search', {
-    search: {
-      mode: '3v3', power,
-      enlist: { playerId: bot.uid, entries: ai.entries, squadName: `봇부대${seed}`, power, deploy: null },
-    },
-  });
-  return { close: (): Promise<void> => room.leave() };
-}
-
-const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
 /*
@@ -208,6 +191,9 @@ const errors: string[] = [];
 const EXPECTED_404 = 'Failed to load resource: the server responded with a status of 404 (Not Found)';
 let seenExpected404 = false;
 page.on('pageerror', (e) => errors.push(e.message));
+// 콘솔의 「Failed to load resource」에는 주소가 없다 — 어느 요청인지 같이 남긴다
+const badResponses: string[] = [];
+page.on('response', (r) => { if (r.status() >= 400) badResponses.push(`${r.request().method()} ${r.url()} → ${r.status()}`); });
 page.on('console', (m) => {
   if (m.type() !== 'error') return;
   const text = m.text();
@@ -451,7 +437,17 @@ console.log(`✓ 새 계정 — ${main.city}, ${main.stats.join(' · ')}, 자리
 const clickPlace = async (place: string): Promise<void> => {
   const el = await page.$(`.scr-main [data-place="${place}"]`);
   if (!el) fail(`도시에 「${place}」 자리가 없다`);
+  // 자리 가운데를 실제로 무엇이 덮고 있는가 — 덮였으면 좌표 클릭(`force`)이 덮은 것을 누른다
+  const top = await el!.evaluate((node) => {
+    const r = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return hit === node ? '' : `${hit?.tagName ?? '없음'}.${(hit as HTMLElement | null)?.className ?? ''} @${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)} (창 ${innerWidth}×${innerHeight})`;
+  });
+  if (top) console.log(`  [diag] 「${place}」 자리 가운데를 덮은 것 — ${top}`);
   await el!.click({ force: true });
+  // 건물 진입 인트로(2026-12-11, `EnterIntro`) — 세 장이 다 덮은 뒤에야 화면이 바뀐다. 메인이 걷힐 때까지 기다린다
+  await page.waitForSelector('.scr-main', { state: 'detached', timeout: 15_000 })
+    .catch(() => fail(`「${place}」을 눌렀는데 메인에서 넘어가지 않는다 (15초)`));
   await page.waitForTimeout(300);
 };
 
@@ -515,18 +511,23 @@ const expectBgm = async (want: string, where: string): Promise<void> => {
 };
 await expectBgm('main', '메인');
 
-// ── 병영 — 지금까지 만든 전투 길의 입구 (pptx 35·36쪽) ─────────
+// ── 병영 — 지금까지 만든 전투 길의 입구 (pptx 35·36쪽 · 2026-12-01 부대 통합 5단계 개편) ─────────
+
+/** 눈 확인용 — `SHOTS=폴더`를 주면 몇 장면을 찍는다(smoke:raid와 같은 통로). 안 주면 아무것도 안 찍는다 */
+const shotTo = process.env['SHOTS'];
+const shot = async (name: string): Promise<void> => {
+  if (shotTo) await page.screenshot({ path: `${shotTo}/${name}.png` });
+};
 
 await clickPlace('barracks');
-await page.waitForTimeout(300);
-if (!await page.$('.scr-place-barracks')) fail('병영을 눌렀는데 병영 화면이 아니다');
+await page.waitForSelector('.scr-place-barracks [data-action="prepare"]', { timeout: 5_000 })
+  .catch(() => fail('병영을 눌렀는데 병영 화면이 아니다'));
 // 도시 Lv1이므로 첫째 그림이다 (Lv5부터 place-2)
 await expectBackdrop('.scr-place', 'place-1-barracks.jpg', '병영');
 
 /*
- * **문이 하나로 합쳐졌다** (F · 45쪽 · §5-32). 예전에는 병영에 `3:3`·`5:5` 두 단추가
- * 있었고 그것이 곧 AI 대전이었다. 지금은 셋이다 — `[부대 편성]`·`[출정하기]`·
- * `[튜토리얼 시나리오]`(잠김). 참여 인원은 [출정하기] 안의 첫 걸음으로 내려갔다.
+ * **문은 둘이다** (2026-12-01 부대 통합 5단계) — [튜토리얼] · [출진 준비]. 옛 [부대 편성] · [출정하기]는 [출진 준비] 뒤
+ * 화면(부대 관리)으로 들어갔다. 참여 인원을 고르는 3:3 / 5:5 문은 부대 통합(2026-11-30)으로 아예 없다.
  */
 {
   const doors = await page.evaluate(() =>
@@ -534,56 +535,47 @@ await expectBackdrop('.scr-place', 'place-1-barracks.jpg', '병영');
       action: (el as HTMLElement).dataset.action ?? '',
       locked: (el as HTMLButtonElement).disabled,
     })));
-  const has = (a: string) => doors.some((d) => d.action === a);
-  if (!has('squads')) fail('병영에 [부대 편성]이 없다 (42쪽)');
-  if (!has('sortie')) fail('병영에 [출정하기]가 없다 — 문 통합이 안 됐다 (§5-32)');
-  if (!has('tutorial')) fail('병영에 [튜토리얼 시나리오]가 없다 (45쪽)');
   // 옛 문이 남아 있으면 안 된다 — 상대를 고를 수 있으면 보상이 갈리는 근거가 되살아난다
-  if (await page.$('.scr-place-barracks [data-mode]')) {
-    fail('병영에 3:3 / 5:5 단추가 아직 있다 — [출정하기]로 합쳐졌어야 한다');
+  if (await page.$('.scr-place-barracks [data-mode], .scr-place-barracks [data-action="squads"], .scr-place-barracks [data-action="sortie"]')) {
+    fail('병영에 옛 문(3:3 / 5:5 · [부대 편성] · [출정하기])이 아직 있다 — [출진 준비] 뒤로 들어갔다');
   }
-  // 튜토리얼이 열렸다 (G3, 2026-10-22) — 가입 직후에는 [튜토리얼]이 열려 있고 [출정하기]가 잠겨 있다(`sortieGate`)
+  // 튜토리얼이 열렸다 (G3, 2026-10-22) — 가입 직후에는 [튜토리얼]이 열려 있고 [출진 준비]가 잠겨 있다(`sortieTutorialsDone`)
   if (doors.find((d) => d.action === 'tutorial')?.locked) fail('[튜토리얼]이 잠겨 있다 — 가입 직후 열려 있어야 한다 (G3)');
-  if (!doors.find((d) => d.action === 'sortie')?.locked) fail('기본 튜토리얼 전인데 [출정하기]가 열려 있다 (G3)');
+  if (!doors.find((d) => d.action === 'prepare')?.locked) fail('기본 튜토리얼 전인데 [출진 준비]가 열려 있다 (G3)');
+  if (await page.getAttribute('.scr-place-barracks [data-action="prepare"]', 'data-blocked') !== 'tutorial.required') fail('[출진 준비]가 막힌 까닭(data-blocked)이 기본 튜토리얼이 아니다');
   if (!await page.$('.stw[data-say="sortieBlocked"][data-say-code="tutorial.required"]')) {
-    fail('[출정하기]가 잠긴 이유(기본 튜토리얼)가 안 적혀 있다 (G3)');
+    fail('[출진 준비]가 잠긴 이유(기본 튜토리얼)를 무관이 말하지 않는다 (G3)');
   }
+  // 부대 줄(`ForceLine`)도 같은 문 뒤다 — 튜토리얼 전에는 눌리지 않는다
+  if (await page.$$eval('.scr-place-barracks [data-action="editSquad"]:not([disabled])', (els) => els.length) !== 0) fail('튜토리얼 전인데 병영의 부대 줄이 눌린다');
   /*
-   * **차례가 지정이다** (2026-09-16) — 튜토리얼 · 부대 편성 · 출정하기. 처음 온
-   * 사람이 밟을 차례대로 위에서 아래이고, 맨 아래의 [출정하기]만 옥색이라
-   * 「오늘 누를 단추」가 눈의 끝에 온다. 셋이 다 있는지만 보면 **순서가
-   * 뒤집혀도 통과한다** — 뜻이 차례에 실려 있으므로 차례를 본다.
-   *
-   * ⚠ 「튜토리얼이 잠겼는데 왜인지 적혀 있는가」(`tutorialWhy`)는 **같은 날
-   * 뺐다**(기획자 지정) — 잠긴 단추가 눌리지 않는 것 자체로 말한다는 판단이다.
-   * §5-20과 부딪히는 자리라 여기 적어 둔다.
+   * **차례가 지정이다** (2026-09-16 · 2026-12-01) — 튜토리얼 · 출진 준비. 처음 온 사람이 밟을 차례대로 위에서 아래다.
+   * 둘이 다 있는지만 보면 **순서가 뒤집혀도 통과한다** — 뜻이 차례에 실려 있으므로 차례를 본다.
    */
   const order = doors.map((d) => d.action).join(',');
-  if (order !== 'tutorial,squads,sortie') fail(`병영의 문 차례가 다르다 — [${order}]`);
-  console.log(`✓ 병영 — 문 셋 [${doors.map((d) => d.action + (d.locked ? '(잠김)' : '')).join(' ')}]`);
+  if (order !== 'tutorial,prepare') fail(`병영의 문 차례가 다르다 — [${order}]`);
+  console.log(`✓ 병영 — 문 둘 [${doors.map((d) => d.action + (d.locked ? '(잠김)' : '')).join(' ')}]`);
 }
 
 /*
  * 튜토리얼 (G3, 2026-10-22) — 목록은 기본 1만 열려 있다. 판 자체는 `tools/tutorial_ux.ts`가 대본대로 끝까지 누른다
- * (여기서 세 판을 다 두면 몇 분이 더 든다). 완료는 서버 경로로 적고 새로고침해 [출정하기]가 열리는 것을 본다 —
+ * (여기서 다섯 판을 다 두면 몇 분이 더 든다). 완료는 서버 경로로 적고 새로고침해 [출진 준비]가 열리는 것을 본다 —
  * 이 뒤의 출전 검사 전부가 그 문 너머에 있다.
  */
 {
   await page.click('.scr-place-barracks [data-action="tutorial"]');
-  await page.waitForSelector('.scr-tutorials', { timeout: 5000 }).catch(() => fail('[튜토리얼]을 눌렀는데 목록이 아니다'));
-  // 갈래 둘(2026-11-11) — 처음 골린 것은 [전투 기초]이고, S급 판은 [S급 장수 튜토리얼] 갈래 뒤에 있다
+  await page.waitForSelector('[data-screen="tutorials"]', { timeout: 5000 }).catch(() => fail('[튜토리얼]을 눌렀는데 목록이 아니다'));
   const listed = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('.scr-tutorials [data-tutorial]')]
     .map((b) => `${b.dataset.tutorial}:${b.dataset.status}`));
-  if (await page.getAttribute('.scr-tutorials .tut-list', 'data-tab') !== 'basic') fail('튜토리얼 화면의 첫 갈래가 [전투 기초]가 아니다');
+  // 쪽 0이 전투 기초 다섯이다(2026-12-02 — 옛 갈래 탭 둘을 꺾쇠 쪽으로). 처음엔 그 쪽이 열린다
+  if (await page.getAttribute('.scr-tutorials .tut-list', 'data-tab') !== 'basic') fail('튜토리얼 화면의 첫 쪽이 [전투 기초]가 아니다');
   const basics = await listed();
   // 일기토 · 설전 기초(2026-11-12, 2026-11-14부터 필수)가 기본 셋 뒤에 선다 — 기본 셋을 끝내야 열린다
   if (basics.join(',') !== 'basic-1:open,basic-2:locked,basic-3:locked,basic-duel:locked,basic-debate:locked') fail(`가입 직후 튜토리얼 목록이 다르다 — ${basics.join(' ')}`);
   if (await page.getAttribute('[data-tutorial="basic-1"]', 'data-mark') !== 'next') fail('기본 1에 「다음 목표」 표가 없다');
-  await page.click('[data-action="tutTab"][data-tab="s"]');
-  const sRows = await listed();
-  const rows = [...basics, ...sRows];
-  if (sRows.length !== 1) fail(`보이는 S급 튜토리얼이 ${sRows.length}개다 — 처음 받은 S급 하나여야 한다`);
-  console.log(`✓ 튜토리얼 목록 — ${rows.join(' ')}`);
+  // S급 쪽은 전투 기초 다섯을 끝내야 넘길 수 있다(꺾쇠가 꺼져 있다 — `sortieTutorialsDone`, [출진 준비]와 같은 문)
+  if (!await page.$('.scr-tutorials .tut-list [data-action="nextPage"][disabled]')) fail('전투 기초 전인데 S급 쪽 꺾쇠가 켜져 있다');
+  console.log(`✓ 튜토리얼 목록 — ${basics.join(' ')} · S급 쪽은 잠김`);
 
   // 출정에 드는 판은 전투 기초 다섯이다(2026-11-14 — 일기토 · 설전까지 필수)
   for (const id of ['basic-1', 'basic-2', 'basic-3', 'basic-duel', 'basic-debate'] as const) {
@@ -594,42 +586,50 @@ await expectBackdrop('.scr-place', 'place-1-barracks.jpg', '병영');
     if (!res.ok) fail(`POST /tutorial/complete ${id} — ${res.status}`);
   }
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 }).catch(() => fail('새로고침 뒤 메인으로 오지 않는다'));
-  await page.waitForTimeout(4500);   // 입장 하늘 층이 걷힐 때까지
+  await enterFromTitle(page).catch(() => fail('새로고침 뒤 메인으로 오지 않는다'));
   await clickPlace('barracks');
-  await page.waitForSelector('.scr-place-barracks', { timeout: 5000 });
-  // 기본 셋을 끝내도 부대가 없으면 막힌다 — 이유는 이제 튜토리얼이 아니라 수비군이다(2026-10-27, GDD §8.8).
-  // 3v3 · 5v5 부대를 하나씩 만든 뒤에 열리는 것은 아래 「수비군」 절이 본다
-  if (!await page.$('.scr-place-barracks [data-action="sortie"][disabled]')) fail('부대가 하나도 없는데 [출정하기]가 열려 있다');
-  const code = await page.getAttribute('.scr-place-barracks [data-action="sortie"]', 'data-blocked');
-  if (code !== 'sortie.noGarrison') fail(`기본 셋을 끝낸 뒤 [출정하기]를 막는 이유가 수비군이 아니다 — "${code}"`);
-  // 수비군 이유는 단추 밑에 안 적는다 — 내관이 말한다(2026-11-12 기획자)
-  if (await page.$('.stw[data-say="sortieBlocked"]')) fail('수비군이 없어 막힌 이유가 [출정하기] 밑에 글로 남아 있다');
-  console.log('✓ 기본 튜토리얼 셋을 끝내면 다음 막힘은 수비군이다 — 부대를 만들라고 말한다');
+  await page.waitForSelector('.scr-place-barracks [data-action="prepare"]', { timeout: 5000 });
+  if (!await page.isEnabled('.scr-place-barracks [data-action="prepare"]')) fail('전투 기초 다섯을 끝냈는데 [출진 준비]가 잠겨 있다');
+  if (await page.$('.stw[data-say="sortieBlocked"]')) fail('[출진 준비]가 열렸는데 무관이 아직 막힌 까닭을 말한다');
+  if (await page.$$eval('.scr-place-barracks [data-action="editSquad"][disabled]', (els) => els.length) !== 0) fail('전투 기초를 끝냈는데 병영의 부대 줄이 안 눌린다');
+  // S급 쪽 — 처음 받은 S급 하나(꺾쇠가 이제 켜진다)
+  await page.click('.scr-place-barracks [data-action="tutorial"]');
+  await page.waitForSelector('[data-screen="tutorials"]', { timeout: 5000 });
+  while (await page.getAttribute('.scr-tutorials .tut-list', 'data-tab') !== 'basic') await page.click('.scr-tutorials .tut-list [data-action="prevPage"]');
+  if (!await page.$('.scr-tutorials .tut-list [data-action="nextPage"]:not([disabled])')) fail('전투 기초를 끝냈는데 S급 쪽 꺾쇠가 꺼져 있다');
+  await page.click('.scr-tutorials .tut-list [data-action="nextPage"]');
+  await page.waitForSelector('.scr-tutorials .tut-list[data-tab="s"]', { timeout: 3_000 }).catch(() => fail('꺾쇠를 눌렀는데 S급 쪽이 아니다'));
+  // S급 판은 **보유한 S급 장수마다** 하나다 — 처음 받은 S급 + 전투 기초 다섯째 보상(D → C → B → A → S, 2026-11-30 결정 4)의 S급.
+  // 몇 줄인지는 숫자로 적지 않고 계정의 S급 수에서 낸다(한 쪽 다섯 줄 안)
+  const sRows = (await listed()).filter((r) => !r.endsWith(':locked'));
+  const ownedS = Object.keys((await apiGet())['roster'] as Record<string, unknown>).filter((id) => OFFICERS.find((o) => o.id === id)?.grade === 'S');
+  if (sRows.length !== Math.min(5, ownedS.length) || ownedS.some((id) => ownedS.length <= 5 && !sRows.some((r) => r.startsWith(`s-${id}:`)))) {
+    fail(`열린 S급 튜토리얼 [${sRows.join(' ')}]이 보유한 S급 [${ownedS.join(' ')}]과 다르다`);
+  }
+  await page.click('.scr-tutorials [data-action="back"]');
+  await page.waitForSelector('.scr-place-barracks [data-action="prepare"]', { timeout: 5000 });
+  console.log(`✓ 전투 기초 다섯을 끝내면 [출진 준비] · 부대 줄 · S급 쪽(${sRows.join(' ')})이 열린다`);
 }
 
 /*
- * 현황 판 (2026-09-16, 트랙 10d) — 「문 앞에서 말한다」.
+ * 현황 판 (2026-09-16 트랙 10d · 2026-12-01 개편) — 「문 앞에서 말한다」.
  *
- * [출정하기]가 왜 안 되는지를 예전에는 **안쪽에 들어가야만** 알았다. 가진 군량과
- * 부대 수를 문 앞에 세웠으므로, 그 셋(군량·부대·통산 전적)이 실제로 떠 있는지를
- * **글자가 아니라 `data-field`로** 본다 — 화풍이 또 바뀌어도 이 검사는 안 무너진다.
- * (참가비 줄은 2026-09-16에 뺐다 — 기획자 지정.)
- *
- * **군량 값은 계정과 맞는지까지 본다** — 「있는가」만 보면 0을 그려 놓고도
+ * 머리 판의 군량(`data-field="grain"`), 중단 판의 튜토리얼 진행(`data-field="tutorial"`)과 부대 두 줄(`editSquad`)을
+ * **글자가 아니라 `data-*`로** 본다. **군량 값은 계정과 맞는지까지 본다** — 「있는가」만 보면 0을 그려 놓고도
  * 통과한다(§「기본값과 같은 값을 확인하면 아무것도 확인하지 않는 것이다」).
  */
 {
   const status = await page.evaluate(() => {
-    const at = (f: string) => document.querySelector(`.scr-place-barracks [data-field="${f}"]`);
+    const at = (f: string) => document.querySelector(`.scr-place-barracks [data-field="${f}"]`) as HTMLElement | null;
     const grain = at('grain');
     return {
       grain: grain?.querySelector('.v')?.textContent?.trim() ?? null,
-      low: (grain as HTMLElement | null)?.dataset.low ?? null,
-      // 편성 여부 넷(2026-11-16) — 칸마다 채웠는가
-      squads: [...document.querySelectorAll('.scr-place-barracks .bar-sq[data-slot]')].map((e) => (e as HTMLElement).dataset.filled).join('') || null,
-      record: (at('record') as HTMLElement | null)?.dataset.plays ?? null,
-      tutorial: (at('tutorial') as HTMLElement | null)?.dataset.basic ?? null,
+      low: grain?.dataset.low ?? null,
+      // 부대 두 줄 — 칸마다 빈 칸 · 덜 참 · 완성
+      squads: [...document.querySelectorAll('.scr-place-barracks [data-action="editSquad"]')].map((e) => `${(e as HTMLElement).dataset.role}:${(e as HTMLElement).dataset.state}`).join(',') || null,
+      // 공격대의 승리 수(부대 전적) — 부대가 없으면 0
+      record: (document.querySelector('.scr-place-barracks [data-action="editSquad"][data-role="attack"]') as HTMLElement | null)?.dataset.n ?? null,
+      tutorial: at('tutorial') ? `${at('tutorial')!.dataset.basicDone}/${at('tutorial')!.dataset.basicAll}` : null,
     };
   });
   for (const [f, v] of Object.entries(status)) {
@@ -639,52 +639,73 @@ await expectBackdrop('.scr-place', 'place-1-barracks.jpg', '병영');
   if (status.grain !== String(mine['grain'])) {
     fail(`병영 현황의 군량이 계정과 다르다 — 화면 "${status.grain}" vs 계정 ${mine['grain']}`);
   }
-  if (status.squads !== '0000') fail(`부대가 없는데 병영 현황의 칸이 「${status.squads}」다 — 넷 다 비어야 한다`);
-  if (status.record !== '0') fail(`공격대가 없는데 병영 전적의 출전 수가 ${status.record}다`);
-  // 참가비를 낼 수 있는데 「모자란다」를 켜 두면 있지도 않은 벽을 그리는 것이다
+  if (status.squads !== 'attack:empty,defense:empty') fail(`부대가 없는데 병영 부대 줄이 「${status.squads}」다 — 둘 다 비어야 한다`);
+  if (status.record !== '0') fail(`공격대가 없는데 병영의 승리 수가 ${status.record}다`);
+  if (status.tutorial !== '5/5') fail(`전투 기초 다섯을 끝냈는데 튜토리얼 진행이 「${status.tutorial}」다`);
+  // 공격대가 없으면 참가비는 최소 인원(3)의 것이다 — 낼 수 있는데 「모자란다」를 켜 두면 있지도 않은 벽을 그리는 것이다
   const wantLow = (mine['grain'] as number) < 3 ? '1' : '0';
   if (status.low !== wantLow) fail(`군량 부족 표시가 어긋난다 — ${status.low}, 군량 ${mine.grain}`);
-  console.log(`✓ 병영 현황 — 군량 ${status.grain} · 부대 칸 ${status.squads} · 출전 ${status.record} · 튜토리얼 기본 ${status.tutorial}`);
+  console.log(`✓ 병영 현황 — 군량 ${status.grain} · 부대 ${status.squads} · 승리 ${status.record} · 튜토리얼 기본 ${status.tutorial}`);
 }
 
-// ── 부대 편성 · 배치 프리셋 (E · pptx 42·43쪽) ─────────────────
+// ── 부대 편성 · 배치 프리셋 (E · pptx 42·43쪽 · 2026-11-30 부대 통합 — 칸 둘 `atk` · `def`) ─────────────────
 //
 // **단위 테스트는 「화면이 그 함수를 부르는가」를 모른다.** 부대를 저장했는데
 // 전투에 안 실리거나, 배치 프리셋이 깔리지 않거나, 이력의 부대 이름이 비는 것은
 // 전부 여기서만 잡힌다 (B의 되접기·C2의 군량 충전과 같은 자리다).
 
-await page.click('[data-action="squads"]');
-await page.waitForTimeout(300);
-if (!await page.$('[data-screen="squads"]')) fail('[부대 관리]를 눌렀는데 목록이 뜨지 않는다');
+await page.click('.scr-place-barracks [data-action="prepare"]');
+await page.waitForSelector('[data-screen="squads"]', { timeout: 5_000 }).catch(() => fail('[출진 준비]를 눌렀는데 부대 관리가 뜨지 않는다'));
 {
-  // 칸 넷 (2026-11-14 부대 개편) — 위 3v3 · 아래 5v5, 왼쪽 공격대 · 오른쪽 수비대. 부대 수 · 정렬 · 쪽 넘김 · [새 편성] · [수비군 지정]은 없다
-  const cells = await page.$$eval('.sql-row', (els) => els.map((e) => `${(e as HTMLElement).dataset.slot}:${(e as HTMLElement).dataset.filled}`));
-  if (cells.join(',') !== 'atk-3v3:0,atk-5v5:0,def-3v3:0,def-5v5:0') fail(`부대 칸이 [${cells.join(' ')}]다 — 빈 칸 넷이 돌격대 3v3 · 5v5, 수성군 3v3 · 5v5 차례라야 한다`);
-  const acts = await page.evaluate(() => [...document.querySelectorAll('.place-body > .sqd-acts > .btn')]
-    .map((el) => (el as HTMLElement).dataset.action));
-  if (acts.join(',') !== 'backBottom') fail(`부대 관리 단추 판이 [${acts.join(' ')}]다 — [뒤로 가기] 하나라야 한다`);
-  // 2026-11-17 기획자 — [공격대 편성] · [수비대 편성] · 기물 머리 줄을 걷었다. 빈 줄은 주홍 획 「미편성」
-  if (await page.$('[data-action="formAttack"], [data-action="formDefense"], .sql-pieces')) fail('부대 관리에 [공격대 편성] · [수비대 편성] · 기물 머리 줄이 남아 있다');
-  if (await page.$$eval('.sql-row[data-filled="0"] .sql-unformed', (els) => els.length) !== 4) fail('빈 줄 넷에 「미편성」 획이 다 서지 않았다');
-  if ((await page.textContent('.place-bar .place-nm'))?.trim() !== '부대 관리') fail('제목이 「부대 관리」가 아니다');
-  if (await page.$('.scr-squads [data-field="cap"], .scr-squads [data-field="sort"], .scr-squads .pg-btn')) fail('부대 목록에 부대 수 · 정렬 · 쪽 넘김이 아직 있다');
-  // 전적은 병영 현황판으로 옮겼다(2026-11-16 기획자) — 이 화면은 편성판(기물 칸 + 꼬마)만
-  if (await page.$('.sql-row .bar-rec')) fail('부대 관리 줄에 전적이 남아 있다 — 병영 현황판으로 옮겼다');
+  // 칸 둘 (2026-11-30 부대 통합) — 공격대 · 수성군. 칸마다 그림 띠(`sql-strip`) + 금빛 단추(빈 칸은 [편성하기] `fill`)
+  const cells = await page.$$eval('.scr-squads .sql-strip', (els) => els.map((e) => `${(e as HTMLElement).dataset.slot}:${(e as HTMLElement).dataset.filled}`));
+  if (cells.join(',') !== 'atk:0,def:0') fail(`부대 칸이 [${cells.join(' ')}]다 — 빈 칸 둘이 공격대 · 수성군 차례라야 한다`);
+  const goes = await page.$$eval('.scr-squads .sql-go', (els) => els.map((e) => `${(e as HTMLElement).dataset.action}:${(e as HTMLElement).dataset.role}`));
+  if (goes.join(',') !== 'fill:attack,fill:defense') fail(`빈 칸의 단추가 [${goes.join(' ')}]다 — 둘 다 [편성하기]`);
+  const acts = await page.$$eval('.scr-squads .sqd-acts > .btn', (els) => els.map((el) => `${(el as HTMLElement).dataset.action}:${(el as HTMLButtonElement).disabled ? 0 : 1}`));
+  if (acts.join(',') !== 'march:0,backBottom:1') fail(`부대 관리 명령 판이 [${acts.join(' ')}]다 — [출진하기](꺼짐) · [뒤로 가기]`);
+  // 빈 칸은 붓 획 「미편성」
+  if (await page.$$eval('.scr-squads .sql-strip[data-filled="0"] .sql-unformed', (els) => els.length) !== 2) fail('빈 칸 둘에 「미편성」 획이 다 서지 않았다');
+  // 옛 칸 넷 · 부대 수 · 정렬 · 쪽 넘김 · 전적 줄이 되살아나면 여기서 잡는다
+  if (await page.$('.scr-squads [data-slot$="3v3"], .scr-squads [data-slot$="5v5"], .scr-squads [data-field="cap"], .scr-squads [data-field="sort"], .scr-squads .pg-btn, .scr-squads .bar-rec')) {
+    fail('부대 관리에 옛 칸(3v3 · 5v5) · 부대 수 · 정렬 · 쪽 넘김 · 전적 줄이 남아 있다');
+  }
 }
 
 /**
- * 칸 하나를 채운다 — 빈 칸 → 부대 편집(포지션·장수) → 배치 편집 → [배치 완료] → [저장] (2026-09-17, 70~72쪽 · 2026-11-14 칸 ·
- * 2026-11-17 농지 틀).
- *
- * **저장은 [저장] 한 번이다** — [배치 완료]는 편집으로 돌아올 뿐 계정을 안 바꾼다. `pieces`는 줄 차례대로의 기물이고,
- * 처음 포지션(King·Rock·Queen)과 다른 줄은 기물 아이콘을 눌러 바꾼다(농지와 같은 팝업).
+ * 장수를 고른다 — 줄의 「부대원 지정」 → 장수 일람 → 아직 어디에도 안 선 장수 → 카드의 [선택하기]. 한 장수는 한 자리에만 선다
+ * (2026-11-30 부대 통합) — 이미 다른 칸에 선 장수를 고르면 「변경할까요?」가 뜨므로 쓰지 않은 장수만 고른다. 헌제(E)는 King에 못 선다
  */
-const makeSquad = async (slot: string, pieces: string[], deploy: boolean): Promise<void> => {
-  await page.click(`.sql-row[data-slot="${slot}"]`);
-  await page.waitForTimeout(250);
-  if (!await page.$('[data-screen="squadEdit"][data-new="1"]')) fail(`빈 칸(${slot})이 새 부대 편성(부대원)으로 가지 않는다`);
-  // 부대원이 차기 전에는 배치로 못 간다
-  if (await page.isEnabled('[data-action="toDeploy"]')) fail('부대원이 비었는데 [부대 배치]가 열려 있다');
+const usedOfficers = new Set<string>();
+const chooseOfficer = async (row: number): Promise<void> => {
+  await page.click(`[data-action="pickOfficer"][data-row="${row}"]`);
+  await page.waitForSelector('[data-modal="officerPick"] .ofc-row[data-officer]');
+  const ids = await page.$$eval('[data-modal="officerPick"] .ofc-row[data-officer]', (els) => els.map((e) => (e as HTMLElement).dataset.officer!));
+  const id = ids.find((x) => !usedOfficers.has(x) && x !== 'heon-je');
+  if (!id) fail(`보유 장수가 모자라 부대를 채울 수 없다 — 일람 [${ids.join(' ')}] · 이미 씀 [${[...usedOfficers].join(' ')}]`);
+  usedOfficers.add(id!);
+  await page.click(`[data-modal="officerPick"] .ofc-row[data-officer="${id}"]`);
+  await page.click('.ofcard [data-action="cardSelect"]');
+  await page.waitForSelector('[data-modal="officerPick"]', { state: 'detached' });
+  await page.waitForFunction((r) => !!document.querySelector(`.sqe-row[data-row="${r}"]`)?.getAttribute('data-officer'), row, { timeout: 5_000 })
+    .catch(() => fail(`${row}번째 줄에 장수가 안 들어간다`));
+};
+
+/**
+ * 빈 칸 하나를 채운다 — [편성하기] → 부대 편집(기물 · 장수) → [부대 배치하기] → 「부대 배치」 물음 (2026-12-03 저장 흐름).
+ *
+ * - `deploy: 'move'` — [확인] → 배치 편집에서 King을 한 칸 옮기고 [배치 완료] = 부대째 저장
+ * - `deploy: 'untouched'` — [확인] → 배치를 안 건드리고 [배치 완료] → 「기본 배치로 설정됩니다」 [확인] (72쪽)
+ * - `deploy: 'default'` — [기본 배치]로 곧장 저장
+ *
+ * 수성군은 배치 뒤 「수비 방침」을 한 번 더 묻는다 — [기본 방침]으로 저장한다(공격대는 안 묻는다). `pieces`는 줄 차례대로의 기물이고,
+ * 처음 기물과 다른 줄은 기물 메달을 눌러 바꾼다(농지와 같은 팝업). 돌려주는 값은 King을 옮긴 칸(`move`일 때)
+ */
+const makeSquad = async (role: 'attack' | 'defense', pieces: string[], deploy: 'move' | 'untouched' | 'default'): Promise<{ x: number; y: number } | null> => {
+  const slot = role === 'attack' ? 'atk' : 'def';
+  await page.click(`.scr-squads [data-action="fill"][data-role="${role}"]`);
+  await page.waitForSelector(`[data-screen="squadEdit"][data-squad="${slot}"][data-new="1"]`, { timeout: 5_000 })
+    .catch(() => fail(`빈 칸(${slot})의 [편성하기]가 새 부대 편집으로 가지 않는다`));
 
   for (const [row, piece] of pieces.entries()) {
     const now = await page.getAttribute(`.sqe-row[data-row="${row}"]`, 'data-piece');
@@ -694,99 +715,109 @@ const makeSquad = async (slot: string, pieces: string[], deploy: boolean): Promi
       // 목록에는 King이 없다 — King은 맨 윗줄에 박혀 있다
       if (await page.$('[data-modal="swapPiece"] [data-piece="King"]')) fail('기물 바꾸기 목록에 King이 있다');
       await page.click(`[data-modal="swapPiece"] [data-piece="${piece}"]`);
-      await page.waitForTimeout(120);
+      await page.waitForSelector('[data-modal="swapPiece"]', { state: 'detached', timeout: 3_000 }).catch(() => {});
+      if (await page.getAttribute(`.sqe-row[data-row="${row}"]`, 'data-piece') !== piece) fail(`${row}번째 줄의 기물이 ${piece}로 안 바뀐다`);
     }
-    await page.click(`[data-action="pickOfficer"][data-row="${row}"]`);
-    await page.waitForSelector('[data-modal="officerPick"]');
-    // 줄을 누르면 카드 — 카드의 [선택하기]가 곧 고르기다(농지와 같다, 2026-11-17)
-    const rows = await page.$$('[data-modal="officerPick"] .ofc-row[data-officer]');
-    if (!rows[row]) fail(`보유 장수가 모자라 부대를 채울 수 없다 (${piece})`);
-    await rows[row]!.click();
-    await page.click('.ofcard [data-action="cardSelect"]');
-    await page.waitForSelector('[data-modal="officerPick"]', { state: 'detached' });
-    await page.waitForFunction((r) => !!document.querySelector(`.sqe-row[data-row="${r}"]`)?.getAttribute('data-officer'), row, { timeout: 5_000 })
-      .catch(() => fail(`${row}번째 줄에 장수가 안 들어간다`));
+    await chooseOfficer(row);
   }
   const size = pieces.length;
-  const title = (await page.textContent('[data-field="count"]'))?.trim();
-  if (title !== `구성원 변경 (${size}/${size} 명)`) fail(`부대원을 다 채웠는데 제목이 「${title}」다`);
-  await page.click('[data-action="toDeploy"]');
-  await page.waitForTimeout(300);
-  if (!await page.$('[data-screen="squadDeploy"]')) fail('[부대 배치]가 배치 편집으로 가지 않는다');
-
-  if (deploy) {
-    /*
-     * **기본 배치에서 한 칸 옮겨 둔다.** 기본 그대로 저장하면 아래의 「프리셋이
-     * 깔렸는가」가 **깔리지 않아도 통과한다** — 판이 어차피 같은 자리에 세우기
-     * 때문이다. 방어를 넣었으면 그것이 발동하는 입력을 만들어 본다(B의 교훈).
-     */
-    // King 카드(2026-11-18 — 장수 카드, 한 명씩) → F16을 누르면 서고 차례가 꺼진다
-    await page.click('[data-action="deployPlace"][data-piece="King"]');
-    if (await page.getAttribute('.sqb-board', 'data-placing') !== 'King') fail('King의 카드를 눌렀는데 King 차례가 아니다');
-    await page.click('.sqb-cell[data-x="5"][data-y="15"]');
-    await page.waitForTimeout(120);
-    if (await page.getAttribute('.sqb-board', 'data-placing')) fail('한 명을 세웠는데 차례가 안 꺼졌다');
-    if (!await page.$('.sqb-cell[data-x="5"][data-y="15"][data-piece="King"]')) fail('배치 편집기에서 기물이 안 옮겨진다');
-    await page.click('[data-action="deploySave"]');
-  } else {
-    // 한 번도 안 만지고 끝내면 「기본 배치로 설정됩니다」를 한 번 묻는다 (72쪽)
-    await page.click('[data-action="deploySave"]');
-    await page.waitForTimeout(150);
-    if (!await page.$('[data-modal="deployDefault"]')) fail('배치를 안 건드리고 끝냈는데 기본 배치 안내가 없다');
-    await page.click('[data-action="deployDefaultOk"]');
-  }
-  await page.waitForSelector('[data-screen="squadEdit"]', { timeout: 5_000 }).catch(() => fail('[배치 완료]가 부대 편집으로 돌아오지 않는다'));
-  if (await page.evaluate((id) => (window as any).__profile.current.squads.some((s: { id: string }) => s.id === id), slot)) {
-    fail(`[배치 완료]만으로 칸(${slot})이 저장됐다 — 저장은 [저장]에서`);
-  }
+  // 맨 위 판은 병영 메인의 그 칸 한 줄 그대로(`ForceLine`) — 초안의 인원 · 완성 표지(2026-12-07). 옛 「구성원 변경 (n/m 명)」 제목 자리
+  const top = await page.$eval('.sqe-top [data-action="editSquad"]', (e) => ({
+    role: (e as HTMLElement).dataset.role, state: (e as HTMLElement).dataset.state,
+    count: e.querySelector('[data-field="count"]')?.textContent?.trim(),
+  }));
+  if (top.role !== role || top.state !== 'done' || top.count !== String(size)) fail(`부대원을 다 채웠는데 맨 위 줄이 ${JSON.stringify(top)}다 — ${role} · 완성 · ${size}명`);
   await page.click('[data-action="saveSquad"]');
-  await page.waitForTimeout(300);
-  // 저장하면 **목록**으로 간다 (2026-11-17 — 부대 현황이 없어졌다)
-  if (!await page.$('[data-screen="squads"]')) fail(`[저장]이 목록으로 가지 않는다 (${slot})`);
-  if (await page.getAttribute(`.sql-row[data-slot="${slot}"] [data-field="mark"]`, 'data-state') !== 'done') fail(`채운 칸(${slot})이 완성 표지가 아니다`);
+  await page.waitForSelector('[data-modal="saveAsk"]', { timeout: 3_000 }).catch(() => fail('성립한 부대의 [부대 배치하기]가 「부대 배치」를 묻지 않는다'));
+  let moved: { x: number; y: number } | null = null;
+  if (deploy === 'default') {
+    await page.click('[data-modal="saveAsk"] [data-action="saveDefault"]');
+  } else {
+    await page.click('[data-modal="saveAsk"] [data-action="saveToDeploy"]');
+    await page.waitForSelector(`[data-screen="squadDeploy"][data-role="${role}"]`, { timeout: 5_000 })
+      .catch(() => fail('「부대 배치」의 [확인]이 배치 편집으로 가지 않는다'));
+    if (deploy === 'move') {
+      /*
+       * **기본 배치에서 한 칸 옮겨 둔다.** 기본 그대로 저장하면 아래의 「프리셋이
+       * 깔렸는가」가 **깔리지 않아도 통과한다** — 판이 어차피 같은 자리에 세우기
+       * 때문이다. 방어를 넣었으면 그것이 발동하는 입력을 만들어 본다(B의 교훈).
+       */
+      // King 카드(2026-11-18 — 장수 카드, 한 명씩) → 빈 우리 칸을 누르면 그 자리에 선다
+      await page.click('[data-action="deployPlace"][data-piece="King"]');
+      if (await page.getAttribute('.sqb-board', 'data-placing') !== 'King') fail('King의 카드를 눌렀는데 King 차례가 아니다');
+      const target = await page.$('.sqb-cell[data-zone="ours"][data-team=""]:not([data-depot])');
+      if (!target) fail('배치 편집의 창 안에 빈 우리 칸이 없다');
+      moved = { x: Number(await target!.getAttribute('data-x')), y: Number(await target!.getAttribute('data-y')) };
+      await target!.click();
+      await page.waitForTimeout(150);
+      if (!await page.$(`.sqb-cell[data-x="${moved.x}"][data-y="${moved.y}"][data-piece="King"]`)) fail('배치 편집기에서 King이 안 옮겨진다');
+      await page.click('[data-action="deploySave"]');
+    } else {
+      // 한 번도 안 만지고 끝내면 「기본 배치로 설정됩니다」를 한 번 묻는다 (72쪽)
+      await page.click('[data-action="deploySave"]');
+      await page.waitForSelector('[data-modal="deployDefault"]', { timeout: 3_000 })
+        .catch(() => fail('배치를 안 건드리고 끝냈는데 기본 배치 안내가 없다'));
+      await page.click('[data-action="deployDefaultOk"]');
+    }
+  }
+  if (role === 'defense') {
+    // 수성군은 배치를 정한 뒤 「수비 방침」을 한 번 더 묻는다 — 옛 수성군 편집의 [행동 방침] 자리(2026-12-03)
+    await page.waitForSelector('[data-modal="policyAsk"]', { timeout: 3_000 }).catch(() => fail('수성군을 저장하는데 「수비 방침」을 묻지 않는다'));
+    await page.click('[data-modal="policyAsk"] [data-action="policyDefault"]');
+  } else if (await page.$('[data-modal="policyAsk"]')) {
+    fail('공격대를 저장하는데 「수비 방침」을 묻는다 — 수성군만이다');
+  }
+  // 저장하면 **부대 관리**로 간다 (2026-12-03 — [배치 완료] · [기본 배치] · [기본 방침]이 곧 저장이다)
+  await page.waitForSelector('[data-screen="squads"]', { timeout: 5_000 }).catch(() => fail(`저장이 부대 관리로 가지 않는다 (${slot})`));
+  if (await page.getAttribute(`.scr-squads .sql-go[data-role="${role}"] [data-field="mark"]`, 'data-state') !== 'done') fail(`채운 칸(${slot})이 완성 표지가 아니다`);
+  if (!await page.evaluate((id) => (window as any).__profile.current.squads.some((s: { id: string }) => s.id === id), slot)) fail(`저장했는데 칸(${slot})이 계정에 없다`);
+  return moved;
 };
 
-await makeSquad('atk-3v3', ['King', 'Rock', 'Pawn'], false);
+// 첫 공격대 — 배치를 안 건드리고 저장(기본 배치 안내를 본다). 바로 아래에서 비운다
+await makeSquad('attack', ['King', 'Rock', 'Pawn'], 'untouched');
 {
   const cell = await page.evaluate(() => {
-    const el = document.querySelector('.sql-row[data-slot="atk-3v3"]') as HTMLElement | null;
-    // 명단은 꼬마 장수 그림이다(2026-11-13) — 이름은 줄의 `data-names`에. 역할은 줄의 `data-role`, 칸 이름 · 전투력 글자는 목록에 없다
-    // (전투력은 부대 현황 머리가 말한다 — 아래 「부대 현황」 검사)
-    return { filled: el?.dataset.filled, role: el?.dataset.role ?? '', members: el?.dataset.names ?? '', stands: el?.querySelectorAll('.ofc-stand').length ?? 0 };
+    const el = document.querySelector('.scr-squads .sql-strip[data-slot="atk"]') as HTMLElement | null;
+    // 명단은 꼬마 장수 그림이다(2026-11-13) — 이름은 줄의 `data-names`에. 역할은 줄의 `data-role`
+    return { filled: el?.dataset.filled, role: el?.dataset.role ?? '', members: el?.dataset.names ?? '', stands: el?.querySelectorAll('.tms-cell').length ?? 0 };
   });
-  if (cell.filled !== '1') fail('3v3 공격대를 채웠는데 칸이 비어 있다');
+  if (cell.filled !== '1') fail('공격대를 채웠는데 칸이 비어 있다');
   if (cell.role !== 'attack') fail(`칸의 역할이 공격대가 아니다 — "${cell.role}"`);
   if (cell.members.split(',').length !== 3 || cell.stands !== 3) fail(`구성이 세 명이 아니다 — "${cell.members}" · 꼬마 ${cell.stands}`);
-  console.log(`✓ 칸 채우기 — 3v3 공격대 · ${cell.members}`);
+  if (await page.getAttribute('.scr-squads .sql-go[data-role="attack"]', 'data-action') !== 'open') fail('채운 칸의 단추가 [관리하기](open)가 아니다');
+  console.log(`✓ 칸 채우기 — 공격대 · ${cell.members} (배치 안 건드림 → 기본 배치 안내)`);
 }
 
 /*
- * 비우기 (2026-11-17) — 부대 현황 · [부대 비우기]가 없어졌다. 부대 편집에서 부대원을 다 빼고 [저장]하면 칸이 빈다.
+ * 비우기 (2026-11-17) — [부대 비우기]가 없다. 부대 편집에서 부대원을 다 빼고 [부대 배치하기]를 누르면(덜 찬 부대는 묻지 않고 곧장 저장) 칸이 빈다.
  */
-await page.click('.sql-row[data-slot="atk-3v3"]');
-await page.waitForTimeout(300);
-if (!await page.$('[data-screen="squadEdit"][data-new="0"]')) fail('채운 칸을 눌렀는데 부대 편집이 아니다');
+await page.click('.scr-squads [data-action="open"][data-role="attack"]');
+await page.waitForSelector('[data-screen="squadEdit"][data-squad="atk"][data-new="0"]', { timeout: 5_000 }).catch(() => fail('채운 칸을 눌렀는데 부대 편집이 아니다'));
 {
-  const acts = await page.$$eval('.sqe-grid > .btn', (els) => els.map((b) => `${(b as HTMLElement).dataset.action}:${(b as HTMLButtonElement).disabled ? 0 : 1}`).join(','));
-  if (acts !== 'toDeploy:1,garrisonPolicy:0,saveSquad:1') fail(`공격대 편집 명령이 [${acts}]다 — AI 수비 방침만 꺼져야 한다`);
+  // 명령은 [부대 배치하기] · [뒤로 가기] 둘 — 옛 [배치] · [AI 방침] 2×2는 걷혔다(2026-12-03)
+  const acts = await page.$$eval('.sqe-acts .btn', (els) => els.map((b) => `${(b as HTMLElement).dataset.action}:${(b as HTMLButtonElement).disabled ? 0 : 1}`).join(','));
+  if (acts !== 'saveSquad:1,backBottom:1') fail(`공격대 편집 명령이 [${acts}]다 — [부대 배치하기] · [뒤로 가기]`);
 }
 for (let i = 0; i < 3; i += 1) {
   await page.click('.sqe-row[data-officer] >> nth=0');
   await page.click('.ofcard [data-action="cardRelease"]');
   await page.waitForTimeout(120);
 }
-if ((await page.textContent('[data-field="count"]'))?.trim() !== '구성원 변경 (0/3 명)') fail('다 뺐는데 (0/3 명)이 아니다');
+if (await page.$$eval('.sqe-row[data-officer]', (els) => els.length) !== 0) fail('다 뺐는데 장수가 남은 줄이 있다');
+if (await page.getAttribute('[data-screen="squadEdit"]', 'data-dirty') !== '1') fail('부대원을 다 뺐는데 고친 것으로 안 친다');
 await page.click('[data-action="saveSquad"]');
-await page.waitForTimeout(300);
-if (!await page.$('[data-screen="squads"]')) fail('비우고 저장했는데 목록으로 돌아오지 않는다');
-if (await page.getAttribute('.sql-row[data-slot="atk-3v3"]', 'data-filled') !== '0') fail('비웠는데 칸이 아직 차 있다');
-console.log('✓ 칸 비우기 — 부대원을 다 빼고 [저장]하면 칸이 빈다');
+await page.waitForSelector('[data-screen="squads"]', { timeout: 5_000 }).catch(() => fail('비우고 저장했는데 부대 관리로 돌아오지 않는다'));
+if (await page.getAttribute('.scr-squads .sql-strip[data-slot="atk"]', 'data-filled') !== '0') fail('비웠는데 칸이 아직 차 있다');
+if (await page.evaluate(() => (window as any).__profile.current.squads.some((s: { id: string }) => s.id === 'atk'))) fail('비웠는데 계정에 공격대 칸이 남았다');
+for (const id of [...usedOfficers]) usedOfficers.delete(id);   // 비운 셋은 다시 어디에도 안 섰다
+console.log('✓ 칸 비우기 — 부대원을 다 빼고 [부대 배치하기]하면 칸이 빈다');
 
-// 실제로 출전할 공격대. **배치 프리셋을 저장해 둔다** — 아래 배치 단계에서 확인한다
-await makeSquad('atk-3v3', ['King', 'Rock', 'Pawn'], true);
+// 실제로 출전할 공격대. **배치 프리셋을 옮겨 저장해 둔다** — 아래 전투에서 확인한다
+const kingAt = (await makeSquad('attack', ['King', 'Rock', 'Pawn'], 'move'))!;
 const squadPlan = await page.evaluate(() => {
   const p = (window as any).__profile.current;
-  const sq = p.squads.find((s: { id: string }) => s.id === 'atk-3v3');
+  const sq = p.squads.find((s: { id: string }) => s.id === 'atk');
   return {
     id: sq.id as string, has: 'name' in sq, count: p.squads.length as number,
     picks: (sq.picks as { piece: string; officer: string }[]),
@@ -795,37 +826,36 @@ const squadPlan = await page.evaluate(() => {
 });
 if (squadPlan.has) fail('부대에 이름 필드가 남아 있다 — 이름은 없어졌다');
 if (!squadPlan.deploy || squadPlan.deploy.length !== 3) fail('배치 프리셋이 저장되지 않았다');
-// 기본 배치와 **달라야** 아래 검사가 뜻을 갖는다 (King을 F16 = 5,15 로 옮겨 뒀다)
-if (!squadPlan.deploy.some((c) => c.piece === 'King' && c.x === 5 && c.y === 15)) {
-  fail(`옮긴 자리가 저장되지 않았다 — ${JSON.stringify(squadPlan.deploy)}`);
+// 기본 배치와 **달라야** 아래 검사가 뜻을 갖는다 (King을 옮겨 뒀다)
+if (!squadPlan.deploy.some((c) => c.piece === 'King' && c.x === kingAt.x && c.y === kingAt.y)) {
+  fail(`옮긴 자리(${kingAt.x},${kingAt.y})가 저장되지 않았다 — ${JSON.stringify(squadPlan.deploy)}`);
 }
-console.log(`✓ 배치 프리셋 저장 — 남군 ${squadPlan.deploy.map((c) => `${c.piece}@${c.x},${c.y}`).join(' ')}`);
+console.log(`✓ 배치 프리셋 저장 — [배치 완료]가 곧 저장 · 남군 ${squadPlan.deploy.map((c) => `${c.piece}@${c.x},${c.y}`).join(' ')}`);
 
 // 다시 열면 **부대 편집**이다 — 레벨은 고르는 것이 아니라 보여 주는 것이다 (2026-09-16 —
 // 부대는 장수를 가리킬 뿐이고 레벨은 궁궐에서만 바뀐다). 예전 「레벨 눈금」 단추가 되살아나면 여기서 잡는다.
-await page.click('.sql-row[data-slot="atk-3v3"]');
-await page.waitForTimeout(300);
+await page.click('.scr-squads [data-action="open"][data-role="attack"]');
+await page.waitForSelector('[data-screen="squadEdit"][data-squad="atk"][data-new="0"]', { timeout: 5_000 }).catch(() => fail('칸을 눌렀는데 부대 편집이 아니다'));
 {
   const view = await page.evaluate(() => {
     const roster = (window as any).__profile.current.roster as Record<string, { level: number }>;
+    const top = document.querySelector('.sqe-top [data-action="editSquad"]') as HTMLElement | null;
     return {
-      screen: document.querySelector('[data-screen="squadEdit"][data-new="0"]') !== null,
       rows: document.querySelectorAll('.sqe-members .sqe-row').length,
       filled: [...document.querySelectorAll('.sqe-row[data-officer]')].map((el) => {
         const officer = (el as HTMLElement).dataset.officer ?? '';
         return {
           piece: (el as HTMLElement).dataset.piece ?? '',
-          shown: `Lv${el.querySelector('.lv-badge')?.getAttribute('data-level') ?? ''}`,
+          shown: `Lv${el.querySelector('[data-level]')?.getAttribute('data-level') ?? ''}`,
           owned: roster[officer]?.level ?? -1,
           status: el.querySelector('[data-field="status"]')?.getAttribute('data-injured') ?? '',
         };
       }),
       buttons: document.querySelectorAll('button[data-level]').length,
-      head: document.querySelector('.sqe-top [data-field="squadHead"]')?.textContent ?? '',
+      head: top ? `${top.dataset.role}:${top.dataset.state}:${(top as HTMLButtonElement).disabled ? 0 : 1}` : '',
     };
   });
-  if (!view.screen) fail('칸을 눌렀는데 부대 편집이 아니다');
-  // 3v3도 **다섯 줄짜리 판**이다 — 아래 두 줄은 「자리 없음」
+  // 언제나 **다섯 줄짜리 판**이다 — 셋을 채우면 아래 두 줄은 「부대원 지정」 빈 자리
   if (view.rows !== 5) fail(`부대 편집이 다섯 줄이 아니다 — ${view.rows}`);
   if (view.filled.length !== 3) fail(`채워진 줄이 3이 아니다 — ${view.filled.length}`);
   if (view.buttons > 0) fail('레벨을 고르는 단추가 남아 있다');
@@ -833,76 +863,64 @@ await page.waitForTimeout(300);
   // 검사다 — 레벨업이 모든 부대에 반영되는지는 `squads.test.ts` §5가 키운 장수로 고정한다
   if (view.filled.some((x) => x.shown !== `Lv${x.owned}`)) fail(`표시 레벨이 보유 레벨이 아니다: ${JSON.stringify(view.filled)}`);
   if (view.filled.some((x) => x.status !== '0' && x.status !== '1')) fail('상태(건강/부상) 칸이 비었다');
-  if (view.head.trim() !== '돌격대') fail(`부대 편집 맨 위 판이 「돌격대」가 아니다 — "${view.head}"`);
+  // 맨 위 판은 그 칸의 병영 한 줄(옛 「돌격대」 머리) — 공격대 · 완성 · 여기서는 눌리지 않는다
+  if (view.head !== 'attack:done:0') fail(`부대 편집 맨 위 줄이 「${view.head}」다 — 공격대 · 완성 · 눌리지 않는 줄`);
   console.log(`✓ 부대 편집 — [${view.filled.map((x) => x.piece).join(' ')}] · 레벨은 읽기 전용(보유 레벨)`);
 }
-await page.click('[data-action="back"]');
-await page.waitForTimeout(250);
-await page.click('[data-action="back"]');
-await page.waitForTimeout(300);
-if (!await page.$('.scr-place-barracks')) fail('부대 목록에서 병영으로 돌아오지 못한다');
-{
-  // 병영 현황판의 편성 여부 — 방금 채운 3v3 공격대만 「편성 완료」 (2026-11-16)
-  const board = await page.evaluate(() => [...document.querySelectorAll('.scr-place-barracks .bar-sq[data-slot]')].map((e) => `${(e as HTMLElement).dataset.slot}:${(e as HTMLElement).dataset.filled}`).sort());
-  if (board.join(',') !== 'atk-3v3:1,atk-5v5:0,def-3v3:0,def-5v5:0') fail(`병영 현황의 편성 여부가 [${board.join(' ')}]다`);
-  console.log(`✓ 병영 부대 칸 — [${board.join(' ')}]`);
-}
+await page.click('.sqe-acts [data-action="backBottom"]');
+await page.waitForSelector('[data-screen="squads"]', { timeout: 5_000 }).catch(() => fail('부대 편집의 [뒤로 가기]가 부대 관리로 가지 않는다'));
 
 /*
- * 수비군 (2026-10-27, GDD §8.8 단계 1 · 2026-11-14 수비대) — 두 모드의 **수비대**가 서야 [출정하기]가 열린다.
- * **공격대만 있는 지금 막혀 있어야** 「채우면 열린다」가 뜻을 갖는다(검사할 상태를 먼저 만든다).
+ * 수비군 (2026-10-27, GDD §8.8 단계 1 · 2026-11-30 부대 통합) — 공격대 · 수성군 두 칸이 다 서야 [출진하기]가 켜진다.
+ * **공격대만 있는 지금 꺼져 있어야** 「채우면 켜진다」가 뜻을 갖는다(검사할 상태를 먼저 만든다).
  */
 {
-  const blocked = await page.getAttribute('.scr-place-barracks [data-action="sortie"]', 'data-blocked');
-  if (blocked !== 'sortie.noGarrison') fail(`공격대만 있는데 [출정하기]를 막는 이유가 수비군이 아니다 — "${blocked}"`);
-  await page.click('[data-action="squads"]');
-  await page.waitForTimeout(300);
-  await makeSquad('def-3v3', ['King', 'Rock', 'Pawn'], false);
-  if (await page.getAttribute('.sql-row[data-slot="def-3v3"]', 'data-filled') !== '1') fail('3v3 수비대를 채웠는데 줄이 비어 있다');
-  await makeSquad('def-5v5', ['King', 'Rock', 'Queen', 'Bishop', 'Knight'], false);
+  if (await page.isEnabled('.scr-squads [data-action="march"]')) fail('공격대만 있는데 [출진하기]가 켜져 있다 — 수성군이 서야 한다');
+  await makeSquad('defense', ['King', 'Rock', 'Queen'], 'default');
+  if (await page.getAttribute('.scr-squads .sql-strip[data-slot="def"]', 'data-filled') !== '1') fail('수성군을 채웠는데 칸이 비어 있다');
   // 꼬마는 기물 차례(King · Rock · Bishop · Knight · Queen · Pawn)대로 왼쪽부터 붙는다 — 편성한 차례가 아니다 (2026-11-17)
-  const placed = await page.$$eval('.sql-row[data-slot="def-5v5"] .sql-cell', (els) => els.filter((e) => e.querySelector('.ofc-stand') && e.querySelector('.sql-piece')).map((e) => (e as HTMLElement).dataset.piece).join(','));
-  if (placed !== 'King,Rock,Bishop,Knight,Queen') fail(`5v5 수비대의 꼬마가 기물 차례로 안 섰다 — [${placed}]`);
-  // 수성군 편집 — [행동 방침]이 켜진다(돌격대는 꺼진다). 옛 부대 현황의 [수비군 설정] 자리 (2026-11-17)
-  await page.click('.sql-row[data-slot="def-5v5"]');
-  await page.waitForTimeout(250);
-  if (!await page.$('[data-screen="squadEdit"][data-squad="def-5v5"]')) fail('5v5 수비대를 눌렀는데 부대 편집이 아니다');
-  if (!await page.isEnabled('[data-action="garrisonPolicy"]')) fail('수성군 편집에 [행동 방침]이 꺼져 있다');
-  if (await page.$('[data-action="garrison"], [data-action="delete"]')) fail('옛 [수비군으로 지정] · [부대 비우기]가 남아 있다');
-  await page.click('[data-action="back"]');
-  await page.waitForTimeout(250);
-  await page.click('[data-action="back"]');
-  await page.waitForTimeout(300);
-  if (await page.$('.scr-place-barracks [data-action="sortie"][disabled]')) {
-    const why = await page.getAttribute('.scr-place-barracks [data-action="sortie"]', 'data-blocked');
-    fail(`두 모드의 수비대가 다 있는데 [출정하기]가 잠겨 있다 — "${why}"`);
-  }
+  const placed = await page.$$eval('.scr-squads .sql-strip[data-slot="atk"] .tms-cell', (els) => els.map((e) => (e as HTMLElement).dataset.piece).join(','));
+  if (placed !== 'King,Rock,Pawn') fail(`공격대의 꼬마가 기물 차례로 안 섰다 — [${placed}]`);
+  // 한 장수는 한 자리에만 — 두 칸의 장수가 겹치지 않는다(2026-11-30)
+  const both = await page.evaluate(() => ((window as any).__profile.current.squads as { picks: { officer: string }[] }[]).flatMap((s) => s.picks.map((x) => x.officer)));
+  if (new Set(both).size !== both.length) fail(`공격대 · 수성군에 같은 장수가 함께 섰다 — [${both.join(' ')}]`);
+  if (!await page.isEnabled('.scr-squads [data-action="march"]')) fail('두 칸이 다 섰는데 [출진하기]가 꺼져 있다');
+  // 저장은 부르고 기다리지 않는다(쓰기 큐) — 서버를 읽기 전에 밀린 저장을 다 흘려보낸다
+  await page.evaluate(() => (window as any).__profile.flush());
   const stored = await apiGet();
   if ('garrison' in stored || 'squadSeq' in stored) fail('없어진 필드(garrison · squadSeq)가 저장됐다');
-  const ids = (stored['squads'] as { id: string }[]).map((x) => x.id).join(',');
-  if (ids !== 'atk-3v3,def-3v3,def-5v5') fail(`서버에 저장된 부대가 칸 차례가 아니다 — [${ids}]`);
-  console.log('✓ 수비대 — 공격대만 있을 땐 막히고 두 모드의 수비대를 채우면 열린다 · 수비대마다 수비군 표지 · 비우기 경고');
+  const ids = (stored['squads'] as { id: string }[]).map((x) => x.id).sort().join(',');
+  if (ids !== 'atk,def') {
+    const local = await page.evaluate(() => ({ off: (window as any).__profile.offline,
+      ids: ((window as any).__profile.current.squads as { id: string; picks: unknown[] }[]).map((s) => `${s.id}:${s.picks.length}`).join(',') }));
+    fail(`서버에 저장된 부대가 칸 둘이 아니다 — [${ids}] (화면 ${local.ids} · 오프라인 ${local.off})`);
+  }
+  if ((stored['squads'] as { id: string; policy?: unknown }[]).find((x) => x.id === 'def')?.policy) fail('[기본 방침]으로 저장했는데 수성군에 방침이 들어갔다');
+  console.log('✓ 수성군 — 공격대만 있을 땐 [출진하기]가 꺼지고, 수성군을 채우면(「수비 방침」 물음 → [기본 방침]) 켜진다 · 겹침 없음');
+}
+await page.click('.scr-squads [data-action="backBottom"]');
+await page.waitForSelector('.scr-place-barracks [data-action="prepare"]', { timeout: 5_000 }).catch(() => fail('부대 관리에서 병영으로 돌아오지 못한다'));
+{
+  // 병영의 부대 두 줄 — 둘 다 완성 (2026-12-01)
+  const board = await page.$$eval('.scr-place-barracks [data-action="editSquad"]', (els) => els.map((e) => `${(e as HTMLElement).dataset.role}:${(e as HTMLElement).dataset.state}:${Number((e as HTMLElement).dataset.power) > 0 ? 'p' : '-'}`));
+  if (board.join(',') !== 'attack:done:p,defense:done:p') fail(`병영의 부대 줄이 [${board.join(' ')}]다 — 둘 다 완성 · 전투력`);
+  console.log(`✓ 병영 부대 줄 — [${board.join(' ')}]`);
 }
 
-// ── 출전 · 매칭 (pptx 45쪽 · F · H2b) ───────────────────────────
+// ── 출정 (2026-12-06 부대 통합 5단계 — 옛 「구성 → 부대 → 도시 목록 → 매칭(대기열)」을 지도 한 화면으로) ────────────
 //
-// **단위 테스트는 「화면이 그 판정을 그리는가」를 모른다.** 「딱 최소면 [다시 찾기]가
-// 아예 안 나오는가」·「거절을 반복해 바닥에 닿으면 사라지는가」는 여기서만 잡힌다.
-//
-// 온라인은 **진짜 대기열**을 지난다(H2b) — 흉내 통로(`?match=online`)는 지웠다
-// (§5-52의 「도는 적 없는 검사」를 다시 만들지 않으려는 것). 온라인 상대가 필요한
-// 자리마다 `queueBot()`으로 진짜 상대 하나를 대기열에 세워 둔다 — 거절 기억
-// (§5-63) 때문에 같은 봇과는 다시 안 붙으므로 **거절할 때마다 새 봇**이 필요하다.
+// **대기열 · 거절(「다시 찾기」)은 없어졌다**(2026-12-01) — 야전은 접속 중인 사람에게 거는 선전포고(`war_ux.ts` · `smoke:online`),
+// 공성전 · AI 상대는 지도의 자리를 누르고 [전투]다. 여기서는 사람 상대가 없어도 언제나 서는 **AI 상대**(사람이 다섯이 안 차면
+// 그 자리를 채운다)로 출정 길 전체를 지난다.
 
 /**
- * 군량을 갈아 끼우고 새로고침해 병영까지 온다 — 20/20에서 17번 거절할 수는 없다.
+ * 군량을 갈아 끼우고 새로고침해 병영까지 온다.
  *
  * **서버에 직접 써야 한다** — 클라이언트 캐시(`samchess.profile.cache`)를 건드려도
  * 새로고침하면 `GET /profile`이 진짜 값으로 덮어써 버린다(캐시는 서버가 안 닿을
- * 때만 읽는 자리다). 세션은 처음 로그인 이후로 안 지웠으니 `page.goto`만으로
- * 간판을 건너뛰고 곧바로 메인으로 간다.
+ * 때만 읽는 자리다). 새로고침은 간판에서 서고 [입장] 한 번이면 메인이다(2026-12-08).
  */
-const setGrain = async (grain: number, query: string): Promise<void> => {
+const setGrain = async (grain: number): Promise<void> => {
   /*
    * **`PUT`으로는 못 바꾼다 ★** (2026-09-04). `PUT /profile`은 `grain`을 조용히
    * 버리고 서버 값으로 되쓴다(H3d) — 그게 규칙이므로 검사 쪽이 맞춰야 한다.
@@ -911,39 +929,30 @@ const setGrain = async (grain: number, query: string): Promise<void> => {
    *
    * **정산 시각도 함께 찍는다** — 안 찍으면 1분 tick이 흘러간 만큼 되채워 경계가 흐트러진다.
    */
+  await page.evaluate(() => (window as any).__profile?.flush?.());
   const stored = await getProfile(player.uid);
   if (!stored) fail('군량을 맞추려는데 서버에 계정이 없다');
   await saveProfileTrusted(player.uid, { ...stored!, grain, grainAt: Date.now() });
-  await page.goto(`${BASE}/${query}`, { waitUntil: 'networkidle' });
-  await page.waitForResponse((r) => r.url().includes('/profile'), { timeout: 10_000 }).catch(() => {});
-  await page.waitForTimeout(300);
-  if (!await page.$('.scr-main')) {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await enterFromTitle(page).catch(async () => {
     const where = await page.evaluate(() => ({
       screen: document.querySelector('#frame > *')?.className ?? '(없음)',
       body: (document.body.innerText || '').slice(0, 200),
     }));
     fail(`새로고침 뒤 메인이 아니다 — [${where.screen}] ${where.body}`);
-  }
+  });
   await clickPlace('barracks');
-  await page.waitForTimeout(300);
+  await page.waitForSelector('.scr-place-barracks [data-action="prepare"]', { timeout: 5_000 });
 };
 
 /**
  * 서버가 가진 군량이 `want`가 될 때까지 기다렸다가 돌려준다.
  *
- * **화면이 먼저 바뀐다** — Colyseus가 `server-api`를 부르는 것은 판을 막지 않는
- * 「알리기」라 응답을 안 기다린다(§5-61). 바로 읽으면 아직 옛 값일 수 있는데
- * 그건 어긋난 것이 아니라 **아직 도착하지 않은 것**이다. 끝내 안 오면 마지막
- * 값을 그대로 돌려주고 부르는 쪽이 실패로 적는다.
+ * ★ **`GET /profile`로 폴링하면 안 된다.** 그 라우트는 읽으면서 **되쓴다** —
+ * 되접기·정산 결과가 저장된 것과 다르면 그 자리에서 갱신한다(의도된 설계다).
+ * 반복해서 부르면 그 되쓰기가 **동시에 들어온 쓰기를 덮어쓸 수 있다**. 그래서 여기서는 행을 그대로 읽는다.
  */
 const waitServerGrain = async (want: number): Promise<number> => {
-  /*
-   * ★ **`GET /profile`로 폴링하면 안 된다.** 그 라우트는 읽으면서 **되쓴다** —
-   * 되접기·정산 결과가 저장된 것과 다르면 그 자리에서 갱신한다(의도된 설계다).
-   * 반복해서 부르면 그 되쓰기가 **동시에 들어온 쓰기를 덮어쓸 수 있다** — 실제로
-   * 거절 군량이 반영됐다가 다음 폴링에 4로 되돌아갔다. 그래서 여기서는 행을
-   * 그대로 읽는다.
-   */
   const read = async (): Promise<number> => {
     const r = await pool.query<{ data: { grain: number } }>(
       'select data from profiles where uid = $1', [player.uid]);
@@ -957,298 +966,149 @@ const waitServerGrain = async (want: number): Promise<number> => {
   return got;
 };
 
-/** 병영 → [출정하기] → 구성 → 부대 고르기까지 */
-const toSquadStep = async (): Promise<void> => {
-  await page.click('[data-action="sortie"]');
-  await page.waitForTimeout(300);
-  // 3v3 부대가 있으므로 **이미 3v3이 골라진 채로** 열린다(`defaultMode`, 2026-09-25)
-  if (!await page.$('.scr-sortie [data-mode="3v3"][data-on="1"]')) {
-    fail('[출정하기]가 부대 있는 구성(3v3)을 미리 고르지 않았다');
-  }
-  await page.click('[data-mode="3v3"]');
-  await page.waitForTimeout(250);
-  if (!await page.$('[data-screen="sortie"][data-step="squad"]')) fail('구성을 골랐는데 부대 고르기가 아니다');
-};
-
-/** 매칭 화면이 지금 무엇을 그리고 있나 */
-/**
- * [대전상대 찾기] → 공성전 도시 목록(GDD §8.8 단계 2) → [자동 매칭] — 지금까지의 매칭 화면(대기열 → AI)으로 가는 길.
- * 목록이 먼저 서는지 보고 나서 누른다(목록을 건너뛰면 그 화면이 깨져도 여기서는 모른다).
- */
-async function seekAuto(): Promise<void> {
-  await page.click('[data-action="seek"]');
-  await page.waitForSelector('[data-screen="siege"]', { timeout: 5_000 }).catch(() => fail('[대전상대 찾기]가 공성전 도시 목록으로 가지 않는다'));
-  await page.click('[data-action="autoMatch"]');
-}
-
-const matchView = () => page.evaluate(() => {
-  const bar = document.querySelector('[data-screen="match"]') as HTMLElement | null;
-  const q = (f: string) => document.querySelector(`[data-field="${f}"]`)?.textContent ?? '';
-  return {
-    state: bar?.dataset.state ?? '', kind: bar?.dataset.kind ?? '',
-    name: q('foeName'), members: q('foeMembers'), odds: q('odds'), why: document.querySelector('.stw[data-say="noDecline"] [data-field="guideText"]')?.textContent ?? '',
-    power: Number(document.querySelector('.mtc-foe')?.getAttribute('data-power') ?? '0'),
-    decline: document.querySelector('[data-action="decline"]') !== null,
-  };
-});
-
-/** 눈 확인용 — `SHOTS=폴더`를 주면 몇 장면을 찍는다(smoke:raid와 같은 통로). 안 주면 아무것도 안 찍는다 */
-const shotTo = process.env['SHOTS'];
-const shot = async (name: string): Promise<void> => {
-  if (shotTo) await page.screenshot({ path: `${shotTo}/${name}.png` });
-};
-
-/** 매칭 바닥의 [AI 대전하기] — 없으면 null */
-const aiButton = () => page.evaluate(() => {
-  const b = document.querySelector('[data-action="aiNow"]') as HTMLButtonElement | null;
-  return b ? { off: b.disabled, left: Number(b.dataset.left ?? '0'), label: b.textContent ?? '' } : null;
-});
-
 /** 화면이 지금 들고 있는 값 — `App.tsx`의 `window.__profile`(확인용 통로)에서 읽는다.
  *  React 상태는 저장(비동기 `PUT`)을 기다리지 않고 클릭과 **같은 틱에** 바뀌므로
  *  네트워크 완료를 안 기다려도 된다 */
 const savedGrain = () => page.evaluate(() =>
   (window as any).__profile.current.grain as number);
 
-// ── ① 군량이 넉넉할 때 — 안내문 없이 곧바로 매칭으로 (AI 갈래) ──
+/** 병영 → [출진 준비] → [출진하기] → 출정 지도(목록이 다 서기까지) */
+const toSortie = async (): Promise<void> => {
+  await page.click('.scr-place-barracks [data-action="prepare"]');
+  await page.waitForSelector('[data-screen="squads"]', { timeout: 5_000 });
+  await page.click('.scr-squads [data-action="march"]');
+  await page.waitForSelector('[data-screen="sortie"]', { timeout: 5_000 }).catch(() => fail('[출진하기]가 출정 지도로 가지 않는다'));
+  // 들어오는 순간 야전 · 공성전 목록 · AI 상대 다섯 칸을 서버에서 받는다 — 가리개가 걷힐 때까지
+  await page.waitForSelector('[data-screen="sortie"][data-load="ok"]', { timeout: 20_000 }).catch(() => fail('출정 지도가 20초 안에 상대를 다 받지 못한다'));
+};
 
-await setGrain(10, '?match=fast');
-await toSquadStep();
-await expectBgm('roster', '출전·부대 고르기');
-await expectBackdrop('.scr-sortie', 'place-1-barracks.jpg', '출전');
+/** 야전 쪽(첫 쪽)의 AI 상대 자리를 눌러 상대 군세 팝업까지 — 그 상대의 전투력 · 인원 · 보상 줄(센가 약한가) */
+const openAiFoe = async (): Promise<{ power: number; size: number; tier: string }> => {
+  if (await page.getAttribute('[data-screen="sortie"]', 'data-page') !== 'field') fail('출정 지도가 야전 쪽으로 열리지 않는다');
+  const pin = await page.waitForSelector('.mch-pin[data-ai="1"]:not([disabled])', { timeout: 10_000 }).catch(() => null);
+  if (!pin) fail('출정 지도에 AI 상대 자리가 없다 — 사람이 다섯이 안 차면 AI 상대가 채운다');
+  await pin!.click();
+  await page.waitForSelector('[data-modal="foe"][data-kind="ai"] [data-field="foeTitle"][data-ai="1"]', { timeout: 10_000 })
+    .catch(() => fail('AI 상대 자리를 눌렀는데 AI 상대 군세 팝업이 안 뜬다'));
+  return page.evaluate(() => {
+    const m = document.querySelector('[data-modal="foe"]')!;
+    return {
+      power: Number(m.querySelector('.mch-foe')?.getAttribute('data-power') ?? '0'),
+      size: Number(m.querySelector('[data-field="army"] .tms')?.getAttribute('data-n') ?? '0'),
+      tier: m.querySelector('[data-field="reward"]')?.getAttribute('data-tier') ?? '',
+    };
+  });
+};
 
-// 45쪽의 「부대명 | 멤버 | 전투력」
+// ── ① 출정 지도 — 머리 판(공격대 한 줄) · 지도 두 쪽 · AI 상대 군세 · 보기만 하면 참가비가 안 나간다 ──
+
+await setGrain(10);
+await toSortie();
+await expectBgm('roster', '출정');
+await expectBackdrop('.scr-march', 'place-1-barracks.jpg', '출정');
+
+// 머리 판 — 병영 메인의 공격대 한 줄 그대로(인원 · 전투력 · 완성)
 const myPower = await page.evaluate(() => {
-  const el = document.querySelector('.srt-row');
-  const q = (f: string) => el?.querySelector(`[data-field="${f}"]`);
+  const el = document.querySelector('.mch-head [data-action="editSquad"]') as HTMLElement | null;
   return {
-    name: q('name')?.textContent ?? '', members: q('members')?.textContent ?? '',
-    power: Number(q('power')?.getAttribute('data-power') ?? '0'),
+    role: el?.dataset.role ?? '', state: el?.dataset.state ?? '',
+    count: Number(el?.querySelector('[data-field="count"]')?.textContent ?? '0'),
+    power: Number(el?.dataset.power ?? '0'),
   };
 });
-if (myPower.name !== '3vs3 공격대') fail(`출전 판에 3v3 공격대가 안 뜬다 — "${myPower.name}"`);
+if (myPower.role !== 'attack' || myPower.state !== 'done') fail(`출정 머리 판이 완성된 공격대 줄이 아니다 — ${JSON.stringify(myPower)}`);
 if (!(myPower.power > 0)) fail(`전투력이 안 나온다 — ${myPower.power}`);
-if (myPower.members.split(',').length !== 3) fail(`구성이 세 명이 아니다 — "${myPower.members}"`);
-console.log(`✓ 출전 부대 — 「${myPower.name}」 ${myPower.power} 점 · ${myPower.members}`);
-
-// 공격대가 곧 출전 부대라 고르지 않는다(2026-11-14) — 처음부터 체크돼 있고 [대전상대 찾기]가 열려 있다
-if (await page.getAttribute('.srt-row', 'data-on') !== '1') fail('출전 판의 공격대가 체크돼 있지 않다');
-if (!await page.isEnabled('[data-action="seek"]')) fail('공격대가 있는데 [대전상대 찾기]가 잠겨 있다');
-await page.click('.srt-row [data-action="pickSquad"]');
-await page.waitForTimeout(150);
+if (myPower.count !== 3) fail(`공격대가 세 명이 아니다 — ${myPower.count}`);
+console.log(`✓ 출정 — 머리 판 공격대 ${myPower.count}명 · 전투력 ${myPower.power}`);
+{
+  // 쪽 둘 — 야전(사람 · AI 상대) → 공성전. 자리는 쪽마다 다섯까지(모자라면 AI 상대)
+  const pins = await page.$$eval('.mch-pin', (els) => els.length);
+  if (pins < 1 || pins > 5) fail(`야전 쪽의 자리가 ${pins}개다 — 다섯까지`);
+  await page.click('.scr-march [data-action="nextPage"]');
+  await page.waitForSelector('[data-screen="sortie"][data-page="siege"]', { timeout: 3_000 }).catch(() => fail('꺾쇠를 눌렀는데 공성전 쪽이 아니다'));
+  await page.waitForSelector('.mch-pin[data-ai="1"]', { timeout: 5_000 }).catch(() => fail('공성전 쪽에 AI 상대 자리가 없다'));
+  await page.click('.scr-march [data-action="prevPage"]');
+  await page.waitForSelector('[data-screen="sortie"][data-page="field"]', { timeout: 3_000 }).catch(() => fail('꺾쇠를 눌렀는데 야전 쪽으로 안 돌아온다'));
+  console.log(`✓ 출정 지도 — 야전 쪽 자리 ${pins} · 공성전 쪽 AI 상대 · 꺾쇠로 오간다`);
+}
 
 const grainBefore = await savedGrain();
-await seekAuto();
-await page.waitForTimeout(200);
-// 군량이 넉넉하면 안내문 없이 지나간다 (§5-16의 표에서 `> cost` 줄)
-if (await page.$('[data-modal="minGrain"]')) fail('군량이 넉넉한데 최소군량 안내가 떴다');
-if (!await page.$('[data-screen="match"]')) fail('[대전상대 찾기]가 매칭 화면으로 가지 않는다');
 {
-  // 세 상태 중 첫째 — 「대전 상대를 찾고 있습니다..」
-  const now = await matchView();
-  if (now.state !== 'searching') fail(`매칭 첫 상태가 「찾는 중」이 아니다 — ${now.state}`);
-  if (!await page.$('[data-field="left"]')) fail('찾는 중인데 남은 시간이 안 보인다');
-  // [AI 대전하기 (N)] — 처음엔 꺼져 있고 숫자를 단다(2026-10-07). 켜진 채로 시작하면 아래 「켜진다」 검사가 아무것도 안 본다
-  const ai = await aiButton();
-  if (!ai || !ai.off || !(ai.left > 0) || !/\(\d\)/.test(ai.label)) fail(`[AI 대전하기]가 꺼진 채 카운트로 시작하지 않는다: ${JSON.stringify(ai)}`);
+  const foe = await openAiFoe();
+  if (!(foe.power > 0)) fail(`AI 상대의 전투력이 안 나온다 — ${foe.power}`);
+  if (foe.size < 3 || foe.size > 5) fail(`AI 상대의 인원이 3 ~ 5가 아니다 — ${foe.size}`);
+  if (foe.tier !== 'strong' && foe.tier !== 'weak') fail(`AI 상대의 보상 줄(센가 약한가)이 없다 — "${foe.tier}"`);
+  // AI 상대에게는 선전포고가 없다 — [전투](참가비 = 내 공격대 인원)
+  if (await page.$('[data-modal="foe"] [data-action="declare"]')) fail('AI 상대인데 [선전포고]가 떠 있다');
+  if (!await page.$('[data-modal="foe"] [data-action="foeReady"]')) fail('AI 상대인데 [전투]가 없다');
+  await shot('sortie-foe-ai');
+  console.log(`✓ AI 상대 — 전투력 ${foe.power} · ${foe.size}명 · ${foe.tier === 'strong' ? '센' : '약한'} 상대 · [전투]`);
 }
-// AI 상대는 이제 서버가 찾는다(2026-10-15) — 서버가 막 뜬 뒤 첫 요청은 3초 넘게 걸린 적이 있어 고정 4.5초 대신 상태를 기다린다
-await page.waitForFunction(() => (document.querySelector('[data-screen="match"]') as HTMLElement | null)?.dataset.state === 'found',
-  null, { timeout: 10_000 }).catch(() => {});
-{
-  const found = await matchView();
-  if (found.state !== 'found') fail(`상대를 못 찾았다 — 상태 ${found.state}`);
-  // 온라인은 아직 아무도 없으므로 AI로 떨어진다
-  if (found.kind !== 'ai') fail(`온라인이 안 붙었는데 상대가 ${found.kind}다`);
-  if (found.name !== 'AI 부대') fail(`AI 상대의 이름이 이상하다 — "${found.name}"`);
-  if (found.members.split(',').length !== 3) fail(`상대가 세 명이 아니다 — "${found.members}"`);
-  /*
-   * **AI 상대의 전투력이 내 부대와 가깝다** (§5-32). 등급 점수로 뽑던 시절에는
-   * Lv9 S급 셋이 Lv1 S급 셋을 만났다 — 온라인이 `MATCH_BAND`로 고르는 것과 같은
-   * 눈금이라야 「상대가 바뀐 것뿐」이 성립한다.
-   */
-  const gap = Math.abs(found.power - myPower.power);
-  if (gap > 20) fail(`AI 상대가 내 부대와 멀다 — 내 ${myPower.power} 대 상대 ${found.power} (차 ${gap}, 구간 ±20)`);
-  if (!found.odds.includes('예상 승률')) fail(`예상 승률이 안 보인다 — "${found.odds}"`);
-  // AI에게는 거절할 상대가 없다 (§5-15 — 문이 하나가 되어도 이 경계는 남는다)
-  if (found.decline) fail('AI 상대인데 [다시 찾기]가 떠 있다');
-  // 「AI라 다시 찾을 수 없다」 안내는 2026-09-18에 뺐다(기획자 지정) — 남아 있으면 되살아난 것이다
-  if (await page.$('[data-field="aiNote"]')) fail('뺀 안내(「AI 상대는 다시 찾을 수 없다」)가 다시 떠 있다');
-  console.log(`✓ 매칭(AI) — 내 ${myPower.power} 대 상대 ${found.power} (차 ${gap}) · [다시 찾기] 없음`);
-}
-
-// **참가비는 아직 안 나갔다** — [뒤로 가기]로 나가도 한 톨도 안 준다 (§5-16)
-await page.click('[data-screen="match"] [data-action="back"]');
-await page.waitForTimeout(300);
-if (!await page.$('[data-screen="sortie"]')) fail('매칭에서 뒤로 가기가 안 산다');
+// **참가비는 아직 안 나갔다** — 보고 닫으면 한 톨도 안 준다 (§5-16)
+await page.click('[data-modal="foe"] [data-action="foeClose"]');
+await page.waitForSelector('[data-modal="foe"]', { state: 'detached', timeout: 3_000 }).catch(() => fail('상대 군세 팝업이 닫히지 않는다'));
 {
   const now = await savedGrain();
-  if (now !== grainBefore) fail(`매칭만 하고 나왔는데 군량이 줄었다 — ${grainBefore} → ${now}`);
-  console.log(`✓ 참가비 — 매칭만 하고 나오면 안 나간다 (군량 ${now} 그대로)`);
+  if (now !== grainBefore) fail(`상대만 보고 닫았는데 군량이 줄었다 — ${grainBefore} → ${now}`);
+  console.log(`✓ 참가비 — 상대만 보고 닫으면 안 나간다 (군량 ${now} 그대로)`);
 }
 
-// ── ①-2 [AI 대전하기] — 카운트가 끝나면 켜지고, 누르면 30초를 안 기다리고 AI 상대에 선다 (2026-10-07) ──
-// `?match=fast`: 켜지기 1초 · 못 찾고 AI로 3초. **켜지자마자 누르고 3초 전에 도착했는가**를 본다 —
-// 늦게 누르면 시간 초과 갈래가 먼저 AI를 세워, 단추가 죽어 있어도 「찾았습니다」가 떠 통과한다.
-await page.click('.srt-row [data-action="pickSquad"]');
-await page.waitForTimeout(150);
+// ── ② 군량이 참가비보다 적다 — 병영이 붉게 알리고, [전투]는 서버가 거절한다(판이 안 열린다) ──
+// (옛 「딱 최소면 [다시 찾기]가 없다」 · 「거절을 반복하면 단추가 사라진다」는 대기열과 함께 걷혔다)
+
+await setGrain(2);
 {
-  await seekAuto();
-  const t0 = Date.now();
-  await shot('match-ai-countdown');
-  await page.waitForSelector('[data-action="aiNow"]:not([disabled])', { timeout: 2_500 })
-    .catch(() => fail('[AI 대전하기]가 카운트 뒤에 켜지지 않는다'));
-  const lit = await aiButton();
-  if (lit!.label.includes('(')) fail(`켜졌는데 카운트 숫자가 남아 있다: "${lit!.label}"`);
-  await shot('match-ai-ready');
-  if ((await matchView()).state !== 'searching') fail('[AI 대전하기]가 켜졌을 때 이미 찾는 중이 아니다 — 시간 초과 갈래와 구별이 안 된다');
-  await page.click('[data-action="aiNow"]');
-  // AI 상대는 이제 **서버가 찾는다**(시드를 서버가 뽑는다, 2026-10-15) — 인증 + DB 왕복이 끼어 1초는 빠듯하다
-  await page.waitForFunction(() => (document.querySelector('[data-screen="match"]') as HTMLElement | null)?.dataset.state === 'found', null, { timeout: 5_000 })
-    .catch(() => fail('[AI 대전하기]를 눌렀는데 상대 화면이 안 선다'));
-  const took = Date.now() - t0;
-  const got = await matchView();
-  if (got.kind !== 'ai' || got.name !== 'AI 부대') fail(`[AI 대전하기] 뒤의 상대가 AI가 아니다: ${got.kind} · "${got.name}"`);
-  if (took >= 3_000) fail(`[AI 대전하기]가 시간 초과(3초)보다 늦게 도착했다 — 단추가 아니라 시간 초과가 세웠을 수 있다 (${took}ms)`);
-  if (await aiButton()) fail('AI 상대가 섰는데 [AI 대전하기]가 남아 있다');
-  if (!await page.$('[data-action="ready"]')) fail('[AI 대전하기] 뒤에 [전투준비]가 없다 — 30초 뒤와 같은 화면이어야 한다');
-  await shot('match-ai-found');
-  console.log(`✓ [AI 대전하기] — 꺼진 채 (N) 카운트 → 켜짐 → 누르면 ${took}ms에 AI 부대(${got.power}) · [전투준비]`);
-  await page.click('[data-screen="match"] [data-action="back"]');
+  const low = await page.getAttribute('.scr-place-barracks [data-field="grain"]', 'data-low');
+  if (low !== '1') fail(`군량 2(참가비 3)인데 병영 군량이 붉지 않다 — data-low=${low}`);
+  await page.waitForSelector('.stw[data-say="lowGrain"]', { timeout: 5_000 }).catch(() => fail('군량이 모자란데 무관이 말하지 않는다'));
+}
+await toSortie();
+await openAiFoe();
+// 막는 것은 서버다 — 화면이 미리 막지 않고 `/battle/ai-start`가 400으로 거절한다(군량은 서버 소유)
+const refused = page.waitForResponse((r) => r.url().endsWith('/battle/ai-start'), { timeout: 10_000 }).catch(() => null);
+await page.click('[data-modal="foe"] [data-action="foeReady"]');
+await page.waitForSelector('.stw[data-say="foeError"]', { timeout: 10_000 })
+  .catch(() => fail('군량이 모자란데 [전투]를 누르면 무관이 까닭을 말하지 않는다'));
+{
+  const r = await refused;
+  if (r?.status() !== 400) fail(`군량이 모자란데 서버가 판 시작을 400으로 거절하지 않았다 — ${r?.status() ?? '요청 없음'}`);
+  // 그 거절은 브라우저가 콘솔에 「Failed to load resource … 400」으로 찍는다(주소 없이) — 이 한 건만 눈감는다
   await page.waitForTimeout(300);
-  if ((await savedGrain()) !== grainBefore) fail('[AI 대전하기]로 상대만 보고 나왔는데 군량이 줄었다');
+  const at = errors.findIndex((e) => e.includes('status of 400'));
+  if (at >= 0) errors.splice(at, 1);
 }
-
-// ── ② 딱 최소 군량 — 안내문이 뜨고 [다시 찾기]가 아예 없다 (§5-16) ──
-
-const bot2 = await queueBot(myPower.power, 2002);
-await setGrain(3, '?match=fast');
-await toSquadStep();
-await page.click('.srt-row [data-action="pickSquad"]');
-await page.waitForTimeout(150);
-await seekAuto();
-await page.waitForTimeout(250);
+if (await page.$('[data-screen="result"], #board')) fail('군량이 모자란데 판이 열렸다');
 {
-  if (!await page.$('[data-modal="minGrain"]')) fail('딱 최소 군량(3)인데 안내문이 안 뜬다 — 들어간 뒤에 알면 늦다');
-  const warn = await page.textContent('[data-modal="minGrain"] [data-field="warn"]');
-  if (!warn?.includes('거절을 할 수 없습니다')) fail(`안내문이 45쪽 문구가 아니다 — "${warn}"`);
-  // 「있는가」와 「제자리에 있는가」는 다른 검사다 (2026-08-15에 밟은 자리)
-  const spot = await page.evaluate(() => {
-    const back = document.querySelector('[data-modal="minGrain"]') as HTMLElement;
-    const frame = document.getElementById('frame')!.getBoundingClientRect();
-    const r = back.getBoundingClientRect();
-    return { cx: Math.round(r.left + r.width / 2 - (frame.left + frame.width / 2)), pos: getComputedStyle(back).position };
-  });
-  if (spot.pos !== 'absolute' || Math.abs(spot.cx) > 2) {
-    fail(`최소군량 안내가 화면 한가운데가 아니다 (${spot.pos}, 중심 어긋남 ${spot.cx}px)`);
-  }
+  const g = await waitServerGrain(2);
+  if (g !== 2) fail(`판이 안 열렸는데 서버 군량이 바뀌었다 — 2 → ${g}`);
+  console.log(`✓ 군량 부족 — 병영이 붉게 · 무관이 말하고, [전투]는 거절(「${(await page.textContent('.stw[data-say="foeError"] [data-field="guideText"]').catch(() => ''))?.trim()}」) · 군량 그대로`);
 }
-await shot('popup-min-grain');
-await page.click('[data-action="minGrainOk"]');
-// AI 상대는 이제 서버가 찾는다(2026-10-15) — 서버가 막 뜬 뒤 첫 요청은 3초 넘게 걸린 적이 있어 고정 4.5초 대신 상태를 기다린다
-await page.waitForFunction(() => (document.querySelector('[data-screen="match"]') as HTMLElement | null)?.dataset.state === 'found',
-  null, { timeout: 10_000 }).catch(() => {});
-// 「왜 없나」는 무관이 말한다(`Say`, 2026-11-19) — 글은 서고 나서 조금 뒤에 찬다. 찾은 순간 읽으면 빈 글이다
-await page.waitForFunction(() => (document.querySelector('.stw[data-say="noDecline"] [data-field="guideText"]')?.textContent ?? '') !== '',
-  null, { timeout: 5_000 }).catch(() => {});
-{
-  const found = await matchView();
-  if (found.state !== 'found') fail(`대기열의 상대를 못 찾았다 — ${found.state}`);
-  if (found.kind !== 'online') fail(`대기열에 봇이 있는데 상대가 ${found.kind}다`);
-  if (found.decline) fail('군량이 딱 최소(3)인데 [다시 찾기]가 떠 있다 — 매칭된 상대와 반드시 싸운다');
-  if (!found.why.includes('거절을 할 수 없습니다')) fail(`[다시 찾기]가 없는 이유를 안 적는다 — "${found.why}"`);
-  console.log('✓ 매칭(온라인) — 군량 3이면 [다시 찾기]가 아예 없다');
-}
-await bot2.close();
-// **정리하고 나간다** — 열린 소켓을 안고 그대로 `page.goto()`로 넘어가면 브라우저가
-// 강제로 끊으며 콘솔에 「WebSocket is already in CLOSING…」이 남는다
-await page.click('[data-screen="match"] [data-action="back"]');
-await page.waitForTimeout(300);
 
-// ── ③ 거절을 반복하면 바닥에서 단추가 사라진다 ──
+// ── ③ [전투] — **여기서** 참가비가 나간다 ──
 
-// 거절 기억(§5-63) 때문에 **거절 전용 봇**과 **재매칭용 봇**을 따로, **시차를 두고**
-// 세운다 — 둘을 한꺼번에 대기열에 넣으면 봇끼리 먼저 매칭돼 버린다(둘 다 전투력이
-// 같다). 재매칭용 봇은 **거절한 뒤에** 세워야 브라우저와 만난다.
-const bot3 = await queueBot(myPower.power, 3003);
-let bot4: { close: () => Promise<void> } | null = null;
-await setGrain(4, '?match=fast');
-await toSquadStep();
-await page.click('.srt-row [data-action="pickSquad"]');
-await page.waitForTimeout(150);
-await seekAuto();
-await page.waitForTimeout(4500);
-{
-  const before = await matchView();
-  if (!before.decline) fail('군량 4면 한 번은 거절할 수 있어야 한다');
-  if (before.kind !== 'online') fail(`대기열의 상대를 못 찾았다 — ${before.kind}`);
-  await page.click('[data-action="decline"]');
-  /*
-   * **거절당한 쪽(bot3)이 먼저 빠져야 한다.** `decline()`은 거절당한 쪽에게
-   * 「대기열 앞자리」를 준다(§5-63) — bot3가 그대로 남아 있으면 bot4가 들어왔을 때
-   * **bot3부터 집어간다**(bot3은 잘못한 게 없으니 우선이다). 표본을 하나로
-   * 좁히려고 여기서 내보낸다 — 실제 대기열에선 그냥 조금 더 기다릴 뿐이다.
-   */
-  await bot3.close();
-  bot4 = await queueBot(myPower.power, 3004);   // 거절한 뒤에야 세운다 — 위 참조
-  await page.waitForTimeout(4500);
-  const after = await matchView();
-  const grain = await savedGrain();
-  if (grain !== 3) fail(`거절이 군량 −1이 아니다 — 4 → ${grain}`);
-  if (after.state !== 'found') fail(`거절 뒤 다시 찾지 않는다 — ${after.state}`);
-  if (after.kind !== 'online') fail(`거절 뒤 대기열의 다른 상대를 못 찾았다 — ${after.kind}`);
-  // 「다시 찾기」는 **다른 상대**를 물어 와야 한다 — 거절한 상대와는 다시 안 붙는다(§5-63)
-  if (after.members === before.members) fail(`거절했는데 같은 상대다 — "${after.members}"`);
-  // **바닥에 닿으면 화면 안에서 사라진다** — 진입 전 안내문만으로는 못 막는 자리다
-  if (after.decline) fail('군량이 참가비(3)에 닿았는데 [다시 찾기]가 남아 있다');
-  console.log('✓ 거절 — 군량 4 → 3, 상대가 바뀌고, 바닥에서 단추가 사라진다');
-
-  /*
-   * **화면의 값(`savedGrain`)만으로는 H3b를 증명하지 못한다** — 클라이언트가
-   * 여전히 `declineMatch()`를 로컬로 계산해 화면에 낸다(이번 세션에서 안 바꿨다).
-   * `QueueRoom.doDecline()`이 `server-api`를 직접 불러 **DB에 남긴 값**을
-   * `apiGet()`(서버 GET, 화면을 안 거친다)으로 따로 확인해야 서버 재검증이
-   * 실제로 도는지 안다.
-   */
-  const serverGrainAfterDecline = await waitServerGrain(3);
-  if (serverGrainAfterDecline !== 3) {
-    fail(`거절 군량이 server-api에 안 남았다(H3b) — 서버 grain=${serverGrainAfterDecline}, 화면=3`);
-  }
-  console.log('✓ 거절 군량 — server-api가 직접 반영했다(H3b, 클라이언트 값이 아니라 서버 GET으로 확인)');
-}
-await bot4?.close();
-await page.click('[data-screen="match"] [data-action="back"]');   // 위 참조 — 정리하고 나간다
-await page.waitForTimeout(300);
-
-// ── ④ 전투준비 — **여기서** 참가비가 나간다 ──
-
-await setGrain(10, '?match=fast');
-await toSquadStep();
-await page.click('.srt-row [data-action="pickSquad"]');
-await page.waitForTimeout(150);
-await seekAuto();
-await page.waitForTimeout(4500);
-if (!await page.$('[data-action="ready"]')) fail('상대를 찾았는데 [전투준비]가 없다');
+await setGrain(10);
+await toSortie();
+const foeAtReady = await openAiFoe();
 const grainAtReady = await savedGrain();
+const fee = 3;   // 공격대 세 명 — 참가비 = 인원(`squadGrainCost`, 이 계정은 감면 컬렉션이 없다)
 
-// ── 전투준비 → 배치 → 정찰 → 전투 (GDD §3.9) ──────────────────
+// ── 전투준비 → (배치 건너뜀) → 정찰 → 전투 (GDD §3.9) ──────────────────
 
-await page.click('[data-action="ready"]');
-await page.waitForTimeout(4500);
+await page.click('[data-modal="foe"] [data-action="foeReady"]');
+await page.waitForFunction(() => !!(window as any).__battle?.scene?.debugPlayback, null, { timeout: 20_000 })
+  .catch(() => fail('[전투]를 눌렀는데 전투가 뜨지 않는다'));
 
-// **참가비는 [전투준비]에서만 나간다** (§5-16 · GDD §6.1). 3v3이므로 −3
+// **참가비는 [전투]에서만 나간다** (§5-16 · GDD §6.1). 공격대 셋이므로 −3
 {
   const now = await savedGrain();
-  if (now !== grainAtReady - 3) fail(`참가비가 [전투준비]에서 안 나갔다 — ${grainAtReady} → ${now}`);
-  console.log(`✓ 참가비 — [전투준비]에서 ${grainAtReady} → ${now} (3v3 −3)`);
-
-  // 거절과 같은 이유로 서버 GET을 직접 물어 H3b를 확인한다 — `QueueRoom.openBattle()`이
-  // 좌석을 예약하기 **전에** `chargeGrain`을 기다리므로(economy.ts) 이 시점엔 이미 반영돼 있다
+  if (now !== grainAtReady - fee) fail(`참가비가 [전투]에서 안 나갔다 — ${grainAtReady} → ${now}`);
+  console.log(`✓ 참가비 — [전투]에서 ${grainAtReady} → ${now} (공격대 3명 −${fee})`);
+  // 판의 시작은 서버가 굳힌다(`startAiOnServer`) — 화면 값이 아니라 서버 행으로 본다
   const serverGrainAfterFee = await waitServerGrain(now);
   if (serverGrainAfterFee !== now) {
-    fail(`참가비가 server-api에 안 남았다(H3b) — 서버 grain=${serverGrainAfterFee}, 화면=${now}`);
+    fail(`참가비가 server-api에 안 남았다 — 서버 grain=${serverGrainAfterFee}, 화면=${now}`);
   }
-  console.log('✓ 참가비 — server-api가 직접 반영했다(H3b, 클라이언트 값이 아니라 서버 GET으로 확인)');
+  console.log('✓ 참가비 — server-api가 직접 반영했다(클라이언트 값이 아니라 서버 행으로 확인)');
 }
 
 /** 씬에서 지금 단계를 뽑아 온다 */
@@ -1272,7 +1132,9 @@ const stage = () => page.evaluate(() => {
  * 판을 만들 때 AI → 사람 순으로 `ready`가 들어가 있으므로 양쪽 다 준비를 마친 상태다. 배치를 옮겨 보는 검사는
  * 사람 대 사람 판(배치 30초가 남은 곳)의 몫이라 여기서는 안 한다 — `npm run look:online`이 그 판을 지난다.
  */
-let stg = await stage();
+// 판이 서고 정찰 단계로 들어설 때까지 — 고정 대기 대신 단계를 본다
+await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'scouting', null, { timeout: 15_000 }).catch(() => {});
+let stg = (await stage())!;
 if (stg?.phase !== 'scouting') fail(`출전 뒤 정찰 단계가 아니다 — AI 판은 배치를 건너뛴다 (${stg?.phase} / ${stg?.engine})`);
 if (stg.hidden) fail('정찰 단계인데 배치 패널이 숨겨져 있다');
 if (!stg.ready['P2']) fail('AI가 준비를 마치지 않았다');
@@ -1306,35 +1168,36 @@ await page.click('#ctx-prep button.go');
 // 재생기의 단계는 연출이 도는 동안 굳어 있다(`settlePending`) — 시간을 다시 적지 말고 판이 걷히기를 기다린다
 await page.waitForFunction(() => ((document.getElementById('ctx-prep') as HTMLElement | null)?.dataset.phase ?? '') === '', null, { timeout: 15000 })
   .catch(() => {});
-stg = await stage();
+stg = (await stage())!;
 if (stg?.engine === 'scout' || stg?.engine === 'deploy') fail(`전투가 시작되지 않았다 (${stg?.engine})`);
 if (!stg!.hidden) fail(`전투가 시작됐는데 배치 패널이 15초 넘게 남아 있다 (${stg!.phase} / ${stg!.engine})`);
 console.log(`✓ 전투 시작 — ${stg!.phase} / ${stg!.engine}`);
 await expectBgm('battle', '전투');
 
-const battle = await page.evaluate(() => {
+const battle = (await page.evaluate(() => {
   const scene = (window as any).__battle?.scene;
   const state = scene?.debugPlayback?.state;
   return state ? {
-    mode: state.mode as string,
+    scenario: (state.scenario ?? '야전') as string,
     units: Object.keys(state.units).length,
     mine: Object.values(state.units as Record<string, any>).filter((u: any) => u.side === 'P1').map((u: any) => u.officer),
     board: !!document.getElementById('board'),
   } : null;
-});
+}))!;
 if (!battle) fail('출전했는데 전투가 뜨지 않는다');
-if (battle.units !== 6) fail(`3v3인데 유닛이 ${battle.units}개다`);
+// 내 공격대 셋 + 상대 군세 팝업이 보여 준 인원 — 「찾은 상대 = 싸우는 상대」(값으로 넘긴다)
+if (battle.units !== 3 + foeAtReady.size) fail(`내 셋 + 상대 ${foeAtReady.size}명인데 유닛이 ${battle.units}개다`);
 if (!battle.board) fail('전투 화면의 판 자리가 없다');
-console.log(`✓ 전투 진입 — ${battle.mode}, 유닛 ${battle.units} (내 편성 ${battle.mine.join(', ')})`);
+console.log(`✓ 전투 진입 — ${battle.scenario}, 유닛 ${battle.units} (내 편성 ${battle.mine.join(', ')})`);
 
 /*
- * 참가비가 **얼마 나갔는지는 위에서 이미 봤다** ([전투준비] 앞뒤로 10 → 7).
+ * 참가비가 **얼마 나갔는지는 위에서 이미 봤다** ([전투] 앞뒤로 10 → 7).
  * 여기서는 아래 「결과가 계정에 반영되는가」의 기준값으로만 들고 간다 —
  * 예전에는 `20 → 17`을 여기서 못박고 있었는데, 그것은 **새 계정의 상한(20)에서
  * 시작한다**는 말없는 전제였다. 군량을 갈아 끼우는 검사가 생기자 곧바로 깨졌다.
  */
 const grain = await page.evaluate(() => (window as any).__profile.current.grain as number);
-if (grain !== grainAtReady - 3) fail(`참가비가 어긋난다 — ${grainAtReady} → ${grain}`);
+if (grain !== grainAtReady - fee) fail(`참가비가 어긋난다 — ${grainAtReady} → ${grain}`);
 
 /*
  * **패배 카드가 새 장수를 데려올 수 있다** (2026-09-14) — C·D 후보에 「아직 없는 C·D」가
@@ -1388,6 +1251,8 @@ let aiIntentsBeforeSurrender: unknown[] = [];
   await page.waitForTimeout(800);   // 마지막 수(준비)가 덧붙여질 틈
   aiIntentsBeforeSurrender = (await getProfile(player.uid))!.aiBattle!.intents ?? [];
   await page.reload({ waitUntil: 'networkidle' });
+  // 새로고침은 간판에서 선다(2026-12-08) — [입장] 한 번이면 끊긴 판으로 곧장 간다(메인을 거치지 않는다)
+  await page.click('[data-action="loginOpen"]:not([disabled])', { timeout: 30_000 }).catch(() => {});
   await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'awaitingInput',
     undefined, { timeout: 30_000 }).catch(() => fail('새로고침했는데 끊긴 AI 대전으로 돌아오지 않는다'));
   const after = await pb();
@@ -1396,7 +1261,8 @@ let aiIntentsBeforeSurrender: unknown[] = [];
   }
   console.log(`  ✓ 끊긴 AI 대전 — 새로고침 → 같은 판(시드 ${after!.seed} · 시각 ${after!.time} · 난수 ${after!.rng}, 덧붙인 수 ${aiIntentsBeforeSurrender.length})`);
 
-  await page.click('#gameinfo .gi-act[data-action="surrender"]:not([disabled])');
+  // [항복]은 위 머리 막대의 나가기 문(`#bexit`)이다 — 게임 정보 칸에서 옮겨 왔다. 내 차례에만 켜진다
+  await page.click('#bexit:not([disabled])');
   // 되돌릴 수 없어 한 번 더 묻는다 — 판 위 목판 팝업(2026-10-10, 브라우저 기본 창이 아니다)
   await page.click('[data-modal="surrender"] button[data-action="surrender"]', { timeout: 5_000 })
     .catch(() => fail('[항복] 물음 팝업이 안 뜬다'));
@@ -1515,12 +1381,13 @@ let aiIntentsBeforeSurrender: unknown[] = [];
   });
   const result = seen && { ...seen, ...reward, grain: gains.grain };
   if (!result) fail(`항복했는데 결과 화면이 뜨지 않는다 — 콘솔 [${errors.join(' | ')}]`);
-  // 전과 장의 칸은 **판 전 명단**이 아니라 이 판에 낸 셋이다 — 3v3 AI
+  // 전과 장의 칸은 **판 전 명단**이 아니라 이 판에 낸 셋이다 — 공격대 셋
   if (result!.units.length !== 3) fail(`전과 장에 장수가 셋이 아니다: ${JSON.stringify(result!.units)}`);
   if (result!.kind !== 'lose') fail(`항복은 패배다 — 결과가 「${result!.kind}」다`);
-  // 패배도 승리와 같은 양의 군량을 받는다 (2026-08-18 보상표). 3v3이므로 +1
-  // AI 상대는 내 전투력에 맞춰 만들어져 언제나 「센 상대」다 — 패배는 `strongLose` 줄(2026-10-27): 군량 +1, 카드 한 장
-  if (result!.grain !== '+1') fail(`패배 군량이 「${result!.grain}」다 (센 상대에게 진 판은 +1)`);
+  // 보상은 「센가 약한가」 × 승 · 무 · 패 (2026-10-27). AI 상대는 다섯 칸의 벌(`ladder`)이라 센가 약한가가 칸마다 다르다 —
+  // 상대 군세 팝업이 보여 준 보상 줄(`data-tier`)로 기대값을 짓는다: 센 상대에게 진 판(`strongLose`)은 군량 +1, 약한 상대(`weakLose`)는 군량 없음(줄째 없다)
+  const lossGrain = foeAtReady.tier === 'strong' ? 1 : 0;
+  if (result!.grain !== (lossGrain ? `+${lossGrain}` : '')) fail(`패배 군량이 「${result!.grain}」다 (${foeAtReady.tier} 상대에게 진 판은 ${lossGrain ? `+${lossGrain}` : '줄 없음'})`);
   if (result!.cards.length !== 1 || !['B', 'C', 'D'].includes(result!.cards[0]!)) {
     fail(`패배 카드는 B 이하 한 장이어야 한다: ${JSON.stringify(result!.cards)}`);
   }
@@ -1535,7 +1402,7 @@ let aiIntentsBeforeSurrender: unknown[] = [];
     lossCard = { officer, grade, isNew: !rosterBeforeBattle.includes(officer) };
     console.log(`✓ 패배 카드 — ${officer} (${grade}급, ${lossCard.isNew ? '새 장수' : '보유한 장수'})`);
   }
-  if (result!.grainSaved !== grain + 1) fail(`군량이 계정에 안 들어갔다 — ${grain} → ${result!.grainSaved}`);
+  if (result!.grainSaved !== grain + lossGrain) fail(`군량이 계정에 안 들어갔다 — ${grain} → ${result!.grainSaved} (+${lossGrain})`);
 
   // **순수 AI 대전은 전적 · 이력에 안 남는다** (2026-10-28 기획자 확정) — 보상(군량 · 카드)만. 「센다」로 되돌아가면 여기서 깨진다
   if (result!.cells.length !== 0) fail(`AI 대전인데 전적 칸이 생겼다: ${JSON.stringify(result!.cells)}`);
@@ -1576,10 +1443,12 @@ let aiIntentsBeforeSurrender: unknown[] = [];
  * 흘려보낸다.
  */
 const reenter = async (): Promise<void> => {
-  await page.evaluate(() => (window as any).__profile.flush());
+  await page.evaluate(() => (window as any).__profile?.flush?.());
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForResponse((r) => r.url().includes('/profile'), { timeout: 10_000 }).catch(() => {});
-  await page.waitForTimeout(400);
+  // 새로고침은 간판에서 선다 — [입장] 한 번이면 로그인 창 없이 메인(2026-12-08). 새 계정 화면이면 거기서 멈춘다(부르는 쪽이 본다)
+  await page.waitForSelector('[data-action="loginOpen"], .scr-main, .scr-new', { timeout: 30_000 });
+  if (await page.$('.scr-new')) return;
+  await enterFromTitle(page);
 };
 const toPalace = async (): Promise<void> => {
   await clickPlace('palace');
@@ -1811,15 +1680,19 @@ console.log(`✓ 장수 카드 — ${detail.name} / ${detail.lv} / 여섯 값 ·
     undefined, { timeout: 6000 },
   ).then(() => true, () => false);
   if (!started) fail('[발동 영상 보기]를 눌렀는데 연출이 시작되지 않는다');
+  // 죽간은 1단에서 펼쳐지는 중이다 — 다 펴진 2단에서 잰다
+  if (!await fxStage('action')) fail('발동 영상이 2단(기술 장면)으로 넘어가지 않는다');
   const cover = await page.evaluate(() => {
     const fx = document.querySelector('[data-modal="skill"] .skl-fx')!.getBoundingClientRect();
     const back = document.querySelector('[data-modal="skill"]')!.getBoundingClientRect();
-    const frame = document.querySelector<HTMLElement>('[data-modal="skill"] .fx-scroll')?.dataset.frame ?? '';
-    return { full: Math.abs(fx.width - back.width) < 2 && Math.abs(fx.height - back.height) < 2, frame };
+    // 옛 두루마리 띠(`.fx-scroll`의 16칸)는 세로로 펼치는 죽간이 되었다(2026-12) — 종이(`.fx-sheet`)가 펼쳐진 만큼(굴대 `.fx-roll`의 top %)을 본다
+    const sheet = document.querySelector<HTMLElement>('[data-modal="skill"] .fx-sheet')?.getBoundingClientRect();
+    const reveal = parseFloat(document.querySelector<HTMLElement>('[data-modal="skill"] .fx-roll')?.style.top ?? '');
+    return { full: Math.abs(fx.width - back.width) < 2 && Math.abs(fx.height - back.height) < 2,
+             sheet: !!sheet && sheet.width > 0 && sheet.height > 0, reveal };
   });
   if (!cover.full) fail('발동 영상이 화면 전체를 덮지 않는다');
-  if (!(Number(cover.frame) >= 1)) fail(`두루마리 띠에서 보이는 칸이 없다 ("${cover.frame}")`);
-  if (!await fxStage('action')) fail('발동 영상이 2단(기술 장면)으로 넘어가지 않는다');
+  if (!cover.sheet || !(cover.reveal >= 99)) fail(`2단인데 발동 영상의 죽간이 다 펴져 있지 않다 (종이 ${cover.sheet} · 펼침 ${cover.reveal}%)`);
   await page.click('[data-modal="skill"] .skl-fx');
   await page.waitForTimeout(150);
   const after = await page.evaluate(() => ({
@@ -1843,7 +1716,7 @@ console.log(`✓ 장수 카드 — ${detail.name} / ${detail.lv} / 여섯 값 ·
 // 눌러야 오른다 — 오르면 판이 닫히고 카드로 돌아온다. [강화]는 올릴 수 있을 때만 켜진다.
 // 화면 골격이 바뀌면 스모크의 경로도 함께 고친다(2026-08-15에 간판 화면을 넣고 이 파일이 통째로 막혔던 자리다).
 
-const who = await page.getAttribute('.ofcard-modal', 'data-officer');
+const who = await page.getAttribute('.ofcard-modal', 'data-officer') as OfficerId | null;
 if (!who) fail('장수 카드에 장수가 없다');
 if (await page.isEnabled('.ofcard-modal [data-action="levels"]')) fail('도시 Lv1인데 [강화]가 켜져 있다 — 장수 레벨 상한은 도시 레벨이다');
 
@@ -2199,7 +2072,7 @@ console.log(`✓ 저장 유지 — ${kept}`);
       record: inst.record,
     };
   }
-  const old = { ...now, version: 1, roster };
+  const old: Record<string, unknown> = { ...now, version: 1, roster };
   const v1Level = (old.roster as Record<string, { level: number }>)[who!]?.level ?? 0;
   await dbSetRaw(old);
 
@@ -2380,7 +2253,7 @@ console.log(`✓ 저장 유지 — ${kept}`);
   //    풀에 자리가 있으니 `syncCity()`가 풀로 올려야 한다 — 그것까지 여기서 본다
   {
     const stored = await getProfile(player.uid);
-    const extra = OFFICERS.filter((o) => o.grade === 'D' && !stored!.roster[o.id as keyof typeof stored.roster])
+    const extra = OFFICERS.filter((o) => o.grade === 'D' && !stored!.roster[o.id as OfficerId])
       .slice(0, 5).map((o) => [o.id, 1] as const);
     // 누적 승리 1도 증축 조건이다(2026-11-14) — 여기까지 둔 판은 AI 대전 패배라 승리가 없다
     await reload({ materials: 10, battleWins: 1, cards: { ...stored!.cards, ...Object.fromEntries(extra) } });
@@ -2463,93 +2336,89 @@ console.log(`✓ 저장 유지 — ${kept}`);
   console.log(`✓ 증축 — Lv2 · 고른 셋(${PICKS.join(' · ')})만 한 단계 · 풀 그대로(${it!.pool})`);
 
   /*
-   * ⑤ 랭킹 — 전투 · 도시화 · 컬렉션 (2026-11-20 기획자, 옛 「도시 전적은 장수 전적의 합이 아니다」 절을 바꿨다).
+   * ⑤ 랭킹 — 전투 · 도시화 · 컬렉션 (2026-11-20 기획자 · 2026-12-09 한 화면 개편, 옛 「도시 전적은 장수 전적의 합이 아니다」 절을 바꿨다).
    *
    * 전투 랭킹은 **공격대의 부대 전적**이다 — 계정 전적(`PlayerProfile.record`)은 안 읽는다. 그래서 둘에
-   * **서로 다른 값**을 심는다: 공격대 3v3 4판(3승 1패), 계정 전적 7판. 어느 칸을 읽었는지가 숫자로 갈린다
-   * (「기본값과 같은 값을 보면 아무것도 확인하지 않는다」). 5v5 공격대는 안 뛰었다 → 5v5에서는 줄에 안 선다.
+   * **서로 다른 값**을 심는다: 공격대 4판(3승 1패, 승점 150), 계정 전적 7판(2승). 어느 칸을 읽었는지가 숫자로 갈린다
+   * (「기본값과 같은 값을 보면 아무것도 확인하지 않는다」). 전적 칸은 갈래(`field` · `siege`)뿐이다(부대 통합 — 모드 꼬리 없음).
    */
   {
     const p = await apiGet();
-    p['record'] = { 'field/3v3': { plays: 7, wins: 2, draws: 2, losses: 3, kills: 1, points: 40 } };
-    const squads = p['squads'] as { id: string; record: Record<string, unknown> }[];
-    const atk = squads.find((s) => s.id === 'atk-3v3');
-    if (!atk) fail(`3v3 공격대가 없다 — 전투 랭킹을 잴 부대가 없다 [${squads.map((s) => s.id).join(' ')}]`);
-    atk!.record = { 'field/3v3': { plays: 4, wins: 3, draws: 0, losses: 1, kills: 9, points: 150 } };
+    p['record'] = { field: { plays: 7, wins: 2, draws: 2, losses: 3, kills: 1, points: 40 } };
+    const atkRecord = { field: { plays: 4, wins: 3, draws: 0, losses: 1, kills: 9, points: 150 } };
+    // 앞의 v1 · v2 되접기 절이 옛 형식 계정을 통째로 심어 부대가 비었다(v8 이하 부대는 버린다) — 공격대를 여기서 다시 세운다
+    const owned = Object.keys(p['roster'] as Record<string, unknown>);
+    if (owned.length < 3) fail(`전투 랭킹을 잴 공격대를 세울 장수가 모자란다 — ${owned.length}명`);
+    p['squads'] = [{
+      id: 'atk', role: 'attack', deploy: { P1: null, P2: null }, record: atkRecord,
+      picks: (['King', 'Rock', 'Pawn'] as const).map((piece, i) => ({ piece, officer: owned[i] })),
+    }];
     // `roster` · `squads`가 서버 소유라 `PUT`으로는 안 심긴다 — 서버 함수로 쓴다
     await page.evaluate(() => (window as any).__profile.flush());
-    await saveProfileTrusted(player.uid, p as Parameters<typeof saveProfileTrusted>[1]);
+    // 증축으로 농지가 서면 도적떼가 출몰해 메인을 막는다([농지로 가기]뿐) — 이 절은 도적떼를 안 보므로 오늘 것을 막은 것으로
+    await saveProfileTrusted(player.uid, quietRaid(p as Parameters<typeof saveProfileTrusted>[1]));
   }
   const cityName = String((await apiGet())['cityName']);
   await reenter();
   await clickPlace('ranking');
-  // 게시판 자리는 대자보로 먼저 든다(2026-10-13) — 위 판 「랭킹」 제목 + 세 줄(전투 · 도시화 · 컬렉션, 2026-11-20) · [컬렉션 보기] · [랭킹 보기]
-  await page.waitForSelector('[data-screen="board"]', { timeout: 5_000 })
+  // 게시판 자리는 대자보로 먼저 든다(2026-10-13) — 머리 판 세 칸(전투 · 도시화 · 컬렉션, 칸마다 메달 + 내 순위) · [컬렉션 보기] · [랭킹 보기]
+  await page.waitForSelector('[data-screen="board"]', { timeout: 15_000 })
     .catch(() => fail('메인의 「대자보」를 눌렀는데 대자보 화면이 안 뜬다'));
+  // 대자보는 들어오는 순간 순위를 한 번에 받는다 — 그동안 덮는 로딩 판이 걷힐 때까지
+  await page.waitForSelector('.rk-loading', { state: 'detached', timeout: 15_000 }).catch(() => {});
   {
     const board = await page.evaluate(() => ({
-      lines: [...document.querySelectorAll('[data-field="board"] .rk-sum-line')].map((l) => (l as HTMLElement).dataset['mine']),
-      title: document.querySelector('[data-field="board"] [data-field="boardTitle"]')?.textContent ?? '',
-      // 줄마다 둥근 메달 — 승리 · 궁궐 · 관우 꼬마 얼굴(2026-11-20). 그림이 실제로 실렸는지 너비로 본다
-      icons: [...document.querySelectorAll('[data-field="board"] .rk-sum-icon img')]
-        .map((i) => `${(i as HTMLImageElement).getAttribute('src')}:${(i as HTMLImageElement).naturalWidth > 0 ? 1 : 0}`),
-      collectionOff: (document.querySelector('.scr-board [data-action="collection"]') as HTMLButtonElement | null)?.disabled,
+      lines: [...document.querySelectorAll('[data-field="board"] [data-mine]')].map((l) => (l as HTMLElement).dataset['mine']),
+      // 칸마다 둥근 메달 — 승리 · 궁궐 · 관우 꼬마 얼굴(2026-11-20). 그림이 실제로 실렸는지 너비로 본다
+      icons: [...document.querySelectorAll('[data-field="board"] [data-mine] img')]
+        .map((i) => `${((i as HTMLImageElement).getAttribute('src') ?? '').split('/').pop()}:${(i as HTMLImageElement).naturalWidth > 0 ? 1 : 0}`),
+      buttons: [...document.querySelectorAll('.scr-board .rk-menu button')].map((b) => `${(b as HTMLElement).dataset['action']}:${(b as HTMLButtonElement).disabled ? 0 : 1}`),
     }));
-    if (board.lines.join(',') !== 'battle,city,collection') fail(`대자보 위 판의 줄이 다르다: [${board.lines.join(' ')}]`);
-    if (board.title.trim() !== '랭킹') fail(`대자보 위 판의 제목이 「${board.title}」다 (「랭킹」)`);
-    const wantIcons = ['icons/record/rec-win.png:1', 'icons/city/bld-palace.png:1', 'icons/record/rec-collection.png:1'];
-    if (board.icons.join(',') !== wantIcons.join(',')) fail(`대자보 위 판의 메달이 다르다: [${board.icons.join(' ')}]`);
-    if (board.collectionOff !== false) fail('[컬렉션 보기]가 꺼져 있다 — 컬렉션 화면이 붙었다(2026-10-13)');
+    if (board.lines.join(',') !== 'battle,city,collection') fail(`대자보 머리 판의 칸이 다르다: [${board.lines.join(' ')}]`);
+    const wantIcons = ['rec-win.png:1', 'bld-palace.png:1', 'rec-collection.png:1'];
+    if (board.icons.join(',') !== wantIcons.join(',')) fail(`대자보 머리 판의 메달이 다르다: [${board.icons.join(' ')}]`);
+    if (board.buttons.join(',') !== 'collection:1,ranking:1') fail(`대자보 명령이 [${board.buttons.join(' ')}]다 — [컬렉션 보기] · [랭킹 보기], 둘 다 켜짐`);
   }
   // 컬렉션 — 들어가 목록이 뜨고 [대자보로]로 돌아온다. 칸 등록 · 두루마리는 `tools/collection_ux.ts`가 본다
   await page.click('.scr-board [data-action="collection"]');
-  await page.waitForSelector('[data-screen="collection"] ~ .place-body .clx-row', { timeout: 5_000 })
+  await page.waitForSelector('[data-screen="collection"]', { timeout: 5_000 })
+    .catch(() => fail('[컬렉션 보기]를 눌렀는데 컬렉션 화면이 안 뜬다'));
+  await page.waitForSelector('[data-field="collection-list"] .clx-row', { timeout: 10_000 })
     .catch(() => fail('[컬렉션 보기]를 눌렀는데 컬렉션 목록이 안 뜬다'));
-  await page.click('[data-screen="collection"] [data-action="back"]');
+  await page.click('[data-action="backRanking"]');
   await page.waitForSelector('[data-screen="board"]', { timeout: 5_000 })
-    .catch(() => fail('컬렉션의 [대자보로]를 눌렀는데 대자보로 안 돌아온다'));
+    .catch(() => fail('컬렉션의 [뒤로 가기]를 눌렀는데 대자보로 안 돌아온다'));
   await page.click('.scr-board [data-action="ranking"]');
   await page.waitForSelector('[data-screen="ranking"]', { timeout: 5_000 })
     .catch(() => fail('대자보의 [랭킹 보기]를 눌렀는데 랭킹 화면이 안 뜬다'));
-  {
-    // 랭킹 메뉴 — 위 판 세 줄(전투 · 도시화 · 컬렉션) · 단추 셋 + [뒤로 가기]. 전투 점수는 공격대 승점(150)이다
-    const menu = await page.evaluate(() => ({
-      lines: [...document.querySelectorAll('[data-field="mine"] .rk-sum-line')].map((l) => (l as HTMLElement).dataset['mine']),
-      battle: document.querySelector('[data-field="mine"] [data-mine="battle"] [data-field="total"]')?.textContent ?? '',
-      buttons: [...document.querySelectorAll('.rk-menu button')].map((b) => (b as HTMLElement).dataset['action']),
-    }));
-    if (menu.lines.join(',') !== 'battle,city,collection') fail(`랭킹 메뉴 위 판의 줄이 다르다: [${menu.lines.join(' ')}]`);
-    if (menu.buttons.join(',') !== 'rankingBattle,rankingCity,rankingCollection,backRanking') fail(`랭킹 메뉴 단추가 다르다: [${menu.buttons.join(' ')}]`);
-    if (!/\b150\b/.test(menu.battle)) fail(`전투 점수가 공격대 승점(150)이 아니다: "${menu.battle}" — 계정 전적(40)을 읽었나`);
-  }
-  await page.click('[data-action="rankingBattle"]');
-  await page.waitForSelector('[data-screen="rankingBoard"][data-board="battle"]', { timeout: 5_000 })
-    .catch(() => fail('[전투 랭킹]을 눌렀는데 화면이 안 뜬다'));
-  // 남의 도시가 위를 채우고 있을 수 있다 — 이름으로 좁힌다(스모크 도시 이름은 무작위 꼬리가 붙는다).
-  // 검색은 단추 없이 입력 뒤 잠깐 기다렸다 저절로 나간다(`RANK_SEARCH_DEBOUNCE_MS`)
-  await page.fill('.scr-ranking-battle [data-field="search"]', cityName);
-  const rowSel = `.scr-ranking-battle .rk-row[data-city="${cityName}"]`;
-  await page.waitForSelector(`${rowSel} .rk-wdl`, { timeout: 8_000 })
-    .catch(() => fail(`전투 랭킹 검색에 내 도시(${cityName}) 줄이 안 뜬다`));
-  const wdl = (await page.textContent(`${rowSel} .rk-wdl`))!.replace(/\s+/g, '');
-  if (wdl === '2/2/3') fail('전투 랭킹이 계정 전적을 읽었다 — 공격대의 부대 전적이라야 한다');
-  if (wdl !== '3/0/1') fail(`전투 랭킹(전체)이 「3/0/1」이 아니다: "${wdl}"`);
-  // 5v5 — 5v5 공격대로는 안 뛰었다 → 줄에 안 선다(검색해도 안 나온다)
-  await page.click('.scr-ranking-battle [data-field="mode"]');
-  await page.click('.scr-ranking-battle .rk-pop [data-value="5v5"]');
-  await page.waitForFunction((sel) => !document.querySelector(sel), rowSel, { timeout: 5_000 })
-    .catch(() => fail('5v5 공격대로 한 판도 안 뛰었는데 5v5 전투 랭킹에 줄이 섰다'));
-  await page.click('.scr-ranking-battle [data-action="backRanking"]');
-  // 도시화 — 모든 도시가 선다. 점수 = 도시 레벨 × 100 + 보유 장수 × 10 + 올린 레벨 합
-  await page.click('[data-action="rankingCity"]');
-  await page.waitForSelector('[data-screen="rankingBoard"][data-board="city"]', { timeout: 5_000 })
-    .catch(() => fail('[도시화 랭킹]을 눌렀는데 화면이 안 뜬다'));
-  await page.fill('.scr-ranking-city [data-field="search"]', cityName);
-  const cityScoreText = await page.waitForSelector(`.scr-ranking-city .rk-row[data-city="${cityName}"] [data-field="score"]`, { timeout: 8_000 })
-    .then((el) => el.textContent())
-    .catch(() => fail(`도시화 랭킹 검색에 내 도시(${cityName}) 줄이 안 뜬다`));
-  if (!(Number(String(cityScoreText).replace(/\D/g, '')) >= 100)) fail(`도시화 점수가 도시 레벨 몫(100)보다 작다: "${cityScoreText}"`);
-  console.log(`✓ 랭킹 — 메뉴 셋 · 전투 ${wdl}(공격대 전적, 계정 전적 아님) · 5v5 줄 없음 · 도시화 ${cityScoreText}점`);
+  await page.waitForSelector('.rk-loading', { state: 'detached', timeout: 15_000 }).catch(() => {});
+  // 머리 판 아랫줄 — 내 전투 승리 수(승률)는 **공격대** 전적이다(3승 / 4판 = 75%). 계정 전적이면 「2승 (29%)」
+  const myBattle = (await page.textContent('[data-field="board"] [data-mine="battle"] [data-field="detail"]'))?.replace(/\s+/g, '') ?? '';
+  if (myBattle === '2승(29%)') fail('랭킹 머리 판의 전투 줄이 계정 전적을 읽었다 — 공격대의 부대 전적이라야 한다');
+  if (myBattle !== '3승(75%)') fail(`랭킹 머리 판의 전투 줄이 「3승 (75%)」가 아니다: "${myBattle}"`);
+  /** 지금 쪽에서 도시 이름으로 찾아 그 한 줄의 세 값을 읽는다 — 1 ~ 3등은 남의 도시가 채우고 있을 수 있다 */
+  const searchRow = async (board: string): Promise<string[]> => {
+    await page.waitForSelector(`[data-field="rankBoard"][data-board="${board}"] .rkm-page[data-board="${board}"]`, { timeout: 10_000 })
+      .catch(() => fail(`랭킹 판이 ${board}로 안 선다`));
+    await page.fill('.rkm-page [data-field="search"]', cityName);
+    await page.click('.rkm-page [data-action="search"]');
+    const sel = `.rkm-page [data-field="one"] .rkm-row[data-city="${cityName}"]`;
+    await page.waitForSelector(sel, { timeout: 10_000 }).catch(() => fail(`${board} 랭킹 검색에 내 도시(${cityName}) 줄이 안 뜬다`));
+    return page.$$eval(`${sel} .rkm-n`, (els) => els.map((e) => (e.textContent ?? '').trim()));
+  };
+  // 전투 — 승리 수 · 수성 성공 · 승점. 승점은 공격대의 150(계정 전적이면 40)
+  const battleVals = await searchRow('battle');
+  if (battleVals[0] === '2' || battleVals[2] === '40') fail(`전투 랭킹이 계정 전적을 읽었다 — [${battleVals.join(' ')}]`);
+  if (battleVals[0] !== '3' || battleVals[2] !== '150') fail(`전투 랭킹의 내 줄이 「승리 3 · 승점 150」이 아니다: [${battleVals.join(' ')}]`);
+  // 도시화 — 모든 도시가 선다. 점수 = 도시 레벨 × 100 + 보유 장수 × 10 + 올린 레벨 합 (꺾쇠로 넘긴다)
+  await page.click('[data-field="rankBoard"] [data-action="nextPage"]');
+  const cityVals = await searchRow('city');
+  const cityScore = Number((cityVals[2] ?? '').replace(/\D/g, ''));
+  if (!(cityScore >= 100)) fail(`도시화 점수가 도시 레벨 몫(100)보다 작다: [${cityVals.join(' ')}]`);
+  await page.click('[data-field="rankBoard"] [data-action="nextPage"]');
+  await page.waitForSelector('[data-field="rankBoard"][data-board="collection"]', { timeout: 5_000 }).catch(() => fail('꺾쇠로 컬렉션 랭킹에 안 넘어간다'));
+  if (!await page.$('[data-field="rankBoard"] [data-action="nextPage"][disabled]')) fail('마지막 판(컬렉션)인데 다음 꺾쇠가 켜져 있다');
+  console.log(`✓ 랭킹 — 대자보 머리 판 셋 · 한 화면 꺾쇠 셋 · 전투 ${myBattle} · 승리 ${battleVals[0]} · 승점 ${battleVals[2]}(공격대 전적, 계정 전적 아님) · 도시화 ${cityScore}점`);
 
   /*
    * ⑥ 부상 — 장수 카드의 라벨 · 붉은 능력치 · [입원시키기] (트랙 11g, GDD §8.2 · §5.7)
@@ -2635,10 +2504,16 @@ console.log(`✓ 저장 유지 — ${kept}`);
 }
 
 // **전부 찍는다** — 첫 건만 찍으면 한 번 돌 때마다 하나씩만 드러난다(2026-09-14, 네 건 중 하나만 보였다)
-if (errors.length) fail(`콘솔 오류 ${errors.length}건:\n${errors.map((e, n) => `  ${n + 1}. ${e.split('\n')[0]}`).join('\n')}`);
-await browser.close();
-if (ownServer) await ownServer.gracefullyShutdown(false);
-if (ownApi) await ownApi.close();
-await cleanupAccounts();
+if (errors.length) fail(`콘솔 오류 ${errors.length}건:\n${errors.map((e, n) => `  ${n + 1}. ${e.split('\n')[0]}`).join('\n')}\n  (4xx · 5xx 응답 — ${badResponses.join(' · ') || '없음'})`);
 console.log('\n메타 연동 스모크 통과');
-process.exit(0);
+} catch (e) {
+  exitCode = 1;
+  console.error(`✗ ${e instanceof SmokeFail ? e.message : e instanceof Error ? e.stack ?? e.message : String(e)}`);
+} finally {
+  await browser.close().catch(() => {});
+  if (ownServer) await ownServer.gracefullyShutdown(false).catch(() => {});
+  if (ownApi) await ownApi.close().catch(() => {});
+  await cleanupAccounts().catch((e) => console.error(`✗ 계정 정리 실패 — ${e}`));
+  await pool.end().catch(() => {});
+}
+process.exit(exitCode);
