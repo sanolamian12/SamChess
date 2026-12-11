@@ -78,6 +78,12 @@ import { S_TUTORIAL_OFFICERS, sTutorialId, sortieGate, sortieTutorialsDone, tuto
 import type { PlayerProfile } from './types.ts';
 
 /** 도시 레벨 안내가 나오는 레벨 — pptx 115 · 116쪽 */
+/**
+ * 첫 편성 안내가 이끄는 인원 — King · Rock · Queen 셋을 채우면 [부대 배치]로 넘어간다(2026-11-13). 부대 편집의 눈짓 줄 ·
+ * 배치 화면의 미션도 이 값을 본다 — 셋이 따로 적혀 편집 화면만 5명까지 눈짓을 남겼다(2026-12-11)
+ */
+export const FIRST_SQUAD_SIZE = 3;
+
 export const CITY_GUIDE_LEVELS = [2, 3, 5, 7, 9] as const;
 export type CityGuideLevel = typeof CITY_GUIDE_LEVELS[number];
 
@@ -334,7 +340,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'squadEdit': {
       if (!firstSquadPending(profile) || !ctx.squad) return null;
       const filled = ctx.filled ?? 0;
-      const step: GuideId = filled >= 3 ? 'squadEdit.deploy' : (['squadEdit.king', 'squadEdit.rock', 'squadEdit.queen'] as const)[filled]!;
+      const step: GuideId = filled >= FIRST_SQUAD_SIZE ? 'squadEdit.deploy' : (['squadEdit.king', 'squadEdit.rock', 'squadEdit.queen'] as const)[filled]!;
       return once(profile, step);
     }
     case 'squadDeploy':

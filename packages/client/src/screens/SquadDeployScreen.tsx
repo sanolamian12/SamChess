@@ -89,7 +89,7 @@ import { stripBackArrow } from './RankingCommon.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
-import { PIECE_TYPES, defaultSquadCells, isDeployable, pendingGuide } from '@samchess/meta';
+import { FIRST_SQUAD_SIZE, PIECE_TYPES, defaultSquadCells, isDeployable, pendingGuide } from '@samchess/meta';
 import { missionTarget, swapDone } from './deployMission.ts';
 import type { SwapGoal } from './deployMission.ts';
 import { useGuide } from './useGuide.tsx';
@@ -292,7 +292,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
     center: defaultDeployPos(squad.picks.length, 'P1', 1), left: defaultDeployPos(squad.picks.length, 'P1', 0),
     other: squad.picks[1]?.piece ?? 'Rock',
   };
-  const missionOn = mission && squad.picks.length === 3 && side === 'P1';
+  const missionOn = mission && squad.picks.length >= FIRST_SQUAD_SIZE && side === 'P1';
   const swapped = swapDone(cells.P1, goal);
   const target = missionOn && !swapped ? missionTarget(cells.P1, goal, placingCell?.piece ?? null) : null;
   // 바꾼 뒤에는 King을 눌러 움직일 칸을 보게 한다 — 단검은 King에

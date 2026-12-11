@@ -386,7 +386,9 @@ function BarracksDoors({ profile, onPrepare, onTutorial }: {
   onTutorial: () => void;
 }): React.JSX.Element {
   const open = sortieTutorialsDone(profile);
-  const why = open ? null : reasonText({ reason: '', code: 'tutorial.required' });
+  // 병영의 첫 안내(`barracks.intro` — 튜토리얼부터 하라)가 서는 동안은 무관이 「출정 불가」를 겹쳐 말하지 않는다 — 같은 뜻을 두 사람이
+  // 동시에 말했고, 말풍선이 안내를 가렸다(2026-12-11). 안내를 들은 뒤(또는 안내를 꺼 두면) 말한다
+  const why = open || (guidesEnabled() && !guideSeen(profile, 'barracks.intro')) ? null : reasonText({ reason: '', code: 'tutorial.required' });
   return (
     <CmdPanel className="bar-doors" extra={<Say text={why} who="army" level={profile.cityLevel} name="sortieBlocked" code={open ? '' : 'tutorial.required'} />}>
       <button className="btn wide" data-action="tutorial" onClick={onTutorial}>

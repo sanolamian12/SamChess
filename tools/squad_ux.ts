@@ -493,7 +493,7 @@ try {
     // 팝업 크기는 가장 긴 언어로 못 박았다 — 열 언어의 문구를 끼워 넣어 제목 · 단추가 한 줄에 들고 본문이 두 줄 안 · 높이가 같은지 잰다 (2026-11-17)
     const langs = ALL_STRINGS.map(({ lang, j }) => {
       const g = (k: string) => j[k] ?? KO[k]!;
-      return { lang, title: g('squad.leave.title'), body: g('squad.leave.body'), save: `[${g('squad.cmd.save')}]`, no: g('squad.leave.no'), yes: g('squad.leave.yes') };
+      return { lang, title: g('squad.leave.title'), body: g('squad.leave.body'), save: `[${g('squad.cmd.saveOnly')}]`, no: g('squad.leave.no'), yes: g('squad.leave.yes') };
     });
     const fit = await page.evaluate((all) => {
       const m = document.querySelector('[data-modal="leaveSquad"] .modal') as HTMLElement;

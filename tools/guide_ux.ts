@@ -229,14 +229,13 @@ try {
   console.log('▶ [나] 병영 — 병영 · 튜토리얼 목록 → 출정 열림 · 부대 관리 · 출정');
   // [출진 준비](`prepare`)는 출정 튜토리얼을 다 끝낼 때까지 잠겨 있다(2026-12-01) — 부대 관리는 그 뒤에 본다
   await hot('barracks', '[data-action="prepare"]');
-  // 잠긴 [출진 준비]의 까닭을 무관이 먼저 한 마디로 말한다(`Say` sortieBlocked, 120ms) — 안내(700ms)는 다른 사람이 서 있으면 기다리므로(`HOLD_SELECTOR`)
-  // 그 말을 넘겨야 barracks.intro가 선다
-  await page.waitForSelector('.stw[data-say="sortieBlocked"][data-say-code="tutorial.required"][data-phase="in"]', { timeout: 10_000 });
-  await page.waitForTimeout(600);
-  if (await page.$('.stw[data-guide][data-phase="in"]')) fail('까닭 말과 안내가 함께 섰다');
-  await page.click('.stw[data-say="sortieBlocked"] [data-action="guideNext"]', { force: true });
-  ok('병영 — 잠긴 [출진 준비]의 까닭(sortieBlocked · tutorial.required)이 먼저 서고, 안내는 그 뒤를 기다린다');
+  // 첫 안내(barracks.intro — 튜토리얼부터)가 서는 동안 무관은 「출정 불가」(`Say` sortieBlocked)를 겹쳐 말하지 않는다 — 같은 뜻이라
+  // 예전에는 그 말이 먼저 서서 안내를 막았다(2026-12-11). 안내를 들은 뒤에 까닭이 선다
   await guide('barracks', 'barracks.intro', { art: 'guide-army-1.png', voice: 'army-1.KR' });
+  await page.waitForSelector('.stw[data-say="sortieBlocked"][data-say-code="tutorial.required"][data-phase="in"]', { timeout: 10_000 })
+    .catch(() => fail('안내를 들은 뒤에도 잠긴 [출진 준비]의 까닭(sortieBlocked)이 안 선다'));
+  await page.click('.stw[data-say="sortieBlocked"] [data-action="guideNext"]', { force: true });
+  ok('병영 — 첫 안내가 먼저, 잠긴 [출진 준비]의 까닭(sortieBlocked · tutorial.required)은 안내 뒤에 선다');
   if (!await page.$('[data-action="prepare"][disabled]')) fail('튜토리얼 전인데 [출진 준비]가 열려 있다');
   await page.click('[data-action="tutorial"]:not([data-tutorial])');
   await page.waitForSelector('[data-tutorial="basic-1"]');

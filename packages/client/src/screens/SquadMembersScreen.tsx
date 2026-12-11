@@ -45,6 +45,7 @@ import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
   garrisonMissionPending, heldFor, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
   SQUAD_MAX, defenseRate, squadAt, squadById, squadSlot, sumTally, uncarryItem, validateSquad,
+  FIRST_SQUAD_SIZE,
 } from '@samchess/meta';
 import type { DefenseSummary } from '@samchess/meta';
 import { fetchDefense } from '../meta/defense.ts';
@@ -282,7 +283,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         : pendingGuide(profile, 'squadEdit', { squad: isNew && squad.id === squadSlot('attack'), filled: filledN }),
     'squadEdit',
   );
-  const cueRow = mission && filledN < size ? filledN : null;
+  // 안내가 이끄는 것은 셋까지(`FIRST_SQUAD_SIZE`) — 그 뒤 눈짓은 [부대 배치하기]로 간다(넷째 줄에 남지 않는다)
+  const cueRow = mission && filledN < Math.min(size, FIRST_SQUAD_SIZE) ? filledN : null;
 
   const save = (): void => onSave((p, nowMs) => applyDraft(p, squad, draft, nowMs), picks);
   /** 배치까지 정한 초안으로 저장 — 배치 화면의 [완료] · 물음의 [기본 배치](배치를 비우면 기본 자리) */
@@ -634,7 +636,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
 function LeaveBody(): React.JSX.Element {
   const [before, after = ''] = t('squad.leave.body', { btn: '\u0000' }).split('\u0000');
   // 한 덩어리(span)로 감싼다 — 본문 칸(`.row`)이 flex라 글 조각이 따로 서면 「은 」의 끝 칸이 지워져 「내용은[저장]을」이 됐다
-  return <span>{before}<span className="nobr" data-field="leaveBtnName">[{t('squad.cmd.save')}]</span>{after}</span>;
+  return <span>{before}<span className="nobr" data-field="leaveBtnName">[{t('squad.cmd.saveOnly')}]</span>{after}</span>;
 }
 
 /** 기물 아이콘 — 돌격대는 남군 색, 수성군은 북군 색(부대 관리와 같다) */

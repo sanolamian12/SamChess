@@ -104,8 +104,9 @@ export function CityBonusMark({ profile, keys, atMs }: {
         aria-label={title}
         onClick={(e) => {
           e.stopPropagation();
-          // 팝업은 **화면(`.scr`) 바로 밑**에 올린다 — 판 안에 두면 가리개가 판만 덮는다(`market/parts.tsx`의 `Layer`)
-          setLayer((ref.current?.closest('.scr') as HTMLElement | null) ?? document.body);
+          // 팝업은 **화면(`.scr`) 바로 밑**에 올린다 — 판 안에 두면 가리개가 판만 덮는다(`market/parts.tsx`의 `Layer`).
+          // 인장이 이미 팝업 안(도적떼 알림 — `#frame` 바로 밑, 화면보다 위 층)이면 그 팝업의 가리개 안에 올린다 — 화면 밑에 두면 알림 뒤에 떴다(2026-12-11)
+          setLayer((ref.current?.closest('.modal-back') ?? ref.current?.closest('.scr') ?? document.body) as HTMLElement);
         }}
       >
         {/* 붉은 함 위에 **효과 종류**를 새긴 인장(2026-10-26 — 일곱이 한 그림이던 것을 갈랐다). 키가 여럿이면 걸린 첫 키의 것 */}

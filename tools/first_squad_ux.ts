@@ -129,10 +129,11 @@ try {
   await hear('squadEdit.queen', '6-queen', '[data-action="pickOfficer"][data-row="2"]');
   await pick(2);
   await hear('squadEdit.deploy', '7-toDeploy', '[data-action="saveSquad"]');
-  // 다섯 자리 중 셋이 찼다 — 줄 표지는 넷째 줄에 남고 [저장하기]는 다섯이 찰 때까지 표지가 없다(빛은 말하는 동안만)
-  if (await cued('[data-action="saveSquad"]')) fail('셋째 줄을 채웠는데 [저장하기]에 표지가 섰다(다섯 자리 중 셋)');
-  if (!await cued('[data-action="pickOfficer"][data-row="3"]')) fail('셋째 줄을 채운 뒤 넷째 줄 표지가 없다');
-  ok('부대원 — King · Rock · Queen 차례로 [부대 지정]이 빛나고 무관이 이끈다 · squadEdit.deploy가 [저장하기]를 가리킨다(표지는 넷째 줄)');
+  // 셋이 찼다(`FIRST_SQUAD_SIZE`) — 안내가 [부대 배치]로 넘어가므로 표지도 [부대 배치하기]로 옮긴다. 넷째 줄에 남지 않는다(2026-12-11 —
+  // 예전에는 다섯이 찰 때까지 넷째 줄을 가리켜 안내와 표지가 다른 곳을 말했다)
+  if (!await cued('[data-action="saveSquad"]')) fail('셋째 줄을 채웠는데 [부대 배치하기]에 표지가 없다');
+  if (await cued('[data-action="pickOfficer"][data-row="3"]')) fail('셋째 줄을 채운 뒤에도 넷째 줄에 표지가 남았다');
+  ok('부대원 — King · Rock · Queen 차례로 [부대 지정]이 빛나고 무관이 이끈다 · 셋이 차면 표지가 [부대 배치하기]로');
 
   // ── [저장하기] → 「배치 화면으로」: 미션 중이면 [기본 배치]는 막히고 [확인]이 빛난다 ──
   await page.click('[data-action="saveSquad"]');
