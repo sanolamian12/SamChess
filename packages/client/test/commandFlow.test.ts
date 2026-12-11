@@ -613,7 +613,7 @@ test('대결 튜토리얼 (2026-11-12) — 안내가 켠 종류만 물음에 남
   for (const [id, kind, off] of [['basic-duel', 'duel', 'debate'], ['basic-debate', 'debate', 'duel']] as const) {
     const [stage] = tutorialStages(id);
     const s = advanceTime(createBattle(stage!.config)).state;
-    // 거는 장수는 그 종류의 기물이라(R25 — 마대 Knight · 유엽 Bishop) 엔진이 다른 종류를 이미 끈다
+    // 거는 장수는 그 종류의 기물이라(R25 — 조운 Knight · 유엽 Bishop) 엔진이 다른 종류를 이미 끈다
     assert.equal(commandsFor(s, TUTORIAL_HUMAN_SIDE)![off], false, `${id}: ${off}는 그 기물이 못 건다`);
     const f = new CommandFlow();
     f.sync(s);

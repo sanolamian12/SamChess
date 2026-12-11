@@ -16,11 +16,11 @@ import { WEAKEST, play, untilHuman } from './tutorialPlay.ts';
 describe('기본 1 — 기물 여섯', () => {
   const stages = tutorialStages('basic-1');
 
-  it('King → Rock → Bishop → Knight → Queen → Pawn 차례, 9 × 9, 마대 하나 vs HP 1 도적 하나', () => {
+  it('King → Rock → Bishop → Knight → Queen → Pawn 차례, 9 × 9, 조운 하나 vs HP 1 도적 하나', () => {
     assert.deepEqual(stages.map((x) => x.lesson), ['King', 'Rock', 'Bishop', 'Knight', 'Queen', 'Pawn'].map((p) => `basic-1.${p}`));
     for (const st of stages) {
       assert.deepEqual(st.config.setup!.board, { x: 9, y: 9 });
-      assert.equal(st.config.rosters.P1[0]!.officer, 'ma-dae');
+      assert.equal(st.config.rosters.P1[0]!.officer, 'jo-un');
       assert.equal(st.enemy, 'idle');
       assert.deepEqual(st.guide[0]!.phases.map((p) => p.allow), [['move'], ['attack']], '이동 → 공격 두 걸음');
     }
@@ -43,16 +43,16 @@ describe('기본 2 — 증폭 · 탕약 · 협동', () => {
   const [stage] = tutorialStages('basic-2');
   const son = (s: BattleState) => s.units['P1-Knight' as UnitId]!;
 
-  it('유엽이 증폭 → 마대가 한 대 → 유엽이 다가가 탕약 → 마대가 다가감 → 유엽이 증폭 → 마대가 한 대로 이긴다', () => {
+  it('유엽이 증폭 → 조운이 한 대 → 유엽이 다가가 탕약 → 조운이 다가감 → 유엽이 증폭 → 조운이 한 대로 이긴다', () => {
     const seen: string[] = [];
     const end = play(stage!, (s, turn) => {
-      if (turn === 1) assert.ok(findStatus(son(s), 'critical100'), '증폭이 걸린 채 마대 차례가 온다');
+      if (turn === 1) assert.ok(findStatus(son(s), 'critical100'), '증폭이 걸린 채 조운 차례가 온다');
       if (turn === 3) assert.equal(son(s).hp, 9, '탕약으로 4 → 9');
       seen.push(s.activeUnit!);
     });
     assert.equal(end.winner, 'P1');
     assert.equal(stage!.guide.length, 6);
-    assert.deepEqual(seen, stage!.guide.map((t) => t.unit), '유엽과 마대가 번갈아 돈다');
+    assert.deepEqual(seen, stage!.guide.map((t) => t.unit), '유엽과 조운이 번갈아 돈다');
   });
 
   it('도적은 보통 한 대로는 안 쓰러진다 — 크리(×2) 한 대에만', () => {
@@ -103,10 +103,10 @@ const DUEL_HANDS: { name: string; duel: (DuelPick | null)[]; debate: (DuelPick |
   { name: '돌려 가며', duel: ['scissors', 'paper', 'rock'], debate: [3, 2, 1] },
 ];
 
-describe('일기토 — 마대 vs 도적 두목 (대결 안에서 합마다 멈춰 말하고, 이기면 곧장 판이 끝난다)', () => {
+describe('일기토 — 조운 vs 도적 두목 (대결 안에서 합마다 멈춰 말하고, 이기면 곧장 판이 끝난다)', () => {
   const [stage] = tutorialStages('basic-duel');
 
-  it('대결이 켜진 판이다 — 상한 15, 첫 차례에 붙어 있어 [일기토]가 켜진다 · 마대는 Knight', () => {
+  it('대결이 켜진 판이다 — 상한 15, 첫 차례에 붙어 있어 [일기토]가 켜진다 · 조운은 Knight', () => {
     const s = untilHuman(createBattle(stage!.config), stage!);
     assert.equal(s.duels, true);
     assert.equal(s.spCap.P1, 15);
@@ -115,7 +115,7 @@ describe('일기토 — 마대 vs 도적 두목 (대결 안에서 합마다 멈�
   });
 
   for (const hand of DUEL_HANDS) {
-    it(`패를 「${hand.name}」 내도 셋째 합에 이기고, 그 순간 판의 목표로 이긴다 — 마대에게 일기토 효과 · 두목 부상 · 아무도 안 친다`, () => {
+    it(`패를 「${hand.name}」 내도 셋째 합에 이기고, 그 순간 판의 목표로 이긴다 — 조운에게 일기토 효과 · 두목 부상 · 아무도 안 친다`, () => {
       const end = play(stage!, undefined, { ...WEAKEST, duelPicks: hand });
       assert.equal(end.winner, 'P1');
       assert.equal(end.outcome, 'objective');

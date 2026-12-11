@@ -298,7 +298,7 @@ async function run(id: string): Promise<void> {
     // [대기]는 잠금의 비상구라 켠 명령 밖이어도 켜질 수 있다(할 것이 없을 때만 — `CommandFlow.commands`)
     if (limit) check(on.every((c) => allow.includes(c) || c === 'endTurn'), `${id} — 켜진 명령 [${on.join(' ')}]이 안내가 켠 [${allow.join(' ')}] 안이다`);
     actions++;
-    // 대본 밖 차례에 「고유기술을 쓰시겠습니까?」가 떴다(아군의 다른 고유기술 — 마대 「신속」 등) — 대본이 시키지 않았으면 [미사용]
+    // 대본 밖 차례에 「고유기술을 쓰시겠습니까?」가 떴다(아군의 다른 고유기술 — 조운 「간뇌도지」 등) — 대본이 시키지 않았으면 [미사용]
     const asking = await page.evaluate(() => document.querySelector<HTMLElement>('#ctx-flow')?.dataset.view === 'ask');
     // 주유 「고육지책」의 차례 물음 — 안내가 정한 답(없으면 「아니오」)
     const bitterAsk = await page.evaluate(() => document.querySelector<HTMLElement>('#ctx-flow')?.dataset.kind === 'bitter');
