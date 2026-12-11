@@ -85,7 +85,7 @@ export function BoardScreen({ profile, onBack, onRanking, onCollection }: {
           </button>
         </CmdPanel>
       </div>
-      {veil && <RankingLoading backLabel={backLabel} onBack={onBack} />}
+      {veil && <RankingLoading backLabel={backLabel} onBack={onBack} leaving={veil === 'leaving'} />}
     </ScreenChrome>
   );
 }

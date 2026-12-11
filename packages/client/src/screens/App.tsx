@@ -63,9 +63,10 @@ import { clearOnlineResume, readOnlineResume, saveOnlineResume, touchOnlineResum
 import type { OnlineResume } from '../meta/onlineResume.ts';
 import { OnlineTransport, reconnectBattle } from '../battle/online.ts';
 import { BusyVeil } from './BusyVeil.tsx';
-import { currentBand, mainBackdrop, openBackdrop } from './backdrop.ts';
-import type { ExtBuildingId, PlaceId, TimeBand } from './backdrop.ts';
+import { currentBand, introFrames, mainBackdrop, openBackdrop } from './backdrop.ts';
+import type { ExtBuildingId, IntroId, PlaceId, TimeBand } from './backdrop.ts';
 import { EnterSky } from './EnterSky.tsx';
+import { EnterIntro, playIntroSfx } from './EnterIntro.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
 import { BoardScreen } from './BoardScreen.tsx';
 import { CollectionScreen } from './CollectionScreen.tsx';
@@ -311,6 +312,17 @@ export function App(): React.JSX.Element {
     const id = setTimeout(() => setArrive(false), 1000);
     return () => clearTimeout(id);
   }, [arrive]);
+  /**
+   * 건물 진입 인트로 (2026-12-11, `EnterIntro.tsx`) — 메인에서 건물을 누르면 세 장을 크로스페이드로 지나 들어간다.
+   * 화면을 바꾸는 것(`go`)은 마지막 장이 다 덮은 뒤다. 움직임을 꺼 둔 사람에게는 곧장 바꾼다.
+   */
+  const [intro, setIntro] = useState<{ id: IntroId; frames: string[]; dark: boolean; go: () => void } | null>(null);
+  const enterWithIntro = (id: IntroId, go: () => void): void => {
+    if (intro) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { playIntroSfx(id); go(); return; }
+    // 대자보는 들어가자마자 순위를 받는 로딩 판이 서서 검게 가라앉았다가 넘어간다(`EnterIntro`의 `dark`)
+    setIntro({ id, frames: introFrames(id, currentBand(), !!profile && hasEmperor(profile)), dark: id === 'ranking', go });
+  };
   const frameRef = useRef<HTMLDivElement>(null);
 
   /** 프로필이 바뀌면 곧바로 저장한다 — 나가기 버튼 같은 걸 두지 않기 위함이다.
@@ -827,6 +839,7 @@ export function App(): React.JSX.Element {
       className={screen.name === 'battle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' ? 'battle' : 'meta'}
       data-arrive={arrive ? '' : undefined}
       data-sky={sky ? '' : undefined}
+      data-intro={intro ? '' : undefined}
       data-flash={flash ?? undefined}
     >
       {/* 머리 줄의 우편함 · 사용 안내 — 기어 옆에 늘 떠 있다(2026-10-23 기획자). 목록 · 팝업 · 다시 듣기는 여기 한 벌이고,
@@ -848,9 +861,9 @@ export function App(): React.JSX.Element {
           onChange={setProfile}
           initialView={screen.view}
           // 장터는 자리 화면을 거치지 않고 곧장 장터 홈이다 (2026-09-24, pptx 76쪽 — 홈이 곧 현황판·명령판)
-          onGo={(place) => setScreen(place === 'market' ? { name: 'market' } : { name: 'place', place })}
-          onBuilding={(building) => setScreen({ name: 'building', building })}
-          onRanking={() => setScreen({ name: 'board' })}
+          onGo={(place) => enterWithIntro(place, () => setScreen(place === 'market' ? { name: 'market' } : { name: 'place', place }))}
+          onBuilding={(building) => enterWithIntro(building, () => setScreen({ name: 'building', building }))}
+          onRanking={() => enterWithIntro('ranking', () => setScreen({ name: 'board' }))}
           war={warDeadline !== null ? { deadline: warDeadline, onGo: () => setScreen({ name: 'place', place: 'barracks' }) } : null}
           raid={raidLive && raid ? {
             status: raid.status === 'fighting' ? 'fighting' : 'pending',
@@ -1158,6 +1171,7 @@ export function App(): React.JSX.Element {
           onDone={() => setSky(null)}
         />
       )}
+      {intro && <EnterIntro frames={intro.frames} dark={intro.dark} onStart={() => playIntroSfx(intro.id)} onCovered={intro.go} onDone={() => setIntro(null)} />}
       {/* 정지된 계정 — 맨 위에 선다(하늘 층 · 다른 알림 위) */}
       {ban && (
         <div className="modal-back" data-modal="accountBanned">

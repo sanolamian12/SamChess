@@ -17,6 +17,8 @@
  *    멈추면 사람이 여기 갇히는데, 랭킹은 기다리지 않아도 잃는 것이 없는 화면이다.
  *    다만 **곧장 띄우지 않는다** — `BACK_AFTER_MS`(5초) 뒤에야 선다(2026-10-13 기획자 지정).
  *    보통은 그 전에 판이 걷히므로, 단추는 「오래 걸린다」는 때에만 나오는 비상구다.
+ *    **걷힐 때는 흐려진다**(`LEAVE_MS`, 2026-12-11 기획자) — 툭 사라지지 않고 밑의 화면이 밝게 떠오른다. 건물 진입 인트로가
+ *    검게 가라앉은 뒤 이 판이 떠오르고, 순위를 다 받으면 이 판이 걷히며 대자보가 드러나는 흐름이다(`EnterIntro`의 `dark`).
  * 4. **실패해도 걷힌다** — 응답이 오든 오류든 「끝났다」면 판은 물러나고, 순위 「—」·
  *    「불러오지 못했다」 안내는 원래 화면이 그대로 말한다.
  *
@@ -31,11 +33,15 @@ import { LOAD_MIN_MS } from './BusyVeil.tsx';
 /** [뒤로]는 판이 뜨고 이만큼 지나야 선다 — 규약 3 */
 const BACK_AFTER_MS = 5000;
 
-/** 기다리는 중(`waiting`)을 「지금 로딩 화면을 보여야 하는가」로 바꾼다 — 규약 2 */
-export function useRankingLoading(waiting: boolean): boolean {
+/** 걷히는 길이(ms) — `.rk-loading[data-leaving]`의 애니메이션 길이와 같은 값 */
+const LEAVE_MS = 700;
+
+/** 기다리는 중(`waiting`)을 「지금 로딩 화면을 보여야 하는가」로 바꾼다 — 규약 2. `'leaving'`은 흐려지며 걷히는 중 */
+export function useRankingLoading(waiting: boolean): 'on' | 'leaving' | null {
   // 들어오는 순간 기다리는 중이면 첫 그림부터 덮는다 — 한 프레임이라도 덜 그려진 화면이 비치지 않게
   const [shown, setShown] = useState(waiting);
   const shownAt = useRef(waiting ? performance.now() : 0);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (waiting) {
@@ -44,18 +50,25 @@ export function useRankingLoading(waiting: boolean): boolean {
       setShown(true);
       return;
     }
-    if (!shown) return;
+    if (!shown || leaving) return;
     const left = LOAD_MIN_MS - (performance.now() - shownAt.current);
-    if (left <= 0) { setShown(false); return; }
-    const id = setTimeout(() => setShown(false), left);
+    const id = setTimeout(() => setLeaving(true), Math.max(0, left));
     return () => clearTimeout(id);
-  }, [waiting, shown]);
+  }, [waiting, shown, leaving]);
 
-  return shown;
+  useEffect(() => {
+    if (!leaving) return;
+    const id = setTimeout(() => { setShown(false); setLeaving(false); }, LEAVE_MS);
+    return () => clearTimeout(id);
+  }, [leaving]);
+
+  return shown ? (leaving ? 'leaving' : 'on') : null;
 }
 
-export function RankingLoading({ backLabel, onBack }: {
+export function RankingLoading({ backLabel, onBack, leaving = false }: {
   backLabel: string;
+  /** 흐려지며 걷히는 중 */
+  leaving?: boolean;
   onBack: () => void;
 }): React.JSX.Element {
   const [backShown, setBackShown] = useState(false);
@@ -65,7 +78,7 @@ export function RankingLoading({ backLabel, onBack }: {
   }, []);
 
   return (
-    <div className="rk-loading" data-modal="rankingLoading" role="status" aria-live="polite">
+    <div className="rk-loading" data-modal="rankingLoading" data-leaving={leaving ? '' : undefined} role="status" aria-live="polite">
       <LoadScene kind="ranking" />
       {/* 금빛 두루마리(`ui/btn-alert.png`, 농지 [도적단 퇴치]와 같은 그림). `.btn`을 안 붙인다 — 목판 규칙이 덮는다.
           판 아래 고정 자리에 선다 — 흐름에 넣으면 단추가 나타나는 순간 판이 위로 밀린다 */}

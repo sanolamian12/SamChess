@@ -140,6 +140,21 @@ SINGLES: dict[str, str] = {
 꼭대기 하늘과 섞인다. 자르지 않고 칸과 같은 폭(`SINGLE_WIDTH`)으로만 줄인다.
 """
 
+INTRO_DIR = "intro"
+"""건물 진입 인트로의 원본 폴더 — `assets/Backgrounds/intro/` (2026-12-11).
+
+메인(또는 마을)에서 건물을 누르면 메인 → 인트로 1 → 2 → 3 → 건물 화면을 크로스페이드로 잇는다
+(`screens/EnterIntro.tsx`). 파일 이름이 곧 출력 이름이다 — `palace-1-day` · `palace-3` · `palace-em-2-night`.
+생성기가 붙인 겹확장자(`palace-1-day.jpg.jpeg`)는 첫 점까지만 이름으로 본다.
+
+원본은 9:16(1530×2720)과 9:20(1344×2986)이 섞여 온다. 화면은 배경 칸과 같은 `cover`라 어느 쪽이든
+**가운데를 칸 비율(`INTRO_RATIO`)로 잘라** 굽는다 — 화면이 잘라 보일 자리를 미리 잘라 둘 뿐이라
+보이는 그림은 같고, 한 장이 1/3로 준다. 이 폴더의 출력은 전부 이 도구의 것이라 묵은 것은 다 지운다.
+"""
+
+INTRO_RATIO = 687 / 1536
+"""인트로 한 장의 가로÷세로 — 배경 칸(`place-1-*` 687×1536)과 같은 눈금이라야 크로스페이드에서 안 튄다."""
+
 SINGLE_WIDTH = 688
 """한 장짜리를 줄이는 폭 — 배경 칸(685~689px)과 같은 눈금이다. 하늘은 결이 고와 더 크게 굽지 않는다."""
 
@@ -357,6 +372,45 @@ def main() -> int:
             made.append((dst.stem, single))
         stamp[stem] = digest
 
+    # 건물 진입 인트로 — 폴더째 (위 `INTRO_DIR`)
+    intro_src = SRC / INTRO_DIR
+    intro_out = OUT / INTRO_DIR
+    intro_planned: set[str] = set()
+    intro_made = 0
+    if intro_src.is_dir():
+        intro_out.mkdir(parents=True, exist_ok=True)
+        for path in sorted(intro_src.iterdir()):
+            if not path.is_file() or path.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+                continue
+            name = unicodedata.normalize("NFC", path.name).split(".", 1)[0]
+            dst = intro_out / f"{name}.jpg"
+            intro_planned.add(dst.name)
+            key = f"{INTRO_DIR}/{name}"
+            digest = sha256(path)
+            if stamp.get(key) == digest and dst.exists() and not args.force:
+                skipped += 1
+                continue
+            if stamp.get(key) not in (None, digest):
+                fresh.append(key)
+            with Image.open(path) as im:
+                pic = im.convert("RGB")
+                w, h = pic.size
+                if w / h > INTRO_RATIO:     # 넓다 — 양옆을 자른다
+                    cw = round(h * INTRO_RATIO)
+                    pic = pic.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h))
+                else:                       # 길다 — 위아래를 자른다
+                    ch = round(w / INTRO_RATIO)
+                    pic = pic.crop((0, (h - ch) // 2, w, (h - ch) // 2 + ch))
+                pic = pic.resize((SINGLE_WIDTH, round(SINGLE_WIDTH / INTRO_RATIO)), Image.LANCZOS)
+                pic.save(dst, quality=JPEG_QUALITY, optimize=True, progressive=True)
+            intro_made += 1
+            stamp[key] = digest
+        for p in sorted(intro_out.iterdir()):
+            if p.is_file() and p.name not in intro_planned:
+                p.unlink()
+        for key in [k for k in stamp if k.startswith(f"{INTRO_DIR}/") and f"{k.split('/', 1)[1]}.jpg" not in intro_planned]:
+            del stamp[key]
+
     (OUT / STAMP).write_text(json.dumps(stamp, indent=2, sort_keys=True), encoding="utf-8")
 
     # 계획에 없는 출력은 지운다. PNG → JPG 처럼 **확장자가 바뀌면 옛 파일이 남고**,
@@ -376,6 +430,8 @@ def main() -> int:
 
     print(f"출력 → {OUT}")
     print(f"  배경 {len(made)}장" + (f" (그대로 둔 띠 {skipped}종)" if skipped else ""))
+    if intro_planned:
+        print(f"  건물 진입 인트로 {len(intro_planned)}장 (새로 구운 것 {intro_made}장) → {intro_out}")
     if used:
         print(f"  원본: {' · '.join(used)}")
     if made:

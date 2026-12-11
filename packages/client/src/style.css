@@ -5246,6 +5246,9 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
   opacity: 0; animation: busy-in .25s ease-out forwards;
 }
 .scr-bg > .rk-loading, .scr-dim > .rk-loading { position: absolute; }
+/* 걷힐 때 — 흐려지며 밑의 화면이 밝게 떠오른다(`RankingLoading.tsx`의 `LEAVE_MS`). 들어올 때의 애니메이션 자리를 그대로 이어받아 1에서 0으로 */
+.rk-loading[data-leaving] { opacity: 1; animation: rk-leave .7s ease-in-out forwards; pointer-events: none; }
+@keyframes rk-leave { from { opacity: 1; } to { opacity: 0; } }
 /* [도시로] — 5초 뒤에야 선다(`RankingLoading.tsx` 규약 3). 금빛 두루마리를 **통째로** 깐다 — 양끝 축이
    늘어나면 안 되므로 상자를 그림 비율(960:270)에 맞춘다(농지 [도적단 퇴치]와 같은 방식). 판 아래 고정 자리라
    나타나도 판이 안 움직인다 */
@@ -5383,6 +5386,31 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 @media (prefers-reduced-motion: reduce) {
   .sky-enter[data-phase] .sky-track, .sky-plate { transition-duration: .01s; }
 }
+/* ── 건물 진입 인트로 (2026-12-11, `EnterIntro.tsx`) ─────────────────
+ *
+ * 세 장을 겹쳐 두고 한 장씩 불투명하게 — 앞 장 위로 떠오르는 크로스페이드다. 그림 상자는 진짜 화면의 `.scr-art`와
+ * 같은 `cover` · 같은 첫 자세(`scale(1.06)`)이고, 위아래 어둠도 `.scr-bg::before`와 같은 값을 장마다 얹는다(장이 떠오를 때
+ * 어둠도 함께 와서 밝기가 안 튄다). 떠 있는 동안 아주 천천히 다가간다. 길이는 `INTRO_MS`와 같은 값이다. 입장 하늘(90)과 같은 층.
+ */
+.intro-enter { position: absolute; inset: 0; z-index: 90; overflow: hidden; cursor: pointer; }
+.intro-enter[data-step="out"] { opacity: 0; pointer-events: none; transition: opacity .56s ease-in-out; }
+.intro-frame {
+  position: absolute; inset: 0; opacity: 0;
+  background: center / cover no-repeat;
+  transform: scale(1.06);
+  transition: opacity .52s ease-in-out, transform 2.6s cubic-bezier(.3, 0, .6, 1);
+}
+.intro-frame::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(#080a0ee0, #080a0e33 20%, #080a0e26 52%, #080a0eef);
+}
+.intro-frame[data-on] { opacity: 1; transform: scale(1.1); }
+/* 어둡게 끝나는 자리(대자보) — 3 위로 검은빛이 가라앉고, 밑의 화면을 바꾼 뒤 층째 걷히며 로딩 판이 떠오른다(`INTRO_MS.dark`) */
+.intro-dark { position: absolute; inset: 0; background: #050608; opacity: 0; transition: opacity .65s ease-in; }
+.intro-enter[data-step="dark"] .intro-dark, .intro-enter[data-step="out"] .intro-dark { opacity: 1; }
+/* 이 층이 서 있는 동안 진짜 화면 배경은 첫 자세에 묶는다 — 인트로 1이 그 자리에서 떠오른다 */
+#frame[data-intro] .scr-art { transform: scale(1.06) !important; transition: transform .5s ease !important; }
+
 .modal .hint { color: #6f7680; font-size: .9rem; text-align: right; }
 .opt-row { display: flex; align-items: center; gap: .5rem; min-height: 1.7rem; }
 .opt-row .k { flex: none; width: 5.2rem; font-size: .9rem; color: #8b929c; }

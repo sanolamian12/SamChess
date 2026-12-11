@@ -70,6 +70,12 @@ R3_WALK3 = ["채중"]
 R3_SINCE = 1796171608
 R3_NAMES = set(R3_ATTACK3) | set(R3_WALK3)
 
+# ── 4차(2026-12-11, 검토 문서 K). 작업판은 4차만 보인다. 평상은 옛 꼴과 같은 세 장이라 옛 그림도 그대로 잘린다
+R4_IDLE3 = ["두습", "등현", "마대"]
+# 마속 — 2차에 색만 바꿔 받은 디자인을 버리고 카드 초상(assets/Chars/마속.png)에서 새로 그린다. 평상을 먼저 받고 그것으로 나머지 넷
+R4_REDESIGN = {"마속"}
+R4_NAMES = set(R4_IDLE3) | R4_REDESIGN
+
 # 기획자가 준 까닭 — 작업판 머리에 보인다
 WHY: dict[str, list[str]] = {}
 def why(names, text):
@@ -110,7 +116,10 @@ why2("동탁", "2차 — 피격 네 장(14 ~ 17칸)을 다시 — 얼굴이 상�
 why2(["동소"], "3차 — 공격 세 장을 다시")
 why2(["오의"], "3차 — 공격 세 장을 다시 — 공격 자세(9칸)의 칼끝이 옛 액션 시트에서 잘려 있다")
 why2(R3_WALK3, "3차 — 이동 세 장을 다시")
-why2("마속", "2차 — 초록 옷 · 검은 머리가 지우기에 상한다 → 머리는 짙은 갈색, 옷은 밝은 비취색으로 다시 그린다. "
+why2(R4_IDLE3, "4차 — 평상 세 장(1 ~ 3칸)을 다시")
+why2(["마속"], "4차 — 디자인부터 새로: 카드 초상을 보고 꼬마를 다시 그린다. "
+     "① 평상 3칸을 먼저 받아 원본/에 저장 → 알려 주시면 그 평상으로 나머지(0칸 · 이동 · 공격 · 마법 · 피격)의 참고 그림을 다시 만든다")
+why2("마속(2차)", "2차 — 초록 옷 · 검은 머리가 지우기에 상한다 → 머리는 짙은 갈색, 옷은 밝은 비취색으로 다시 그린다. "
      "① 평상을 먼저 받아 원본/에 저장 → 알려 주시면 그 평상으로 나머지 넷의 참고 그림을 다시 만든다")
 
 # ───────────────────────────── 공격 세 장 — 무기 갈래 ─────────────────────────────
@@ -622,6 +631,37 @@ def redesign_idle(o, row):
             f"{FEET}\n\n{RIGHT}\n\n{grid(1, 3)}\n\n{BG}")
 
 
+PORTRAIT = ROOT / "assets" / "Chars"
+
+
+def portrait_ref(name: str) -> Image.Image:
+    """카드 초상을 검정 바탕에 — 4차 마속 새 디자인의 유일한 참고."""
+    im = Image.open(PORTRAIT / f"{name}.png").convert("RGBA")
+    bg = Image.new("RGBA", im.size, (0, 0, 0, 255))
+    bg.alpha_composite(im)
+    out = bg.convert("RGB")
+    return out.resize((out.width * 2, out.height * 2), Image.NEAREST) if out.width < 800 else out
+
+
+def redesign4_idle(o, row):
+    """4차 — 마속을 카드 초상에서 새로. 옛 꼬마(2차)는 보이지 않는다 — 머리가 크고 하체가 뭉개진 꼴을 따라 그리지 않게."""
+    body = (
+        "NEW CHARACTER DESIGN — IDLE (3 frames). The attached image is this character's card portrait; it is the ONLY "
+        "reference. Redraw him as a small full-body chibi game sprite in the same pixel-art style, with the SAME "
+        "design as the portrait: a young strategist with dark brown hair in a topknot held by a gold hair ornament, "
+        "firm eyebrows and a calm, confident face; a long green robe with ornate orange-and-gold patterned trim and "
+        "a pale inner collar; the robe reaches the shins, with light trousers and brown boots below; he holds a "
+        "rolled bamboo-slip scroll in one hand. Chibi proportions: the head about one third of the total height (not "
+        "bigger), a clear body with arms, waist, legs and feet — the lower body must be fully drawn, legs and both "
+        "boots clearly separated, nothing smeared or melted. Use clean, closed dark outlines everywhere so the figure "
+        "separates from a black background; the hair is dark BROWN with lighter brown strands, never pure black.\n\n"
+        f"IDLE FLOURISH: {row['idle_en']}. Frame 1: standing calmly, the scroll held at the chest. Frame 2: the peak "
+        "of the flourish (big, easy-to-read movement, staying on the spot). Frame 3: winding down, halfway back to "
+        "frame 1. All three frames are the same character at the same size.")
+    return (f"Attached image: this character's card portrait.\n\n{HEAD}\n\n{body}\n\n{FEET}\n\n{RIGHT}\n\n"
+            f"{grid(1, 3)}\n\n{BG}")
+
+
 def ref_image(sheet: np.ndarray, cells) -> Image.Image:
     # 칸들의 몸이 든 자리(합)만 남긴다 — 408 × 360 칸은 여백이 커서 그대로 붙이면 Gemini가 꼬마를 작게 그린다
     parts = [sheet[:, c * CW:(c + 1) * CW] for c in cells]
@@ -643,7 +683,7 @@ def main() -> int:
         rd = csv.reader(f, delimiter="\t")
         next(rd)
         table = {r[0]: {"holds": r[1], "idle_en": r[3], "holds_ko": r[4] if len(r) > 4 else r[1]} for r in rd if r}
-    names = R3_NAMES
+    names = R4_NAMES
     bad = sorted(n for n in names if n not in officers)
     if bad:
         print(f"명단에 없는 이름 — {bad}", file=sys.stderr)
@@ -662,7 +702,21 @@ def main() -> int:
             reqs.append({"key": key, "save": save, "img": img, "imgLabel": label, "what": what, "text": txt,
                          **({"variants": variants, "cat": cat} if variants else {})})
 
-        if name in R2_REDESIGN:
+        if name in R4_REDESIGN:
+            img = f"ref2/{name}_portrait.png"
+            portrait_ref(name).save(OUT / img)
+            reqs.append({"key": "4차 평상", "save": f"{name}_평상", "img": img, "imgLabel": "카드 초상",
+                         "what": "<b>① 평상 3칸</b> — 새 디자인 (먼저 받는다)", "text": redesign4_idle(o, row)})
+            lab = "평상 3칸 (이것만 참고 — ①을 받은 뒤 다시 만든다)"
+            add("4차 칸0", f"{name}_칸0", "full", lab, "<b>② 평상 기본 자세 1칸</b> — 0칸", full_stand(o, row))
+            add("4차 이동", f"{name}_이동", "full", lab, "<b>② 이동 3칸</b> — 4 · 5 · 6칸 전부", full_walk(o, row))
+            add("4차 공격", f"{name}_공격", "full", lab, "<b>② 공격 3칸</b> — 7 · 8 · 9칸 전부", full_attack(o, row))
+            add("4차 마법", f"{name}_마법", "full", lab, "<b>② 마법 4칸</b> (2 × 2) — 10 ~ 13칸 전부", full_magic(o, row))
+            add("4차 피격", f"{name}_피격", "full", lab, "<b>② 피격 4칸</b> — 14 ~ 17칸 전부", full_hurt(o, row))
+        if name in R4_IDLE3:
+            add("4차 평상", f"{name}_평상", "idle3", "평상 자세",
+                "<b>평상 3칸</b> — 1 · 2 · 3칸 (0칸 평상 자세 뒤에 이어진다)", idle3(o, row))
+        if name in R2_REDESIGN and name not in R4_REDESIGN:
             add("2차 평상", f"{name}_평상", "full", "옛 평상 3칸",
                 "<b>① 평상 3칸</b> — 같은 자세, 색만 바꿔서 (먼저 받는다)", redesign_idle(o, row))
             lab = "평상 3칸 (이것만 참고 — ①을 받은 뒤 다시 만든다)"

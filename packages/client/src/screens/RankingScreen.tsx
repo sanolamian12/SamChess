@@ -260,7 +260,7 @@ export function RankingScreen({ profile, from, onBack }: {
           </button>
         </CmdPanel>
       </div>
-      {veil && <RankingLoading backLabel={backLabel} onBack={onBack} />}
+      {veil && <RankingLoading backLabel={backLabel} onBack={onBack} leaving={veil === 'leaving'} />}
     </ScreenChrome>
   );
 }

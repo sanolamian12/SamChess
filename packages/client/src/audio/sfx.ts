@@ -58,7 +58,11 @@ export type SfxId =
   // 전용 공격음 (2026-12-01 기획자 — 원본 `assets/Audio/new/{여포 · 관우 · 장비}_공격.mp3`, `attackSfx.ts`의 `SIGNATURE`)
   | 'signature_yeo-po' | 'signature_gwan-u' | 'signature_jang-bi'
   // 고유기술 죽간이 굴러 펼쳐지는 · 날아가는 소리 (2026-12-03, `skillFx.ts`의 `SKILL_FX_SOUNDS`) — 받아 두기만 했던 소리
-  | 'battle_end_scroll' | 'whip';
+  | 'battle_end_scroll' | 'whip'
+  // 건물 진입 인트로 (2026-12-11 기획자, `EnterIntro.tsx`) — 첫 장이 떠오르는 순간부터 약 2.5초. 원본을 `assets/Audio/effects/intro_{건물}.mp3`로
+  // 넣으면 붙는다. 아직 없는 궁궐 · 병영 · 장터는 옛 진입음(`enter_*`)으로 물러난다(`playIntroSfx`)
+  | 'intro_palace' | 'intro_barracks' | 'intro_market' | 'intro_ranking'
+  | 'intro_academy' | 'intro_farm' | 'intro_hospital' | 'intro_forge';
 
 const VOLUME = 0.8;
 

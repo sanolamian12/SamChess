@@ -173,21 +173,39 @@ CELL_FLIP2: dict[str, set[int]] = {
 CELL_FACING = ROOT / "tools" / "anim_cell_facing.json"
 CELL_TURN: dict[str, list[int]] = json.loads(CELL_FACING.read_text(encoding="utf-8")) if CELL_FACING.exists() else {}
 # 공격 8 ↔ 9 — 사이 칸이 공격 자세보다 더 「친」 그림인 장수 (검토 문서 E2)
-SWAP_89 = {"장료", "정보", "주창", "모개"}   # 모개는 2차(검토 문서 H)
+SWAP_89 = {"장료", "정보", "주창", "모개", "번궁"}   # 모개는 2차(검토 문서 H) · 번궁은 4차(2026-12-11)
 # 발밑에 그려진 땅(물웅덩이 · 마법진 바닥)을 지우는 칸 — 발 언저리 띠에서 푸른빛이 도는 픽셀만 (검토 문서 F — 마량 마법 13)
 GROUND_ERASE = {("마량", 13)}
 GROUND_BAND = (40, 12)   # 발(`FOOT`) 위 · 아래로 이만큼(굽는 해상도)
 # 3차(검토 문서 I, 2026-12-02) — 2차까지 구운 그림을 보고 짚은 칸. 위 표들과 XOR(기령은 2차 뒤집기를 도로 되돌린다)
 # 동소 공격 7 ~ 9는 1차 · 2차 표에서 뺐다 — 3차에 공격 세 장을 새로 받아(오른쪽을 본다) 옛 그림에 맞춘 뒤집기가 새 그림을 왼쪽으로 돌렸다
-CELL_FLIP3 = {"기령": {7, 8, 9, 14, 15, 16, 17}, "뇌동": {7, 8, 9, 15, 16, 17}, "장완": {14, 15, 16, 17}, "관해": {1, 2, 3}}
-# 칸 하나만 키우기(몸통 중심 · 발 자리를 축으로) — 동작째 배율(`anim_frames_fix.tsv`)을 걸면 다른 칸까지 커진다(검토 문서 I)
-CELL_SCALE = {("허저", 9): 1.1}
+CELL_FLIP3 = {"기령": {7, 8, 9, 14, 15, 16, 17}, "뇌동": {7, 8, 9, 15, 16, 17}, "장완": {14, 15, 16, 17}, "관해": {1, 2, 3},
+              # 4차(2026-12-11 기획자)
+              "강유": {1, 2, 3}, "고창": {1, 2, 3}, "공손월": {1, 2, 3}, "관흥": {1, 2, 3},
+              "동량": {1, 3}, "마연": {1, 2, 3}, "맹숙": {1}, "모개": {1}, "문추": {1, 2, 3},
+              "봉기": {1, 2, 3}, "비관": {14}, "사마의": {1}, "손견": {1, 2, 3}, "손유": {1, 2, 3}, "송헌": {1, 2, 3}}
+# 칸 하나만 키우기(몸통 중심 · 발 자리를 축으로) — 동작째 배율(`anim_frames_fix.tsv`)을 걸면 다른 칸까지 커진다(검토 문서 I).
+# 값이 둘이면 (가로, 세로). 몸에만 걸고 발밑 그림자는 그대로 둔다(2026-12-11)
+CELL_SCALE: dict[tuple[str, int], float | tuple[float, float]] = {
+    ("허저", 9): 1.1,
+    # 4차(2026-12-11 기획자) — 고순 공격은 바닥부터 그려 키를 맞추느라 평상보다 커졌다
+    ("고순", 7): (0.8, 0.9), ("고순", 8): (0.8, 0.9), ("고순", 9): (0.8, 0.9),
+    ("곽적", 4): (0.8, 1.0), ("관평", 0): (0.9, 1.0), ("방덕", 0): (1.0, 1.1),
+}
+# 칸 하나만 옮기기(몸만, px · 굽는 해상도) — (dx, dy), dx가 "가운데"면 같은 동작 다른 칸의 몸통 중심(가운데값)에 맞춘다(2026-12-11 기획자)
+# 쓰러진 마지막 칸이 그림자 위에 떠 보이면 dy로 내린다(누운 몸의 바닥이 발 자리에 놓여 그림자 가운데보다 높다)
+CELL_NUDGE: dict[tuple[str, int], tuple[float | str, float]] = {
+    ("경무", 2): ("가운데", 0), ("고패", 17): (0, 12), ("곽준", 17): (0, 12),
+    ("냉포", 17): (0, 12), ("노소", 17): (0, 12), ("만총", 17): (0, 12), ("맹숙", 17): (0, 12), ("번궁", 17): (0, 12),
+    # 떨어뜨린 무기가 몸보다 아래에 놓여 그것이 발 자리에 닿은 칸 — 몸 바닥을 그림자 가운데(≈345)까지, 무기는 칸 밖으로 잘려도 된다(기획자)
+    ("보즐", 17): (0, 25), ("사정", 17): (0, 30), ("송비", 17): (0, 28), ("순상", 17): (0, 38),
+}
 
 
 def check_names() -> None:
     """손으로 적은 표의 이름이 명단에 있는가 — 「후류」(후루)처럼 틀린 이름은 아무 말 없이 안 걸렸다(2026-12-01)."""
     names = {o["name"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
-    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_FLIP3, *OUTLINE_SKIP, *(n for n, _ in CELL_SCALE), *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
+    used = {*CELL_FLIP, *CELL_FLIP2, *CELL_FLIP3, *OUTLINE_SKIP, *(n for n, _ in CELL_SCALE), *(n for n, _ in CELL_NUDGE), *CELL_TURN, *SWAP_89, *(n for n, _ in GROUND_ERASE), *(n for n, _ in EVEN_SIZE),
             *(n for n, _ in DROP_BOTTOM), *(s.split("_")[0] for s in TINT_KEEP | SPLIT_BY_PART)}
     bad = sorted(used - names)
     if bad:
@@ -562,13 +580,53 @@ def person(alpha: np.ndarray) -> dict:
             "upright": (bot - top + 1) / cw >= UPRIGHT, "side": side}
 
 
-def scale_about(img: np.ndarray, cx: float, foot: float, k: float) -> np.ndarray:
-    """칸을 (cx, foot)을 축으로 k배 — 넘치는 것은 잘린다(`CELL_SCALE`)."""
+def scale_about(img: np.ndarray, cx: float, foot: float, k: float | tuple[float, float]) -> np.ndarray:
+    """칸을 (cx, foot)을 축으로 k배(둘이면 가로 · 세로) — 넘치는 것은 잘린다(`CELL_SCALE`)."""
+    kx, ky = k if isinstance(k, tuple) else (k, k)
     h, w = img.shape[:2]
-    im = Image.fromarray(img, "RGBA").resize((round(w * k), round(h * k)), Image.LANCZOS)
+    im = Image.fromarray(img, "RGBA").resize((round(w * kx), round(h * ky)), Image.LANCZOS)
     out = Image.new("RGBA", (w, h))
-    out.paste(im, (round(cx - cx * k), round(foot - foot * k)))
+    out.paste(im, (round(cx - cx * kx), round(foot - foot * ky)))
     return np.asarray(out)
+
+
+def shift_img(img: np.ndarray, dx: int, dy: int) -> np.ndarray:
+    """칸을 (dx, dy)만큼 옮긴다 — 밀려 나간 곳은 비운다(`CELL_NUDGE`)."""
+    h, w = img.shape[:2]
+    out = np.zeros_like(img)
+    out[max(0, dy):min(h, h + dy), max(0, dx):min(w, w + dx)] = img[max(0, -dy):min(h, h - dy), max(0, -dx):min(w, w - dx)]
+    return out
+
+
+# 몸 층과 그림자 층 — 칸을 놓은 뒤에 몸만 손보려면(`CELL_SCALE` · `CELL_NUDGE`) 그림자를 떼어 둬야 한다. 놓은 칸의 id로 찾는다
+LAYERS: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}   # id → (몸, 그림자, 그 칸) — 칸을 들고 있어 id가 재사용되지 않는다
+
+
+def over_shadow(body: np.ndarray, sh: np.ndarray) -> np.ndarray:
+    """몸 층(RGBA)을 그림자 알파(0 ~ 1) 위에 — `place()`의 합성과 같다."""
+    c = body.astype(np.float32)
+    al = c[..., 3] / 255.0
+    out_a = al + sh * (1.0 - al)
+    rgb = c[..., :3] * al[..., None] / np.maximum(out_a, 1e-5)[..., None]
+    return np.dstack([rgb, out_a * 255.0]).round().clip(0, 255).astype(np.uint8)
+
+
+def retouch(frame: np.ndarray, fn) -> np.ndarray:
+    """놓은 칸의 몸 층에만 fn을 걸고 그림자 위에 다시 얹는다. 몸 층을 모르는 칸(stub)은 칸째 건다."""
+    got = LAYERS.get(id(frame))
+    if got is None or got[2] is not frame:
+        return fn(frame)
+    body, sh, _ = got
+    nb = fn(body)
+    out = over_shadow(nb, sh)
+    LAYERS[id(out)] = (nb, sh, out)
+    return out
+
+
+def body_alpha(frame: np.ndarray) -> np.ndarray:
+    """칸의 몸 알파 — 그림자를 뺀 것(몸 층을 모르면 칸째)."""
+    got = LAYERS.get(id(frame))
+    return (got[0] if got and got[2] is frame else frame)[..., 3]
 
 
 def mirror_about(img: np.ndarray, cx: float) -> np.ndarray:
@@ -624,12 +682,11 @@ def place(cell: np.ndarray, scale: float, anchor_x: float, foot: float, rec: dic
     if x1 > x0 and y1 > y0:
         canvas.alpha_composite(im.crop((x0, y0, x1, y1)), (ox + x0, oy + y0))
     # 발밑 그림자 — 지금 자세에는 있고 Gemini 칸에는 없다(프롬프트가 막는다). 크기는 장수의 평상 자세 폭으로 하나
-    c = np.asarray(canvas).astype(np.float32)
-    al = c[..., 3] / 255.0
+    body = np.asarray(canvas)
     sh = np.pad(shadow_layer((CELL, CELL_W), shadow_x, FOOT_SQ, shadow_w), ((HEAD, 0), (0, 0)))
-    out_a = al + sh * (1.0 - al)
-    rgb = c[..., :3] * al[..., None] / np.maximum(out_a, 1e-5)[..., None]
-    return np.dstack([rgb, out_a * 255.0]).round().clip(0, 255).astype(np.uint8)
+    out = over_shadow(body, sh)
+    LAYERS[id(out)] = (body, sh, out)
+    return out
 
 
 HEAD_CLAMP = 1.15   # 키(피격은 넓이)로 잰 배율이 머리로 잰 배율에서 이만큼 넘게 벗어나면 기록에 「머리와 어긋남」
@@ -794,6 +851,7 @@ def clean_pose(p: np.ndarray) -> np.ndarray:
 
 
 def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
+    LAYERS.clear()
     sheet = np.asarray(Image.open(HD / f"{o['id']}.webp").convert("RGBA"))
     # 지금 다섯 자세(240²) 위 · 양옆에 여백을 얹는다 — 크기 · 발 · 몸통 중심을 재는 기준도 이 칸
     poses = [np.pad(clean_pose(sheet[:, i * CELL:(i + 1) * CELL]), ((HEAD, 0), (SIDE, SIDE), (0, 0))) for i in range(5)]
@@ -893,8 +951,16 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
         report["swap89"] = True
     for (nm, n), k in CELL_SCALE.items():
         if nm == o["name"]:
-            frames[n] = scale_about(frames[n], person(frames[n][..., 3])["cx"], FOOT, k)
+            frames[n] = retouch(frames[n], lambda b: scale_about(b, person(b[..., 3])["cx"], FOOT, k))
             report.setdefault("cell_scale", {})[n] = k
+    for (nm, n), (dx, dy) in CELL_NUDGE.items():
+        if nm == o["name"]:
+            if dx == "가운데":
+                m = CELL_MOTION[n]
+                others = [person(body_alpha(frames[j]))["cx"] for j in range(len(ANIM)) if CELL_MOTION[j] == m and j != n]
+                dx = float(np.median(others)) - person(body_alpha(frames[n]))["cx"]
+            frames[n] = retouch(frames[n], lambda b: shift_img(b, int(round(dx)), int(round(dy))))
+            report.setdefault("cell_nudge", {})[n] = [round(float(dx)), round(float(dy))]
     for n in sorted(set(CELL_FLIP.get(o["name"], ())) ^ set(CELL_TURN.get(o["name"], ())) ^ CELL_FLIP2.get(o["name"], set())
                     ^ CELL_FLIP3.get(o["name"], set())):
         frames[n] = mirror_about(frames[n], person(frames[n][..., 3])["cx"])

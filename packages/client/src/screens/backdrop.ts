@@ -123,6 +123,29 @@ export const rankingBackdrop = (cityLevel: number): string =>
 export const buildingBackdrop = (building: ExtBuildingId): string =>
   `backgrounds/building-${building}.jpg`;
 
+/**
+ * 진입 인트로가 서는 자리 — 메인의 넷과 산 너머 넷 (2026-12-11). 그림이 아직 없는 자리(산 너머)는 받는 데 실패해
+ * 곧장 넘어가고 진입 효과음만 난다 — 그림을 `assets/Backgrounds/intro/`에 넣으면 저절로 인트로가 선다.
+ */
+export type IntroId = 'palace' | 'barracks' | 'market' | 'ranking' | ExtBuildingId;
+
+/**
+ * 건물 진입 인트로의 세 장 (2026-12-11, `EnterIntro.tsx`) — 메인 → 1 → 2 → 3 → 건물 화면을 크로스페이드로 잇는다.
+ *
+ * 1 · 2는 바깥이라 **시간대를 탄다**(메인 그림과 같은 빛에서 출발한다). 3은 문턱 안쪽이라 한 벌 —
+ * 건물 화면이 시간대를 안 타서 빛이 거기서 넘어간다. 궁궐은 **황제를 옹립하면** 1 · 2가 황궁판이다
+ * (메인 그림이 `main-em`으로 갈리는 것과 짝, 3은 같은 왕좌 전각이라 같이 쓴다).
+ * 굽는 것은 `tools/build_backgrounds.py`의 `INTRO_DIR`.
+ */
+export const introFrames = (id: IntroId, band: TimeBand, emperor = false): string[] => {
+  const outer = id === 'palace' && emperor ? 'palace-em' : id;
+  return [
+    `backgrounds/intro/${outer}-1-${band}.jpg`,
+    `backgrounds/intro/${outer}-2-${band}.jpg`,
+    `backgrounds/intro/${id}-3.jpg`,
+  ];
+};
+
 /** 대전 결과의 갈래 — 원본 띠(`battleResults.jpg`)의 왼쪽부터 승 · 무 · 패 · 성립 안 함. */
 export type ResultBackdropId = 'win' | 'draw' | 'lose' | 'void';
 

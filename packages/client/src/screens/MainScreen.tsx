@@ -68,7 +68,6 @@ import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
 import { currentSession, signOut } from '../meta/auth.ts';
-import { playSfx } from '../audio/sfx.ts';
 import { currentBand, extBackdrop, mainBackdrop } from './backdrop.ts';
 import { buildingDescText } from './buildingText.ts';
 import { labelWrapWidth, wrapLabel } from './wrapLabel.ts';
@@ -182,20 +181,20 @@ function cityHotspots(onGo: (place: PlaceId) => void, onRanking: () => void): Ci
     {
       key: 'palace', nameKey: 'place.palace', sub: t('place.palace.sub'),
       rect: { x: 248, y: 450, w: 385, h: 375 }, label: { x: 441, y: 610 },
-      onClick: () => { playSfx('enter_palace'); onGo('palace'); },
+      onClick: () => onGo('palace'),   // 진입음은 인트로가 첫 장과 함께 낸다(`playIntroSfx`)
     },
     // 천막이 모인 자리 — 가운데보다 약간 아래, 왼쪽. 처음부터 잘 맞아 안 건드렸다.
     {
       key: 'barracks', nameKey: 'place.barracks', sub: t('place.barracks.sub'),
       rect: { x: 0, y: 790, w: 255, h: 195 }, label: { x: 127, y: 900 },
-      onClick: () => { playSfx('enter_barraks'); onGo('barracks'); },
+      onClick: () => onGo('barracks'),
     },
     // 아래쪽 전체가 아니라 오른쪽 지붕 일대만(2026-08-25 네 번째 조정: 시작 자리는
     // 그대로 두고 높이만 0.9배로 줄였다 — 세 번째 조정에서 너무 많이 늘렸다).
     {
       key: 'market', nameKey: 'place.market', sub: t('place.market.sub'),
       rect: { x: 420, y: 870, w: 265, h: 259 }, label: { x: 553, y: 955 },
-      onClick: () => { playSfx('enter_market'); onGo('market'); },
+      onClick: () => onGo('market'),
     },
     // 병영 바로 아래 — 작은 민가와 좌판 상인이 있는 자리(2026-08-25 세 번째 조정에서
     // 새로 추가, 네 번째 조정에서 시작 높이를 원래 높이(385)의 8분의 1(48px)만큼
