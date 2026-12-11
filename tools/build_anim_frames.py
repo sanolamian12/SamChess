@@ -123,17 +123,17 @@ BASE = {"평상": 0, "이동": 1, "공격": 2, "마법": 3, "피격": 4}   # 크
 #   공격 3 → 7 · 8 · 9 / 이동 3 → 4 · 5 · 6 / 피격 4 → 14 ~ 17 / 마속(전면 새로)은 평상 첫 칸이 0칸도.
 # 이 그림들은 프롬프트가 「언제나 오른쪽」을 못 박았으므로 방향 자동 판정 · `TURN`의 「사이」를 안 건다(`TRUST`) — 옛 그림에 맞춰
 # 잰 표가 새 그림을 거꾸로 돌린다. 요청 목록은 작업판 도구 하나가 정하고 여기서는 읽기만 한다.
-from build_anim_rework import ATTACK3 as _ATK3, FULL as _FULL, WALK2 as _WALK2, WALK3 as _WALK3  # noqa: E402
+from build_anim_rework import ATTACK3 as _ATK3, FULL as _FULL, R4_KEEP0 as _KEEP0, WALK2 as _WALK2, WALK3 as _WALK3  # noqa: E402
 
 for _n in _ATK3:
     GRID_FOR[(_n, "공격")] = (1, 3)
 for _n in _WALK3:
     GRID_FOR[(_n, "이동")] = (1, 3)
-for _n in _FULL:
+for _n in [*_FULL, *_KEEP0]:   # 4차(2026-12-11) 전체 새로 — 등현 · 마속은 0칸을 따로(마속 `_칸0`, 등현은 지금 0칸)
     GRID_FOR.update({(_n, "이동"): (1, 3), (_n, "공격"): (1, 3), (_n, "피격"): (1, 4)})
 TRUST: set[tuple[str, str]] = ({(n, "공격") for n in _ATK3} | {(n, "이동") for n in [*_WALK3, *_WALK2]}
-                               | {(n, m) for n in _FULL for m in GRID})
-FULL_IDLE0 = set(_FULL)          # 평상 첫 칸이 0칸(지금 자세)도 대신한다
+                               | {(n, m) for n in [*_FULL, *_KEEP0] for m in GRID})
+FULL_IDLE0 = set(_FULL) - set(_KEEP0)   # 평상 첫 칸이 0칸(지금 자세)도 대신한다 — 4차의 0칸 기준 장수는 빼고
 # 2차(검토 문서 G) — 1차 꼴이 아니던 장수가 새 꼴로 다시 온다. 받기 전(`R2_SINCE`보다 옛 파일)은 옛 꼴로 자른다
 from build_anim_rework import R2_ATTACK3 as _R2A, R2_HURT4 as _R2H, R2_SINCE, R2_WALK3 as _R2W  # noqa: E402
 from build_anim_rework import R3_ATTACK3 as _R3A, R3_SINCE, R3_WALK3 as _R3W  # noqa: E402
@@ -187,7 +187,7 @@ CELL_FLIP3 = {"기령": {7, 8, 9, 14, 15, 16, 17}, "뇌동": {7, 8, 9, 15, 16, 1
               "유장": {1, 2, 3}, "이규": {1, 2, 3}, "이명": {1, 2, 3},
               "장위": {1, 2, 3}, "장포": {1, 2, 3}, "진림": {1, 2, 3},
               "진손": {1, 2, 3}, "진식": {1, 2, 3}, "채양": {1, 2, 3}, "채훈": {1, 2, 3}, "하후은": {1, 2, 3}, "허사": {1, 2, 3},
-              "진진": {1}, "초촉": {1}}
+              "진진": {1}, "초촉": {1}, "여몽": {1, 2, 3}}
 # 칸 하나만 키우기(몸통 중심 · 발 자리를 축으로) — 동작째 배율(`anim_frames_fix.tsv`)을 걸면 다른 칸까지 커진다(검토 문서 I).
 # 값이 둘이면 (가로, 세로). 몸에만 걸고 발밑 그림자는 그대로 둔다(2026-12-11)
 CELL_SCALE: dict[tuple[str, int], float | tuple[float, float]] = {
@@ -220,6 +220,7 @@ CELL_NUDGE: dict[tuple[str, int], tuple[float | str, float]] = {
     # 4차 넷째 묶음
     ("진손", 17): (0, 23), ("차주", 17): (0, 32), ("채양", 17): (0, 35), ("채중", 17): (0, 37), ("채훈", 17): (0, 47), ("축융", 17): (0, 30),
     ("하후은", 17): (0, 31), ("학맹", 17): (0, 32), ("한당", 17): (0, 27), ("한호", 17): (0, 50), ("후성", 17): (0, 29), ("황건적", 17): (0, 30),
+    ("등현", 17): (0, 21), ("마속", 17): (0, 35),   # 4차 전체 새로(2026-12-11) — 같은 규칙
 }
 
 
