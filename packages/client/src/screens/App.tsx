@@ -1165,9 +1165,10 @@ export function App(): React.JSX.Element {
           band={sky.band}
           from={openBackdrop(sky.band)}
           to={sky.to}
+          // 입장음 `intro_city`는 두 번 — 하늘로 치솟을 때 · 도착지로 떨어질 때 (2026-12-11 기획자, 옛 `enter_city`는 내려앉은 뒤 한 번이었다)
+          onRise={() => playSfx('intro_city')}
+          onFall={() => playSfx('intro_city')}
           onCovered={() => skyCovered.current?.()}
-          // 성 안으로 들어설 때만 — 도시 이름 짓기는 제 곡(`createCity`)이 맡는다
-          onLand={() => { if (sky.to !== 'backgrounds/new-city.jpg') playSfx('enter_city'); }}
           onDone={() => setSky(null)}
         />
       )}

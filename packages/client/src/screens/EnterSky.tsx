@@ -52,27 +52,31 @@ export function preloadSky(band: TimeBand, ...more: string[]): void {
   for (const src of [skyBackdrop(band), ...more]) new Image().src = src;
 }
 
-export function EnterSky({ band, from, to, onCovered, onLand, onDone }: {
+export function EnterSky({ band, from, to, onRise, onFall, onCovered, onLand, onDone }: {
   band: TimeBand;
   /** 출발 — 지금 화면에 깔린 배경(간판) */
   from: string;
   /** 도착지 배경. `null`이면 아직 모른다(하늘에서 기다린다), `'none'`이면 내려앉지 않고 흐려진다, `'cut'`이면 하늘에 머문다(흰 전환이 넘긴다) */
   to: string | null | 'none' | 'cut';
+  /** 하늘로 치솟기 시작 — 입장음 첫 번째 (2026-12-11 기획자) */
+  onRise: () => void;
+  /** 도착지로 떨어지기 시작 — 입장음 두 번째. 내려앉지 않는 길(`none` · `cut`)에는 안 온다 */
+  onFall: () => void;
   /** 하늘에 닿았다 — 이제 밑의 화면을 바꿔도 안 비친다 */
   onCovered: () => void;
   /** 내려앉아 흐려지기 시작 — 메인이 드러나는 순간(효과음 자리) */
-  onLand: () => void;
+  onLand?: () => void;
   onDone: () => void;
 }): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>('in');
   const [ground, setGround] = useState(from);
-  const cbs = useRef({ onCovered, onLand, onDone });
-  cbs.current = { onCovered, onLand, onDone };
+  const cbs = useRef({ onRise, onFall, onCovered, onLand, onDone });
+  cbs.current = { onRise, onFall, onCovered, onLand, onDone };
 
   useEffect(() => {
     const at = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     if (phase === 'in') {
-      const id = at(SKY_MS.in, () => setPhase('up'));
+      const id = at(SKY_MS.in, () => { setPhase('up'); cbs.current.onRise(); });
       return () => window.clearTimeout(id);
     }
     if (phase === 'up') {
@@ -83,15 +87,15 @@ export function EnterSky({ band, from, to, onCovered, onLand, onDone }: {
       // 도착지를 아직 모르거나, 흰 전환이 넘길 차례(`cut`)면 하늘에 머문다
       if (to === null || to === 'cut') return undefined;
       const id = at(SKY_MS.hold, () => {
-        if (to === 'none') { setPhase('out'); cbs.current.onLand(); return; }
+        if (to === 'none') { setPhase('out'); cbs.current.onLand?.(); return; }
         setGround(to);
         // 땅 그림을 바꾼 다음 프레임에 내려간다 — 같은 프레임이면 옛 그림이 한 번 올라온다
-        requestAnimationFrame(() => requestAnimationFrame(() => setPhase('down')));
+        requestAnimationFrame(() => requestAnimationFrame(() => { setPhase('down'); cbs.current.onFall(); }));
       });
       return () => window.clearTimeout(id);
     }
     if (phase === 'down') {
-      const id = at(SKY_MS.down, () => { setPhase('out'); cbs.current.onLand(); });
+      const id = at(SKY_MS.down, () => { setPhase('out'); cbs.current.onLand?.(); });
       return () => window.clearTimeout(id);
     }
     const id = at(SKY_MS.out, () => cbs.current.onDone());
