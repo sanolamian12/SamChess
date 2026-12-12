@@ -114,6 +114,13 @@ const ALLY_HOLD_MS = 600;
 const BURN_HIT_MS = 700;
 const BURN_HURT_MS = 1300;
 
+/**
+ * 환술 소리(`effects/debuf.mp3`, 3.48초)는 「슈웅」이 차오르다 이만큼 지나 「펑」이 터진다(실측 약 1.72초, 2026-12-12).
+ * 맞는 자세가 시작되는 순간(`hitAt`)에 「펑」이 닿게 그만큼 앞서 튼다 — 전에는 피격 자세가 다 끝난 뒤(`revealAt`)에 틀어
+ * 「펑」이 연출이 끝나고 한참 뒤에 났다(기획자). 소리를 바꾸면 이 값도 다시 잰다
+ */
+const DEBUF_POP_MS = 1720;
+
 const HEAL_GLINT_DELAY_MS = 1000;
 const HEAL_GLINT_TAIL_MS = 700;
 /** 반짝임 없는 고유기술이 닿는 동안 시전자를 세워 두는 시간 — 링이 드러나는 번쩍임(`REVEAL_FLASH_MS`)이 다 돈다 (`skillGlints`) */
@@ -710,7 +717,8 @@ export class PoseDirector {
             }
             const school = ev.e === 'tacticCast' ? tacticById.get(ev.tactic)?.school : undefined;
             if (glints.size > 0) soundCues.push({ at: first, k: 'castLand', sound: 'healing' });
-            else if (school) soundCues.push({ at: revealAt, k: 'castLand', sound: school === 'support' ? 'buf' : 'debuf' });
+            else if (school === 'support') soundCues.push({ at: revealAt, k: 'castLand', sound: 'buf' });
+            else if (school) soundCues.push({ at: enemies.length > 0 ? Math.max(actStart, hitAt - DEBUF_POP_MS) : revealAt, k: 'castLand', sound: 'debuf' });
           }
           break;
         }

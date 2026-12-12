@@ -13,7 +13,7 @@ import {
   advanceTime, apply, controllingSide, createBattle, legalMovesFor, legalTargetsFor,
 } from '@samchess/rules';
 import type { BattleState, Intent, UnitId, Vec2 } from '@samchess/rules';
-import { BASIC_TUTORIALS, TUTORIAL_HUMAN_SIDE, scenesOf, tutorialEnemyTurn, tutorialStages } from '@samchess/meta';
+import { BASIC_TUTORIALS, TUTORIAL_HUMAN_SIDE, sTutorialId, scenesOf, tutorialEnemyTurn, tutorialStages } from '@samchess/meta';
 import type { GuidePhase, TutorialStage } from '@samchess/meta';
 import { CommandFlow } from '../src/ui/commandFlow.ts';
 import type { Hint } from '../src/ui/commandFlow.ts';
@@ -87,7 +87,7 @@ function followGlow(stage: TutorialStage): { end: BattleState; pressed: Hint['at
     assert.equal(flow.hint(s, ME), null, '안내 창이 떠 있는 동안 깜빡였다');
     for (const phase of script?.phases ?? []) {
       if (phaseDone(s, phase, key)) break;
-      flow.setLimit({ allow: new Set(phase.allow), moveTo: phase.moveTo, target: phase.target, bitter: phase.bitter, until: phase.until });
+      flow.setLimit({ allow: new Set(phase.allow), moveTo: phase.moveTo, target: phase.target, tactic: phase.tactic, bitter: phase.bitter, until: phase.until });
       if (phase.allow.length > 1) {
         assert.equal(flow.hint(s, ME), null, '켠 명령이 여럿인 차례에 깜빡였다');
         s = freeTurn(s);
@@ -152,5 +152,15 @@ describe('기본 튜토리얼 — 깜빡이는 곳만 눌러도 이긴다', () =
   it('기본 3 — 고유기술 물음의 [사용]을 가리킨다', () => {
     const { pressed } = followGlow(tutorialStages('basic-3')[0]!);
     assert.ok(pressed.includes('unique'));
+  });
+});
+
+describe('S급 — 대본이 책략을 정한 단계', () => {
+  it('가후 판 — 책략이 셋인 가후에게도 그 단계의 책략 한 줄만 켜고 가리킨다(질병 → 공포 → 초선 → 증폭)', () => {
+    const { end, pressed } = followGlow(tutorialStages(sTutorialId('ga-hu'))[0]!);
+    assert.equal(end.winner, 'P1');
+    assert.ok(pressed.includes('tactic'));
+    const cast = end.log.flatMap((e) => (e.e === 'tacticCast' ? [e.tactic] : []));
+    assert.deepEqual(cast, ['jil-byeong', 'gong-po', 'cho-seon', 'jeung-pok']);
   });
 });

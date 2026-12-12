@@ -28,6 +28,11 @@ export interface GuidePhase {
   readonly moveTo?: Vec2;
   /** 책략 · 아이템을 걸 대상 — 조준에서 이 장수만 고를 수 있다 */
   readonly target?: UnitId;
+  /**
+   * [책략]에서 고를 수 있는 **단 한 책략** — 책략이 여럿인 장수에게 그 단계의 것만 켠다(2026-12-12 기획자, 가후 판: 가후가 질병 · 초선 · 증폭을 차례로).
+   * 없으면 그 장수가 쓸 수 있는 책략이 다 켜진다
+   */
+  readonly tactic?: TacticId;
   /** 고육지책의 물음(「아군을 쳐서 적군을 속이시겠습니까?」)에 누를 수 있는 답 하나 — `yes` 짝을 친다 · `no` 적을 친다 (2026-11-10, 주유 판) */
   readonly bitter?: 'yes' | 'no';
   /**

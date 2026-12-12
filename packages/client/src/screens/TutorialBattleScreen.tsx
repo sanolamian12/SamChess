@@ -286,7 +286,7 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
       scene.setCommandLimit({ allow: new Set() });
       show({ keys: step.lines, then: () => {
         close();
-        scene.setCommandLimit({ allow: new Set(step.allow), moveTo: step.moveTo, target: step.target, bitter: step.bitter, until: step.until });
+        scene.setCommandLimit({ allow: new Set(step.allow), moveTo: step.moveTo, target: step.target, tactic: step.tactic, bitter: step.bitter, until: step.until });
         // 이 차례의 안내가 닫혔다 — 카메라가 그 장수에게 돌아오고 그 장수가 말한다(2026-11-10 기획자, 「모든 것은 계산대로」)
         scene.holdTurnVoice(false);
       } });

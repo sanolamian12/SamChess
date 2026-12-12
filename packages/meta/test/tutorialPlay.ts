@@ -137,7 +137,7 @@ function playPhase(s: BattleState, phase: GuidePhase, hand: Hand): BattleState {
     return act(s, { t: 'move', to: phase.moveTo });
   }
   if (phase.allow.includes('castTactic')) {
-    return act(s, { t: 'castTactic', tactic: s.units[me]!.tactics[0]!, ...(phase.target ? { target: phase.target } : {}) });
+    return act(s, { t: 'castTactic', tactic: phase.tactic ?? s.units[me]!.tactics[0]!, ...(phase.target ? { target: phase.target } : {}) });
   }
   if (phase.allow.includes('useItem')) return act(s, { t: 'useItem', ...(phase.target ? { target: phase.target } : {}) });
   if (phase.allow.includes('duel')) return playDuel(s, 'duel', duelPicks.duel);

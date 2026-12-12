@@ -99,6 +99,8 @@ export interface CommandLimit {
   readonly moveTo?: Vec2 | undefined;
   /** 책략 · 아이템 · 고유기술을 걸 수 있는 단 한 장수 — **[공격]도** 이 장수만 칠 수 있다(황충 · 관우 판, 2026-10-24) */
   readonly target?: UnitId | undefined;
+  /** [책략]에서 고를 수 있는 단 한 책략(튜토리얼 `GuidePhase.tactic`) — 책략 목록의 다른 줄은 꺼진다 */
+  readonly tactic?: TacticId | undefined;
   /** 고육지책 물음에 누를 수 있는 답 하나(튜토리얼) */
   readonly bitter?: 'yes' | 'no' | undefined;
   /**
@@ -228,6 +230,10 @@ export class CommandFlow {
     const lim = this.limitNow;
     if (!c || !lim) return c;
     const on = (cmd: Command | 'unique' | DuelKind): boolean => lim.allow.has(cmd);
+    // 책략을 정했으면 목록의 그 한 줄만 켠다 — [책략]도 그것을 쓸 수 있을 때만 켜진다
+    const tactics = lim.tactic
+      ? Object.fromEntries(Object.entries(c.tactics).map(([id, ok]) => [id, ok && id === lim.tactic])) as Commands['tactics']
+      : c.tactics;
     const masked = {
       ...c,
       move: c.move && on('move'),
@@ -239,7 +245,8 @@ export class CommandFlow {
       // 대결은 그것을 가르치는 판(`ScenarioSetup.duels`)에만 엔진이 켠다 — 안내가 켠 종류만 남긴다
       duel: c.duel && on('duel'),
       debate: c.debate && on('debate'),
-      castTactic: c.castTactic && on('castTactic'),
+      tactics,
+      castTactic: c.castTactic && on('castTactic') && Object.values(tactics).some(Boolean),
       useItem: c.useItem && on('useItem'),
       useItemOpen: c.useItemOpen && on('useItem'),
       endTurn: c.endTurn && on('endTurn'),
@@ -633,7 +640,8 @@ function sameLimit(a: CommandLimit | null, b: CommandLimit | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.allow.size === b.allow.size && [...a.allow].every((x) => b.allow.has(x))
-    && a.moveTo?.x === b.moveTo?.x && a.moveTo?.y === b.moveTo?.y && a.target === b.target && a.until === b.until;
+    && a.moveTo?.x === b.moveTo?.x && a.moveTo?.y === b.moveTo?.y && a.target === b.target && a.until === b.until
+    && a.tactic === b.tactic;
 }
 
 /** 확인창이 겹겹이 올라가 있으면 맨 처음 자리 */
