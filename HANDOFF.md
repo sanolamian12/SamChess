@@ -274,8 +274,8 @@ SamChess 작업을 이어간다. 먼저 이 순서로 읽고 시작해줘.
 
 지금 기대값 (2026-12-11, 부대 통합 6단계 끝):
   · npm test → **1586 pass / 0 fail** · typecheck · typecheck:admin 통과
-  · 12-11에 완주: smoke:ui · smoke:meta(세 번씩) · smoke:online(두 번) — 셋 다 지금 화면(명령 바퀴 · 출정 지도 · 선전포고)으로 다시 고정했다.
-    smoke:raid · war-ux · siege-ux · defense-ux · policy-ux · admin은 이번 트랙에서 다시 돌려 보지 않았다 — 만지면 먼저 한 번 돌려 본다
+  · 12-11 ~ 12에 완주: smoke:ui · smoke:meta(세 번씩) · smoke:online(두 번) · smoke:admin(두 번) — 지금 화면(명령 바퀴 · 출정 지도 · 선전포고)으로 다시 고정했다.
+    smoke:raid · war-ux · siege-ux · defense-ux · policy-ux는 이번 트랙에서 다시 돌려 보지 않았다 — 만지면 먼저 한 번 돌려 본다
     (각각 「…스모크 통과」·「완주」 줄을 보고 나서 통과라고 한다 — 첫 ✗에서 멈춰 뒤가 안 돈다)
   · smoke:online은 게임 API(8787)가 떠 있어야 한다(대전 서버는 제 안에서 띄운다). smoke:meta는 시작에 `EADDRINUSE :::2567` 한 줄이 찍혀도 그대로 돈다
   · 화면이나 엔진을 만졌다면 **계정 API(8787)·대전 서버(2567)를 다시 띄운다** — 옛 프로세스가 살아 있으면

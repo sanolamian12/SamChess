@@ -7,11 +7,12 @@
  * Admin API로 정한 진짜 값이라야 시험이 된다. 계정은 넷이다: 관리자 · 대상(도시 있음) · 평범한 사용자 · CS(2026-10-21c).
  * **끝나면 계정과 그 계정에 남은 감사 로그를 지운다.**
  */
+import './smokeAdminMfa.ts'; // 관리자 모듈보다 먼저 — 2단계 인증을 켠 채로 본다
 import { strict as assert } from 'node:assert';
 import { createHmac, randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { MAIL_TTL_MS, academyTopics, applyAdjustment, createProfile, injuryHealsAt } from '@samchess/meta';
-import type { PlayerProfile } from '@samchess/meta';
+import type { AdminPlayStatus, PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
@@ -187,15 +188,15 @@ try {
   ok('계정 상세 — 없는 uid 404, 모양이 틀린 uid 400');
 
   // ── 진행 상태 · 공성전 기록 (2026-10-31) ── 값의 규칙은 회귀(`adminPlay.test.ts`)가, 여기는 응답에 실렸는가 · 표를 바로 읽는가
-  const play = detail.body['play'] as { sortie: { code: string } | null; garrisons: { squad: unknown }[] };
+  const play = detail.body['play'] as AdminPlayStatus;
   assert.equal(play.sortie?.code, 'tutorial.required', '새 계정은 기본 튜토리얼이 먼저 막는다');
-  assert.deepEqual(play.garrisons.map((g) => g.squad), [null, null]);
+  assert.equal(play.garrison.squad, null, '수비대 칸이 비었다(부대 통합 뒤 수비군은 계정에 하나)');
   assert.deepEqual(detail.body['defenseSnapshots'], [], '부대가 없으니 수비군 스냅샷도 없다');
   const logIds: number[] = [];
   for (const [winner, scenario] of [['P2', 'siege'], ['P1', null]] as const) {
     const r = await pool.query<{ id: string }>(
-      `insert into defense_log (defender_id, attacker_id, attacker_city, mode, seed, winner, reason, attacker_power, defender_power, defender_squad, replay)
-       values ($1, $2, '스모크공격성', '3v3', 1, $3, 'settled', 700, 650, '수비3', $4) returning id`,
+      `insert into defense_log (defender_id, attacker_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay)
+       values ($1, $2, '스모크공격성', 1, $3, 'settled', 700, 650, '수비3', $4) returning id`,
       [target.uid, plain.uid, winner, JSON.stringify({ entries: {}, deploy: {}, intents: [{}, {}], ...(scenario ? { scenario } : {}) })]);
     logIds.push(Number(r.rows[0]!.id));
   }
