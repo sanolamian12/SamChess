@@ -1968,6 +1968,20 @@ export class BattleScene extends Phaser.Scene {
     return ys.some((y) => y < 0.45) ? 'bottom' : 'top';
   }
 
+  /** 지도 아래 끝이 판(`#board`) 안에서 몇 px인가 — 지도가 판보다 납작하면 그 밑은 검은 여백이다. 못 재면 `null` */
+  private mapBottom(): number | null {
+    const canvas = this.game.canvas as HTMLCanvasElement | undefined;
+    const app = canvas?.parentElement?.closest('#board') as HTMLElement | null | undefined;
+    if (!canvas || !app) return null;
+    const v = this.cameras.main.worldView;
+    if (v.height <= 0) return null;
+    const rc = canvas.getBoundingClientRect();
+    const rb = app.getBoundingClientRect();
+    const y = rc.top + ((this.board.h - v.y) / v.height) * rc.height;
+    // 판 테두리(투명 · 나무 띠) 안쪽이 팝업의 기준 상자다
+    return Math.min(y, rc.bottom) - (rb.top + app.clientTop);
+  }
+
   private popupSide(): PopupSide {
     // 배치 화면의 고유기술 패널에서 연 팝업은 판 한가운데 (100쪽 4) — 판의 장수를 가리킬 일이 없다
     if (this.popupCenter) return 'center';
@@ -2074,7 +2088,7 @@ export class BattleScene extends Phaser.Scene {
     this.wheel.refresh(this.state, side, this.playback.phase, this.playback.busy);
     this.ctx.refresh(this.state, side, this.playback.phase, this.playback.busy, this.aimedAt,
       this.striker ?? this.state.activeUnit ?? this.actor);
-    this.ctx.place(this.askSide());
+    this.ctx.place(this.askSide(), this.mapBottom());
     this.duel.refresh(this.state, side, this.playback.phase, this.playback.remainingMs, this.playback.busy);
     this.prep.refresh(this.state, this.playback.phase, this.playback.remainingSec, this.collectionFx.active);
     // 판 가운데 카운트는 동점 주사위(판 한가운데, 배치가 열릴 때 한 번)가 도는 동안 비켜 선다 — 둘이 겹쳐 읽히지 않았다.

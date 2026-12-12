@@ -1253,6 +1253,9 @@ img.no-art { visibility: hidden; }
   animation: askpop-in .18s ease-out;
 }
 #askpop[data-pos="bottom"] { top: auto; bottom: 1%; }
+/* 책략 조준 — 지도 바로 밑(검은 여백이 시작되는 자리)에서 아래 칸 장수 카드를 덮는다 · 폭은 화면의 80% (2026-12-11 기획자) */
+#askpop[data-pos="under"] { top: var(--ask-under, 60%); bottom: auto; }
+#askpop:has(#ctx-flow[data-aim="tactic"]) { width: calc(var(--board, 400px) * .8); }
 /* 판 위 팝업에서는 목록이 제 높이만큼 선다 — 옛 맥락 판은 칸 높이가 정해져 있어 목록이 남는 자리를 채웠다 */
 #askpop #ctx-flow { flex: 0 1 auto; }
 #askpop .cx-list { flex: 0 1 auto; }
@@ -1589,14 +1592,15 @@ img.no-art { visibility: hidden; }
 #frame.battle:not([data-stage="prep"]) #askpop:not([data-confirm]) #ctx-flow { --cx-btn-h: 2.34rem; }
 #frame.battle:not([data-stage="prep"]) #askpop:not([data-confirm]) #ctx-flow .cx-buttons button { font-size: 1.17rem; }
 /* 책략 시전 판 — 첫 줄 「대상을 선택해주세요」(.8배 — .936rem) + 오른쪽 [X], 그 밑에 책략 설명 두루마리(`.tac-modal` 꼴).
-   크기는 열 언어 · 책략 31종 가운데 가장 긴 설명(이탈리아어 「증폭」 9.21rem, 휴대폰 폭 — 2026-12-06 잼)이 드는 높이로 고정한다(`--tac-desc-h`) */
+   크기는 열 언어 · 책략 31종 가운데 가장 긴 설명이 드는 높이로 고정한다(`--tac-desc-h`) — 팝업 폭을 화면의 80%로 넓힌 뒤 다시 잼:
+   영어 「회복」 8.0rem(휴대폰 · PC 같음, 2026-12-11. 그 전 폭 .66배에서는 이탈리아어 「증폭」 9.21rem) */
 #ctx-flow[data-aim="tactic"] .cx-aim-head { display: flex; align-items: center; gap: .4rem; }
 #frame.battle:not([data-stage="prep"]) #ctx-flow[data-aim="tactic"] .cx-aim-head .cx-q { flex: 1 1 auto; min-width: 0; font-size: .936rem; text-align: left; }
 #ctx-flow[data-aim="tactic"] .cx-x { flex: none; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; background: none; cursor: pointer; }
 #ctx-flow[data-aim="tactic"] .cx-x img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 1px 2px #000a); }
 #ctx-flow[data-aim="tactic"] .cx-x:hover img { filter: brightness(1.2) drop-shadow(0 1px 2px #000a); }
 #ctx-flow[data-aim="tactic"] .tac-modal.cx-tac-desc {
-  width: auto; max-height: none; flex: none; height: var(--tac-desc-h, 9.3rem); box-sizing: border-box; padding: .35rem .5rem; justify-content: center;
+  width: auto; max-height: none; flex: none; height: var(--tac-desc-h, 8.1rem); box-sizing: border-box; padding: .35rem .5rem; justify-content: center;
 }
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-row .cost { font-size: 1.17rem; }
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-slot,

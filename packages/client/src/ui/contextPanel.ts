@@ -85,9 +85,20 @@ export class ContextPanel {
   /** 팝업이 떠 있는가 — 씬이 자리를 정할 때 본다 */
   get open(): boolean { return !this.pop.classList.contains('hidden'); }
 
-  /** 팝업 자리 — 판의 위 · 아래 가운데, 지금 차례 장수 · 겨눈 장수가 없는 쪽 */
-  place(pos: 'top' | 'bottom'): void {
-    if (this.pop.dataset.pos !== pos) this.pop.dataset.pos = pos;
+  /**
+   * 팝업 자리 — 판의 위 · 아래 가운데, 지금 차례 장수 · 겨눈 장수가 없는 쪽.
+   * **책략 조준만은 지도 바로 밑**(`under`) — 위가 지도의 검은 여백이 시작되는 자리이고 아래 칸(장수 카드)을 덮는다
+   * (2026-12-11 기획자 — 판 전체로 물러난 지도에서 팝업이 후보 칸을 덮어 판으로는 못 골랐다). `mapBottom`은 판(`#board`) 안 px
+   */
+  place(pos: 'top' | 'bottom', mapBottom: number | null = null): void {
+    const under = this.root.dataset.aim === 'tactic' && mapBottom !== null;
+    const want = under ? 'under' : pos;
+    if (this.pop.dataset.pos !== want) this.pop.dataset.pos = want;
+    const top = under ? `${Math.round(mapBottom)}px` : '';
+    if (this.pop.style.getPropertyValue('--ask-under') !== top) {
+      if (top) this.pop.style.setProperty('--ask-under', top);
+      else this.pop.style.removeProperty('--ask-under');
+    }
   }
 
   /**
