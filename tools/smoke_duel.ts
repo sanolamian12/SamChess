@@ -102,7 +102,7 @@ try {
     ok(await page.evaluate(() => (window as any).__bgm?.boosted === true), '준비 동안 대결 곡을 세게 튼다');
     await page.waitForSelector('#duel[data-intro="defender"]', { timeout: DUEL_INTRO_MS });
     const mid = await opacity();
-    ok(mid.challenger === 1 && mid.defender < 0.5, `건 쪽 그림이 먼저 다 떠 있고 받는 쪽은 이제 떠오른다 (${JSON.stringify(mid)})`);
+    ok(mid.challenger === 1 && (mid.defender ?? 1) < 0.5, `건 쪽 그림이 먼저 다 떠 있고 받는 쪽은 이제 떠오른다 (${JSON.stringify(mid)})`);
     await page.waitForSelector('#duel[data-intro="start"] .dl-start', { timeout: DUEL_INTRO_MS + 1_000 });
     const all = await opacity();
     ok(all.challenger === 1 && all.defender === 1, `징이 울릴 때 그림 둘 다 서 있다 (${JSON.stringify(all)})`);

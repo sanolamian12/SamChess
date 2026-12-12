@@ -60,15 +60,15 @@ for (const id of S_TUTORIAL_OFFICERS) {
       const flat = stageLines(st);
       flat.forEach((l, i) => {
         if (!isSay(l)) return;
-        const ko = (k: GuideLine | undefined) => (k === undefined ? null : strings.KR[lineKey(k)] ?? null);
-        const text = Object.fromEntries(DUBS.map((d) => [d, strings[d][l.say] ?? null])) as Record<Dub, string | null>;
+        const ko = (k: GuideLine | undefined) => (k === undefined ? null : strings.KR?.[lineKey(k)] ?? null);
+        const text = Object.fromEntries(DUBS.map((d) => [d, strings[d]?.[l.say] ?? null])) as Record<Dub, string | null>;
         const alias = st.alias?.[l.by];
         lines.push({
           order: lines.length + 1,
           key: l.say,
           stage: id,
           speaker: alias ? alias.replace(/^alias\./, '') : l.by,
-          speakerName: alias ? strings.KR[alias] ?? alias : officer(l.by)?.name ?? l.by,
+          speakerName: alias ? strings.KR?.[alias] ?? alias : officer(l.by)?.name ?? l.by,
           text,
           hash: Object.fromEntries(DUBS.map((d) => [d, text[d] === null ? null : hash(text[d]!)])) as Record<Dub, string | null>,
           before: ko(flat[i - 1]),

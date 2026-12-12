@@ -60,7 +60,8 @@ const tutorialRow = async (uid: string) =>
 
 try {
   const admin = await makeAdmin('battles');
-  const [a, b, c, d, t] = await Promise.all(['a', 'b', 'c', 'd', 't'].map((x) => makeUser('battles', x)));
+  type U = Awaited<ReturnType<typeof makeUser>>;
+  const [a, b, c, d, t] = (await Promise.all(['a', 'b', 'c', 'd', 't'].map((x) => makeUser('battles', x)))) as [U, U, U, U, U];
 
   // ── 계정 셋: 도시 · 수비군. c는 방치된 AI 대전 + 도적떼, d는 c를 치는 공성전 ──
   for (const [u, s] of [[a, 1], [b, 2], [t, 5]] as const) await saveProfileTrusted(u.uid, base(u.email.slice(8, 9), s));

@@ -234,7 +234,7 @@ try {
       await page.waitForTimeout(250);
     }
     if (phases.join('') !== 'inupholddownout' && phases.join('') !== 'upholddownout') fail(`${band}: 단계가 ${phases.join('→')}`);
-    const fade = await page.evaluate(() => (window as unknown as { __fade: number[][] }).__fade);
+    const fade = await page.evaluate(() => (window as unknown as { __fade: [number, number][] }).__fade);
     const mid = fade.filter(([a, b]) => a > 0.15 && a < 0.85 && b > 0.15 && b < 0.85).length;
     if (mid < 5 || fade.at(-1)![0] > 0.05) fail(`${band}: 패널 · 단추가 서서히 안 흐려진다 — 중간값 ${mid}프레임, 끝 ${fade.at(-1)}`);
     if (mainBeforeCovered) fail(`${band}: 하늘에 닿기 전에 밑의 화면이 메인으로 바뀌었다(반투명할 때 비친다)`);

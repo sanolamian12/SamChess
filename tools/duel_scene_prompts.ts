@@ -193,7 +193,7 @@ function promptsOf(kind: string, p: Person): { title: string; file: string; text
   return k.scenes.map(([title, scene], i) => ({
     title: `${i + 1}. ${title}`,
     file: `${kind}_${p.id}_${i + 1}.png`,
-    text: [STYLE, `PLACE: ${k.place}`, subject, k.opponent, left(scene),
+    text: [STYLE, `PLACE: ${k.place}`, subject, k.opponent, left(scene!),
       `Keep the LEFT person on the left and the RIGHT person on the right; ${hold}.`, refs, AVOID].join('\n\n'),
   }));
 }
