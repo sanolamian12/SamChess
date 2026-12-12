@@ -5,15 +5,21 @@ import { U, config, entry, say, stage } from './common.ts';
 // ── 하후돈 — 하비 (198) ──────────────────────────────────────────
 
 /**
- * 하후돈(King) 앞을 여포군 장수 셋(조성 · 후성 · 고순)이 위에서 가로막았다. 조성의 화살을 맞은 첫 차례에 「발시담정」(4.9일 동안
- * 받는 피해 절반)을 쓰고 **적을 모두** 쓰러뜨린다(적에 King이 없어 전멸 — `wipeOut`). 하후연(Rock) · 이전(Knight)이 아래에서 함께 싸운다.
- * (2026-11-11 기획자 — 적 다섯이 아군 사이에 섞여 서서 피아가 안 갈렸다. 적은 위 · 아군은 아래로 가르고, 「3명」 대신 전멸로)
+ * 하후돈(King)이 여포군 장수 셋(조성 · 후성 · 고순)에게 둘러싸였다. 조성의 화살을 맞은 첫 차례에 「발시담정」(4.9일 동안
+ * 받는 피해 절반)을 쓰고 한 칸 떨어진 조성을 친다 → 조성 · 후성 · 고순이 한꺼번에 하후돈을 친다(5씩이 절반 2씩 — 20에서 14,
+ * 기술이 없었으면 5가 남는다) → 하후돈이 조성을 쓰러뜨리면 이긴다(`killTarget`, 시각 105). 하후돈이 쓰러지면 진다.
  *
- * 여포군 장수는 공격만 찍어 AT 5 · HP 10 — King을 먼저 노리는 AI라 하후돈에게 몰린다. 절반이면 한 대 2, 아니면 5다.
- * 셋이면 기술이 풀리기 전에 끝난다 — 회귀의 손으로 t 416(4.2일)에 전멸, 손을 바꿔 두면 3.2 ~ 7.1일(열둘 다 이긴다).
- * 하후돈이 쓰러지면 진다(King · `unitLost`).
+ * 2026-12-12 기획자 — 「다구리를 견디는 기술」이 요점이라 그런 장면이 한 번 벌어지고, 하후연 · 이전은 멀리서 다가오는 원군이다.
+ * 둘은 판 아래 끝(10,14 · 14,14)에 서서 차례가 안 온다(첫 WT 999). 하후돈의 첫 차례가 끝나면 장면이 셋 줄 올려 보내고(10,11 · 14,11),
+ * 판이 끝나면 끝 장면에서 하후돈 곁까지 오고(원군 도착은 안내 창이 말한다 — 하후연의 대사는 녹음이 없어 뺐다), 겁먹은 후성 · 고순이 위로 물러나 사라진다(`finale.steps`).
+ * 적은 기준 AI다 — King부터 노려 셋 다 하후돈에게 붙는다(후성 10,5 → 11,6 · 고순 14,5 → 13,5). 조성 HP 8 = 하후돈의 두 칼(4 + 4).
  */
 const HA_HU_DON = U('P1-King');
+const HA_HU_YEON = U('P1-Rock');
+const I_JEON = U('P1-Knight');
+const JO_SEONG = U('P2-Pawn');
+const HU_SEONG = U('P2-Bishop');
+const GO_SUN = U('P2-Rock');
 /** 여포군 장수 — Lv7 공격만 찍어 AT 5 · HP 10 */
 const raider = (officer: string, piece: PieceType) => entry(officer, piece, 7, { statPicks: ['at', 'at', 'at', 'at', 'at', 'at'] });
 export const haHuDon = (): TutorialStage[] => stage('ha-hu-don', {
@@ -22,20 +28,35 @@ export const haHuDon = (): TutorialStage[] => stage('ha-hu-don', {
     P2: [raider('jo-seong', 'Pawn'), raider('hu-seong', 'Bishop'), raider('go-sun', 'Rock')],
   }, {
     positions: {
-      P1: [{ x: 12, y: 7 }, { x: 11, y: 9 }, { x: 14, y: 8 }],
-      // 조성 M6 · 후성 J7 · 고순 P7 — 적은 위에서 내려오고 아군(하후돈 M8 · 하후연 L10 · 이전 O9)은 아래에 선다
-      P2: [{ x: 12, y: 5 }, { x: 9, y: 6 }, { x: 15, y: 6 }],
+      // 하후돈 M8 · 조성 M6(한 칸 사이) · 후성 K6 · 고순 O6이 둘러싸고, 원군 하후연 K15 · 이전 O15는 판 아래 끝에서 온다
+      P1: [{ x: 12, y: 7 }, { x: 10, y: 14 }, { x: 14, y: 14 }],
+      P2: [{ x: 12, y: 5 }, { x: 10, y: 5 }, { x: 14, y: 5 }],
     },
-    overrides: { P1: [{ wt: 0 }] },
+    overrides: { P1: [{ wt: 0 }, { wt: 999 }, { wt: 999 }], P2: [{ hp: 8, wt: 50 }, { wt: 60 }, { wt: 70 }] },
     startSp: { P1: 6, P2: 0 },
-    // 적 전멸로 이긴다(적에 King이 없다 — `wipeOut`)
-    goals: { lose: [{ kind: 'unitLost', unit: HA_HU_DON }] },
+    goals: { win: [{ kind: 'killTarget', unit: JO_SEONG }], lose: [{ kind: 'unitLost', unit: HA_HU_DON }] },
   }),
   guide: [
     { unit: HA_HU_DON, phases: [
       { lines: ['tut.s.ha-hu-don.intro', 'tut.s.ha-hu-don.intro2', say('ha-hu-don', 1, 'jo-seong'), 'tut.s.ha-hu-don.arrow', say('ha-hu-don', 2, 'ha-hu-yeon'), say('ha-hu-don', 3, 'ha-hu-don'), 'tut.s.ha-hu-don.skill', 'tut.s.ha-hu-don.skill2'], allow: ['unique'], until: 'skill' },
-      { lines: ['tut.s.ha-hu-don.fight', 'tut.s.ha-hu-don.fight2'], allow: ['move', 'attack', 'endTurn'] },
-    ] },
+      { lines: ['tut.s.ha-hu-don.goal', 'tut.s.ha-hu-don.charge', 'tut.go.move'], allow: ['move'], moveTo: { x: 12, y: 6 }, until: 'moved' },
+      { lines: ['tut.s.ha-hu-don.chargeHit'], allow: ['attack'], target: JO_SEONG },
+    ], after: ['tut.s.ha-hu-don.gang'] },
+    { unit: HA_HU_DON, phases: [{ lines: ['tut.s.ha-hu-don.half', 'tut.s.ha-hu-don.chargeHit'], allow: ['attack'], target: JO_SEONG }] },
   ] satisfies GuideTurn[],
-  outro: [say('ha-hu-don', 4, 'ha-hu-don'), 'tut.s.ha-hu-don.done', 'tut.s.ha-hu-don.done2'],
+  // 원군이 멀리서 다가온다 — 하후돈의 첫 차례가 끝나면 셋 줄 올라온다(차례는 안 온다)
+  scene: [
+    { after: HA_HU_DON, move: { unit: HA_HU_YEON, to: { x: 10, y: 11 } } },
+    { after: HA_HU_DON, move: { unit: I_JEON, to: { x: 14, y: 11 } } },
+  ],
+  finale: {
+    appear: [],
+    steps: [
+      { lines: [say('ha-hu-don', 4, 'ha-hu-don')] },
+      { retreat: [{ unit: HA_HU_YEON, to: { x: 11, y: 8 } }, { unit: I_JEON, to: { x: 13, y: 8 } }] },
+      { lines: ['tut.s.ha-hu-don.relief', 'tut.s.ha-hu-don.flee'],
+        retreat: [{ unit: HU_SEONG, to: { x: 10, y: 0 } }, { unit: GO_SUN, to: { x: 14, y: 0 } }], leave: true },
+    ],
+  },
+  outro: ['tut.s.ha-hu-don.done', 'tut.s.ha-hu-don.done2'],
 });
