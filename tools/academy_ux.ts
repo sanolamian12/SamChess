@@ -60,17 +60,40 @@ async function toAcademy(): Promise<void> {
   await page.waitForSelector('.scr-building-academy [data-field="status"]');
 }
 const current = () => page.getAttribute('[data-field="current"]', 'data-state');
+/** 새로고침은 로그인 세션을 이어 주지 않는다 — 간판에서 [입장]부터 다시(저장된 세션이면 입력 칸 없이 들어간다) */
+async function relogin(): Promise<void> {
+  await page.click('[data-action="loginOpen"]');
+  await page.waitForSelector('[data-field="email"], .scr-main', { timeout: 20_000 });
+  if (await page.$('[data-field="email"]')) {
+    await page.fill('[data-field="email"]', email);
+    await page.fill('[data-field="password"]', password);
+    await page.click('[data-action="enter"]');
+  }
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 30_000 });
+}
+/** [연구하기] 화면(2026-12-12 — 팝업이 아니라 화면의 둘째 모습) */
+const RS = '[data-field="research"]';
 /**
- * 팝업의 [닫기] 판이 **화면 바닥의 명령 판과 같은 자리**인가 (2026-09-22 기획자 지정) — 아래·양옆
- * 모서리를 잰다. 「떠 있는가」와 「제자리에 있는가」는 다른 검사다(CLAUDE.md).
+ * [연구 시작] → 확인 팝업(무엇을 · 걸리는 시간, 2026-12-12 기획자) → [연구 시작]. 팝업의 시간 줄은 즉시 완료면 그 문구, 아니면 모래시계 + 시간
  */
-async function closeAlignedWithHome(modal: string): Promise<void> {
-  const rect = (sel: string) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom }; });
-  const close = await rect(`[data-modal="${modal}"] .frg-back`);
-  const home = await rect('.scr-building-academy .acd-home');
-  const off = Math.max(Math.abs(close.l - home.l), Math.abs(close.r - home.r), Math.abs(close.b - home.b));
-  if (off > 1.5) fail(`${modal}의 [닫기] 판이 바닥 판과 어긋났다 — ${JSON.stringify({ close, home })}`);
-  ok(`${modal} — [닫기] 판이 바닥 판과 같은 자리(어긋남 ${off.toFixed(1)}px)`);
+async function startResearch(): Promise<void> {
+  const instant = await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1';
+  await page.click('[data-action="startResearch"]');
+  await page.waitForSelector('[data-modal="academyStart"] .acd-start-info[data-all-lang="1"]');
+  if (!await page.$('[data-modal="academyStart"] .acd-start-info > [data-field="startTime"] + [data-field="startOnly"]')) fail('시작 팝업에 「다른 두 책략은 연구 불가」 줄이 시간 줄 밑에 없다');
+  console.log(`  · 시작 팝업 높이 ${await page.$eval('[data-modal="academyStart"] .modal', (e) => e.getBoundingClientRect().height.toFixed(1))}px (${await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1' ? '즉시' : '1시간'})`);
+  const timed = !!await page.$('[data-modal="academyStart"] [data-field="startTime"] .acd-timer');
+  await shot(instant ? 'acd-start-confirm-instant' : 'acd-start-confirm');
+  if (timed === instant) fail(`확인 팝업의 시간 줄이 어긋났다 — 즉시 ${instant} · 모래시계 ${timed}`);
+  await page.click('[data-modal="academyStart"] [data-action="startYes"]');
+}
+/** 맨 위 두루마리를 그 주제로 — 오른쪽 겹 꺾쇠로 넘긴다(맨 위 장 = 고른 주제) */
+async function pickTopic(id: string): Promise<void> {
+  for (let k = 0; k < 3; k++) {
+    if (await page.getAttribute(RS, 'data-picked') === id) return;
+    await page.click(`${RS} [data-action="deckNext"]`);
+  }
+  if (await page.getAttribute(RS, 'data-picked') !== id) fail(`두루마리를 넘겨도 ${id}가 안 나온다`);
 }
 
 try {
@@ -109,6 +132,7 @@ try {
     roster: { ...stored.roster, [who]: inst },
   });
   await page.reload({ waitUntil: 'networkidle' });
+  await relogin();
   await toAcademy();
   await shot('acd-01-home');
   const lvText = await page.getAttribute('[data-field="level"] .bld-lv', 'data-level');   // 건물 레벨은 배지 그림(2026-11-19)
@@ -120,55 +144,64 @@ try {
   if (await page.$('[data-action="openDone"]')) fail('[완료된 연구] 단추가 남아 있다');
   ok(`${lvText} · 연구된 책략 없음 · 연구 중 없음 · 바닥에는 [연구하기]뿐`);
 
-  step('[연구하기] — 제목 「(Lv1)」 · 주제 셋 · 학파 표식 · MP 변화 · 바뀐 곳');
+  step('[연구하기] — 위 판(현황판 첫 줄) · 「[Lv1] 연구하기 … [엠블럼]」 · 포갠 두루마리 셋 · MP 변화 · 바뀐 곳');
   await page.click('[data-action="openResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"] .acd-topic');
+  await page.waitForSelector(`${RS} .acd-deck-sizer[data-all-lang="1"]`, { state: 'attached' });
   await shot('acd-02-pick');
-  if (await page.getAttribute('[data-modal="academyPick"]', 'data-level') !== '1') fail('Lv1이 아닌 레벨이 열렸다');
-  const title = await page.textContent('[data-modal="academyPick"] .ofcpick-title');
-  if (!title?.includes('1')) fail(`제목에 레벨이 없다 — ${title}`);
-  const topics = await page.$$eval('[data-modal="academyPick"] .acd-topic', (els) => els.map((e) => (e as HTMLElement).dataset.tactic));
+  if (await page.$('[data-modal="academyPick"]')) fail('[연구하기]가 팝업으로 떴다 — 화면이어야 한다');
+  if (await page.getAttribute(RS, 'data-level') !== '1') fail('Lv1이 아닌 레벨이 열렸다');
+  if (await page.getAttribute(`${RS} .acd-rs-lv`, 'data-level') !== '1') fail('제목 줄의 레벨 배지가 Lv1이 아니다');
+  if (!await page.$('.acd-status-top [data-field="researched"]') || await page.$('.acd-status-top [data-field="current"]')) fail('위 판이 현황판의 첫 줄만이 아니다');
+  const topics = await page.$$eval(`${RS} .acd-deck-sizer .acd-topic`, (els) => els.map((e) => (e as HTMLElement).dataset.tactic));
   if (topics.join(',') !== 'jeung-pok-plus,ban-gam-plus,gong-po-plus') fail(`Lv1 주제 셋이 아니다 — ${topics}`);
-  const amp = '[data-modal="academyPick"] .acd-topic[data-tactic="jeung-pok-plus"]';
+  // 들어오면 첫째 주제가 맨 위 · 제목 줄 오른쪽 엠블럼도 그것
+  if (await page.getAttribute(RS, 'data-picked') !== 'jeung-pok-plus') fail('처음에 첫째 주제가 골라져 있지 않다');
+  if (!await page.$(`${RS} .acd-rs-emblem[data-tactic="jeung-pok-plus"]`)) fail('제목 줄 엠블럼이 증폭+가 아니다');
+  const amp = `${RS} .acd-sheet[data-depth="0"][data-tactic="jeung-pok-plus"]`;
   const ampMp = await page.textContent(`${amp} .acd-mp`);
   if (!ampMp?.includes('1') || !ampMp.includes('→') || !ampMp.includes('2')) fail(`MP 변화가 안 보인다 — ${ampMp}`);
-  if (await page.getAttribute(`${amp} .acd-school`, 'data-school') !== 'support') fail('증폭+에 지원책 표식이 없다');
-  if (await page.getAttribute('[data-modal="academyPick"] .acd-topic[data-tactic="gong-po-plus"] .acd-school', 'data-school') !== 'illusion') fail('공포+에 환술 표식이 없다');
+  if (await page.$(`${RS} .acd-school, ${RS} .lv-check`)) fail('학파 표식 · 체크 나무판이 남아 있다');
   const oldNew = [await page.textContent(`${amp} .acd-old`), await page.textContent(`${amp} .acd-new`)];
   if (oldNew.join('>') !== '1>2') fail(`바뀐 곳이 「1 → 2」가 아니다 — ${oldNew}`);
-  if (!await page.$('[data-action="startResearch"][disabled]')) fail('아무것도 안 골랐는데 [연구 시작]이 켜져 있다');
-  await closeAlignedWithHome('academyPick');
-  ok(`${title} · 셋 · ${ampMp} · ~~1~~2 · 안 골라서 꺼짐`);
+  // 겹 꺾쇠 — 오른쪽은 다음 장, 왼쪽은 거꾸로. 맨 위 장이 곧 고른 주제
+  await page.click(`${RS} [data-action="deckNext"]`);
+  if (await page.getAttribute(RS, 'data-picked') !== 'ban-gam-plus') fail('오른쪽 꺾쇠가 둘째 주제로 안 넘긴다');
+  await page.click(`${RS} [data-action="deckPrev"]`);
+  await page.click(`${RS} [data-action="deckPrev"]`);
+  if (await page.getAttribute(RS, 'data-picked') !== 'gong-po-plus') fail('왼쪽 꺾쇠가 거꾸로 안 돈다');
+  if (!await page.$(`${RS} .acd-rs-emblem[data-tactic="gong-po-plus"]`)) fail('넘겨도 제목 줄 엠블럼이 안 따라온다');
+  await pickTopic('jeung-pok-plus');
+  if (!await page.$('.acd-rs-cmd.cmd-std[data-n="2"] [data-action="startResearch"]:not([disabled]) ~ [data-action="closePick"]')) fail('바닥 판이 [연구 시작] · [뒤로 가기]가 아니다');
+  ok(`Lv1 · 셋 · 처음은 증폭+ · ${ampMp} · ~~1~~2 · 꺾쇠 앞뒤 · 바닥 판 둘`);
   {
-    // 제목은 판 가운데 · 「택 1」은 왼쪽(두루마리 줄과 같은 왼쪽 선) · 모래시계 그림이 **실제로 읽혔다**
+    // 엠블럼은 제목 줄 오른쪽 끝 · 배지는 제목 글 왼쪽 · 두루마리 높이는 열 언어의 가장 큰 값으로 박혔다 · 모래시계 그림이 **실제로 읽혔다**
     const lay = await page.evaluate(() => {
       const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-      const panel = box('[data-modal="academyPick"] .acd-pick-panel');
-      const t = box('[data-modal="academyPick"] .ofcpick-title');
-      const hint = box('[data-modal="academyPick"] [data-field="hint"]');
-      const row = box('[data-modal="academyPick"] .acd-topic');
+      const head = box('.acd-rs-head');
+      const emb = box('.acd-rs-emblem');
+      const lv = box('.acd-rs-lv');
+      const ttl = box('.acd-rs-ttl');
+      const sizer = document.querySelector('.acd-deck-sizer') as HTMLElement;
       const img = document.querySelector('[data-action="startResearch"] .acd-timer') as HTMLImageElement | null;
       return {
-        titleOff: Math.abs((t.left + t.right) / 2 - (panel.left + panel.right) / 2),
-        hintText: document.querySelector('[data-modal="academyPick"] [data-field="hint"]')!.textContent,
-        hintOff: Math.abs(hint.left - row.left),
-        timerLoaded: !!img && img.complete && img.naturalWidth > 0,
+        embOff: Math.abs(head.right - emb.right), lvLeft: lv.right <= ttl.left + 1,
+        fixed: sizer.style.minHeight, timerLoaded: !!img && img.complete && img.naturalWidth > 0,
       };
     });
-    if (lay.titleOff > 2) fail(`제목이 가운데가 아니다 — ${lay.titleOff}px`);
-    if (lay.hintOff > 2) fail(`「${lay.hintText}」가 왼쪽 선에 안 붙었다 — ${lay.hintOff}px`);
+    if (lay.embOff > 2) fail(`엠블럼이 제목 줄 오른쪽 끝이 아니다 — ${lay.embOff}px`);
+    if (!lay.lvLeft) fail('레벨 배지가 「연구하기」 왼쪽이 아니다');
+    if (!lay.fixed) fail('두루마리 높이가 열 언어로 안 박혔다');
     if (!lay.timerLoaded) fail('모래시계 그림(blacksmith/timer.png)이 안 읽혔다');
-    ok(`제목 가운데(${lay.titleOff.toFixed(1)}px) · 「${lay.hintText}」 왼쪽(${lay.hintOff.toFixed(1)}px) · 모래시계 그림 읽힘`);
+    ok(`엠블럼 오른쪽(${lay.embOff.toFixed(1)}px) · 배지 왼쪽 · 두루마리 ${lay.fixed} · 모래시계 그림 읽힘`);
   }
 
-  step('증폭+ 체크 → [연구 시작 (1시간)] → 현황판에 「연구 중」');
-  await page.click(amp);
-  if (await page.getAttribute(amp, 'data-picked') !== '1') fail('체크가 안 됐다');
+  step('증폭+(맨 위) → [연구 시작 (1시간)] → 현황판에 「연구 중」');
   await shot('acd-03-picked');
   const startLabel = await page.textContent('[data-action="startResearch"]');
+  if (startLabel?.includes('1')) fail(`[연구 시작] 단추에 시간이 남아 있다 — ${startLabel}`);
   if (!await page.$('[data-action="startResearch"] .acd-timer')) fail('모래시계가 없다');
-  await page.click('[data-action="startResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"]', { state: 'detached', timeout: 10_000 });
+  await startResearch();
+  await page.waitForSelector(RS, { state: 'detached', timeout: 10_000 });
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
   const cur = await page.textContent('[data-field="current"]');
   await shot('acd-04-researching');
@@ -186,6 +219,23 @@ try {
   step('취소 → 「없음」으로 돌아간다');
   await page.click('[data-action="cancelResearch"]');
   await page.waitForSelector('[data-modal="academyCancel"]');
+  await page.waitForSelector('[data-modal="academyCancel"] .acd-cancel-body[data-all-lang="1"]');
+  await shot('acd-cancel-confirm');
+  console.log(`  · 취소 팝업 높이 ${await page.$eval('[data-modal="academyCancel"] .modal', (e) => e.getBoundingClientRect().height.toFixed(1))}px`);
+  {
+    const c = await page.$eval('[data-modal="academyCancel"]', (m) => {
+      const acts = [...m.querySelectorAll('.frg-confirm-acts .btn')].map((b) => b.getAttribute('data-action'));
+      const yes = m.querySelector('[data-action="confirmCancel"]')!;
+      const box = m.querySelector('.modal')!.getBoundingClientRect().width;
+      return { acts, art: getComputedStyle(yes).borderImageSource, ratio: box / document.querySelector('#frame')!.getBoundingClientRect().width,
+        lines: (m.querySelector('.acd-cancel-body')!.textContent ?? '').split('\n').length };
+    });
+    if (c.acts.join() !== 'keepResearch,confirmCancel') fail(`취소 팝업 단추 순서 — ${c.acts}`);
+    if (!c.art.includes('btn-forcedcancel')) fail(`취소 팝업 [확인]이 붉은 두루마리가 아니다 — ${c.art}`);
+    if (Math.abs(c.ratio - .8) > .03) fail(`취소 팝업 폭이 화면의 80%가 아니다 — ${c.ratio.toFixed(3)}`);
+    if (c.lines !== 2) fail(`취소 안내가 두 줄이 아니다 — ${c.lines}`);
+    ok(`취소 팝업: [뒤로 가기] 위 · 붉은 [확인] 아래 · 폭 ${(c.ratio * 100).toFixed(1)}% · 안내 두 줄`);
+  }
   await page.click('[data-action="confirmCancel"]');
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'idle');
   if ((await getProfile(uid))!.academy?.research) fail('취소했는데 서버에 연구가 남아 있다');
@@ -193,8 +243,8 @@ try {
 
   step('다시 증폭+ → 끝낸다 → 축하 팝업');
   await page.click('[data-action="openResearch"]');
-  await page.click(amp);
-  await page.click('[data-action="startResearch"]');
+  await pickTopic('jeung-pok-plus');
+  await startResearch();
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
   {
     // 태학에는 개발용 [연구 즉시 완료]가 없다(2026-12-03 기획자 — 걷었다) — 서버 쪽에서 시작 시각을 당기고 새로고침한다. 새로고침은 **메인**에
@@ -203,7 +253,7 @@ try {
     const p = (await getProfile(uid))!;
     await saveProfileTrusted(uid, { ...p, academy: { ...p.academy!, research: { ...p.academy!.research!, startedAt: Date.now() - ACADEMY_RESEARCH_MS } } });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('.scr-main', { timeout: 20_000 });
+    await relogin();
   }
   // 도입부(북두칠성, 2026-11-22) — 모으는 5초 동안은 태학 장면이다. 빛줄이 반쯤 이어진 때를 한 장
   // 실제 시계로 기다리면 사진이 늦게 찍혀 무대가 나온다 — 장면의 움직임을 3.9초(번지는 한가운데)에 세워 찍고 다시 돌린다(무대가 열리는 시각은 그대로 5초)
@@ -238,31 +288,32 @@ try {
     const peek = await page.$eval('[data-modal="academyDone"] .acd-peek', (e) => e.getBoundingClientRect().top);
     const gap = peek - status;
     if (gap < 0 || gap > 40) fail(`두루마리가 현황판 바로 아래가 아니다 — 간격 ${gap.toFixed(1)}px`);
-    if (!await page.$('[data-modal="academyDone"] .acd-school[data-school="support"]')) fail('두루마리에 학파 표식이 없다');
+    if (await page.$('[data-modal="academyDone"] .acd-school')) fail('두루마리에 학파 표식이 남아 있다');
     await page.click('[data-modal="academyDone"] [data-action="closeDone"]');
     await page.waitForSelector('[data-modal="academyDone"]', { state: 'detached', timeout: 3_000 })
       .catch(() => fail('체크를 눌렀는데 두루마리가 안 접힌다'));
-    ok(`증폭+ 한 장 — 현황판 아래 ${gap.toFixed(1)}px · 학파 · MP 변화 · 바뀐 곳 · 체크로 접힌다`);
+    ok(`증폭+ 한 장 — 현황판 아래 ${gap.toFixed(1)}px · MP 변화 · 바뀐 곳 · 체크로 접힌다`);
   }
 
   step('다음은 Lv2 — 제목이 따라온다');
   await page.click('[data-action="openResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"][data-level="2"]');
-  const t2 = await page.$$eval('[data-modal="academyPick"] .acd-topic', (els) => els.map((e) => (e as HTMLElement).dataset.tactic));
+  await page.waitForSelector(`${RS}[data-level="2"]`);
+  const t2 = await page.$$eval(`${RS} .acd-deck-sizer .acd-topic`, (els) => els.map((e) => (e as HTMLElement).dataset.tactic));
   if (t2.join(',') !== 'hoe-bok-plus,gyeol-gye-plus,chim-muk-plus') fail(`Lv2 주제 셋이 아니다 — ${t2}`);
   await shot('acd-07-pick-lv2');
-  ok(`「${await page.textContent('[data-modal="academyPick"] .ofcpick-title')}」 · 회복+ · 결계+ · 침묵+`);
+  if (await page.getAttribute(`${RS} .acd-rs-lv`, 'data-level') !== '2') fail('제목 줄 배지가 Lv2를 안 따라온다');
+  ok('[Lv2] 연구하기 · 회복+ · 결계+ · 침묵+');
 
   step('메인 화면에서 기다리면 팝업이 뜬다 — 새로고침 없이 (끝나기 5초 전으로 당긴다)');
-  await page.click('[data-modal="academyPick"] .acd-topic[data-tactic="hoe-bok-plus"]');
-  await page.click('[data-action="startResearch"]');
+  await pickTopic('hoe-bok-plus');
+  await startResearch();
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
   {
     const p = (await getProfile(uid))!;
     await saveProfileTrusted(uid, { ...p, academy: { ...p.academy!, research: { ...p.academy!.research!, startedAt: Date.now() - ACADEMY_RESEARCH_MS + 5_000 } } });
   }
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.scr-main', { timeout: 20_000 });
+  await relogin();
   if (await page.$('[data-modal="academyNotice"]')) fail('아직 안 끝났는데 팝업이 떴다');
   await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="hoe-bok-plus"]', { timeout: 15_000 });
   await shot('acd-08-notice-main');
@@ -277,15 +328,16 @@ try {
     await saveProfileTrusted(uid, applyResetAcademy({ ...p, gold: Math.max(p.gold, ACADEMY_RESET_GOLD) }));
   }
   await page.reload({ waitUntil: 'networkidle' });
+  await relogin();
   await toAcademy();
   if (await page.$('[data-field="researched"] .acd-chip')) fail('되돌렸는데 칩이 남아 있다');
   await page.click('[data-action="openResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"][data-level="1"]');
+  await page.waitForSelector(`${RS}[data-level="1"]`);
   const instantLabel = await page.textContent('[data-action="startResearch"]');
   if (await page.$('[data-action="startResearch"] .acd-timer')) fail('즉시인데 모래시계가 있다');
   await shot('acd-09-pick-instant');
-  await page.click('[data-modal="academyPick"] .acd-topic[data-tactic="ban-gam-plus"]');
-  await page.click('[data-action="startResearch"]');
+  await pickTopic('ban-gam-plus');
+  await startResearch();
   await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="ban-gam-plus"]', { timeout: 10_000 });
   if (await current() !== 'idle') fail('즉시 연구인데 「연구 중」이 됐다');
   ok(`「${instantLabel}」 → 곧바로 축하 팝업 · 연구 중 아님`);
@@ -295,15 +347,15 @@ try {
   ok('반감+ 칩 — 다음은 Lv2부터 다시');
   // 되돌리기 전에 끝낸 것은 Lv1·Lv2 둘 — Lv2도 즉시, Lv3(태학 Lv3이지만 안 해 봤다)은 1시간
   await page.click('[data-action="openResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"][data-level="2"]');
+  await page.waitForSelector(`${RS}[data-level="2"]`);
   if (await page.$('[data-action="startResearch"] .acd-timer')) fail('끝냈던 Lv2인데 모래시계가 있다');
-  await page.click('[data-modal="academyPick"] .acd-topic[data-tactic="chim-muk-plus"]');
-  await page.click('[data-action="startResearch"]');
+  await pickTopic('chim-muk-plus');
+  await startResearch();
   await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="chim-muk-plus"]', { timeout: 10_000 });
   await page.click('[data-action="academyNoticeOk"]');
   await page.waitForSelector('[data-modal="academyNotice"]', { state: 'detached', timeout: 10_000 });
   await page.click('[data-action="openResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"][data-level="3"]');
+  await page.waitForSelector(`${RS}[data-level="3"]`);
   if (!await page.$('[data-action="startResearch"] .acd-timer')) fail('안 해 본 Lv3인데 즉시다');
   await shot('acd-10-pick-lv3-wait');
   await page.click('[data-action="closePick"]');

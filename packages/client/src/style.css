@@ -3415,7 +3415,6 @@ button.lv-tactic-row {
 .cty-peek-line .cty-peek-badge.cty-peek-off { filter: grayscale(1); opacity: .6; }
 .cty-peek-line .tac-icon.cty-peek-tac { width: 2rem; height: 2rem; }
 /* 「+」 표지는 글자 하한(.8rem)까지 — 작은 엠블럼에서 .55rem으로 줄었다 */
-.cty-peek-line .cty-peek-tac .tac-icon-plus { font-size: .9rem; }
 /* 병기구 그림은 여백이 넓어 같은 칸에서 작아 보인다 — 원 안에서 조금 더 크게 */
 .cty-peek-badge[data-kind="equip"] .cty-peek-badge-in img { width: 125%; height: 125%; max-width: none; }
 .cty-blds-st .cty-bld .ic { display: inline-flex; line-height: 0; }
@@ -7186,12 +7185,11 @@ button.chip:hover { filter: brightness(1.25); }
 /* 책략 엠블럼 · 학파 표식 (`TacticIcon.tsx`, 2026-10-23) — 전투의 책략 엠블럼 그림 그대로. 개량형은 오른쪽 아래 「+」 */
 .tac-icon { position: relative; display: inline-flex; flex: none; width: 1.5rem; height: 1.5rem; vertical-align: middle; }
 .tac-icon > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #0008); }
-.tac-icon-plus {
-  position: absolute; right: -12%; bottom: -12%; min-width: 48%; height: 48%; border-radius: 50%;
-  display: grid; place-items: center; font-size: max(.55rem, 34%); line-height: 1; font-weight: 800;
-  color: #fff6d6; background: #9b5a1f; box-shadow: 0 0 0 1px #f3e2b0, 0 1px 2px #0009;
-}
-.school-icon { object-fit: contain; filter: drop-shadow(0 1px 2px #0008); }
+/* 개량 표지 — 옥색 마름모(`ui/badge-upgrade.png`) + 뒤에 태학 레벨 색 섬광(`BlinkGlow`, Lv1 초록 → Lv5 금). 자리 · 크기는 옛 갈색 「+」 동그라미 그대로 (2026-12-12 기획자) */
+.tac-icon-plus { position: absolute; z-index: 2; right: -4%; bottom: -4%; width: 48%; height: 48%; display: block; }   /* 엠블럼에 더 붙게 -12% → -4% (2026-12-12 기획자) */
+.tac-icon-plus > img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px #0009); }
+.tac-icon-plus .tac-up-glow { inset: 0; --blink-w: 3.2; }
+.tac-icon-plus .tac-up-glow .blink-halo { opacity: 1; animation: blink-turn 14s linear infinite; }   /* 작은 표지라 다 밝힌다(장터 모집 후광과 같다) */
 
 /* 책략 설명 팝업 (`TacticModal.tsx`) — 「고르기」의 두루마리(`.lv-tactic-row`)를
    그대로 입는다(그 파일 머리말 참조). 여기서는 **자리와 닫기 단추만** 정한다:
@@ -8164,10 +8162,7 @@ button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items:
 /* 연구 완료(`AcademyNotice`) — 두루마리 위에 개량된 책략의 엠블럼, 아래에 이름 · MP · 효과 · 「몇 명에게 적용」 */
 .cel-badge .acd-cel-emblem.tac-icon { width: min(7.5rem, 34vw); height: min(7.5rem, 34vw); filter: drop-shadow(0 0 .8rem #fff8) drop-shadow(0 .3rem .6rem #000b); }
 /* 개량 표지(「+」) — 큰 엠블럼에서는 글자가 원에 비해 작고 원이 밖으로 튀어나가 어색했다. 귀퉁이 안쪽에 엠블럼 크기에 맞춰 */
-.cel-badge .acd-cel-emblem .tac-icon-plus {
-  right: 0; bottom: 0; min-width: 32%; height: 32%; font-size: min(2rem, 9vw);
-  background: radial-gradient(circle at 40% 35%, #c98a3e, #7a3f12); box-shadow: 0 0 0 .14rem #f3e2b0, 0 .2rem .4rem #000a;
-}
+.cel-badge .acd-cel-emblem .tac-icon-plus { right: 0; bottom: 0; width: 32%; height: 32%; }
 .cel-back .acd-cel .acd-notice-item {
   align-self: stretch; display: flex; flex-direction: column; gap: .2rem; padding: .4rem .55rem; border-radius: .3rem;
   background: #ffffff10; box-shadow: inset 0 0 0 1px #f0c67440; animation: cel-rise .45s ease-out .8s both;
@@ -8433,6 +8428,19 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .acd-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
 .acd-chip.tac-icon { width: 1.7rem; height: 1.7rem; }
 .acd-current { color: #9b5a1f; overflow-wrap: anywhere; }
+/* 개량 칸 다섯 · 현재 연구 칸 (2026-12-12 기획자) — 끝낸 연구는 엠블럼, 빈 칸은 전투 책략 목록의 빈 칸 그림(`tactic-empty`).
+   대장간 현황판도 `.acd-chips`를 빌리므로 크기는 `.acd-status` 안에서만 */
+/* 첫 줄은 2:3 — 오른쪽 단을 넓혀 칸 다섯을 한 줄로 여유 있게 편다 · 두 줄 사이는 좁게 (2026-12-12 기획자) */
+.scr-building-academy .acd-status .bst-top { grid-template-columns: 2fr 3fr; }
+.scr-building-academy .acd-status .bst-line { margin-top: .15rem; padding-top: .2rem; }
+.acd-status .acd-slots { flex-wrap: nowrap; align-items: center; justify-content: center; gap: .4rem; padding: 0 .5rem; }
+.acd-status .acd-slot { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; line-height: 0; }
+.acd-status .acd-slot > img { width: 100%; height: 100%; object-fit: contain; }
+.acd-status .acd-slot .acd-chip.tac-icon { width: 2rem; height: 2rem; }
+.acd-status .bst-line .acd-current { display: inline-flex; align-items: center; gap: .45rem; }
+.acd-status .acd-current-left { display: inline-flex; align-items: center; gap: .15rem; white-space: nowrap; }
+.acd-status .acd-current-left > .acd-timer { width: 1.69em; height: 1.69em; }   /* 1.3em × 1.3 (2026-12-12 기획자) */
+.acd-status .acd-current-time { font-variant-numeric: tabular-nums; }
 /* [연구 취소] — 연구 중에는 [연구하기] 자리에 선다(2026-09-22 기획자 지정). 그림은 대장간 [제작 취소]·
    [장비 회수]와 같은 붉은 목판(`assets/icons/ui/button_forcedcancel.png` → `ui/btn-forcedcancel.png`)이고
    9분할도 같다(옥색 목판과 같은 상자로 잘린 짝이라 같은 값이라야 같은 크기로 그려진다).
@@ -8448,17 +8456,57 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   background: transparent; border-color: transparent; filter: brightness(1.12);
 }
 
-/* [연구하기] · [완료된 연구] (2026-09-22 둘째 지정) — 대장간 「지급할 장수 고르기」(`OfficerPickModal`)의
-   판을 **그대로** 빌린다: 가리개 `.ofcpick-back` · `.scr-officers`의 장부 판 · 첫 줄 제목과 [X] ·
-   맨 아래 옥색 목판(`.ofc-pickacts`) · 따로 선 [닫기] 판(`.frg-back`). 한 줄은 레벨업 책략 택1의
-   두루마리(`.scr-officers .lv-tactic-row`)와 체크 나무판(`.lv-check`)이다. 여기엔 태학만의 것 —
-   학파 표식 · 이름 옆 MP 변화 · 바뀐 곳의 취소선/빨간 글자 — 만 적는다. */
-.acd-pick-panel { display: flex; flex-direction: column; gap: .35rem; }
-/* [닫기] 판은 **화면 바닥의 명령 판과 같은 자리**에 선다(2026-09-22 기획자 지정) — 판이 뒤의
-   [완료된 연구]·[연구하기] 판 바로 위에 겹쳐야 「같은 자리의 단추」로 읽힌다. 그래서 이 팝업만
-   가운데 정렬을 풀고 세로로 꽉 채운다: 옆·아래 여백은 `.place-body`(.8rem · 1rem)와 같고, 목록 판은
-   남는 높이의 가운데(`margin-block: auto`), [닫기] 판은 바닥이다. 맞았는지는 `academy_ux`가 잰다. */
-.ofcpick-back.acd-pick-back { align-items: stretch; padding: 3.2rem .8rem 1rem; }
+/* [연구하기] (2026-12-12 기획자) — 팝업이 아니라 이 화면의 둘째 모습: 위 판(현황판 첫 줄) · 가운데 판 · 공용 바닥 명령 판.
+   가운데 판의 두루마리 석 장은 수비군 설정의 대상 종이(`.gpl-deck-*` — 겹침 · 기울임 · 들어오는 연출 · 파란 겹 꺾쇠)를 그대로 빌리고,
+   종이만 레벨업 책략 택1의 두루마리(`field-frame.png`)다. 높이는 열 언어 · 세 주제의 가장 긴 것 — 숨은 사본(`.acd-deck-sizer`)에
+   `useAllLangLayout`이 `min-height`를 박는다 */
+.acd-view-research .acd-status-top { padding-block: .3rem; }
+.acd-rs { margin: .5rem .75rem 0; padding: .45rem .7rem .75rem; display: flex; flex-direction: column; gap: .35rem; color: #3a2c1e; }
+.acd-rs-head { display: flex; align-items: center; gap: .45rem; min-height: 2.4rem; }
+.acd-rs-head .bld-badge.acd-rs-lv { height: 2rem; }
+/* 제목 글꼴은 병영 메인 가운데 판의 「튜토리얼」 · 「부대」(`.scr-place-barracks .bar-status .bar-ttl`)와 같다 */
+.acd-rs-ttl { font-size: 1.17rem; font-weight: 700; color: #5a4128; white-space: nowrap; }
+.acd-rs-emblem.tac-icon { margin-left: auto; width: 2.2rem; height: 2.2rem; }
+.acd-rs-hint { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.acd-rs-hint > p { margin: 0; font-size: .9rem; font-weight: 700; color: #5a4128; }
+.gpl-deck.acd-deck { flex: none; margin-inline: .35rem; }
+.acd-deck-sizer { display: grid; visibility: hidden; pointer-events: none;
+  padding: 0 calc((var(--n) - 1) * var(--off)) calc((var(--n) - 1) * var(--off)) 0; }
+.acd-deck-sizer > * { grid-area: 1 / 1; }
+/* 두루마리 종이 — `scroll-card.png`(← `textfield.png` 원본 크기, `build_ui.py`). 조각은 위 38 · 오른쪽 60 · 아래 38 · 왼쪽 66(px)이고
+   네 변을 **같은 비율 .02rem/px**로 줄여 양끝 나무 축이 종이 높이에 눌리지 않는다(2026-12-12 기획자 — 옛 `field-frame` 9분할은 축이 실처럼 가늘었다) */
+.acd-paper {
+  display: flex; flex-direction: column; gap: .15rem; padding: .3rem .55rem; text-align: left;
+  background: transparent;
+  border-style: solid; border-color: transparent; border-width: .76rem 1.2rem .76rem 1.32rem;
+  border-image: url(ui/scroll-card.png) 38 60 38 66 fill;
+  border-radius: 0; color: #3a2c1e;
+}
+.acd-paper .lv-tactic-cond { color: #6b5942; }
+/* 고른 두루마리(맨 위 장)는 초록 네온이 부드럽게 들고 나간다 — 번짐만, 사각 테두리(outline)는 없다(2026-12-12 기획자) */
+.gpl-deck-sheet[data-depth="0"] > .acd-paper { animation: acd-pick-neon 2.4s ease-in-out infinite; }
+@keyframes acd-pick-neon {
+  0%, 100% { filter: drop-shadow(0 0 .35rem #3dff8acc) drop-shadow(0 0 .7rem #1fd06a88); }
+  50% { filter: drop-shadow(0 0 .1rem #3dff8a00) drop-shadow(0 0 .2rem #1fd06a00); }
+}
+@media (prefers-reduced-motion: reduce) { .gpl-deck-sheet[data-depth="0"] > .acd-paper { animation: none; filter: drop-shadow(0 0 .3rem #3dff8aaa); } }
+/* [연구 시작] — 글은 단추 가운데, 모래시계는 단추 안 오른쪽 끝에 현황판 건물 아이콘(`--top-bld-ic`)과 같은 크기로 */
+.btn.acd-start { position: relative; }
+.btn.acd-start > .acd-start-timer { position: absolute; right: 1.6rem; top: 50%; width: var(--top-bld-ic); height: var(--top-bld-ic); margin-top: calc(var(--top-bld-ic) / -2); object-fit: contain; }
+/* 연구 시작 확인 팝업 (2026-12-12 기획자) — 폭은 화면의 80% · 단추 글은 팝업 단추(.9rem)와 바닥 명령 판(1.17rem)의 가운데 */
+.modal.frg-confirm.acd-start-confirm { width: calc((100% + 2rem) * .8); max-width: none; }   /* 가리개(`.modal-back`)의 안쪽 여백 1rem × 2를 더해 화면 폭의 80% */
+.acd-start-confirm .frg-confirm-acts .btn { font-size: 1.035rem; }
+.acd-cancel-body { white-space: pre-line; }   /* 안내 두 줄 — 문구의 \n에서 바꾼다 */
+/* 연구 시작 확인 팝업의 시간 줄 — 모래시계 · 시간이 한 줄 */
+.acd-start-time { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .3rem; }
+.acd-start-info > p { margin: 0; }   /* 세 줄을 줄 간격만 두고 붙인다 */
+.acd-start-info { display: flex; flex-direction: column; justify-content: center; }
+.acd-paper .lv-tactic-label { color: #2c2013; }
+.acd-paper .lv-tactic-text { color: #4a3826; }
+.acd-paper .lv-tactic-mp { color: #2b5578; }
+.gpl-deck-sheet > .acd-paper { flex: 1 1 auto; height: 100%; }
+.gpl-deck-sheet:not([data-depth="0"]) > .acd-paper { filter: brightness(.9) drop-shadow(0 .1rem .15rem rgba(0, 0, 0, .3)); }
+.gpl-deck-sheet:not([data-depth="0"]) > .acd-paper > * { visibility: hidden; }
 
 /* 장터 아이템 지급의 장수 고르기 (2026-09-24 지정) — 판을 **「전투 아이템」 제목 바 바로 아래**에
    붙이고, 한 쪽 여섯 명(`pageSize={6}`)이 스크롤 없이 든다. 가운데 정렬을 풀어 위에 붙인다 —
@@ -8472,7 +8520,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* [정렬 필터]의 펼침 판이 목록 판 아래로 넘쳐도 **자르지 않는다**(2026-11-13 지정) — 목록이 비거나 짧으면(정리할 장수가 없다)
    `.scr-officers .place-body`의 `overflow-y: auto`가 펼침 판을 잘라 판 안에 세로 스크롤이 떴다. 이 자리의 목록은 한 쪽 줄 수가
    정해져 있어(`pageSize`) 스스로 스크롤할 일이 없다 — 판 아래 [뒤로 가기] 판까지 덮으며 다 펼쳐진다 */
-.acd-pick-back .ofcpick-modal { max-width: none; height: 100%; }
 /* 장수 고르기의 [뒤로 가기] 판은 **화면 바닥의 명령 판과 같은 자리**에 선다(2026-11-27 기획자 — 「모든 하단 커맨드 패널은 화면 바닥 기준」).
    농지 · 병영 · 대장간의 고르기는 판을 세로 가운데 두면서 [뒤로 가기]가 목록 바로 밑에 따라 붙어, 뒤에 비치는 그 화면의 명령 판보다
    65px 높이 떠 있었다. 판은 가리개(`.ofcpick-back`, `.ofcpick-modal`이 `static`이라 이것이 기준)의 바닥에 박고 옆 · 아래 여백은
@@ -8482,26 +8529,14 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .ofcpick-back.ofcpick-cmd:not(.acd-pick-back):not(.mkt-pick-fill) .ofcpick-modal > .frg-back {
   position: absolute; left: .8rem; right: .8rem; bottom: 1rem; margin: 0;
 }
-.acd-pick-back .acd-pick-panel { margin-block: auto; }
-.acd-pick-back .frg-back { flex: none; }
-/* 제목은 **가운데 · 한 단계 크게**(2026-09-22 기획자 지정) — 대장간 장수 고르기의 왼쪽 제목과 다르다.
-   [X]는 줄 오른쪽 끝에 절대 위치라, 왼쪽에도 같은 폭(1.8rem)을 비워야 글자가 판의 정가운데에 선다 */
-.ofcpick-titlerow.acd-titlerow { justify-content: center; padding-left: 1.8rem; }
-.acd-titlerow .ofcpick-title { font-size: 1.05rem; text-align: center; }
-/* 「택 1」 — 판 왼쪽 정렬(지정) */
-.acd-pick-hint { margin: 0; text-align: left; font-size: .9rem; font-weight: 700; color: #5a4128; }
-.acd-pick-panel .lv-tactic-row.on .lv-check-icon { opacity: 1; }
-/* [완료된 연구]의 줄은 고르는 것이 아니라 `<div>`다 — `button.lv-tactic-row`의 세로 배치를 옮겨 온다 */
-.acd-pick-panel .lv-tactic-label, .acd-peek .lv-tactic-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .35rem; }
+/* 두루마리 · 끝낸 연구의 줄은 단추가 아니라 `<div>`다 — `button.lv-tactic-row`의 세로 배치를 옮겨 온다 */
+.acd-paper .lv-tactic-label, .acd-peek .lv-tactic-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .35rem; }
 /* 끝낸 연구 한 장(2026-10-23) — 현황판 엠블럼을 누르면 그 **바로 아래**(`paddingTop`은 화면이 잰다)에 두루마리만.
    꼴 · 체크 닫기는 책략 설명 팝업(`.tac-modal` · `.tac-close`) 그대로, 폭만 현황판에 맞춘다 */
 .acd-peek-back { align-items: flex-start; }
 .tac-modal.acd-peek { width: min(24rem, 94%); gap: .2rem; }
 .acd-chip-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; line-height: 0; }
 .acd-chip-btn:hover .tac-icon > img, .acd-chip-btn[aria-expanded="true"] .tac-icon > img { filter: brightness(1.2) drop-shadow(0 0 4px #f0c674); }
-/* 학파 표식 — 장수 상세의 책략 칩과 같은 두 색(지원 옥색 · 환술 보라). 양피지 위라 칠해서 쓴다 */
-/* 학파 표식 — 지원책(하트) · 환술(눈) 그림(`SchoolIcon`, 2026-10-23 — 옛 옥색 · 보라 글자 칩을 갈았다). 그 옆에 책략 엠블럼 */
-.acd-school { flex: none; width: 1.35rem; height: 1.35rem; align-self: center; }
 .acd-emblem.tac-icon { width: 1.35rem; height: 1.35rem; align-self: center; }
 .acd-lv { flex: none; font-size: .9rem; font-weight: 700; color: #6b5942; align-self: center; }
 .acd-name { font-weight: 700; }

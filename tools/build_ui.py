@@ -1341,7 +1341,11 @@ def main() -> int:
     # 글칸 — `textfield.png`를 테두리 없이 잘라 높이 120으로. 양끝 나무 축(높이 195에서 폭 70)이 그대로 서게 CSS가
     # `border-image: … 0 43 fill`(120 높이에서 축 폭 43)로 깔고 가로 두께를 높이에 비례해 준다 → `.rkm-search .rkm-input`
     # 찾은 도시 한 줄의 종이 — `대자보 패널.jpg`(검은 바탕)에서 종이만 걷어 폭 600으로 → `.rkm-one` 밑에 9분할로 깐다
-    for stem, out_name, fit in (("textfield.png", "rank-field.png", ("h", 120)), ("대자보 패널.jpg", "rank-paper.png", ("w", 600))):
+    # 태학 [연구하기]의 두루마리(2026-12-12 기획자) — 같은 `textfield.png`를 테두리 없이 **원본 크기 그대로** 잘라 `scroll-card.png`로.
+    # 키가 큰 상자에 9분할로 펴므로 양끝 나무 축은 옆 조각(폭 66 · 60)이 통째로 품고, CSS가 네 변을 같은 비율(.02rem/px)로 줄여
+    # 축이 종이 높이에 눌려 가늘어지지 않는다 → `.acd-paper`
+    for stem, out_name, fit in (("textfield.png", "rank-field.png", ("h", 120)), ("대자보 패널.jpg", "rank-paper.png", ("w", 600)),
+                                ("textfield.png", "scroll-card.png", None)):
         src = SRC / stem
         dst = OUT_UI / out_name
         if not src.exists():
@@ -1355,9 +1359,12 @@ def main() -> int:
             rgba = knock_out_black_icon(rgba)
         top, left, bottom, right = bbox(rgba[:, :, 3])
         crop = Image.fromarray(rgba[top:bottom, left:right], "RGBA")
-        axis, n = fit
-        size = (round(crop.width * n / crop.height), n) if axis == "h" else (n, round(crop.height * n / crop.width))
-        im = resize_alpha(crop, size)
+        if fit is None:
+            im = crop
+        else:
+            axis, n = fit
+            size = (round(crop.width * n / crop.height), n) if axis == "h" else (n, round(crop.height * n / crop.width))
+            im = resize_alpha(crop, size)
         im.save(dst)
         made_frames.append(out_name)
 

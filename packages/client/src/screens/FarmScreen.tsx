@@ -262,7 +262,6 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
             {/* 시간당 충전 = 군량 자루 + 「+」(`grain-rate`) */}
             <GameIcon name="grain-rate" label={t('main.grain')} className="frm-rate-icon" />
             {t('farm.summary.grain', { n: grainPerHour(profile) })}
-            <CityBonusMark profile={profile} keys={['grainRate']} />
           </span>
         </div>
         {level <= 0 ? (
@@ -295,8 +294,8 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
                       </span>
                     </span>
                   )}
-                {/* 응전 시간 · 약탈률 — 출몰한 순간에 완성돼 있던 것만(meta와 같은 판정 시각) */}
-                {raid && <CityBonusMark profile={profile} keys={['raidResp', 'raidLoot']} atMs={raid.spawnedAt} />}
+                {/* 약탈률 — 출몰한 순간에 완성돼 있던 것만(meta와 같은 판정 시각). 응전 시간을 늘리는 컬렉션은 지금 없어 인장에서 뺐다(2026-12-12) */}
+                {raid && <CityBonusMark profile={profile} keys={['raidLoot']} atMs={raid.spawnedAt} />}
               </dd>
             </div>
           </dl>

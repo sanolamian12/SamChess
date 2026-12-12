@@ -40,7 +40,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { CityBonusMark, Sentence, Span, formatSpan } from './CityBonus.tsx';
+import { Sentence, formatSpan } from './CityBonus.tsx';
 import { formatHealLeft, formatHealLeftShort } from './healTime.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -191,11 +191,10 @@ export function HospitalScreen({ profile, onBack, onChange }: {
           <div className="modal frg-confirm hsp-pick" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl">{t('hospital.pick.title')}</p>
             <p className="frg-confirm-body" data-field="free">
-              {/* 치료 시간은 컬렉션(오두미도)이 줄이면 「~~1분~~ 30초」 — 쿨타임은 안 줄인다(`healMsFor`) */}
+              {/* 치료 시간을 줄이는 컬렉션은 지금 없다(2026-12-12 — 인장 · 「~~1분~~ → …」을 걷었다). 값은 그래도 `healMsFor`가 낸다 */}
               <Sentence k="hospital.pick.free" vars={{
                 n: free, cool: formatSpan(ROOM_CYCLE_MS - HEAL_MS),
-                heal: <Span base={HEAL_MS} now={healMsFor(profile, now)}
-                  mark={<CityBonusMark profile={profile} keys={['heal']} atMs={now} />} />,
+                heal: formatSpan(healMsFor(profile, now)),
               }} />
             </p>
             <ul className="hsp-list">

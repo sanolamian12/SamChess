@@ -285,7 +285,6 @@ export function RaidAlert({ kind, profile, nowMs, onToFarm, onClose }: {
                   </span>
                 ),
               }).map((p, i) => (typeof p === 'string' ? <span key={i} className="raid-left-txt">{p}</span> : p))}
-              <CityBonusMark profile={profile} keys={['raidResp']} atMs={raid.spawnedAt} />
             </div>
             {/* 단추 하나 — [농지로 가기](옥색 판, 2026-12-10 기획자). 싸우든 항복하든 농지의 [도적단 퇴치] 화면에서 고른다 */}
             <div className="frg-confirm-acts raid-acts">

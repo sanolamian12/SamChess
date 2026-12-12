@@ -25,13 +25,21 @@ import { isTerrainTactic } from '@samchess/rules';
 import { t } from '../i18n/index.ts';
 import { pickTacticName, pickTacticText } from '../i18n/story.ts';
 
+/**
+ * 책략의 발동 조건 문구 — 지형 책략 · 지원책 · 환술마다 하나(책략마다가 아니다). 태학 개량형은 원본의 갈래를 그대로 따른다.
+ * 책략 설명 팝업과 태학 [연구하기]의 두루마리가 함께 부른다
+ */
+export function tacticCondKey(tactic: TacticData): 'levelup.trigger.terrain' | 'levelup.trigger.support' | 'levelup.trigger.illusion' {
+  return isTerrainTactic(tactic)
+    ? 'levelup.trigger.terrain'
+    : tactic.school === 'support' ? 'levelup.trigger.support' : 'levelup.trigger.illusion';
+}
+
 export function TacticModal({ tactic, onClose }: {
   tactic: TacticData;
   onClose: () => void;
 }): React.JSX.Element {
-  const cond = isTerrainTactic(tactic)
-    ? 'levelup.trigger.terrain'
-    : tactic.school === 'support' ? 'levelup.trigger.support' : 'levelup.trigger.illusion';
+  const cond = tacticCondKey(tactic);
   return (
     <div className="modal-back" data-modal="tactic" onClick={onClose}>
       <div

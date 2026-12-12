@@ -5,18 +5,18 @@
  * ([완료된 연구] [연구하기])이다 — 병원(`HospitalScreen`)·대장간 홈과 같은 틀. 기획자 지정.
  *
  * ────────────────────────────────────────────────────────────────
- * [연구하기]는 한 레벨만 보여 준다 (2026-09-22 둘째 지정)
+ * [연구하기]는 팝업이 아니라 이 화면의 둘째 모습이다 (2026-12-12 기획자)
  * ────────────────────────────────────────────────────────────────
  *
- * 제목이 「연구하기 (Lv1)」이고 판 안에는 **그 레벨의 주제 셋뿐**이다 — 연구는 Lv1부터
- * 차례로다(`nextResearch()`가 어느 레벨인지 정한다). 판은 대장간의 **지급할 장수 고르기**
- * (`OfficerPickModal`)를 그대로 빌린다: 가리개 `.ofcpick-back` · 장부 판(`.scr-officers
- * .place-panel`) · 첫 줄 제목과 [X] · 맨 아래 옥색 [확정] · 그 밑 따로 선 [닫기] 판.
- * 한 줄은 레벨업 책략 택1의 두루마리(`.lv-tactic-row`)와 **체크 나무판**(`.lv-check`)이다 —
- * 같은 뜻(「셋 중 하나를 고른다」)에 새 그림을 만들지 않는다.
+ * 위 판 · 가운데 판 · 바닥 명령 판. 위 판은 현황판의 **첫 줄만**(건물 레벨 | 개량 칸 다섯), 가운데 판은
+ * 「[Lv 배지] 연구하기 … [보고 있는 책략 엠블럼]」 제목 줄 · 한 줄 안내 · **포갠 두루마리 석 장**이다 —
+ * 수비군 설정의 대상 종이(`GarrisonPolicyScreen`의 `PaperDeck`)와 같은 꼴(`gpl-deck-*` · 파란 겹 꺾쇠)이고,
+ * 맨 위 장이 곧 고른 주제다(들어오면 첫째). 그 레벨의 주제 셋뿐이다 — 연구는 Lv1부터 차례로다(`nextResearch()`).
+ * 바닥 판(공용 `CmdPanel`)은 [연구 시작] · [뒤로 가기].
  *
- * 한 줄의 글: `[지원책] 증폭+ (MP 1 → 2)` / 설명은 원본에서 **바뀐 곳만** 취소선 + 빨간 글자
- * (`tacticDiff.ts`).
+ * 두루마리의 높이는 **열 언어 · 세 주제 가운데 가장 긴 것**이다(`useAllLangLayout` — 숨은 사본을 언어마다 그려 잰다).
+ * 한 장의 글: `증폭+ (MP 1 → 2)` / 설명은 원본에서 **바뀐 곳만** 취소선 + 빨간 글자(`tacticDiff.ts`).
+ * 지원책 · 환술 표식은 걷었다(2026-12-12 기획자 — 사용자에게는 뜻이 거의 없다).
  *
  * ────────────────────────────────────────────────────────────────
  * 판정은 meta가, 시각은 서버가 ★
@@ -32,10 +32,11 @@
 
 import { PlaceBar } from './PlaceBar.tsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { tacticById } from '@samchess/data';
 import type { TacticData } from '@samchess/data';
 import {
-  ACADEMY_MAX_LEVEL, ACADEMY_RESEARCH_MS, academyLevel, academyOf, academyTopics, canStartResearch,
+  ACADEMY_MAX_LEVEL, academyLevel, academyOf, academyTopics, canStartResearch,
   isInstantResearch, nextResearch, researchMs, researchRemainingMs, upgradeDef,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
@@ -51,39 +52,49 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { CityBonusMark, Sentence, Span } from './CityBonus.tsx';
+import { formatSpan } from './CityBonus.tsx';
 import { diffText } from './tacticDiff.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { SchoolIcon, TacticIcon } from './TacticIcon.tsx';
+import { TacticIcon } from './TacticIcon.tsx';
+import { tacticCondKey } from './TacticModal.tsx';
 import { buildingNameText } from './buildingText.ts';
-import { BuildingLevel } from './LevelBadge.tsx';
+import { BuildingLevel, BuildingLevelBadge } from './LevelBadge.tsx';
+import { useAllLangLayout } from './useAllLangLayout.ts';
+import { gameIconUrl } from '../ui/gameIcon.ts';
 
-/** 다시 그리는 주기 — 표기가 분 단위라 초마다 그릴 까닭이 없다. 판정엔 안 쓴다 */
-const REDRAW_MS = 5_000;
-const MS_PER_MIN = 60_000;
+/** 다시 그리는 주기 — 남은 시간을 초까지 센다(「⏳ 59:12」). 판정엔 안 쓴다 */
+const REDRAW_MS = 1_000;
 
-/** 남은 시간 — 병원과 같은 표기(분 단위 올림, 1분 미만은 「1분 이내」)라 같은 문구를 쓴다 */
+/**
+ * 남은 시간 — 농지의 도적단 출현과 같은 시계 꼴(「⏳ 09:05」, 2026-12-12 기획자 — 「59분 남음」 글자를 걷었다).
+ * 연구는 한 시간이라 대개 `mm:ss`이고, 한 시간이 넘으면 `h:mm:ss`
+ */
 function formatLeft(ms: number): string {
-  if (ms < MS_PER_MIN) return t('hospital.time.underMin');
-  return t('hospital.time.min', { m: Math.ceil(ms / MS_PER_MIN) });
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const ss = String(sec % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${String(m).padStart(2, '0')}:${ss}`;
 }
 
 /** 개량형의 원본 */
 const baseOf = (up: TacticData): TacticData | undefined => (up.base ? tacticById.get(up.base) : undefined);
 
-type Modal = null | 'pick' | 'cancel';
+type Modal = null | 'cancel' | 'start';
+/** 화면의 두 모습 — 현황(집) · [연구하기] */
+type View = 'home' | 'research';
 
 /**
- * 개량형 한 장의 글 — `[지원책] 증폭+ (MP 1 → 2)` 한 줄과 바뀐 곳을 가른 설명 한 줄.
- * [연구하기]의 고르는 줄과 [완료된 연구]의 목록이 **같은 글**을 쓴다.
+ * 개량형 한 장의 글 — `증폭+ (MP 1 → 2)` 한 줄과 바뀐 곳을 가른 설명 한 줄.
+ * [연구하기]의 두루마리와 현황판 엠블럼의 한 장이 **같은 글**을 쓴다.
  */
-function UpgradeText({ up, lead, check }: {
+function UpgradeText({ up, lead, cond }: {
   up: TacticData;
-  /** 이름 앞에 붙는 것 — [완료된 연구]의 「Lv1」 */
+  /** 이름 앞에 붙는 것 — 현황판 엠블럼 한 장의 「Lv1」 */
   lead?: React.ReactNode;
-  /** 머리줄 오른쪽 끝 — [연구하기]의 체크 나무판 */
-  check?: React.ReactNode;
+  /** 효과 밑에 한 줄 바꿔 발동 조건 — [연구하기]의 두루마리 (2026-12-12 기획자) */
+  cond?: boolean;
 }): React.JSX.Element {
   const base = baseOf(up);
   const mp = base && base.mpCost !== up.mpCost
@@ -95,12 +106,10 @@ function UpgradeText({ up, lead, check }: {
       <span className="lv-tactic-head">
         <span className="lv-tactic-label">
           {lead}
-          <SchoolIcon school={up.school} className="acd-school" />
-          <TacticIcon id={up.id} className="acd-emblem" />
+          <TacticIcon id={up.id} className="acd-emblem" gloss />
           <span className="acd-name">{pickTacticName(up)}</span>
           <span className="lv-tactic-mp acd-mp">({mp})</span>
         </span>
-        {check}
       </span>
       <span className="lv-tactic-text acd-diff" data-field="diff">
         {parts.map((p, i) => (
@@ -111,6 +120,7 @@ function UpgradeText({ up, lead, check }: {
           </Fragment>
         ))}
       </span>
+      {cond && <span className="lv-tactic-cond acd-cond" data-field="cond">{t(tacticCondKey(baseOf(up) ?? up))}</span>}
     </>
   );
 }
@@ -138,8 +148,13 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     setError(null);
     setPeek({ id, top: el ? el.offsetTop + el.offsetHeight + 6 : 0 });
   };
-  /** [연구하기] 판에서 체크한 주제 — 판을 열 때마다 비운다 */
-  const [picked, setPicked] = useState<string | null>(null);
+  const [view, setView] = useState<View>('home');
+  /** [연구하기]에서 맨 위에 보이는 두루마리(0 ~ 2) = 고른 주제 — 들어올 때마다 첫째 */
+  const [sheet, setSheet] = useState(0);
+  /** 두루마리를 넘긴 횟수 — 맨 위 장이 바뀔 때만 들어오는 연출을 다시 튼다 */
+  const [flip, setFlip] = useState(0);
+  /** 두루마리 높이를 재는 숨은 사본(세 주제가 한 칸에 겹친다) — 열 언어 가운데 가장 큰 값이 `min-height`로 박힌다 */
+  const sizerRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -180,50 +195,162 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     })();
   };
 
-  const openPick = (): void => { setError(null); setPicked(null); setModal('pick'); };
+  const topics = pickLevel !== null ? academyTopics(pickLevel) : [];
+  /** 연구할 수 없게 되면(연구가 시작됐다 · 레벨이 다 찼다) [연구하기]는 현황으로 돌아간다 */
+  const inPick = view === 'research' && pickLevel !== null && topics.length > 0;
+  const shownSheet = topics.length > 0 ? sheet % topics.length : 0;
+  const picked = inPick ? topics[shownSheet]?.id ?? null : null;
+  const openPick = (): void => { setError(null); setSheet(0); setFlip(0); setView('research'); };
+  const closePick = (): void => { setError(null); setView('home'); };
+  const turn = (d: -1 | 1): void => {
+    const n = topics.length;
+    if (n === 0) return;
+    setSheet((shownSheet + d + n) % n);
+    setFlip((f) => f + 1);
+  };
   const pickedCheck = picked ? canStartResearch(profile, picked) : null;
+  useAllLangLayout([{ box: sizerRef }], `${inPick ? 1 : 0}:${topics.map((x) => x.id).join()}`);
+  // 확인 팝업 둘(시작 · 취소)도 열 언어 가운데 가장 긴 것에 맞춘다 — 제목 · 안내 · 시간 줄마다 (2026-12-12 기획자)
+  const askTtlRef = useRef<HTMLParagraphElement>(null);
+  const askBodyRef = useRef<HTMLDivElement>(null);
+  const askCancelRef = useRef<HTMLParagraphElement>(null);
+  useAllLangLayout([{ box: askTtlRef }, { box: askBodyRef }, { box: askCancelRef }],
+    `${modal ?? ''}:${modal === 'start' && picked ? picked : ''}`);
+
+  /** 현황판의 첫 줄 — 건물 레벨 | 개량 칸 다섯. [연구하기]의 위 판도 이 줄 그대로다 */
+  const topRow = (
+    <div className="bst-top">
+      <span data-field="level"><BuildingLevel id="academy" name={buildingNameText('academy')} level={level} /></span>
+      <span className="bst-side">
+        <span className="acd-chips acd-slots" data-field="researched" data-done={done.length}
+          role="group" aria-label={t('academy.summary.done', { done: done.length, max: ACADEMY_MAX_LEVEL })}>
+          {Array.from({ length: ACADEMY_MAX_LEVEL }, (_, i) => {
+            const d = done[i];
+            return d ? (
+              <button key={d.id} type="button" className="acd-chip-btn acd-slot" data-action="peekDone" data-tactic={d.id}
+                aria-label={pickTacticName(d)} aria-expanded={peek?.id === d.id} onClick={() => openPeek(d.id)}>
+                <TacticIcon id={d.id} className="acd-chip" label={pickTacticName(d)} gloss />
+              </button>
+            ) : (
+              <span key={`e${i}`} className="acd-slot" data-empty="">
+                <img src={gameIconUrl('tactic-empty')} alt="" draggable={false} />
+              </span>
+            );
+          })}
+        </span>
+      </span>
+    </div>
+  );
+
+  /** 안 되는 이유 · 서버 대답은 학사가 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */
+  const says = (<>
+    <Say text={!inPick && researchBlocked && level > 0 ? researchBlocked : null} who="school" level={profile.cityLevel} name="researchBlocked" />
+    <Say text={error} who="school" level={profile.cityLevel} name="error" repeat />
+  </>);
 
   return (
     <ScreenChrome
       backdrop={buildingBackdrop('academy')}
-      className="scr-place scr-building-academy"
+      className={`scr-place scr-building-academy${inPick ? ' acd-view-research' : ''}`}
       account={currentSession()?.email ?? null}
     >
       <PlaceBar title={t('place.academy')} onHome={onBack} />
 
-      {/* 현황판 — 농지와 같은 틀(2026-12-07 기획자): 윗줄 두 칸(건물 아이콘 + 레벨 | 개량 n/5 · 연구된 책략),
-          아랫줄 한 줄 요약(연구 중) */}
-      <div className="place-panel acd-status" data-field="status" ref={statusRef}>
-        <div className="bst-top">
-          <span data-field="level"><BuildingLevel id="academy" name={buildingNameText('academy')} level={level} /></span>
-          <span className="bst-side">
-            <span data-field="doneCount">{t('academy.summary.done', { done: done.length, max: ACADEMY_MAX_LEVEL })}</span>
-            {done.length > 0 && (
-              <span className="acd-chips" data-field="researched">
-                {/* 누르면 그 연구 한 장이 현황판 바로 아래에 뜬다 — 옛 [완료된 연구] 판을 대신한다(2026-10-23 기획자 지정) */}
-                {done.map((d) => (
-                  <button key={d.id} type="button" className="acd-chip-btn" data-action="peekDone" data-tactic={d.id}
-                    aria-label={pickTacticName(d)} aria-expanded={peek?.id === d.id} onClick={() => openPeek(d.id)}>
-                    <TacticIcon id={d.id} className="acd-chip" label={pickTacticName(d)} />
-                  </button>
-                ))}
-              </span>
-            )}
-          </span>
+      {inPick && pickLevel !== null ? (<>
+        {/* 위 판 — 현황판의 첫 줄만 */}
+        <div className="place-panel acd-status acd-status-top" data-field="status" ref={statusRef}>
+          {topRow}
         </div>
+
+        {/* 가운데 판 — 「[Lv 배지] 연구하기 … [보고 있는 책략]」 · 한 줄 안내 · 포갠 두루마리 석 장(수비군 설정의 대상 종이와 같은 꼴) */}
+        <section className="place-panel acd-rs" data-field="research" data-level={pickLevel} data-picked={picked ?? ''}>
+          <div className="acd-rs-head">
+            <BuildingLevelBadge level={pickLevel} className="acd-rs-lv" />
+            <span className="acd-rs-ttl">{t('academy.btn.research')}</span>
+            {picked && <TacticIcon key={picked} id={picked} className="acd-rs-emblem" label={pickTacticName(topics[shownSheet]!)} gloss />}
+          </div>
+          <div className="acd-rs-hint">
+            <p data-field="hint">{t('academy.pick.hint')}</p>
+          </div>
+          <div className="gpl-deck acd-deck" data-field="deck" data-view={shownSheet} style={{ '--n': Math.min(topics.length, 3) } as CSSProperties}>
+            <div className="gpl-deck-stack">
+              {/* 높이를 재는 숨은 사본 — 세 장이 한 칸에 겹쳐 가장 긴 것이 칸 높이가 된다 */}
+              <div className="acd-deck-sizer" ref={sizerRef} aria-hidden="true" inert>
+                {topics.map((topic) => (
+                  <div key={topic.id} className="lv-tactic-row acd-topic acd-paper" data-tactic={topic.id}><UpgradeText up={topic} cond /></div>
+                ))}
+              </div>
+              {topics.map((topic, j) => ({ topic, j, depth: (j - shownSheet + topics.length) % topics.length }))
+                .sort((a, b) => b.depth - a.depth)
+                .map(({ topic, depth }) => (
+                  <div key={depth === 0 ? `${topic.id}-${flip}` : topic.id}
+                    className={`gpl-deck-sheet acd-sheet${depth === 0 && flip ? ' gpl-deck-in' : ''}`}
+                    data-depth={depth} data-tactic={topic.id} inert={depth > 0 || undefined} hidden={depth >= 3 || undefined}
+                    style={{ '--d': Math.min(depth, 2) } as CSSProperties}>
+                    <div className="lv-tactic-row acd-topic acd-paper"><UpgradeText up={topic} cond /></div>
+                  </div>
+                ))}
+            </div>
+            <button type="button" className="gpl-deck-arrow" data-dir="prev" data-action="deckPrev" aria-label="◀" onClick={() => turn(-1)}>
+              <img src="icons/policy/chevron-blue.png" alt="" draggable={false} />
+            </button>
+            <button type="button" className="gpl-deck-arrow" data-dir="next" data-action="deckNext" aria-label="▶" onClick={() => turn(1)}>
+              <img src="icons/policy/chevron-blue.png" alt="" draggable={false} />
+            </button>
+          </div>
+        </section>
+
+        {/* 바닥 명령 판 — [연구 시작] · [뒤로 가기] */}
+        <div className="place-body">
+          <CmdPanel className="acd-home acd-rs-cmd" extra={says}>
+            {/* 글은 가운데 「연구 시작」, 모래시계는 단추 안 오른쪽 끝(현황판 건물 아이콘과 같은 크기) — 걸리는 시간은 누르면 뜨는 확인 팝업이 말한다
+                (2026-12-12 기획자). 즉시 완료면 모래시계 없이 「연구 시작 (즉시 완료)」 */}
+            <button
+              className="btn wide primary acd-start"
+              data-action="startResearch"
+              data-instant={instant ? '1' : '0'}
+              disabled={!picked || busy || (pickedCheck !== null && !pickedCheck.ok)}
+              title={pickedCheck && !pickedCheck.ok ? reasonText(pickedCheck) : undefined}
+              onClick={() => { if (picked) { setError(null); setModal('start'); } }}
+            >
+              <span className="lbl">{instant ? t('academy.pick.startInstant') : t('academy.pick.start')}</span>
+              {!instant && <img className="acd-timer acd-start-timer" src="blacksmith/timer.png" alt="" draggable={false} />}
+            </button>
+            <button className="btn wide" data-action="closePick" onClick={closePick}>
+              <span className="lbl">{t('academy.back')}</span>
+            </button>
+          </CmdPanel>
+        </div>
+      </>) : (<>
+      {/* 현황판 — 농지와 같은 틀(2026-12-07 기획자): 윗줄 두 칸(건물 아이콘 + 레벨 | 개량 칸 다섯),
+          아랫줄 한 줄 요약(현재 연구 중인 책략).
+          개량 칸은 글자(「개량 0/5」) 대신 **칸 다섯**이다(2026-12-12 기획자) — 끝낸 연구가 레벨 차례로 왼쪽부터 엠블럼으로 차고,
+          남은 칸은 전투 책략 목록의 빈 칸 그림(`tactic-empty`). 엠블럼을 누르면 그 연구 한 장이 현황판 바로 아래에 뜬다 */}
+      <div className="place-panel acd-status" data-field="status" ref={statusRef}>
+        {topRow}
         {level <= 0 ? (
           <p className="hint" data-field="notBuilt">{t('academy.notBuilt')}</p>
         ) : (
           <dl className="bst-line">
             <dt>{t('academy.current')}</dt>
             <dd data-field="current" data-state={research ? 'researching' : 'idle'}>
+              {/* 연구 중이면 그 엠블럼(누르면 그 연구 한 장) + 남은 시간, 없으면 빈 칸 그림 (2026-12-12 기획자) */}
               {research && researchDef ? (
                 <span className="acd-current" data-tactic={researchDef.id}>
-                  {t('academy.current.left', {
-                    name: pickTacticName(researchDef), time: formatLeft(researchRemainingMs(profile, now)),
-                  })}
+                  <span className="acd-current-left" data-field="left">
+                    <img className="acd-timer" src="blacksmith/timer.png" alt="" draggable={false} />
+                    <span className="acd-current-time">{formatLeft(researchRemainingMs(profile, now))}</span>
+                  </span>
+                  <button type="button" className="acd-chip-btn acd-slot" data-action="peekCurrent" data-tactic={researchDef.id}
+                    aria-label={pickTacticName(researchDef)} aria-expanded={peek?.id === researchDef.id} onClick={() => openPeek(researchDef.id)}>
+                    <TacticIcon id={researchDef.id} className="acd-chip" label={pickTacticName(researchDef)} gloss />
+                  </button>
                 </span>
-              ) : <span className="acd-none">{t('academy.current.none')}</span>}
+              ) : (
+                <span className="acd-slot acd-none" data-empty="">
+                  <img src={gameIconUrl('tactic-empty')} alt={t('academy.current.none')} title={t('academy.current.none')} draggable={false} />
+                </span>
+              )}
             </dd>
           </dl>
         )}
@@ -232,11 +359,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
       {/* 명령 판 — 화면 바닥 */}
       <div className="place-body">
         {/* 공용 바닥 명령 판(2026-12-03) — 말풍선은 단추 수에 안 세게 `extra`로 */}
-        <CmdPanel className="acd-home" extra={<>
-          {/* 안 되는 이유는 학사가 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */}
-          <Say text={researchBlocked && level > 0 ? researchBlocked : null} who="school" level={profile.cityLevel} name="researchBlocked" />
-          <Say text={error} who="school" level={profile.cityLevel} name="error" repeat />
-        </>}>
+        <CmdPanel className="acd-home" extra={says}>
             {/* 연구 중이면 [연구하기] 자리에 **붉은 [연구 취소]**(`button_forcedcancel.png`) — 대장간 [제작 취소]와
                 같은 그림이다. 현황판에 붙어 있던 작은 [취소]는 이리로 옮겨 왔다(2026-09-22 기획자 지정) */}
             {research ? (
@@ -257,68 +380,12 @@ export function AcademyScreen({ profile, onBack, onChange }: {
         </CmdPanel>
 
       </div>
+      </>)}
 
-      {/* [연구하기] — 한 레벨의 주제 셋. 판은 대장간 「지급할 장수 고르기」 그대로 */}
-      {modal === 'pick' && pickLevel !== null && (
-        <div className="ofcpick-back scr-officers acd-pick-back" data-modal="academyPick" data-level={pickLevel} onClick={() => setModal(null)}>
-          <div className="ofcpick-modal" onClick={(e) => e.stopPropagation()}>
-            <section className="place-panel acd-pick-panel">
-              <div className="ofcpick-titlerow acd-titlerow">
-                <span className="ofcpick-title">{t('academy.pick.title', { level: pickLevel })}</span>
-                <button className="ofcard-close" data-action="closePickX" onClick={() => setModal(null)} aria-label={t('academy.close')}>
-                  <img className="ofcard-close-icon" src="icons/close.png" alt="" />
-                </button>
-              </div>
-              {/* 「택 1」 — 판 왼쪽에 붙는다(2026-09-22 기획자 지정). 무료·즉시는 [연구 시작]이 말한다 */}
-              <p className="acd-pick-hint" data-field="hint">{t('academy.pick.one')}</p>
-              <div className="lv-tactics">
-                {academyTopics(pickLevel).map((topic) => (
-                  <button
-                    key={topic.id}
-                    className={`opt lv-tactic-row acd-topic${picked === topic.id ? ' on' : ''}`}
-                    data-tactic={topic.id}
-                    data-picked={picked === topic.id ? '1' : '0'}
-                    onClick={() => setPicked(topic.id)}
-                  >
-                    <UpgradeText up={topic} check={(
-                      <span className="lv-check" aria-hidden="true">
-                        <img className="lv-check-icon" src="icons/confirm.png" alt="" />
-                      </span>
-                    )} />
-                  </button>
-                ))}
-              </div>
-              {/* [연구 시작] — 목록 맨 아래 한 곳. 아무것도 안 골랐으면 눌리지 않는다 */}
-              <div className="ofc-pickacts">
-                <button
-                  className="btn primary wide acd-start"
-                  data-action="startResearch"
-                  disabled={!picked || busy || (pickedCheck !== null && !pickedCheck.ok)}
-                  title={pickedCheck && !pickedCheck.ok ? reasonText(pickedCheck) : undefined}
-                  onClick={() => { if (picked) run(() => startResearchOnServer(picked), () => setModal(null)); }}
-                >
-                  {instant
-                    ? t('academy.pick.startInstant')
-                    /* 「연구 시작 ( ⏳ 1시간 )」 — 그림은 대장간 제작 시간 줄과 같은 모래시계(2026-09-22 기획자 지정) */
-                    : <>{t('academy.pick.start')} ( <img className="acd-timer" src="blacksmith/timer.png" alt="" /> <Sentence k="academy.pick.hours" vars={{ time: <Span base={ACADEMY_RESEARCH_MS} now={researchMs(profile, now)} /> }} /> )</>}
-                </button>
-                {/* 단추 안에는 단추(인장)를 못 넣어 옆에 선다 — 연구 시간을 줄인 컬렉션(설전군유) */}
-                {!instant && <CityBonusMark profile={profile} keys={['research']} atMs={now} />}
-              </div>
-            </section>
-            <CmdPanel className="frg-back">
-              <button className="btn wide" data-action="closePick" onClick={() => setModal(null)}>
-                <span className="lbl">{t('academy.close')}</span>
-              </button>
-            </CmdPanel>
-          </div>
-        </div>
-      )}
-
-      {/* 끝낸 연구 한 장 — 현황판 엠블럼을 누르면 (2026-10-23 기획자 지정 — 옛 [완료된 연구] 단추 · 나무 판을 걷었다).
+      {/* 끝낸 연구 · 연구 중인 연구 한 장 — 현황판 엠블럼을 누르면 (2026-10-23 기획자 지정 — 옛 [완료된 연구] 단추 · 나무 판을 걷었다).
           나무 판 없이 **두루마리만** 현황판 바로 아래에 뜨고, 오른쪽 아래 체크로 접는다(장수 상세의 책략 설명 팝업 `TacticModal`과 같은 꼴) */}
       {peek && (() => {
-        const d = done.find((x) => x.id === peek.id);
+        const d = done.find((x) => x.id === peek.id) ?? (researchDef?.id === peek.id ? researchDef : undefined);
         if (!d) return null;
         return (
           <div className="modal-back acd-peek-back" data-modal="academyDone" style={{ paddingTop: peek.top }} onClick={() => setPeek(null)}>
@@ -332,19 +399,51 @@ export function AcademyScreen({ profile, onBack, onChange }: {
         );
       })()}
 
-      {/* 연구 취소 확인 — 무료라 잃는 것이 없다는 것을 먼저 말한다 */}
+      {/* 연구 시작 확인 — 무엇을 · 얼마나 걸리는지 (2026-12-12 기획자 — 단추에서 「(1시간)」을 빼고 여기서 말한다) */}
+      {modal === 'start' && picked && inPick && (
+        <div className="modal-back" data-modal="academyStart" onClick={() => setModal(null)}>
+          <div className="modal frg-confirm acd-start-confirm" onClick={(e) => e.stopPropagation()}>
+            <p className="modal-ttl" ref={askTtlRef}>{t('academy.pick.start')}</p>
+            {/* 세 줄을 붙여 쓴다 — 무엇을 / ⏳ 얼마나 / 다른 둘은 못 한다 (2026-12-12 기획자) */}
+            <div className="frg-confirm-body acd-start-info" ref={askBodyRef}>
+            <p>{t('academy.start.body', { name: pickTacticName(topics[shownSheet]!) })}</p>
+            <p className="acd-start-time" data-field="startTime">
+              {instant ? t('academy.start.instant') : <>
+                {/* 연구 시간을 줄이는 컬렉션은 지금 없다(2026-12-12 확인 — 설전군유는 「제갈량 통솔+5」로 바뀌었다). 시간은 그래도 meta의
+                    `researchMs()`가 낸다 — 컬렉션이 다시 생기면 그 값이 저절로 따라온다 */}
+                {/* 「[모래시계] 1시간 소요」 한 줄 (2026-12-12 기획자) */}
+                <img className="acd-timer" src="blacksmith/timer.png" alt="" />
+                <span>{t('academy.start.time', { time: formatSpan(researchMs(profile, now)) })}</span>
+              </>}
+            </p>
+            <p data-field="startOnly">{t('academy.start.only')}</p>
+            </div>
+            <div className="frg-confirm-acts">
+              <button className="btn wide" data-action="startNo" onClick={() => setModal(null)}>
+                {t('academy.back')}
+              </button>
+              <button className="btn wide primary" data-action="startYes" disabled={busy}
+                onClick={() => run(() => startResearchOnServer(picked), () => { setModal(null); setView('home'); })}>
+                {t('academy.start.yes')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 연구 취소 확인 — 시작 확인과 같은 틀(80% · 단추 글자). [뒤로 가기] 위 · 붉은 [확인] 아래 (2026-12-12 기획자) */}
       {modal === 'cancel' && (
         <div className="modal-back" data-modal="academyCancel" onClick={() => setModal(null)}>
-          <div className="modal frg-confirm" onClick={(e) => e.stopPropagation()}>
-            <p className="modal-ttl">{t('academy.cancel.title')}</p>
-            <p className="frg-confirm-body">{t('academy.cancel.body')}</p>
+          <div className="modal frg-confirm acd-start-confirm" onClick={(e) => e.stopPropagation()}>
+            <p className="modal-ttl" ref={askTtlRef}>{t('academy.cancel.title')}</p>
+            <p className="frg-confirm-body acd-cancel-body" ref={askCancelRef}>{t('academy.cancel.body')}</p>
             <div className="frg-confirm-acts">
-              <button className="btn wide" data-action="confirmCancel" disabled={busy || !research}
-                onClick={() => run(cancelResearchOnServer, () => setModal(null))}>
-                {t('academy.cancel.ok')}
+              <button className="btn wide" data-action="keepResearch" onClick={() => setModal(null)}>
+                {t('academy.back')}
               </button>
-              <button className="btn wide primary" data-action="keepResearch" onClick={() => setModal(null)}>
-                {t('academy.cancel.keep')}
+              <button className="btn wide ghost acd-cancel-research" data-action="confirmCancel" disabled={busy || !research}
+                onClick={() => run(cancelResearchOnServer, () => setModal(null))}>
+                {t('academy.start.yes')}
               </button>
             </div>
           </div>

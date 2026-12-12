@@ -264,7 +264,6 @@ function ModePanel({ profile, mode, locked, onTurn, loss, win, left, fading }: {
               </span>
             ),
           }).map((p, i) => (typeof p === 'string' ? <span key={i} className="raid-left-txt">{p}</span> : p))}
-          <CityBonusMark profile={profile} keys={['raidResp']} atMs={raid.spawnedAt} />
         </div>
       )}
       {!locked && (

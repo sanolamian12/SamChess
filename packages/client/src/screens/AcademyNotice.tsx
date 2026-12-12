@@ -16,7 +16,7 @@ import type { PlayerProfile } from '@samchess/meta';
 import { pickTacticName, pickTacticText } from '../i18n/story.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { SchoolIcon, TacticIcon } from './TacticIcon.tsx';
+import { TacticIcon } from './TacticIcon.tsx';
 import { Celebrate } from './Celebrate.tsx';
 
 export function AcademyNotice({ profile, onOk }: {
@@ -50,7 +50,6 @@ export function AcademyNotice({ profile, onOk }: {
             {/* 머리줄 — 태학 [연구하기] 목록과 같은 표식: 연구 레벨 · 학파 칩 · 이름 (2026-09-22 지정) */}
             <p className="acd-notice-nm">
               {up.academyLevel !== undefined && <span className="acd-lv">Lv{up.academyLevel}</span>}
-              <SchoolIcon school={up.school} className="acd-school" />
               <span className="acd-name">{pickTacticName(up)}</span>
               <span className="acd-cel-mp" data-field="mp" data-mp={up.mpCost}>(MP: {up.mpCost})</span>
             </p>

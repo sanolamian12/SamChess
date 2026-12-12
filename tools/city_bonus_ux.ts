@@ -286,13 +286,16 @@ try {
   ok(`대장간 [연구 시작] 넘침 ${forgeOver}px`);
   await popup('[data-modal="forgePick"] [data-city-bonus="forge"]', rowsOf('forge'), '대장간');
 
-  step('태학 — [연구 시작]의 연구 시간: 주는 컬렉션이 없어 그대로');
+  step('태학 — [연구하기] 화면 · 연구 시작 확인 팝업의 연구 시간: 주는 컬렉션이 없어 그대로');
   await toExt('academy', '.scr-building-academy [data-action="openResearch"]');
   await page.click('[data-action="openResearch"]');
-  await page.waitForSelector('[data-modal="academyPick"] .acd-topic');
-  await page.click('[data-modal="academyPick"] .acd-topic');
+  await page.waitForSelector('[data-field="research"] .acd-sheet[data-depth="0"]');
+  await none('[data-field="research"]', '태학 [연구하기]');
+  await page.click('[data-action="startResearch"]');
+  await page.waitForSelector('[data-modal="academyStart"] [data-field="startTime"]');
   await shot('cbx-05-academy');
-  await none('[data-modal="academyPick"]', '태학 연구 시간');
+  await none('[data-modal="academyStart"]', '태학 연구 시간');
+  await page.click('[data-modal="academyStart"] [data-action="startNo"]');
 
   step('농지 · 도적떼 — 출몰 알림 · 현황판 · 도적단 퇴치');
   const raidAt = Date.now();
