@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>② 서버 기다림 — 매 로딩 그림 프롬프트</title>
+<style>
+  body { margin: 0; background: #14110d; color: #eadfc8; font: 15px/1.65 "Malgun Gothic", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 24px; color: #f1c86a; margin: 0 0 6px; }
+  h2 { font-size: 18px; color: #f1c86a; margin: 34px 0 10px; border-bottom: 1px solid #4a3d2a; padding-bottom: 6px; }
+  .sub { color: #b9ab90; margin: 0 0 20px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #4a3d2a; padding: 7px 10px; vertical-align: top; text-align: left; }
+  th { background: #241d14; color: #f1c86a; width: 150px; font-weight: 600; }
+  .card { background: #1d1811; border: 1px solid #4a3d2a; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; color: #ffd98a; }
+  .card .why { color: #b9ab90; margin: 0 0 10px; font-size: 14px; }
+  pre { white-space: pre-wrap; background: #0d0b08; border: 1px solid #3a3022; border-radius: 6px; padding: 12px 14px; margin: 0;
+        font: 13.5px/1.6 Consolas, "Malgun Gothic", monospace; color: #f3ead6; }
+  button { margin-top: 8px; background: #6b4f1d; color: #fff3d6; border: 1px solid #a88440; border-radius: 5px; padding: 5px 14px; cursor: pointer; font-weight: 700; }
+  .tag { display: inline-block; font-size: 12px; background: #3d5a3a; color: #d9f0d2; border-radius: 4px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+  .tag.opt { background: #4a4030; color: #e8dcc0; }
+  ul, ol { margin: 6px 0; padding-left: 22px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0; }
+  .step { position: relative; aspect-ratio: 393 / 852; background: linear-gradient(#7fa3c4 0 45%, #6b7d5a 45% 100%); border: 1px solid #4a3d2a; border-radius: 8px; overflow: hidden; }
+  .step b { position: absolute; left: 6px; top: 4px; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; }
+  .step .hawk { position: absolute; color: #222; font-size: 14px; text-align: center; border: 2px dashed #222; border-radius: 6px; background: #fff6; display: grid; place-items: center; }
+  .step .stroke { position: absolute; left: 12%; right: 12%; height: 6%; background: linear-gradient(90deg, transparent, #d9a63a 12% 88%, transparent); border-radius: 40%; display: grid; place-items: center; font-size: 10px; color: #2a1a00; }
+  .step p { position: absolute; left: 4px; right: 4px; bottom: 2px; margin: 0; font-size: 11.5px; line-height: 1.35; color: #fff; text-shadow: 0 1px 2px #000; background: #0008; padding: 3px; border-radius: 4px; }
+  .refs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .refs figure { margin: 0; width: 200px; background: #0d0b08; border: 1px solid #3a3022; border-radius: 6px; padding: 6px; }
+  .refs img { width: 100%; display: block; border-radius: 4px; }
+  .refs figcaption { font-size: 12px; color: #b9ab90; margin-top: 4px; word-break: break-all; }
+  .refs textarea { width: 100%; box-sizing: border-box; margin-top: 4px; background: #14110d; color: #eadfc8; border: 1px solid #3a3022; border-radius: 4px; font: 12px "Malgun Gothic"; }
+  .drop { border: 2px dashed #6b5a3d; border-radius: 8px; padding: 18px; text-align: center; color: #b9ab90; cursor: pointer; }
+  .drop.over { border-color: #f1c86a; color: #f1c86a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>② 서버 기다림 — 매 로딩 그림 프롬프트</h1>
+  <p class="sub">메인 화면 등에서 서버를 기다릴 때, 보는 사람 왼쪽 뒤에서 매가 날아들어 도시 위를 떠 있다가, 끝나면 오른쪽 위 하늘로 사라집니다.
+    낮 · 황혼 · 밤 모두 같은 그림을 씁니다. 다 만들면 <code>assets/icons/new/</code>에 넣어 주시면 굽는 도구에 붙이겠습니다.</p>
+
+  <h2>1. 움직임 (거친 그림)</h2>
+  <div class="steps">
+    <div class="step"><b>① 0초</b>
+      <div class="hawk" style="left:-8%;top:30%;width:70%;height:22%">오른쪽 날개만<br>크게</div>
+      <p>왼쪽 가운데 화면 밖에서 들어온다. 몸은 화면 밖, <b>오른쪽 날개만</b> 크게 보인다.</p></div>
+    <div class="step"><b>② 1초</b>
+      <div class="hawk" style="left:36%;top:38%;width:28%;height:8%">매</div>
+      <div class="stroke" style="top:52%">서버를 기다리는 중</div>
+      <p>1초에 걸쳐 가운데로 날아가며 작아진다 → 지금 황금 원반 크기. <b>여기서 서버를 부른다.</b> 아래에 금빛 붓선 + 글.</p></div>
+    <div class="step"><b>③ 기다림</b>
+      <div class="hawk" style="left:38%;top:36%;width:28%;height:8%">매 ↕↔</div>
+      <div class="stroke" style="top:52%">서버를 기다리는 중</div>
+      <p>날개를 편 채 위아래 · 좌우로 <b>조금씩</b> 떠 있다(날갯짓).</p></div>
+    <div class="step"><b>④ 끝</b>
+      <div class="hawk" style="left:74%;top:6%;width:14%;height:4%;font-size:10px">↗</div>
+      <div class="stroke" style="top:52%;opacity:.25"></div>
+      <p>붓선 · 글이 먼저 부드럽게 사라지고, 매가 <b>오른쪽 위 하늘</b>로 날아가 사라진다.</p></div>
+  </div>
+  <p class="sub">글은 그림에 넣지 않고 게임이 씁니다(언어 열 개). 붓선은 이미 있는 <code>assets/icons/ui/era-stroke-금.jpg</code>를 씁니다 — 새로 그릴 필요 없습니다.</p>
+
+  <h2>2. 필요한 그림</h2>
+  <table>
+    <tr><th>A. 활공 자세 <span class="tag">필수</span></th><td>날개를 활짝 편 매를 <b>뒤쪽 비스듬히 아래</b>에서 본 모습(보는 사람 머리 위를 지나 도시 쪽으로 날아가는 매). 들어올 때 · 떠 있을 때 · 나갈 때 모두 이 한 장을 키우고 줄이고 기울여 씁니다. 들어올 때 날개 하나가 화면 폭보다 크게 보이므로 <b>큰 해상도</b>(가로 2048px 이상)가 필요합니다.</td></tr>
+    <tr><th>B. 날갯짓 반복 <span class="tag">추천</span></th><td>A와 <b>같은 시점 · 같은 매</b>가 제자리에서 천천히 날갯짓하는 1~2초 반복 영상. 떠 있는 동안 살아 있어 보이게 합니다. 말 영상처럼 받아서 프레임을 잘라 굽습니다. 없으면 A 한 장을 흔드는 것만으로 갑니다.</td></tr>
+    <tr><th>C. 날아오르는 자세 <span class="tag opt">선택</span></th><td>오른쪽 위로 <b>몸을 기울이며 솟구치는</b> 모습(날개를 내리친 순간). 퇴장할 때 A를 기울여도 되지만, 이 한 장이 있으면 「떠난다」가 더 분명합니다.</td></tr>
+    <tr><th>바탕</th><td>도시 그림 위에 겹치므로 <b>배경이 투명</b>해야 합니다. 투명이 안 되는 생성기(특히 영상)는 <b>단색 초록(#00FF00)</b> 바탕으로 받아 제가 빼겠습니다. 그림자 · 땅 · 구름 없이 매만.</td></tr>
+    <tr><th>화풍</th><td>달리는 전령과 같은 <b>수묵화 붓 터치 + 만화 풍</b>. 굵은 먹선, 단순한 형태. 색은 먹색 · 갈색 깃털에 <b>부리 · 발 · 눈만 금빛</b> 조금. 밝은 하늘(낮)과 어두운 하늘(밤) 위에서 모두 보이도록 <b>윤곽선이 뚜렷</b>해야 합니다. 글자 · 낙관 · 테두리 없음.</td></tr>
+  </table>
+
+  <h2>3. 참고 그림</h2>
+  <p class="sub">참고할 그림(예: 달리는 전령 영상의 한 장면 — 화풍을 맞추려면 가장 좋습니다)을 끌어다 놓으면 모아 보입니다. 이 페이지는 그림을 어디에도 보내지 않습니다 — 생성기에 직접 첨부해 주세요. 그림마다 「무엇을 참고할지」를 적으면 프롬프트 끝에 붙어 복사됩니다.</p>
+  <div class="drop" id="drop">여기에 그림을 끌어다 놓거나 눌러서 고르기
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="refs" id="refs"></div>
+
+  <h2>4. 프롬프트</h2>
+
+  <div class="card">
+    <h3>A. 활공 자세 (이미지 생성기) <span class="tag">필수</span></h3>
+    <p class="why">Gemini · ChatGPT · Midjourney 등. 투명 배경 PNG로 받아 주세요.</p>
+<pre id="pA">A single hawk soaring with its wings fully spread, seen from behind and slightly below — rear three-quarter view, as if it has just flown over the viewer's head and is gliding away into the distance, heading slightly to the right. Both wings wide open and level, primary feathers spread like fingers at the wing tips, tail fanned out.
+Style: East Asian ink-wash painting (sumi-e) blended with a bold manga / cartoon look — strong expressive black brush outlines, simplified shapes, dry-brush feather texture. Ink-black and warm brown feathers; only the beak, talons and eye have a touch of gold. Clear, strong outline so it reads on both a bright daytime sky and a dark night sky.
+Only the hawk — no ground, no clouds, no shadow, no text, no seal stamp, no border. Transparent background (or flat pure green #00FF00 if transparency is not possible). High resolution, at least 2048 px wide, the hawk filling most of the frame with the full wingspan visible and nothing cropped.</pre>
+    <button data-copy="pA">복사</button>
+  </div>
+
+  <div class="card">
+    <h3>B. 날갯짓 반복 (영상 생성기) <span class="tag">추천</span></h3>
+    <p class="why">Runway · Veo · Kling 등. A 그림을 첫 장면(이미지→영상)으로 넣으면 같은 매가 나옵니다.</p>
+<pre id="pB">A 2-second seamless looping animation of the same hawk, seen from behind and slightly below (rear three-quarter view), hovering in place in the air. It beats its wings slowly and powerfully — one full wing beat per loop — with a slight body bob and gentle tail adjustments. The hawk stays centered and the same size in every frame; the camera does not move.
+Style: East Asian ink-wash painting (sumi-e) blended with a bold manga / cartoon look — strong black brush outlines, ink-black and warm brown feathers, a touch of gold on the beak, talons and eye.
+Background: flat solid pure green (#00FF00), completely uniform, no clouds, no shadow, no gradient. No text, no seal stamp, no border. The last frame must match the first frame for a perfect loop. Square 1:1 aspect ratio, the full wingspan always inside the frame.</pre>
+    <button data-copy="pB">복사</button>
+  </div>
+
+  <div class="card">
+    <h3>C. 날아오르는 자세 (이미지 생성기) <span class="tag opt">선택</span></h3>
+    <p class="why">A와 같은 매가 오른쪽 위로 솟구치는 한 장. A를 참고 그림으로 함께 첨부해 주세요.</p>
+<pre id="pC">The same hawk as in the attached reference, now banking and climbing steeply toward the upper right, seen from behind and below. Its body tilts up to the right, wings caught at the bottom of a powerful downstroke, tail fanned to steer, as if it is about to shoot up into the sky and disappear.
+Style: identical to the reference — East Asian ink-wash painting (sumi-e) blended with a bold manga / cartoon look, strong black brush outlines, ink-black and warm brown feathers, a touch of gold on the beak, talons and eye.
+Only the hawk — no ground, no clouds, no shadow, no text, no seal stamp, no border. Transparent background (or flat pure green #00FF00). At least 2048 px wide, nothing cropped.</pre>
+    <button data-copy="pC">복사</button>
+  </div>
+
+  <div class="card">
+    <h3>D. 한국어 설명 (사람에게 맡길 때)</h3>
+<pre id="pD">수묵화에 만화 풍을 섞은 매 그림입니다(선전포고 로딩의 달리는 전령과 같은 화풍).
+보는 사람의 머리 위를 지나 도시 쪽으로 날아가는 매를, 뒤쪽 비스듬히 아래에서 본 모습으로 그려 주세요.
+A. 날개를 활짝 편 활공 자세 한 장 — 날개 끝 깃털이 손가락처럼 벌어지고 꼬리를 펼친다. 가로 2048px 이상, 잘림 없이.
+B. (추천) 같은 매가 제자리에서 천천히 날갯짓하는 1~2초 반복 영상 — 끝과 처음이 이어지게, 카메라 고정, 정사각형.
+C. (선택) 같은 매가 오른쪽 위로 몸을 기울이며 솟구치는 한 장.
+굵은 먹선, 먹색 · 갈색 깃털, 부리 · 발 · 눈만 금빛 조금. 밝은 하늘 · 밤하늘 모두에서 보이게 윤곽을 뚜렷하게.
+매만 그리고 땅 · 구름 · 그림자 · 글자 · 낙관 · 테두리는 넣지 않습니다. 바탕은 투명(안 되면 단색 초록 #00FF00).</pre>
+    <button data-copy="pD">복사</button>
+  </div>
+
+  <h2>5. 받은 뒤 확인할 것</h2>
+  <ul>
+    <li>A · B · C가 같은 매로 보이는지(깃털 색 · 무늬 · 부리).</li>
+    <li>날개 끝 · 꼬리가 잘리지 않았는지.</li>
+    <li>바탕이 깨끗한 투명 · 단색인지(구름 · 그림자 · 그라데이션이 있으면 빼기 어렵습니다).</li>
+    <li>B가 제자리에서 도는지(매가 화면 안에서 떠돌면 게임의 흔들림과 겹쳐 어지럽습니다).</li>
+  </ul>
+</main>
+<script>
+  const refs = [];
+  const box = document.getElementById('refs');
+  const drop = document.getElementById('drop');
+  const file = document.getElementById('file');
+  function render() {
+    box.innerHTML = '';
+    refs.forEach((r, i) => {
+      const f = document.createElement('figure');
+      f.innerHTML = `<img src="${r.url}"><figcaption></figcaption><textarea rows="2" placeholder="무엇을 참고할지 (예: 붓 터치, 깃털 색)"></textarea><button>빼기</button>`;
+      f.querySelector('figcaption').textContent = r.name;
+      const ta = f.querySelector('textarea'); ta.value = r.note; ta.oninput = () => (r.note = ta.value);
+      f.querySelector('button').onclick = () => { URL.revokeObjectURL(r.url); refs.splice(i, 1); render(); };
+      box.append(f);
+    });
+  }
+  function add(files) { for (const f of files) if (f.type.startsWith('image/')) refs.push({ name: f.name, url: URL.createObjectURL(f), note: '' }); render(); }
+  drop.onclick = () => file.click();
+  file.onchange = () => { add(file.files); file.value = ''; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); };
+  function refText(korean) {
+    const noted = refs.filter((r) => r.note.trim());
+    if (!refs.length) return '';
+    if (korean) return '\n\n참고 그림(첨부):\n' + refs.map((r, i) => `${i + 1}. ${r.name}${r.note.trim() ? ' — ' + r.note.trim() : ''}`).join('\n');
+    return '\n\nReference images attached:\n' + refs.map((r, i) => `${i + 1}. ${r.name}${r.note.trim() ? ' — use for: ' + r.note.trim() : ''}`).join('\n')
+      + (noted.length ? '' : '\nUse them for overall style reference.');
+  }
+  document.querySelectorAll('button[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.copy;
+    const text = document.getElementById(id).textContent + refText(id === 'pD');
+    try { await navigator.clipboard.writeText(text); } catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    const old = b.textContent; b.textContent = '복사됨'; setTimeout(() => (b.textContent = old), 1200);
+  }));
+</script>
+</body>
+</html>

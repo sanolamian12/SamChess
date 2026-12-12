@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>선전포고 기다림 — 달리는 전령 로딩 그림 프롬프트</title>
+<style>
+  body { margin: 0; background: #14110d; color: #eadfc8; font: 15px/1.65 "Malgun Gothic", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 24px; color: #f1c86a; margin: 0 0 6px; }
+  h2 { font-size: 18px; color: #f1c86a; margin: 34px 0 10px; border-bottom: 1px solid #4a3d2a; padding-bottom: 6px; }
+  .sub { color: #b9ab90; margin: 0 0 20px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #4a3d2a; padding: 7px 10px; vertical-align: top; text-align: left; }
+  th { background: #241d14; color: #f1c86a; width: 150px; font-weight: 600; }
+  .card { background: #1d1811; border: 1px solid #4a3d2a; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; color: #ffd98a; }
+  .card .why { color: #b9ab90; margin: 0 0 10px; font-size: 14px; }
+  pre { white-space: pre-wrap; background: #0d0b08; border: 1px solid #3a3022; border-radius: 6px; padding: 12px 14px; margin: 0;
+        font: 13.5px/1.6 Consolas, "Malgun Gothic", monospace; color: #f3ead6; }
+  button { margin-top: 8px; background: #6b4f1d; color: #fff3d6; border: 1px solid #a88440; border-radius: 5px; padding: 5px 14px; cursor: pointer; font-weight: 700; }
+  button:active { transform: translateY(1px); }
+  .tag { display: inline-block; font-size: 12px; background: #3d5a3a; color: #d9f0d2; border-radius: 4px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+  ul { margin: 6px 0; padding-left: 22px; }
+  .mock { position: relative; width: 300px; height: 520px; margin: 10px auto; background: #000; border: 1px solid #4a3d2a; border-radius: 10px; overflow: hidden; }
+  .mock .scroll { position: absolute; left: 30px; right: 30px; top: 92px; height: 170px; border: 2px dashed #a88440; border-radius: 6px;
+                  display: grid; place-items: center; color: #a88440; font-size: 13px; text-align: center; }
+  .mock .run { position: absolute; left: 60px; right: 60px; top: 292px; height: 84px; border: 2px dashed #e08b4a; border-radius: 6px;
+               display: grid; place-items: center; color: #e08b4a; font-size: 12px; }
+  .mock .msg { position: absolute; left: 0; right: 0; top: 386px; text-align: center; color: #f3ead6; font-size: 13px; }
+  .mock .cmd { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; border: 2px dashed #8aa; border-radius: 6px;
+               display: grid; place-items: center; color: #8aa; font-size: 12px; }
+  .mock .mid { position: absolute; left: 0; right: 0; top: 260px; border-top: 1px dotted #555; }
+  .mock .mid::after { content: "세로 가운데"; position: absolute; right: 4px; top: -16px; font-size: 10px; color: #777; }
+  .refs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .refs figure { margin: 0; width: 200px; background: #0d0b08; border: 1px solid #3a3022; border-radius: 6px; padding: 6px; }
+  .refs img { width: 100%; display: block; border-radius: 4px; }
+  .refs figcaption { font-size: 12px; color: #b9ab90; margin-top: 4px; word-break: break-all; }
+  .refs textarea { width: 100%; box-sizing: border-box; margin-top: 4px; background: #14110d; color: #eadfc8; border: 1px solid #3a3022; border-radius: 4px; font: 12px "Malgun Gothic"; }
+  .drop { border: 2px dashed #6b5a3d; border-radius: 8px; padding: 18px; text-align: center; color: #b9ab90; cursor: pointer; }
+  .drop.over { border-color: #f1c86a; color: #f1c86a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>달리는 전령 — 로딩 그림 생성 프롬프트</h1>
+  <p class="sub">선전포고를 건 쪽의 기다림 화면에 넣는 로딩 그림입니다. 깃발을 든 전령이 말을 타고 황야를 달리는 모습을 옆에서 본 장면이 반복됩니다.
+    화풍은 수묵화에 만화 풍을 섞습니다. 다 만들면 <code>assets/</code>에 넣어 주시면 굽는 도구에 붙이겠습니다.</p>
+
+  <h2>1. 놓이는 자리 (거친 그림)</h2>
+  <div class="mock">
+    <div class="scroll">정관정요 두루마리<br>(가운데보다 20% 위)</div>
+    <div class="mid"></div>
+    <div class="run">달리는 전령 (반복)</div>
+    <div class="msg">○○○ 의 응답을 기다리는 중입니다.</div>
+    <div class="cmd">바닥 명령 판 — [취소]</div>
+  </div>
+  <p class="sub" style="text-align:center">검은 바탕 위에 바로 놓습니다(붉은 판 없음). 화면 폭의 약 60%, 가로로 긴 그림입니다.</p>
+
+  <h2>2. 요구 사항</h2>
+  <table>
+    <tr><th>장면</th><td>황야(마른 땅 · 낮은 풀 · 먼 산 실루엣)를 <b>전령 한 명</b>이 말을 타고 달립니다. 전령은 <b>등에 꽂은 깃발이나 손에 든 깃발</b>을 펄럭이고, 말발굽 뒤로 흙먼지가 날립니다. <b>옆에서 본 모습</b>입니다.</td></tr>
+    <tr><th>방향</th><td>말은 <b>화면 오른쪽</b>으로 달립니다(판 위 장수들이 오른쪽을 보는 것과 같은 방향).</td></tr>
+    <tr><th>움직임</th><td>
+      카메라가 전령을 따라갑니다 — 전령과 말은 화면 가운데에서 제자리로 달리고, <b>땅 · 풀 · 먼 산이 왼쪽으로 흘러갑니다</b>(먼 것일수록 느리게).
+      두 가지 중 쉬운 쪽으로 받겠습니다.
+      <ul>
+        <li><b>가) 짧은 반복 영상</b> — 1~2초, 끝과 처음이 이어지는 영상. 받아서 프레임으로 잘라 굽습니다. <span class="tag">추천</span></li>
+        <li><b>나) 프레임 한 줄</b> — 질주 한 주기를 <b>8칸</b>으로 나눠 가로 한 줄로 이은 그림(칸 크기 같게, 여백 없이). 이때 배경은 비우고(투명 · 검정) 전령만 그려 주시면, 흘러가는 땅은 제가 따로 붙이겠습니다.</li>
+      </ul></td></tr>
+    <tr><th>비율 · 크기</th><td>가로로 긴 <b>2:1</b>(예: 1024×512). 화면에서는 폭 약 230px로 보입니다(휴대폰 세로 393px 기준).</td></tr>
+    <tr><th>바탕 · 가장자리</th><td>화면 바탕이 검정이라, 그림의 <b>네 가장자리가 검정으로 부드럽게 사라지게</b>(먹이 번지듯) 해 주세요. 네모 테두리가 보이지 않아야 합니다.</td></tr>
+    <tr><th>화풍</th><td><b>수묵화 붓 터치 + 만화 풍</b> — 굵고 힘 있는 먹선, 단순하게 줄인 형태, 움직임을 강조한 속도선 · 흙먼지. 색은 먹색 위주에 깃발만 <b>붉은색</b>, 흙먼지는 황토빛. 글자 · 낙관 · 테두리 없음. 깃발에도 글자를 넣지 않습니다(언어 열 개에서 함께 씁니다).</td></tr>
+  </table>
+
+  <h2>3. 참고 그림</h2>
+  <p class="sub">참고할 그림을 끌어다 놓거나 눌러서 고르면 여기에 모아 보입니다. 이 페이지는 그림을 어디에도 보내지 않습니다 — 생성기에 프롬프트와 함께 직접 첨부해 주세요. 그림마다 「무엇을 참고할지」(화풍 · 자세 · 색 …)를 적어 두면 아래 프롬프트 끝에 붙어 복사됩니다.</p>
+  <div class="drop" id="drop">여기에 그림을 끌어다 놓거나 눌러서 고르기
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="refs" id="refs"></div>
+
+  <h2>4. 프롬프트</h2>
+
+  <div class="card">
+    <h3>A. 짧은 반복 영상 (영상 생성기) <span class="tag">추천</span></h3>
+    <p class="why">Runway · Veo · Kling 등 영상 생성기용 영어 프롬프트입니다.</p>
+<pre id="pA">A 2-second seamless looping animation. Side view of a lone mounted messenger galloping across a barren wilderness, riding toward the right side of the frame. The rider leans forward and carries a long red war banner that streams and flutters behind him; the horse's hooves kick up bursts of ochre dust that trail to the left.
+Tracking camera: the horse and rider stay centered and gallop in place while the dry ground, sparse grass and distant mountain silhouettes scroll to the left with parallax (farther layers move slower).
+Style: East Asian ink-wash painting (sumi-e) blended with a bold manga / cartoon look — strong expressive black brush lines, simplified shapes, dynamic speed lines and dust effects. Mostly ink-black and grey tones, the banner in vivid red, the dust warm ochre.
+The banner has no writing. No text, no seal stamp, no logo, no border. All four edges fade softly into pure black (#000000), like ink bleeding out. The last frame must match the first frame for a perfect loop. 2:1 aspect ratio.</pre>
+    <button data-copy="pA">복사</button>
+  </div>
+
+  <div class="card">
+    <h3>B. 프레임 한 줄 (이미지 생성기)</h3>
+    <p class="why">Gemini · ChatGPT · Midjourney 등 이미지 생성기용입니다. 전령만 그리고, 흘러가는 땅은 게임에서 따로 붙입니다.</p>
+<pre id="pB">A horizontal sprite sheet of 8 equal frames in a single row, no gaps between frames, showing one seamless gallop cycle of a mounted messenger, side view, riding toward the right. The rider leans forward holding a long red war banner that flutters behind him; dust puffs kick up from the hooves and trail to the left. The horse and rider stay in the same position in every frame (same ground line), only the legs, mane, banner and dust move.
+Style: East Asian ink-wash painting (sumi-e) blended with a bold manga / cartoon look — strong expressive black brush lines, simplified shapes, speed lines. Ink-black and grey tones, banner in vivid red, dust warm ochre.
+Background: fully transparent (or pure black #000000). The banner has no writing. No text, no seal stamp, no border, no frame lines. Each frame 2:1 aspect ratio.</pre>
+    <button data-copy="pB">복사</button>
+  </div>
+
+  <div class="card">
+    <h3>C. 한국어 설명 (사람에게 맡길 때)</h3>
+<pre id="pC">수묵화에 만화 풍을 섞은 로딩 그림입니다. 깃발을 든 전령 한 명이 말을 타고 황야를 달리는 모습을 옆에서 그려 주세요.
+말은 화면 오른쪽으로 달리고, 전령은 몸을 숙인 채 붉은 깃발을 뒤로 펄럭입니다. 말발굽 뒤로 황토빛 흙먼지가 튑니다.
+카메라가 따라가서 전령과 말은 가운데에서 제자리로 달리고, 땅 · 풀 · 먼 산이 왼쪽으로 흘러갑니다(먼 것일수록 느리게).
+굵고 힘 있는 먹선, 단순한 형태, 속도선. 먹색 위주에 깃발만 붉게. 깃발 · 화면에 글자 · 낙관 · 테두리는 넣지 않습니다.
+네 가장자리는 검정으로 먹이 번지듯 사라지게. 1~2초 반복 영상(끝과 처음이 이어지게), 가로 2:1.</pre>
+    <button data-copy="pC">복사</button>
+  </div>
+
+  <h2>5. 받은 뒤 확인할 것</h2>
+  <ul>
+    <li>끝과 처음이 이어지는지(반복할 때 튀지 않는지).</li>
+    <li>전령이 위아래 · 좌우로 떠돌지 않는지(화면에서 떨려 보입니다).</li>
+    <li>가장자리에 네모 테두리나 회색 띠가 없는지.</li>
+    <li>깃발에 글자가 생기지 않았는지.</li>
+  </ul>
+</main>
+<script>
+  const refs = [];
+  const box = document.getElementById('refs');
+  const drop = document.getElementById('drop');
+  const file = document.getElementById('file');
+  function render() {
+    box.innerHTML = '';
+    refs.forEach((r, i) => {
+      const f = document.createElement('figure');
+      f.innerHTML = `<img src="${r.url}"><figcaption></figcaption><textarea rows="2" placeholder="무엇을 참고할지 (예: 붓 터치, 말 자세)"></textarea><button>빼기</button>`;
+      f.querySelector('figcaption').textContent = r.name;
+      const ta = f.querySelector('textarea'); ta.value = r.note; ta.oninput = () => (r.note = ta.value);
+      f.querySelector('button').onclick = () => { URL.revokeObjectURL(r.url); refs.splice(i, 1); render(); };
+      box.append(f);
+    });
+  }
+  function add(files) { for (const f of files) if (f.type.startsWith('image/')) refs.push({ name: f.name, url: URL.createObjectURL(f), note: '' }); render(); }
+  drop.onclick = () => file.click();
+  file.onchange = () => { add(file.files); file.value = ''; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); };
+  function refText(korean) {
+    const noted = refs.filter((r) => r.note.trim());
+    if (!refs.length) return '';
+    if (korean) return '\n\n참고 그림(첨부):\n' + refs.map((r, i) => `${i + 1}. ${r.name}${r.note.trim() ? ' — ' + r.note.trim() : ''}`).join('\n');
+    return '\n\nReference images attached:\n' + refs.map((r, i) => `${i + 1}. ${r.name}${r.note.trim() ? ' — use for: ' + r.note.trim() : ''}`).join('\n')
+      + (noted.length ? '' : '\nUse them for overall style reference.');
+  }
+  document.querySelectorAll('button[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.copy;
+    const text = document.getElementById(id).textContent + refText(id === 'pC');
+    try { await navigator.clipboard.writeText(text); } catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    const old = b.textContent; b.textContent = '복사됨'; setTimeout(() => (b.textContent = old), 1200);
+  }));
+</script>
+</body>
+</html>
