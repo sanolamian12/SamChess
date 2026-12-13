@@ -85,6 +85,7 @@ import { CityRenameButton } from './CityRename.tsx';
 import { Steward } from './Steward.tsx';
 import { WarSticker } from './WarPanel.tsx';
 import { forgeCallKeys, markForgeCalled } from './forgeSeen.ts';
+import { academyCallKeys, markAcademyCalled } from './academySeen.ts';
 import { stewardTier } from '@samchess/meta';
 
 /** 그림(`main-*.jpg`)의 실제 픽셀 크기. `preserveAspectRatio`가 `cover`와 같은
@@ -305,8 +306,8 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   raid?: MainRaid | null;
   /** 병기 제작 — 도적떼 단추 밑의 초록 두루마리 [병기구 제작 m:ss] / [제작 완료] (2026-11-23 기획자). 없으면 안 그린다 */
   forge?: MainForge | null;
-  /** 태학 연구 — 도적떼와 대장간 사이의 옥색 두루마리 [책략 연구 m:ss] (2026-12-13 기획자). 없으면 안 그린다 */
-  academy?: { remainingMs: number; onGo: () => void } | null;
+  /** 태학 연구 — 도적떼와 대장간 사이의 옥색 두루마리 [태학 m:ss] / [연구 완료] (2026-12-13 기획자 — 대장간과 같은 걸음). 없으면 안 그린다 */
+  academy?: MainForge | null;
   /** 받은 선전포고 — 알림 묶음 맨 위의 [선전포고 m:ss] 스티커, 누르면 병영 (2026-12-08 기획자). 없으면 안 그린다 */
   war?: { deadline: number; onGo: () => void } | null;
 }): React.JSX.Element {
@@ -545,9 +546,12 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
           )}
           {/* 태학 연구 — 도적떼 밑 · 대장간 위 (2026-12-13 기획자 — 겹치면 도적단 · 태학 · 대장간 순). 대장간 단추와 같은 옥색 두루마리 */}
           {academy && (
-            <button className="city-forge-btn city-academy-btn" data-field="academyTimer" data-action="academyTimer" onClick={() => walkTo('academy')}>
+            <button className="city-forge-btn city-academy-btn" data-field="academyTimer" data-academy={academy.status}
+              data-action={academy.status === 'done' ? 'academyGo' : 'academyTimer'} onClick={() => walkTo('academy')}>
               <span className="lbl">{t('place.academy')}</span>
-              <span className="sub" data-field="academyLeft">{formatCountdown(academy.remainingMs)}</span>
+              {academy.status === 'crafting'
+                ? <span className="sub" data-field="academyLeft">{formatCountdown(academy.remainingMs)}</span>
+                : <span className="sub" data-field="academyDone">{t('academy.notice.title')}</span>}
             </button>
           )}
           {/* 병기 제작 — 도적떼 밑(둘이 함께면 도적떼가 위). 다 되면 [제작 완료] — 누르면 대장간으로 가 축하를 본다 */}
@@ -636,6 +640,35 @@ export function ForgeCall({ profile }: { profile: PlayerProfile }): React.JSX.El
       lines={[{ text: t('forge.readyNotice') }]}
       delayMs={700}
       onRead={() => markForgeCalled(calling)}
+      onDone={() => { setCalling(null); bump((n) => n + 1); }}
+    />
+  );
+}
+
+/**
+ * **태학 완성 부름** (2026-12-13 기획자 — 대장간과 같은 걸음). 책략 연구가 끝났는데 아직 태학에서 축하를 못 봤으면,
+ * 태학 밖의 화면에서 학사가 오른쪽 아래로 나와 「책략 연구가 완료되었습니다. 태학으로 와주세요.」라고 **연구마다 한 번** 부른다.
+ * 축하(7초)는 태학에 들어갔을 때 뜬다(`AcademyScreen`). 대장장이가 부르는 중이면 그 말이 걷힐 때까지 기다린다(`waitPopups`).
+ */
+export function AcademyCall({ profile }: { profile: PlayerProfile }): React.JSX.Element | null {
+  const [, bump] = useState(0);
+  const [calling, setCalling] = useState<string[] | null>(null);
+  const pending = academyCallKeys(profile);
+  const sig = pending.join('|');
+  useEffect(() => {
+    if (!calling && pending.length > 0) setCalling(pending);
+  }, [sig, calling]);
+  if (!calling) return null;
+  return (
+    <Steward
+      key={calling.join('|')}
+      tier={stewardTier(profile.cityLevel)}
+      speaker="school"
+      say="academyReady"
+      waitPopups
+      lines={[{ text: t('academy.readyNotice') }]}
+      delayMs={700}
+      onRead={() => markAcademyCalled(calling)}
       onDone={() => { setCalling(null); bump((n) => n + 1); }}
     />
   );

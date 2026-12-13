@@ -1353,6 +1353,7 @@
   "academy.cancel.ok": "Annulla ricerca",
   "academy.close": "Chiudi",
   "academy.notice.title": "Ricerca fatta!",
+  "academy.readyNotice": "La ricerca tattica è conclusa. Venga all'Accademia, per favore.",
   "academy.notice.apply": "Applicata a tutti gli ufficiali che conoscono {base}.",
   "academy.notice.none": "Nessun ufficiale conosce ancora {base} — chi la imparerà userà la miglioria.",
   "academy.notice.effect": "Effetto",

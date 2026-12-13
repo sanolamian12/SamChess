@@ -1353,6 +1353,7 @@
   "academy.cancel.ok": "取消研究",
   "academy.close": "關閉",
   "academy.notice.title": "研究完成！",
+  "academy.readyNotice": "策略研究已完成，請到太學來。",
   "academy.notice.apply": "已一併套用於擁有「{base}」的武將",
   "academy.notice.none": "目前沒有擁有「{base}」的武將 — 今後習得的武將將使用改良版。",
   "academy.notice.effect": "效果",

@@ -2127,6 +2127,7 @@
   "academy.cancel.ok": "연구 취소",
   "academy.close": "닫기",
   "academy.notice.title": "연구 완료",
+  "academy.readyNotice": "책략 연구가 완료되었습니다. 태학으로 와주세요.",
   "academy.notice.apply": "「{base}」 보유 장수들에게 일괄 적용됨",
   "academy.notice.none": "아직 「{base}」 보유 장수가 없다 — 앞으로 익히는 장수부터 개량형을 쓴다.",
   "academy.notice.effect": "효과",

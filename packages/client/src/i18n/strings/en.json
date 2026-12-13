@@ -1353,6 +1353,7 @@
   "academy.cancel.ok": "Cancel Research",
   "academy.close": "Close",
   "academy.notice.title": "Researched!",
+  "academy.readyNotice": "Your tactic research is done. Please come to the academy.",
   "academy.notice.apply": "Applied to all officers who know {base}.",
   "academy.notice.none": "No officer knows {base} yet — officers who learn it will use the upgrade.",
   "academy.notice.effect": "Effect",

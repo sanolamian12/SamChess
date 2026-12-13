@@ -8182,18 +8182,20 @@ button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items:
 .itm-done .itm-done-row[data-level="4"] { --lvd-stroke: url(ui/era-stroke-b-6.png); }
 .itm-done .itm-done-row[data-level="5"] { --lvd-stroke: url(ui/era-stroke-b-8.png); }
 
-/* 연구 완료(`AcademyNotice`) — 두루마리 위에 개량된 책략의 엠블럼, 아래에 이름 · MP · 효과 · 「몇 명에게 적용」 */
+/* 연구 완료(`AcademyNotice`, 태학 안) — 두루마리(`ui/scroll.png`) 위에 개량된 책략의 엠블럼, 아래는 연구마다 붓선 한 줄 「Lv1 증폭+」 (2026-12-13 기획자).
+   엠블럼 크기는 그대로(7.5rem) 두고 두루마리를 키워 종이 안에 엠블럼이 다 들게 한다 — 종이는 그림의 가운데(폭 69% · 높이 78%)라
+   무대(17rem)보다 넓게 깐다(좌우 −10% → 그림 폭 약 20rem · 종이 높이 약 11rem) */
+.acd-cel .cel-stage .cel-art { inset: 0 -10%; }
 .cel-badge .acd-cel-emblem.tac-icon { width: min(7.5rem, 34vw); height: min(7.5rem, 34vw); filter: drop-shadow(0 0 .8rem #fff8) drop-shadow(0 .3rem .6rem #000b); }
 /* 개량 표지(「+」) — 큰 엠블럼에서는 글자가 원에 비해 작고 원이 밖으로 튀어나가 어색했다. 귀퉁이 안쪽에 엠블럼 크기에 맞춰 */
 .cel-badge .acd-cel-emblem .tac-icon-plus { right: 0; bottom: 0; width: 32%; height: 32%; }
-.cel-back .acd-cel .acd-notice-item {
-  align-self: stretch; display: flex; flex-direction: column; gap: .2rem; padding: .4rem .55rem; border-radius: .3rem;
-  background: #ffffff10; box-shadow: inset 0 0 0 1px #f0c67440; animation: cel-rise .45s ease-out .8s both;
-}
-.cel-back .acd-cel .acd-notice-nm { display: flex; align-items: center; justify-content: center; gap: .3rem; margin: 0; font-size: 1.05rem; font-weight: 700; color: #f0c674; }
-.cel-back .acd-cel .acd-cel-mp { font-size: .9rem; color: #9cc2e6; }
-.cel-back .acd-cel .acd-cel-effect { margin: 0; font-size: .9rem; color: #f6ecd2; line-height: 1.35; }
-.cel-back .acd-cel .acd-notice-apply { margin: 0; font-size: .9rem; color: #e3cfa4; }
+/* 붓선 줄 — 대장간 연구 완료(`.frg-done-row`)와 같은 획 · 같은 크기. 색은 연구 레벨: 1 옥색 · 2 쪽빛 · 3 주홍 · 4 짙은 자주 · 5 금 */
+.acd-cel .acd-done-row { --lvd-stroke: url(ui/era-stroke-b-5.png); font-size: 1.05rem; }
+.acd-cel .acd-done-row[data-level="2"] { --lvd-stroke: url(ui/era-stroke-b-7.png); }
+.acd-cel .acd-done-row[data-level="3"] { --lvd-stroke: url(ui/era-stroke-b-4.png); }
+.acd-cel .acd-done-row[data-level="4"] { --lvd-stroke: url(ui/era-stroke-b-6.png); }
+.acd-cel .acd-done-row[data-level="5"] { --lvd-stroke: url(ui/era-stroke-b-8.png); }
+.acd-cel .acd-done-row + .acd-done-row { margin-top: -.15rem; }
 
 /* 금화 구매 완료(`MarketScreen`의 `GoldCelebrate`) — 보물 상자 위에 금화 주머니, 「[금화] +N」 */
 .cel-badge .gold-cel-bag { width: min(9rem, 42vw); height: auto; filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
@@ -8416,13 +8418,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    이름은 `hsp-` 접두사다(「전역 CSS에 흔한 이름을 새로 쓰지 않는다」). */
 .scr-building-hospital .place-panel.hsp-status { padding: .3rem .6rem; margin: 0 .75rem; }
 .scr-building-hospital .hsp-status .hint { text-align: center; }
-/* 현황판 아랫줄 — 치료실(최대 다섯)이 한 줄에 고르게. 한 칸 = 상태 그림 + 남은 시간(빈 방은 그림만) */
-.bst-line.hsp-wards { display: flex; justify-content: space-evenly; align-items: center; gap: .4rem; list-style: none; padding-left: 0; padding-right: 0; }
-.hsp-ward { display: inline-flex; align-items: center; gap: .2em; flex: none; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* 치료 중은 붉게(부상 표시와 같은 결), 쿨타임은 흐리게, 빈 방은 옥색 — 셋이 한눈에 갈린다 */
-.hsp-ward[data-state="healing"] { color: #9b2c1f; }
-.hsp-ward[data-state="cooldown"] { color: #6b5a45; }
-.hsp-ward[data-state="empty"] { color: #2f6b52; }
 
 /* 입원 팝업 — 판때기는 대장간 확인 팝업(`.modal.frg-confirm`)을 그대로 빌리고 폭만 넓힌다 */
 .modal.frg-confirm.hsp-pick { max-width: 21rem; width: calc(100% - 2rem); }

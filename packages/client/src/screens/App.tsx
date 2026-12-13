@@ -41,7 +41,7 @@ import type {
   AiBattleState, BattleOutcome, BattleResult, BattleRewards, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView,
 } from '@samchess/meta';
 import {
-  PRESENCE_PING_MS, aiOpponentOf, spendGrain, applyAckResearch, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
+  PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
   raidDeadline, buildingLevel, raidDay, raidLastCall,
   raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, pendingGuide,
 } from '@samchess/meta';
@@ -71,8 +71,9 @@ import { TitleScreen } from './TitleScreen.tsx';
 import { BoardScreen } from './BoardScreen.tsx';
 import { CollectionScreen } from './CollectionScreen.tsx';
 import { NewGameScreen } from './NewGameScreen.tsx';
-import { MainScreen, ForgeCall } from './MainScreen.tsx';
+import { MainScreen, ForgeCall, AcademyCall } from './MainScreen.tsx';
 import { hasUnseenForged } from './forgeSeen.ts';
+import { hasUnseenResearch } from './academySeen.ts';
 import { PlaceScreen } from './PlaceScreen.tsx';
 import { BuildingScreen } from './BuildingScreen.tsx';
 import { CityScreen } from './CityScreen.tsx';
@@ -91,8 +92,6 @@ import { TutorialBattleScreen } from './TutorialBattleScreen.tsx';
 import { TutorialListScreen } from './TutorialListScreen.tsx';
 import { RaidAlert } from './RaidAlert.tsx';
 import { RaidPrepScreen } from './RaidPrepScreen.tsx';
-import { AcademyNotice } from './AcademyNotice.tsx';
-import { ackResearchOnServer } from '../meta/city.ts';
 import { pingPresence } from '../meta/presence.ts';
 import { WarInbox } from './WarPanel.tsx';
 import type { WarBattle } from './WarPanel.tsx';
@@ -803,15 +802,8 @@ export function App(): React.JSX.Element {
     return () => clearInterval(id);
   }, [forgeResearch?.startedAt, research?.startedAt, screen.name]);
 
+  /** 태학 축하를 아직 못 봤다 — 축하는 태학 안에서 뜨고(`AcademyScreen`), 그때까지 수비군 방침 알림은 기다린다 */
   const academyNotice = (profile?.academy?.notice?.length ?? 0) > 0;
-  /** [확인] — 서버의 `notice`를 비운다. 못 닿으면 **화면에서만** 비운다(다음 접속에 한 번 더 뜬다) */
-  const ackNotice = (): void => {
-    if (!profile) return;
-    // 축하 화면(`Celebrate`)이 닫힌 뒤에 부른다 — 두 번 눌러도 화면 쪽이 한 번만 부른다
-    void ackResearchOnServer().then((next) => {
-      setProfileState(next ?? applyAckResearch(profile));
-    }, () => setProfileState(applyAckResearch(profile)));
-  };
 
 
   /** 편성 부대 목록 — 부대 현황 · 수비군 설정이 부대를 못 찾으면(비웠다) 이것으로 물러난다. 빈 칸은 곧장 부대원 편집으로 (2026-11-14) */
@@ -873,10 +865,10 @@ export function App(): React.JSX.Element {
             // 출몰 중이면 농지로(싸우는 길은 농지의 도적단 퇴치 화면 하나다, 2026-12-10), 끊긴 판이면 곧장 재개
             onFight: raid.status === 'fighting' ? fightRaid : () => setScreen({ name: 'building', building: 'farm' }),
           } : null}
-          // 태학 연구 — 연구 중이면 남은 시간(누르면 태학). 끝나면 축하 팝업이 메인에 곧장 뜨므로 「완료」 단추는 없다 (2026-12-13 기획자)
+          // 태학 연구 — 연구 중이면 남은 시간, 다 됐는데 태학에서 축하를 못 봤으면 [연구 완료]. 누르면 태학으로(거기서 축하가 뜬다 — 대장간과 같은 걸음, 2026-12-13 기획자)
           academy={profile.academy?.research
-            ? { remainingMs: researchRemainingMs(profile, forgeNow), onGo: () => setScreen({ name: 'building', building: 'academy' }) }
-            : null}
+            ? { status: 'crafting', remainingMs: researchRemainingMs(profile, forgeNow), onGo: () => setScreen({ name: 'building', building: 'academy' }) }
+            : hasUnseenResearch(profile) ? { status: 'done', remainingMs: 0, onGo: () => setScreen({ name: 'building', building: 'academy' }) } : null}
           // 대장간 연구 — 연구 중이면 남은 시간, 다 됐는데 대장간에서 축하를 못 봤으면 [연구 완료]. 누르면 대장간으로(거기서 축하가 뜬다)
           forge={profile.forge?.research
             ? { status: 'crafting', remainingMs: forgeResearchRemainingMs(profile, forgeNow), onGo: () => setScreen({ name: 'building', building: 'forge' }) }
@@ -1089,6 +1081,10 @@ export function App(): React.JSX.Element {
       {profile && !TOOLS_OFF.includes(screen.name) && !(screen.name === 'building' && screen.building === 'forge') && (
         <ForgeCall profile={profile} />
       )}
+      {/* 태학 완성 부름 — 같은 자리에서 학사가(태학 안은 빼고). 축하는 태학에 들어가야 뜬다 (2026-12-13 기획자) */}
+      {profile && !TOOLS_OFF.includes(screen.name) && !(screen.name === 'building' && screen.building === 'academy') && (
+        <AcademyCall profile={profile} />
+      )}
 
       {/* 아이콘 말풍선 — 누르면 그 아이콘의 이름이 2초 뜬다(휴대폰엔 마우스 올리기가 없다, 2026-11-23 기획자) */}
       <TapTip />
@@ -1112,11 +1108,6 @@ export function App(): React.JSX.Element {
           onToFarm={() => { closeRaidAlert(); setScreen({ name: 'building', building: 'farm' }); }}
           onClose={closeRaidAlert}
         />
-      )}
-
-      {/* 도적떼 알림이 떠 있으면 기다린다 — 둘이 겹치면 어느 [확인]이 무엇인지 모른다 */}
-      {academyNotice && profile && !raidAlert && !NO_ALERT.includes(screen.name) && (
-        <AcademyNotice profile={profile} onOk={ackNotice} />
       )}
 
       {/* 수비군 방침에 새 책략(GDD §8.8 단계 6) — 다른 알림이 없을 때만, 방침 화면에서는 안 띄운다 */}

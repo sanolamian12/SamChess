@@ -26,8 +26,9 @@
  * 그릴 뿐이다. `academy`가 **서버 소유**라 연구 시작·취소를 로컬로 계산해 `PUT`하면 되쓰인다
  * (화면에서만 연구 중인 유령). 그래서 `null`은 「아무것도 안 바뀌었다」(`server.offline`)다.
  *
- * **끝난 연구의 축하 팝업은 여기 없다** — `App.tsx`가 전투가 아닌 모든 화면에서 띄운다
- * (`AcademyNotice`). 되돌린 뒤의 즉시 연구도 그 팝업으로 알린다.
+ * **끝난 연구의 축하는 여기서 한 번** (2026-12-13 기획자 — 대장간과 같은 걸음): 태학에 들어왔을 때 `AcademyNotice`가 뜨고,
+ * 화면을 누르면(`POST /academy/ack`) 비운다. 태학 밖에서 끝나면 학사가 부른다(`AcademyCall`, `academySeen.ts`).
+ * 되돌린 뒤의 즉시 연구도 그 축하로 알린다.
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
@@ -36,14 +37,15 @@ import type { CSSProperties } from 'react';
 import { tacticById } from '@samchess/data';
 import type { TacticData } from '@samchess/data';
 import {
-  ACADEMY_MAX_LEVEL, academyLevel, academyOf, academyTopics, canStartResearch,
+  ACADEMY_MAX_LEVEL, academyLevel, academyOf, academyTopics, applyAckResearch, canStartResearch,
   isInstantResearch, nextResearch, researchMs, researchRemainingMs, upgradeDef,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import {
-  CityActionRejected, cancelResearchOnServer,
+  CityActionRejected, ackResearchOnServer, cancelResearchOnServer,
   startResearchOnServer,
 } from '../meta/city.ts';
+import { AcademyNotice } from './AcademyNotice.tsx';
 import { currentSession } from '../meta/auth.ts';
 import { pickTacticName, pickTacticText } from '../i18n/story.ts';
 import { reasonText } from '../i18n/reason.ts';
@@ -195,6 +197,12 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     })();
   };
 
+  /** 축하를 봤다 — 서버의 `notice`를 비운다. 못 닿으면 **화면에서만** 비운다(다음 접속에 한 번 더 뜬다) */
+  const ack = (): void => {
+    void ackResearchOnServer().then((p) => onChange(p ?? applyAckResearch(profile)), () => onChange(applyAckResearch(profile)));
+  };
+  const noticed = (state.notice?.length ?? 0) > 0;
+
   const topics = pickLevel !== null ? academyTopics(pickLevel) : [];
   /** 연구할 수 없게 되면(연구가 시작됐다 · 레벨이 다 찼다) [연구하기]는 현황으로 돌아간다 */
   const inPick = view === 'research' && pickLevel !== null && topics.length > 0;
@@ -244,7 +252,8 @@ export function AcademyScreen({ profile, onBack, onChange }: {
 
   /** 안 되는 이유 · 서버 대답은 학사가 말한다(2026-11-19 기획자 — 판 안에 숨었다 나타나는 줄을 걷었다) */
   const says = (<>
-    <Say text={!inPick && researchBlocked && level > 0 ? researchBlocked : null} who="school" level={profile.cityLevel} name="researchBlocked" />
+    {/* 축하가 떠 있는 동안은 말하지 않는다 — 마지막 연구의 「모두 마쳤다」가 축하 위에 겹친다(대장간과 같은 까닭) */}
+    <Say text={!inPick && researchBlocked && level > 0 && !noticed ? researchBlocked : null} who="school" level={profile.cityLevel} name="researchBlocked" />
     <Say text={error} who="school" level={profile.cityLevel} name="error" repeat />
   </>);
 
@@ -446,6 +455,9 @@ export function AcademyScreen({ profile, onBack, onChange }: {
           </div>
         </div>
       )}
+
+      {/* 연구 완료 — 태학에서 한 번(2026-12-13 기획자). 두루마리 위에 엠블럼, 아래는 연구마다 붓선 한 줄 */}
+      {noticed && <AcademyNotice profile={profile} onOk={ack} />}
 
       <BusyVeil busy={busy} scene="academy" />
     </ScreenChrome>

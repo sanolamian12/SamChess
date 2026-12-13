@@ -258,13 +258,21 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
   {
     // 태학에는 개발용 [연구 즉시 완료]가 없다(2026-12-03 기획자 — 걷었다) — 서버 쪽에서 시작 시각을 당기고 새로고침한다. 새로고침은 **메인**에
-    // 내려놓으므로 팝업도 메인에서 뜬다(전투가 아닌 모든 화면 — 그 자체가 확인할 거리다)
+    // 내려놓는다 — 메인에서는 축하가 **안 뜨고** 학사가 부른다. 태학에 들어가야 축하가 뜬다(2026-12-13 기획자 — 대장간과 같은 걸음)
     if (await page.$('[data-dev="finishResearch"]')) fail('태학에 개발용 [연구 즉시 완료]가 다시 보인다');
     const p = (await getProfile(uid))!;
     await saveProfileTrusted(uid, { ...p, academy: { ...p.academy!, research: { ...p.academy!.research!, startedAt: Date.now() - ACADEMY_RESEARCH_MS } } });
     await page.reload({ waitUntil: 'networkidle' });
     await relogin();
   }
+  await page.waitForSelector('.stw[data-say="academyReady"]', { timeout: 15_000 }).catch(() => fail('메인에서 학사가 안 불렀다'));
+  if (await page.$('.cel-back')) fail('메인에서 축하가 떴다 — 태학에서만 떠야 한다');
+  if (await page.getAttribute('[data-field="academyTimer"]', 'data-academy') !== 'done') fail('메인 알림이 [연구 완료]가 아니다');
+  await page.waitForTimeout(1_500);
+  await shot('acd-05z-call');
+  ok('메인 — 축하 없이 학사의 부름 · 알림 [태학 · 연구 완료]');
+  await page.click('[data-action="academyGo"]');
+  await page.waitForSelector('.scr-building-academy', { timeout: 15_000 });
   // 도입부(북두칠성, 2026-11-22) — 모으는 5초 동안은 태학 장면이다. 빛줄이 반쯤 이어진 때를 한 장
   // 실제 시계로 기다리면 사진이 늦게 찍혀 무대가 나온다 — 장면의 움직임을 3.9초(번지는 한가운데)에 세워 찍고 다시 돌린다(무대가 열리는 시각은 그대로 5초)
   await page.waitForSelector('.cel-back[data-phase="charge"][data-intro="academy"]', { timeout: 15_000 });
@@ -273,11 +281,37 @@ try {
   await page.evaluate(() => document.querySelector('.cin-academy')?.getAnimations({ subtree: true }).forEach((a) => a.play()));
   await page.waitForSelector('[data-modal="academyNotice"]', { timeout: 15_000 });
   await shot('acd-05-notice');
-  const count = await page.getAttribute('[data-modal="academyNotice"] [data-field="apply"]', 'data-count');
-  if (count !== '1') fail(`「일괄 적용」 인원이 1이 아니다 — ${count}`);
-  ok(`축하 팝업 — ${await page.textContent('[data-modal="academyNotice"] [data-field="apply"]')}`);
+  {
+    // 아래는 붓선 한 줄 「Lv1 증폭+」뿐 — 옥색 획 · 태학 화면의 명조(대장간 · 강화 완료와 같은 글꼴)
+    const n = await page.$eval('[data-modal="academyNotice"]', (m) => {
+      const row = m.querySelector<HTMLElement>('[data-field="doneItem"]')!;
+      return { text: row.textContent, level: row.dataset.level, stroke: getComputedStyle(row, '::before').borderImageSource,
+        rows: m.querySelectorAll('.cel > :not(.cel-stage):not(.cel-ttl):not(.cel-tap)').length,
+        font: getComputedStyle(m.querySelector('.cel-ttl')!).fontFamily, screenFont: getComputedStyle(document.querySelector('.scr-building-academy')!).fontFamily,
+        art: m.querySelector<HTMLImageElement>('.cel-art-img')!.getAttribute('src') };
+    });
+    if (!LANG && n.text !== 'Lv1 증폭+') fail(`붓선 줄 글 — ${n.text}`);
+    if (n.level !== '1' || !n.stroke.includes('era-stroke-b-5')) fail(`Lv1 붓선이 옥색이 아니다 — ${n.level} ${n.stroke}`);
+    if (n.rows !== 1) fail(`붓선 줄 밖의 줄이 남았다 — ${n.rows}`);
+    if (n.font !== n.screenFont) fail(`축하 글꼴이 태학 화면과 다르다 — ${n.font} / ${n.screenFont}`);
+    if (n.art !== 'ui/scroll.png') fail(`두루마리 그림 — ${n.art}`);
+    ok(`축하 — 「${n.text}」 옥색 붓선 한 줄 · 글꼴 ${n.font.split(',')[0]} · ${n.art}`);
+  }
   await page.waitForTimeout(1_500);   // 축하 화면(`Celebrate`)의 섬광 · 엠블럼 쾅이 끝난 뒤
   await shot('academy-notice');
+  {
+    // 엠블럼이 두루마리 종이 안에 다 든다(종이 = 그림의 x 16~85% · y 11~89%)
+    const r = await page.$eval('[data-modal="academyNotice"]', (m) => {
+      const a = m.querySelector('.cel-art-img')!.getBoundingClientRect();
+      const e = m.querySelector('.acd-cel-emblem')!.getBoundingClientRect();
+      // object-fit: contain — 그림 500×360이 상자 안에 실제로 그려진 자리
+      const k = Math.min(a.width / 500, a.height / 360); const w = 500 * k, h = 360 * k;
+      const x0 = a.left + (a.width - w) / 2, y0 = a.top + (a.height - h) / 2;
+      return { inX: e.left >= x0 + w * .16 && e.right <= x0 + w * .85, inY: e.top >= y0 + h * .11 && e.bottom <= y0 + h * .89 };
+    });
+    if (!r.inX || !r.inY) fail(`엠블럼이 두루마리 종이 밖으로 나간다 — ${JSON.stringify(r)}`);
+    ok('엠블럼이 두루마리 종이 안');
+  }
   await page.click('[data-action="academyNoticeOk"]');
   await page.waitForSelector('[data-modal="academyNotice"]', { state: 'detached', timeout: 10_000 });
   const server2 = (await getProfile(uid))!;
@@ -317,7 +351,7 @@ try {
   if (await page.getAttribute(`${RS} .acd-rs-lv`, 'data-level') !== '2') fail('제목 줄 배지가 Lv2를 안 따라온다');
   ok('[Lv2] 연구하기 · 회복+ · 결계+ · 침묵+');
 
-  step('메인 화면에서 기다리면 팝업이 뜬다 — 새로고침 없이 (끝나기 5초 전으로 당긴다)');
+  step('메인에서 기다리면 학사가 부른다(축하는 안 뜬다) → 태학에 들어가면 축하 — 새로고침 없이 (끝나기 25초 전으로 당긴다)');
   await pickTopic('hoe-bok-plus');
   await startResearch();
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
@@ -345,14 +379,22 @@ try {
     await page.waitForSelector('.city-hot[data-place="academy"][data-guide="1"]', { timeout: 3_000 });
     await page.waitForSelector('.scr-building-academy', { timeout: 15_000 });
     ok('[태학] → 산 너머 · 태학 자리 반짝임 → 태학');
-    // 축하 팝업은 태학이 아닌 화면(메인)에서 뜨는가를 보는 절이다 — 머리의 [도시로]로 다시 나간다
+    // 태학 밖(메인)에서 끝나면 학사가 부르는가를 보는 절이다 — 머리의 [도시로]로 다시 나간다
     await page.click('[data-action="home"]');
     await page.waitForSelector('.scr-main', { timeout: 10_000 });
   }
+  await page.waitForSelector('.stw[data-say="academyReady"]', { timeout: 40_000 }).catch(() => fail('메인에서 끝났는데 학사가 안 불렀다'));
+  await page.waitForTimeout(1_200);
+  if (await page.$('.cel-back')) fail('메인에서 축하가 떴다 — 태학에서만 떠야 한다');
+  await shot('acd-08-call-main');
+  ok('메인에서 끝남 → 학사의 부름(축하 없음)');
+  await page.click('[data-action="academyGo"]');
   await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="hoe-bok-plus"]', { timeout: 40_000 });
-  if (!await page.$('.scr-main')) fail('축하 팝업이 메인이 아닌 곳에서 떴다');
-  await shot('acd-08-notice-main');
-  ok('메인에서 회복+ 축하 팝업');
+  if (!await page.$('.scr-building-academy')) fail('축하가 태학이 아닌 곳에서 떴다');
+  if (await page.getAttribute('[data-modal="academyNotice"] [data-field="doneItem"]', 'data-level') !== '2') fail('Lv2 붓선 줄이 아니다');
+  await page.waitForTimeout(1_500);
+  await shot('acd-08-notice-academy');
+  ok('태학에 들어가자 회복+ 축하 · Lv2(쪽빛) 붓선');
   await page.click('[data-action="academyNoticeOk"]');
   await page.waitForSelector('[data-modal="academyNotice"]', { state: 'detached', timeout: 10_000 });
 

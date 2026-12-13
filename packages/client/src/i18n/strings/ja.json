@@ -1353,6 +1353,7 @@
   "academy.cancel.ok": "研究中止",
   "academy.close": "閉じる",
   "academy.notice.title": "研究完了!",
+  "academy.readyNotice": "策略の研究が終わりました。太学へお越しください。",
   "academy.notice.apply": "「{base}」を持つ武将たちに一括適用",
   "academy.notice.none": "まだ「{base}」を持つ武将がいない — これから習得する武将から改良版を使う。",
   "academy.notice.effect": "効果",

@@ -150,7 +150,10 @@ try {
       ...p, buildings: { ...p.buildings, academy: Math.max(1, p.buildings.academy ?? 0) },
       academy: { done: [], research: { level: 1, tactic: 'jeung-pok-plus' as TacticId, startedAt: Date.now() - ACADEMY_RESEARCH_MS - 1_000 } },
     } as PlayerProfile);
-    await page.reload({ waitUntil: 'networkidle' });
+    // 메인에서는 학사가 부르기만 한다 — 축하는 태학에 들어서야 뜬다(2026-12-13 기획자)
+    await home(page);
+    await page.click('.city-gate rect', { force: true });
+    await page.click('[data-place="academy"]', { force: true });
     await celebrate(lang, 'academyNotice', 'academy', 'academyNoticeOk');
   }
 } catch (e) {

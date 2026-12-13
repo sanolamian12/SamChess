@@ -1353,6 +1353,7 @@
   "academy.cancel.ok": "Судалгаа цуцлах",
   "academy.close": "Хаах",
   "academy.notice.title": "Судаллаа!",
+  "academy.readyNotice": "Стратегийн судалгаа дууслаа. Их сургуульд ирнэ үү.",
   "academy.notice.apply": "{base}-г мэддэг бүх жанжинд нэг дор хэрэгжсэн.",
   "academy.notice.none": "{base}-г мэддэг жанжин одоогоор алга — цаашид сурсан жанжингууд сайжруулсан хувилбарыг ашиглана.",
   "academy.notice.effect": "Нөлөө",
