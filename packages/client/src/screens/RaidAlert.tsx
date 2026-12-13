@@ -139,7 +139,8 @@ export function VsBoard({ profile, power, fight, verdict, fieldWhenNone }: {
   const p = fight ? marchProgress(fight.plan, fight.t) : 0;
   const pow = (n: number, field: string): React.JSX.Element => (
     <p className="raid-vs-pow" data-field={field} data-power={n}>
-      <GameIcon name="battle-point" label={t('raid.auto.power')} /><span className="raid-vs-pow-n">{n}</span>
+      {/* 병영의 전투력과 같은 그림(`stat-power-badge`) — 초병 둘(`battle-point`)을 갈았다 (2026-12-13 기획자) */}
+      <GameIcon name="stat-power-badge" label={t('raid.auto.power')} /><span className="raid-vs-pow-n">{n}</span>
     </p>
   );
   return (

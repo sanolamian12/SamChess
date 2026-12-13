@@ -924,6 +924,7 @@ export function App(): React.JSX.Element {
           busy={raidBusy}
           error={raidError}
           onBack={() => { setRaidError(null); setScreen({ name: 'building', building: 'farm' }); }}
+          onHome={() => { setRaidError(null); setScreen({ name: 'main', view: 'ext' }); }}
           onDirect={fightRaid}
           onAuto={autoRaid}
           onSurrender={surrenderRaid}

@@ -57,7 +57,7 @@ const REDRAW_MS = 1_000;
  */
 type Run = { plan: FightPlan; won: boolean; mode: RaidMode; left: string | null; loss: number };
 
-export function RaidPrepScreen({ profile, busy, error, onBack, onDirect, onAuto, onSurrender }: {
+export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect, onAuto, onSurrender }: {
   profile: PlayerProfile;
   /** 서버 요청이 가는 중 — 두 번 누르지 못하게 */
   busy: boolean;
@@ -65,6 +65,8 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onDirect, onAuto,
   error: string | null;
   /** [뒤로 가기] · 결말의 [확인] — 농지로 */
   onBack: () => void;
+  /** 위 [도시로] — 도시(건물이 서 있는 바깥 보기)로. 농지로 가는 것은 [뒤로 가기]다 (2026-12-13 기획자) */
+  onHome: () => void;
   /** 직접 전투 — 서버가 시드를 내고 판으로 간다(끊긴 판이면 재개) */
   onDirect: () => void;
   /** AI 자동전투 — 보여 준 예측을 보낸다. 정산되면 `true` */
@@ -128,7 +130,7 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onDirect, onAuto,
 
   return (
     <ScreenChrome backdrop={buildingBackdrop('farm')} className="scr-place scr-building-farm scr-raid-prep" account={currentSession()?.email ?? null}>
-      <PlaceBar title={t('farm.raidFight')} onHome={onBack} data={{ 'data-screen': 'raidPrep', 'data-run': run ? '1' : '0' }} />
+      <PlaceBar title={t('farm.raidFight')} onHome={onHome} data={{ 'data-screen': 'raidPrep', 'data-run': run ? '1' : '0' }} />
       <div className="place-body rdp-body">
         {raid && (
           <>

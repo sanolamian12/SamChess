@@ -43,7 +43,7 @@ import type { OfficerId, PieceType } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { pickEquipName, pickOfficerName } from '../i18n/story.ts';
 import { reasonText } from '../i18n/reason.ts';
-import { t, tParts } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
@@ -250,7 +250,7 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
       account={currentSession()?.email ?? null}
     >
       <PlaceBar title={guardsView ? t('farm.info.guardsLabel') : t('place.farm')}
-        onHome={guardsView ? () => { setError(null); setView('home'); } : onBack} />
+        onHome={onBack} />
 
       {!guardsView && (<>
       {/* 현황판 — 두 칸(레벨 | 🌾 +n/시간) 아래 「도적단 출현」, 그 아래 「파수꾼 배치」와 자리 다섯 */}
@@ -279,18 +279,12 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
                 {raidState.time === undefined
                   ? <GameIcon name={RAID_TONE_ICON[raidState.tone]} label={raidState.text} text />
                   : (
-                    /* 「출현 ((모래시계) 09:05)」 — 시각 앞에 모래시계를 끼운다 (2026-11-20 기획자) */
+                    /* (호각) (모래시계) 09:05 — 「출현 ( … )」 글자는 지웠다(2026-12-13 기획자). 글은 title · 호각의 label에 남는다 */
                     <span className="frm-raid-pending" title={raidState.text}>
                       <GameIcon name={RAID_TONE_ICON[raidState.tone]} label={raidState.text} />
-                      <span className="gic-t">
-                        {tParts<React.ReactNode>('farm.raid.pending', {
-                          time: (
-                            <span key="time" className="frm-raid-clock">
-                              <img className="frm-raid-hourglass" src="ui/cmd/endTurn.png" alt="" />
-                              <span data-field="raidLeft">{raidState.time}</span>
-                            </span>
-                          ),
-                        })}
+                      <span className="frm-raid-clock">
+                        <img className="frm-raid-hourglass" src="ui/cmd/endTurn.png" alt="" />
+                        <span data-field="raidLeft">{raidState.time}</span>
                       </span>
                     </span>
                   )}

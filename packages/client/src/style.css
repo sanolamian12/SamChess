@@ -8598,7 +8598,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 시간당 군량 — 「🌾 +2/시간」. 아이콘은 출정하기의 `.srt-grain`과 같은 그림 */
 .frm-rate { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
 /* 1.3배 (2026-09-25 둘째 지정 — 1.25em → 1.625em) */
-.frm-rate-icon { height: 1.625em; width: auto; flex: none; }
+.frm-rate-icon { height: 2.1125em; width: auto; flex: none; margin: -.25em 0; }   /* 1.3배(2026-12-13 기획자, 1.625em → 2.1125em) — 줄 높이는 그대로 */
 /*
  * 파수꾼 줄 (2026-09-25 지정) — 「파수꾼 배치 (1/1 명)」 **한 줄**, 그 아래에 판의 폭을 다 쓰는
  * **자리 다섯**(둘째 지정 — 오른쪽 남은 폭만 쓰니 칸이 작았다). 한 칸 = 등급+이름 · 초상화 ·
@@ -8637,9 +8637,11 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 }
 @media (prefers-reduced-motion: reduce) { .scr-building-farm .frm-cmd .btn.frm-alert-btn { animation: none; } }
 /* 현황판 「출현 ((모래시계) 09:05)」 — 모래시계는 글자 높이 */
-.frm-raid-pending { display: inline-flex; align-items: center; }
+/* 호각 · 모래시계 1.3배(2026-12-13 기획자 — 1.45em → 1.885em · 1.15em → 1.495em), 「출현 ( )」 글자는 지움. 음수 여백으로 줄 높이는 그대로 */
+.frm-raid-pending { display: inline-flex; align-items: center; gap: .3em; }
+.frm-raid-pending > .gic img { height: 1.885em; margin: -.22em 0; }
 .frm-raid-clock { display: inline-flex; align-items: center; gap: .1em; }
-.frm-raid-pending .frm-raid-hourglass { width: 1.15em; height: 1.15em; object-fit: contain; vertical-align: middle; }
+.frm-raid-pending .frm-raid-hourglass { width: 1.495em; height: 1.495em; object-fit: contain; vertical-align: middle; margin: -.17em 0; }
 .frm-raid-clock [data-field="raidLeft"] { font-variant-numeric: tabular-nums; }
 
 /* ── 대전 결과 (2026-10-12 화풍, `ResultScreen.tsx`) ─────────────
@@ -9037,6 +9039,13 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .raid-vs-mid { position: relative; width: 3.4rem; height: 3.4rem; display: grid; place-items: center; }
 .raid-vs-hit { position: absolute; inset: -.9rem; width: calc(100% + 1.8rem); height: calc(100% + 1.8rem); object-fit: contain; opacity: .9; pointer-events: none; }
 .raid-vs-swords { position: relative; width: 2.6rem; height: 2.6rem; object-fit: contain; filter: drop-shadow(0 1px 2px #000c); }
+/* 쌍검 + 폭발에 밝은 붉은 네온 — 1초에 한 번 페이드 인 · 아웃 (2026-12-13 기획자). 번짐은 그림 윤곽을 따라(drop-shadow) */
+.raid-vs-mid { animation: raid-vs-neon 1s ease-in-out infinite; }
+@keyframes raid-vs-neon {
+  0%, 100% { filter: drop-shadow(0 0 0 #ff3b3000); }
+  50% { filter: drop-shadow(0 0 .3rem #ff4a3a) drop-shadow(0 0 .75rem #ff2a1ecc); }
+}
+@media (prefers-reduced-motion: reduce) { .raid-vs-mid { animation: none; } }
 
 /* 「이름 : 값」 두 줄 — 콜론 뒤가 한 세로선에 맞는다(농지 현황판 `.frm-info`와 같은 짜임) */
 .raid-info {
@@ -9108,7 +9117,8 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* [자동 전투] · 예측 판의 [실행] — 금빛 두루마리(`btn-alert.png`, 두루마리 단추 공용 자르기 `12% 11%`, 2026-11-27 기획자) */
 /* 자동 전투 예측 — 대치 판 밑 전투력 한 줄 · 「승리 예상 / 패배 예상」 · 결말 한 줄 */
 .raid-vs-pow { display: inline-flex; align-items: center; gap: .2rem; margin: 0; font-weight: 800; font-size: .95rem; color: #ffe08a; font-variant-numeric: tabular-nums; }
-.raid-vs-pow .gic img { width: 1.2rem; height: 1.2rem; object-fit: contain; }
+/* 1.3배(2026-12-13 기획자, 1.35rem → 1.755rem) — 판은 안 키운다: 늘어난 .405rem을 위아래 음수 여백으로 돌려준다 */
+.raid-vs-pow .gic img { width: auto; height: 1.755rem; margin: -.2025rem 0; object-fit: contain; }
 .raid-auto-note { margin: .2rem .4rem .5rem; text-align: center; font-size: .9rem; font-weight: 700; color: #f4ecd8; word-break: keep-all; }
 /* 자동 전투 연출 (2026-11-27 기획자) — [실행] 뒤 같은 대치 판에서 8초 미니 전투(`raidFight.ts`).
    양쪽 줄이 가운데로 걸어 나와(줄 전체 `transform`) 앞뒤로 흔들리며 치고 맞다 쓰러지고, 남은 쪽의 평상 동작 뒤 큰 글씨가 찍힌다 */
@@ -9143,13 +9153,14 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* ── 도적단 퇴치 화면 (2026-12-10 기획자) — 위 대치 판(`.raid-vs`) · 가운데 「전투 방식」 판 · 바닥 명령 판 ─────────────
    판은 농지의 장부 판(`.scr-building-farm .place-panel`) 그대로다. 가운데 판은 양옆 파란 겹 꺾쇠로 방식을 돌리고,
    두 방식의 몸을 한 칸에 겹쳐 깔아 판 높이는 늘 긴 쪽이다. 연출이 시작되면 가운데 판이 흐려지고 결말 목판이 그 자리에 뜬다 */
-.scr-raid-prep .place-body.rdp-body { margin-top: 0; padding-top: .5rem; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .7rem; }
+.scr-raid-prep .place-body.rdp-body { margin-top: 0; padding-top: .3rem; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .5rem; }
 .scr-raid-prep .rdp-body > .rdp-cmd { margin-top: auto; flex: none; }
 .rdp-top { flex: none; margin: 0 .75rem; }
 .rdp-top .raid-vs { margin: 0; }
 .rdp-stage { position: relative; flex: none; }
-/* 높이는 열 언어 중 가장 긴 판(몽골어 AI 자동전투 ≈ 21.1rem)에 못 박는다 — 언어마다 판이 출렁이지 않게. 남는 자리는 말풍선 위로 */
-.scr-raid-prep .place-panel.rdp-mode { position: relative; margin: 0 .75rem; padding: .3rem .9rem .5rem; color: #2a1d10; min-height: 23.5rem; display: flex; flex-direction: column; }
+/* 높이는 내용이 정한다 — 두 방식의 몸통이 한 칸에 겹쳐(`.rdp-mode-stack`) 방식을 넘겨도 판이 안 출렁인다. 바닥은 열 언어 중 가장 긴 판(몽골어 · 스페인어, 최소사양에서 352px)에 맞춘 `min-height: 23.3rem` — 남는 자리는 말풍선 위아래로 나눈다. 옛 `min-height: 23.5rem`은
+   말풍선을 판 바닥으로 밀어 판을 키웠고, 그만큼 바닥 명령 판이 화면 밖으로 밀려 다른 화면과 바닥 간격이 달랐다 (2026-12-13 기획자) */
+.scr-raid-prep .place-panel.rdp-mode { position: relative; margin: 0 .75rem; padding: .3rem .9rem .5rem; color: #2a1d10; min-height: 23.3rem; display: flex; flex-direction: column; }
 .rdp-mode-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin: 0 0 .35rem; }
 .rdp-mode-ttl { font-size: 1.05rem; font-weight: 800; color: #5a4128; white-space: nowrap; }
 .rdp-mode-now { display: grid; justify-items: end; font-size: 1.05rem; font-weight: 800; color: #8a1c10; text-align: right; word-break: keep-all; }
@@ -9164,7 +9175,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .rdp-note .rdp-expect.is-win { color: #2c7a1d; font-weight: 800; }
 .rdp-note .rdp-expect.is-lose { color: #b3261e; font-weight: 800; }
 /* 「보상」 — 「전투 방식」과 같은 글씨. 그 밑은 출정하기 상대 판의 보상 두 칸(`.mch-foe-duo[data-field="reward"]`)과 같은 꼴 (2026-12-10 기획자) */
-.rdp-sub { margin: .55rem 0 .1rem; font-size: 1.05rem; font-weight: 800; color: #5a4128; white-space: nowrap; }
+.rdp-sub { margin: .4rem 0 .1rem; font-size: 1.05rem; font-weight: 800; color: #5a4128; white-space: nowrap; }
 .rdp-rw { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .6rem; }
 .rdp-rw-sec { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
 .rdp-rw-head {
@@ -9180,7 +9191,8 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .rdp-rw-loss { color: #a8321e; }
 .rdp-rw .cbm { margin-left: .3rem; }
 .rdp-rw-none { color: #6b5a45; }
-.raid-left.rdp-left { margin: auto auto 0; padding-top: .7rem; }
+/* 말풍선은 보상 두루마리 바로 밑에 붙는다(바닥으로 밀지 않는다, 2026-12-13 기획자) */
+.raid-left.rdp-left { margin: auto; padding-top: .3rem; }
 .rdp-side-arrow[data-dir="prev"] { left: -2rem; }
 .rdp-side-arrow[data-dir="next"] { right: -2rem; }
 /* 연출이 시작되면 가운데 판이 부드럽게 사라진다(자리는 남는다 — 결말 목판이 같은 자리에 선다) */
