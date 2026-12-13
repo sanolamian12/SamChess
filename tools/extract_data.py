@@ -907,7 +907,7 @@ TACTIC_EFFECTS = {
 # id는 `{원본 id}-plus`, `level`·`school`은 원본을 잇는다(AI가 level로 정렬한다).
 # 이름은 **원본 이름 + 「+」**라 열 언어가 저절로 따라온다 — 설명만 새로 적는다.
 # 한 번 연구에 드는 **실제** 시간(분). 연구는 무료이고 동시에 하나만 진행한다.
-ACADEMY_RESEARCH_MINUTES = 60
+ACADEMY_RESEARCH_MINUTES = 10   # 2026-12-13 기획자 — 1시간 → 10분 (대장간 FORGE_RESEARCH_MINUTES와 같은 값)
 
 ACADEMY_TOPICS: dict[int, list[str]] = {
     1: ["증폭", "반감", "공포"],
@@ -3342,6 +3342,8 @@ COLLECTION_EDITS: dict[int, dict] = {
     40: {"title": "다섯 관문, 여섯 장수", "drop": ["병기 청룡언월도"], "add": ["장료", "하후돈"],
          "fx": ("능력치", ["관우"], "통솔", 5, {})},
     41: {"title": "형제, 다시 모이다", "fx": ("능력치", ["주창"], "통솔", 5, {"with": ["관우"]})},
+    # 초선차전 — 대장간 연구 시간 −10% → 10분을 1분으로(−90%) (2026-12-13 기획자). 읽는 글은 `collectionText.ts`가 조립하는 꼴
+    57: {"title": "풀배로 화살을 빌리다", "fx": ("도시", "forge", 90, "대장간 연구 시간 10분 → 1분", {})},
     42: {"title": "화살을 뽑아 눈을 삼키다", "fx": ("능력치", ["하후돈"], "무력", 5, {})},
     46: {"title": "서서의 어머니", "drop": ["제갈량"]},
     48: {"title": "제갈량의 첫 계책", "fx": ("능력치", ["제갈량"], "MP", 2, {"vs": ["하후돈"]})},
@@ -3432,6 +3434,9 @@ def _edit_cells(fx: tuple) -> dict[str, str]:
         cells.update({"값": str(fx[1]), "효과 (읽는 글)": f"{said} 진영 SP +{fx[1]}로 시작"})
     elif kind == "참가비":
         cells.update({"값": str(fx[1]), "효과 (읽는 글)": f"{said} 출전 군량 −{fx[1]}"})
+    elif kind == "도시":
+        _k, key, value, text, _c = fx
+        cells.update({"도시 키": key, "값": str(value), "효과 (읽는 글)": text})
     else:
         fail(f"[컬렉션] 손질표의 효과 종류 「{kind}」를 모른다")
     return cells

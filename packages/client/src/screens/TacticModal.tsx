@@ -43,7 +43,7 @@ export function TacticModal({ tactic, onClose }: {
   return (
     <div className="modal-back" data-modal="tactic" onClick={onClose}>
       <div
-        className="tac-modal lv-tactic-row"
+        className="tac-modal tac-scroll lv-tactic-row"
         data-school={tactic.school}
         data-tactic={tactic.id}
         onClick={(e) => e.stopPropagation()}

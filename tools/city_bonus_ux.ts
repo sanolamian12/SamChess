@@ -292,7 +292,7 @@ try {
   await page.waitForSelector('[data-field="research"] .acd-sheet[data-depth="0"]');
   await none('[data-field="research"]', '태학 [연구하기]');
   await page.click('[data-action="startResearch"]');
-  await page.waitForSelector('[data-modal="academyStart"] [data-field="startTime"]');
+  await page.waitForSelector('[data-modal="academyStart"] [data-field="startWhat"]');
   await shot('cbx-05-academy');
   await none('[data-modal="academyStart"]', '태학 연구 시간');
   await page.click('[data-modal="academyStart"] [data-action="startNo"]');

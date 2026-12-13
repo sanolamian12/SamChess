@@ -12,7 +12,7 @@
 
 import { officerById, skillById } from '@samchess/data';
 import type { CollectionCondition, CollectionData, CollectionStat } from '@samchess/data';
-import { RAID_LOOT_PCT } from '@samchess/meta';
+import { FORGE_RESEARCH_MINUTES, RAID_LOOT_PCT, shortenMs } from '@samchess/meta';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { pickOfficerName, pickSkillName, pickStory } from '../i18n/story.ts';
@@ -70,6 +70,11 @@ export function effectLine(c: CollectionData): string {
     case 'grainFee':
       return t('collection.fx.grainFee', { cond: condition(e) ?? '', v: e.value });
     case 'city': {
+      // 대장간은 「10분 → 1분」 — 분은 규칙 상수(`FORGE_RESEARCH_MINUTES`)를 −n%로 줄인 값이다 (2026-12-13 기획자)
+      if (e.key === 'forge') {
+        const from = FORGE_RESEARCH_MINUTES;
+        return t('collection.fx.city.forge', { from, to: Math.round(shortenMs(from * 60_000, e.value) / 60_000) });
+      }
       // 「도적 1명당 10% → 9%」의 10은 계산(`raidLootPct()`)이 빼기 시작하는 바로 그 상수다
       const base = RAID_LOOT_PCT;
       return t(`collection.fx.city.${e.key}` as StringKey, { v: e.value, from: base, to: base - e.value });

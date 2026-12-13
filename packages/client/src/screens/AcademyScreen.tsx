@@ -52,7 +52,6 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { formatSpan } from './CityBonus.tsx';
 import { diffText } from './tacticDiff.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -61,6 +60,7 @@ import { tacticCondKey } from './TacticModal.tsx';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel, BuildingLevelBadge } from './LevelBadge.tsx';
 import { useAllLangLayout } from './useAllLangLayout.ts';
+import { formatSpan } from './CityBonus.tsx';
 import { gameIconUrl } from '../ui/gameIcon.ts';
 
 /** 다시 그리는 주기 — 남은 시간을 초까지 센다(「⏳ 59:12」). 판정엔 안 쓴다 */
@@ -314,7 +314,6 @@ export function AcademyScreen({ profile, onBack, onChange }: {
               onClick={() => { if (picked) { setError(null); setModal('start'); } }}
             >
               <span className="lbl">{instant ? t('academy.pick.startInstant') : t('academy.pick.start')}</span>
-              {!instant && <img className="acd-timer acd-start-timer" src="blacksmith/timer.png" alt="" draggable={false} />}
             </button>
             <button className="btn wide" data-action="closePick" onClick={closePick}>
               <span className="lbl">{t('academy.back')}</span>
@@ -389,8 +388,8 @@ export function AcademyScreen({ profile, onBack, onChange }: {
         if (!d) return null;
         return (
           <div className="modal-back acd-peek-back" data-modal="academyDone" style={{ paddingTop: peek.top }} onClick={() => setPeek(null)}>
-            <div className="tac-modal acd-peek lv-tactic-row acd-topic" data-tactic={d.id} onClick={(e) => e.stopPropagation()}>
-              <UpgradeText up={d} lead={<span className="acd-lv">Lv{d.academyLevel}</span>} />
+            <div className="tac-modal tac-scroll acd-peek lv-tactic-row acd-topic" data-tactic={d.id} onClick={(e) => e.stopPropagation()}>
+              <UpgradeText up={d} lead={<span className="acd-lv">Lv{d.academyLevel}</span>} cond />
               <button className="tac-close" data-action="closeDone" onClick={() => setPeek(null)} aria-label={t('academy.close')}>
                 <img src="icons/confirm.png" alt="" />
               </button>
@@ -404,19 +403,17 @@ export function AcademyScreen({ profile, onBack, onChange }: {
         <div className="modal-back" data-modal="academyStart" onClick={() => setModal(null)}>
           <div className="modal frg-confirm acd-start-confirm" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl" ref={askTtlRef}>{t('academy.pick.start')}</p>
-            {/* 세 줄을 붙여 쓴다 — 무엇을 / ⏳ 얼마나 / 다른 둘은 못 한다 (2026-12-12 기획자) */}
+            {/* 무엇으로 업그레이드하나(1.2배) / 다른 둘은 못 한다 / 장터에서 초기화 / ⏳ 걸리는 시간(첫 줄과 같은 크기 — 즉시면 없다) (2026-12-13 기획자) */}
             <div className="frg-confirm-body acd-start-info" ref={askBodyRef}>
-            <p>{t('academy.start.body', { name: pickTacticName(topics[shownSheet]!) })}</p>
-            <p className="acd-start-time" data-field="startTime">
-              {instant ? t('academy.start.instant') : <>
-                {/* 연구 시간을 줄이는 컬렉션은 지금 없다(2026-12-12 확인 — 설전군유는 「제갈량 통솔+5」로 바뀌었다). 시간은 그래도 meta의
-                    `researchMs()`가 낸다 — 컬렉션이 다시 생기면 그 값이 저절로 따라온다 */}
-                {/* 「[모래시계] 1시간 소요」 한 줄 (2026-12-12 기획자) */}
-                <img className="acd-timer" src="blacksmith/timer.png" alt="" />
-                <span>{t('academy.start.time', { time: formatSpan(researchMs(profile, now)) })}</span>
-              </>}
-            </p>
+            <p className="acd-start-what" data-field="startWhat">{t('academy.start.body', { name: pickTacticName(topics[shownSheet]!) })}</p>
             <p data-field="startOnly">{t('academy.start.only')}</p>
+            <p data-field="startReset">{t('academy.start.reset')}</p>
+            {!instant && (
+              <p className="acd-start-time" data-field="startTime">
+                <img className="acd-timer" src="blacksmith/timer.png" alt="" draggable={false} />
+                <span>{formatSpan(researchMs(profile, now))}</span>
+              </p>
+            )}
             </div>
             <div className="frg-confirm-acts">
               <button className="btn wide" data-action="startNo" onClick={() => setModal(null)}>

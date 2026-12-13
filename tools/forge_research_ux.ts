@@ -4,7 +4,7 @@
  *   npm run look:forge                      (휴대폰 최소사양 393×852 · 한국어)
  *   UI_LANG=mn SHOTS=<dir> npm run look:forge
  *
- * 필요한 것: `npm run dev`(5173) · `npm run server-api`(8787). 1시간을 기다릴 수 없어 **서버 쪽에서 시작 시각을 당겨** 끝낸다
+ * 필요한 것: `npm run dev`(5173) · `npm run server-api`(8787). 10분을 기다릴 수 없어 **서버 쪽에서 시작 시각을 당겨** 끝낸다
  * (`saveProfileTrusted` — 개발용 지급이 꺼져 있어도 돈다). 대장간 Lv5 · 장터 Lv1 계정을 심고 Lv1부터 Lv5까지 차례로 연구한다.
  *
  * 보는 것.
@@ -134,7 +134,7 @@ try {
       ok('취소 뒤 같은 레벨을 다시 연구');
     }
 
-    // 1시간을 당긴다 — 서버의 시작 시각을 연구 시간만큼 앞으로
+    // 10분을 당긴다 — 서버의 시작 시각을 연구 시간만큼 앞으로
     const p = (await getProfile(uid))!;
     const r = p.forge!.research!;
     await saveProfileTrusted(uid, { ...p, forge: { ...p.forge!, research: { ...r, startedAt: Date.now() - FORGE_RESEARCH_MS - 1000 } } });

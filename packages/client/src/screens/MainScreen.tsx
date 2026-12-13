@@ -79,7 +79,7 @@ import { useGuide } from './useGuide.tsx';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GameIcon } from './GameIcon.tsx';
 import { CityRenameButton } from './CityRename.tsx';
 import { Steward } from './Steward.tsx';
@@ -89,6 +89,8 @@ import { stewardTier } from '@samchess/meta';
 
 /** 그림(`main-*.jpg`)의 실제 픽셀 크기. `preserveAspectRatio`가 `cover`와 같은
     규칙으로 자르려면 SVG `viewBox`가 이 크기와 같아야 한다. */
+/** 알림 단추로 건물에 데려갈 때 그 자리가 반짝이는 시간 — CSS `city-guide-pulse`(.45초 × 2)와 같은 값 */
+const GUIDE_PULSE_MS = 900;
 const ART_W = 685;
 const ART_H = 1536;
 
@@ -286,7 +288,7 @@ export interface MainRaid {
   onFight: () => void;
 }
 
-export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, raid, forge, war }: {
+export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, raid, forge, academy, war }: {
   profile: PlayerProfile;
   /** 서버가 고친 계정으로 갈아 끼운다 — 우편 받기 뒤 */
   onChange: (next: PlayerProfile) => void;
@@ -303,6 +305,8 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   raid?: MainRaid | null;
   /** 병기 제작 — 도적떼 단추 밑의 초록 두루마리 [병기구 제작 m:ss] / [제작 완료] (2026-11-23 기획자). 없으면 안 그린다 */
   forge?: MainForge | null;
+  /** 태학 연구 — 도적떼와 대장간 사이의 옥색 두루마리 [책략 연구 m:ss] (2026-12-13 기획자). 없으면 안 그린다 */
+  academy?: { remainingMs: number; onGo: () => void } | null;
   /** 받은 선전포고 — 알림 묶음 맨 위의 [선전포고 m:ss] 스티커, 누르면 병영 (2026-12-08 기획자). 없으면 안 그린다 */
   war?: { deadline: number; onGo: () => void } | null;
 }): React.JSX.Element {
@@ -311,6 +315,26 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   /** 성 안인가 산 너머인가. **화면을 새로 만들지 않는다** — 배경과 핫스팟만 갈린다 */
   const [view, setView] = useState<CityView>(initialView ?? 'core');
   const [askLogout, setAskLogout] = useState(false);
+  /*
+   * 알림 단추(병영 · 농지 · 태학 · 대장간)를 누르면 한 걸음씩 데려간다 (2026-12-13 기획자):
+   * ① 그 건물이 다른 쪽(성 안 / 산 너머)에 있으면 그쪽으로 돌리고 → ② 그 건물 자리가 두 번 반짝이고 →
+   * ③ 평소처럼 누른 것과 같은 길(`onGo` · `onBuilding` — 들어가는 연출 `enterWithIntro`)로 들어간다
+   */
+  const [walking, setWalking] = useState<string | null>(null);
+  const guideTimers = useRef<number[]>([]);
+  useEffect(() => () => guideTimers.current.forEach((id) => clearTimeout(id)), []);
+  const walkTo = (place: 'barracks' | ExtBuildingId): void => {
+    if (walking) return;
+    const need: CityView = place === 'barracks' ? 'core' : 'ext';
+    const turn = need !== at;
+    if (turn) setView(need);
+    const later = (ms: number, f: () => void): void => { guideTimers.current.push(window.setTimeout(f, ms)); };
+    later(turn ? 450 : 0, () => setWalking(place));
+    later((turn ? 450 : 0) + GUIDE_PULSE_MS, () => {
+      setWalking(null);
+      if (place === 'barracks') onGo('barracks'); else onBuilding(place);
+    });
+  };
   const [mailOpen, setMailOpen] = useState(false);
 
   const extended = hasExtendedCity(profile);
@@ -373,6 +397,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
                 /* **스모크는 `data-*`로 건다** — 글자나 클래스로 잡으면 화풍이
                    바뀔 때 조용히 무력화된다(실제로 `.btn.ghost`가 그랬다) */
                 data-place={spot.key}
+                data-guide={walking === spot.key ? '1' : undefined}
                 x={spot.rect.x}
                 y={spot.rect.y}
                 width={spot.rect.w}
@@ -497,31 +522,42 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             <span className="stat" data-field="officers"><i><GameIcon name="tab-officer" label={t('main.officers')} /></i><b>{poolUsed(profile)}/{poolCap(profile)}</b></span>
             <span className="stat" data-field="grain"><i><GameIcon name="res-grain" label={t('main.grain')} /></i><b>{profile.grain}</b></span>
           </div>
-          {(raid || forge || war) && (
+          {(raid || forge || academy || war) && (
           <div className="city-alerts">
-          {war && <WarSticker deadline={war.deadline} onGo={war.onGo} />}
+          {/* 이름은 장소 이름이다 — 병영 · 농지 · 태학 · 대장간 (2026-12-13 기획자). 누르면 `walkTo`가 한 걸음씩 데려간다 */}
+          {war && <WarSticker deadline={war.deadline} onGo={() => walkTo('barracks')} />}
           {raid && (
             <div className="city-raid" data-field="raid" data-raid={raid.status}>
               {raid.status === 'pending' ? (
-                <button className="city-raid-btn" data-action="raidFight" disabled={raid.busy} onClick={raid.onFight}>
-                  <span className="lbl"><GameIcon name="bandit" label={t('raid.fight')} text /></span>
+                <button className="city-raid-btn" data-action="raidFight" disabled={raid.busy} onClick={() => walkTo('farm')}>
+                  <span className="lbl">{t('place.farm')}</span>
                   <span className="sub" data-field="raidLeft">{formatCountdown(raid.remainingMs)}</span>
                 </button>
               ) : (
                 <button className="city-raid-btn" data-action="raidResume" disabled={raid.busy} onClick={raid.onFight}
                   title={t('raid.status.fighting', { n: profile.raid?.bandits ?? 0 })}>
-                  <span className="lbl">{t('raid.resume')}</span>
+                  {/* 끊긴 도적떼 전투 — 농지를 거치지 않고 그 판으로 곧장 이어 간다 */}
+                  <span className="lbl">{t('place.farm')}</span>
                   <span className="sub" data-field="raidLeft">{formatCountdown(raid.remainingMs)}</span>
                 </button>
               )}
             </div>
           )}
+          {/* 태학 연구 — 도적떼 밑 · 대장간 위 (2026-12-13 기획자 — 겹치면 도적단 · 태학 · 대장간 순). 대장간 단추와 같은 옥색 두루마리 */}
+          {academy && (
+            <button className="city-forge-btn city-academy-btn" data-field="academyTimer" data-action="academyTimer" onClick={() => walkTo('academy')}>
+              <span className="lbl">{t('place.academy')}</span>
+              <span className="sub" data-field="academyLeft">{formatCountdown(academy.remainingMs)}</span>
+            </button>
+          )}
           {/* 병기 제작 — 도적떼 밑(둘이 함께면 도적떼가 위). 다 되면 [제작 완료] — 누르면 대장간으로 가 축하를 본다 */}
           {forge && (
             <button className="city-forge-btn" data-field="forgeTimer" data-forge={forge.status}
-              data-action={forge.status === 'done' ? 'forgeGo' : 'forgeTimer'} onClick={forge.onGo}>
-              <span className="lbl">{t(forge.status === 'done' ? 'forge.done.title' : 'forge.research')}</span>
-              {forge.status === 'crafting' && <span className="sub" data-field="forgeLeft">{formatCountdown(forge.remainingMs)}</span>}
+              data-action={forge.status === 'done' ? 'forgeGo' : 'forgeTimer'} onClick={() => walkTo('forge')}>
+              <span className="lbl">{t('place.forge')}</span>
+              {forge.status === 'crafting'
+                ? <span className="sub" data-field="forgeLeft">{formatCountdown(forge.remainingMs)}</span>
+                : <span className="sub" data-field="forgeDone">{t('forge.done.title')}</span>}
             </button>
           )}
           </div>

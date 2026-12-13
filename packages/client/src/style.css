@@ -2939,6 +2939,12 @@ button.lv-tactic-row {
   filter: drop-shadow(0 0 .35rem #ffd54dcc) drop-shadow(0 0 .1rem #fff7c2);
 }
 .city-hot:focus-visible { outline: none; }
+/* 알림 단추(병영 · 농지 · 태학 · 대장간)로 데려갈 때 그 건물 자리가 두 번 반짝인다 (2026-12-13 기획자) — `MainScreen`의 `GUIDE_PULSE_MS`(900)와 같은 길이 */
+.city-hot[data-guide="1"] { stroke: #ffd54d; animation: city-guide-pulse .45s ease-in-out 2; }
+@keyframes city-guide-pulse {
+  0%, 100% { filter: drop-shadow(0 0 .1rem #ffd54d66); }
+  50% { filter: drop-shadow(0 0 .8rem #ffd54d) drop-shadow(0 0 .25rem #fff7c2); }
+}
 /* 이름표 — **호버와 상관없이 늘 떠 있다**(2026-08-25 두 번째 리디자인). 모바일엔
    호버가 없어 짚기 전까지 뭐가 클릭되는 자리인지 알 길이 없었다. 그림 위 글자라
    먹색 테두리(`stroke`)로 획을 두껍게 해 밝기와 상관없이 읽힌다
@@ -7223,6 +7229,23 @@ button.chip:hover { filter: brightness(1.25); }
 }
 .tac-close img { width: 100%; height: 100%; object-fit: contain; }
 .tac-close:hover img { filter: brightness(1.2); }
+/* 책략을 눌러 보는 두루마리 (2026-12-13 기획자) — 종이는 [연구하기]의 `scroll-card.png`(textfield 원본 크기, 양끝 나무 축이 안 눌리게
+   9분할 38 60 38 66 · 두께는 .02rem/px), 발동 조건 줄을 함께 싣고, 오른쪽 아래 체크는 1.2배로 통통 튄다.
+   `TacticModal`(장수 상세 · 수비군 방침 · 랭킹) · 태학 현황판의 엠블럼 팝업이 `tac-scroll`을 단다 */
+.tac-modal.tac-scroll.lv-tactic-row {   /* 셋을 겹쳐 궁궐의 `.scr-officers .lv-tactic-row`(옛 두루마리)를 이긴다 */
+  border-width: .76rem 1.2rem .76rem 1.32rem;
+  border-image: url(ui/scroll-card.png) 38 60 38 66 fill;
+  padding: .3rem .55rem 1.95rem;
+}
+.tac-scroll .tac-close { right: .35rem; bottom: .2rem; width: 1.92rem; height: 1.92rem; animation: tac-close-bounce 1.6s ease-in-out infinite; }
+@keyframes tac-close-bounce {
+  0%, 55%, 100% { transform: translateY(0) scale(1, 1); }
+  12% { transform: translateY(-.32rem) scale(.96, 1.04); }
+  24% { transform: translateY(0) scale(1.08, .92); }
+  34% { transform: translateY(-.12rem) scale(.98, 1.02); }
+  44% { transform: translateY(0) scale(1, 1); }
+}
+@media (prefers-reduced-motion: reduce) { .tac-scroll .tac-close { animation: none; } }
 
 /* 고유기술 연출 배너 — 있을 때만, 패널 폭 전체(2026-08-27 열세 번째 지정 —
    "고유 스킬 줄은 없애고 있으면 SpecialSkills 이미지를 패널 폭 전체로").
@@ -8490,16 +8513,16 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   50% { filter: drop-shadow(0 0 .1rem #3dff8a00) drop-shadow(0 0 .2rem #1fd06a00); }
 }
 @media (prefers-reduced-motion: reduce) { .gpl-deck-sheet[data-depth="0"] > .acd-paper { animation: none; filter: drop-shadow(0 0 .3rem #3dff8aaa); } }
-/* [연구 시작] — 글은 단추 가운데, 모래시계는 단추 안 오른쪽 끝에 현황판 건물 아이콘(`--top-bld-ic`)과 같은 크기로 */
-.btn.acd-start { position: relative; }
-.btn.acd-start > .acd-start-timer { position: absolute; right: 1.6rem; top: 50%; width: var(--top-bld-ic); height: var(--top-bld-ic); margin-top: calc(var(--top-bld-ic) / -2); object-fit: contain; }
 /* 연구 시작 확인 팝업 (2026-12-12 기획자) — 폭은 화면의 80% · 단추 글은 팝업 단추(.9rem)와 바닥 명령 판(1.17rem)의 가운데 */
 .modal.frg-confirm.acd-start-confirm { width: calc((100% + 2rem) * .8); max-width: none; }   /* 가리개(`.modal-back`)의 안쪽 여백 1rem × 2를 더해 화면 폭의 80% */
 .acd-start-confirm .frg-confirm-acts .btn { font-size: 1.035rem; }
 .acd-cancel-body { white-space: pre-line; }   /* 안내 두 줄 — 문구의 \n에서 바꾼다 */
-/* 연구 시작 확인 팝업의 시간 줄 — 모래시계 · 시간이 한 줄 */
-.acd-start-time { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .3rem; }
+/* 연구 시작 확인 팝업의 안내 세 줄 — 무엇으로 업그레이드(1.2배) / 다른 둘은 못 한다 / 장터에서 초기화. 걸리는 시간은 안 적는다 (2026-12-13) */
 .acd-start-info > p { margin: 0; }   /* 세 줄을 줄 간격만 두고 붙인다 */
+.acd-start-info > .acd-start-what { font-size: 1.08rem; margin-bottom: .2rem; }   /* 본문 .9rem × 1.2 (2026-12-13 기획자) */
+.acd-start-info > .acd-start-time { display: flex; align-items: center; justify-content: center; gap: .3rem; margin-top: .45rem;
+  font-size: 1.08rem; font-variant-numeric: tabular-nums; }   /* 첫 줄과 같은 크기 */
+.acd-start-info > .acd-start-time > .acd-timer { width: 1.5em; height: 1.5em; object-fit: contain; }   /* 글자 크기에 맞춘 모래시계 */
 .acd-start-info { display: flex; flex-direction: column; justify-content: center; }
 .acd-paper .lv-tactic-label { color: #2c2013; }
 .acd-paper .lv-tactic-text { color: #4a3826; }

@@ -29,7 +29,7 @@ const MIN = 60_000;
  * 실제 데이터의 도시 효과 합 (2026-12-10 기획자 손질 — 군량 충전 · 치료 · 연구 · 응전을 주던 컬렉션이 능력치 · 참가비로 바뀌었다).
  * 그 키들의 계산은 그대로 남아 있어, 아래 시험은 **가짜 컬렉션**을 심어 옛 값 그대로 민다 — 이 파일의 프로세스 안에서만.
  */
-const REAL_SUMS = { grainRate: 0, grainCap: 2, forge: 10, heal: 0, research: 0, raidLoot: 10, raidResp: 0 };
+const REAL_SUMS = { grainRate: 0, grainCap: 2, forge: 90, heal: 0, research: 0, raidLoot: 10, raidResp: 0 };
 const REAL = COLLECTIONS.slice();
 /** 카드만 셋인 칸 — 「완성 순간 먼저 정산」 시험이 마지막 칸을 채운다 */
 const CARDS = ['yu-bi', 'gwan-u', 'jang-bi'].map((id) => ({ kind: 'card' as const, id }));
@@ -79,7 +79,7 @@ describe('데이터 — 도시 효과 일곱 키', () => {
     assert.deepEqual(
       { grainRate: sum('grainRate'), grainCap: sum('grainCap'), forge: sum('forge'), heal: sum('heal'),
         research: sum('research'), raidLoot: sum('raidLoot'), raidResp: sum('raidResp') },
-      { grainRate: 15, grainCap: 6, forge: 10, heal: 50, research: 5, raidLoot: 20, raidResp: 1 },
+      { grainRate: 15, grainCap: 6, forge: 90, heal: 50, research: 5, raidLoot: 20, raidResp: 1 },
     );
   });
 
@@ -136,12 +136,13 @@ describe('군량 — 상한 · 충전 요율', () => {
 });
 
 describe('대장간 · 태학 — 시작한 때 판정', () => {
-  it('대장간 연구 −10% — 시작 뒤에 완성한 컬렉션은 그 연구를 안 줄이고, 거두기 · doneAt이 같은 끝 시각을 본다', () => {
+  it('대장간 연구 −90%(초선차전 — 10분 → 1분, 2026-12-13) — 시작 뒤에 완성한 컬렉션은 그 연구를 안 줄이고, 거두기 · doneAt이 같은 끝 시각을 본다', () => {
     const forge = { done: [], research: { level: 1, items: ['dae-gam-do'], startedAt: T0 } };
     const full = FORGE_RESEARCH_MS;
     assert.equal(forgeResearchRemainingMs(base({ forge }), T0), full);
     const before = done(base({ forge }), [one('forge')], T0 - 1);
-    const ms = full * 0.9;
+    const ms = full * 0.1;
+    assert.equal(ms, 60_000, '10분 → 1분');
     assert.equal(forgeResearchRemainingMs(before, T0), ms);
     assert.equal(collectForgeResearch(before, T0 + ms - 1), before, '아직');
     assert.deepEqual(collectForgeResearch(before, T0 + ms).forge!.done, [{ level: 1, items: ['dae-gam-do'], doneAt: T0 + ms }]);

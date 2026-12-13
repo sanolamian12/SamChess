@@ -28,8 +28,8 @@ import { cityBonus, shortenMs } from './cityBonus.ts';
 import type { ForgeState, MetaResult, PlayerProfile, ReasonParams } from './types.ts';
 import { rejectWith } from './reject.ts';
 
-/** 한 번 연구에 드는 실제 시간 — 태학과 같은 1시간(기획자 지정). 규칙 상수는 코드에 둔다 */
-export const FORGE_RESEARCH_MINUTES = 60;
+/** 한 번 연구에 드는 실제 시간 — 태학과 같은 10분(2026-12-13 기획자 — 1시간에서 줄임). 규칙 상수는 코드에 둔다 */
+export const FORGE_RESEARCH_MINUTES = 10;
 export const FORGE_RESEARCH_MS: number = FORGE_RESEARCH_MINUTES * 60_000;
 
 /**

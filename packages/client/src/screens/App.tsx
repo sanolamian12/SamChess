@@ -794,13 +794,14 @@ export function App(): React.JSX.Element {
     const id = setTimeout(() => setProfileState((p) => (p ? syncCity(p, Date.now()) : p)), left + 300);
     return () => clearTimeout(id);
   }, [forgeResearch?.startedAt, forgeResearch?.level]);
+  // 태학 연구도 메인에 남은 시간 단추를 띄우므로(2026-12-13 기획자) 둘 중 하나라도 있으면 1초마다 다시 그린다
   const [forgeNow, setForgeNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!forgeResearch || screen.name !== 'main') return;
+    if ((!forgeResearch && !research) || screen.name !== 'main') return;
     setForgeNow(Date.now());
     const id = setInterval(() => setForgeNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [forgeResearch?.startedAt, screen.name]);
+  }, [forgeResearch?.startedAt, research?.startedAt, screen.name]);
 
   const academyNotice = (profile?.academy?.notice?.length ?? 0) > 0;
   /** [확인] — 서버의 `notice`를 비운다. 못 닿으면 **화면에서만** 비운다(다음 접속에 한 번 더 뜬다) */
@@ -872,6 +873,10 @@ export function App(): React.JSX.Element {
             // 출몰 중이면 농지로(싸우는 길은 농지의 도적단 퇴치 화면 하나다, 2026-12-10), 끊긴 판이면 곧장 재개
             onFight: raid.status === 'fighting' ? fightRaid : () => setScreen({ name: 'building', building: 'farm' }),
           } : null}
+          // 태학 연구 — 연구 중이면 남은 시간(누르면 태학). 끝나면 축하 팝업이 메인에 곧장 뜨므로 「완료」 단추는 없다 (2026-12-13 기획자)
+          academy={profile.academy?.research
+            ? { remainingMs: researchRemainingMs(profile, forgeNow), onGo: () => setScreen({ name: 'building', building: 'academy' }) }
+            : null}
           // 대장간 연구 — 연구 중이면 남은 시간, 다 됐는데 대장간에서 축하를 못 봤으면 [연구 완료]. 누르면 대장간으로(거기서 축하가 뜬다)
           forge={profile.forge?.research
             ? { status: 'crafting', remainingMs: forgeResearchRemainingMs(profile, forgeNow), onGo: () => setScreen({ name: 'building', building: 'forge' }) }

@@ -74,17 +74,28 @@ async function relogin(): Promise<void> {
 /** [연구하기] 화면(2026-12-12 — 팝업이 아니라 화면의 둘째 모습) */
 const RS = '[data-field="research"]';
 /**
- * [연구 시작] → 확인 팝업(무엇을 · 걸리는 시간, 2026-12-12 기획자) → [연구 시작]. 팝업의 시간 줄은 즉시 완료면 그 문구, 아니면 모래시계 + 시간
+ * [연구 시작] → 확인 팝업 → [확인]. 팝업 — 무엇으로 업그레이드(1.2배) / 다른 둘은 못 한다 / 장터에서 초기화 / ⏳ 10분(첫 줄과 같은 크기,
+ * 즉시면 없다). 단추에는 시간을 안 적는다 (2026-12-13 기획자)
  */
 async function startResearch(): Promise<void> {
   const instant = await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1';
   await page.click('[data-action="startResearch"]');
   await page.waitForSelector('[data-modal="academyStart"] .acd-start-info[data-all-lang="1"]');
-  if (!await page.$('[data-modal="academyStart"] .acd-start-info > [data-field="startTime"] + [data-field="startOnly"]')) fail('시작 팝업에 「다른 두 책략은 연구 불가」 줄이 시간 줄 밑에 없다');
-  console.log(`  · 시작 팝업 높이 ${await page.$eval('[data-modal="academyStart"] .modal', (e) => e.getBoundingClientRect().height.toFixed(1))}px (${await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1' ? '즉시' : '1시간'})`);
-  const timed = !!await page.$('[data-modal="academyStart"] [data-field="startTime"] .acd-timer');
+  const info = await page.$eval('[data-modal="academyStart"] .acd-start-info', (el) => {
+    const kids = [...el.children].map((c) => c.getAttribute('data-field'));
+    const size = (f: string) => parseFloat(getComputedStyle(el.querySelector(`[data-field="${f}"]`)!).fontSize);
+    const time = el.querySelector('[data-field="startTime"]');
+    return { kids, ratio: size('startWhat') / size('startOnly'), timeSame: !time || size('startTime') === size('startWhat'),
+      timeText: time?.textContent ?? '', timer: !!el.closest('.modal')!.querySelector('.acd-timer'),
+      h: el.closest('.modal')!.getBoundingClientRect().height };
+  });
+  const want = instant ? 'startWhat,startOnly,startReset' : 'startWhat,startOnly,startReset,startTime';
+  if (info.kids.join() !== want) fail(`시작 팝업 줄 — ${info.kids}`);
+  if (Math.abs(info.ratio - 1.2) > .02) fail(`첫 줄이 1.2배가 아니다 — ${info.ratio.toFixed(3)}`);
+  if (info.timer === instant) fail(`시작 팝업 모래시계 — 즉시 ${instant} · 모래시계 ${info.timer}`);
+  if (!info.timeSame) fail('시간 줄이 첫 줄과 크기가 다르다');
+  console.log(`  · 시작 팝업 높이 ${info.h.toFixed(1)}px (${instant ? '즉시' : `기다림 「${info.timeText}」`}) · 첫 줄 ×${info.ratio.toFixed(2)}`);
   await shot(instant ? 'acd-start-confirm-instant' : 'acd-start-confirm');
-  if (timed === instant) fail(`확인 팝업의 시간 줄이 어긋났다 — 즉시 ${instant} · 모래시계 ${timed}`);
   await page.click('[data-modal="academyStart"] [data-action="startYes"]');
 }
 /** 맨 위 두루마리를 그 주제로 — 오른쪽 겹 꺾쇠로 넘긴다(맨 위 장 = 고른 주제) */
@@ -182,24 +193,23 @@ try {
       const lv = box('.acd-rs-lv');
       const ttl = box('.acd-rs-ttl');
       const sizer = document.querySelector('.acd-deck-sizer') as HTMLElement;
-      const img = document.querySelector('[data-action="startResearch"] .acd-timer') as HTMLImageElement | null;
       return {
         embOff: Math.abs(head.right - emb.right), lvLeft: lv.right <= ttl.left + 1,
-        fixed: sizer.style.minHeight, timerLoaded: !!img && img.complete && img.naturalWidth > 0,
+        fixed: sizer.style.minHeight,
       };
     });
     if (lay.embOff > 2) fail(`엠블럼이 제목 줄 오른쪽 끝이 아니다 — ${lay.embOff}px`);
     if (!lay.lvLeft) fail('레벨 배지가 「연구하기」 왼쪽이 아니다');
     if (!lay.fixed) fail('두루마리 높이가 열 언어로 안 박혔다');
-    if (!lay.timerLoaded) fail('모래시계 그림(blacksmith/timer.png)이 안 읽혔다');
-    ok(`엠블럼 오른쪽(${lay.embOff.toFixed(1)}px) · 배지 왼쪽 · 두루마리 ${lay.fixed} · 모래시계 그림 읽힘`);
+    ok(`엠블럼 오른쪽(${lay.embOff.toFixed(1)}px) · 배지 왼쪽 · 두루마리 ${lay.fixed}`);
   }
 
-  step('증폭+(맨 위) → [연구 시작 (1시간)] → 현황판에 「연구 중」');
+  step('증폭+(맨 위) → [연구 시작] → 현황판에 「연구 중」');
   await shot('acd-03-picked');
   const startLabel = await page.textContent('[data-action="startResearch"]');
   if (startLabel?.includes('1')) fail(`[연구 시작] 단추에 시간이 남아 있다 — ${startLabel}`);
-  if (!await page.$('[data-action="startResearch"] .acd-timer')) fail('모래시계가 없다');
+  if (await page.$('[data-action="startResearch"] .acd-timer')) fail('[연구 시작]에 모래시계가 남아 있다');
+  if (await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1') fail('처음 연구가 즉시로 나왔다');
   await startResearch();
   await page.waitForSelector(RS, { state: 'detached', timeout: 10_000 });
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
@@ -280,6 +290,9 @@ try {
   step('현황판 엠블럼 → 끝낸 연구 한 장 (2026-10-23 — 옛 [완료된 연구] 판)');
   await page.click('[data-field="researched"] [data-action="peekDone"][data-tactic="jeung-pok-plus"]');
   await page.waitForSelector('[data-modal="academyDone"] .acd-peek[data-tactic="jeung-pok-plus"] .acd-new');
+  if (!await page.$('[data-modal="academyDone"] .acd-peek.tac-scroll [data-field="cond"]')) fail('엠블럼 두루마리에 발동 조건 줄이 없다');
+  await page.waitForSelector('.scr-building-academy', { state: 'visible' });
+  await page.waitForTimeout(1500);   // 로딩 장면이 걷힌 뒤 찍는다
   await shot('acd-06-done');
   {
     // 두루마리만(나무 판 없이) 현황판 **바로 아래**에 — 위로 겹치지 않고 멀리 떨어지지도 않는다
@@ -310,18 +323,40 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-field="current"]')?.getAttribute('data-state') === 'researching');
   {
     const p = (await getProfile(uid))!;
-    await saveProfileTrusted(uid, { ...p, academy: { ...p.academy!, research: { ...p.academy!.research!, startedAt: Date.now() - ACADEMY_RESEARCH_MS + 5_000 } } });
+    // 메인의 알림 묶음 순서도 함께 본다 — 대장간 연구를 하나 걸어 둔다(도적단 · 태학 · 대장간 순, 2026-12-13 기획자)
+    await saveProfileTrusted(uid, { ...p,
+      academy: { ...p.academy!, research: { ...p.academy!.research!, startedAt: Date.now() - ACADEMY_RESEARCH_MS + 25_000 } },
+      forge: { done: [], ...p.forge, research: { level: 1, items: ['dae-gam-do'], startedAt: Date.now() } } });
   }
   await page.reload({ waitUntil: 'networkidle' });
   await relogin();
   if (await page.$('[data-modal="academyNotice"]')) fail('아직 안 끝났는데 팝업이 떴다');
-  await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="hoe-bok-plus"]', { timeout: 15_000 });
+  {
+    await page.waitForSelector('.city-alerts [data-field="academyTimer"]', { timeout: 5_000 }).catch(async (e) => { await shot('acd-07-fail'); throw e; });
+    const order = await page.$$eval('.city-alerts > *', (els) => els.map((e) => e.getAttribute('data-field')));
+    const left = await page.textContent('[data-field="academyLeft"]');
+    await shot('acd-07-main-timer');
+    if (order.join() !== 'academyTimer,forgeTimer') fail(`메인 알림 순서 — ${order}`);
+    if (!/^0:[0-2]\d$/.test(left ?? '')) fail(`태학 남은 시간 — ${left}`);
+    ok(`메인 알림 [태학 ${left}] → [대장간] 순`);
+    // 누르면 한 걸음씩 — 산 너머로 돌고 → 태학 자리가 반짝이고 → 태학에 들어간다 (2026-12-13 기획자)
+    if (!LANG && await page.textContent('[data-field="academyTimer"] .lbl') !== '태학') fail('알림 이름이 「태학」이 아니다');
+    await page.click('[data-action="academyTimer"]');
+    await page.waitForSelector('.city-hot[data-place="academy"][data-guide="1"]', { timeout: 3_000 });
+    await page.waitForSelector('.scr-building-academy', { timeout: 15_000 });
+    ok('[태학] → 산 너머 · 태학 자리 반짝임 → 태학');
+    // 축하 팝업은 태학이 아닌 화면(메인)에서 뜨는가를 보는 절이다 — 머리의 [도시로]로 다시 나간다
+    await page.click('[data-action="home"]');
+    await page.waitForSelector('.scr-main', { timeout: 10_000 });
+  }
+  await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="hoe-bok-plus"]', { timeout: 40_000 });
+  if (!await page.$('.scr-main')) fail('축하 팝업이 메인이 아닌 곳에서 떴다');
   await shot('acd-08-notice-main');
   ok('메인에서 회복+ 축하 팝업');
   await page.click('[data-action="academyNoticeOk"]');
   await page.waitForSelector('[data-modal="academyNotice"]', { state: 'detached', timeout: 10_000 });
 
-  step('되돌리기(둔갑천서 같은 아이템) 뒤 — Lv1부터 · 끝냈던 레벨(둘)까지는 기다림 없이, 그 위는 1시간');
+  step('되돌리기(둔갑천서 같은 아이템) 뒤 — Lv1부터 · 끝냈던 레벨(둘)까지는 기다림 없이, 그 위는 10분');
   {
     // 상점 칸이 아직 없어 서버의 같은 규칙(`applyResetAcademy`)을 직접 부른다 — `POST /academy/reset`이 부르는 그 함수
     const p = (await getProfile(uid))!;
@@ -334,7 +369,7 @@ try {
   await page.click('[data-action="openResearch"]');
   await page.waitForSelector(`${RS}[data-level="1"]`);
   const instantLabel = await page.textContent('[data-action="startResearch"]');
-  if (await page.$('[data-action="startResearch"] .acd-timer')) fail('즉시인데 모래시계가 있다');
+  if (await page.getAttribute('[data-action="startResearch"]', 'data-instant') !== '1') fail('되돌린 뒤 Lv1이 즉시가 아니다');
   await shot('acd-09-pick-instant');
   await pickTopic('ban-gam-plus');
   await startResearch();
@@ -345,10 +380,10 @@ try {
   await page.waitForSelector('[data-modal="academyNotice"]', { state: 'detached', timeout: 10_000 });
   if (!await page.$('[data-field="researched"] .acd-chip[data-tactic="ban-gam-plus"]')) fail('반감+ 칩이 없다');
   ok('반감+ 칩 — 다음은 Lv2부터 다시');
-  // 되돌리기 전에 끝낸 것은 Lv1·Lv2 둘 — Lv2도 즉시, Lv3(태학 Lv3이지만 안 해 봤다)은 1시간
+  // 되돌리기 전에 끝낸 것은 Lv1·Lv2 둘 — Lv2도 즉시, Lv3(태학 Lv3이지만 안 해 봤다)은 10분
   await page.click('[data-action="openResearch"]');
   await page.waitForSelector(`${RS}[data-level="2"]`);
-  if (await page.$('[data-action="startResearch"] .acd-timer')) fail('끝냈던 Lv2인데 모래시계가 있다');
+  if (await page.getAttribute('[data-action="startResearch"]', 'data-instant') !== '1') fail('끝냈던 Lv2인데 즉시가 아니다');
   await pickTopic('chim-muk-plus');
   await startResearch();
   await page.waitForSelector('[data-modal="academyNotice"] [data-tactic="chim-muk-plus"]', { timeout: 10_000 });
@@ -356,10 +391,10 @@ try {
   await page.waitForSelector('[data-modal="academyNotice"]', { state: 'detached', timeout: 10_000 });
   await page.click('[data-action="openResearch"]');
   await page.waitForSelector(`${RS}[data-level="3"]`);
-  if (!await page.$('[data-action="startResearch"] .acd-timer')) fail('안 해 본 Lv3인데 즉시다');
+  if (await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1') fail('안 해 본 Lv3인데 즉시다');
   await shot('acd-10-pick-lv3-wait');
   await page.click('[data-action="closePick"]');
-  ok('Lv2 즉시 · 안 해 본 Lv3은 1시간(모래시계)');
+  ok('Lv2 즉시 · 안 해 본 Lv3은 기다림');
 
   if (errors.length) fail(`콘솔 오류 — ${errors.join(' | ')}`);
   console.log('\n✓ 태학 UX 한 바퀴 완주');

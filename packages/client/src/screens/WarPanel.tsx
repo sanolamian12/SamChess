@@ -349,7 +349,8 @@ export function WarSticker({ deadline, onGo }: { deadline: number; onGo: () => v
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(id); }, []);
   return (
     <button className="city-raid-btn city-war-btn" data-field="warSticker" data-action="warGo" onClick={onGo}>
-      <span className="lbl">{t('war.sticker')}</span>
+      {/* 이름은 장소 이름 — 누르면 병영으로 데려간다 (2026-12-13 기획자 — 알림 넷이 병영 · 농지 · 태학 · 대장간) */}
+      <span className="lbl">{t('place.barracks')}</span>
       <span className="sub" data-field="warStickerLeft">{formatCountdown(deadline - performance.now())}</span>
     </button>
   );
