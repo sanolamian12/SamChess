@@ -57,6 +57,7 @@ import { GlowGrade } from '../GlowGrade.tsx';
 import { LevelBadge } from '../LevelBadge.tsx';
 import { OfficerActionArt } from '../OfficerArt.tsx';
 import { RespecDone } from './RespecDone.tsx';
+import { Celebrate } from '../Celebrate.tsx';
 import type { ServerCall } from './parts.tsx';
 import { GameIcon } from '../GameIcon.tsx';
 import { useAllLangLayout } from '../useAllLangLayout.ts';
@@ -290,7 +291,21 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         </div>
       </section>
 
-      {step?.at === 'done' && (
+      {/* 철조망 구매 완료 — 전투 아이템 구매와 같은 금화 분수 도입부 → 물자 상자 앞에 철조망이 「쑥」 (2026-12-14 기획자) */}
+      {step?.at === 'done' && step.good === 'wire' && (
+        <Layer>
+          <Celebrate modal="goodsDone" intro="coins" tier="small" className="itm-done" title={t('market.goods.wire.done')}
+            art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
+            badge={<img className="itm-cel-good" src="market/wire.png" alt="" />}
+            tone="gold" okAction="goodsClose" onClose={() => setStep(null)}>
+            <p className="lvd-row itm-done-row" data-field="goodsGot" data-good="wire">
+              <img className="frg-done-medal" src="market/wire.png" alt="" />
+              <b>{t('market.goods.wire.got', { n: step.n })}</b>
+            </p>
+          </Celebrate>
+        </Layer>
+      )}
+      {step?.at === 'done' && step.good !== 'wire' && (
         <DoneModal
           title={t(`market.goods.${step.good}.done`)}
           field="goodsDone"
