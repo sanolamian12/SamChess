@@ -12,7 +12,7 @@
  *
  * [보초병 배치] → 보초병 배치 화면 (2026-12-10 기획자 — 옛 농지 가운데 판을 옮겼다)
  * [←] 보초병 배치
- * ┌ (금테 망루) (King) ♜ 2  💪 909  ✔   ♟ 2/3 ┐   ← 병영 부대 한 줄(`ForceLine`)과 같은 꼴(`GuardLine`)
+ * ┌ (King) ♜ 2  💪 909  🏆 3      │ (철조망) 2 ┐   ← 8 : 2 — 병영 부대 한 줄과 같은 꼴(`GuardLine`) │ 가진 철조망
  * ┌ 기물  명단          상태  병기구 ──────────┐
  * │ ♚    (꼬마) 가후 Lv5  건강   [검]        │   ← 누르면 장수 상세 — 붉은 [해제하기] · [뒤로 가기]
  * │ ♜    ~~ 부대원 지정 ~~(옥색 붓 획)        │   ← 누르면 장수 일람 팝업(줄 → 카드의 [선택하기])
@@ -36,7 +36,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
   buildingLevel, heldItemOf, grainPerHour, guardSlots, guardsOf, isHealing, isInjured, officerDuty, officerRankRows,
-  raidWinsOf, setGuards, toRosterEntries, unitSumPower, validateGuards,
+  raidWinsOf, raidWireOf, setGuards, toRosterEntries, unitSumPower, validateGuards,
 } from '@samchess/meta';
 import type { PlayerProfile, RosterPick } from '@samchess/meta';
 import type { OfficerId, PieceType } from '@samchess/rules';
@@ -109,7 +109,7 @@ const UNKNOWN_STAND = 'gwan-u';
 
 /**
  * 보초병 한 줄 — 병영 메인의 부대 한 줄(`ForceLine`)과 같은 칸 · 같은 그림 (2026-12-10 기획자).
- * [금테 망루] [King 얼굴] [기물 수] [전투력] [✔ 다 참 · ⚠ 빈 자리] │ [기물 수/열린 자리].
+ * [King 얼굴] [기물 수] [전투력] [도적떼를 막은 횟수] (금테 망루 · 다 참/빈 자리 표시는 2026-12-14에 걷었다).
  * 전투력은 도적단 퇴치의 「아군」과 같은 값(`unitSumPower` — 파수꾼은 1 ~ 5명이라 부대 전투력의 꼴을 못 쓴다). 아무도 없으면 「미배치」 붓 획
  */
 function GuardLine({ profile }: { profile: PlayerProfile }): React.JSX.Element {
@@ -120,7 +120,6 @@ function GuardLine({ profile }: { profile: PlayerProfile }): React.JSX.Element {
   const power = guards.length ? unitSumPower(toRosterEntries(profile, guards)) : null;
   return (
     <div className="bar-force frm-gline" data-field="guardLine" data-state={state} data-n={guards.length} data-max={slots} data-power={power ?? ''}>
-      <GameIcon name="guard-badge" label={t('farm.info.guardsLabel')} className="bar-force-badge frm-gline-badge" />
       {!king ? (
         <span className="bar-king bar-king-unknown" data-field="king">
           <OfficerArt officer={UNKNOWN_STAND} primary="portrait" className="bar-king-img bar-king-shadow" />
@@ -141,8 +140,6 @@ function GuardLine({ profile }: { profile: PlayerProfile }): React.JSX.Element {
           <b className="bar-force-num" data-field="count">{guards.length}</b>
           <GameIcon name="stat-power-badge" label={t('barracks.force.power')} className="bar-force-badge bar-force-pwic" />
           <b className="bar-force-num bar-force-pw" data-field="power">{power!.toLocaleString()}</b>
-          <GameIcon name={state === 'done' ? 'mk-done-blue' : 'mk-warn'}
-            label={t(state === 'done' ? 'farm.guards.full' : 'farm.guards.partial')} className="bar-force-badge bar-force-ok" />
         </>
       )}
       {/* 맨 오른쪽 — 도적떼를 막아 낸 횟수(직접 · AI 자동 승리, 2026-12-10 기획자). 넉 자리까지 오른쪽 정렬 */}
@@ -316,7 +313,14 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
       <div className="place-body frm-body-guards" data-view="guards">
         {/* 머리 한 줄 — 병영 메인의 부대 한 줄과 같은 꼴(`GuardLine`) */}
         <section className="place-panel sqd-list frm-gtop" data-field="guardHead">
-          <div className="bar-status"><div className="bar-forces"><GuardLine profile={profile} /></div></div>
+          {/* 8 : 2 두 칸 (2026-12-14 기획자) — 왼쪽은 보초병 한 줄(망루 · 다 참/빈 자리 표시는 걷었다), 오른쪽은 가진 철조망(둥근 금테 + 수) */}
+          <div className="frm-gtop-row">
+            <div className="bar-status"><div className="bar-forces"><GuardLine profile={profile} /></div></div>
+            <span className="frm-wire" data-field="wireStock" data-n={raidWireOf(profile)} title={t('market.goods.wire')}>
+              <span className="frm-wire-badge" aria-hidden="true"><span className="frm-wire-in"><img src="market/wire.png" alt="" draggable={false} /></span></span>
+              <b className="frm-wire-n">{raidWireOf(profile)}</b>
+            </span>
+          </div>
         </section>
         {/* 보초병 배치 판 — 들어오자마자 보이고 여기서 다 한다(2026-11-16 기획자). 자리는 늘 다섯, 농지 레벨이 못 연 자리는 잠김.
             빈 자리 「부대원 지정」 → 장수 고르기, 찬 줄 → 장수 카드의 [해제하기], 기물 아이콘 → 기물 바꾸기(King 줄 제외) */}

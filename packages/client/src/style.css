@@ -8938,14 +8938,32 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .scr-building-farm .frm-body-guards[data-view="guards"] { gap: .6rem; }
 .scr-building-farm .place-panel.frm-gtop { flex: none; padding-top: .35rem; padding-bottom: .45rem; }
 .frm-gtop .bar-forces { margin-top: 0; }
-/* 인원 짝(아이콘 + 수)을 King과 전투력 아이콘 사이 한가운데에 (2026-12-10 기획자) — 그 양옆 두 열(3 · 5)이 남는 폭을 반씩 먹는다.
+/* 인원 짝(아이콘 + 수)을 King과 전투력 아이콘 사이 한가운데에 (2026-12-10 기획자) — 그 양옆 두 열(2 · 4)이 남는 폭을 반씩 먹는다.
    두 아이콘 다 제 열 끝에 붙어(그 뒤 수와 붙는다) 두 틈이 같다(두 아이콘 다 1.9rem · 왼쪽 여백 .3rem) */
-.frm-gtop .bar-forces { grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto max-content; }
 .frm-gtop .bar-force > .bar-force-pwic { justify-self: end; }
 .frm-gtop .bar-force { cursor: default; }
-/* 맨 왼쪽 금테 망루 — 농지 현황판의 건물 메달과 같은 크기(`--top-bld-ic`) */
-.frm-gtop .bar-forces .frm-gline-badge img { width: var(--top-bld-ic); height: var(--top-bld-ic); }
-.frm-gtop .bar-force-v .v { min-width: 4ch; }
+/* 8 : 2 두 칸 (2026-12-14 기획자) — 망루 · 다 참 표시를 걷어 열은 [King] [1fr] [기물 수 짝] [1fr] [전투력 짝] [막은 횟수].
+   오른쪽 칸은 가진 철조망 — 둥근 금테(장수 상세 [아이템] 단추의 둥근 배지와 같은 값) + 수 */
+.frm-gtop-row { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 2fr); align-items: center; }
+.frm-gtop .bar-forces { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto max-content; }
+.frm-gtop .bar-forces .bar-force-mark { grid-column: 2 / 7; }
+.frm-gtop .bar-force-v { grid-column: 7; }
+.frm-gtop .bar-force-v .v { min-width: 0; }
+.frm-wire {
+  display: flex; align-items: center; justify-content: center; gap: .25rem; align-self: stretch;
+  margin-left: .3rem; padding-left: .3rem; border-left: 1px solid #5a412866;
+}
+.frm-wire-badge {
+  position: relative; flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; box-sizing: border-box;
+  background: linear-gradient(145deg, #fff2b8 0%, #e2b64e 30%, #9a6a1c 55%, #f3d27a 80%, #8a5a14 100%);
+  box-shadow: 0 .06rem .18rem #0009, inset 0 0 .1rem #5a3a0a;
+}
+.frm-wire-in {
+  position: absolute; inset: .1rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle, #2a2218 0%, #0b0906 75%); box-shadow: inset 0 0 .25rem #000;
+}
+.frm-wire-in img { width: 80%; height: 80%; object-fit: contain; }
+.frm-wire-n { font-size: 1rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 제목 — `.scr-bg .cap`의 밝은 회색은 양피지 위에서 사라진다(두 칸 세게 적는다) */
 /* 제목 「보초병 배치 (n/m 명)」 — 현황판에서 옮겨 와 왼쪽 벽에 (2026-11-16 기획자) */
 .frm-grows { display: flex; flex-direction: column; }
