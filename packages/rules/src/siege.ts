@@ -33,7 +33,7 @@ export const inSiegeCastle = (p: Vec2): boolean =>
 
 /**
  * 처음부터 서 있는 성채 — 도적떼 판 · 손권 「수성지주」와 **같은 지형**(성지)이고 같은 조각 정보를 싣는다.
- * 그래서 새 그림도 새 판정도 없다. 성지는 진영을 가리지 않는다 — 들어온 공격자도 회복한다.
+ * 그래서 새 그림도 새 판정도 없다. 성채(`fort`가 적힌 성지)는 그 진영만 회복한다 — 들어온 공격자는 안 찬다 (2026-12-14 기획자).
  */
 export function siegeCastle(): TerrainTile[] {
   const out: TerrainTile[] = [];

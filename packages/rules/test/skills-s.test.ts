@@ -873,3 +873,19 @@ test('수성지주(손권) — 성채 아홉 칸 어디에 서도 회복한다',
   const healed = elapse(s, FORMULA.terrainPeriod).units[U('P1-Rock')]!.hp;
   assert.equal(healed, 2, '중심이 아니어도 성지는 성지다');
 });
+
+test('성채는 그 진영만 회복한다 — 쳐들어온 적은 안 찬다, 진영 없는 성지는 누구든 (2026-12-14 기획자)', () => {
+  let s = cast(ready('수성지주')).state;   // P1 손권의 성채 (9..11, 9..11)
+  s = structuredClone(s);
+  const enemy = Object.values(s.units).find((u) => u.side === 'P2' && u.alive)!;
+  enemy.pos = { x: 11, y: 11 };
+  enemy.hp = 1;
+  const after = elapse(s, FORMULA.terrainPeriod * 3);
+  assert.equal(after.units[enemy.id]!.hp, 1, '적 성채 안의 적군이 회복했다');
+  assert.ok(!after.log.some((e) => e.e === 'hpChanged' && e.unit === enemy.id && e.reason === 'terrain:holy'));
+
+  // 진영이 안 적힌 성지(판에 깔린 것)는 그대로 누구든 회복한다
+  const plain = structuredClone(s);
+  for (const t of plain.terrain) delete t.fort;
+  assert.equal(elapse(plain, FORMULA.terrainPeriod).units[enemy.id]!.hp, 2);
+});

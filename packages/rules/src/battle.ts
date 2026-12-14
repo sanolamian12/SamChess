@@ -401,7 +401,9 @@ function applyTick(state: BattleState, tick: Tick, events: BattleEvent[]): void 
       const victim = unitAt(state, tick.tile.pos);
       if (!victim) return;
       if (tick.tile.terrain === 'fire') damageUnit(state, victim, FORMULA.fireDamage, 'terrain:fire', events);
-      else healUnit(state, victim, 1, 'terrain:holy', events);
+      // 성채(진영이 적힌 성지)는 그 진영만 회복한다 — 쳐들어온 적은 안 찬다 (2026-12-14 기획자).
+      // 진영이 없는 성지는 누구든 회복한다
+      else if (!tick.tile.fort || tick.tile.fort.side === victim.side) healUnit(state, victim, 1, 'terrain:holy', events);
       return;
     }
     case 3:
