@@ -51,6 +51,7 @@ import { holdBgm } from '../audio/bgm.ts';
 import type { SfxId } from '../audio/sfx.ts';
 import { t } from '../i18n/index.ts';
 import type { RecruitWalker } from './market/recruitSeats.ts';
+import { useLoadClear } from './loadGate.ts';
 
 /** 닫히는 연출의 길이 — CSS의 `cel-out`(.36초)과 같다 */
 const LEAVE_MS = 360;
@@ -506,7 +507,17 @@ const FLAKES = Array.from({ length: 16 }, (_, i) => ({
   drift: `${((i % 2 ? 1 : -1) * (0.6 + (i % 3) * 0.6)).toFixed(1)}rem`,
 }));
 
-export function Celebrate({ modal, title, art, badge, big, bigField = 'doneLevel', tone = 'plain', okAction = 'doneOk',
+/**
+ * 로딩 화면(서버 왕복 가리개 · 순위 불러오기)이 다 걷힌 뒤에 시작한다 (2026-12-14 기획자 — 가리개가 덜 걷혔는데 축하 음악 · 7초 연출이 밑에서 돌았다).
+ * 그때까지는 아무것도 안 그리고 소리도 안 튼다(`loadGate.ts`). 부르는 쪽은 결과가 오는 대로 그려 두면 된다
+ */
+export function Celebrate(props: CelebrateProps): React.JSX.Element | null {
+  return useLoadClear() ? <CelebrateRun {...props} /> : null;
+}
+
+type CelebrateProps = Parameters<typeof CelebrateRun>[0];
+
+function CelebrateRun({ modal, title, art, badge, big, bigField = 'doneLevel', tone = 'plain', okAction = 'doneOk',
   sound = 'celebrate', intro: introAsked = 'swirl', tier = 'big', instant = false, walkers, cast, onClose, className = '', children }: {
   /** `data-modal` — 검사가 이 화면을 찾는 이름 */
   modal: string;
@@ -751,7 +762,11 @@ function SwirlCharge({ tier }: { tier: CelebrateTier }): React.JSX.Element {
  * 모음만 — 무대 대신 제 판을 띄우는 자리가 앞에 붙인다(2026-11-22 기획자): 장터 아이템 구매(작은 급, 0.9초 뒤 「구매 완료」 판) ·
  * 8연 뽑기(큰 급, 5초 뒤 섬광 여덟). 축하음을 같은 박자로 틀고(작은 급은 「쾅」 앞부터), 다 모으면 `onDone`. 배경 음악은 건드리지 않는다.
  */
-export function CelebrateCharge({ tier, onDone, sound = 'celebrate' }: {
+export function CelebrateCharge(props: Parameters<typeof CelebrateChargeRun>[0]): React.JSX.Element | null {
+  return useLoadClear() ? <CelebrateChargeRun {...props} /> : null;   // 로딩 화면이 다 걷힌 뒤에 — `Celebrate`와 같다
+}
+
+function CelebrateChargeRun({ tier, onDone, sound = 'celebrate' }: {
   tier: CelebrateTier;
   onDone: () => void;
   sound?: SfxId | null;

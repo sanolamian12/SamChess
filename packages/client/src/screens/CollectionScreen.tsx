@@ -490,8 +490,8 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
           </div>
         </div>
       )}
-      {/* 마지막 칸이면 축하가 곧장 뜬다 — 가리개가 제 최소 시간(3초)만큼 남아 도입부를 덮지 않게 내린다(레벨업처럼) */}
-      {!celebrating && <BusyVeil busy={busy} scene="collection" />}
+      {/* 마지막 칸이면 축하가 온다 — 가리개가 제 최소 시간(3초)을 다 채우고 걷힌 뒤에 시작한다(`loadGate.ts`, 2026-12-14 기획자) */}
+      <BusyVeil busy={busy} scene="collection" />
       {/* 축하는 가리개 안에 뜨지만, 그 누름이 가리개(닫기)까지 올라가지 않게 막는다 — 포털이 아니어도 React 이벤트는 부모로 간다 */}
       {celebrating && (
         <div style={{ display: 'contents' }} onClick={(e) => e.stopPropagation()}>

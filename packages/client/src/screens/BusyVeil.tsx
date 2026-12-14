@@ -33,6 +33,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LoadScene, type LoadSceneKind } from './LoadScene.tsx';
+import { useLoadingShown } from './loadGate.ts';
 
 interface VeilTiming {
   /** 이만큼 지나도 안 끝나면 그때 보인다. 그 전에는 투명한 채로 입력만 막는다 */
@@ -107,6 +108,8 @@ export function BusyVeil({ busy, phase: given, scene }: {
 }): React.JSX.Element | null {
   const own = useVeilPhase(given === undefined && busy === true, TIMING[scene]);
   const phase = given ?? own;
+  // 떠 있는 동안(끝 연출까지) 축하 연출은 시작하지 않는다 — `loadGate.ts`
+  useLoadingShown(phase !== 'off');
   if (phase === 'off') return null;
   return (
     <div

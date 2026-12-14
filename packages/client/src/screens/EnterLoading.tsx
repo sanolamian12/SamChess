@@ -31,6 +31,7 @@
 
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
+import { useLoadingShown } from './loadGate.ts';
 
 /** 입성의 두 걸음 — 인증 왕복 · 프로필 왕복 */
 export type EnterPhase = 'auth' | 'city';
@@ -44,6 +45,7 @@ export function EnterLoading({ phase }: {
   phase: EnterPhase;
 }): React.JSX.Element {
   useLang();
+  useLoadingShown(true);
   const at = STEPS.indexOf(phase);
   return (
     <div

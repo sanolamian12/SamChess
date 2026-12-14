@@ -84,7 +84,7 @@ import { useLang } from '../i18n/useLang.ts';
 import { pickOfficerName, pickTacticName, pickTacticText } from '../i18n/story.ts';
 import { GradeBadge } from './GradeBadge.tsx';
 import { TacticIcon } from './TacticIcon.tsx';
-import { BusyVeil } from './BusyVeil.tsx';
+import { BusyVeil, useBusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 
@@ -111,9 +111,15 @@ export function LevelUpPanel({ profile, officer, onChange, onClose }: {
   const [done, setDone] = useState<{ level: number; row: StatPreview; tactics: TacticId[] } | null>(null);
   // 'top' — 카드(`.ofcard`) 시작점과 같은 y에서 뜬다(2026-09-03 재지정 — "장수정보 패널과 똑같이")
   const { backRef, backStyle, modalStyle } = useOfficerCardOverlayPos('top');
+  /** 가리개의 걸음은 이 판이 쥔다 — 올랐어도 가리개가 제 최소 시간(3초)을 다 채우고 걷힐 때까지 축하 대신 가리개만 남긴다 (2026-12-14 기획자) */
+  const veil = useBusyVeil(busy, 'levelup');
 
   const inst = profile.roster[officer];
   const data = officerById.get(officer);
+
+  if (done && data && veil !== 'off') {
+    return <div className="lvp-back" ref={backRef} style={backStyle}><BusyVeil phase={veil} scene="levelup" /></div>;
+  }
 
   if (done && data) {
     // 축하 — 팔뚝 위에 **오른 레벨** 배지(서버가 준 계정의 값)가 내려찍히고, 아래는 장수 · 고른 능력의 오름 · 새 책략.
@@ -223,7 +229,7 @@ export function LevelUpPanel({ profile, officer, onChange, onClose }: {
 
       {/* 레벨업은 서버 왕복이다 — `.lvp-back`(z 55) 안에서 판까지 덮는다. 클릭은 가리개가 먹어
           가리개 뒤의 「바깥 누르면 닫기」도 안 걸린다 */}
-      <BusyVeil busy={busy} scene="levelup" />
+      <BusyVeil phase={veil} scene="levelup" />
     </div>
   );
 }

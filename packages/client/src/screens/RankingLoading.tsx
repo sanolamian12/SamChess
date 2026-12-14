@@ -29,6 +29,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoadScene } from './LoadScene.tsx';
 import { LOAD_MIN_MS } from './BusyVeil.tsx';
+import { useLoadingShown } from './loadGate.ts';
 
 /** [뒤로]는 판이 뜨고 이만큼 지나야 선다 — 규약 3 */
 const BACK_AFTER_MS = 5000;
@@ -71,6 +72,7 @@ export function RankingLoading({ backLabel, onBack, leaving = false }: {
   leaving?: boolean;
   onBack: () => void;
 }): React.JSX.Element {
+  useLoadingShown(true);   // 걷히는 연출까지 — 축하 연출은 그 뒤에 시작한다(`loadGate.ts`)
   const [backShown, setBackShown] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setBackShown(true), BACK_AFTER_MS);
