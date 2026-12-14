@@ -403,9 +403,11 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
         );
       })()}
       {step?.at === 'cureDone' && (
+        // 큰 그림은 나은 장수의 꼬마, 줄은 「이름 → 건강 아이콘」 (2026-12-14 기획자)
         <GoodsDone field="cureDone" title={t('market.cure.done')} art="icons/facility/hosp-admit.png"
+          badge={<OfficerActionArt officer={step.officer} className="itm-cel-stand" />}
           rowField="cureGot" good="cure" onClose={() => setStep(null)}>
-          <b>{nameOf(step.officer)}</b> — {t('market.cure.got')}
+          <b>{nameOf(step.officer)}</b> → <GameIcon name="st-healthy" label={t('squad.status.ok')} />
         </GoodsDone>
       )}
 
@@ -479,14 +481,17 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
  * 물자 상자 앞에 물자 그림이 「쑥」, 붓 획 한 줄에 작은 그림 + 글. 단추 없이 아무 데나 누르면 닫힌다(누름 칸 `data-action="goodsClose"`).
  * 검사는 옛 완료 판처럼 `data-modal`(`goodsDone` · `academyDone` · `forgeDone` · `cureDone`)로 찾는다.
  */
-function GoodsDone({ field, title, art, rowField, good, onClose, children }: {
-  field: string; title: string; art: string; rowField?: string; good: Good; onClose: () => void; children: React.ReactNode;
+function GoodsDone({ field, title, art, badge, rowField, good, onClose, children }: {
+  field: string; title: string; art: string;
+  /** 큰 그림 — 없으면 물자 그림(`art`). 요양은 나은 장수의 꼬마 */
+  badge?: React.ReactNode;
+  rowField?: string; good: Good; onClose: () => void; children: React.ReactNode;
 }): React.JSX.Element {
   return (
     <Layer>
       <Celebrate modal={field} intro="coins" tier="small" className="itm-done" title={title}
         art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
-        badge={<img className="itm-cel-good" src={art} alt="" />}
+        badge={badge ?? <img className="itm-cel-good" src={art} alt="" />}
         tone="gold" okAction="goodsClose" onClose={onClose}>
         <p className="lvd-row itm-done-row" data-field={rowField} data-good={good}>
           <img className="frg-done-medal" src={art} alt="" />

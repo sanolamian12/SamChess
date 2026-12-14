@@ -8187,6 +8187,9 @@ button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items:
   filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
 /* 도시 물자는 금테 메달이 없어 물자 그림을 그대로 — 둥글게 자르지 않는다 */
 .cel-badge .itm-cel-good { width: min(9.5rem, 44vw); height: auto; filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
+/* 요양 완료의 큰 그림 — 나은 장수의 꼬마(물자 그림과 같은 폭) · 줄의 건강 아이콘은 글자 높이에 맞춘다 */
+.cel-badge .itm-cel-stand { display: block; width: min(9.5rem, 44vw); aspect-ratio: 1; filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
+.itm-done .itm-done-row[data-good="cure"] .gic img { height: 1.92em; width: auto; vertical-align: middle; }
 /* 아이템 한 줄 — 붓 획 위에 금테 메달 + 이름(병기 줄과 같은 꼴). 획의 색은 아이템의 해금 레벨 */
 .itm-done .itm-done-row { --lvd-stroke: url(ui/era-stroke-b-5.png); gap: .45rem; font-size: 1.05rem; }
 .itm-done .itm-done-row[data-level="2"] { --lvd-stroke: url(ui/era-stroke-b-7.png); }
