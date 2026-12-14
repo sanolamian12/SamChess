@@ -2498,6 +2498,193 @@ EQUIP_HEADERS = ["번호", "이름", "종류", "해금레벨", "가격", "효과
 # 한국어에 물러난다).
 EQUIP_LORE_LANGS = ["en", "ja", "zh_Hant", "zh_Hans", "pt_BR", "pt_PT",
                     "it", "es_419", "mn"]
+
+# ── 병기 해설 — 짧은 판 (2026-12-14 기획자) ──────────────────────────────────
+# 제조실 판(대장간 [제조하기])에 효과 판이 들어서며 해설 자리가 한국어 약 넉 줄로 줄어, 기획자가 열다섯 해설을 한두 문장으로 다시 썼다.
+# 기획자는 이제 엑셀을 안 보므로(2026-11-24) 정본은 여기다 — 엑셀의 「해설」 · 「해설_{lang}」 열(옛 긴 글)을 **덮는다**.
+# 아홉 언어도 짧은 판에 맞춰 함께 옮겼다(인명 · 용어 표기는 옛 번역을 따른다). 엑셀의 한국어가 이 글과 같아지면 이 정정은 필요 없다고 알린다.
+FORGE_LORE: dict[str, dict[str, str]] = {
+    "dae-gam-do": {
+        "ko": "화웅 · 안량 · 관흥이 휘두른 것으로 연의에 묘사되는 큰 칼.",
+        "en": "The broad saber the Romance puts in the hands of Hua Xiong, Yan Liang and Guan Xing.",
+        "ja": "華雄・顔良・関興が振るったと演義が描く大刀。",
+        "zh_Hant": "演義中華雄、顏良、關興揮舞的大刀。",
+        "zh_Hans": "演义中华雄、颜良、关兴挥舞的大刀。",
+        "pt_BR": "O sabre largo que o Romance põe nas mãos de Hua Xiong, Yan Liang e Guan Xing.",
+        "pt_PT": "O sabre largo que o Romance põe nas mãos de Hua Xiong, Yan Liang e Guan Xing.",
+        "it": "Il sciabolone che il Romanzo mette in mano a Hua Xiong, Yan Liang e Guan Xing.",
+        "es_419": "El sable ancho que el Romance pone en manos de Hua Xiong, Yan Liang y Guan Xing.",
+        "mn": "Хуа Сюн, Янь Лян, Гуань Син нарын далайсан хэмээн Романд өгүүлдэг том илд.",
+    },
+    "su-geuk": {
+        "ko": "던지는 짧은 극. 손책과 태사자가 맞붙었을 때 쓰였다는 기록이 있다.",
+        "en": "A short throwing halberd. The histories record it in the clash between Sun Ce and Taishi Ci.",
+        "ja": "投げるための短い戟。孫策と太史慈が組み合ったときに用いられたと記される。",
+        "zh_Hant": "用來投擲的短戟。史載孫策與太史慈交手時曾用到它。",
+        "zh_Hans": "用来投掷的短戟。史载孙策与太史慈交手时曾用到它。",
+        "pt_BR": "Uma alabarda curta de arremesso. Os registros a citam no embate entre Sun Ce e Taishi Ci.",
+        "pt_PT": "Uma alabarda curta de arremesso. Os registos citam-na no embate entre Sun Ce e Taishi Ci.",
+        "it": "Una corta alabarda da lancio. Le cronache la ricordano nello scontro tra Sun Ce e Taishi Ci.",
+        "es_419": "Una alabarda corta arrojadiza. Los registros la citan en el choque entre Sun Ce y Taishi Ci.",
+        "mn": "Шидэхэд зориулсан богино жад. Сунь Цэ, Тайши Цы хоёр барилдахад хэрэглэгдсэн тухай тэмдэглэл бий.",
+    },
+    "eom-sim-gyeong": {
+        "ko": "갑옷 가슴 한복판에 덧대어 심장을 보호하는 둥근 청동 판.",
+        "en": "A round bronze plate strapped over the centre of the chest to guard the heart.",
+        "ja": "鎧の胸の中央に重ねて心臓を守る円い青銅の板。",
+        "zh_Hant": "疊在鎧甲胸口正中、護住心口的圓形青銅板。",
+        "zh_Hans": "叠在铠甲胸口正中、护住心口的圆形青铜板。",
+        "pt_BR": "Uma placa redonda de bronze presa ao centro do peito para proteger o coração.",
+        "pt_PT": "Uma placa redonda de bronze presa ao centro do peito para proteger o coração.",
+        "it": "Una piastra rotonda di bronzo fissata al centro del petto a difesa del cuore.",
+        "es_419": "Una placa redonda de bronce sujeta al centro del pecho para proteger el corazón.",
+        "mn": "Хуягны цээжний голд нааж зүрхийг хамгаалдаг дугуй хүрэл ялтас.",
+    },
+    "yu-seong-chu": {
+        "ko": "품에 숨겼다가 추격전에서 뒤돌아 던지는 기습 무기로 사슬 끝 쇠공이 달렸다.",
+        "en": "An iron ball on a chain, hidden in the robe and flung backwards mid-pursuit — a weapon of ambush.",
+        "ja": "懐に隠しておき追撃の最中に振り向いて投げる不意打ちの武器で、鎖の先に鉄球が付く。",
+        "zh_Hant": "藏於懷中、追擊時回身擲出的奇襲兵器，鏈端繫著鐵球。",
+        "zh_Hans": "藏于怀中、追击时回身掷出的奇袭兵器，链端系着铁球。",
+        "pt_BR": "Uma bola de ferro na ponta de uma corrente, escondida no manto e lançada para trás em plena perseguição.",
+        "pt_PT": "Uma bola de ferro na ponta de uma corrente, escondida no manto e lançada para trás em plena perseguição.",
+        "it": "Una palla di ferro in capo a una catena, nascosta nella veste e scagliata all'indietro durante l'inseguimento.",
+        "es_419": "Una bola de hierro al extremo de una cadena, oculta en la túnica y lanzada hacia atrás en plena persecución.",
+        "mn": "Энгэртээ нуугаад хөөцөлдөөний дундуур эргэж шиддэг гэнэдүүлэх зэвсэг, гинжний үзүүрт төмөр бөмбөгтэй.",
+    },
+    "sam-cheom-yang-in-do": {
+        "ko": "끝이 세 갈래로 갈라지고 양쪽 모두에 날이 서 있어 찌르기와 베기가 가능하다.",
+        "en": "The head splits into three points and both edges are sharpened, so it both thrusts and cuts.",
+        "ja": "先が三つに分かれ両側に刃が立っているので、突きも斬りもできる。",
+        "zh_Hant": "鋒端分為三岔且兩側開刃，可刺亦可砍。",
+        "zh_Hans": "锋端分为三岔且两侧开刃，可刺亦可砍。",
+        "pt_BR": "A ponta se divide em três e os dois lados têm fio, então serve para estocar e cortar.",
+        "pt_PT": "A ponta divide-se em três e os dois lados têm gume, pelo que serve para estocar e cortar.",
+        "it": "La punta si divide in tre e entrambi i lati sono affilati, così colpisce di punta e di taglio.",
+        "es_419": "La punta se divide en tres y ambos lados tienen filo, así que sirve para estocar y cortar.",
+        "mn": "Үзүүр нь гурав салж, хоёр тал нь ирлэгдсэн тул хатгаж ч, огтолж ч болно.",
+    },
+    "du-mu": {
+        "ko": "쇳조각을 미늘처럼 엮어 만든 투구. 손책과 태사자가 맞붙었을 때 쓰였다는 기록이 있다.",
+        "en": "A helmet laced from overlapping iron scales. The histories record it in the clash between Sun Ce and Taishi Ci.",
+        "ja": "鉄片を鱗のように綴じ合わせた兜。孫策と太史慈が組み合ったときに用いられたと記される。",
+        "zh_Hant": "以鐵片如鱗片般編綴而成的頭盔。史載孫策與太史慈交手時曾用到它。",
+        "zh_Hans": "以铁片如鳞片般编缀而成的头盔。史载孙策与太史慈交手时曾用到它。",
+        "pt_BR": "Um elmo de escamas de ferro entrelaçadas. Os registros o citam no embate entre Sun Ce e Taishi Ci.",
+        "pt_PT": "Um elmo de escamas de ferro entrelaçadas. Os registos citam-no no embate entre Sun Ce e Taishi Ci.",
+        "it": "Un elmo di scaglie di ferro intrecciate. Le cronache lo ricordano nello scontro tra Sun Ce e Taishi Ci.",
+        "es_419": "Un yelmo de escamas de hierro entrelazadas. Los registros lo citan en el choque entre Sun Ce y Taishi Ci.",
+        "mn": "Төмөр ялтсыг хайрс мэт сүлжсэн дуулга. Сунь Цэ, Тайши Цы хоёр барилдахад хэрэглэгдсэн тухай тэмдэглэл бий.",
+    },
+    "chil-seong-bo-do": {
+        "ko": "왕윤이 동탁을 죽이라며 조조에게 준 단도. 암살에 실패하자 헌납하러 왔다고 둘러댔다.",
+        "en": "The dagger Wang Yun gave Cao Cao to kill Dong Zhuo. When the attempt failed, Cao Cao claimed he had come to present it.",
+        "ja": "王允が董卓を討てと曹操に渡した短刀。暗殺に失敗すると、献上しに来たのだと言い繕った。",
+        "zh_Hant": "王允交給曹操、要他刺殺董卓的短刀。行刺不成，便託辭說是前來獻刀。",
+        "zh_Hans": "王允交给曹操、要他刺杀董卓的短刀。行刺不成，便托辞说是前来献刀。",
+        "pt_BR": "A adaga que Wang Yun deu a Cao Cao para matar Dong Zhuo. Falhado o golpe, Cao Cao disse que viera presenteá-la.",
+        "pt_PT": "A adaga que Wang Yun deu a Cao Cao para matar Dong Zhuo. Falhado o golpe, Cao Cao disse que viera oferecê-la.",
+        "it": "Il pugnale che Wang Yun diede a Cao Cao per uccidere Dong Zhuo. Fallito il colpo, Cao Cao disse di essere venuto a donarlo.",
+        "es_419": "La daga que Wang Yun dio a Cao Cao para matar a Dong Zhuo. Fallido el intento, Cao Cao dijo que venía a obsequiarla.",
+        "mn": "Ван Юнь Дун Жоог алахыг даалгаж Цао Цаод өгсөн богино хутга. Чадаагүй тул өргөн барихаар ирлээ хэмээн шалтаглажээ.",
+    },
+    "gae-san-dae-bu": {
+        "ko": "\"산을 연다\"는 의미로, 서황이 썼다고 알려진 큰 도끼.",
+        "en": "Its name means \"opening mountains\": the great axe known as Xu Huang's weapon.",
+        "ja": "「山を開く」の意で、徐晃が用いたと伝わる大斧。",
+        "zh_Hant": "取「開山」之意，相傳為徐晃所用的大斧。",
+        "zh_Hans": "取「开山」之意，相传为徐晃所用的大斧。",
+        "pt_BR": "O nome quer dizer \"abrir montanhas\": o grande machado de Xu Huang.",
+        "pt_PT": "O nome quer dizer \"abrir montanhas\": o grande machado de Xu Huang.",
+        "it": "Il nome significa \"aprire le montagne\": la grande ascia nota come arma di Xu Huang.",
+        "es_419": "Su nombre significa \"abrir montañas\": el gran hacha conocida como arma de Xu Huang.",
+        "mn": "«Уул нээх» гэсэн утгатай, Сюй Хуаны алдарт том сүх.",
+    },
+    "sa-ja-tu-gu": {
+        "ko": "마초가 은빛 갑옷에 맞춰 썼던 사자 투구. 연의는 그 차림을 두고 \"금마초\"라 불렀다.",
+        "en": "The lion helm Ma Chao wore to match his silver armour — the array the Romance called the Splendid Ma Chao.",
+        "ja": "馬超が銀の鎧に合わせて被った獅子の兜。演義はその装いを「錦馬超」と呼んだ。",
+        "zh_Hant": "馬超配著銀甲所戴的獅盔。演義稱其裝束為「錦馬超」。",
+        "zh_Hans": "马超配着银甲所戴的狮盔。演义称其装束为「锦马超」。",
+        "pt_BR": "O elmo de leão que Ma Chao usava com a armadura de prata — traje que o Romance chamou de Ma Chao Esplêndido.",
+        "pt_PT": "O elmo de leão que Ma Chao usava com a armadura de prata — traje a que o Romance chamou Ma Chao Esplêndido.",
+        "it": "L'elmo leonino che Ma Chao portava con l'armatura d'argento — la foggia che il Romanzo chiamò Ma Chao lo Splendido.",
+        "es_419": "El yelmo de león que Ma Chao llevaba con la armadura de plata — atavío que el Romance llamó Ma Chao el Espléndido.",
+        "mn": "Ма Чао мөнгөн хуягтайгаа зохицуулан өмссөн арслан дуулга. Романд энэ хувцаслалтыг «Гоёмсог Ма Чао» гэжээ.",
+    },
+    "cheong-gang-geom": {
+        "ko": "조조의 두 보검 중 하나로, 하후은이 지니고 있던 것을 장판에서 조운이 빼앗았다.",
+        "en": "One of Cao Cao's two treasured swords, carried by Xiahou En until Zhao Yun took it at Changban.",
+        "ja": "曹操の二振りの宝剣の一つで、夏侯恩が帯びていたものを長坂で趙雲が奪った。",
+        "zh_Hant": "曹操兩口寶劍之一，原由夏侯恩佩帶，長坂坡上為趙雲所奪。",
+        "zh_Hans": "曹操两口宝剑之一，原由夏侯恩佩带，长坂坡上为赵云所夺。",
+        "pt_BR": "Uma das duas espadas preciosas de Cao Cao, levada por Xiahou En até Zhao Yun tomá-la em Changban.",
+        "pt_PT": "Uma das duas espadas preciosas de Cao Cao, levada por Xiahou En até Zhao Yun a tomar em Changban.",
+        "it": "Una delle due spade preziose di Cao Cao, portata da Xiahou En finché Zhao Yun non la prese a Changban.",
+        "es_419": "Una de las dos espadas preciosas de Cao Cao, portada por Xiahou En hasta que Zhao Yun se la quitó en Changban.",
+        "mn": "Цао Цаогийн хоёр эрдэнэ илдний нэг бөгөөд Сяхоу Энь зүүж явсныг Чанбаньд Жао Юнь булаажээ.",
+    },
+    "ui-cheon-geom": {
+        "ko": "조조의 두 보검 중 하나로, 조조가 몸에 지녔던 보검. \"하늘에 기댄다\"는 뜻이다.",
+        "en": "One of Cao Cao's two treasured swords, the one he kept on his own person. Its name means \"leaning on heaven\".",
+        "ja": "曹操の二振りの宝剣の一つで、曹操が身に帯びていた宝剣。「天に倚る」の意である。",
+        "zh_Hant": "曹操兩口寶劍之一，為曹操隨身佩帶。其名意為「倚於天」。",
+        "zh_Hans": "曹操两口宝剑之一，为曹操随身佩带。其名意为「倚于天」。",
+        "pt_BR": "Uma das duas espadas preciosas de Cao Cao, a que ele trazia consigo. O nome quer dizer \"apoiada no céu\".",
+        "pt_PT": "Uma das duas espadas preciosas de Cao Cao, a que ele trazia consigo. O nome quer dizer \"apoiada no céu\".",
+        "it": "Una delle due spade preziose di Cao Cao, quella che teneva su di sé. Il nome significa \"appoggiata al cielo\".",
+        "es_419": "Una de las dos espadas preciosas de Cao Cao, la que llevaba consigo. Su nombre significa \"apoyada en el cielo\".",
+        "mn": "Цао Цаогийн хоёр эрдэнэ илдний нэг, биедээ авч явсан нь. Нэр нь «тэнгэрт түшсэн» гэсэн утгатай.",
+    },
+    "su-myeon-tan-du-yeon-hwan-gae": {
+        "ko": "여포의 차림을 묘사하며 든 갑옷. 짐승 얼굴이 어깨를 삼키는 형상.",
+        "en": "The armour described in the account of Lü Bu's array, with beasts' faces swallowing the shoulders.",
+        "ja": "呂布の装いを描くにあたって挙げられた鎧。獣の顔が肩を呑む形。",
+        "zh_Hant": "描述呂布裝束時所舉的鎧甲，獸面吞肩之形。",
+        "zh_Hans": "描述吕布装束时所举的铠甲，兽面吞肩之形。",
+        "pt_BR": "A armadura descrita no traje de Lü Bu, com rostos de feras a engolir os ombros.",
+        "pt_PT": "A armadura descrita no traje de Lü Bu, com rostos de feras a engolir os ombros.",
+        "it": "L'armatura descritta nella foggia di Lü Bu, con volti di belve che inghiottono le spalle.",
+        "es_419": "La armadura descrita en el atavío de Lü Bu, con rostros de fieras que se tragan los hombros.",
+        "mn": "Лү Бүгийн хувцаслалтыг дүрслэхдээ дурдсан хуяг, мөрийг араатны царай залгих хэлбэртэй.",
+    },
+    "cheong-ryong-eon-wol-do": {
+        "ko": "관우의 무기. 별칭은 냉염거(冷艶鋸)이며 무게 82근으로 작중 최중량이다.",
+        "en": "Guan Yu's weapon, also called the Cold Splendid Saw; at eighty-two catties it is the heaviest in the tale.",
+        "ja": "関羽の武器。別名を冷艶鋸といい、重さ八十二斤で作中最重である。",
+        "zh_Hant": "關羽的兵器，別名冷艷鋸，重八十二斤，為書中最重。",
+        "zh_Hans": "关羽的兵器，别名冷艳锯，重八十二斤，为书中最重。",
+        "pt_BR": "A arma de Guan Yu, também chamada Serra do Frio Esplendor; com oitenta e dois cates, é a mais pesada da obra.",
+        "pt_PT": "A arma de Guan Yu, também chamada Serra do Frio Esplendor; com oitenta e dois cates, é a mais pesada da obra.",
+        "it": "L'arma di Guan Yu, detta anche Sega del Freddo Splendore; con ottantadue catti è la più pesante dell'opera.",
+        "es_419": "El arma de Guan Yu, llamada también Sierra del Frío Esplendor; con ochenta y dos catis, es la más pesada de la obra.",
+        "mn": "Гуань Юйгийн зэвсэг. Өөр нэр нь Хүйтэн Гоо Хөрөө, наян хоёр жин жинтэй, зохиол дахь хамгийн хүнд нь.",
+    },
+    "jang-pal-sa-mo": {
+        "ko": "장비의 무기. 길이 1장 8척(약 4.1m)에 창날이 뱀처럼 좌우로 구불거린다.",
+        "en": "Zhang Fei's weapon. One zhang eight chi long (about 4.1 m), its blade winds side to side like a snake.",
+        "ja": "張飛の武器。長さ一丈八尺（約4.1m）、穂先が蛇のように左右にうねる。",
+        "zh_Hant": "張飛的兵器。長一丈八尺（約4.1公尺），矛刃如蛇般左右盤曲。",
+        "zh_Hans": "张飞的兵器。长一丈八尺（约4.1米），矛刃如蛇般左右盘曲。",
+        "pt_BR": "A arma de Zhang Fei. Com um zhang e oito chi (cerca de 4,1 m), a lâmina serpenteia de um lado a outro.",
+        "pt_PT": "A arma de Zhang Fei. Com um zhang e oito chi (cerca de 4,1 m), a lâmina serpenteia de um lado ao outro.",
+        "it": "L'arma di Zhang Fei. Lunga un zhang e otto chi (circa 4,1 m), la lama serpeggia da un lato all'altro.",
+        "es_419": "El arma de Zhang Fei. De un zhang y ocho chi (unos 4,1 m), su hoja serpentea de lado a lado.",
+        "mn": "Жан Фэйгийн зэвсэг. Нэг жан найман чи (ойролцоогоор 4.1 м) урт, жадны ир нь могой мэт хоёр тийш мурийна.",
+    },
+    "bang-cheon-hwa-geuk": {
+        "ko": "여포의 무기. 곧은 창끝 양옆에 초승달 극이 있고 찌르기, 걸어당기기, 베기가 모두 된다.",
+        "en": "Lü Bu's weapon: crescent branches flank a straight point, good for thrusting, hooking and cutting alike.",
+        "ja": "呂布の武器。まっすぐな穂先の両脇に月牙があり、突き・引っ掛け・斬りのいずれもできる。",
+        "zh_Hant": "呂布的兵器。筆直的鋒尖兩旁各有月牙，刺、鉤、砍皆可。",
+        "zh_Hans": "吕布的兵器。笔直的锋尖两旁各有月牙，刺、钩、砍皆可。",
+        "pt_BR": "A arma de Lü Bu: ramos em crescente ladeiam uma ponta reta, e serve para estocar, enganchar e cortar.",
+        "pt_PT": "A arma de Lü Bu: ramos em crescente ladeiam uma ponta reta, e serve para estocar, enganchar e cortar.",
+        "it": "L'arma di Lü Bu: rami a mezzaluna affiancano una punta diritta, buona per colpire di punta, agganciare e tagliare.",
+        "es_419": "El arma de Lü Bu: ramas en media luna flanquean una punta recta, y sirve para estocar, enganchar y cortar.",
+        "mn": "Лү Бүгийн зэвсэг. Шулуун үзүүрийн хоёр талд хавирган сар мөчиртэй, хатгах, дэгээдэх, огтлох гурав бүгд бүтнэ.",
+    },
+}
 # 이름의 다른 아홉 언어(`이름_{lang}` 열)도 같은 목록을 쓴다 — 해설과 같은 규약이고
 # **`ko`는 없다**(「이름」 열의 「한글 (漢字)」에서 뽑은 한글이 이미 그 값이다).
 # 이름은 **품목마다 다른 값**이라 효과 문장(`EQUIP_TEXT_I18N`, 등급이 정한다)과
@@ -3078,6 +3265,17 @@ def build_item(tag: str, source: str, row: list, head: list, max_level: int,
 
     lore_i18n = {lang: v for lang in EQUIP_LORE_LANGS
                  if f"해설_{lang}" in head and (v := str(padded[head.index(f"해설_{lang}")]).strip())}
+    if source == "forge":
+        short = FORGE_LORE.get(item_id)
+        if short is None:
+            fail(f"[{tag}] '{name}': FORGE_LORE(짧은 해설)에 없다")
+        elif set(short) != {"ko", *EQUIP_LORE_LANGS}:
+            fail(f"[{tag}] '{name}': FORGE_LORE의 열 언어가 다 없다 — {sorted(short)}")
+        else:
+            if lore.strip() == short["ko"]:
+                note(f"[{tag}] '{name}': 엑셀 해설이 FORGE_LORE와 같아졌다 — 그 정정은 이제 필요 없다")
+            lore = short["ko"]
+            lore_i18n = {lang: short[lang] for lang in EQUIP_LORE_LANGS}
     name_i18n = {lang: v for lang in EQUIP_LORE_LANGS
                  if f"이름_{lang}" in head and (v := str(padded[head.index(f"이름_{lang}")]).strip())}
     key = rule.get("i18n")
@@ -3342,8 +3540,8 @@ COLLECTION_EDITS: dict[int, dict] = {
     40: {"title": "다섯 관문, 여섯 장수", "drop": ["병기 청룡언월도"], "add": ["장료", "하후돈"],
          "fx": ("능력치", ["관우"], "통솔", 5, {})},
     41: {"title": "형제, 다시 모이다", "fx": ("능력치", ["주창"], "통솔", 5, {"with": ["관우"]})},
-    # 초선차전 — 대장간 연구 시간 −10% → 10분을 1분으로(−90%) (2026-12-13 기획자). 읽는 글은 `collectionText.ts`가 조립하는 꼴
-    57: {"title": "풀배로 화살을 빌리다", "fx": ("도시", "forge", 90, "대장간 연구 시간 10분 → 1분", {})},
+    # 초선차전 — 대장간 제조 시간 −10% → 10분을 1분으로(−90%) (2026-12-13 기획자). 읽는 글은 `collectionText.ts`가 조립하는 꼴
+    57: {"title": "풀배로 화살을 빌리다", "fx": ("도시", "forge", 90, "대장간 제조 시간 10분 → 1분", {})},
     42: {"title": "화살을 뽑아 눈을 삼키다", "fx": ("능력치", ["하후돈"], "무력", 5, {})},
     46: {"title": "서서의 어머니", "drop": ["제갈량"]},
     48: {"title": "제갈량의 첫 계책", "fx": ("능력치", ["제갈량"], "MP", 2, {"vs": ["하후돈"]})},

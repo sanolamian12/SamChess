@@ -3988,16 +3988,18 @@ button.mkt-pack.mkt-item-card {
 .mkt-item-measure > button.mkt-pack.mkt-item-card { min-height: 0; }
 /* 아이템 그림 — **둥근 금테**(2026-11-28 기획자 — 옛 금빛 밧줄 사각 액자 `frame-gold-2`에서). 건물 한 장의 둥근 배지(`.cty-peek-badge`)와 같은
    금빛 고리 + 검은 원. 원은 같은 그림을 담으려면 사각형보다 커야 해서 지름을 3.4 → 4rem으로 키웠다(그림은 안쪽 원의 92% — 귀퉁이만 조금 가린다) */
-.mkt-item-card > .c-art, .mkt-item-ask-art > .c-art, .mkt-store-art > .c-art {
-  position: relative; display: grid; place-items: center; flex: none; width: 4rem; height: 4rem; overflow: hidden;
+.mkt-item-card > .c-art, .mkt-item-ask-art > .c-art, .mkt-store-art > .c-art, .frg-paper-art > .c-art, .frg-rs-emblem > .c-art, .frg-slot > .c-art, .frg-done-medal > .c-art, .itm-cel-weapon > .c-art {
+  position: relative; display: grid; place-items: center; flex: none; width: 4rem; height: 4rem; overflow: hidden;   /* 섬광은 원 안에서만 — 메달 위 · 그림 아래 */
   box-sizing: border-box; border: .17rem solid transparent; border-radius: 50%;
   background: radial-gradient(circle, #2a2218 0%, #0b0906 75%) padding-box,
     linear-gradient(145deg, #fff2b8 0%, #e2b64e 30%, #9a6a1c 55%, #f3d27a 80%, #8a5a14 100%) border-box;
   box-shadow: 0 .06rem .2rem #0009, inset 0 0 .25rem #000;
 }
-.mkt-item-card > .c-art img, .mkt-item-ask-art > .c-art img, .mkt-store-art > .c-art img {
-  position: relative; display: block; width: 92%; height: 92%; object-fit: contain; border-radius: 50%;
+.mkt-item-card > .c-art img, .mkt-item-ask-art > .c-art img, .mkt-store-art > .c-art img, .frg-paper-art > .c-art img, .frg-rs-emblem > .c-art img, .frg-slot > .c-art img, .frg-done-medal > .c-art img, .itm-cel-weapon > .c-art img {
+  position: relative; z-index: 1; display: block; width: 92%; height: 92%; object-fit: contain; border-radius: 50%;
 }
+/* 병기는 원을 꽉 채운 그림(`blacksmith/fill-{id}.png` — 안쪽 원 크기로 잘려 있다)이라 100% (2026-12-14 기획자) */
+.c-art[data-fill] img { width: 100%; height: 100%; }
 .mkt-item-nm { font-size: 1.05rem; font-weight: 800; color: #3a2210; letter-spacing: .03em; overflow-wrap: anywhere; line-height: 1.2; }
 .mkt-item-fx { font-size: .9rem; color: #5a3d22; line-height: 1.28; word-break: keep-all; overflow-wrap: anywhere; }
 :root:is([data-lang="zh_Hans"], [data-lang="zh_Hant"]) .mkt-item-fx { word-break: normal; }
@@ -4063,7 +4065,7 @@ button.mkt-pack.mkt-item-card[data-locked]:not(:disabled):hover { filter: graysc
 /* 「구매할까요?」 판의 그림 — 가운데 크게 */
 .mkt-item-ask-art { display: flex; justify-content: center; }
 .mkt-item-ask-art > .c-art { width: 5.2rem; height: 5.2rem; }
-.mkt-item-ask-art .mkt-item-glow { --blink-w: 2.2; }
+.mkt-item-ask-art .mkt-item-glow { --blink-w: 2.43; }
 
 /* 결과 칸의 표 — 새 장수(옥색) · 잉여 카드(잿빛 붉은) */
 .mkt-fate { display: inline-block; margin-top: .1rem; padding: .05rem .45rem; border-radius: .6rem; font-size: .9rem; font-weight: 800; white-space: nowrap; }
@@ -4077,7 +4079,11 @@ button.mkt-pack.mkt-item-card[data-locked]:not(:disabled):hover { filter: graysc
 /* 아이템 그림 — 크기는 그대로 두고 바탕을 검정으로 칠한 뒤 금빛 밧줄 액자(`frame-gold-2.png`)를
    **통째로 위에 씌운다**(2026-09-24 지정). 액자가 그림보다 위라 `::after`다 */
 /* 아이템 뒤 섬광(`BlinkGlow`, 정지) — 검은 칸 안에서만. 별빛이 줄 글자 위로 번지지 않게 칸이 자른다 */
-.mkt-item-glow { inset: 0; --blink-w: 1.7; }
+/* 섬광 — **메달(검은 원 + 금테) → 섬광 → 그림** 순서로 포갠다(2026-12-14 기획자). 원 안에서 잘린다 */
+.mkt-item-glow { inset: 0; z-index: 0; --blink-w: 2.43; }   /* 꼬마 뒤 후광(`.sqd-stand-glow` 2.7배)처럼 은은하게, 크기는 그 0.9배(2026-12-14 기획자) — 원 안엔 별빛의 부드러운 가운데만 든다 */
+.mkt-item-glow .blink-halo { animation: mkt-glow-in .5s ease-out forwards, blink-turn 14s linear infinite; }
+@keyframes mkt-glow-in { to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .mkt-item-glow .blink-halo { animation: none; opacity: .4; } }
 /* 머리 줄 — 그림 칸은 비우고(「이미지는 필요 없어」 2026-09-24 지정) 글자만 */
 /* 쪽을 넘겨도 판 높이가 안 들썩이게 — 한 쪽 네 줄 높이를 미리 잡는다 */
 /* 효과 한 줄짜리 실측 높이(≈3.75rem)에 맞춘다 — 4.55rem(효과 두 줄 몫)으로 잡았더니 마지막 줄과
@@ -8038,7 +8044,8 @@ button.chip:hover { filter: brightness(1.25); }
 .frg-done .frg-done-row[data-level="3"] { --lvd-stroke: url(ui/era-stroke-b-4.png); }
 .frg-done .frg-done-row[data-level="4"] { --lvd-stroke: url(ui/era-stroke-b-6.png); }
 .frg-done .frg-done-row[data-level="5"] { --lvd-stroke: url(ui/era-stroke-b-8.png); }
-.frg-done-medal { flex: none; width: 2.8rem; height: 2.8rem; object-fit: contain; filter: drop-shadow(0 .15rem .3rem #000b); }
+.frg-done-medal { flex: none; display: grid; place-items: center; filter: drop-shadow(0 .15rem .3rem #000b); }   /* 장터 · 제조실 · 현황 판과 같은 칸(검은 원 + 금테 + 섬광, 2026-12-14 기획자) */
+.frg-done-medal > .c-art { width: 2.8rem; height: 2.8rem; border-width: .14rem; }
 /* 연구 완료 — 병기 여럿의 배치 (2026-11-28 기획자): 1 가운데 · 2 좌우 · 3+ 두 줄 삼각형(위 줄이 적다). 병기가 늘면 한 자루가 작아진다 */
 .cel-badge .frg-cel-set { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
 .frg-cel-setrow { display: flex; justify-content: center; align-items: center; gap: .4rem; }
@@ -8054,29 +8061,86 @@ button.chip:hover { filter: brightness(1.25); }
 
 /* ── 대장간 연구 (2026-11-28) — 태학의 틀(`acd-*`)을 빌리고 병기 그림 · 고르기 줄만 더한다 ── */
 .scr-building-forge .place-panel.frg-rs-status { padding: .3rem .6rem; margin: 0 .75rem; }
-.frg-rs-chips { gap: .2rem; }
-.frg-rs-chip { flex: none; width: 1.7rem; height: 1.7rem; padding: .1rem; border: 1px solid #b08a4a; border-radius: 50%;
-  background: radial-gradient(circle, #2a2118 60%, #120d08); cursor: pointer; line-height: 0; }
-.frg-rs-chip img { width: 100%; height: 100%; object-fit: contain; }
-.frg-rs-chip[aria-expanded="true"], .frg-rs-chip:hover { box-shadow: 0 0 .35rem #f0c674; }
 /* 고르기 판 — 줄마다 그림 · 이름 줄(Lv · 이름 · 사용/지속 · 체크) · 효과 한 줄 */
 .frg-rs-list { display: flex; flex-direction: column; gap: .3rem; }
 button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items: center; gap: .45rem; }
-.frg-rs-art { position: relative; flex: none; width: 2.9rem; height: 2.9rem; border-radius: .35rem; overflow: hidden;
-  background: radial-gradient(circle, #2a2118 55%, #0e0a06); }
-.frg-rs-art img { position: relative; width: 100%; height: 100%; object-fit: contain; }
-.frg-rs-art .frg-rs-glow { position: absolute; inset: -20%; }
 .frg-rs-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
-.frg-rs-head { display: flex; align-items: center; gap: .4rem; width: 100%; }
-.frg-rs-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: .1rem .35rem; font-size: .95rem; font-weight: 700; color: #2c2013; }
-.frg-rs-name { font-weight: 700; }
-.frg-rs-kind .gic { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
 .frg-rs-fx { font-size: .9rem; line-height: 1.3; color: #4a3826; }
 .frg-rs-lore { font-size: .9rem; line-height: 1.35; color: #5a4632; margin-top: .2rem; }
-.frg-rs-row:disabled { opacity: .55; }
-.frg-rs-row.on:disabled { opacity: 1; }
 /* 연구한 병기 한 장 — 책략 한 장(`tac-modal`)과 같은 두루마리, 그림이 왼쪽에 */
 .frg-rs-peek { max-width: min(30rem, 92vw); }
+/* 첫 줄 — 이름(왼쪽, 옛 머리 글자 .95rem의 1.1배) · 판매가 붓선(오른쪽, 제조실 판과 같은 `.frg-paper-price`) (2026-12-14 기획자) */
+.frg-peek-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .15rem; }
+.frg-peek-name { flex: 1 1 auto; min-width: 0; font-size: 1.045rem; font-weight: 700; color: #2c2013; overflow-wrap: anywhere; }
+.frg-peek-head > .frg-paper-price { flex: none; }
+/* 효과 글은 대장간 레벨 색 — 1 검정 · 2 초록 · 3 파랑 · 4 빨강 · 5 보라 (2026-12-14 기획자). 양피지 위에서 읽히는 짙은 색 */
+.frg-rs-peek .frg-rs-fx { font-weight: 700; }
+.frg-rs-peek .frg-rs-fx[data-level="1"] { color: #1f1a15; }
+.frg-rs-peek .frg-rs-fx[data-level="2"] { color: #2c6b25; }
+.frg-rs-peek .frg-rs-fx[data-level="3"] { color: #1d4f9c; }
+.frg-rs-peek .frg-rs-fx[data-level="4"] { color: #a3201c; }
+.frg-rs-peek .frg-rs-fx[data-level="5"] { color: #6b2a8c; }
+.frg-rs-peek :is(.frg-rs-fx, .frg-rs-lore) { word-break: keep-all; overflow-wrap: anywhere; }   /* 낱말 가운데서 접히지 않게(「쓰였다 / 는」) */
+:root:is([data-lang="zh_Hans"], [data-lang="zh_Hant"], [data-lang="ja"]) .frg-rs-peek :is(.frg-rs-fx, .frg-rs-lore) { word-break: normal; }
+/* 제조실 (2026-12-14 기획자) — 태학 [연구하기]의 짜임(`.acd-rs` · 겹친 석 장 `.gpl-deck`)을 빌리되 종이는 전투 고유기술 판(`panel-battle-skill`, 네 귀퉁이 칼 · 활 · 창 · 방패).
+   **가운데 판이 남는 높이를 다 받는다** — 판이 「열 언어 가장 긴 것」 높이로 고정돼 있으면 가로가 넓은 화면에서 넘쳐 바닥 명령 판을 밀었다(바닥 여백 17px → 2px).
+   한 장: 첫 줄 1 : 3 두 단(그림 칸은 글 석 줄 높이 `--frg-art`, 가운데 | 이름 / 효과 왼쪽 맞춤), 그 아래 판 폭 전부의 해설 */
+.place-panel.acd-rs.frg-rs { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.gpl-deck.frg-deck { flex: 1 1 0; min-height: 0; margin-inline: .35rem; }
+.frg-paper {
+  --frg-art: calc(1.05rem * 1.25 + .25rem + .95rem * 1.3 + .24rem);   /* 이름 한 줄 + 판매가 줄(붓선) */
+  box-sizing: border-box; flex: 1 1 auto; height: 100%; min-height: 0; overflow: visible;   /* 판매가가 이름 줄 높이에 맞춰 테 쪽으로 살짝 걸친다 — 넘칠 수 있는 해설은 종이(`.frg-paper-board`)가 자른다 */
+  position: relative; display: flex; flex-direction: column; gap: .45rem; padding: .1rem .35rem; text-align: left; color: #efe3c8;
+  border-style: solid; border-color: transparent; border-width: 1.6rem 1.4rem 1.75rem 1.65rem;
+  border-image: url(ui/panel-battle-skill.png) 82 70 90 84 fill / 1.6rem 1.4rem 1.75rem 1.65rem;
+}
+.frg-paper-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; column-gap: .55rem; }
+.frg-paper-art { display: flex; align-items: center; justify-content: flex-start; height: var(--frg-art); }   /* 메달은 제 칸에서 왼쪽 맞춤 */
+.frg-paper-art > .c-art { width: var(--frg-art); height: var(--frg-art); }
+.frg-paper-head { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: .25rem; min-width: 0; }
+.frg-paper-name { font-size: 1.05rem; line-height: 1.25; font-weight: 800; color: #f6e7bf; letter-spacing: .03em; overflow-wrap: anywhere; }
+/* 판매가 — 이름 밑, 레벨 색 붓선(`ui/era-stroke-b-{n}.png`, 색은 화면의 `PRICE_STROKE`) 위에 「판매가: [금화] × 2」.
+   붓 끝이 안 눌리게 9분할(도시 이름 밑의 획 `.tl-city`와 같은 자르기). 금화는 현황 판의 칸(`.acd-status .acd-slot`)과 같은 2rem — 획이 두꺼워지지 않게 위아래로 걸친다 */
+.frg-paper-price {
+  display: inline-flex; align-items: center; gap: .3rem; max-width: 100%;
+  border: 0 solid transparent; padding: .12rem 1.1em .12rem .7em;
+  border-image: var(--frg-stroke) 0 34% 0 12% fill / 0 1.1em 0 .7em stretch;
+  font-size: .95rem; font-weight: 800; line-height: 1.3; color: #fff4dc; text-shadow: 0 .08rem .15rem #000c; white-space: nowrap;
+}
+.frg-paper-price > img { width: 2rem; height: 2rem; margin-block: -.4rem; object-fit: contain; filter: drop-shadow(0 .1rem .15rem rgba(0, 0, 0, .5)); }
+.frg-paper-price > .num { font-variant-numeric: tabular-nums; }
+/* 효과 판 — 가죽 판 폭 전부, 전투 명령 단추 그림(`btn-battle-command.png` 960×528, 귀퉁이쇠 100 — 정보 줄 `#infobar`와 같은 자르기).
+   몽골어는 석 줄까지 접힌다 — 판이 글 높이를 따른다(두 줄 자리는 늘 잡는다) */
+.frg-paper-fx {
+  flex: none; margin: 0 -.75rem 0 -.85rem; box-sizing: border-box; min-height: calc(2 * .9rem * 1.3 + .9rem + .5rem);   /* 좌우는 해설 종이(`.frg-paper-board`)와 같은 폭 */
+  display: flex; align-items: center;
+  border-style: solid; border-color: transparent; border-width: .45rem .5rem;
+  border-image: url(ui/btn-battle-command.png) 100 fill / .7rem;
+  padding: .1rem .35rem;
+  font-size: .9rem; line-height: 1.3; color: #f6ead0; text-shadow: 0 .08rem .15rem #000c; word-break: keep-all; overflow-wrap: anywhere;
+}
+:root:is([data-lang="zh_Hans"], [data-lang="zh_Hant"], [data-lang="ja"]) .frg-paper-fx { word-break: normal; }
+/* 해설은 대자보 종이(`ui/panel-board-paper.png`) 위에 — 장터 금화 충전 카드와 같은 9분할(귀퉁이 핀 구멍 · 찢긴 끝은 두고 가운데만 늘린다) */
+.frg-paper-board {
+  flex: 1 1 auto; min-height: 0; overflow: hidden; box-sizing: border-box;
+  margin: 0 -.75rem -1.05rem -.85rem;   /* 가죽 판의 좌우 · 아래 테 위로 넓힌다 — 꽂아 둔 쪽지처럼, 글 폭 · 높이를 번다(몽골어 · 스페인어 해설이 최소사양에서 잘렸다) */
+  padding: .6rem .65rem .5rem .9rem;
+  border-image: url(ui/panel-board-paper.png) 110 fill / 1.1rem stretch;
+  filter: drop-shadow(0 2px 3px #0008);
+}
+.frg-paper-lore { margin: 0; font-size: .9rem; line-height: 1.35; color: #3a2210; overflow-wrap: anywhere; }
+/* 맨 위 장(고른 병기)은 초록 네온이 들고 나고, 뒤의 장은 어둡게 · 글을 감춘다(태학 두루마리와 같은 결) */
+.gpl-deck-sheet[data-depth="0"] > .frg-paper { animation: acd-pick-neon 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .gpl-deck-sheet[data-depth="0"] > .frg-paper { animation: none; filter: drop-shadow(0 0 .3rem #3dff8aaa); } }
+.gpl-deck-sheet:not([data-depth="0"]) > .frg-paper { filter: brightness(.8) drop-shadow(0 .1rem .15rem rgba(0, 0, 0, .3)); }
+.gpl-deck-sheet:not([data-depth="0"]) > .frg-paper > * { visibility: hidden; }
+/* 대장간 현황판 칸의 병기 메달 — 눌린 것 · 올린 것은 태학 엠블럼과 같은 금빛 */
+.acd-chip-btn.frg-slot:hover > .c-art, .acd-chip-btn.frg-slot[aria-expanded="true"] > .c-art { filter: brightness(1.2) drop-shadow(0 0 4px #f0c674); }
+.acd-rs-head > .frg-rs-emblem { margin-left: auto; display: grid; place-items: center; }
+/* 대장간 현황 판의 칸 · 「현재 제조 중인 병기」 — 장터 · 제조실과 같은 칸(검은 원 + 금테 + 섬광), 크기는 빈 칸과 같은 2rem (2026-12-14 기획자) */
+.acd-status .frg-slot > .c-art { width: 2rem; height: 2rem; border-width: .1rem; }
+.frg-rs-emblem > .c-art { width: 2.4rem; height: 2.4rem; }
+.frg-rs-emblem .mkt-item-glow { --blink-w: 2.43; }
 
 /* ── 전투 아이템 구매 완료 (2026-11-27 기획자) — 금화 분수 도입부(`Celebrate`의 `coins`, 1.8초) → 물자 상자 위에 금테 아이템 메달이 튀어나온다 ──
    도입부: 화면이 어두워지고(`cel-dim`) 바닥에서 금화 스물넷이 물결로 터져 오르다(약한 분수 — 높이 화면의 절반 남짓, 꼭대기에서 살짝 처지며 사라진다)
@@ -8127,6 +8191,11 @@ button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items:
 }
 .cel-badge .itm-cel-medal { width: min(9.5rem, 44vw); height: auto; border-radius: 50%;
   filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
+/* 병기를 샀을 때 — 메달 그림 대신 장터 · 제조실과 같은 칸(2026-12-14). 크기는 메달과 같다 */
+.cel-badge .itm-cel-weapon { display: grid; place-items: center; aspect-ratio: 1; }
+.cel-badge .itm-cel-weapon > .c-art { width: 100%; height: 100%; border-width: .35rem; }
+/* 시장 아이템의 붓 획 줄 메달 — 옛 `.frg-done-medal`(img)의 크기 그대로 */
+.itm-done-medal { flex: none; width: 2.8rem; height: 2.8rem; object-fit: contain; filter: drop-shadow(0 .15rem .3rem #000b); }
 /* 도시 물자는 금테 메달이 없어 물자 그림을 그대로 — 둥글게 자르지 않는다 */
 .cel-badge .itm-cel-good { width: min(9.5rem, 44vw); height: auto; filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
 /* 요양 완료의 큰 그림 — 나은 장수의 꼬마(물자 그림과 같은 폭) · 줄의 건강 아이콘은 글자 높이에 맞춘다 */
@@ -8464,8 +8533,8 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 개량 칸 다섯 · 현재 연구 칸 (2026-12-12 기획자) — 끝낸 연구는 엠블럼, 빈 칸은 전투 책략 목록의 빈 칸 그림(`tactic-empty`).
    대장간 현황판도 `.acd-chips`를 빌리므로 크기는 `.acd-status` 안에서만 */
 /* 첫 줄은 2:3 — 오른쪽 단을 넓혀 칸 다섯을 한 줄로 여유 있게 편다 · 두 줄 사이는 좁게 (2026-12-12 기획자) */
-.scr-building-academy .acd-status .bst-top { grid-template-columns: 2fr 3fr; }
-.scr-building-academy .acd-status .bst-line { margin-top: .15rem; padding-top: .2rem; }
+.scr-building-academy .acd-status .bst-top, .scr-building-forge .acd-status .bst-top { grid-template-columns: 2fr 3fr; }
+.scr-building-academy .acd-status .bst-line, .scr-building-forge .acd-status .bst-line { margin-top: .15rem; padding-top: .2rem; }
 .acd-status .acd-slots { flex-wrap: nowrap; align-items: center; justify-content: center; gap: .4rem; padding: 0 .5rem; }
 .acd-status .acd-slot { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; line-height: 0; }
 .acd-status .acd-slot > img { width: 100%; height: 100%; object-fit: contain; }
@@ -8478,14 +8547,14 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    [장비 회수]와 같은 붉은 목판(`assets/icons/ui/button_forcedcancel.png` → `ui/btn-forcedcancel.png`)이고
    9분할도 같다(옥색 목판과 같은 상자로 잘린 짝이라 같은 값이라야 같은 크기로 그려진다).
    **`.btn.ghost`다** — 참나무 목판 규칙(`:not(.ghost):not(.primary)`)이 덮지 않게(대장간 [제작 취소]와 같은 수). */
-.scr-building-academy .btn.ghost.acd-cancel-research {
+.scr-building-academy .btn.ghost.acd-cancel-research, .scr-building-forge .btn.ghost.acd-cancel-research {
   background: transparent;
   border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
   border-image: url(ui/btn-forcedcancel.png) 12% 11% fill;
   border-radius: 0; color: #f3e8c8; text-shadow: 0 1px 2px #000a;
   justify-content: center; text-align: center;
 }
-.scr-building-academy .btn.ghost.acd-cancel-research:hover:not(:disabled) {
+.scr-building-academy .btn.ghost.acd-cancel-research:hover:not(:disabled), .scr-building-forge .btn.ghost.acd-cancel-research:hover:not(:disabled) {
   background: transparent; border-color: transparent; filter: brightness(1.12);
 }
 
@@ -8896,16 +8965,18 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .frm-gtop .bar-force-v { grid-column: 7; justify-self: end; }
 .frm-gtop .bar-force-v .v { min-width: 4ch; text-align: right; }
 .frm-wire {
-  display: flex; align-items: center; justify-content: center; gap: .25rem; align-self: stretch;
-  margin-left: .3rem; padding-left: .3rem; border-left: 1px solid #5a412866;
+  display: flex; align-items: center; justify-content: space-between; gap: .25rem; align-self: stretch;
+  margin-left: .3rem; padding: 0 .15rem 0 .4rem; border-left: 1px solid #5a412866;
 }
+/* 금테는 같은 판의 전투력 · 막은 횟수 아이콘과 같은 그림 — 전투력 아이콘(`stat-power-badge.png`)을 깔고 테 안쪽(테 두께 = 그림의 6.25%)을
+   그 아이콘의 바탕과 같은 검은 원으로 덮은 뒤 철조망을 얹는다 (2026-12-14 기획자) */
 .frm-wire-badge {
   position: relative; flex: none; width: var(--frm-ic); height: var(--frm-ic); border-radius: 50%;
   background: url(icons/stat/stat-power-badge.png) center / 100% 100% no-repeat;
 }
 .frm-wire-in {
-  position: absolute; inset: .1rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
-  background: radial-gradient(circle, #2a2218 0%, #0b0906 75%); box-shadow: inset 0 0 .25rem #000;
+  position: absolute; inset: 6.5%; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle, #3a3431 0%, #2a2624 70%, #242120 100%);
 }
 .frm-wire-in img { width: 80%; height: 80%; object-fit: contain; }
 .frm-wire-n { font-size: 1rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
@@ -9253,12 +9324,17 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .rdp-wire[data-on="1"] .lv-check-icon { opacity: 1; }
 .rdp-wire-art { width: 2rem; height: 2rem; object-fit: contain; filter: drop-shadow(0 1px 2px #3a240f66); }
 .rdp-wire-lbl { font-size: .95rem; font-weight: 800; white-space: nowrap; }
+/* 나무 칸은 줄 오른쪽 끝 — 그림 · 글은 왼쪽부터 (2026-12-14 기획자) */
+.rdp-wire .rdp-wire-check { margin-left: auto; }
 .rdp-wire[data-stock="0"] { opacity: .55; filter: grayscale(1); }
 .rdp-mode-body { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
 .rdp-mode-body[data-on="0"] { visibility: hidden; }
 .rdp-mode-body[data-on="1"] { animation: rdp-mode-in .3s ease-out; }
 @keyframes rdp-mode-in { from { opacity: 0; } to { opacity: 1; } }
 .rdp-note { margin: 0; font-size: .9rem; line-height: 1.4; font-weight: 700; color: #5a4128; word-break: keep-all; }
+/* 첫 줄 한 칸 — 직접 전투의 철조망 줄과 AI 자동의 소개 줄이 같은 높이(2.35rem)를 쓴다. 몽골어 소개는 두 줄로 접혀 판이 3px 길어지고 바닥 명령 판을 밀었다 (2026-12-14) */
+.rdp-wire, .rdp-mode-body > .rdp-note { box-sizing: border-box; height: 2.35rem; }
+.rdp-mode-body > .rdp-note { line-height: 1.2; overflow: hidden; }
 .rdp-note .rdp-expect.is-win { color: #2c7a1d; font-weight: 800; }
 .rdp-note .rdp-expect.is-lose { color: #b3261e; font-weight: 800; }
 /* 「보상」 — 「전투 방식」과 같은 글씨. 그 밑은 출정하기 상대 판의 보상 두 칸(`.mch-foe-duo[data-field="reward"]`)과 같은 꼴 (2026-12-10 기획자) */
@@ -9305,17 +9381,12 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 단추 왼쪽 그림 — 두 단추에서 **한 세로줄**에 선다. 글자는 가운데 그대로 — 좌우 안쪽 여백을 같게 두어 그림과 안 겹친다 */
 .raid-alert-box .raid-acts .btn:not(.raid-btn-close) { --ico-x: 1.75rem; --bw-l: 1.1rem; position: relative; padding: 0 2.1rem; }
 .raid-btn-ico {
-/* 나무 칸은 줄 오른쪽 끝 — 그림 · 글은 왼쪽부터 (2026-12-14 기획자) */
-.rdp-wire .rdp-wire-check { margin-left: auto; }
   position: absolute; top: 50%; left: calc(var(--ico-x) - var(--bw-l)); transform: translateY(-50%);
   width: 1.85rem; height: 1.85rem; object-fit: contain; pointer-events: none;
   filter: drop-shadow(0 1px 1px #0008);
 }
 .raid-alert-box .raid-acts .btn:disabled { opacity: 1; filter: grayscale(.9) brightness(.7); cursor: default; }
 /* 파수꾼이 없으면 [지금 전투]가 농지로 이끈다 — 금빛이 숨 쉬듯 번진다 */
-/* 첫 줄 한 칸 — 직접 전투의 철조망 줄과 AI 자동의 소개 줄이 같은 높이(2.35rem)를 쓴다. 몽골어 소개는 두 줄로 접혀 판이 3px 길어지고 바닥 명령 판을 밀었다 (2026-12-14) */
-.rdp-wire, .rdp-mode-body > .rdp-note { box-sizing: border-box; height: 2.35rem; }
-.rdp-mode-body > .rdp-note { line-height: 1.2; overflow: hidden; }
 .raid-alert-box .raid-acts .btn.raid-btn-fight[data-lead="1"]:not(:disabled) { animation: raid-lead 1.6s ease-in-out infinite; }
 @keyframes raid-lead {
   0%, 100% { filter: drop-shadow(0 0 0 #ffd76a00); }

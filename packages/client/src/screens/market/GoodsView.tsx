@@ -175,7 +175,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
     { id: 'cure', icon: 'icons/facility/hosp-admit.png', gold: CURE_GOLD, can: cureAny, desc: t('market.goods.cure.desc') },
     { id: 'wire', icon: 'market/wire.png', gold: RAID_WIRE_GOLD, can: canBuyRaidWire(profile), amount: 1, desc: t('market.goods.wire.desc') },
     {
-      id: 'forgeReset', icon: 'icons/city/bld-forge.png', gold: FORGE_RESET_GOLD, can: canResetForge(profile),
+      id: 'forgeReset', icon: 'icons/facility/forge-craft.png', gold: FORGE_RESET_GOLD, can: canResetForge(profile),
       desc: t('market.goods.forgeReset.desc'),
     },
   ];
@@ -352,7 +352,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
         </ConfirmModal>
       )}
       {step?.at === 'forgeDone' && (
-        <GoodsDone field="forgeDone" title={t('market.forgeReset.done')} art="icons/city/bld-forge.png"
+        <GoodsDone field="forgeDone" title={t('market.forgeReset.done')} art="icons/facility/forge-craft.png"
           good="forgeReset" onClose={() => setStep(null)}>
           {t('market.goods.forgeReset')}
         </GoodsDone>

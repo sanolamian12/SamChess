@@ -4296,7 +4296,7 @@
       "key": "forge",
       "value": 90
     },
-    "effectText": "대장간 연구 시간 10분 → 1분",
+    "effectText": "대장간 제조 시간 10분 → 1분",
     "displayTitleI18n": {
       "en": "Borrowing Arrows with Straw",
       "ja": "草船で矢を借りる",

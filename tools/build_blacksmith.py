@@ -12,7 +12,8 @@ r"""assets/icons/blacksmith/ 의 장비 그림을 웹용으로 굽는다 (2026-0
 | `frame_item_list.png` (927×672, 제작 목록 카드용 금테 액자 — 캔버스는 짙은 회색) | `public/blacksmith/frame_item_list.png` 그대로(여백이 거의 없다) |
 | `assets/icons/ui/chip_neutral.png` (600×398, 나무 명패) | `public/blacksmith/nameplate.png` 실측 경계상자로 트리밍 |
 | `weapon.png`·`shield.png`·`timer.png` (381² 아이콘) | `public/blacksmith/{같은 이름}` 그대로 |
-| (위에서 구운 `{id}.png`) + 아이콘 메달의 금빛 고리(`build_icons_composed.py`) | `public/blacksmith/medal-{id}.png` 256² — 제작 완료 줄의 둥근 배지, 그림이 원을 꽉 채운다 (2026-11-23) |
+| (위에서 구운 `{id}.png`) | `public/blacksmith/fill-{id}.png` — 바탕 · 고리 없이 안쪽 원을 꽉 채운 그림. 장터 [전투 아이템] · 제조실의 검은 원 + 금테 칸(CSS) 안에 100%로 (2026-12-14) |
+| `assets/icons/ui/facility/ic_forge_craft.png` + 같은 금빛 고리 | `public/blacksmith/medal-empty.png` 256² 회색조 — 대장간 현황판의 빈 제조 칸 (2026-12-14). 병기마다 굽던 `medal-{id}.png`는 같은 날 걷었다 — 병기 그림은 `fill-{id}.png` |
 
 `level2.png`·아이콘 셋은 품목 사진이 아니라
 **UI 스프라이트**라 나머지와 다르게 다룬다 — RGB로 접지 않고(투명 배경이
@@ -79,7 +80,7 @@ OUT = ROOT / "packages" / "client" / "public" / "blacksmith"
 EQUIPMENT_JSON = ROOT / "packages" / "data" / "generated" / "equipment.json"
 
 MAX_WIDTH = 480
-KIND_KO = {"weapon": "무기", "armor": "방어구"}
+KIND_KO = {"weapon": "무기", "armor": "방어구"}   # 파일 이름의 무기/방어구는 `group`이다 — `kind`는 2026-11-28부터 사용/지속(active · passive)
 FRAME_MAX_WIDTH = 1000
 
 # `assets/icons/ui/chip_neutral.png`(600×398)에서 명패 몸통만 실측한 값 — 위
@@ -106,43 +107,87 @@ MEDAL_BG = (190, 164, 116)
 MEDAL_REACH = .95          # 안쪽 반지름의 몇 배까지 그림이 닿나
 
 
-def build_medals(equipment: list[dict], force: bool) -> list[str]:
+EMPTY_MEDAL_SRC = ROOT / "assets" / "icons" / "ui" / "facility" / "ic_forge_craft.png"
+
+
+def compose_medal(art: Image.Image) -> Image.Image:
+    """그림 하나를 금빛 고리 안에 꽉 채운 256² 메달로 — 병기 메달과 빈 칸 메달이 같은 합성을 쓴다"""
     import numpy as np
+    import build_icons_composed as bic
+    N, R = bic.N, bic.INNER
+    art = bic.trim(art.convert("RGBA"), floor=24)
+    a = np.array(art.getchannel("A")) > 24
+    ys, xs = np.nonzero(a)
+    cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
+    reach = float(np.hypot(xs - cx, ys - cy).max()) or 1.0
+    k = R * MEDAL_REACH / reach
+    art = art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.LANCZOS)
+    out = Image.new("RGBA", (N, N))
+    out.alpha_composite(bic.backdrop(MEDAL_BG))
+    pos = (round(N / 2 - cx * k), round(N / 2 - cy * k))
+    sh = Image.new("RGBA", art.size, (0, 0, 0, 0))
+    sh.putalpha(art.getchannel("A").point(lambda v: v * .45))
+    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)), (pos[0] + 2, pos[1] + 4))
+    out.alpha_composite(art, pos)
+    clip = np.minimum(np.array(out.getchannel("A")), np.array(bic.disc_mask()))
+    out.putalpha(Image.fromarray(clip))
+    out.alpha_composite(bic.RING)
+    return out
+
+
+def compose_fill(art: Image.Image) -> Image.Image:
+    """그림만 — 메달과 같은 자리 · 크기(안쪽 원 반지름의 `MEDAL_REACH`배까지)로 꽉 채우고 **바탕 · 고리 없이** 안쪽 원만큼 잘라 낸다.
+    장터 [전투 아이템] 칸 · 제조실 판(2026-12-14 기획자)은 검은 원 + 금테를 CSS가 그리고 그 안에 이 그림을 100%로 넣는다
+    (원본 그림은 여백째라 92%로 넣으면 작게 보였다)"""
+    import numpy as np
+    import build_icons_composed as bic
+    N, R = bic.N, bic.INNER
+    art = bic.trim(art.convert("RGBA"), floor=24)
+    a = np.array(art.getchannel("A")) > 24
+    ys, xs = np.nonzero(a)
+    cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
+    reach = float(np.hypot(xs - cx, ys - cy).max()) or 1.0
+    k = R * MEDAL_REACH / reach
+    art = art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.LANCZOS)
+    out = Image.new("RGBA", (N, N))
+    pos = (round(N / 2 - cx * k), round(N / 2 - cy * k))
+    sh = Image.new("RGBA", art.size, (0, 0, 0, 0))
+    sh.putalpha(art.getchannel("A").point(lambda v: v * .45))
+    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)), (pos[0] + 2, pos[1] + 4))
+    out.alpha_composite(art, pos)
+    clip = np.minimum(np.array(out.getchannel("A")), np.array(bic.disc_mask()))
+    out.putalpha(Image.fromarray(clip))
+    r = round(R)
+    return out.crop((N // 2 - r, N // 2 - r, N // 2 + r, N // 2 + r))
+
+
+def build_medals(equipment: list[dict], force: bool) -> list[str]:
     import build_icons_composed as bic
     if not bic.RING_SRC.exists():
         return []
     bic.RING, bic.INNER, bic.HELMET = bic.load_ring()
-    N, R = bic.N, bic.INNER
     made: list[str] = []
+    # 병기마다 굽던 금테 메달(`medal-{id}.png`, 2026-11-23)은 2026-12-14에 걷었다 — 병기 그림은 어디서나 검은 원 + 금테(CSS) 안의 `fill-{id}.png`다.
+    # 금테 합성(`compose_medal`)은 빈 칸 메달 하나에만 남는다
     for item in equipment:
         src = OUT / f"{item['id']}.png"
-        dst = OUT / f"medal-{item['id']}.png"
-        if not src.exists():
-            continue
-        if dst.exists() and not force and dst.stat().st_mtime >= src.stat().st_mtime:
+        dst = OUT / f"fill-{item['id']}.png"
+        if not src.exists() or (dst.exists() and not force and dst.stat().st_mtime >= src.stat().st_mtime):
             continue
         with Image.open(src) as im:
-            art = bic.trim(im.convert("RGBA"), floor=24)
-        a = np.array(art.getchannel("A")) > 24
-        ys, xs = np.nonzero(a)
-        cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
-        reach = float(np.hypot(xs - cx, ys - cy).max()) or 1.0
-        k = R * MEDAL_REACH / reach
-        art = art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.LANCZOS)
-        out = Image.new("RGBA", (N, N))
-        out.alpha_composite(bic.backdrop(MEDAL_BG))
-        pos = (round(N / 2 - cx * k), round(N / 2 - cy * k))
-        sh = Image.new("RGBA", art.size, (0, 0, 0, 0))
-        sh.putalpha(art.getchannel("A").point(lambda v: v * .45))
-        out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)), (pos[0] + 2, pos[1] + 4))
-        out.alpha_composite(art, pos)
-        clip = np.minimum(np.array(out.getchannel("A")), np.array(bic.disc_mask()))
-        out.putalpha(Image.fromarray(clip))
-        out.alpha_composite(bic.RING)
-        out.save(dst, optimize=True)
-        made.append(f"medal-{item['id']}.png (메달)")
+            compose_fill(im).save(dst, optimize=True)
+        made.append(f"fill-{item['id']}.png (칸을 채운 그림)")
+    # 빈 칸 메달 (2026-12-14 기획자) — 대장간 현황판의 아직 안 찬 제조 칸 · 「현재 제조 중인 병기」 없음.
+    # 모루 그림(`ic_forge_craft`)을 같은 금테 메달로 굽고 **통째로 회색조**로 — 태학의 빈 칸(`tactic-empty`)과 같은 자리
+    dst = OUT / "medal-empty.png"
+    if EMPTY_MEDAL_SRC.exists() and (force or not dst.exists() or dst.stat().st_mtime < EMPTY_MEDAL_SRC.stat().st_mtime):
+        with Image.open(EMPTY_MEDAL_SRC) as im:
+            medal = compose_medal(im)
+        gray = medal.convert("L").convert("RGBA")
+        gray.putalpha(medal.getchannel("A"))
+        gray.save(dst, optimize=True)
+        made.append("medal-empty.png (빈 칸 메달 ← ic_forge_craft, 회색조)")
     return made
-
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -162,7 +207,7 @@ def main() -> int:
     missing: list[str] = []
 
     for item in equipment:
-        stem = f"LV{item['unlockLevel']}_{KIND_KO[item['kind']]}_{item['name']}"
+        stem = f"LV{item['unlockLevel']}_{KIND_KO[item['group']]}_{item['name']}"
         src = SRC / f"{stem}.png"
         if not src.exists():
             missing.append(f"{stem}.png (← {item['id']})")

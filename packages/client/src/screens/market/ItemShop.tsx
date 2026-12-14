@@ -54,13 +54,17 @@ import { GameIcon } from '../GameIcon.tsx';
 /** 한 쪽에 세 품목 (2026-11-27 기획자 — 도시 물자의 긴 칸 꼴) */
 const PAGE = 3;
 
-/** 아이템 그림 — 검정 바탕 위에 원래 크기 그대로, 금빛 밧줄 액자(`ui/frame-gold-2.png`)를 씌운다 */
-function ItemArt({ item }: { item: ItemData }): React.JSX.Element {
+/**
+ * 아이템 그림 — 검은 원 + 둥근 금테(CSS) 안에. **병기는 원을 꽉 채운 그림**(`blacksmith/fill-{id}.png`, 2026-12-14 기획자 —
+ * 원본은 여백째라 작게 보였다). 섬광은 원 **밖으로** 퍼지고 글자 뒤에 깔린다(`.mkt-item-glow`). 제조실 판도 이 칸을 쓴다
+ */
+export function ItemArt({ item }: { item: ItemData }): React.JSX.Element {
+  const forged = isForged(item);
   return (
-    <span className="c-art">
+    <span className="c-art" data-fill={forged ? true : undefined}>
       {/* 섬광 — 최고 레벨 금 · 그 아래 자주 · 나머지 흰 별빛 (2026-10-23). 병기는 대장간의 섬광 */}
-      <BlinkGlow tone={isForged(item) ? equipBlink(item.unlockLevel) : itemBlink(item.unlockLevel)} className="mkt-item-glow" />
-      <img src={itemImage(item)} alt="" />
+      <BlinkGlow tone={forged ? equipBlink(item.unlockLevel) : itemBlink(item.unlockLevel)} className="mkt-item-glow" />
+      <img src={forged ? `blacksmith/fill-${item.id}.png` : itemImage(item)} alt="" />
     </span>
   );
 }
@@ -288,10 +292,14 @@ function ItemBoughtDone({ item, onClose }: { item: ItemData; onClose: () => void
   return (
     <Celebrate modal="bought" intro="coins" tier="small" className="itm-done" title={t('market.bought.title')}
       art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
-      badge={<img className="itm-cel-medal" src={`market-items/medal-${item.id}.png`} alt="" />}
+      badge={isForged(item)   // 병기는 장터 · 제조실과 같은 칸(검은 원 + 금테 + 섬광) — 시장 아이템의 금테 메달 파일은 병기에 없다
+        ? <span className="itm-cel-medal itm-cel-weapon"><ItemArt item={item} /></span>
+        : <img className="itm-cel-medal" src={`market-items/medal-${item.id}.png`} alt="" />}
       tone={itemBlink(item.unlockLevel)} okAction="boughtClose" onClose={onClose}>
       <p className="lvd-row itm-done-row" data-field="doneItem" data-item={item.id} data-level={item.unlockLevel}>
-        <img className="frg-done-medal" src={`market-items/medal-${item.id}.png`} alt="" />
+        {isForged(item)
+          ? <span className="frg-done-medal"><ItemArt item={item} /></span>
+          : <img className="itm-done-medal" src={`market-items/medal-${item.id}.png`} alt="" />}
         <b>{itemName(item)}</b>
       </p>
       <p className="row dim">{t('market.bought.hint')}</p>
