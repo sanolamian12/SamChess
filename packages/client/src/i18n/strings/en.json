@@ -1375,7 +1375,7 @@
   "academy.start.only": "The other two tactics cannot be researched.",
   "academy.start.reset": "(Research can be reset at the Market.)",
   "academy.start.yes": "OK",
-  "academy.pick.startInstant": "Start Research (instant)",
+  "academy.start.instant": "Completes instantly",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "Support",
   "academy.school.illusion": "Illusion",

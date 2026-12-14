@@ -75,7 +75,7 @@ async function relogin(): Promise<void> {
 const RS = '[data-field="research"]';
 /**
  * [연구 시작] → 확인 팝업 → [확인]. 팝업 — 무엇으로 업그레이드(1.2배) / 다른 둘은 못 한다 / 장터에서 초기화 / ⏳ 10분(첫 줄과 같은 크기,
- * 즉시면 없다). 단추에는 시간을 안 적는다 (2026-12-13 기획자)
+ * 즉시면 「즉시 완료」 — 2026-12-14 기획자, 단추의 「(즉시 완료)」를 옮겼다). 단추에는 시간도 즉시도 안 적는다 (2026-12-13 기획자)
  */
 async function startResearch(): Promise<void> {
   const instant = await page.getAttribute('[data-action="startResearch"]', 'data-instant') === '1';
@@ -86,15 +86,18 @@ async function startResearch(): Promise<void> {
     const size = (f: string) => parseFloat(getComputedStyle(el.querySelector(`[data-field="${f}"]`)!).fontSize);
     const time = el.querySelector('[data-field="startTime"]');
     return { kids, ratio: size('startWhat') / size('startOnly'), timeSame: !time || size('startTime') === size('startWhat'),
-      timeText: time?.textContent ?? '', timer: !!el.closest('.modal')!.querySelector('.acd-timer'),
+      timeText: time?.textContent ?? '', timer: !!el.closest('.modal')!.querySelector('.acd-timer'), timeInstant: time?.getAttribute('data-instant') ?? '',
+      label: document.querySelector('[data-action="startResearch"] .lbl')?.textContent ?? '',
       h: el.closest('.modal')!.getBoundingClientRect().height };
   });
-  const want = instant ? 'startWhat,startOnly,startReset' : 'startWhat,startOnly,startReset,startTime';
+  const want = 'startWhat,startOnly,startReset,startTime';
   if (info.kids.join() !== want) fail(`시작 팝업 줄 — ${info.kids}`);
   if (Math.abs(info.ratio - 1.2) > .02) fail(`첫 줄이 1.2배가 아니다 — ${info.ratio.toFixed(3)}`);
-  if (info.timer === instant) fail(`시작 팝업 모래시계 — 즉시 ${instant} · 모래시계 ${info.timer}`);
+  if (!info.timer) fail('시작 팝업에 모래시계가 없다');
+  if ((info.timeInstant === '1') !== instant) fail(`시간 줄의 즉시 표시 ${info.timeInstant} — 단추는 즉시 ${instant}`);
+  if (/\(/.test(info.label)) fail(`[연구 시작] 단추에 괄호 글이 붙었다 — ${info.label}`);
   if (!info.timeSame) fail('시간 줄이 첫 줄과 크기가 다르다');
-  console.log(`  · 시작 팝업 높이 ${info.h.toFixed(1)}px (${instant ? '즉시' : `기다림 「${info.timeText}」`}) · 첫 줄 ×${info.ratio.toFixed(2)}`);
+  console.log(`  · 시작 팝업 높이 ${info.h.toFixed(1)}px (${instant ? `즉시 「${info.timeText}」` : `기다림 「${info.timeText}」`}) · 첫 줄 ×${info.ratio.toFixed(2)}`);
   await shot(instant ? 'acd-start-confirm-instant' : 'acd-start-confirm');
   await page.click('[data-modal="academyStart"] [data-action="startYes"]');
 }

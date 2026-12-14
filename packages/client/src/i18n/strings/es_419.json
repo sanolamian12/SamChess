@@ -1375,7 +1375,7 @@
   "academy.start.only": "Las otras dos tácticas no se podrán investigar.",
   "academy.start.reset": "(Puede reiniciar la investigación en el Mercado.)",
   "academy.start.yes": "Aceptar",
-  "academy.pick.startInstant": "Iniciar investigación (inmediata)",
+  "academy.start.instant": "Finaliza al instante",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "Apoyo",
   "academy.school.illusion": "Ilusión",

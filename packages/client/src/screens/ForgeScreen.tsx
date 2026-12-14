@@ -34,7 +34,7 @@ import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
-import { BusyVeil } from './BusyVeil.tsx';
+import { BusyVeil, useBusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
 import { BlinkGlow, equipBlink } from './BlinkGlow.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -186,6 +186,8 @@ export function ForgeScreen({ profile, onBack, onChange }: {
     })();
   };
 
+  /** 「제조 중」 가리개의 걸음 — 축하는 가리개가 다 걷힌 뒤에 뜬다(태학과 같다, 2026-12-14 기획자) */
+  const veil = useBusyVeil(busy, 'forge');
   /** 축하를 봤다 — 서버의 `notice`를 비운다. 못 닿으면 **화면에서만** 비운다(진열은 서버가 정하므로 다음 접속에 한 번 더 뜬다) */
   const ack = (): void => {
     void ackForgeOnServer().then((p) => onChange(p ?? applyAckForge(profile)), () => onChange(applyAckForge(profile)));
@@ -364,7 +366,8 @@ export function ForgeScreen({ profile, onBack, onChange }: {
 
       {/* 연구 완료 — 대장간에서 한 번(2026-11-28 기획자). 모루 위에 병기가 내려찍히고(1 가운데 · 2 좌우 · 3+ 삼각형),
           아래는 병기마다 붓선 줄 하나(획의 색은 병기 레벨 — `data-level`). [확인] 뒤부터 장터에 진열된다 */}
-      {notice.length > 0 && (
+      {/* 축하(음악 · 연출)는 「제조 중」 가리개가 다 걷힌 뒤에 (2026-12-14 기획자) */}
+      {notice.length > 0 && veil === 'off' && (
         <Celebrate key={notice.map((d) => d.id).join('+')} modal="forgeNotice" intro="forge" className="frg-done" title={t('forge.done.title')}
           art={<img className="cel-art-img" src="ui/cel-forge.png" alt="" />}
           badge={<CelebrateSet items={notice} />}
@@ -380,7 +383,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
         </Celebrate>
       )}
 
-      <BusyVeil busy={busy} scene="forge" />
+      <BusyVeil phase={veil} scene="forge" />
     </ScreenChrome>
   );
 }

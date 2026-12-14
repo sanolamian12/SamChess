@@ -1375,7 +1375,7 @@
   "academy.start.only": "其余两个策略将无法研究。",
   "academy.start.reset": "（可在集市重置研究。）",
   "academy.start.yes": "确认",
-  "academy.pick.startInstant": "开始研究 (立即完成)",
+  "academy.start.instant": "立即完成",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "支援策",
   "academy.school.illusion": "幻术",

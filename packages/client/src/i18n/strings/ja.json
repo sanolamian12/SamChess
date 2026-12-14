@@ -1375,7 +1375,7 @@
   "academy.start.only": "他の二つの策略は研究できません。",
   "academy.start.reset": "（市場で研究を初期化できます。）",
   "academy.start.yes": "確認",
-  "academy.pick.startInstant": "研究開始 (即時完了)",
+  "academy.start.instant": "即時完了",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "支援策",
   "academy.school.illusion": "幻術",

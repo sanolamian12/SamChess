@@ -19,6 +19,7 @@ import { FORGE_RESEARCH_MS, forgeCandidates, forgeQuota } from '@samchess/meta';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
 import { MIN_SPEC, MIN_SPEC_PORTRAIT } from './minSpec.ts';
+import { reenter } from './reenter.ts';
 
 const BASE = 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
@@ -48,6 +49,7 @@ page.on('response', (r) => { if (r.status() === 404 && new URL(r.url()).pathname
 const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 async function toForge(): Promise<void> {
+  await reenter(page);   // 새로고침 뒤에는 간판의 [입장]을 누른다
   await page.waitForSelector('#frame:not([data-arrive]) .scr-main', { timeout: 20_000 });
   await page.click('.city-gate rect', { force: true });   // 배경이 떠다녀 「안정」을 안 기다린다
   await page.waitForSelector('[data-place="forge"]');

@@ -52,7 +52,7 @@ import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
-import { BusyVeil } from './BusyVeil.tsx';
+import { BusyVeil, useBusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { diffText } from './tacticDiff.ts';
 import { t } from '../i18n/index.ts';
@@ -202,6 +202,8 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     void ackResearchOnServer().then((p) => onChange(p ?? applyAckResearch(profile)), () => onChange(applyAckResearch(profile)));
   };
   const noticed = (state.notice?.length ?? 0) > 0;
+  /** 「연구 중」 가리개의 걸음 — 축하(음악 · 7초 연출)는 가리개가 **다 걷힌 뒤에** 뜬다 (2026-12-14 기획자) */
+  const veil = useBusyVeil(busy, 'academy');
 
   const topics = pickLevel !== null ? academyTopics(pickLevel) : [];
   /** 연구할 수 없게 되면(연구가 시작됐다 · 레벨이 다 찼다) [연구하기]는 현황으로 돌아간다 */
@@ -322,7 +324,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
               title={pickedCheck && !pickedCheck.ok ? reasonText(pickedCheck) : undefined}
               onClick={() => { if (picked) { setError(null); setModal('start'); } }}
             >
-              <span className="lbl">{instant ? t('academy.pick.startInstant') : t('academy.pick.start')}</span>
+              <span className="lbl">{t('academy.pick.start')}</span>
             </button>
             <button className="btn wide" data-action="closePick" onClick={closePick}>
               <span className="lbl">{t('academy.back')}</span>
@@ -412,17 +414,16 @@ export function AcademyScreen({ profile, onBack, onChange }: {
         <div className="modal-back" data-modal="academyStart" onClick={() => setModal(null)}>
           <div className="modal frg-confirm acd-start-confirm" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl" ref={askTtlRef}>{t('academy.pick.start')}</p>
-            {/* 무엇으로 업그레이드하나(1.2배) / 다른 둘은 못 한다 / 장터에서 초기화 / ⏳ 걸리는 시간(첫 줄과 같은 크기 — 즉시면 없다) (2026-12-13 기획자) */}
+            {/* 무엇으로 업그레이드하나(1.2배) / 다른 둘은 못 한다 / 장터에서 초기화 / ⏳ 걸리는 시간(첫 줄과 같은 크기 — 즉시면 「즉시 완료」) (2026-12-13 기획자) */}
             <div className="frg-confirm-body acd-start-info" ref={askBodyRef}>
             <p className="acd-start-what" data-field="startWhat">{t('academy.start.body', { name: pickTacticName(topics[shownSheet]!) })}</p>
             <p data-field="startOnly">{t('academy.start.only')}</p>
             <p data-field="startReset">{t('academy.start.reset')}</p>
-            {!instant && (
-              <p className="acd-start-time" data-field="startTime">
-                <img className="acd-timer" src="blacksmith/timer.png" alt="" draggable={false} />
-                <span>{formatSpan(researchMs(profile, now))}</span>
-              </p>
-            )}
+            {/* 걸리는 시간 — 되돌리기 뒤의 레벨이면 「즉시 완료」 (2026-12-14 기획자 — 단추의 「(즉시 완료)」를 여기로 옮겼다) */}
+            <p className="acd-start-time" data-field="startTime" data-instant={instant ? '1' : '0'}>
+              <img className="acd-timer" src="blacksmith/timer.png" alt="" draggable={false} />
+              <span>{instant ? t('academy.start.instant') : formatSpan(researchMs(profile, now))}</span>
+            </p>
             </div>
             <div className="frg-confirm-acts">
               <button className="btn wide" data-action="startNo" onClick={() => setModal(null)}>
@@ -457,9 +458,9 @@ export function AcademyScreen({ profile, onBack, onChange }: {
       )}
 
       {/* 연구 완료 — 태학에서 한 번(2026-12-13 기획자). 두루마리 위에 엠블럼, 아래는 연구마다 붓선 한 줄 */}
-      {noticed && <AcademyNotice profile={profile} onOk={ack} />}
+      {noticed && veil === 'off' && <AcademyNotice profile={profile} onOk={ack} />}
 
-      <BusyVeil busy={busy} scene="academy" />
+      <BusyVeil phase={veil} scene="academy" />
     </ScreenChrome>
   );
 }

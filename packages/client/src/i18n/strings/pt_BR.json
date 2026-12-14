@@ -1375,7 +1375,7 @@
   "academy.start.only": "As outras duas táticas não poderão ser pesquisadas.",
   "academy.start.reset": "(É possível redefinir a pesquisa no Mercado.)",
   "academy.start.yes": "Confirmar",
-  "academy.pick.startInstant": "Iniciar pesquisa (imediata)",
+  "academy.start.instant": "Conclusão imediata",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "Apoio",
   "academy.school.illusion": "Ilusão",

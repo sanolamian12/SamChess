@@ -1375,7 +1375,7 @@
   "academy.start.only": "Le altre due tattiche non potranno essere studiate.",
   "academy.start.reset": "(Puoi azzerare la ricerca al Mercato.)",
   "academy.start.yes": "OK",
-  "academy.pick.startInstant": "Avvia ricerca (immediata)",
+  "academy.start.instant": "Completamento immediato",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "Supporto",
   "academy.school.illusion": "Illusione",

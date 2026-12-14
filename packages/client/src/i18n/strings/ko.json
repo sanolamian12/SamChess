@@ -2149,7 +2149,7 @@
   "academy.start.only": "다른 두 책략은 연구 불가합니다.",
   "academy.start.reset": "(장터에서 연구 초기화 가능합니다.)",
   "academy.start.yes": "확인",
-  "academy.pick.startInstant": "연구 시작 (즉시 완료)",
+  "academy.start.instant": "즉시 완료",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "지원책",
   "academy.school.illusion": "환술",

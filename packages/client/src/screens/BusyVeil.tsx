@@ -91,13 +91,22 @@ export function useVeilPhase(busy: boolean, { showAfter, minMs, exitMs }: VeilTi
   return phase;
 }
 
-export function BusyVeil({ busy, scene }: {
+/**
+ * 화면이 가리개의 걸음을 직접 쥔다 — 가리개가 **다 걷힌 뒤에**(`'off'`) 띄울 것(완료 축하)이 있는 화면용 (2026-12-14 기획자 —
+ * 「연구 중」 장면이 덜 걷혔는데 축하 음악 · 7초 연출이 시작됐다). 돌려준 값을 `BusyVeil`의 `phase`로 넘기면 둘이 같은 걸음이다
+ */
+export const useBusyVeil = (busy: boolean, scene: LoadSceneKind): VeilPhase => useVeilPhase(busy, TIMING[scene]);
+
+export function BusyVeil({ busy, phase: given, scene }: {
   /** 서버를 기다리는 중인가 — 끝나도 가리개는 제 규칙만큼 더 머문다 */
-  busy: boolean;
+  busy?: boolean;
+  /** 화면이 `useBusyVeil`로 쥔 걸음 — 주면 `busy`는 안 본다 */
+  phase?: VeilPhase;
   /** 어느 자리의 장면인가 */
   scene: LoadSceneKind;
 }): React.JSX.Element | null {
-  const phase = useVeilPhase(busy, TIMING[scene]);
+  const own = useVeilPhase(given === undefined && busy === true, TIMING[scene]);
+  const phase = given ?? own;
   if (phase === 'off') return null;
   return (
     <div

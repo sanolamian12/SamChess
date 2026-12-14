@@ -1375,7 +1375,7 @@
   "academy.start.only": "Бусад хоёр арга заль судлах боломжгүй.",
   "academy.start.reset": "(Зах дээр судалгааг дахин эхлүүлж болно.)",
   "academy.start.yes": "Батлах",
-  "academy.pick.startInstant": "Судалгаа эхлүүлэх (шууд)",
+  "academy.start.instant": "Шууд дуусна",
   "academy.mp.change": "MP {from} → {to}",
   "academy.school.support": "Дэмжлэг",
   "academy.school.illusion": "Ид шид",
