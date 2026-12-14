@@ -5365,6 +5365,9 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
   background: linear-gradient(#080a0ee0, #080a0e33 20%, #080a0e26 52%, #080a0eef);
 }
 .intro-frame[data-on] { opacity: 1; transform: scale(1.1); }
+/* 도시로 나오는 길(`back`, 2026-12-14 기획자) — 둘째 장이 다가가는 대신 물러난다: 크게 떠올라 메인의 첫 자세(1.06) 쪽으로 줄어든다 */
+.intro-enter[data-back] .intro-frame { transform: scale(1.16); transition: opacity .52s ease-in-out, transform 1.4s cubic-bezier(.2, .6, .4, 1); }
+.intro-enter[data-back] .intro-frame[data-on] { transform: scale(1.06); }
 /* 어둡게 끝나는 자리(대자보) — 3 위로 검은빛이 가라앉고, 밑의 화면을 바꾼 뒤 층째 걷히며 로딩 판이 떠오른다(`INTRO_MS.dark`) */
 .intro-dark { position: absolute; inset: 0; background: #050608; opacity: 0; transition: opacity .65s ease-in; }
 .intro-enter[data-step="dark"] .intro-dark, .intro-enter[data-step="out"] .intro-dark { opacity: 1; }

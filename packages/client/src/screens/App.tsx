@@ -234,6 +234,24 @@ function sayVisitOf(screen: Screen): string {
   }
 }
 
+/**
+ * **도시로 나올 때 지나는 건물** — 그 건물 진입 인트로의 둘째 장을 지나 메인으로 나온다(2026-12-14 기획자, `goMain`).
+ * `sayVisitOf()`의 건물 묶음과 같되 판 · 결과 화면은 뺀다(건물 안이 아니라 전장에서 나오는 길이다). 대자보의 인트로 이름은 `ranking`.
+ */
+function exitIntroOf(screen: Screen): IntroId | null {
+  switch (screen.name) {
+    case 'place': return screen.place;
+    case 'building': return screen.building;
+    case 'market': return 'market';
+    case 'city': case 'officers': return 'palace';
+    case 'ranking': return screen.from === 'city' ? 'palace' : 'ranking';
+    case 'board': case 'collection': return 'ranking';
+    case 'squads': case 'garrisonPolicy': case 'squadEdit': case 'sortie': case 'tutorials': return 'barracks';
+    case 'raidPrep': return 'farm';
+    default: return null;
+  }
+}
+
 /** 도적떼 시계 — 카운트다운이 초 단위다. 판정엔 안 쓴다(마감은 서버가 정한다) */
 const RAID_TICK_MS = 1_000;
 
@@ -316,13 +334,32 @@ export function App(): React.JSX.Element {
    * 건물 진입 인트로 (2026-12-11, `EnterIntro.tsx`) — 메인에서 건물을 누르면 세 장을 크로스페이드로 지나 들어간다.
    * 화면을 바꾸는 것(`go`)은 마지막 장이 다 덮은 뒤다. 움직임을 꺼 둔 사람에게는 곧장 바꾼다.
    */
-  const [intro, setIntro] = useState<{ id: IntroId; frames: ReturnType<typeof introFrames>; dark: boolean; go: () => void } | null>(null);
+  const [intro, setIntro] = useState<{ id: IntroId; frames: ReturnType<typeof introFrames>; dark: boolean; back?: boolean; go: () => void } | null>(null);
   const enterWithIntro = (id: IntroId, go: () => void): void => {
     if (intro) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { playIntroSfx(id); go(); return; }
     // 대자보는 들어가자마자 순위를 받는 로딩 판이 서서 검게 가라앉았다가 넘어간다(`EnterIntro`의 `dark`)
     setIntro({ id, frames: introFrames(id, currentBand(), !!profile && hasEmperor(profile)), dark: id === 'ranking', go });
   };
+  /**
+   * 건물에서 도시로 (2026-12-14 기획자) — 진입 인트로의 **둘째 장 하나**를 지나 메인으로 나온다(`EnterIntro`의 `back`).
+   * 건물 화면 위로 둘째 장이 떠오르며 물러나고(줌 아웃), 그 밑에서 메인으로 바꾼 뒤 층이 흐려진다. 소리는 없다.
+   * 어느 건물을 지나는지는 `exitIntroOf()` — 건물 밖 화면(전투 · 결과 등)에서는 예전처럼 곧장 바뀐다.
+   */
+  const screenNow = useRef(screen);
+  screenNow.current = screen;
+  const introNow = useRef(intro);
+  introNow.current = intro;
+  const profileNow = useRef(profile);
+  profileNow.current = profile;
+  const goMain = useCallback((view?: 'core' | 'ext'): void => {
+    const go = (): void => setScreen(view ? { name: 'main', view } : { name: 'main' });
+    const id = exitIntroOf(screenNow.current);
+    if (introNow.current) return;
+    if (!id || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { go(); return; }
+    const second = introFrames(id, currentBand(), !!profileNow.current && hasEmperor(profileNow.current))[1]!;
+    setIntro({ id, frames: [second], dark: false, back: true, go });
+  }, []);
   const frameRef = useRef<HTMLDivElement>(null);
 
   /** 프로필이 바뀌면 곧바로 저장한다 — 나가기 버튼 같은 걸 두지 않기 위함이다.
@@ -825,7 +862,7 @@ export function App(): React.JSX.Element {
   );
 
   const guideAt = guideScreenOf(screen);
-  const goHome = useCallback(() => setScreen({ name: 'main' }), []);
+  const goHome = useCallback(() => goMain(), [goMain]);
 
   return (
     <div
@@ -895,7 +932,7 @@ export function App(): React.JSX.Element {
         <PlaceScreen
           profile={profile}
           place={screen.place}
-          onBack={() => setScreen({ name: 'main' })}
+          onBack={() => goMain()}
           onChange={setProfile}
           // [출진 준비] — 그 뒤 화면은 다음 걸음에서 정한다(부대 통합 5단계). 그때까지는 부대 관리로
           onPrepare={() => setScreen({ name: 'squads' })}
@@ -913,7 +950,7 @@ export function App(): React.JSX.Element {
         <BuildingScreen
           profile={profile}
           building={screen.building}
-          onBack={() => setScreen({ name: 'main', view: 'ext' })}
+          onBack={() => goMain('ext')}
           onChange={setProfile}
           onRaid={() => { setRaidError(null); setScreen({ name: 'raidPrep' }); }}
         />
@@ -923,7 +960,7 @@ export function App(): React.JSX.Element {
           busy={raidBusy}
           error={raidError}
           onBack={() => { setRaidError(null); setScreen({ name: 'building', building: 'farm' }); }}
-          onHome={() => { setRaidError(null); setScreen({ name: 'main', view: 'ext' }); }}
+          onHome={() => { setRaidError(null); goMain('ext'); }}
           onDirect={fightRaid}
           onAuto={autoRaid}
           onSurrender={surrenderRaid}
@@ -931,7 +968,7 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'market' ? (
         <MarketScreen
           profile={profile}
-          onBack={() => setScreen({ name: 'main' })}
+          onBack={() => goMain()}
           onChange={setProfile}
         />
       ) : screen.name === 'city' ? (
@@ -943,7 +980,7 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'board' ? (
         <BoardScreen
           profile={profile}
-          onBack={() => setScreen({ name: 'main' })}
+          onBack={() => goMain()}
           onRanking={() => setScreen({ name: 'ranking', from: 'main' })}
           onCollection={() => setScreen({ name: 'collection' })}
         />
@@ -1172,7 +1209,7 @@ export function App(): React.JSX.Element {
           onDone={() => setSky(null)}
         />
       )}
-      {intro && <EnterIntro frames={intro.frames} dark={intro.dark} onStart={() => playIntroSfx(intro.id)} onCovered={intro.go} onDone={() => setIntro(null)} />}
+      {intro && <EnterIntro frames={intro.frames} dark={intro.dark} back={intro.back} onStart={() => { if (!intro.back) playIntroSfx(intro.id); }} onCovered={intro.go} onDone={() => setIntro(null)} />}
       {/* 정지된 계정 — 맨 위에 선다(하늘 층 · 다른 알림 위) */}
       {ban && (
         <div className="modal-back" data-modal="accountBanned">

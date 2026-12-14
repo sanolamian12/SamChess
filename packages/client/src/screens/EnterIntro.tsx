@@ -15,6 +15,8 @@
  *
  * **그림이 없으면 그냥 넘어간다** — 에셋은 저장소에 없고(기획자 방침), 못 받은 사람은 예전처럼 곧장 바뀐다.
  * 받는 데 `INTRO_MS.loadMax`보다 오래 걸려도 같다(누른 뒤 한참 아무 일이 없는 것보다 낫다).
+ * **도시로 나올 때**(`back`, 2026-12-14 기획자)는 둘째 장 **하나**만 받는다 — 건물 화면 위로 떠오르며 물러나고(줌 아웃),
+ * 다 덮으면 밑의 화면을 메인으로 바꾼 뒤 흐려진다. 고르는 것은 `App`의 `goMain` · `exitIntroOf`.
  * 층을 누르면 건너뛴다 — 자주 드나드는 사람을 매번 붙잡지 않는다.
  *
  * 이 층이 서 있는 동안 진짜 화면의 배경 드리프트는 첫 자세(`scale(1.06)`)에 묶인다(`#frame[data-intro]`) —
@@ -42,11 +44,13 @@ export function playIntroSfx(id: IntroId): void {
 /** 길이(ms) — `.intro-enter`의 전환 길이와 같은 값이어야 한다 */
 export const INTRO_MS = { fade: 520, hold: 240, dark: 650, out: 560, loadMax: 1500 } as const;
 
-export function EnterIntro({ frames, dark = false, onStart, onCovered, onDone }: {
+export function EnterIntro({ frames, dark = false, back = false, onStart, onCovered, onDone }: {
   /** 1 → 2 → 3. 한 장이 배열이면 앞에서부터 받아지는 첫 그림을 쓴다(아직 안 온 시간대판 → 한 벌판) */
   frames: (string | string[])[];
   /** 3 뒤에 검게 가라앉았다가 넘어간다 — 들어가자마자 로딩 판이 서는 화면(대자보) */
   dark?: boolean;
+  /** 도시로 나오는 길(2026-12-14 기획자) — 둘째 장 하나가 다가가는 대신 **물러나며** 떠오르고, 밑의 화면을 메인으로 바꾼다 */
+  back?: boolean | undefined;
   /** 첫 장이 떠오르기 시작한다(그림이 없으면 곧장 넘어가기 직전) — 진입 효과음 자리 */
   onStart: () => void;
   /** 마지막 장이 화면을 다 덮었다 — 이제 밑의 화면을 바꿔도 안 비친다 */
@@ -126,6 +130,7 @@ export function EnterIntro({ frames, dark = false, onStart, onCovered, onDone }:
     <div
       className="intro-enter"
       data-modal="enterIntro"
+      data-back={back ? '' : undefined}
       data-step={end ?? step}
       onClick={(e) => { e.stopPropagation(); if (step >= 1) finish(); }}
     >
