@@ -7128,11 +7128,20 @@ button.sql-row:hover { background: #3a2c1e14; }
   display: flex; flex-direction: column; align-items: center; gap: .2rem;
   color: #000; font-size: .9rem;
 }
-.ofcard-injury-tag {
-  font: inherit; font-weight: 700; cursor: pointer;
-  padding: .08rem .55rem .12rem; border-radius: 999px;
-  color: #fff3ef; background: #a3221b; border: 1px solid #6e140f;
+/* 부상 표지 — 꼬마 칸 오른쪽 아래에 아이콘만(2026-12-14 기획자 — 붉은 원통 · 「부상」 글자 걷음). 크기는 옛 원통 속 아이콘
+   (.9rem × 1.45em ≈ 1.3rem)의 1.3배, 고개를 갸웃하듯 좌우로 기우뚱 되풀이(아래쪽 가운데가 축) */
+.ofcard-injury-mark { position: absolute; right: 4%; bottom: 4%; z-index: 2; line-height: 0; }
+.ofcard-injury-tag { padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; }
+.ofcard-injury-tag .gic img { height: 1.7rem; width: auto; transform-origin: 50% 90%;
+  animation: ofcard-injury-tilt 2.4s ease-in-out infinite; }
+@keyframes ofcard-injury-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-12deg); }
+  45% { transform: rotate(0deg); }
+  65% { transform: rotate(12deg); }
+  85% { transform: rotate(0deg); }
 }
+@media (prefers-reduced-motion: reduce) { .ofcard-injury-tag .gic img { animation: none; } }
 .ofcard-injury-info {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .15rem .5rem;
   font-weight: 700;

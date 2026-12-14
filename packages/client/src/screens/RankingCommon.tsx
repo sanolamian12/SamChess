@@ -509,6 +509,16 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
         <div className="ofcard-figure">
           {STAND_GLOW[row.grade] && <BlinkGlow tone={STAND_GLOW[row.grade]!} className="ofcard-glow" />}
           <OfficerActionArt officer={row.officer} className="art ofcard-art" />
+          {/* 부상 표지 — 꼬마 칸 오른쪽 아래에 아이콘만, 고개를 갸웃하듯 좌우로 기우뚱 (2026-12-14 기획자 — 붉은 원통 · 「부상」 글자 걷음).
+              누르면 능력치 밑에 깎인 폭 · 남은 치료 시간 · [입원시키기] */}
+          {injury && (
+            <span className="ofcard-injury-mark" data-field="injury" data-healing={injury.healing ? '1' : '0'}>
+              <button className="ofcard-injury-tag" data-action="injury" aria-expanded={injuryOpen}
+                aria-label={t('squad.status.injured')} onClick={() => setInjuryOpen((o) => !o)}>
+                <GameIcon name="st-injured" label={t('squad.status.injured')} />
+              </button>
+            </span>
+          )}
         </div>
         <div className="ofcard-bars">
           {/* 판 이름 — 「능력치」(열 언어, 2026-11-19 기획자) */}
@@ -523,15 +533,10 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
             <Stat k={<GameIcon name="stat-mp" label="MP" />} v={row.stats.mp} field="mp" />
             <Stat k={<GameIcon name="stat-at" label="AT" />} v={`${row.at.min}-${row.at.max}`} field="at" />
           </div>
-          {/* 부상 (GDD §8.2, 트랙 11g) — 라벨 하나. 누르면 언제 낫는지 · 깎인 폭 · 병원이 있으면
+          {/* 부상 (GDD §8.2, 트랙 11g) — 꼬마 칸의 표지를 누르면 깎인 폭 · 치료 중이면 남은 시간 · 병원이 있으면
               [입원시키기]. 능력치 바로 밑에 둔다 — 붉은 숫자의 **이유**를 바로 옆에서 말해야 한다. */}
-          {injury && (
-            <div className="ofcard-injury" data-field="injury" data-healing={injury.healing ? '1' : '0'}>
-              <button className="ofcard-injury-tag" data-action="injury" aria-expanded={injuryOpen}
-                onClick={() => setInjuryOpen((o) => !o)}>
-                <GameIcon name="st-injured" label={t('squad.status.injured')} text />
-              </button>
-              {injuryOpen && (
+          {injury && injuryOpen && (
+            <div className="ofcard-injury" data-healing={injury.healing ? '1' : '0'}>
                 <div className="ofcard-injury-info" data-field="injuryInfo">
                   {/* 저절로는 안 낫는다(2026-12-14) — 남은 시간은 병원에서 치료 중일 때만 */}
                   {injury.healing && (
@@ -552,7 +557,6 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
                   )}
                   <Say text={injury.heal?.error} who="doctor" name="healError" repeat />
                 </div>
-              )}
             </div>
           )}
 
