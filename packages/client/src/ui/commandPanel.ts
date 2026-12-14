@@ -10,16 +10,15 @@
  * ```
  *
  * 그 밖의 때 — 고유기술 물음 중 = **내 장수 카드**(확정 5) · 적 차례 = **지금 차례인 적 장수 카드**(97쪽) ·
- * 배치 · 정찰 = **고유기술 목록**(90쪽, 5단계 — 그리기는 `deployPanel.ts`) · 시간이 흐르는 중 = 비어 있음.
+ * 배치 · 정찰 = 비어 있음(2026-12-14 — 고유기술 목록은 판 위 팝업 `#prepskills`로 갔다) · 시간이 흐르는 중 = 비어 있음.
  *
- * 무엇이 떠 있는지는 루트의 `data-view`(`commands` · `card` · `skills` · `empty`)가 말한다 — 스모크가 글자 대신 이것을 본다.
+ * 무엇이 떠 있는지는 루트의 `data-view`(`commands` · `card` · `empty`)가 말한다 — 스모크가 글자 대신 이것을 본다.
  */
 
 import type { BattleState, Side, UnitId, UnitState } from '@samchess/rules';
 import type { PlaybackPhase } from '../battle/playback.ts';
 import { t } from '../i18n/index.ts';
 import { COMMANDS, type Command, type CommandFlow } from './commandFlow.ts';
-import { isPrepPhase, renderSkillRoster, skillRosterKey, type SkillRosterHooks } from './deployPanel.ts';
 import { cardStanding, officerCardKey, renderOfficerCard } from './officerCard.ts';
 import type { StatusPopup } from './statusPopup.ts';
 
@@ -36,8 +35,8 @@ export class CommandPanel {
     private readonly root: HTMLElement,
     private readonly tip: StatusPopup,
     private readonly flow: CommandFlow,
-    /** 명령 칸 · 그리고 배치 중 고유기술 패널의 두 단추(꼬마 그림 · 라벨) */
-    private readonly on: { press(cmd: Command): void } & SkillRosterHooks,
+    /** 명령 칸 */
+    private readonly on: { press(cmd: Command): void },
   ) {
     root.replaceChildren();
     root.dataset.view = 'empty';
@@ -53,19 +52,16 @@ export class CommandPanel {
     const enemy = phase === 'aiThinking' && actor ? state.units[actor] : undefined;
     const opponent = cardStanding(enemy);
     const asking = mine && !busy && this.flow.asking(state, side);
-    const view = isPrepPhase(phase) ? 'skills'
-      : opponent ? 'card' : !unit ? 'empty' : asking ? 'card' : mine ? 'commands' : 'empty';
+    const view = opponent ? 'card' : !unit ? 'empty' : asking ? 'card' : mine ? 'commands' : 'empty';
     const shown = opponent ? enemy : unit;
 
-    const key = view === 'skills' ? `skills|${skillRosterKey(state)}`
-      : `${view}|${busy}|${this.flow.version}|${state.time}|${JSON.stringify(state.activeTurn)}`
+    const key = `${view}|${busy}|${this.flow.version}|${state.time}|${JSON.stringify(state.activeTurn)}`
         + `|${shown ? officerCardKey(state, shown) : ''}|${state.sp.P1}|${state.sp.P2}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
 
     this.root.dataset.view = view;
-    if (view === 'skills') this.root.replaceChildren(...renderSkillRoster(state, side, this.on));
-    else if (view === 'card') this.root.replaceChildren(renderOfficerCard(state, shown!, this.tip));
+    if (view === 'card') this.root.replaceChildren(renderOfficerCard(state, shown!, this.tip));
     else if (view === 'commands') {
       this.root.replaceChildren(...this.commands(state, side, unit!, busy));
     } else this.root.replaceChildren();

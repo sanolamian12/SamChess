@@ -58,11 +58,12 @@ if (ONLY.has('deploy')) {
   const page = await open('&deploy=1');
   await page.waitForTimeout(2500);
   await shot(page, 'deploy');
-  // 고유기술 패널 — 꼬마 그림 → 장수 팝업(판 한가운데) · 라벨 → 고유기술 팝업
-  await page.click('#cmd .sk-row[data-side="mine"] .sk-art');
-  await page.waitForTimeout(500);
-  await shot(page, 'deploy-officer');
-  await page.click('#cmd .sk-banner:not(:disabled)');
+  // 고유기술 팝업 — 판 가운데 꺾쇠로 [고유기술 보기]까지 돌려 연다(2026-12-14). 라벨 → 고유기술 팝업 · 꼬마 그림 → 아래 칸 장수 카드
+  while (await page.$eval('#ctx-prep', (e) => (e as HTMLElement).dataset.item) !== 'skills') await page.click('#ctx-prep .pp-next');
+  await page.click('#ctx-prep button[data-action="skills"]');
+  await page.waitForTimeout(300);
+  await shot(page, 'deploy-skills');
+  await page.click('#prepskills .sk-banner:not(:disabled)');
   await page.waitForTimeout(700);
   await shot(page, 'deploy-skill');
   await page.close();

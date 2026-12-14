@@ -43,6 +43,9 @@ import type { CommandFlow, Confirm, Step } from './commandFlow.ts';
 import { cardStanding, officerCardKey, renderOfficerCard } from './officerCard.ts';
 import type { StatusPopup } from './statusPopup.ts';
 import { gameIconEl, gameIconUrl, type GameIconName } from './gameIcon.ts';
+import { actionSheetUrl, ACTION_FRAME_COUNT, hasArt } from './art.ts';
+import { standScale } from '../screens/OfficerArt.tsx';
+import { isPrepPhase } from './deployPanel.ts';
 
 /** 책략 칸 수 — 한 장수가 배우는 책략의 끝(Lv9 = 8종) */
 const TACTIC_SLOTS = 8;
@@ -109,6 +112,8 @@ export class ContextPanel {
     state: BattleState, side: Side | null, phase: PlaybackPhase, busy: boolean, aimedAt: UnitId | null,
     /** 지금(또는 방금) 차례인 장수 — 적 차례에 아래 칸이 그 적의 카드를 그린다(옛 명령 판의 `card`가 하던 일, 5단계) */
     actor: UnitId | null = null,
+    /** 배치 · 정찰에 판에서 누른 장수 — 아래 칸 카드가 그 장수를 그린다 (2026-12-14 기획자 — 장수 팝업 대신) */
+    picked: UnitId | null = null,
   ): void {
     const unit = state.activeUnit ? state.units[state.activeUnit] : undefined;
     const mine = phase === 'awaitingInput' && !busy && !!unit && !!side;
@@ -117,8 +122,9 @@ export class ContextPanel {
     // 아래 칸의 장수 카드 — 내 차례면 그 장수, 적 차례면 **움직이는 적**(5단계 — 옛 명령 판이 따로 그리던 것을 한 칸으로),
     // 그 적이 아직 없으면 적이 겨눈 장수
     const enemy = phase === 'aiThinking' && actor ? state.units[actor] : undefined;
-    const cardView = mine ? 'self' : cardStanding(enemy) ? 'actor' : cardStanding(target) ? 'target' : 'empty';
-    const shown = cardView === 'self' ? unit : cardView === 'actor' ? enemy : cardView === 'target' ? target : undefined;
+    const pick = isPrepPhase(phase) && picked ? state.units[picked] : undefined;
+    const cardView = pick ? 'picked' : mine ? 'self' : cardStanding(enemy) ? 'actor' : cardStanding(target) ? 'target' : 'empty';
+    const shown = cardView === 'picked' ? pick : cardView === 'self' ? unit : cardView === 'actor' ? enemy : cardView === 'target' ? target : undefined;
     const cardKey = `${cardView}|${shown ? officerCardKey(state, shown) : ''}`;
     if (cardKey !== this.cardKey) {
       this.cardKey = cardKey;
@@ -356,34 +362,62 @@ export class ContextPanel {
   // ── 확인창 넷 (94~96쪽) ────────────────────────────────────────
 
   /**
-   * 「일기토를 신청합니다.」 · 양쪽 [무력|지력] · [전의|정신력] 두 줄 · [선공] 한 줄 — 그것뿐 (2026-11-06 기획자 지정).
-   * 몇 번 맞으면 0 · 승패 확률 · 「지면 부상」 줄은 뺐다(칸이 넘쳐 스크롤이 생겼다). 받는 팝업은 따로 그린다(`duelLayer.ts`의 `offerForecast`).
+   * 대결 신청 확인창 (2026-12-14 기획자 — 이름 · 능력치를 늘어놓던 두 줄을 걷었다):
+   * 라벨 그림 · 「일기토를 신청합니다.」 · [건 쪽 꼬마] [일기토|설전 아이콘(붉은 네온 1초)] [받는 쪽 꼬마] · 꼬마마다 밑에 한 줄 [무력|지력 값] [전의|정신력 값].
+   * 공격권을 쥐고 시작하는 쪽(엔진의 예보)은 꼬마 오른쪽 아래에 북. 창은 화면의 60% × 60%(`#askpop[data-duel]`).
+   * 받는 팝업은 따로 그린다(`duelLayer.ts`).
    */
   private challengeConfirm(out: HTMLElement[], state: BattleState, me: UnitState, target: UnitId, kind: DuelKind): void {
     const name = t(`duel.kind.${kind}`);
-    out.push(text('div', 'cx-q', t('duel.confirm.q', { kind: name, o: josaOf(name, '을를') })));
+    const banner = el('div', 'cx-duel-banner');
+    banner.style.backgroundImage = `url(duel/label-${kind}.jpg)`;
+    out.push(banner, text('div', 'cx-q', t('duel.confirm.q', { kind: name, o: josaOf(name, '을를') })));
     const statOf = (u: UnitState): number => (kind === 'duel' ? officerStats(u).might : officerStats(u).intellect);
     const statKey = kind === 'duel' ? 'might' : 'intellect';
-    const side = (u: UnitState, cls: string): HTMLElement => {
-      const row = el('div', `cx-duel-side ${cls}`);
+    const f = duelForecast(state, me.id, target, kind);
+    const holder = f ? (f.iHold ? me.id : target) : null;
+    const side = (u: UnitState, cls: 'me' | 'foe'): HTMLElement => {
+      const col = el('div', `cx-duel-side ${cls}`);
+      col.dataset.unit = u.id;
+      const who = whoOf(state, u.id);
+      col.title = who;
+      const fig = el('div', 'cx-duel-fig');
+      if (hasArt(u.officer)) {
+        // 꼬마 — 액션 시트의 서 있는 칸(OfficerStand와 같은 그림 · 같은 크기 보정). 받는 쪽은 감싼 칸을 뒤집어 건 쪽을 마주본다
+        const wrap = el('span', 'cx-duel-chibi-box');
+        const chibi = el('span', 'cx-duel-chibi');
+        chibi.style.backgroundImage = `url(${actionSheetUrl(u.officer)})`;
+        chibi.style.backgroundSize = `${ACTION_FRAME_COUNT * 100}% 100%`;
+        const k = standScale(u.officer);
+        if (k !== 1) chibi.style.transform = `scale(${k})`;
+        wrap.append(chibi);
+        fig.append(wrap);
+      } else {
+        fig.append(text('span', 'cx-duel-who', who));
+      }
+      if (u.id === holder) {
+        col.dataset.holder = '1';
+        const drum = gameIconEl('duel-initiative', t('duel.confirm.first', { who }));
+        drum.classList.add('cx-duel-drum');
+        fig.append(drum);
+      }
       // 능력치 그림은 장수 카드의 것(`icons/stat-might|intellect.png`), 게이지 그림은 대결 층의 것 — 같은 그림이 같은 뜻
+      const line = el('div', 'cx-duel-line');
       const stat = document.createElement('img');
       stat.className = 'cx-duel-stat';
       stat.src = `icons/stat-${statKey}.png`;
       stat.alt = stat.title = t(`duel.stat.${kind}`);
-      row.append(text('span', 'cx-duel-who', whoOf(state, u.id)), stat, text('b', '', String(statOf(u))),
+      line.append(stat, text('b', '', String(statOf(u))),
         gameIconEl(kind === 'duel' ? 'stat-morale' : 'stat-mental', t(`duel.gauge.${kind}`)), text('b', '', String(gaugeOf(u, kind))));
-      return row;
+      col.append(fig, line);
+      return col;
     };
-    out.push(side(me, 'me'), side(state.units[target]!, 'foe'));
-    // 공격권은 받는 쪽이 쥐고 시작한다 — 누가인지는 엔진의 예보가 정한다
-    const f = duelForecast(state, me.id, target, kind);
-    if (f) {
-      const first = text('div', 'cx-sub cx-duel-first', t('duel.confirm.first', { who: whoOf(state, f.iHold ? me.id : target) }));
-      first.dataset.holder = f.iHold ? 'me' : 'foe';
-      first.prepend(gameIconEl('duel-initiative', ''));
-      out.push(first);
-    }
+    const stage = el('div', 'cx-duel-stage');
+    stage.dataset.holder = holder === null ? '' : holder === me.id ? 'me' : 'foe';
+    const vs = el('div', 'cx-duel-vs');
+    vs.append(gameIconEl(kind === 'duel' ? 'cmd-duel' : 'cmd-debate', name));
+    stage.append(side(me, 'me'), vs, side(state.units[target]!, 'foe'));
+    out.push(stage);
   }
 
   private confirm(out: HTMLElement[], state: BattleState, caster: UnitState, c: Confirm): void {

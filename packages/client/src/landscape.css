@@ -43,12 +43,6 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
 }
-:root[data-orient="landscape"] #top[data-mode="deploy"] #order { grid-column: auto; grid-row: 1 / -1; }
-/* 배치 · 정찰은 두 칸이 자리를 맞바꾼다 — 세로의 위 ↔ 아래가 왼쪽 ↔ 오른쪽으로 */
-:root[data-orient="landscape"] #frame.battle[data-stage="prep"] > #top { grid-row: 1; grid-column: 3; }
-:root[data-orient="landscape"] #frame.battle[data-stage="prep"] > #bottom {
-  grid-row: 1; grid-column: 1; grid-template-rows: minmax(0, 1fr);
-}
 
 /* ── 3. 메타 화면 ─────────────────────────────────────────── */
 

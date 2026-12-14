@@ -1155,13 +1155,13 @@ if (!stg.remain || stg.remain > 30) fail(`정찰 제한시간이 이상하다: $
 }
 // 배치·정찰은 전투와 **다른 곡**이다. 화면은 그 경계를 모르고 단계만 안다
 await expectBgm('prep', '배치·정탐');
-// 정찰은 끝까지 세되 마지막 5초만 숫자를 보여준다 (GDD §3.9)
-// 카운트는 판 한가운데(`#countdown`, pptx 100쪽). 글자 칸이 **있는데 비어 있는가**를 본다 — 칸째 없으면 이 검사는 언제나 통과한다
+// 남은 시간은 정보 줄의 시계가 센다 (2026-12-14 기획자 — 옛 판 가운데 카운트를 걷었다). 칸이 **있고 숫자가 서 있는가**를 본다 —
+// 칸째 없으면(`missing`) · 마감이 안 실렸으면(`-`) 떨어진다
 {
-  const clockShown = await page.evaluate(() => document.querySelector('#countdown .cd-num')?.textContent ?? 'missing');
-  if (clockShown !== '') fail(`정찰 초반에는 카운트다운을 숨겨야 한다: "${clockShown}"`);
+  const left = await page.evaluate(() => (document.querySelector('#infobar .ib-timer') as HTMLElement | null)?.dataset.left ?? 'missing');
+  if (!/^\d+$/.test(left) || Number(left) > 30) fail(`정찰 중 정보 줄 시계가 남은 시간을 안 센다: "${left}"`);
 }
-console.log(`✓ 정찰 단계(배치 건너뜀) — 남은 ${stg.remain}초, 버튼 "${stg.button}", 내 기물 [${stg.mine.join(' ')}] (카운트다운은 마지막 5초부터)`);
+console.log(`✓ 정찰 단계(배치 건너뜀) — 남은 ${stg.remain}초, 버튼 "${stg.button}", 내 기물 [${stg.mine.join(' ')}] (시계는 정보 줄)`);
 
 // 전투 시작
 await page.click('#ctx-prep button.go');

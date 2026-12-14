@@ -1,37 +1,33 @@
 /**
- * 배치 · 정찰 화면 — pptx 90 · 91쪽 (전투 UI 개편 5단계) → **100쪽으로 다시 짰다** (전투 그래픽 마감, 2026-10-07)
+ * 배치 · 정찰 화면 — pptx 90 · 91쪽 (전투 UI 개편 5단계) → 100쪽(2026-10-07) → **전투와 같은 꼴** (2026-12-14 기획자)
  *
  * ```
- * ┌ 위 = #cmd — 고유기술 (화면 너비 전부) ───────────────────────┐
- * │ (꼬마) [百騎劫魏營 배너]          │ (꼬마) [賈詡之策 배너]          │   왼쪽 아군 · 오른쪽 적군
- * │ (꼬마) [九伐中圓 배너]            │ (꼬마) —                        │   한 줄 = 판의 꼬마 그림 + 고유기술 라벨
+ * ┌ 위 칸 — 전투와 같다: 정보 줄(남은 시간 = 시계) · 차례 줄 · 순서 트랙 ─┐
  * ├ 판 ────────────────────────────────────────────────────────┤
- * │                      게임 시작                               │   #countdown — 판 한가운데,
- * │                        15초                                  │   초가 줄 때마다 숫자가 살짝 번진다
- * │          내 진영 안에서 기물을 눌러 옮긴다 …                  │
- * ├ 아래 = #order — 순서 판 (화면 너비 전부) ────────────────────┤
- * │ 순서 기물 장수 대기 스킬   │ 순서 기물 장수 대기 스킬           │
- * │ [ 책략 확인 ]              [ 준비완료 ]                      │   #ctx-prep — 순서 판이 품는다
+ * │                                                            │
+ * │  ⟪                    [ 준비완료 ]                      ⟫  │   #ctx-prep — 판 한가운데 단추 하나,
+ * │                                                            │   양옆 파란 겹꺾쇠로 넷을 돌린다
+ * ├ 아래 칸 — 판에서 누른 장수 카드(너비 전부, 안 눌렀으면 내 첫 장수) ─┤
  * └────────────────────────────────────────────────────────────┘
  * ```
  *
- * **위 칸과 아래 칸을 맞바꾼다**(100쪽 1). DOM은 옮기지 않고 `#frame[data-stage="prep"]`이 두 칸의 grid 줄을 바꾼다 —
- * 그래서 배치 중의 위 칸은 원래 아래 칸(`#cmd`가 고유기술을 그린다), 아래 칸은 원래 위 칸(`#order`)이다.
- * 옛 오른쪽 배치 판(배치 N초 · 안내 · 단추)은 없어졌다 — 시계와 안내는 판 가운데로, 단추는 순서 판 바닥으로 갔다.
+ * 넷 = [준비완료](정찰이면 [전투 시작]) · [책략 확인] · [순서 보기] · [고유기술 보기] — 전투 중 명령 돌림판과 같은 걸음이다.
+ * 뒤의 셋은 판 위 팝업을 연다(한 번에 하나, 같은 단추를 다시 누르거나 판을 누르면 닫힌다). 옛 판 가운데 카운트(「게임 시작 / N초」 ·
+ * 안내 한 줄)와 위 칸 ↔ 아래 칸 맞바꾸기는 걷었다.
  *
- * - **고유기술 패널**(`renderSkillRoster`) — 꼬마 그림을 누르면 **장수 팝업이 판 한가운데**, 라벨을 누르면
+ * - **고유기술 팝업**(`#prepskills`, `renderSkillRoster`) — 꼬마 그림을 누르면 그 장수가 아래 칸 카드에, 라벨을 누르면
  *   **고유기술 팝업**(`skillPanel.ts`, 메타 화면의 `SkillModal`과 같은 껍데기 · **발동 영상 단추는 없다**).
+ * - **순서 팝업**(`#order`, 그리기는 `OrderPanel` — 배치 중엔 전원 두 열).
  * - **[책략 확인] → 적 책략 팝업**(`IntelPopup`, 91쪽) — [장수][지력][책략목록], 책략을 누르면 설명 팝업이 하나 더.
  *   켜짐은 엔진의 `tacticsRevealed()` — **내 편에 척후기가 있는가**(2026-10-06 기획자 확정). 적 책략이
  *   실려 왔는가로 재면 Lv1 상대 앞에서 척후기를 들고도 꺼진다. 가리는 것은 화면이 아니라 전선이다(`toWire`).
- * - 정찰도 같은 자리다 — [준비완료]가 [전투 시작]으로 바뀌고 시계는 마지막 5초만 센다(GDD §3.9).
  *
- * **남은 시간은 스스로 세지 않는다** — `Playback.remainingSec`을 읽기만 한다(온라인에서는 서버가 내려 준다).
+ * **남은 시간은 스스로 세지 않는다** — 정보 줄이 `Playback.remainingSec`을 읽기만 한다(온라인에서는 서버가 내려 준다).
  */
 
 import { combatantById, skillById, tacticById } from '@samchess/data';
 import { upgradeMark } from './upgradeMark.ts';
-import { officerStats, SCOUT_COUNTDOWN_MS, tacticsRevealed, uniqueSkillCost } from '@samchess/rules';
+import { officerStats, tacticsRevealed, uniqueSkillCost } from '@samchess/rules';
 import type { BattleState, Side, UnitId, UnitState } from '@samchess/rules';
 import type { PlaybackPhase } from '../battle/playback.ts';
 import { currentLang, t } from '../i18n/index.ts';
@@ -153,124 +149,176 @@ function skillRow(unit: UnitState, mine: boolean, on: SkillRosterHooks): HTMLEle
   return row;
 }
 
-// ── 단추 줄(순서 판 바닥) · 판 가운데 카운트 ─────────────────────
+// ── 판 한가운데 단추 하나 + 양옆 꺾쇠 (2026-12-14 기획자) ─────────────
 
-interface PrepHandlers {
+interface PrepHandlers extends SkillRosterHooks {
   /** 배치를 마쳤다 */
   ready(): void;
   /** 정찰을 건너뛰고 전투를 시작한다 */
   begin(): void;
 }
 
+/** 꺾쇠로 돌리는 넷 — 처음엔 [준비완료](정찰이면 [전투 시작]). 전투 중 명령 돌림판과 같은 걸음이다 */
+export const PREP_ITEMS = ['go', 'intel', 'order', 'skills'] as const;
+export type PrepItem = (typeof PREP_ITEMS)[number];
+/** 판 위에 뜨는 팝업 셋 — 한 번에 하나 */
+type PrepPopup = Exclude<PrepItem, 'go'>;
+
 export class PrepPanel {
   private last = '';
+  private index = 0;
+  private open: PrepPopup | null = null;
+  private skillsKey = '';
   private readonly intel: IntelPopup;
 
   constructor(
+    /** 판 한가운데 — 꺾쇠 · 단추 하나 · 꺾쇠 (`#ctx-prep`) */
     private readonly root: HTMLElement,
-    /** 판 한가운데의 「게임 시작 / N초」 (`#countdown`) */
-    private readonly clockRoot: HTMLElement,
     intelRoot: HTMLElement,
+    /** 순서 팝업 (`#order` — 그리기는 `OrderPanel`, 여기서는 열고 닫기만) */
+    private readonly orderRoot: HTMLElement,
+    /** 고유기술 팝업 (`#prepskills`) */
+    private readonly skillsRoot: HTMLElement,
     private readonly tip: StatusPopup,
     private readonly humanSide: Side | null,
     private readonly on: PrepHandlers,
   ) {
     root.replaceChildren();
     root.dataset.phase = '';
-    clockRoot.replaceChildren();
-    clockRoot.classList.add('hidden');
-    this.intel = new IntelPopup(intelRoot, tip, humanSide);
+    root.classList.add('hidden');
+    this.intel = new IntelPopup(intelRoot, tip, humanSide, () => { if (this.open === 'intel') this.open = null; this.last = ''; });
+    orderRoot.classList.add('hidden');
+    skillsRoot.classList.add('hidden');
+    // 팝업의 빈 곳을 누르면 닫힌다 — 판을 거의 덮어 「바깥을 누른다」만으로는 누를 자리가 좁다. 줄 · 단추는 제 일을 한다
+    for (const pop of [intelRoot, orderRoot, skillsRoot]) {
+      pop.addEventListener('click', (e) => {
+        if (!(e.target as HTMLElement).closest('button, .ord-row')) this.closePopups();
+      });
+    }
   }
 
+  /** 지금 판 가운데에 선 단추 — 확인 도구가 읽는다 */
+  get current(): PrepItem { return PREP_ITEMS[this.index]!; }
+
   /**
-   * @param remainingSec `Playback`이 준 남은 초. 배치 · 정찰이 아니면 `null`
+   * @param remainingSec 남은 초 — 이제 판 가운데가 아니라 정보 줄의 시계가 센다(씬이 넘긴다). 여기서는 안 쓴다
    * @param locked 컬렉션 발동 장면이 도는 중 — 단추를 끈다(눌러도 판이 멈춰 있어 조용히 버려진다)
    */
-  refresh(state: BattleState, phase: PlaybackPhase, remainingSec: number | null, locked = false): void {
+  refresh(state: BattleState, phase: PlaybackPhase, locked = false): void {
     const on = isPrepPhase(phase);
     if (!on) {
       // 전투가 시작되면 팝업도 함께 걷는다 — 정찰 동안 열어 둔 채 시작을 누를 수 있다
       if (this.root.dataset.phase !== '') {
-        this.root.dataset.phase = ''; this.root.replaceChildren(); this.last = '';
-        this.clockRoot.replaceChildren(); this.clockRoot.classList.add('hidden'); this.lastSec = null;
+        this.root.dataset.phase = ''; this.root.replaceChildren(); this.last = ''; this.index = 0;
+        this.root.classList.add('hidden');
       }
-      this.intel.close();
+      this.closePopups();
       return;
     }
+    this.root.classList.remove('hidden');
 
     const deploying = phase === 'deploying';
     const readyAlready = this.humanSide ? state.ready[this.humanSide] : true;
-    // 정찰은 20초를 세되 **마지막 5초만** 숫자를 보여준다 (GDD §3.9)
-    const showClock = deploying || (remainingSec !== null && remainingSec <= SCOUT_COUNTDOWN_MS / 1000);
     const revealed = this.humanSide !== null && tacticsRevealed(state, this.humanSide);
+    if (this.open === 'skills') this.drawSkills(state);
 
     // 언어도 키에 넣는다 (순서 판 · 카드와 같은 사정) — 안 넣으면 옛 언어로 남는다
-    const key = `${phase}|${showClock ? remainingSec : ''}|${readyAlready}|${revealed}|${this.intel.isOpen}|${locked}|${currentLang()}`;
+    const key = `${phase}|${readyAlready}|${revealed}|${this.index}|${this.open}|${locked}|${currentLang()}`;
     if (key === this.last) return;
     this.last = key;
 
     // 대기(내가 먼저 준비를 마쳤다)는 배치 단계 안의 걸음이다 — 전선의 `waiting`이 재생기에서 `deploying`으로 온다
     this.root.dataset.phase = !deploying ? 'scouting' : readyAlready ? 'waiting' : 'deploying';
-
-    this.drawClock(deploying, readyAlready, showClock ? remainingSec : null);
+    this.root.dataset.item = this.current;
 
     const go = button(deploying ? 'ready' : 'begin', t(deploying ? 'prep.ready' : 'prep.begin'), () => {
       if (deploying) this.on.ready(); else this.on.begin();
     }, 'go', 'cmd-ready');
     go.disabled = locked || (deploying && readyAlready);
 
-    const intel = button('intel', t('prep.intel'), () => this.intel.toggle(state), undefined, 'cmd-intel');
+    const intel = button('intel', t('prep.intel'), () => this.toggle('intel', state), undefined, 'cmd-intel');
     intel.disabled = locked || !revealed;
-    intel.classList.toggle('on', this.intel.isOpen);
     // 꺼진 이유를 적는다 — 「아이템이 있어야 켜진다」(91쪽)는 눌러 봐서는 모른다
     intel.title = revealed ? '' : t('prep.intel.off');
+    const order = button('order', t('prep.order'), () => this.toggle('order', state), undefined, 'stat-wt');
+    const skills = button('skills', t('prep.skills'), () => this.toggle('skills', state), undefined, 'cmd-unique');
+    order.disabled = skills.disabled = locked;
 
-    // 왼쪽 [책략 확인] · 오른쪽 [준비완료] (100쪽 5)
-    this.root.replaceChildren(intel, go);
-  }
-
-  /** 판 가운데 카운트를 잠깐 숨긴다 — 동점 주사위가 같은 자리에서 돈다 */
-  dim(on: boolean): void {
-    if (this.clockRoot.classList.contains('dimmed') !== on) this.clockRoot.classList.toggle('dimmed', on);
-  }
-
-  private lastSec: number | null = null;
-
-  /**
-   * 판 한가운데의 카운트 (100쪽 6) — 「게임 시작」(정찰이면 「전투 시작」) · N초 · 안내 한 줄.
-   * **숫자가 바뀔 때마다 그 글자만 새로 만든다** — 그래야 CSS 애니메이션(`cd-tick`, 살짝 번지며 나타남)이 다시 돈다.
-   * 안내는 카운트 아래 작은 글씨(2026-10-07 기획자 확정) — 대기 중이면 「상대를 기다리는 중」.
-   */
-  private drawClock(deploying: boolean, readyAlready: boolean, sec: number | null): void {
-    const root = this.clockRoot;
-    root.classList.remove('hidden');
-    root.dataset.phase = this.root.dataset.phase ?? '';
-    const title = t(deploying ? 'cd.deploy' : 'prep.begin');
-    const note = deploying ? t(readyAlready ? 'prep.note.waiting' : 'prep.note.deploy') : t('prep.note.scout');
-    let titleEl = root.querySelector<HTMLElement>('.cd-title');
-    let noteEl = root.querySelector<HTMLElement>('.cd-note');
-    if (!titleEl || !noteEl) {
-      titleEl = el('div', 'cd-title');
-      noteEl = el('div', 'cd-note');
-      root.replaceChildren(titleEl, el('div', 'cd-num'), noteEl);
-      this.lastSec = null;
+    const shown: Record<PrepItem, HTMLButtonElement> = { go, intel, order, skills };
+    for (const item of PREP_ITEMS) {
+      const b = shown[item];
+      b.classList.add('pp-btn');
+      b.hidden = item !== this.current;
+      if (item !== 'go') b.classList.toggle('on', this.open === item);
     }
-    if (titleEl.textContent !== title) titleEl.textContent = title;
-    if (noteEl.textContent !== note) noteEl.textContent = note;
-    if (sec === this.lastSec && root.querySelector('.cd-num')!.textContent !== '') return;
-    this.lastSec = sec;
-    const num = text('div', 'cd-num', sec === null ? '' : t('cd.seconds', { n: sec }));
-    num.classList.toggle('urgent', sec !== null && sec <= 5);
-    root.querySelector('.cd-num')!.replaceWith(num);
+    const prev = arrow('prev', () => this.turn(-1));
+    const next = arrow('next', () => this.turn(1));
+    this.root.replaceChildren(prev, go, intel, order, skills, next);
   }
 
-  /** 적 책략 팝업을 닫는다 — 판 아무 데나 누르면 (6단계 확정 5). [책략 확인]의 켜짐 표시는 다음 `refresh()`가 맞춘다 */
-  closeIntel(): void { this.intel.close(); }
+  /** 꺾쇠 — 한 칸 돌린다. 열어 둔 팝업은 그대로 둔다(단추를 다시 누르거나 판을 누르면 닫힌다) */
+  private turn(dir: 1 | -1): void {
+    this.index = (this.index + dir + PREP_ITEMS.length) % PREP_ITEMS.length;
+    // 누른 그 자리에서 바꿔 보인다 — 다음 프레임의 `refresh()`를 기다리면 빠르게 두 번 누른 것이 한 칸으로 읽힌다
+    this.root.dataset.item = this.current;
+    for (const b of this.root.querySelectorAll<HTMLButtonElement>('.pp-btn')) {
+      b.hidden = b.dataset.action !== this.current && !(this.current === 'go' && b.classList.contains('go'));
+    }
+    this.last = '';
+  }
+
+  private toggle(which: PrepPopup, state: BattleState): void {
+    const was = this.open;
+    this.closePopups();
+    if (was === which) return;
+    this.open = which;
+    if (which === 'intel') this.intel.toggle(state);
+    else if (which === 'order') this.orderRoot.classList.remove('hidden');
+    else { this.skillsKey = ''; this.drawSkills(state); this.skillsRoot.classList.remove('hidden'); }
+    this.last = '';
+  }
+
+  private drawSkills(state: BattleState): void {
+    const key = skillRosterKey(state);
+    if (key === this.skillsKey) return;
+    this.skillsKey = key;
+    this.skillsRoot.replaceChildren(...renderSkillRoster(state, this.humanSide, this.on));
+  }
+
+  /** 판 가운데 단추를 잠깐 숨긴다 — 동점 주사위 · 컬렉션 장면이 같은 자리에서 돈다 */
+  dim(on: boolean): void {
+    if (this.root.classList.contains('dimmed') !== on) this.root.classList.toggle('dimmed', on);
+  }
+
+  /** 팝업 셋을 닫는다 — 판 아무 데나 누르면 (6단계 확정 5). 단추의 켜짐 표시는 다음 `refresh()`가 맞춘다 */
+  closePopups(): void {
+    if (this.open === null) return;
+    this.open = null;
+    this.intel.close();
+    this.orderRoot.classList.add('hidden');
+    this.skillsRoot.classList.add('hidden');
+    this.last = '';
+  }
 
   /** 팝업이 열렸는가 · 몇 줄인가 — 스모크용 */
   get debugIntel(): { open: boolean; rows: number } {
     return { open: this.intel.isOpen, rows: this.intel.rows };
   }
+}
+
+/** 판 양옆의 파란 겹꺾쇠 — 정책 덱의 꺾쇠 그림(`icons/policy/chevron-blue.png`)을 돌려 쓴다 */
+function arrow(dir: 'prev' | 'next', onClick: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.className = `pp-arrow pp-${dir}`;
+  b.dataset.action = dir;
+  b.setAttribute('aria-label', dir === 'prev' ? '◀' : '▶');
+  const img = document.createElement('img');
+  img.src = 'icons/policy/chevron-blue.png';
+  img.alt = '';
+  img.draggable = false;
+  b.append(img);
+  b.addEventListener('click', onClick);
+  return b;
 }
 
 // ── [책략 확인] → 적 책략 팝업 (91쪽) ────────────────────────────
@@ -285,10 +333,14 @@ class IntelPopup {
   private open = false;
   rows = 0;
 
-  constructor(private readonly root: HTMLElement, private readonly tip: StatusPopup, private readonly humanSide: Side | null) {
+  constructor(
+    private readonly root: HTMLElement, private readonly tip: StatusPopup, private readonly humanSide: Side | null,
+    /** × 로 닫았다 — 판 가운데 단추의 켜짐 표시를 맞춘다 */
+    private readonly onClosed: () => void,
+  ) {
     root.classList.add('hidden');
     root.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).dataset.action === 'closeIntel') this.close();
+      if ((e.target as HTMLElement).dataset.action === 'closeIntel') { this.close(); this.onClosed(); }
     });
   }
 

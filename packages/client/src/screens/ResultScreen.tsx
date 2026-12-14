@@ -526,20 +526,35 @@ function RewardCards({ cards }: { cards: BattleRewards['cards'] }): React.JSX.El
  */
 function RecordPage({ record, cityName }: { record: BattleOutcome; cityName: string }): React.JSX.Element {
   const fallen = new Set(record.fallen ?? []);
+  const injured = new Set((record.injuries ?? []).map((h) => h.officer));
   // 내 쪽은 도시 이름 — `mySquad`는 칸 id(`atk`)라 글자로 찍으면 안 된다. 남에게 보이는 부대 이름이 도시 이름이고 전투 화면도 양쪽을 도시로 부른다 (2026-12-09)
   const mine = cityName;
   // AI에게는 부대가 없다 — 이력과 같은 자리에서 「AI」라고 적는다
   const theirs = record.theirSquad ?? (record.opponent === 'ai' ? t('result.ai') : t('result.squadNone'));
+  const vs = vsParts(mine, theirs);
   return (
     <div className="brs-record" data-field="record">
-      <h2 className="brs-cap">{t('result.vs', { mine, theirs })}</h2>
+      {/* 「대」 자리에 도적단 퇴치 대치 판의 쌍검 + 폭발(붉은 네온) — 2026-12-14 기획자. 줄 글자는 1.5배 */}
+      <h2 className="brs-cap brs-vs" aria-label={t('result.vs', { mine, theirs })}>
+        <span className="brs-vs-side">{vs.left}</span>
+        <span className="brs-vs-mid" aria-hidden="true">
+          <img className="brs-vs-hit" src="duel/hit.png" alt="" />
+          <img className="brs-vs-swords" src="icons/battle.png" alt="" />
+        </span>
+        <span className="brs-vs-side">{vs.right}</span>
+      </h2>
       <ul className="brs-units" data-n={record.picks.length}>
         {record.picks.map((p) => {
           const o = officerById.get(p.officer);
           const out = fallen.has(p.officer);
+          const hurt = injured.has(p.officer);
           const kills = record.kills?.[p.officer] ?? 0;
+          const name = o ? pickOfficerName(o) : p.officer;
+          // 이름 자리 — 다쳤으면 부상 아이콘, 퇴각만 했으면 퇴각 아이콘, 멀쩡하면 비워 둔다(자리는 남아 줄이 안 흔들린다). 이름은 걷었다(2026-12-14 기획자)
+          const mark = hurt ? { src: 'icons/officer/st-injured.png', label: t('squad.status.injured') } : out ? { src: 'icons/outcome/out-wipe.png', label: t('result.fallen') } : null;
           return (
-            <li key={p.officer} className={`brs-unit${out ? ' fallen' : ''}`} data-officer={p.officer} data-kills={kills} data-fallen={out ? '1' : '0'}>
+            <li key={p.officer} className={`brs-unit${out ? ' fallen' : ''}`} data-officer={p.officer} data-kills={kills}
+              data-fallen={out ? '1' : '0'} data-injured={hurt ? '1' : '0'} title={name}>
               {/* 격파는 아이콘 + 숫자 — 「0 бут цохив」·「3 derrotados」처럼 글자로 적으면 다섯 칸이 서로 겹친다 */}
               <span className="brs-kill" title={t('result.kills', { n: kills })} aria-label={t('result.kills', { n: kills })}>
                 <img src="ui/cmd/attack.png" alt="" />{kills}
@@ -549,13 +564,26 @@ function RecordPage({ record, cityName }: { record: BattleOutcome; cityName: str
                 {out
                   ? <OfficerArt officer={p.officer} className="brs-chibi" primary="portrait" />
                   : <OfficerActionArt officer={p.officer} className="brs-chibi" />}
-                {out && <span className="brs-out">{t('result.fallen')}</span>}
               </span>
-              <span className="brs-unm">{o ? pickOfficerName(o) : p.officer}</span>
+              <span className="brs-mark" data-mark={hurt ? 'injured' : out ? 'fallen' : 'none'}>
+                {mark && <img src={mark.src} alt={mark.label} title={mark.label} />}
+              </span>
             </li>
           );
         })}
       </ul>
     </div>
   );
+}
+
+/**
+ * 「「결과성」 대 「AI」」를 양쪽 이름으로 가른다 — 가운데 낱말(대 · vs · 対 · эсрэг …)은 그림이 갈음하고, 따옴표는 이름에 붙여 둔다.
+ * 언어마다 따옴표가 달라(「」 · “” · «») 글을 직접 짜지 않고 그 언어의 문장에서 떼어 낸다.
+ */
+function vsParts(mine: string, theirs: string): { left: string; right: string } {
+  const raw = t('result.vs', { mine: '\u0001', theirs: '\u0002' });
+  const [pre = '', rest = ''] = raw.split('\u0001');
+  const [mid = '', post = ''] = rest.split('\u0002');
+  const m = /^\s*([」”»]?)[\s\S]*?([「“«]?)\s*$/.exec(mid);
+  return { left: `${pre}${mine}${m?.[1] ?? ''}`.trim(), right: `${m?.[2] ?? ''}${theirs}${post}`.trim() };
 }

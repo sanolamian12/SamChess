@@ -42,7 +42,10 @@ export function ResultDemo({ params }: { params: URLSearchParams }): React.JSX.E
   const record: BattleOutcome = {
     result: 'win', opponent: 'field', at: 0, power: { mine: 600, theirs: 600 },
     picks: Object.keys(profile.roster).slice(0, n).map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop', 'Knight', 'Pawn'] as const)[i]!, officer: O(officer) })),
-    kills: { [Object.keys(profile.roster)[0]!]: 2 }, fallen: n > 3 ? [O(Object.keys(profile.roster)[n - 1]!)] : [],
+    kills: { [Object.keys(profile.roster)[0]!]: 2 },
+    // 퇴각만 한 장수(마지막) · 퇴각하며 다친 장수(끝에서 둘째) — 전과 장의 퇴각 · 부상 아이콘 확인
+    fallen: Object.keys(profile.roster).slice(n - 2, n).map(O),
+    injuries: [{ officer: O(Object.keys(profile.roster)[n - 2]!), wounds: { overkill: true } }],
   };
 
   let body: React.JSX.Element;

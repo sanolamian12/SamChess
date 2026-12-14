@@ -55,16 +55,18 @@ try {
   // ── 1. 내가 건다 ──
   console.log('일기토 · 설전 — 내가 건다 (?duel=1)');
   await page.goto(`${base}/?demo=1&duel=1&seed=2`);
-  await page.waitForSelector('#ctx-flow[data-view="ask"]', { timeout: 20_000 });
-  ok(await page.$('#ctx-flow button[data-action="challenge-duel"]'), '차례 맨 앞의 물음에 [일기토 신청]');
-  ok(!(await page.$('#ctx-flow button[data-action="challenge-debate"]')), '〃 [설전 신청]은 없다 — Knight는 일기토만 건다(R25)');
+  // 대결은 명령 돌림판의 한 칸이다(전투 화면 개편 2 — 옛 「차례 맨 앞의 물음」을 갈음했다). 신청할 수 있으면 처음 서는 칸
+  await page.waitForSelector('#wheel[data-item="duel"]:not([hidden])', { timeout: 20_000 });
+  ok(true, '차례 맨 앞의 돌림판에 [일기토]');
   await shot('ask');
 
-  await page.click('#ctx-flow button[data-action="challenge-duel"]');
+  await page.click('#wheel .cw-sym');
   await page.waitForSelector('#ctx-flow[data-view="confirm"][data-kind="challenge"]');
-  ok((await page.$$('#ctx-flow .cx-duel-side')).length === 2, '확인창에 양쪽의 능력치 · 전의 두 줄');
+  ok((await page.$$('#ctx-flow .cx-duel-side')).length === 2, '확인창에 양쪽 꼬마 · 능력치 · 전의 한 줄씩');
   // 신청 전이면 공격권은 받는 쪽(상대) — 엔진의 예보가 정한다. 승률 · 몇 번 맞으면 0은 2026-11-06에 뺐다
-  ok(await attr(page, '#ctx-flow .cx-duel-first', 'data-holder') === 'foe', '〃 선공은 받는 쪽');
+  ok(await attr(page, '#ctx-flow .cx-duel-stage', 'data-holder') === 'foe'
+    && !!(await page.$('#ctx-flow .cx-duel-side.foe[data-holder="1"] .cx-duel-drum'))
+    && !(await page.$('#ctx-flow .cx-duel-side.me .cx-duel-drum')), '〃 선공은 받는 쪽 — 그 꼬마에만 북');
   ok(!(await page.$('#ctx-flow .cx-rate[data-kind="odds"]')), '〃 승패 확률 칸은 없다');
   await shot('confirm');
 

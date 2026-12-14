@@ -297,6 +297,9 @@ export type SoundCue =
   // 책략이 닿은 소리 (2026-11-02) — 반짝임이 있으면 `healing`(첫 반짝임과 함께), 없으면 지원책 `buf` · 환술 `debuf`(배지가 붙는 순간).
   // 시전을 시작하는 `castStart`(battle_spell)는 그대로 난다
   | { at: number; k: 'castLand'; sound: 'healing' | 'buf' | 'debuf' }
+  // 차례를 받은 장수의 평상 동작이 시작되는 순간 — 그 장수의 목소리(`audio/turnVoice.ts`)가 여기서 함께 난다 (2026-12-14 기획자:
+  // 포커스가 먼저 옮겨 가고, 평상 동작과 음성은 동시에). 목소리를 낼지(내 장수인가)는 씬이 정한다
+  | { at: number; k: 'turnStart'; unit: UnitId }
   // 장면의 불길 (2026-11-02) — 그 장수 앞에 화계 그림을 띄운다. 소리(`burnSound`)는 불길이 붙는 순간 한 번
   | { at: number; k: 'burn'; unit: UnitId }
   | { at: number; k: 'burnSound' }
@@ -870,6 +873,7 @@ export class PoseDirector {
           if (from.focusTurn && state.units[ev.unit]?.side === from.focusTurn) look(SCALE_FOCUS, ev.unit);
           const len = ANIM.flourish.length * FLOURISH_FRAME_MS;
           show(ev.unit, 0, len, POSE.idle, { frames: ANIM.flourish, step: FLOURISH_FRAME_MS });
+          soundCues.push({ at: cursor, k: 'turnStart', unit: ev.unit });
           break;
         }
 

@@ -26,9 +26,10 @@
  * 2단계가 옛 판들을 칸에 **임시로** 담았고, `#hud` → `#gameinfo`(3단계) · `#control` · `#dialog` → `#cmd` · `#ctx-flow`(4단계) ·
  * `#prep` → `#cmd`의 고유기술 목록 + `#ctx-prep`(5단계)로 갈음했다. 임시 자리는 이제 없다.
  *
- * **배치 · 정찰 중에는 위 칸과 아래 칸이 자리를 맞바꾼다** (pptx 100쪽, 2026-10-07) — DOM은 그대로이고
- * `#frame[data-stage="prep"]`이 grid 줄만 바꾼다. 위 = `#cmd`의 고유기술 패널(너비 전부), 아래 = 순서 판 + 단추 줄
- * (`#ctx-prep`이 `#order` 안에 있는 이유), 판 한가운데 = 카운트(`#countdown`). `ui/deployPanel.ts` 머리 참조.
+ * **배치 · 정찰도 전투와 같은 꼴이다** (2026-12-14 기획자 — 그전 2026-10-07 ~ 12-13에는 위 칸과 아래 칸이 자리를 맞바꿨다).
+ * 위 = 정보 줄 · 차례 줄 · 순서 트랙(남은 시간은 정보 줄의 시계), 아래 = 판에서 누른 장수 카드. 판 한가운데 = 단추 하나와 양옆 꺾쇠
+ * (`#ctx-prep`) — 꺾쇠로 넷을 돌린다. 순서(`#order`) · 고유기술(`#prepskills`) · 적 책략(`#intel`)은 판 위 팝업이다. `#frame[data-prep]`이 그 동안 선다.
+ * `ui/deployPanel.ts` 머리 참조.
  */
 
 import { useState } from 'react';
@@ -56,9 +57,6 @@ export function BattleStage(): React.JSX.Element {
         <div id="infobar" />  {/* 정보 줄 — 일 수 · 타이머/턴 스틸 · 양쪽 SP · 컬렉션 덱 (`ui/infoBar.ts` · `ui/boardSp.ts`) */}
         <div id="turnline" /> {/* 차례 줄 — 차례 : [도시 이름] [기물 장수 이름] (`ui/turnLine.ts`) */}
         <div id="race" />     {/* 순서 트랙 — WT 달리기 (`ui/raceTrack.ts`) */}
-        <div id="order">      {/* 순서 판 — 이제 배치 · 정찰에서만 (pptx 90·100쪽, `ui/orderPanel.ts`) */}
-          <div id="ctx-prep" /> {/* 배치 · 정찰의 단추 줄 — [책략 확인] [준비완료] (100쪽, `ui/deployPanel.ts`) */}
-        </div>
       </section>
       <main id="board">
         <div id="app" />
@@ -68,7 +66,9 @@ export function BattleStage(): React.JSX.Element {
           <div id="focus" />    {/* 자동 포커싱 토글 (`ui/focusToggle.ts`) */}
         </div>
         <div id="log" />      {/* 시스템 메시지 — 판 왼쪽 위 3줄 + [...] (pptx 98쪽, `ui/systemLog.ts`) */}
-        <div id="countdown" /> {/* 배치 · 정찰 — 「게임 시작 / N초」 판 한가운데 (100쪽, `ui/deployPanel.ts`) */}
+        <div id="ctx-prep" /> {/* 배치 · 정찰 — 판 한가운데 단추 하나 + 양옆 파란 꺾쇠: [준비완료|전투 시작] · [책략 확인] · [순서 보기] · [고유기술 보기] (`ui/deployPanel.ts`) */}
+        <div id="order" />    {/* 순서 팝업 — 배치 · 정찰의 [순서 보기] (`ui/orderPanel.ts`) */}
+        <div id="prepskills" /> {/* 고유기술 팝업 — 배치 · 정찰의 [고유기술 보기] (`ui/deployPanel.ts`) */}
         <div id="askpop">     {/* 물음 팝업 — 묻는 것 · 고르는 것 · 확인창 (전투 화면 개편 2 · 4단계, `ui/contextPanel.ts`) */}
           <div id="ctx-flow" />
         </div>

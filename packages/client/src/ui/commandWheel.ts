@@ -168,6 +168,18 @@ export class CommandWheel {
     return this.flow.enabled(this.state, this.side)[item];
   }
 
+  /**
+   * 그 명령을 보여 준다 — 판에서 지금 차례인 내 장수를 누르면 [대기](2026-12-14 기획자). 고르기만 하고 들어가지는 않는다.
+   * 튜토리얼이 명령 하나로 고정했으면(`data-fixed`) 건드리지 않는다
+   */
+  choose(item: WheelItem): void {
+    if (this.root.hasAttribute('data-fixed') || this.chosen === item && this.shown() === item) return;
+    const was = this.shown();
+    this.chosen = item;
+    this.on.redraw();
+    if (!this.root.hidden && was !== item) this.nudge(1);
+  }
+
   /** 〈 · 〉 — 심볼만 돌린다. 범위는 가운데를 눌러야 깔린다(4차) */
   private turn(dir: 1 | -1): void {
     if (this.root.hidden || this.items.length === 0 || this.root.hasAttribute('data-fixed')) return;

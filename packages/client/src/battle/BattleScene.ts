@@ -55,7 +55,7 @@ import { SkillPanel } from '../ui/skillPanel.ts';
 import { SystemLog } from '../ui/systemLog.ts';
 import { SkillFx } from '../ui/skillFx.ts';
 import { StatusPopup } from '../ui/statusPopup.ts';
-import { PrepPanel } from '../ui/deployPanel.ts';
+import { isPrepPhase, PrepPanel } from '../ui/deployPanel.ts';
 import { FocusToggle } from '../ui/focusToggle.ts';
 import { configureOfficerCard } from '../ui/officerCard.ts';
 import { describeEvents } from '../ui/eventText.ts';
@@ -469,13 +469,6 @@ export class BattleScene extends Phaser.Scene {
     const redraw = (): void => this.drawHints();
     this.cmd = new CommandPanel(document.getElementById('cmd')!, this.tip, this.flow, {
       press: (cmd) => { this.flow.press(cmd, this.state, side); redraw(); },
-      // 배치 중 고유기술 패널 (100쪽) — 꼬마 그림은 장수 팝업을 판 한가운데에, 라벨은 고유기술 팝업(발동 영상 없음)
-      openUnit: (unitId) => {
-        this.tip.hide();
-        this.prep.closeIntel();
-        this.selectUnit(unitId === this.selected && this.popupCenter ? null : unitId, true);
-      },
-      openSkill: (skillId) => { this.tip.hide(); this.skillPop.show(skillId); },
     });
     // 명령 돌림판 — 내 장수 밑 한 칸 (전투 화면 개편 2 · 3단계). 흐름은 명령 판과 같은 것을 쓴다
     this.wheel = new CommandWheel(document.getElementById('wheel')!, this.flow, { redraw, submit });
@@ -547,10 +540,14 @@ export class BattleScene extends Phaser.Scene {
       if (this.manual) this.resetView();      // 자동으로 되돌리고 판 전체부터 다시 잡는다
       else this.manual = true;                // 화면을 사용자에게 넘긴다 (지금 자리 그대로)
     });
-    this.prep = new PrepPanel(document.getElementById('ctx-prep')!, document.getElementById('countdown')!,
-      document.getElementById('intel')!, this.tip, side, {
+    // 배치 · 정찰 — 판 한가운데 단추 하나 + 꺾쇠, 팝업 셋(적 책략 · 순서 · 고유기술) (2026-12-14 기획자)
+    this.prep = new PrepPanel(document.getElementById('ctx-prep')!, document.getElementById('intel')!,
+      document.getElementById('order')!, document.getElementById('prepskills')!, this.tip, side, {
       ready: () => { this.playback.submitReady(); this.syncUnits(); },
       begin: () => { this.playback.beginBattle(); this.syncUnits(); },
+      // 고유기술 팝업 — 꼬마 그림은 그 장수를 아래 칸 카드에(팝업을 닫는다), 라벨은 고유기술 팝업(발동 영상 없음)
+      openUnit: (unitId) => { this.tip.hide(); this.prep.closePopups(); this.selectUnit(unitId); },
+      openSkill: (skillId) => { this.tip.hide(); this.skillPop.show(skillId); },
     });
 
     // 화면 구성이 끝난 뒤에 진행을 시작한다
@@ -1042,7 +1039,7 @@ export class BattleScene extends Phaser.Scene {
     // 4. 장수 팝업이 열려 있다 (98쪽 · 6단계 확정 2) — 그 장수를 **왼쪽 가운데**로. 팝업이 오른쪽 가운데에 선다.
     //    판에서 눌렀든 순서 판의 줄로 골랐든 같다(3단계엔 줄만 카메라를 옮겼다). **고르는 중(위 3)에는 판 전체가 이긴다** —
     //    후보가 판 끝까지 퍼진다(6단계 확정 3). 팝업을 닫으면 곧바로 풀려 아래 규칙으로 돌아간다(내 차례 장수면 다시 가운데).
-    const picked = this.selected ? this.state.units[this.selected] : undefined;
+    const picked = this.selected && !isPrepPhase(this.playback.phase) ? this.state.units[this.selected] : undefined;
     if (picked?.alive) return { ...near(picked.pos), lean: POPUP_LEAN };
     // 4½. 순서 트랙이 달리는 동안(시계가 다음 차례 시각을 뒤쫓는 중)은 카메라가 **그 자리에 머문다** — 트랙의 기물이 결승선에
     //     닿은 뒤에 그 장수에게 간다 (5차, 2026-12-03 기획자 — 엔진은 다음 차례를 이미 정해 두어 카메라가 트랙보다 먼저 가 있었다)
@@ -1549,12 +1546,16 @@ export class BattleScene extends Phaser.Scene {
    * 차례 표지와 같은 때다 — 입력을 기다리고, 연출이 끝났고, 내가 부리는 장수다(매혹으로 부리는 적 장수도 말한다).
    * 상대 차례 · AI 차례는 `awaitingInput`이 아니라 여기 안 온다.
    */
-  private voiceTurn(): void {
+  private voiceTurn(atPose = false): void {
     if (this.voicedSerial === this.turnSerial) return;
+    // 차례 연출(카메라 → 평상 동작)이 아직 안 짜였다 — 목소리는 평상 동작과 함께 난다(`turnStart` 큐, 2026-12-14 기획자).
+    // 예전에는 시계가 따라잡은 프레임에 여기서 먼저 울리고, 다음 프레임에야 카메라 · 평상 동작이 짜여 「음성 → 포커스 → 동작」이었다
+    if (this.pendingGrant) return;
     // 튜토리얼 안내 창이 떠 있다 — 창이 닫히고 카메라가 그 장수에게 돌아온 뒤에 말한다(2026-11-10 기획자, 제갈량 판: 주유가 말하는 동안
     // 제갈량의 「모든 것은 계산대로」가 들렸다)
     if (this.voiceHeld) return;
-    if (this.playback.phase !== 'awaitingInput' || this.playback.busy) return;
+    // 큐에서 부를 때는 그 연출이 도는 중이라 `busy`다 — 그때는 연출이 끝나기를 안 기다린다
+    if (this.playback.phase !== 'awaitingInput' || (this.playback.busy && !atPose)) return;
     const u = this.state.activeUnit ? this.state.units[this.state.activeUnit] : undefined;
     if (!u?.alive) return;
     const commander = u.control ? this.state.units[u.control.by]?.side ?? u.side : u.side;
@@ -1714,7 +1715,7 @@ export class BattleScene extends Phaser.Scene {
     // 장수 팝업은 아래에서 「누른 장수로 바뀌거나 닫힌다」. 전투 기록(`#history`)은 판을 거의 덮어
     // 이 클릭이 닿지 않으므로 × 그대로다. 창 위를 누른 것은 DOM이 받아 여기까지 안 온다.
     this.tip.hide();
-    this.prep.closeIntel();
+    this.prep.closePopups();
     this.collectionFx.closeDeck();
     const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const cell = cellAt(world.x, world.y, this.board);
@@ -1744,6 +1745,13 @@ export class BattleScene extends Phaser.Scene {
       // [이동] · [공격] 중에 범위 밖을 누르면 명령 선택으로 물린다 — 그동안 돌림판이 숨고 물음 팝업도 없어 물릴 자리가 판뿐이다
       // (전투 화면 개편 2 · 4차, 2026-12-02). 누른 것이 장수면 아래에서 그 장수 팝업도 그대로 뜬다
       if (this.flow.step.k === 'move' || this.flow.step.k === 'attack') { this.flow.toMenu(); this.drawHints(); }
+      // 지금 차례인 내 장수를 눌렀다 — 장수 팝업은 안 띄운다(아래 장수 칸에 이미 그 장수가 떠 있다). 대신 발밑 돌림판이 [대기]를 보여 준다
+      // (2026-12-14 기획자). 누르는 것은 여전히 돌림판 가운데다
+      if (clicked?.id === state.activeUnit) {
+        this.selectUnit(null);
+        this.wheel.choose('endTurn');
+        return;
+      }
     }
     // 빈 군량고 칸 — 무엇인지 알려 준다(지킬 장수가 서 있으면 장수 팝업이 먼저다)
     const depot = clicked ? null : this.depotAt(cell);
@@ -1822,7 +1830,8 @@ export class BattleScene extends Phaser.Scene {
   private selectUnit(unitId: UnitId | null, center = false): void {
     this.selected = unitId;
     this.popupCenter = center && unitId !== null;
-    this.popup.show(unitId);
+    // 배치 · 정찰에는 장수 팝업을 안 띄운다 — 누른 장수는 아래 칸 카드가 그린다 (2026-12-14 기획자)
+    this.popup.show(isPrepPhase(this.playback.phase) ? null : unitId);
     if (unitId && this.manual) this.manual = false;
     this.drawHints();
   }
@@ -2074,26 +2083,39 @@ export class BattleScene extends Phaser.Scene {
     this.syncUnits();
   }
 
+  /** 배치 · 정찰의 아래 칸 카드 — 판에서 누른 장수, 안 눌렀으면 내(관전이면 보는 쪽) 첫 장수 */
+  private prepCard(): UnitId | null {
+    if (this.selected && this.state.units[this.selected]) return this.selected;
+    const mine = this.playback.humanSide ?? this.playback.viewSide;
+    return Object.values(this.state.units).find((u) => u.side === mine && u.alive)?.id ?? null;
+  }
+
   private refreshStatus(): void {
     const side = this.playback.humanSide;
-    // 위 칸 — 배치·정찰 중에는 순서 판이 위 칸 전체를 쓰고 게임 정보가 숨는다 (90쪽 목업)
-    const deploy = this.playback.phase === 'deploying' || this.playback.phase === 'scouting';
-    this.topEl.dataset.mode = deploy ? 'deploy' : 'battle';
-    // 배치 · 정찰은 위 칸 · 아래 칸이 자리를 맞바꾼다 (100쪽 1) — grid 줄만 바뀐다
-    const stage = deploy ? 'prep' : 'battle';
+    // 배치 · 정찰도 전투와 같은 꼴이다 (2026-12-14 기획자 — 그전엔 위 칸 · 아래 칸을 맞바꿨다). 판 가운데 단추 · 팝업만 다르고
+    // 그 동안 `#frame[data-prep]`이 선다
+    const deploy = isPrepPhase(this.playback.phase);
+    this.topEl.dataset.mode = 'battle';
     const frame = this.topEl.parentElement;
-    if (frame && frame.dataset.stage !== stage) {
-      // 배치 중에 연 고유기술 팝업은 전투로 넘어가는 순간 닫는다 — **넘어가는 순간에만**. 전투 중에도 장수 카드의 라벨이
-      // 같은 창을 연다(105쪽, 2026-10-09) — 「배치가 아니면 닫는다」로 두면 열자마자 다음 프레임에 닫혔다
-      if (frame.dataset.stage === 'prep' && this.skillPop.isOpen) this.skillPop.close();
-      frame.dataset.stage = stage;
+    if (frame) {
+      if (frame.dataset.stage !== 'battle') frame.dataset.stage = 'battle';
+      if (frame.hasAttribute('data-prep') !== deploy) {
+        // 배치 중에 연 고유기술 팝업은 전투로 넘어가는 순간 닫는다 — **넘어가는 순간에만**. 전투 중에도 장수 카드의 라벨이
+        // 같은 창을 연다(105쪽, 2026-10-09) — 「배치가 아니면 닫는다」로 두면 열자마자 다음 프레임에 닫혔다
+        if (!deploy && this.skillPop.isOpen) this.skillPop.close();
+        // 배치 중에 고른 장수는 아래 칸 카드일 뿐이다 — 전투로 넘어가며 놓는다. 들고 가면 그 장수의 팝업이 서고 카메라가 그쪽으로 기울어
+        // 내 차례 돌림판이 안 섰다 (2026-12-14, smoke_ui 컬렉션 판)
+        if (!deploy && frame.hasAttribute('data-prep') && this.selected) { this.deploying = null; this.selectUnit(null); }
+        frame.toggleAttribute('data-prep', deploy);
+      }
     }
     this.order.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.phase, this.playback.busy,
       this.selected, this.dice.active ? this.diceTied : NO_UNITS);
+    // 시계 — 제어 마감, 배치 · 정찰에는 그 단계의 남은 시간(옛 판 가운데 카운트를 갈음한다)
     this.info.refresh(this.state, this.playback.displayTime, this.playback.phase, this.playback.busy,
-      this.state.phase === 'control' ? this.playback.remainingSec : null);
+      this.state.phase === 'control' || deploy ? this.playback.remainingSec : null);
     // 트랙에는 「연출 중」만 알린다 — 차례 연출을 미루느라(`grantSince`) · 축을 벌리느라 붙든 것은 연출이 아니다
-    if (!deploy) this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy && !this.grantSince, this.selected);
+    this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy && !this.grantSince, this.selected);
     this.turnLine.refresh(this.state, this.playback.phase);
     this.boardSp.refresh(this.state);
 
@@ -2110,14 +2132,16 @@ export class BattleScene extends Phaser.Scene {
     this.syncMovePreview();
     this.cmd.refresh(this.state, side, this.playback.phase, this.playback.busy,
       this.striker ?? this.state.activeUnit ?? this.actor);
-    this.wheel.refresh(this.state, side, this.playback.phase, this.playback.busy);
+    // 차례 연출이 아직 미뤄져 있으면(`pendingGrant`) 돌림판도 기다린다 — 재생기는 이미 내 입력을 기다리지만 카메라 · 평상 동작이
+    // 다음 프레임에야 짜여, 돌림판이 한 프레임 번쩍 떴다가 연출 동안 숨었다 (2026-12-14)
+    this.wheel.refresh(this.state, side, this.playback.phase, this.playback.busy || this.pendingGrant !== null);
     this.ctx.refresh(this.state, side, this.playback.phase, this.playback.busy, this.aimedAt,
-      this.striker ?? this.state.activeUnit ?? this.actor);
+      this.striker ?? this.state.activeUnit ?? this.actor, deploy ? this.prepCard() : null);
     this.ctx.place(this.askSide(), this.mapBottom());
     this.duel.refresh(this.state, side, this.playback.phase, this.playback.remainingMs, this.playback.busy);
-    this.prep.refresh(this.state, this.playback.phase, this.playback.remainingSec, this.collectionFx.active);
-    // 판 가운데 카운트는 동점 주사위(판 한가운데, 배치가 열릴 때 한 번)가 도는 동안 비켜 선다 — 둘이 겹쳐 읽히지 않았다.
-    // 컬렉션 장면 동안에도 — 카운트는 장면이 걷힌 뒤 30초부터 보인다
+    this.prep.refresh(this.state, this.playback.phase, this.collectionFx.active);
+    // 판 가운데 단추는 동점 주사위(판 한가운데, 배치가 열릴 때 한 번)가 도는 동안 비켜 선다 — 둘이 겹쳐 읽히지 않았다.
+    // 컬렉션 장면 동안에도
     this.prep.dim(this.dice.active || this.collectionFx.active);
     this.focus.refresh(this.manual);
     this.paintTutorialHint(this.playback.busy);
@@ -2554,6 +2578,8 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'moveStart': playSfx('battle_moving'); break;
+      // 차례 목소리 — 카메라가 닿고 평상 동작이 시작되는 그 순간 (2026-12-14 기획자)
+      case 'turnStart': if (cue.unit === this.state.activeUnit) this.voiceTurn(true); break;
       case 'castStart': playSfx('battle_spell'); break;
       case 'dieBlink': playSfx('battle_dead'); break;
       case 'healGlint': this.healGlint(cue.unit, cue.ms, cue.kind); break;
