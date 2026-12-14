@@ -27,6 +27,7 @@ import { makeAiOpponent } from './match.ts';
 import { rosterPower } from './power.ts';
 import { consumeCarried, settleCarried } from './market.ts';
 import { sortieGate } from './tutorial.ts';
+import { healingBlocksSortie } from './city.ts';
 import { applyBattleResult } from './rewards.ts';
 import { spendGrain, toRosterEntries } from './roster.ts';
 import { squadDeployment } from './squads.ts';
@@ -128,6 +129,9 @@ export function startAiBattle(profile: PlayerProfile, nowMs: number):
   // 기본 튜토리얼 · 도적떼(GDD §5.11) — 거절 코드는 막은 쪽의 것이다(예전 그대로 `raid.blocksSortie`도)
   const gate = sortieGate(profile);
   if (!gate.ok) return fail(gate.code ?? 'raid.blocksSortie', gate.reason);
+  // 입원한 장수는 못 나간다(2026-12-14 기획자) — 상대를 찾은 뒤 입원시켰어도 여기서 막힌다
+  const healing = healingBlocksSortie(profile, ai.picks.map((p) => p.officer), nowMs);
+  if (!healing.ok) return fail(healing.code!, healing.reason, healing.params);
   const startedAt = Math.floor(nowMs);
   let next: PlayerProfile;
   let entries;

@@ -43,7 +43,7 @@ import { itemById, officerById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
-  garrisonMissionPending, heldFor, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
+  garrisonMissionPending, heldFor, isHealing, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
   SQUAD_MAX, defenseRate, squadAt, squadById, squadSlot, sumTally, uncarryItem, validateSquad,
   FIRST_SQUAD_SIZE,
 } from '@samchess/meta';
@@ -422,6 +422,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
                 );
               }
               const hurt = isInjured(inst, now);
+              const bed = isHealing(inst, now);
               const glow = STAND_GLOW[data.grade];
               return (
                 <div
@@ -438,8 +439,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
                     <LevelBadge level={inst.level} />
                     <span className="nm-text">{pickOfficerName(data)}</span>
                   </span>
-                  <span className="st" data-field="status" data-injured={hurt ? '1' : '0'}>
-                    <HealthIcon hurt={hurt} label={hurt ? t('squad.status.injured') : t('squad.status.ok')} />
+                  <span className="st" data-field="status" data-injured={hurt ? '1' : '0'} data-healing={bed ? '1' : undefined}>
+                    <HealthIcon hurt={hurt} healing={bed} label={bed ? t('squad.status.healing') : hurt ? t('squad.status.injured') : t('squad.status.ok')} />
                   </span>
                   <span className="eq" data-field="held"><HeldThumb profile={work} officer={slot.officer as OfficerId} /></span>
                 </div>

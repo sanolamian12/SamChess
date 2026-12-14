@@ -97,7 +97,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, guardsOf, heldItemOf, gradeTally, guideSeen, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
+  canLevelUp, guardsOf, heldItemOf, gradeTally, guideSeen, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
 } from '@samchess/meta';
 import { itemImage, itemName } from './itemText.ts';
 import type { OfficerRow, PlayerProfile } from '@samchess/meta';
@@ -543,9 +543,10 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 {health ? (() => {
                   const inst = profile.roster[r.officer];
                   const hurt = !!inst && isInjured(inst, now);
+                  const bed = !!inst && isHealing(inst, now);
                   return (
-                    <span className="c-hs" data-field="status" data-injured={hurt ? '1' : '0'}>
-                      <HealthIcon hurt={hurt} label={t(hurt ? 'squad.status.injured' : 'squad.status.ok')} />
+                    <span className="c-hs" data-field="status" data-injured={hurt ? '1' : '0'} data-healing={bed ? '1' : undefined}>
+                      <HealthIcon hurt={hurt} healing={bed} label={t(bed ? 'squad.status.healing' : hurt ? 'squad.status.injured' : 'squad.status.ok')} />
                     </span>
                   );
                 })() : growth ? (

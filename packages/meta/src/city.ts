@@ -357,6 +357,21 @@ export const isHealing = (inst: OfficerInstance, nowMs: number): boolean =>
   inst.healingAt !== undefined && isInjured(inst, nowMs);
 
 /**
+ * **병원에 입원한 장수가 있는 부대는 출정하지 못한다** (2026-12-14 기획자) — 입원실에 누운 장수가 전쟁에 나가는 꼴이 되므로.
+ * 막는 것은 치료 중(`isHealing`)인 동안뿐이고(치료는 1분), 그 장수를 부대에서 빼고 다른 장수로 채우든 기다리든 사람이 고른다.
+ * 거절 코드 `sortie.healing` · 이름은 `officer`로(화면이 그 언어 이름으로 끼운다). 부르는 자리 — 출정하는 판을 여는 서버 두 곳
+ * (`startAiBattle` · 선전포고 `declareGate`)과 병영 [출진하기].
+ */
+export function healingBlocksSortie(profile: PlayerProfile, officers: readonly string[], nowMs: number): MetaResult {
+  const officer = officers.find((id) => {
+    const inst = profile.roster[id as OfficerId];
+    return !!inst && isHealing(inst, nowMs);
+  });
+  return officer === undefined ? { ok: true }
+    : { ok: false, reason: '병원에서 치료 중인 장수가 있어 출정하실 수 없습니다', code: 'sortie.healing', params: { officer } };
+}
+
+/**
  * 지금 비어 있는 room 수.
  *
  * ★ **room에 번호를 붙이지 않는다.** 필요한 사실은 「몇 개가 바쁜가」뿐이라

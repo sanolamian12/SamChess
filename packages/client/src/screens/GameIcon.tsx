@@ -37,9 +37,9 @@ export function ModeIcon({ mode, text = false, foe = false }: {
   return <GameIcon name={name} label={mode === '3v3' ? 'vs 3' : 'vs 5'} text={text} />;
 }
 
-/** 장수 상태 — 건강 · 부상. 표 칸은 아이콘만 */
-export function HealthIcon({ hurt, label }: { hurt: boolean; label: string }): React.JSX.Element {
-  return <GameIcon name={hurt ? 'st-injured' : 'st-healthy'} label={label} />;
+/** 장수 상태 — 건강 · 부상 · 입원(병원 침상, 2026-12-14 기획자 — 입원한 장수는 출정하지 못한다). 표 칸은 아이콘만 */
+export function HealthIcon({ hurt, healing = false, label }: { hurt: boolean; healing?: boolean; label: string }): React.JSX.Element {
+  return <GameIcon name={healing ? 'hosp-ward' : hurt ? 'st-injured' : 'st-healthy'} label={label} />;
 }
 
 /** 승 · 무 · 패 · 격파 한 줄 — 「3 / 2 / 4 - 12 Kills」를 아이콘 + 숫자로. 칸은 `data-w` … 로 읽는다 */

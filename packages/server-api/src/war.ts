@@ -208,6 +208,7 @@ export async function declareWarAction(uid: string, defenderId: string): Promise
       attackerOpen: (await openWarOf(tx, uid, nowMs)) !== null,
       defenderOpen: (await openWarOf(tx, defenderId, nowMs)) !== null,
       cooldownSec: lastRec && !isWarOpen(warStatusAt(lastRec, nowMs)) ? warCooldownSec(lastRec, nowMs) : null,
+      nowMs,
     });
     if (!gate.ok) return fail(409, gate.code ?? 'war.rejected', gate.reason, gate.params);
     const data: WarRow['data'] = { attacker: cityOf(uid, me), defender: cityOf(defenderId, them), attackerSquad: squad, defenderSquad: null };

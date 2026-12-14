@@ -19,7 +19,10 @@
 
 import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
-import { firstSquadPending, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { useEffect, useState } from 'react';
+import { firstSquadPending, healingBlocksSortie, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { Say } from './Steward.tsx';
+import { reasonText } from '../i18n/reason.ts';
 import { guidesEnabled } from './guideScript.ts';
 import type { PlayerProfile, Squad, SquadRole, SquadState } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
@@ -47,7 +50,16 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
   useLang();
   // 첫 편성(2026-11-13 · 11-14 공격대 먼저) — 공격대가 완성될 때까지 그 칸의 [편성하기]가 빛난다
   const cue = guidesEnabled() && firstSquadPending(profile);
-  const ready = ROLES.every((role) => squadStateOf(profile, squadAt(profile, role) ?? null) === 'done');
+  const formed = ROLES.every((role) => squadStateOf(profile, squadAt(profile, role) ?? null) === 'done');
+  // 입원한 장수가 있는 공격대는 출진하지 못한다(2026-12-14 기획자) — 치료(1분)가 끝나면 저절로 풀리게 시각을 흘린다.
+  // 무관이 까닭을 말하고, 빼고 다른 장수로 채울지 기다릴지는 사람이 고른다
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 5_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const healing = healingBlocksSortie(profile, (squadAt(profile, 'attack')?.picks ?? []).map((p) => p.officer), now);
+  const ready = formed && healing.ok;
 
   return (
     <ScreenChrome
@@ -83,8 +95,10 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
         </div>
 
         {/* 명령 판 — [출진하기](옥색, 두 칸이 다 성립해야 켜진다) · [뒤로 가기] */}
-        <CmdPanel className="sqd-acts">
-          <button className="btn wide primary" data-action="march" disabled={!ready} onClick={onMarch}>
+        <CmdPanel className="sqd-acts" extra={
+          <Say text={formed && !healing.ok ? reasonText(healing) : null} who="army" level={profile.cityLevel} name="marchHealing" code={healing.ok ? undefined : healing.code} />
+        }>
+          <button className="btn wide primary" data-action="march" disabled={!ready} data-blocked={formed && !healing.ok ? healing.code : undefined} onClick={onMarch}>
             <span className="lbl">{t('squads.march')}</span>
           </button>
           <button className="btn wide" data-action="backBottom" onClick={onBack}>

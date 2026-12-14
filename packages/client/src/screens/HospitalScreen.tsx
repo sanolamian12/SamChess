@@ -45,7 +45,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
   freeRooms, hospitalRooms, hospitalWards,
-  isHealing, isInjured, nextRoomFreeAt, buildingLevel,
+  isHealing, isInjured, buildingLevel,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
@@ -57,7 +57,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { formatHealLeft, formatHealLeftShort } from './healTime.ts';
+import { formatHealLeftShort } from './healTime.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { GameIcon, IconCount } from './GameIcon.tsx';
@@ -74,9 +74,6 @@ const ROWS = 5;
 
 /** 다시 그리는 주기 — 표기가 분 단위라 초마다 그릴 까닭이 없다. 판정엔 안 쓴다 */
 const REDRAW_MS = 5_000;
-
-/** 남은 시간 — 장수 카드의 [부상] 라벨과 같은 표기 (`healTime.ts`) */
-const formatLeft = formatHealLeft;
 
 const nameOf = (id: OfficerId): string => pickOfficerNameById(id, officerById.get(id)?.name ?? id);
 
@@ -112,11 +109,12 @@ export function HospitalScreen({ profile, onBack, onChange }: {
   [profile.roster, now]);
   const waiting = injured.filter((o) => !o.healing).length;
 
-  /** [입원시키기]가 안 되는 이유 — 되면 `null` */
-  const admitBlocked = rooms <= 0 ? t('hospital.notBuilt')
-    : waiting === 0 ? t('hospital.admit.none')
-    : free <= 0 ? t('hospital.admit.full', { time: formatLeft((nextRoomFreeAt(profile, now) ?? now) - now) })
-    : null;
+  /**
+   * [입원실 가기]가 안 되는 이유 — 병원이 없을 때뿐(2026-12-14 기획자). 그전에는 환자 · 빈 방이 없으면 막았는데, 그러면 침상이 하나인 병원은
+   * 한 명을 넣고 나면 입원실에 못 들어가 누가 누웠는지 볼 수 없었다. 이제는 늘 들어가 진료중 · 준비중의 남은 시간을 보며 기다리다
+   * 공실이 되면 곧장 넣는다(환자가 없으면 침상을 누를 때 의원이 말한다)
+   */
+  const admitBlocked = rooms <= 0 ? t('hospital.notBuilt') : null;
 
   /** 서버에 시키고 받은 프로필로 갈아 끼운다 — 못 닿았으면 아무것도 안 바뀌었다고 말한다 */
   const run = (call: () => Promise<PlayerProfile | null>, after?: (next: PlayerProfile) => void): void => {
@@ -144,7 +142,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
       className="scr-place scr-building-hospital"
       account={currentSession()?.email ?? null}
     >
-      <PlaceBar title={admitView ? t('hospital.admit') : t('place.hospital')} onHome={onBack} />
+      <PlaceBar title={admitView ? t('hospital.wards.title') : t('place.hospital')} onHome={onBack} />
 
       {!admitView && (<>
 
@@ -168,8 +166,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
           <Say text={admitBlocked && rooms > 0 ? admitBlocked : null} who="doctor" level={profile.cityLevel} name="admitBlocked" />
           <Say text={error} who="doctor" level={profile.cityLevel} name="error" repeat />
         </>}>
-            {/* 입원시킬 환자(다쳤고 치료 중이 아닌 장수)가 있고 빈 방이 있을 때만 켠다 (2026-12-14 기획자) —
-                안 되는 이유는 위의 의원이 말한다 */}
+            {/* [입원실 가기] — 병원이 있으면 늘 켠다 (2026-12-14 기획자, 옛 [입원시키기]는 환자 · 빈 방이 있을 때만 켜졌다) */}
             <button
               className="btn wide primary hsp-admit-btn"
               data-action="admit"

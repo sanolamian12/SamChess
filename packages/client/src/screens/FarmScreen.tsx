@@ -35,7 +35,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  buildingLevel, heldItemOf, grainPerHour, guardSlots, guardsOf, isInjured, officerDuty, officerRankRows,
+  buildingLevel, heldItemOf, grainPerHour, guardSlots, guardsOf, isHealing, isInjured, officerDuty, officerRankRows,
   raidWinsOf, setGuards, toRosterEntries, unitSumPower, validateGuards,
 } from '@samchess/meta';
 import type { PlayerProfile, RosterPick } from '@samchess/meta';
@@ -374,6 +374,7 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
                   );
                 }
                 const hurt = isInjured(inst, now);
+                const bed = isHealing(inst, now);
                 const eq = heldItemOf(profile, officer);
                 const glow = STAND_GLOW[data.grade];
                 return (
@@ -397,8 +398,8 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
                       <span className="nm-text">{pickOfficerName(data)}</span>
                       <LevelBadge level={inst.level} />
                     </span>
-                    <span className="st" data-field="status" data-injured={hurt ? '1' : '0'}>
-                      <HealthIcon hurt={hurt} label={hurt ? t('squad.status.injured') : t('squad.status.ok')} />
+                    <span className="st" data-field="status" data-injured={hurt ? '1' : '0'} data-healing={bed ? '1' : undefined}>
+                      <HealthIcon hurt={hurt} healing={bed} label={bed ? t('squad.status.healing') : hurt ? t('squad.status.injured') : t('squad.status.ok')} />
                     </span>
                     <span className="eq" data-field="equip" title={eq ? pickEquipName(eq) : t('officers.equip.none')}>
                       {eq ? <ItemThumb item={eq} variant="row" /> : <span className="none">—</span>}

@@ -10,7 +10,9 @@
  * 1. 현황판 — [입원시키기]가 켜져 있다(다친 장수 · 빈 방이 있다)
  * 2. 입원실 — 줄 다섯 = 준비중 1 · 공실 2 · 잠김 2
  * 3. 공실의 침상 → 고르기 판에 **다친 장수만**(셋) 선다 → 카드의 [선택하기] → 그 줄이 진료중이 되고 서버에 `healingAt`
- * 4. 둘째 공실로 하나 더 → 빈 방이 없어진다 → 현황판의 [입원시키기]가 꺼지고 의원이 까닭을 말한다
+ * 4. 둘째 공실로 하나 더 → 빈 방이 없어진다 → 그래도 현황판의 [입원실 가기]는 켜져 있고 들어가면 진료중 둘이 보인다
+ *    (2026-12-14 기획자 — 옛 [입원시키기]는 빈 방이 없으면 꺼져 누가 누웠는지 볼 수 없었다)
+ * 5. 치료(1분)가 끝나면 의원이 「○○의 치료가 끝났습니다.」라고 한 번 말한다(어느 화면에서든 — 여기서는 병원 현황판)
  */
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -154,7 +156,7 @@ try {
   if (first?.healingAt === undefined) fail('서버에 치료 시작이 안 남았다');
   else ok('진료중 줄이 섰고 서버에 healingAt');
 
-  step('4. 둘째 공실 → 빈 방이 없어진다');
+  step('4. 둘째 공실 → 빈 방이 없어진다 · [입원실 가기]는 그대로 켜져 있다');
   await page.click('.hsp-wrow[data-state="empty"] [data-action="pickPatient"]');
   await page.waitForSelector('[data-modal="officerPick"] [data-officer]');
   const left = await page.$$eval('[data-modal="officerPick"] [data-officer]', (els) => els.map((e) => (e as HTMLElement).dataset['officer']!));
@@ -169,11 +171,22 @@ try {
   await page.click('[data-action="admitBack"]');
   await page.waitForSelector('.scr-building-hospital [data-action="admit"]');
   await page.waitForTimeout(600);
-  if (!await page.$('[data-action="admit"][disabled]')) fail('빈 방이 없는데 [입원시키기]가 켜져 있다');
-  const why = await page.textContent('.stw[data-say="admitBlocked"] [data-field="guideText"]').catch(() => null);
-  if (!why) fail('의원이 까닭을 말하지 않는다');
-  else ok(`[입원시키기] 꺼짐 — "${why}"`);
-  await shot('hsp-06-blocked');
+  if (!await page.$('[data-action="admit"]:not([disabled])')) fail('빈 방이 없다고 [입원실 가기]가 꺼졌다 — 늘 들어갈 수 있어야 한다');
+  await shot('hsp-06-full-home');
+  await page.click('[data-action="admit"]');
+  await page.waitForSelector('[data-field="wardList"] .hsp-wrow');
+  rows = await rowStates();
+  if (rows.filter((r) => r === 'healing').length !== 2) fail('빈 방이 없을 때 들어간 입원실에 진료중 둘이 안 보인다');
+  else ok('[입원실 가기] 켜짐 · 들어가면 진료중 둘');
+  await page.click('[data-action="admitBack"]');
+  await page.waitForSelector('.scr-building-hospital [data-action="admit"]');
+
+  step('5. 치료가 끝나면 의원이 한 번 말한다');
+  const said = await page.waitForSelector('.stw[data-say="healDone"] [data-field="guideText"]', { timeout: 90_000 }).catch(() => null);
+  const heard = said ? await said.textContent() : null;
+  if (!heard) fail('치료가 끝났는데 의원이 말하지 않는다');
+  else ok(`의원 — "${heard}"`);
+  await shot('hsp-07-healdone');
 
   if (errors.length) fail(`콘솔 오류 — ${errors.join(' | ')}`);
   console.log(failed ? '\n✗ 병원 UX — 실패가 있다' : '\n✓ 병원 UX 한 바퀴 완주');

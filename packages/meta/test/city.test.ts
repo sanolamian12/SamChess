@@ -21,7 +21,7 @@ import {
   UPGRADE_PICKS, BUILD_CITY_LEVEL, MATERIALS_PER_GOLD, MATERIAL_PACK,
   PROFILE_VERSION, applyBuyMaterials, canBuyMaterials, materialPackCost, rosterPower,
   buildingRows, checkUpgradePicks, forcedUpgradePicks, PALACE_FORCED_LEVELS, hasEmperor, upgradePickCount, injuredStat, injuryHealsAt, injuryPenaltyOf, newInstance, recoverBenched,
-  nextRoomFreeAt, toRosterEntries,
+  nextRoomFreeAt, toRosterEntries, healingBlocksSortie,
   HEAL_MS, MAX_CITY_LEVEL, MS_PER_HOUR, ROOM_CYCLE_MS, accountTally,
   applyBattleResult, applyCityUpgrade, applyHeal, applyInjuries, buildingLevel,
   CITY_UPGRADE_REASONS, canHeal, canUpgradeCity, cityLevel, createProfile, freeRooms, grainCap,
@@ -560,6 +560,20 @@ describe('부상과 치료 (GDD §5.7)', () => {
     const check = canHeal(p, a!, T0);
     assert.equal(check.ok, false);
     assert.match(check.ok ? '' : check.reason, /병원/);
+  });
+
+  it('입원한 장수가 있는 명단은 출정하지 못한다 — 치료가 끝나면 풀린다 (2026-12-14 기획자)', () => {
+    let p = withHospital(1);
+    const [a, b] = anyone(p, 2);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }, { officer: b!, wounds: { overkill: true } }], T0);
+    assert.equal(healingBlocksSortie(p, [a!, b!], T0).ok, true, '다쳤어도 입원 전에는 막지 않는다(다친 채 나가는 것은 사람의 선택)');
+    p = applyHeal(p, a!, T0);
+    const blocked = healingBlocksSortie(p, [a!, b!], T0 + 1);
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.ok ? '' : blocked.code, 'sortie.healing');
+    assert.deepEqual(blocked.ok ? null : blocked.params, { officer: a });
+    assert.equal(healingBlocksSortie(p, [b!], T0 + 1).ok, true, '그 장수를 빼면 나갈 수 있다');
+    assert.equal(healingBlocksSortie(p, [a!, b!], T0 + HEAL_MS).ok, true, '치료가 끝나면 풀린다');
   });
 
   it('치료는 1분 걸리고 room은 그 뒤 5분 더 바쁘다 — 즉시가 아니다 ★', () => {

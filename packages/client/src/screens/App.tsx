@@ -72,6 +72,7 @@ import { BoardScreen } from './BoardScreen.tsx';
 import { CollectionScreen } from './CollectionScreen.tsx';
 import { NewGameScreen } from './NewGameScreen.tsx';
 import { MainScreen, ForgeCall, AcademyCall } from './MainScreen.tsx';
+import { HealCall } from './HealCall.tsx';
 import { hasUnseenForged } from './forgeSeen.ts';
 import { hasUnseenResearch } from './academySeen.ts';
 import { PlaceScreen } from './PlaceScreen.tsx';
@@ -1085,6 +1086,8 @@ export function App(): React.JSX.Element {
       {profile && !TOOLS_OFF.includes(screen.name) && !(screen.name === 'building' && screen.building === 'academy') && (
         <AcademyCall profile={profile} />
       )}
+      {/* 치료 완료 — 같은 자리에서 의원이, 치료가 끝나는 순간 한 번 (2026-12-14 기획자) */}
+      {profile && !TOOLS_OFF.includes(screen.name) && <HealCall profile={profile} />}
 
       {/* 아이콘 말풍선 — 누르면 그 아이콘의 이름이 2초 뜬다(휴대폰엔 마우스 올리기가 없다, 2026-11-23 기획자) */}
       <TapTip />

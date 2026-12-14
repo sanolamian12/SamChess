@@ -32,6 +32,7 @@ import { toRosterEntries, validateRoster } from './roster.ts';
 import { PRESENCE_PING_MS } from './siege.ts';
 import { attackSquadOf, squadById, squadDeployment } from './squads.ts';
 import { garrisonGate } from './garrison.ts';
+import { healingBlocksSortie } from './city.ts';
 import { sortieGate, sortieTutorialsDone } from './tutorial.ts';
 import type { MetaResult, PlayerProfile } from './types.ts';
 
@@ -177,9 +178,14 @@ export function warEnlist(profile: PlayerProfile, squadId: string, side: Side, n
 }
 
 /** 출전할 수 있는 사람인가 — 걸 때 · 수락할 때 같은 것을 본다. 참가비(나가는 부대의 인원 `size`)는 방이 열릴 때 낸다 */
-export function warReadyGate(profile: PlayerProfile, size: number, officers: readonly string[] = []): MetaResult {
+export function warReadyGate(profile: PlayerProfile, size: number, officers: readonly string[] = [], nowMs?: number): MetaResult {
   const gate = sortieGate(profile);
   if (!gate.ok) return gate;
+  // 입원한 장수가 있는 공격대는 못 건다(2026-12-14 기획자) — 시각을 받은 자리(서버의 선전포고)만 본다
+  if (nowMs !== undefined) {
+    const healing = healingBlocksSortie(profile, officers, nowMs);
+    if (!healing.ok) return healing;
+  }
   if (fightingAi(profile)) return no('ai.inProgress', '끝나지 않은 AI 대전이 있습니다');
   const grain = canStartMatch(profile, size, officers);
   if (!grain.ok) return { ...grain, code: 'war.noGrain' };
@@ -222,6 +228,8 @@ export interface DeclareFacts {
   defenderOpen: boolean;
   /** 이 상대에게 다시 걸 수 있기까지 남은 초(`warCooldownSec`) */
   cooldownSec: number | null;
+  /** 지금 시각(서버 시계) — 입원한 장수를 본다(`healingBlocksSortie`) */
+  nowMs?: number;
 }
 
 /**
@@ -237,7 +245,7 @@ export function declareGate(f: DeclareFacts): MetaResult {
   if (f.cooldownSec !== null) {
     return { ok: false, code: 'war.cooldown', reason: '같은 도시에는 잠시 뒤 다시 거실 수 있습니다', params: { sec: f.cooldownSec } };
   }
-  return warReadyGate(f.attacker, f.size, f.officers ?? []);
+  return warReadyGate(f.attacker, f.size, f.officers ?? [], f.nowMs);
 }
 
 // ── 야전 목록 ──────────────────────────────────────────────────
