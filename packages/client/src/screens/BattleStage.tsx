@@ -19,11 +19,11 @@
  * ├──────────────────────────────────┤
  * │ #board  판 + #bmini(미니맵 · 자동 포커싱) · #wheel · #log …│
  * ├──────────────────────────────────┤
- * │ #bottom #ctx 장수 카드 (너비 전부)       │  배치 · 정찰에는 #cmd(고유기술 패널)
+ * │ #bottom #ctx 장수 카드 (너비 전부)       │
  * └──────────────────────────────────┘
  * ```
  *
- * 2단계가 옛 판들을 칸에 **임시로** 담았고, `#hud` → `#gameinfo`(3단계) · `#control` · `#dialog` → `#cmd` · `#ctx-flow`(4단계) ·
+ * 옛 명령 판 `#cmd`는 돌림판(`#wheel`)이 갈음해 2026-12-14에 걷었다. 2단계가 옛 판들을 칸에 **임시로** 담았고, `#hud` → `#gameinfo`(3단계) · `#control` · `#dialog` → `#cmd` · `#ctx-flow`(4단계) ·
  * `#prep` → `#cmd`의 고유기술 목록 + `#ctx-prep`(5단계)로 갈음했다. 임시 자리는 이제 없다.
  *
  * **배치 · 정찰도 전투와 같은 꼴이다** (2026-12-14 기획자 — 그전 2026-10-07 ~ 12-13에는 위 칸과 아래 칸이 자리를 맞바꿨다).
@@ -77,10 +77,9 @@ export function BattleStage(): React.JSX.Element {
         <div id="cfx" />      {/* 컬렉션 발동 알림 — 전투로 넘어가는 순간 한 번 (`ui/collectionFx.ts`) */}
         <div id="intel" />    {/* 적 책략 팝업 — 배치 판의 [책략 확인] (pptx 91쪽, `ui/deployPanel.ts`) */}
         <div id="tip" />      {/* 버프/디버프·책략 설명 */}
-        <div id="history" />  {/* 전투 기록 — [...]로 연다 (설계 확정 7) */}
+        <div id="history" className="hidden" />  {/* 전투 기록 — [...]로 연다 (설계 확정 7). 씬이 붙기 전에도 숨어 있다 */}
       </main>
       <footer id="bottom">
-        <div id="cmd" />      {/* 명령 판 (pptx 94~97쪽, `ui/commandPanel.ts`) */}
         <div id="ctx">        {/* 맥락 판 (pptx 90·94~97쪽) */}
           <div id="ctx-card" /> {/* 장수 카드 — 지금 차례 · 움직이는 적 · 적이 겨눈 장수 (`ui/contextPanel.ts`) */}
         </div>

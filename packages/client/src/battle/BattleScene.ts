@@ -2,7 +2,7 @@
  * 전투 씬 — 보드 · 유닛 타일 · 입력 (GDD §3.10)
  *
  * 2차 범위: 보드 + 초상화 타일 + HP/MP/WT 바 + 배지 4종 + 이동/공격/조준 하이라이트.
- * 위 칸은 `ui/orderPanel.ts` · `ui/gameInfo.ts`, 아래 칸의 명령 흐름은 `ui/commandFlow.ts`(그리기는 `commandPanel` · `contextPanel`)가 맡는다.
+ * 위 칸은 `ui/orderPanel.ts` · `ui/gameInfo.ts`, 아래 칸의 명령 흐름은 `ui/commandFlow.ts`(그리기는 판 위 돌림판 `commandWheel` · `contextPanel`)가 맡는다.
  *
  * 이 씬은 **판정을 하지 않는다.** 클릭을 `Intent`로 바꿔 `Playback`에 넘길 뿐이고,
  * 무엇이 가능한지는 전부 룰 엔진에게 묻는다(`legalMovesFor` / `legalTargetsFor`).
@@ -36,7 +36,6 @@ import {
   isFortArt, terrainArt, terrainUrl,
 } from './terrain.ts';
 import { CommandFlow, type BoardMode, type CommandLimit, type Hint } from '../ui/commandFlow.ts';
-import { CommandPanel } from '../ui/commandPanel.ts';
 import { ContextPanel } from '../ui/contextPanel.ts';
 import { DuelLayer } from '../ui/duelLayer.ts';
 import { DiceFx, type DiceGroup } from '../ui/diceFx.ts';
@@ -233,8 +232,6 @@ export class BattleScene extends Phaser.Scene {
   private turnLine!: TurnLine;
   /** 명령 흐름 — 「명령 → 조준 → 확인 → 제출」 (전투 UI 개편 4단계). 그리기는 아래 두 판이 한다 */
   private readonly flow = new CommandFlow();
-  /** 명령 판 — 아래 칸 왼쪽 `#cmd` (pptx 94~97쪽) */
-  private cmd!: CommandPanel;
   /** 맥락 판 — 아래 칸 오른쪽 `#ctx` (pptx 94~97쪽) */
   private ctx!: ContextPanel;
   /** 일기토 · 설전 층 — 받는 팝업 · 합 화면 (`ui/duelLayer.ts`, GDD §3.11) */
@@ -467,10 +464,7 @@ export class BattleScene extends Phaser.Scene {
       this.drawHints();
     };
     const redraw = (): void => this.drawHints();
-    this.cmd = new CommandPanel(document.getElementById('cmd')!, this.tip, this.flow, {
-      press: (cmd) => { this.flow.press(cmd, this.state, side); redraw(); },
-    });
-    // 명령 돌림판 — 내 장수 밑 한 칸 (전투 화면 개편 2 · 3단계). 흐름은 명령 판과 같은 것을 쓴다
+    // 명령 돌림판 — 내 장수 밑 한 칸 (전투 화면 개편 2 · 3단계). 옛 명령 판(`#cmd`)은 2026-12-14에 걷었다
     this.wheel = new CommandWheel(document.getElementById('wheel')!, this.flow, { redraw, submit });
     this.skillPop = new SkillPanel(document.getElementById('skillpop')!);
     // 일기토 · 설전 — 답 · 패 · 도망은 상대 차례에도 내는 의도다(재생기의 `answering` · `dueling` 걸음이 받는다)
@@ -553,6 +547,9 @@ export class BattleScene extends Phaser.Scene {
     // 화면 구성이 끝난 뒤에 진행을 시작한다
     this.playback.start();
     this.syncUnits();
+    // 첫 장면이 그려진 뒤에 화면을 드러낸다 (2026-12-14 기획자) — 그 전에는 빈 판때기 · 두루마리가 1초쯤 보였다(`bootBattle`의 `data-booting`)
+    const onReady = this.registry.get('onReady') as (() => void) | null;
+    if (onReady) this.game.events.once(Phaser.Core.Events.POST_RENDER, onReady);
   }
 
   private lastPhase = '';
@@ -629,9 +626,8 @@ export class BattleScene extends Phaser.Scene {
       // 걷혔을 때 이미 그 자리를 보고 있어야 무슨 일이 일어났는지 읽힌다.
       this.syncCamera(delta);
       this.breatheRings();          // 멈춘 숨 그대로 — 그사이 다시 그려져도 원래 색으로 튀지 않게
-      // 아래 두 판은 「연출 중」으로 다시 그린다 — 안 그리면 [확인]을 누르기 직전의 확인창([사용] · [취소])이 연출 내내
-      // 굳어 남아 아직 누를 수 있는 것처럼 보였다(2026-10-27 기획자). 둘 다 바뀐 것이 없으면 안 그린다
-      this.cmd.refresh(this.state, this.playback.humanSide, this.playback.phase, true, this.striker ?? this.state.activeUnit ?? this.actor);
+      // 맥락 판은 「연출 중」으로 다시 그린다 — 안 그리면 [확인]을 누르기 직전의 확인창([사용] · [취소])이 연출 내내
+      // 굳어 남아 아직 누를 수 있는 것처럼 보였다(2026-10-27 기획자). 바뀐 것이 없으면 안 그린다
       this.ctx.refresh(this.state, this.playback.humanSide, this.playback.phase, true, this.aimedAt,
         this.striker ?? this.state.activeUnit ?? this.actor);
       this.paintTutorialHint(true);
@@ -2130,8 +2126,6 @@ export class BattleScene extends Phaser.Scene {
     if (this.playback.phase === 'awaitingInput' && !this.playback.busy) this.flow.autoWait(this.state, side);
     if (this.flow.version !== this.flowDrawn) { this.flowDrawn = this.flow.version; this.drawHints(); }
     this.syncMovePreview();
-    this.cmd.refresh(this.state, side, this.playback.phase, this.playback.busy,
-      this.striker ?? this.state.activeUnit ?? this.actor);
     // 차례 연출이 아직 미뤄져 있으면(`pendingGrant`) 돌림판도 기다린다 — 재생기는 이미 내 입력을 기다리지만 카메라 · 평상 동작이
     // 다음 프레임에야 짜여, 돌림판이 한 프레임 번쩍 떴다가 연출 동안 숨었다 (2026-12-14)
     this.wheel.refresh(this.state, side, this.playback.phase, this.playback.busy || this.pendingGrant !== null);
@@ -2210,9 +2204,10 @@ export class BattleScene extends Phaser.Scene {
   setCommandLimit(limit: CommandLimit | null): void {
     this.flow.setLimit(limit);
     // 판의 다음 프레임을 기다리지 않고 곧장 다시 그린다 (2026-11-02) — 안내 창(React)이 먼저 그려지면 그 한 틈에
-    // 창 아래 명령 칸이 켜진 채로 남았다(`tutorial_ux`의 「창이 떠 있는 동안 전부 꺼져 있다」가 가끔 떨어졌다)
+    // 창 아래 명령 칸이 켜진 채로 남았다(`tutorial_ux`의 「창이 떠 있는 동안 전부 꺼져 있다」가 가끔 떨어졌다).
+    // 그때의 명령 판(`#cmd`)은 걷었고 지금 명령은 돌림판이 받는다
     if (this.playback) {
-      this.cmd.refresh(this.state, this.playback.humanSide, this.playback.phase, this.playback.busy, this.striker ?? this.state.activeUnit ?? this.actor);
+      this.wheel.refresh(this.state, this.playback.humanSide, this.playback.phase, this.playback.busy || this.pendingGrant !== null);
     }
   }
 

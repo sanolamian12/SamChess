@@ -169,6 +169,8 @@ export class PrepPanel {
   private index = 0;
   private open: PrepPopup | null = null;
   private skillsKey = '';
+  /** 날아가는 중인 단추 둘을 끝자리에 세우는 일 — 다음 꺾쇠가 먼저 부른다 */
+  private landing: (() => void) | null = null;
   private readonly intel: IntelPopup;
 
   constructor(
@@ -223,7 +225,8 @@ export class PrepPanel {
     if (this.open === 'skills') this.drawSkills(state);
 
     // 언어도 키에 넣는다 (순서 판 · 카드와 같은 사정) — 안 넣으면 옛 언어로 남는다
-    const key = `${phase}|${readyAlready}|${revealed}|${this.index}|${this.open}|${locked}|${currentLang()}`;
+    // 어느 단추가 섰는가(`index`)는 키에 안 넣는다 — 꺾쇠가 제자리에서 바꾸고 날려 보내는데(`turn`), 다시 그리면 날던 단추가 갈려 연출이 끊긴다
+    const key = `${phase}|${readyAlready}|${revealed}|${this.open}|${locked}|${currentLang()}`;
     if (key === this.last) return;
     this.last = key;
 
@@ -253,18 +256,56 @@ export class PrepPanel {
     }
     const prev = arrow('prev', () => this.turn(-1));
     const next = arrow('next', () => this.turn(1));
+    this.landing?.();
     this.root.replaceChildren(prev, go, intel, order, skills, next);
   }
 
-  /** 꺾쇠 — 한 칸 돌린다. 열어 둔 팝업은 그대로 둔다(단추를 다시 누르거나 판을 누르면 닫힌다) */
+  /**
+   * 꺾쇠 — 한 칸 돌린다. 열어 둔 팝업은 그대로 둔다(단추를 다시 누르거나 판을 누르면 닫힌다).
+   *
+   * **총알처럼 날린다** (2026-12-14 기획자) — 지금 단추는 누른 꺾쇠 쪽으로 슉 날아가 사라지고, 다음 단추는 반대편에서 슉 날아와 선다.
+   * ▶면 오른쪽으로 나가고 왼쪽에서 들어오며, ◀는 그 반대다. 나가는 단추는 제자리에 띄워(`.pp-leaving`) 들어오는 단추와 겹쳐 지나가게 한다.
+   * 날고 있을 때 또 누르면 앞의 비행을 끝자리로 세우고 새로 날린다 — 빠르게 두 번 누른 것이 한 칸으로 읽히지 않게, 바꾸는 것은 누른 그 자리에서다
+   */
   private turn(dir: 1 | -1): void {
+    this.landing?.();
+    const from = this.shownButton();
     this.index = (this.index + dir + PREP_ITEMS.length) % PREP_ITEMS.length;
-    // 누른 그 자리에서 바꿔 보인다 — 다음 프레임의 `refresh()`를 기다리면 빠르게 두 번 누른 것이 한 칸으로 읽힌다
     this.root.dataset.item = this.current;
+    const to = this.shownButton(this.current);
+    for (const b of this.root.querySelectorAll<HTMLButtonElement>('.pp-btn')) b.hidden = b !== to;
+    if (!from || !to || from === to || typeof to.animate !== 'function'
+      || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    from.hidden = false;
+    from.classList.add('pp-leaving');
+    const far = this.root.clientWidth * FLY_REACH;
+    const out = from.animate([
+      { transform: 'translateX(0) scaleX(1)', opacity: 1 },
+      { transform: `translateX(${dir * far}px) scaleX(${FLY_STRETCH})`, opacity: 0 },
+    ], { duration: FLY_OUT_MS, easing: 'cubic-bezier(.55, 0, 1, .45)', fill: 'forwards' });
+    const arrive = to.animate([
+      { transform: `translateX(${-dir * far}px) scaleX(${FLY_STRETCH})`, opacity: 0 },
+      { transform: 'translateX(0) scaleX(1)', opacity: 1 },
+    ], { duration: FLY_IN_MS, delay: FLY_IN_DELAY_MS, easing: 'cubic-bezier(0, .55, .25, 1)', fill: 'backwards' });
+    const land = (): void => {
+      if (this.landing !== land) return;
+      this.landing = null;
+      out.cancel(); arrive.cancel();
+      from.classList.remove('pp-leaving');
+      from.hidden = from !== this.shownButton(this.current);
+    };
+    this.landing = land;
+    arrive.addEventListener('finish', land);
+  }
+
+  /** 그 칸의 단추 — 없으면 지금 보이는 단추. [준비완료]와 [전투 시작]은 같은 칸(`go`)이다 */
+  private shownButton(item?: PrepItem): HTMLButtonElement | null {
     for (const b of this.root.querySelectorAll<HTMLButtonElement>('.pp-btn')) {
-      b.hidden = b.dataset.action !== this.current && !(this.current === 'go' && b.classList.contains('go'));
+      const own = b.classList.contains('go') ? 'go' : b.dataset.action;
+      if (item ? own === item : !b.hidden) return b;
     }
-    this.last = '';
+    return null;
   }
 
   private toggle(which: PrepPopup, state: BattleState): void {
@@ -305,6 +346,13 @@ export class PrepPanel {
     return { open: this.intel.isOpen, rows: this.intel.rows };
   }
 }
+
+/** 꺾쇠의 비행 — 판 폭에 대한 날아가는 거리 · 날 때 가로로 늘어나는 배율 · 나가기 · 들어오기(조금 늦게 출발해 나가는 단추와 엇갈린다) */
+const FLY_REACH = 0.6;
+const FLY_STRETCH = 1.3;
+const FLY_OUT_MS = 170;
+const FLY_IN_MS = 230;
+const FLY_IN_DELAY_MS = 60;
 
 /** 판 양옆의 파란 겹꺾쇠 — 정책 덱의 꺾쇠 그림(`icons/policy/chevron-blue.png`)을 돌려 쓴다 */
 function arrow(dir: 'prev' | 'next', onClick: () => void): HTMLButtonElement {

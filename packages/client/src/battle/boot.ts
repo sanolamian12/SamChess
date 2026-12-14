@@ -18,6 +18,9 @@ import { Playback } from './playback.ts';
 import type { BattleTransport, RoomClose } from './transport.ts';
 import type { BattleTheme } from '../audio/bgm.ts';
 
+/** 첫 장면을 못 그려도 이만큼 지나면 가림막을 걷는다 */
+const BOOT_COVER_MAX_MS = 8000;
+
 export interface BattleHandle {
   game: Phaser.Game;
   destroy(): void;
@@ -61,6 +64,19 @@ export function bootBattle(opts: {
     opts.onFinish,
   );
 
+  // 첫 장면이 설 때까지 전투 화면을 가린다 (2026-12-14 기획자) — 그림을 받는 동안 빈 판때기 · 두루마리(전투 기록)가 1초쯤 보였다.
+  // 씬이 `create()`를 마치고 첫 프레임을 그리면 `onReady`를 부르고, 한 프레임 더 기다려(DOM 판들이 채워진 뒤) 걷는다 — 걷힘은 CSS가 서서히.
+  // 씬이 무너져도 화면이 영영 가려 있지 않게 늦어도 `BOOT_COVER_MAX_MS`에 걷는다
+  const frame = document.getElementById('frame');
+  frame?.setAttribute('data-booting', '');
+  let revealed = false;
+  const reveal = (): void => {
+    if (revealed) return;
+    revealed = true;
+    requestAnimationFrame(() => frame?.removeAttribute('data-booting'));
+  };
+  const coverTimer = window.setTimeout(reveal, BOOT_COVER_MAX_MS);
+
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'app',
@@ -85,6 +101,7 @@ export function bootBattle(opts: {
   game.registry.set('buoyArt', !!opts.buoyArt);
   game.registry.set('hiddenUnits', opts.hiddenUnits ?? []);
   game.registry.set('sideNames', opts.sideNames ?? {});
+  game.registry.set('onReady', reveal);
   game.registry.set('officerIds', [...new Set([
     ...Object.values(opts.transport.initial.units).map((u) => u.officer as string),
     ...(opts.extraOfficers ?? []),
@@ -104,6 +121,9 @@ export function bootBattle(opts: {
     game,
     destroy: () => {
       delete (window as unknown as Record<string, unknown>).__battle;
+      window.clearTimeout(coverTimer);
+      revealed = true;
+      frame?.removeAttribute('data-booting');
       game.destroy(true);
     },
   };

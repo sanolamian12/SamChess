@@ -19,7 +19,7 @@
  * 더 구체적인 소리가 그 자리에 따로 있다.
  *
  * 전투 안(battle):
- * - 명령 판 · 맥락 판(`#cmd` · `#ctx-flow` — `ui/commandPanel.ts` · `ui/contextPanel.ts`, 전투 UI 개편
+ * - 맥락 판(`#ctx-flow` — `ui/contextPanel.ts`, 전투 UI 개편
  *   4단계)의 버튼은 기물에 명령을 내리는 행위이므로 `battle_command_click`이다. 다만 그 안의
  *   **장수 카드**(`.oc` — 상태 칩)와 고유기술 배너(`skillInfo` — 설명 팝업), 배치 중의 고유기술 목록(`.sk-row`)은 정보 확인이라
  *   `battle_info_click`이다. (「턴 넘기기」는 2026-10-06에 게임 정보의 [턴 가져오기]로 옮겨 가
@@ -60,7 +60,7 @@ export function installButtonSfx(): void {
 function sfxFor(btn: Element): SfxId {
   const inBattle = document.getElementById('frame')?.classList.contains('battle') === true;
   if (inBattle) {
-    if (btn.closest('#cmd') || btn.closest('#ctx-flow')) {
+    if (btn.closest('#ctx-flow')) {
       const info = btn.closest('.oc') || btn.closest('.sk-row') || (btn as HTMLElement).dataset.action === 'skillInfo';
       return info ? 'battle_info_click' : 'battle_command_click';
     }

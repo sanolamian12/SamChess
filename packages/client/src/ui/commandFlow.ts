@@ -2,7 +2,7 @@
  * 명령 흐름 — 「명령 → 조준 → 확인 → 제출」의 상태 기계 (전투 UI 개편 4단계, 2026-10-06)
  *
  * 옛 `ControlModal`(977줄)이 흐름과 그리기를 한 몸에 들고 있던 것을 갈랐다. 여기는 **DOM이 없다** —
- * 그리기는 `commandPanel.ts`(왼쪽 `#cmd`)와 `contextPanel.ts`(오른쪽 `#ctx`)가 하고, 둘 다 이 흐름을 읽는다.
+ * 그리기는 `commandWheel.ts`(판 위 돌림판 `#wheel`)와 `contextPanel.ts`(`#ctx` · `#askpop`)가 하고, 둘 다 이 흐름을 읽는다.
  * DOM이 없어서 `node --test`로 한 차례를 통째로 밀어 볼 수 있다(`test/commandFlow.test.ts`).
  *
  * ```

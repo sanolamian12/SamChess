@@ -61,7 +61,7 @@ const probe = () => page.evaluate(() => {
     flow: scene.debugFlowStep as string,
     boardMode: scene.debugActionMode as string,
     // 명령 돌림판(`#wheel`, 전투 화면 개편 2 · 3단계 — 장수 밑 한 칸) — 지금 서 있는 명령 하나와 켜짐(`.off`면 꺼짐).
-    // 옛 명령 판(`#cmd`)의 여섯 칸은 전투 중 숨는다(배치 · 정찰의 고유기술 패널로만 선다)
+    // 옛 명령 판(`#cmd`)은 2026-12-14에 걷었다
     wheel: (() => {
       const root = document.getElementById('wheel') as HTMLElement | null;
       const sym = root?.querySelector('.cw-sym') as HTMLElement | null;
@@ -683,7 +683,7 @@ const checkInfoBar = async (where: string): Promise<string> => {
       board: r('board'), bottom: r('bottom'), ctx: r('ctx'), cmd: r('cmd'), order: r('order'),
       homes: { prep: inside('ctx-prep', 'board'), flow: inside('ctx-flow', 'askpop'), ask: inside('askpop', 'board'),
         wheel: inside('wheel', 'board'), card: inside('ctx-card', 'bottom') },
-      gone: ['gameinfo', 'control', 'dialog', 'prep', 'inspect'].filter((id) => document.getElementById(id)),
+      gone: ['gameinfo', 'control', 'dialog', 'prep', 'inspect', 'cmd'].filter((id) => document.getElementById(id)),
       strips: document.querySelectorAll('.strip, .uc, #cards-north, #cards-south').length,
     };
   });
@@ -1228,7 +1228,7 @@ const prepProbe = () => page.evaluate(() => {
   return {
     phase: scene.debugPlayback.phase as string,
     units: Object.values(st.units) as { id: string; side: string; officer: string; tactics: string[] }[],
-    cmdView: (document.getElementById('cmd') as HTMLElement).dataset.view ?? '',
+    oldCmd: !!document.getElementById('cmd'),
     cols: [...document.querySelectorAll('#prepskills .sk-col')].map((c) => ({
       side: (c as HTMLElement).dataset.side ?? '',
       rows: [...c.querySelectorAll('.sk-row')].map((r) => {
@@ -1260,7 +1260,8 @@ const prepProbe = () => page.evaluate(() => {
     heads: [...document.querySelectorAll('#order .ord-thead')].length,
     // 판 가운데 — 꺾쇠 · 넷 · 꺾쇠, 보이는 단추는 하나
     acts: [...document.querySelectorAll('#ctx-prep button')].map((b) => (b as HTMLElement).dataset.action ?? ''),
-    visible: [...document.querySelectorAll('#ctx-prep .pp-btn')].filter((b) => (b as HTMLElement).getClientRects().length > 0)
+    // 꺾쇠로 날려 보내는 중인 단추(`.pp-leaving`, 0.17초)는 뺀다 — 나가는 길이라 「서 있는」 단추가 아니다
+    visible: [...document.querySelectorAll('#ctx-prep .pp-btn:not(.pp-leaving)')].filter((b) => (b as HTMLElement).getClientRects().length > 0)
       .map((b) => (b as HTMLElement).dataset.action ?? ''),
     item: (document.getElementById('ctx-prep') as HTMLElement).dataset.item ?? '',
     prepShown: getComputedStyle(document.getElementById('ctx-prep')!).display !== 'none',
@@ -1283,7 +1284,7 @@ const prepProbe = () => page.evaluate(() => {
   if (!p.ordered || p.stage !== 'battle' || !p.prepFlag) fail(`배치 중 칸 차례가 전투와 다르다 (stage ${p.stage} · data-prep ${p.prepFlag} · 위→판→아래 ${p.ordered})`);
   if (p.oldClock) fail('걷은 판 가운데 카운트(#countdown)가 남아 있다');
   if (!/^\d+$/.test(p.clock)) fail(`배치 중 정보 줄 시계가 남은 시간을 안 센다: ${p.clock}`);
-  if (p.cmdView !== 'empty') fail(`배치 중 명령 판(#cmd)이 비어 있지 않다 (data-view=${p.cmdView})`);
+  if (p.oldCmd) fail('걷은 명령 판(#cmd)이 남아 있다');
   if (p.acts.join(',') !== 'prev,ready,intel,order,skills,next') fail(`판 가운데 단추가 [${p.acts}] — 꺾쇠 · 준비완료 · 책략 확인 · 순서 보기 · 고유기술 보기 · 꺾쇠여야 한다`);
   if (p.item !== 'go' || p.visible.join(',') !== 'ready') fail(`처음 보이는 단추가 [준비완료] 하나가 아니다: ${p.item} / [${p.visible}]`);
   // 아래 칸 — 안 눌렀으면 내 첫 장수
@@ -2612,7 +2613,7 @@ const leak = await jaPage.evaluate(() => {
    * 「아홉 언어에 키가 다 있는가」로 막는다. 둘의 역할이 갈리는 지점이다.
    */
   // 전투 화면 개편 2 — 옛 게임 정보(#gameinfo) · 명령 판은 정보 줄 · 차례 줄 · 순서 트랙 · 돌림판 · 물음 팝업 · 미니맵 칸이 됐다
-  for (const root of document.querySelectorAll('#log, #unitpop, #focus, #intel, #order, #cmd, #ctx, #askpop, #wheel, #infobar, #turnline, #race, #bmini, #bexit')) {
+  for (const root of document.querySelectorAll('#log, #unitpop, #focus, #intel, #order, #ctx, #askpop, #wheel, #infobar, #turnline, #race, #bmini, #bexit')) {
     for (const el of [root, ...root.querySelectorAll('*')]) {
       const own = [...el.childNodes]
         .filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? '').join('');
