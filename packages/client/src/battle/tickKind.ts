@@ -1,7 +1,7 @@
 import type { BattleEvent, BattleState } from '@samchess/rules';
 
 /** 시간이 깎거나 채운 HP의 갈래 — 화면의 아이콘(`BattleScene.tickPopup`) */
-export type TickKind = 'heal' | 'hurt' | 'fire';
+export type TickKind = 'heal' | 'hurt' | 'fire' | 'wire';
 
 /**
  * 시간이 깎거나 채운 HP가 무엇 때문인가 (`tickPopup`) — 시간이 아닌 HP 변화(공격 · 책략 · 고유기술 즉시분)는 `null`.
@@ -11,6 +11,7 @@ export type TickKind = 'heal' | 'hurt' | 'fire';
 export function tickKind(state: BattleState, ev: Extract<BattleEvent, { e: 'hpChanged' }>): TickKind | null {
   if (ev.reason === 'terrain:holy') return ev.delta > 0 ? 'heal' : null;
   if (ev.reason === 'terrain:fire') return 'fire';
+  if (ev.reason === 'wire') return 'wire';           // 도적단 판의 철조망(2026-12-14, 엔진의 `crossWire`)
   if (ev.reason !== 'dot') return null;
   const unit = state.units[ev.unit];
   const dots = unit?.statuses.filter((s) => s.status === 'dot') ?? [];

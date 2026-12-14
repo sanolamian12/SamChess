@@ -711,7 +711,7 @@ export function App(): React.JSX.Element {
   };
 
   /** [지금 전투] · [전투하기] — 서버가 시드를 내고 나서야 판을 만든다. 싸우는 중이면 재개다 */
-  const fightRaid = (): void => {
+  const fightRaid = (opts?: { wire?: boolean }): void => {
     if (raid?.status === 'fighting') { resumeRaid(); return; }
     // **한 번만 보낸다** — 두 번 누르면 둘째 요청이 「이미 전투가 시작됐다」로 거부되고, 그 실패가
     // 이미 들어간 방어전 위에 알림을 띄웠다(2026-09-21). `raidBusy`는 다음 렌더에야 단추를 막는다
@@ -719,7 +719,8 @@ export function App(): React.JSX.Element {
     raidInFlight.current = true;
     setRaidBusy(true);
     setRaidError(null);
-    void startRaidOnServer().then((next) => {
+    // 철조망은 도적단 퇴치 화면의 [지금 전투]만 싣는다 — 알림의 단추는 클릭 이벤트를 넘기므로 `=== true`로 본다
+    void startRaidOnServer(opts?.wire === true).then((next) => {
       setProfileState(next);
       setRaidAlert(null);
       setScreen({ name: 'raidBattle' });
@@ -932,6 +933,7 @@ export function App(): React.JSX.Element {
           onBack={() => setScreen({ name: 'main' })}
           onChange={setProfile}
           onAcademy={() => setScreen({ name: 'building', building: 'academy' })}
+          onForge={() => setScreen({ name: 'building', building: 'forge' })}
         />
       ) : screen.name === 'city' ? (
         <CityScreen

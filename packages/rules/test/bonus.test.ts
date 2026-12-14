@@ -144,10 +144,10 @@ test('보너스 — 진영 SP는 켜진 것 중 가장 큰 값 하나로 시작�
 
 test('보너스 — 부상과 겹치면 보너스를 먼저 더하고 부상을 뺀다', () => {
   const s = make([
-    { ...withB(R('yu-bi', 'King'), { source: 'a', kind: 'stat', stat: 'might', value: 2 }), injured: true },
+    { ...withB(R('yu-bi', 'King'), { source: 'a', kind: 'stat', stat: 'might', value: 2 }), injured: { overkill: true } },
     R('gwan-u', 'Rock'), R('jo-sik', 'Pawn'),
   ]);
-  const hurt = make([{ ...R('yu-bi', 'King'), injured: true }, R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')]);
+  const hurt = make([{ ...R('yu-bi', 'King'), injured: { overkill: true } }, R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')]);
   assert.equal(officerStats(s.units[U('P1-King')]!).might - officerStats(hurt.units[U('P1-King')]!).might, 2);
 });
 

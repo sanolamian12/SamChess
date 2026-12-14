@@ -18,11 +18,11 @@ import { BUILDINGS, ECONOMY, OFFICERS } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import type { BuildingId } from '@samchess/data';
 import {
-  UPGRADE_PICKS, BUILD_CITY_LEVEL, INJURY_PENALTY, MATERIALS_PER_GOLD, MATERIAL_PACK,
+  UPGRADE_PICKS, BUILD_CITY_LEVEL, MATERIALS_PER_GOLD, MATERIAL_PACK,
   PROFILE_VERSION, applyBuyMaterials, canBuyMaterials, materialPackCost, rosterPower,
-  buildingRows, checkUpgradePicks, forcedUpgradePicks, PALACE_FORCED_LEVELS, hasEmperor, upgradePickCount, injuredStat, newInstance,
+  buildingRows, checkUpgradePicks, forcedUpgradePicks, PALACE_FORCED_LEVELS, hasEmperor, upgradePickCount, injuredStat, injuryHealsAt, injuryPenaltyOf, newInstance, recoverBenched,
   nextRoomFreeAt, toRosterEntries,
-  HEAL_MS, INJURY_RECOVER_MS, MAX_CITY_LEVEL, MS_PER_HOUR, ROOM_CYCLE_MS, accountTally,
+  HEAL_MS, MAX_CITY_LEVEL, MS_PER_HOUR, ROOM_CYCLE_MS, accountTally,
   applyBattleResult, applyCityUpgrade, applyHeal, applyInjuries, buildingLevel,
   CITY_UPGRADE_REASONS, canHeal, canUpgradeCity, cityLevel, createProfile, freeRooms, grainCap,
   grainPerHour, grainStepMs, hospitalRooms, hospitalWards, isInjured, maxCityLevel, migrateProfile,
@@ -514,42 +514,48 @@ describe('부상과 치료 (GDD §5.7)', () => {
     return { ...p, buildings: { ...p.buildings, hospital: level } };
   };
 
-  it('HP 0으로 퇴각하면 무·지·통이 각 −10 — 한 시간 뒤에 낫는다', () => {
+  it('Overkill로 퇴각하면 무·지·통이 각 −10 — **시간이 지나도 낫지 않는다** (2026-12-14 기획자)', () => {
     let p = city();
     const [a] = anyone(p, 1);
-    p = applyInjuries(p, [a!], T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0);
 
     assert.equal(isInjured(p.roster[a!]!, T0), true);
-    assert.equal(injuredStat(72), 72 - INJURY_PENALTY);
-    assert.equal(injuredStat(3), 1, '하한 1 — 지금 데이터로는 닿지 않는 방어다');
+    assert.deepEqual(injuryPenaltyOf(p.roster[a!]!), { might: 10, intellect: 10, leadership: 10 });
+    assert.equal(injuredStat(72, 10), 62);
+    assert.equal(injuredStat(3, 10), 1, '하한 1 — 지금 데이터로는 닿지 않는 방어다');
+    assert.equal(injuredStat(72, 0), 72);
 
-    assert.equal(isInjured(p.roster[a!]!, T0 + INJURY_RECOVER_MS - 1), true);
-    assert.equal(isInjured(p.roster[a!]!, T0 + INJURY_RECOVER_MS), false, '한 시간 뒤에 낫는다');
+    assert.equal(isInjured(p.roster[a!]!, T0 + 365 * 24 * 3_600_000), true, '한 해가 지나도 그대로');
+    assert.equal(injuryHealsAt(p.roster[a!]!), null, '병원에 안 들어가면 낫는 시각이 없다');
   });
 
   it('헌제는 부상하지 않는다 — 깎을 것이 없다', () => {
     const emperor = OFFICERS.find((o) => o.grade === 'E')!.id as OfficerId;
     const p0 = city();
     const p = applyInjuries(
-      { ...p0, roster: { ...p0.roster, [emperor]: newInstance(emperor) } }, [emperor], T0,
+      { ...p0, roster: { ...p0.roster, [emperor]: newInstance(emperor) } }, [{ officer: emperor, wounds: { overkill: true } }], T0,
     );
     assert.equal(p.roster[emperor]!.injuredAt, undefined);
   });
 
-  it('중첩되지 않는다 — 타이머만 다시 선다', () => {
+  it('다시 다치면 원인을 합친다 — 깎는 양은 능력마다 큰 값 (A~E)', () => {
     let p = city();
     const [a] = anyone(p, 1);
-    p = applyInjuries(p, [a!], T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { duel: true } }], T0);
+    assert.deepEqual(injuryPenaltyOf(p.roster[a!]!), { might: 20, intellect: 0, leadership: 0 }, 'A — 일기토');
     const later = T0 + 30 * 60_000;
-    p = applyInjuries(p, [a!], later);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], later);
     assert.equal(p.roster[a!]!.injuredAt, later, '시각이 새로 찍힌다');
-    assert.equal(isInjured(p.roster[a!]!, T0 + INJURY_RECOVER_MS), true, '처음 한 시간에는 아직 안 낫는다');
+    assert.deepEqual(p.roster[a!]!.wounds, { overkill: true, duel: true });
+    assert.deepEqual(injuryPenaltyOf(p.roster[a!]!), { might: 20, intellect: 10, leadership: 10 }, 'D — 일기토 + Overkill');
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], later + 1);
+    assert.deepEqual(injuryPenaltyOf(p.roster[a!]!), { might: 20, intellect: 10, leadership: 10 }, '같은 원인은 안 쌓인다');
   });
 
   it('병원이 없으면 치료할 수 없고 **왜인지 말한다**', () => {
     let p = city();
     const [a] = anyone(p, 1);
-    p = applyInjuries(p, [a!], T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0);
     assert.equal(hospitalRooms(p), 0);
     const check = canHeal(p, a!, T0);
     assert.equal(check.ok, false);
@@ -559,7 +565,7 @@ describe('부상과 치료 (GDD §5.7)', () => {
   it('치료는 1분 걸리고 room은 그 뒤 5분 더 바쁘다 — 즉시가 아니다 ★', () => {
     let p = withHospital(1);
     const [a, b] = anyone(p, 2);
-    p = applyInjuries(p, [a!, b!], T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }, { officer: b!, wounds: { overkill: true } }], T0);
 
     p = applyHeal(p, a!, T0);
     assert.equal(isInjured(p.roster[a!]!, T0 + HEAL_MS - 1), true, '아직 치료 중이다');
@@ -616,20 +622,23 @@ describe('부상과 치료 (GDD §5.7)', () => {
         let p = withHospital(level);
         const ids = anyone(p, n);
         assert.equal(ids.length, n, '표본이 모자라면 검사가 헐거워진다');
-        p = applyInjuries(p, ids, T0);
+        p = applyInjuries(p, ids.map((officer) => ({ officer, wounds: { overkill: true } as const })), T0);
         assert.equal(healAll(p, ids), want, `병원 Lv${level} · ${n}명`);
       }
     }
   });
 
-  it('병원이 없으면 60분 — 각자 병렬로 돌아 인원수와 무관하다', () => {
-    let p = city();
-    const ids = anyone(p, 5);
-    p = applyInjuries(p, ids, T0);
-    for (const id of ids) {
-      assert.equal(isInjured(p.roster[id]!, T0 + INJURY_RECOVER_MS - 1), true);
-      assert.equal(isInjured(p.roster[id]!, T0 + INJURY_RECOVER_MS), false);
-    }
+  it('그 장수를 빼고 한 판을 치르면 낫는다 — 나간 장수는 그대로 (2026-12-14 기획자)', () => {
+    let p = withHospital(1);
+    const [a, b, c, d, e] = anyone(p, 5);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }, { officer: b!, wounds: { overkill: true } }, { officer: c!, wounds: { overkill: true } }], T0);
+    p = applyHeal(p, c!, T0);
+    const picks: RosterPick[] = [{ piece: 'King', officer: b! }, { piece: 'Rock', officer: d! }, { piece: 'Bishop', officer: e! }];
+    p = applyBattleResult(p, { result: 'lose', opponent: 'ai', picks, power: { mine: 700, theirs: 700 }, at: T0 + 10_000 }, 1).profile;
+    assert.equal(isInjured(p.roster[a!]!, T0 + 10_000), false, '안 나간 부상 장수는 낫는다');
+    assert.equal(p.roster[a!]!.wounds, undefined, '자국도 지운다');
+    assert.equal(isInjured(p.roster[c!]!, T0 + 10_000), false, '병원에서 치료 중이던 장수도 안 나갔으면 낫는다');
+    assert.equal(isInjured(p.roster[b!]!, T0 + 10_000), true, '다친 채 나간 장수는 그대로');
   });
 
   /**
@@ -643,11 +652,11 @@ describe('부상과 치료 (GDD §5.7)', () => {
     let p = city();
     const picks: RosterPick[] = Object.keys(p.roster).slice(0, 3)
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
-    p = applyInjuries(p, picks.map((k) => k.officer), T0);
+    p = applyInjuries(p, picks.map((k) => ({ officer: k.officer, wounds: { overkill: true } as const })), T0);
 
     // 시각을 넣으면 실린다
     const forBattle = toRosterEntries(p, picks, T0);
-    assert.ok(forBattle.every((e) => e.injured === true), '전투에는 부상이 실린다');
+    assert.ok(forBattle.every((e) => e.injured?.overkill === true), '전투에는 부상(원인 묶음)이 실린다');
 
     // 안 넣으면 안 실린다 — 전투력이 보는 것이 이쪽이다
     const forPower = toRosterEntries(p, picks);
@@ -656,38 +665,41 @@ describe('부상과 치료 (GDD §5.7)', () => {
       '부상으로 전투력이 흔들리면 매칭 상대가 흔들린다');
 
     // 나은 뒤에는 시각을 넣어도 안 실린다
-    const healed = toRosterEntries(p, picks, T0 + INJURY_RECOVER_MS);
+    const healed = toRosterEntries(recoverBenched(p, [], T0), picks, T0);
     assert.ok(healed.every((e) => e.injured === undefined));
   });
 
-  it('전투 결과의 `fallen`이 부상을 매긴다 — 승패와 무관하다', () => {
+  it('전투 결과의 `injuries`가 부상을 매긴다 — 승패와 무관하다', () => {
     let p = city();
     const picks: RosterPick[] = Object.keys(p.roster).slice(0, 3)
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
-    const fallen = [picks[0]!.officer];
+    const fallen = picks[0]!.officer;
 
-    // **이긴 판에서도 퇴각한 장수는 다친다**
+    // **이긴 판에서도 Overkill로 퇴각한 장수는 다친다**
     const outcome: BattleOutcome = {
-      result: 'win', opponent: 'siege', picks, fallen,
+      result: 'win', opponent: 'siege', picks, injuries: [{ officer: fallen, wounds: { overkill: true } }],
       power: { mine: 700, theirs: 700 }, at: T0,
     };
     p = applyBattleResult(p, outcome, 1).profile;
-    assert.equal(isInjured(p.roster[fallen[0]!]!, T0), true, '이겼어도 다친다');
+    assert.equal(isInjured(p.roster[fallen]!, T0), true, '이겼어도 다친다');
     assert.equal(isInjured(p.roster[picks[1]!.officer]!, T0), false, '살아남은 장수는 멀쩡하다');
   });
 
-  it('대결에 져서 다친 채 살아남은 장수(`wounded`)도 같은 부상이다 — 쓰러지기도 했으면 한 번만 (GDD §3.11 R11)', () => {
+  it('대결에 져서 다친 장수는 그 원인으로 — 쓰러지기도 했으면 원인 둘 (GDD §3.11 R11, 2026-12-14 표)', () => {
     let p = city();
     const picks: RosterPick[] = Object.keys(p.roster).slice(0, 3)
       .map((officer, i) => ({ piece: (['King', 'Rock', 'Bishop'] as const)[i]!, officer: officer as OfficerId }));
     const outcome: BattleOutcome = {
       result: 'lose', opponent: 'siege', picks,
-      fallen: [picks[0]!.officer], wounded: [picks[0]!.officer, picks[1]!.officer],
+      injuries: [
+        { officer: picks[0]!.officer, wounds: { overkill: true, debate: true } },
+        { officer: picks[1]!.officer, wounds: { duel: true } },
+      ],
       power: { mine: 700, theirs: 700 }, at: T0,
     };
     p = applyBattleResult(p, outcome, 1).profile;
-    assert.equal(isInjured(p.roster[picks[1]!.officer]!, T0), true, '대결로 다친 장수');
-    assert.equal(isInjured(p.roster[picks[0]!.officer]!, T0), true, '쓰러지고 대결로도 다친 장수 — 부상 하나');
+    assert.deepEqual(injuryPenaltyOf(p.roster[picks[1]!.officer]!), { might: 20, intellect: 0, leadership: 0 }, 'A');
+    assert.deepEqual(injuryPenaltyOf(p.roster[picks[0]!.officer]!), { might: 10, intellect: 20, leadership: 10 }, 'E');
     assert.equal(p.roster[picks[0]!.officer]!.injuredAt, T0);
     assert.equal(isInjured(p.roster[picks[2]!.officer]!, T0), false, '멀쩡한 장수');
   });
@@ -695,7 +707,7 @@ describe('부상과 치료 (GDD §5.7)', () => {
   it('`syncCity()`가 나은 자국과 지난 room을 지운다 — 안 바뀌면 같은 객체다', () => {
     let p = withHospital(1);
     const [a] = anyone(p, 1);
-    p = applyInjuries(p, [a!], T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0);
     p = applyHeal(p, a!, T0);
 
     assert.equal(syncCity(p, T0), p, '아무 일도 없으면 같은 객체 — 분마다 저장하지 않게');
@@ -759,14 +771,21 @@ describe('도시 전적 (41쪽)', () => {
 describe('부상은 되접기를 지나도 남는다 (2026-09-17)', () => {
   // 서버는 계정을 읽을 때마다 `migrateProfile()`을 지난다 — 여기서 빠지면
   // 다친 장수가 **다음 읽기에서 조용히 낫는다**(병영의 「부상」 표시가 늘 「건강」이었다)
-  it('injuredAt · healingAt이 저장 왕복 뒤에도 같다', () => {
+  it('injuredAt · wounds · healingAt이 저장 왕복 뒤에도 같다 — 원인 없는 옛 부상은 나은 것으로 접는다', () => {
     const id = OFFICERS[5]!.id as OfficerId;
     const p = createProfile('부상성', 1);
-    p.roster[id] = { ...newInstance(id), injuredAt: 1_000, healingAt: 2_000 };
+    p.roster[id] = { ...newInstance(id), injuredAt: 1_000, wounds: { duel: true }, healingAt: 2_000 };
     const back = migrateProfile(JSON.parse(JSON.stringify(p)))!;
     assert.equal(back.roster[id]?.injuredAt, 1_000);
+    assert.deepEqual(back.roster[id]?.wounds, { duel: true });
     assert.equal(back.roster[id]?.healingAt, 2_000);
     assert.ok(isInjured(back.roster[id]!, 1_500));
+
+    const old = createProfile('옛부상성', 1);
+    old.roster[id] = { ...newInstance(id), injuredAt: 1_000 };
+    const folded = migrateProfile(JSON.parse(JSON.stringify(old)))!;
+    assert.equal(folded.roster[id]?.injuredAt, undefined, '60분이면 낫던 옛 부상 — 원인을 모른다');
+    assert.equal(isInjured(folded.roster[id]!, 1_500), false);
   });
 });
 
@@ -785,7 +804,7 @@ describe('병원 현황판 — 치료실 줄 (2026-09-18)', () => {
   it('치료 1분은 환자 이름이, 쿨타임 5분은 해제 시각만 — 그 뒤에는 빈다 ★', () => {
     let p = hospital(2);
     const [a] = ids(p, 1);
-    p = applyHeal(applyInjuries(p, [a!], T0), a!, T0);
+    p = applyHeal(applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0), a!, T0);
 
     assert.deepEqual(hospitalWards(p, T0 + HEAL_MS - 1), [
       { state: 'healing', officer: a!, healedAt: T0 + HEAL_MS, freeAt: T0 + ROOM_CYCLE_MS },
@@ -800,7 +819,7 @@ describe('병원 현황판 — 치료실 줄 (2026-09-18)', () => {
   it('바쁜 방이 먼저, 먼저 비는 방이 위다 — 같은 순간 둘이 들어가도 짝이 하나씩이다', () => {
     let p = hospital(3);
     const [a, b, c] = ids(p, 3);
-    p = applyInjuries(p, [a!, b!, c!], T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }, { officer: b!, wounds: { overkill: true } }, { officer: c!, wounds: { overkill: true } }], T0);
     const later = T0 + 30_000;
     p = applyHeal(p, a!, later);
     p = applyHeal(p, b!, T0);
@@ -816,8 +835,8 @@ describe('병원 현황판 — 치료실 줄 (2026-09-18)', () => {
   it('치료 중 다시 다치면 환자는 빠지고 방은 쿨타임으로 남는다', () => {
     let p = hospital(1);
     const [a] = ids(p, 1);
-    p = applyHeal(applyInjuries(p, [a!], T0), a!, T0);
-    p = applyInjuries(p, [a!], T0 + 10_000);
+    p = applyHeal(applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0), a!, T0);
+    p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0 + 10_000);
     assert.deepEqual(hospitalWards(p, T0 + 20_000), [{ state: 'cooldown', freeAt: T0 + ROOM_CYCLE_MS }]);
   });
 });

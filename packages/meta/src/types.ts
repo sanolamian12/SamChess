@@ -13,7 +13,7 @@ import type { BuildingId } from '@samchess/data';
 import type { GuideProgress } from './guide.ts';
 import type { Milestones } from './milestone.ts';
 import type {
-  DefensePolicy, DefenseStance, Grade, Intent, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2,
+  DefensePolicy, DefenseStance, Grade, InjuryHit, Intent, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2, Wounds,
 } from '@samchess/rules';
 
 // ── 전적 (저장 형식 v3, 2026-08-18 · pptx 40쪽) ─────────────────
@@ -149,19 +149,16 @@ export interface OfficerInstance {
   // 장수 전적 칸(`record`, `{상대}/{모드}/{기물}`)은 2026-11-20에 걷었다(기획자 — 전적은 부대로 본다). 옛 계정의 값은
   // 되접기(`readInstance`)가 골라 담지 않아 다음 저장에서 사라진다
   /**
-   * **부상당한 시각**(epoch ms). 없으면 건강하다 (GDD §5.7, 2026-09-04).
-   *
-   * ★ **`injuredUntil`이 아니라 `injuredAt`이다.** 회복 시간(60분)과 치료 시간
-   * (1분)이 **엑셀에서 오므로**, 끝나는 시각을 저장하면 그 값을 바꿔도 이미
-   * 저장된 계정은 옛 규칙으로 남는다. `grainAt`과 같은 결 — **마지막 사건의
-   * 시각**을 저장하고 규칙은 매번 다시 읽는다.
-   *
-   * 읽을 때는 `isInjured()` · `injuryHealsAt()`을 지난다. 낫는 시각이 지나도
-   * 필드는 잠시 남아 있고 `syncCity()`가 늦게 지운다 — 판정이 이미 「나았다」로
-   * 보므로 청소가 늦어도 규칙은 옳다.
+   * **마지막으로 다친 시각**(epoch ms) (GDD §5.7, 2026-09-04). 부상인지는 `wounds`가 정한다 — 시각만 있고 원인이 없으면 건강하다.
+   * 읽을 때는 `isInjured()` · `injuryHealsAt()`을 지난다. 병원 치료가 끝나도 필드는 잠시 남아 있고 `syncCity()`가 늦게 지운다.
    */
   injuredAt?: number;
-  /** **치료를 시작한 시각.** 있으면 `healMsOf()` 뒤에 낫는다(자연 회복보다 빠르다) */
+  /**
+   * **부상의 원인 묶음** (2026-12-14 기획자) — Overkill · 일기토 · 설전. 깎는 양은 `woundPenalty()`가 능력마다 큰 값으로 낸다.
+   * **시간이 지나도 낫지 않는다** — 병원 · 요양 · 「그 장수를 빼고 한 판」만 낫게 한다(`city.ts` 머리말).
+   */
+  wounds?: Wounds;
+  /** **치료를 시작한 시각.** 있으면 `healMsOf()` 뒤에 낫는다 */
   healingAt?: number;
   /**
    * 치료를 시작한 순간 컬렉션이 줄여 준 치료 시간(%) — 없으면 0 (2026-10-15, 오두미도).
@@ -369,6 +366,11 @@ export interface PlayerProfile {
    */
   raidWins?: number;
   /**
+   * **가진 철조망 수** (2026-12-14 기획자) — 장터 [도시 물자]에서 사고(`POST /market/wire`), 도적단 퇴치 [지금 전투]에서 하나 쓴다.
+   * 없으면 0. **서버 소유다**(`SERVER_OWNED_FIELDS`) — 금화로 산다.
+   */
+  raidWire?: number;
+  /**
    * **진행 중인 AI 대전** (2026-10-15) — 끊겨도 같은 자리에서 이어 두고, 같은 판을 두 번 정산하지 못하게 한다.
    * 없으면 서버에 적힌 AI 대전이 없다. **서버 소유다**(`SERVER_OWNED_FIELDS`) — `aiBattle.ts` 머리말.
    */
@@ -449,6 +451,8 @@ export interface ForgeState {
    * 여기 든 병기는 장터에 아직 진열되지 않는다(기획자 — 축하를 본 뒤부터 진열).
    */
   notice?: string[];
+  /** 연구 초기화 뒤 **기다림 없이** 끝나는 마지막 레벨 — 전에 끝냈던 레벨 수(2026-12-14, 태학의 `instantUntil`과 같은 결) */
+  instantUntil?: number;
 }
 
 /** 도적떼의 걸음. 앞의 둘이 「살아 있는」 상태다 (`raidActive()`) */
@@ -469,7 +473,11 @@ export interface RaidState {
    * `intents`는 싸우는 동안 사람이 낸 의도를 **서버가 덧붙여 둔 것**(`POST /raid/intents`) —
    * 브라우저가 꺼져도 이것으로 끊긴 자리를 되살린다(`replayPrefix`). 덧붙이기만 받고 앞부분은 못 바꾼다 (2026-10-15)
    */
-  battle?: { seed: number; startedAt: number; guards: RosterPick[]; intents?: Intent[] };
+  battle?: {
+    seed: number; startedAt: number; guards: RosterPick[]; intents?: Intent[];
+    /** 철조망을 쳤다 (2026-12-14) — [지금 전투]에서 재고 하나를 쓰고 굳는다. 재생이 같은 판을 열려면 있어야 한다 */
+    wire?: true;
+  };
   /** 끝났으면 — 빼앗긴 군량과 받은 보상 (화면이 결과를 보여 주는 데만 쓴다) */
   loot?: number;
   rewards?: BattleRewards;
@@ -628,17 +636,16 @@ export interface BattleOutcome {
   /** 장수별 적 처치 수 (GDD §7 랭킹 지표) */
   kills?: Readonly<Record<string, number>>;
   /**
-   * **HP 0으로 퇴각한 내 장수들** — 부상이 여기서 매겨진다 (GDD §5.7, 2026-09-04).
-   *
-   * 승패와 무관하다. 「퇴각했다」가 곧 부상이라 별도 판정이 없고, 시각은
-   * `at`을 그대로 쓴다 — meta에 시계를 들이지 않는다.
+   * **이 판에서 다친 내 장수와 그 원인** (2026-12-14 기획자) — 판의 끝(`countInjuries`)이 낸다. 승패와 무관하고,
+   * 남은 HP보다 큰 피해로 퇴각했으면 Overkill, 대결에 졌으면 일기토 · 설전이다. 딱 0으로 퇴각했으면 안 든다.
+   * 시각은 `at`을 그대로 쓴다 — meta에 시계를 들이지 않는다.
+   */
+  injuries?: readonly InjuryHit[];
+  /**
+   * **HP 0으로 퇴각한 내 장수들** — 결과 화면 전과 장의 「퇴각」(흑백)만 읽는다. **부상과는 무관하다**(2026-12-14 —
+   * 딱 0으로 퇴각하면 안 다친다. 부상은 `injuries`가 정한다). 정산은 이 칸을 안 읽는다.
    */
   fallen?: readonly OfficerId[];
-  /**
-   * **대결(일기토 · 설전)에 져서 다친 채 살아남은 내 장수들** (GDD §3.11 R11, 2026-11-05) — 판 안의 깎임(추가 −10)은 판에서 끝나고,
-   * 계정에는 쓰러진 장수와 같은 **일반 부상 하나**가 남는다. 결과 화면의 「퇴각」은 `fallen`만 본다.
-   */
-  wounded?: readonly OfficerId[];
   /** 양쪽 부대 전투력 (D·GDD §7.1). 예상 승률은 여기서 `winChance()`로 나온다 */
   power: { mine: number; theirs: number };
   /** 기록 시각(epoch ms). **부르는 쪽이 넣는다** — meta에 시계를 들이지 않는다 */

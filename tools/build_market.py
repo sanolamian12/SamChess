@@ -10,6 +10,7 @@
 | `gacha-single.png` · `recycle.png` · `respec-scroll.png` 512² | 〃 160² | 상점 버튼 아이콘 (`gacha-single`은 초심의 서) |
 | `market_card.png` · `market_carddeck.png` 720² | 〃 160² | 용병 시장 뽑기 방식 판의 단발 · 8연 (2026-09-25, `gacha-*`를 대신한다) |
 | `new/pack-{금화}[-{가격}KRW]` 여섯 (`.png`/`.jpg`, 512² ~ 1200×896) | `public/market/pack-{금화}.png` 220² | 금화 충전 상품 카드 (2026-11-13 — 옛 `pack-small` · `-mid` · `-large`를 갈음). JPG는 검은 바탕을 걷는다(`GOLD_PACKS`) |
+| `new/철조망_장터 도시 물자용.png` 2048² | `public/market/wire.png` 160² | 도시 물자 둘째 쪽의 철조망 칸 (2026-12-14) |
 | `gacha-banner.jpg` 1600×588 | `public/market/gacha-banner.jpg` 폭 1200 | 옛 가챠 배너 — 아래 셋이 없을 때 물러나는 자리 |
 | `market_cards` · `market_items` · `market_materials` (`.jpg`/`.png`) ~1700×624 | `public/market/banner-{merc,items,goods}.jpg` 폭 1200 | 상품 구매의 [용병 시장] · [전투 아이템] · [도시 물자] 배너 (2026-09-24) — **없으면 건너뛴다** |
 | `marget-sign.png`(원본 파일명 오타) 800×600 | `public/market/market-sign.png` 폭 480 | 장터 화면 소품(선택) |
@@ -105,6 +106,12 @@ GOLD_PACKS: dict[str, tuple[str, int | None]] = {
     "pack-150-10000KRW": ("pack-150", None),
     "pack-320-20000KRW": ("pack-320", 40),
     "pack-500-30000KRW": ("pack-500", 110),
+}
+
+
+# 장터 [도시 물자] 둘째 쪽의 칸 그림 (2026-12-14 기획자) — 원본 stem(`new/`) → 출력 stem. 요양은 병원 [입원시키기]의 그림을 함께 쓴다
+NEW_GOODS: dict[str, str] = {
+    "철조망_장터 도시 물자용": "wire",
 }
 
 
@@ -281,6 +288,20 @@ def main() -> int:
         if black is not None:
             rgba = knock_out_black(rgba, black)
         im = resize_square(square(rgba, bbox(rgba[:, :, 3])), PACK_SIZE)
+        im.save(dst)
+        made_icons.append((out_stem, im))
+
+    # ── 장터 도시 물자의 새 칸 (2026-12-14 기획자) — `assets/icons/new/`에서 받은 그대로 아이콘으로 ──
+    for stem, out_stem in NEW_GOODS.items():
+        src = PACK_SRC / f"{stem}.png"
+        if not src.exists():
+            missing.append(f"new/{stem}.png ({out_stem})")
+            continue
+        dst = OUT / f"{out_stem}.png"
+        if up_to_date(dst, src):
+            skipped += 1
+            continue
+        im = build_icon(src, ICON_SIZE)
         im.save(dst)
         made_icons.append((out_stem, im))
 

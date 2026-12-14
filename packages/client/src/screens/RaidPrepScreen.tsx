@@ -24,7 +24,7 @@
 
 import { useEffect, useState } from 'react';
 import { NPC_OFFICERS } from '@samchess/data';
-import { guardsOf, raidAutoForecast, raidLoot, raidRemainingMs, raidWinReward } from '@samchess/meta';
+import { guardsOf, raidAutoForecast, raidLoot, raidRemainingMs, raidWinReward, raidWireOf } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { t, tParts } from '../i18n/index.ts';
@@ -67,8 +67,8 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
   onBack: () => void;
   /** 위 [도시로] — 도시(건물이 서 있는 바깥 보기)로. 농지로 가는 것은 [뒤로 가기]다 (2026-12-13 기획자) */
   onHome: () => void;
-  /** 직접 전투 — 서버가 시드를 내고 판으로 간다(끊긴 판이면 재개) */
-  onDirect: () => void;
+  /** 직접 전투 — 서버가 시드를 내고 판으로 간다(끊긴 판이면 재개). `wire`면 철조망 하나를 쓴다(2026-12-14) */
+  onDirect: (opts: { wire: boolean }) => void;
   /** AI 자동전투 — 보여 준 예측을 보낸다. 정산되면 `true` */
   onAuto: (expectWin: boolean) => Promise<boolean>;
   /** 보초병 없이 항복 — 정산되면 `true` */
@@ -84,6 +84,10 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
   /** 「보초병이 없습니다. 항복하시겠습니까?」 */
   const [ask, setAsk] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
+  /** 철조망을 칠지 (2026-12-14) — 직접 전투에서만, [지금 전투]를 누를 때 재고 하나를 쓴다 */
+  const [wire, setWire] = useState(false);
+  /** 철조망이 없는데 눌렀다 — 농부가 말한다 */
+  const [wireWhy, setWireWhy] = useState<string | null>(null);
 
   const raid = profile.raid;
   const guards = guardsOf(profile);
@@ -93,6 +97,13 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
   const resuming = raid?.status === 'fighting';
   const shownMode: RaidMode = resuming ? 'direct' : mode;
   const f = raid ? raidAutoForecast(profile) : null;
+  const wireStock = raidWireOf(profile);
+  const wireOn = wire && wireStock > 0;
+  const toggleWire = (): void => {
+    if (wireStock < 1) { setWireWhy(t('raid.wire.none')); return; }
+    setWireWhy(null);
+    setWire(!wire);
+  };
   const loss = raid ? raidLoot(profile, raid, profile.grain, raid.bandits) : 0;
 
   const turn = (d: -1 | 1): void => {
@@ -103,9 +114,9 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
   const left = pending && raid ? formatCountdown(raidRemainingMs(profile, raid, now)) : null;
   const fight = (): void => {
     if (!raid || run) return;
-    if (resuming) { onDirect(); return; }
+    if (resuming) { onDirect({ wire: false }); return; }
     if (guards.length === 0) { setAsk(true); return; }
-    if (shownMode === 'direct') { onDirect(); return; }
+    if (shownMode === 'direct') { onDirect({ wire: wireOn }); return; }
     const forecast = f!;
     const frozen = { mode: shownMode, left, loss };
     void onAuto(forecast.win).then((ok) => {
@@ -141,6 +152,7 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
             </div>
             <div className="rdp-stage" data-fight={run ? '1' : '0'}>
               <ModePanel profile={profile} mode={run?.mode ?? shownMode} locked={resuming || Boolean(run)} onTurn={turn}
+                wire={resuming ? null : { on: wireOn, stock: wireStock, toggle: toggleWire }}
                 loss={run?.loss ?? loss} win={run ? run.won : f?.win ?? false} left={run ? run.left : left} fading={Boolean(run)} />
               {run && tl && (
                 <div className="rdp-result" data-field="result" data-win={run.won ? '1' : '0'}
@@ -164,7 +176,10 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
             </div>
           </>
         )}
-        <CmdPanel className="frm-cmd rdp-cmd" extra={<Say text={error} who="farm" level={profile.cityLevel} name="error" repeat />}>
+        <CmdPanel className="frm-cmd rdp-cmd" extra={<>
+          <Say text={error} who="farm" level={profile.cityLevel} name="error" repeat />
+          <Say text={wireWhy} who="farm" level={profile.cityLevel} name="wireNone" repeat />
+        </>}>
           <button className="btn wide frm-alert-btn" data-action={resuming ? 'raidResume' : 'raidPrepFight'} data-mode={shownMode}
             disabled={busy || Boolean(run) || !(pending || resuming)} onClick={fight}>
             <span className="lbl">{t(resuming ? 'raid.resume' : 'raid.prep.fight')}</span>
@@ -201,9 +216,11 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
  * 가운데 판 — 「전투 방식」(왼쪽) · 고른 방식(오른쪽), 양옆 파란 겹 꺾쇠로 방식을 돌린다(수성군 방침 종이와 같은 꺾쇠).
  * 두 방식의 몸을 한 칸에 겹쳐 깔아 판 높이는 늘 긴 쪽이다 — 방식을 바꿔도 판이 출렁이지 않는다.
  */
-function ModePanel({ profile, mode, locked, onTurn, loss, win, left, fading }: {
+function ModePanel({ profile, mode, locked, onTurn, loss, win, left, fading, wire }: {
   profile: PlayerProfile; mode: RaidMode; locked: boolean; onTurn: (d: -1 | 1) => void;
   loss: number; win: boolean; left: string | null; fading?: boolean;
+  /** 철조망 칸 (2026-12-14) — 직접 전투의 몸에만. 끊긴 판을 이어 둘 때는 없다(이미 판이 서 있다) */
+  wire: { on: boolean; stock: number; toggle: () => void } | null;
 }): React.JSX.Element {
   const raid = profile.raid!;
   // 패배 시 — 빼앗기는 군량(항복 · 도적이 다 남은 패배의 값). 약탈률 컬렉션이 깎았으면 인장이 곁에 선다
@@ -238,6 +255,17 @@ function ModePanel({ profile, mode, locked, onTurn, loss, win, left, fading }: {
           <> – <span className={`rdp-expect ${win ? 'is-win' : 'is-lose'}`} data-field="expect" data-win={win ? '1' : '0'}>{t(win ? 'raid.auto.win' : 'raid.auto.lose')}</span></>
         )}
       </p>
+      {/* 철조망 설치 (보유 n) — 누르면 켜고 끈다. 없으면 농부가 「장터에서 산다」고 말한다 (2026-12-14 기획자) */}
+      {m === 'direct' && wire && (
+        <button type="button" className="rdp-wire" data-action="raidWire" data-on={wire.on ? '1' : '0'} data-stock={wire.stock}
+          aria-pressed={wire.on} disabled={locked} onClick={wire.toggle}>
+          <span className="lv-check rdp-wire-check" aria-hidden="true">
+            {wire.on && <img className="lv-check-icon" src="icons/confirm.png" alt="" />}
+          </span>
+          <img className="rdp-wire-art" src="market/wire.png" alt="" />
+          <span className="rdp-wire-lbl">{t('raid.wire.toggle', { n: wire.stock })}</span>
+        </button>
+      )}
       <h4 className="rdp-sub">{t('result.rewards')}</h4>
       {rewards(m)}
     </>

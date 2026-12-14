@@ -18,7 +18,7 @@ import {
   canBuyMarketBasket, marketBasketGold,
   applyAckForge, applyStartForgeResearch, collectForgeResearch, shelfOf,
   canBuyMarketItem, canCarryItem, carryItem, consumeCarried, createProfile,
-  fallenAfterShield, grainCap, grainPackCost, heldFor, isInjured, marketCapacity,
+  injuriesAfterShield, grainCap, grainPackCost, heldFor, isInjured, marketCapacity,
   marketHeldCount, marketOwnedCount, marketUnits, migrateProfile,
   fitCarry, refundItems, settleCarried, syncGrain, toRosterEntries, uncarryItem,
 } from '../src/index.ts';
@@ -281,15 +281,15 @@ describe('청낭서 — 부상 면제 (2026-09-23)', () => {
     const [a, b] = Object.keys(base.roster) as OfficerId[];
     const out = consumeCarried(carryItem(base, a!, NANG), [a!, b!], 'ai');
 
-    assert.deepEqual(fallenAfterShield(out, 'ai', [a!, b!]), [], '청낭서가 나갔으면 아군 전원이 빠진다 (2026-11-28)');
-    assert.deepEqual(fallenAfterShield(base, 'ai', [a!, b!]), [a!, b!], '안 들었으면 아무도 안 빠진다');
+    assert.deepEqual(injuriesAfterShield(out, 'ai', [{ officer: a!, wounds: { overkill: true } }, { officer: b!, wounds: { overkill: true } }]).map((h) => h.officer), [], '청낭서가 나갔으면 아군 전원이 빠진다 (2026-11-28)');
+    assert.deepEqual(injuriesAfterShield(base, 'ai', [{ officer: a!, wounds: { overkill: true } }, { officer: b!, wounds: { overkill: true } }]).map((h) => h.officer), [a!, b!], '안 들었으면 아무도 안 빠진다');
   });
 
   it('`marketCarry`를 보지 않는다 — 소모할 때 이미 비워졌다', () => {
     const base = shop({ marketOwned: { [NANG]: 1 } });
     const who = someone(base);
     const carried = carryItem(base, who, NANG);
-    assert.deepEqual(fallenAfterShield(carried, 'ai', [who]), [who],
+    assert.deepEqual(injuriesAfterShield(carried, 'ai', [{ officer: who, wounds: { overkill: true } }]).map((h) => h.officer), [who],
       '아직 판이 안 열렸으면 면제가 아니다');
   });
 
@@ -299,14 +299,14 @@ describe('청낭서 — 부상 면제 (2026-09-23)', () => {
     const out = consumeCarried(carryItem(base, who, NANG), [who], 'ai');
     const after = applyBattleResult(out, {
       result: 'lose', opponent: 'ai', picks: [{ piece: 'King', officer: who }],
-      kills: {}, fallen: [who], power: { mine: 1, theirs: 1 }, at: T0,
+      kills: {}, injuries: [{ officer: who, wounds: { overkill: true } }], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
     assert.equal(isInjured(after.roster[who]!, T0), false, '청낭서를 들었으면 안 다친다');
 
     const bare = applyBattleResult(shop(), {
       result: 'lose', opponent: 'ai', picks: [{ piece: 'King', officer: who }],
-      kills: {}, fallen: [who], power: { mine: 1, theirs: 1 }, at: T0,
+      kills: {}, injuries: [{ officer: who, wounds: { overkill: true } }], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
     assert.equal(isInjured(bare.roster[who]!, T0), true, '안 들었으면 다친다');

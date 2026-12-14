@@ -73,6 +73,8 @@ export function bootBattle(opts: {
   game.registry.set('boardSize', opts.transport.initial.boardSize);
   // 판의 종류 — 도적떼 판은 제 지도를 깐다
   game.registry.set('scenario', opts.transport.initial.scenario ?? null);
+  // 철조망 한 줄(도적단 퇴치, 2026-12-14) — 판을 그릴 때 그 행에 깐다. 판 내내 안 바뀐다
+  game.registry.set('wireRow', opts.transport.initial.wireRow ?? null);
   // 판을 돌려 그리는가 — 북군으로 앉은 사람은 남군처럼 아래에서 위로 본다(2026-11-18). 보는 쪽은 재생기와 같은 식(`Playback.viewSide`)
   const viewSide = opts.transport.humanSide ?? opts.transport.viewSide ?? 'P1';
   game.registry.set('flip', boardFlipFor(viewSide, opts.transport.initial.scenario));
@@ -111,4 +113,4 @@ export function bootBattle(opts: {
  * 장수별 처치 수. **`@samchess/rules`의 `countKills`를 그대로 내보낸다** — AI 대전
  * 결과를 재생 검증하는 `server-api`도 같은 함수를 쓴다(둘이 따로 세면 언젠가 어긋난다).
  */
-export { countFallen, countKills, countWounded } from '@samchess/rules';
+export { countFallen, countInjuries, countKills } from '@samchess/rules';

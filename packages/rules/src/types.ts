@@ -16,6 +16,8 @@
 // 0. 기본 타입
 // ═══════════════════════════════════════════════════════════════
 
+import type { Wounds } from './wounds.ts';
+
 export type Grade = 'S' | 'A' | 'B' | 'C' | 'D' | 'E';
 
 /** 고유기술을 가지는 등급 */
@@ -681,6 +683,12 @@ export interface BattleState {
    * 판 안에서 안 바뀐다.
    */
   readonly policy?: Partial<Record<Side, DefensePolicy>>;
+  /**
+   * **철조망이 쳐진 줄** (2026-12-14 기획자, 도적떼 판만 — `BattleConfig.wire`). 도적이 이 줄을 처음 넘어서면(앞 칸 `y`가 이 값보다
+   * 작고 도착 칸이 이 값 이상) 지금 HP의 절반을 잃는다(내림이라 죽지 않는다). 장수마다 판에 한 번(`UnitState.wired`). 지형이 아니다 —
+   * 화계가 그 칸에 깔려도 철조망은 그대로다. 판정은 `crossWire()` 하나다
+   */
+  readonly wireRow?: number;
 
   phase: BattlePhase;
   /** 절대시간. phase === 'control' 동안 정지 */
@@ -891,10 +899,10 @@ export interface UnitState {
   freeUniqueSkill?: true;
   alive: boolean;
   /**
-   * 부상 — 무·지·통이 깎여 있다. `officerStats()` 참조.
-   * 판에 안고 들어왔거나(`RosterEntry.injured`) **판 안에서 대결에 져서** 다쳤다(GDD §3.11 R11 — `woundByDuel()`).
+   * **판에 안고 들어온** 부상의 원인 묶음(`RosterEntry.injured`). 판 안에서 대결에 져 생긴 것은 `duelWound`에 따로 —
+   * 깎는 양은 둘을 합쳐 `woundPenalty()`가 낸다(`officerStats()`).
    */
-  injured?: boolean;
+  injured?: Wounds;
   /**
    * 일기토 · 설전의 게이지 — 전의(일기토) · 정신력(설전). 판을 만들 때 상한(`gaugeMaxOf()` = 100 + 판 시작의 무력 · 지력)으로 차 있고,
    * 대결이 끝난 뒤의 값이 **이어진다**(R9). time 10마다 상한의 5%씩 찬다(R24). 판 밖으로 안 나간다.
@@ -903,15 +911,17 @@ export interface UnitState {
   morale?: number;
   mental?: number;
   /**
-   * 대결에 져서 **진 종류의 능력이 10 더** 깎였다(R11) — 일기토면 무력, 설전이면 지력. 일반 −10은 `injured`가 낸다.
-   * 같은 종류에서 또 져도 겹치지 않는다(하한 −20).
+   * **이 판에서** 대결에 져서 다쳤다(R11) — 일기토면 무력 −20, 설전이면 지력 −20(2026-12-14 기획자 표, `wounds.ts`).
+   * 같은 종류에서 또 져도 겹치지 않는다. 판이 끝나면 계정의 부상 원인에 더해진다(`countInjuries()`).
    */
   duelWound?: { duel?: true; debate?: true };
   /**
-   * 판 안에서 **대결에 져서** 처음 다쳤다(멀쩡히 들어온 장수만) — `injured`만으로는 「안고 들어온 부상」과 못 가른다.
-   * 게이지 상한은 판 시작의 능력으로 고정이라(2026-11-06 기획자) 그 시작 값을 다시 낼 때 쓴다(`gaugeMaxOf()`).
+   * **남은 HP보다 큰 피해로** 퇴각했다(2026-12-14 기획자) — 판이 끝나면 계정에 Overkill 부상이 남는다.
+   * 딱 0이 되면(즉사 기술 포함) 안 선다. 붙이는 자리는 `damageUnit()` 하나다.
    */
-  duelInjured?: true;
+  overkilled?: true;
+  /** 철조망에 걸렸다 — 판에 한 번만 걸린다 (`BattleState.wireRow`) */
+  wired?: true;
   /** 게이지가 0이 되어 **그 종류의 대결에서 빠졌다**(R11 · R21) — 그 게이지가 다시 꽉 차는 순간 지운다 */
   duelBenched?: { duel?: true; debate?: true };
   /**
@@ -1131,6 +1141,8 @@ export interface BattleConfig {
   setup?: ScenarioSetup;
   /** AI 방침 — 공성전(`siege`)의 수비군(북군)만. 없으면 기본 AI다 */
   policy?: Partial<Record<Side, DefensePolicy>>;
+  /** 도적떼 판에 철조망을 친다 (2026-12-14) — `scenario: 'raid'`일 때만 읽는다. 줄은 `RAID_WIRE_ROW` */
+  wire?: boolean;
 }
 
 export interface RosterEntry {
@@ -1148,10 +1160,10 @@ export interface RosterEntry {
    * 말할 수 없다. 엔진이 이 플래그를 보고 무·지·통에서 각각 `injuryPenalty`를
    * 빼고(하한 1), 유닛에도 그대로 실어 화면이 표시할 수 있게 한다.
    *
-   * **판이 시작될 때 정해지고 판 안에서는 안 바뀐다** — 부상은 시간이 지나면
-   * 낫지만 그 시계는 계정 쪽에 있고, 엔진은 `Date.now()`를 부르지 않는다.
+   * **판이 시작될 때 정해지고 판 안에서는 안 바뀐다.** 2026-12-14부터 부상은 원인 묶음이고
+   * 깎는 양은 `wounds.ts`의 표가 정한다(Overkill 무 · 지 · 통 −10, 일기토 무 −20, 설전 지 −20 — 능력마다 큰 값).
    */
-  injured?: boolean;
+  injured?: Wounds;
   /**
    * **들고 온 것** — 대장간 병기 하나 또는 시장 아이템 하나의 id (2026-09-23, GDD §6.5).
    *
@@ -1311,8 +1323,6 @@ export const FORMULA = {
    * 예전의 SP ± · MP ± · SP MAX 버프(R15)는 이것으로 바뀌었다.
    */
   duelBoonTime: 100,
-  /** 게이지 0 — 일반 부상(−10)에 진 종류의 능력을 이만큼 더 (R11) */
-  duelWoundExtra: 10,
 } as const;
 
 /**

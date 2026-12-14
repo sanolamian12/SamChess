@@ -1,9 +1,26 @@
 /**
  * 병원 — 치료실 현황 · 입원 (트랙 11h, 2026-09-18).
  *
- * 위는 **운영 현황판**(병원 레벨 · 치료실 수 · 부상 장수 수, 그리고 치료실마다 한 줄),
- * 아래는 **명령 판**([입원시키기])이다 — 대장간 홈(`ForgeScreen`)과 같은 틀. 나가는 문은 제목 바의
- * 뒤로 화살표 하나다(판 아래 [뒤로 가기]는 기획자 지정으로 뺐다).
+ * 농지(`FarmScreen`)와 같은 두 걸음이다 (2026-12-13 기획자):
+ *
+ * ```
+ * [←] 병원
+ * ┌ (병원 Lv3)        │ 🛏×3  🤕×2 ┐   ← 현황판 한 줄 — 치료실(병원이 가진 총수) · 부상 장수
+ * ┌ 명령 ─ [ (탕약)   입원시키기   ] ┐   ← 탕약은 왼쪽 벽, 글자는 가운데
+ *
+ * [입원시키기] → 입원실 화면
+ * [←] 입원시키기
+ * ┌ 🤕   ×2 │ ⏳🛏   ×1 │ 🛏   ×1 ┐     ← 공용 머리 판(`HeadPanel`) 세 칸 — 환자 · 준비중 · 가용, 글 없이 아이콘 … 수
+ * ┌ 입원실 ──────────────────────────┐   ← 열린 줄은 1 : 2 : 1 — 그림(왼쪽) · 글(가운데) · ⏳ 시간(오른쪽)
+ * │ (쓰러진 꼬마)      조운      ⏳ 1분 │   ← 피격 → 퇴각 마지막 칸(`OfficerFallen`), 줄을 누르면 장수 상세
+ * │ (모래시계 침상)    준비중    ⏳ 4분 │   ← 눌러도 아무 일 없다
+ * │ (침상 · 초록 네온)  비었음     ⏳ - │   ← 침상을 누르면 입원시킬 장수 고르기
+ * │ ~~ 🔒 레벨 4 해금 ~~(주홍 붓 획, 줄 통째) │   ← 자리는 늘 다섯, 줄 i는 병원 Lv i+1에 열린다
+ * └──────────────────────────────────┘
+ * ┌ 명령 ─ [ 뒤로 가기 ] ┐
+ * ```
+ *
+ * ⚠ [입원시키기]는 지금 늘 켜져 있다(기획자 임시 지정) — 입원실 화면을 다 짠 뒤 「입원시킬 환자가 있을 때만」으로 되돌린다.
  *
  * ────────────────────────────────────────────────────────────────
  * 치료실 한 줄은 「치료 중 → 쿨타임 → 비었음」이다
@@ -27,8 +44,8 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  HEAL_MS, INJURY_PENALTY, ROOM_CYCLE_MS, freeRooms, healMsFor, hospitalRooms, hospitalWards,
-  injuryHealsAt, isHealing, isInjured, nextRoomFreeAt, buildingLevel,
+  freeRooms, hospitalRooms, hospitalWards,
+  isHealing, isInjured, nextRoomFreeAt, buildingLevel,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
@@ -40,14 +57,20 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { Sentence, formatSpan } from './CityBonus.tsx';
 import { formatHealLeft, formatHealLeftShort } from './healTime.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { GameIcon, IconCount } from './GameIcon.tsx';
-import { LevelBadge } from './LevelBadge.tsx';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel } from './LevelBadge.tsx';
+import { OfficerFallen } from './OfficerArt.tsx';
+import { OfficerDetailModal } from './OfficerDetail.tsx';
+import { OfficerPickModal } from './OfficerListScreen.tsx';
+import { HeadPanel } from './HeadPanel.tsx';
+import { stripBackArrow } from './RankingCommon.tsx';
+
+/** 입원실 줄은 늘 다섯 — 병원 최고 Lv5 = 치료실 다섯. 못 연 줄은 「레벨 N 해금」으로 가린다(농지 보초병 배치와 같은 결) */
+const ROWS = 5;
 
 /** 다시 그리는 주기 — 표기가 분 단위라 초마다 그릴 까닭이 없다. 판정엔 안 쓴다 */
 const REDRAW_MS = 5_000;
@@ -71,21 +94,21 @@ export function HospitalScreen({ profile, onBack, onChange }: {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 병원(현황 · 명령) · 입원실 화면 (2026-12-13 기획자) — 화면을 나갔다 오면 병원부터 */
+  const [view, setView] = useState<'home' | 'admit'>('home');
+  /** 진료중 줄을 눌러 연 장수 — 장수 상세가 떠 있는 동안만 */
+  const [cardOf, setCardOf] = useState<OfficerId | null>(null);
 
   const rooms = hospitalRooms(profile);
-  const wards = hospitalWards(profile, now);
   const free = freeRooms(profile, now);
+  const wards = hospitalWards(profile, now);
+  const cooling = wards.filter((w) => w.state === 'cooldown').length;
+  const admitView = view === 'admit';
 
-  /** 부상 장수 — 기다리는 사람이 먼저, 그 안에서 자연 회복이 먼 사람이 위(병원이 가장 아끼는 사람) */
+  /** 부상 장수 — 치료 중인지만 가른다(부상은 저절로 안 낫는다, 2026-12-14) */
   const injured = useMemo(() => Object.entries(profile.roster)
     .filter(([, inst]) => isInjured(inst, now))
-    .map(([id, inst]) => ({
-      id: id as OfficerId,
-      level: inst.level,
-      healing: isHealing(inst, now),
-      left: (injuryHealsAt(inst) ?? now) - now,
-    }))
-    .sort((a, b) => Number(a.healing) - Number(b.healing) || b.left - a.left),
+    .map(([id, inst]) => ({ id: id as OfficerId, healing: isHealing(inst, now) })),
   [profile.roster, now]);
   const waiting = injured.filter((o) => !o.healing).length;
 
@@ -112,13 +135,8 @@ export function HospitalScreen({ profile, onBack, onChange }: {
     })();
   };
 
-  // 빈 방이나 기다리는 사람이 다 떨어지면 고르기 팝업을 닫는다 — 더 누를 것이 없다
-  const admit = (id: OfficerId): void => run(() => healOnServer(id), (next) => {
-    const t2 = Date.now();
-    const more = freeRooms(next, t2) > 0
-      && Object.values(next.roster).some((inst) => isInjured(inst, t2) && !isHealing(inst, t2));
-    if (!more) setPicking(false);
-  });
+  /** 입원 — 서버가 방을 잡는다(고르기 판은 고르는 순간 닫혔다) */
+  const admit = (id: OfficerId): void => run(() => healOnServer(id));
 
   return (
     <ScreenChrome
@@ -126,10 +144,11 @@ export function HospitalScreen({ profile, onBack, onChange }: {
       className="scr-place scr-building-hospital"
       account={currentSession()?.email ?? null}
     >
-      <PlaceBar title={t('place.hospital')} onHome={onBack} />
+      <PlaceBar title={admitView ? t('hospital.admit') : t('place.hospital')} onHome={onBack} />
 
-      {/* 운영 현황판 — 농지와 같은 틀(2026-12-07 기획자): 윗줄 두 칸(건물 아이콘 + 레벨 | 치료실 ×n · 부상 장수 ×n),
-          아랫줄 한 줄 요약(치료실마다 상태 그림 + 남은 시간) */}
+      {!admitView && (<>
+
+      {/* 운영 현황판 — 농지와 같은 틀(2026-12-07 기획자): 한 줄 두 칸(건물 아이콘 + 레벨 | 치료실 ×n · 부상 장수 ×n) */}
       <div className="place-panel hsp-status" data-field="status">
         <div className="bst-top">
           <span data-field="level"><BuildingLevel id="hospital" name={buildingNameText('hospital')} level={buildingLevel(profile, 'hospital')} /></span>
@@ -139,31 +158,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
             <span data-field="injured"><IconCount name="st-injured" label={t('hospital.summary.injured', { n: injured.length })} n={injured.length} /></span>
           </span>
         </div>
-        {rooms <= 0 ? (
-          <p className="hint" data-field="notBuilt">{t('hospital.notBuilt')}</p>
-        ) : (
-          /* 한 줄 — 치료실(최대 다섯)마다 상태 그림 하나와 남은 시간. 누가 누웠는지 · 상태 글은 올리면(`title`) —
-             옛 「치료 중 · 조운 (37분)」 줄은 방이 늘면 판이 길어졌다 */
-          <ol className="bst-line hsp-wards">
-            {wards.map((w, i) => {
-              const text = w.state === 'healing'
-                ? `${t('hospital.ward.healing', { name: nameOf(w.officer) })} ${t('hospital.ward.healing.time', { time: formatLeft(w.healedAt - now) })}`
-                : w.state === 'cooldown' ? t('hospital.ward.cooldown', { time: formatLeft(w.freeAt - now) })
-                  : t('hospital.ward.empty');
-              return (
-                <li key={i} className="hsp-ward" data-ward={i + 1} data-state={w.state} title={text}
-                  data-officer={w.state === 'healing' ? w.officer : undefined}>
-                  {/* 상태 그림 — 치료 중(탕약) · 쿨타임(모래시계 놓인 침상) · 빈 방(침상) */}
-                  <GameIcon name={w.state === 'healing' ? 'st-healing' : w.state === 'cooldown' ? 'hosp-cooldown' : 'hosp-ward'}
-                    label={text} className="hsp-ward-ic" />
-                  {w.state !== 'empty' && (
-                    <span className="hsp-ward-time">{formatHealLeftShort((w.state === 'healing' ? w.healedAt : w.freeAt) - now)}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        {/* 아랫줄(치료실마다 상태 그림 + 남은 시간)은 2026-12-13 기획자 지정으로 걷었다 — 윗줄 한 줄만 */}
       </div>
 
       {/* 명령 판 — 화면 바닥(`.place-body`의 `margin-top: auto`) */}
@@ -173,64 +168,135 @@ export function HospitalScreen({ profile, onBack, onChange }: {
           <Say text={admitBlocked && rooms > 0 ? admitBlocked : null} who="doctor" level={profile.cityLevel} name="admitBlocked" />
           <Say text={error} who="doctor" level={profile.cityLevel} name="error" repeat />
         </>}>
-            {/* 입원할 수 있을 때만 옥색 목판(`assets/icons/ui/button_primary.png` → `ui/btn-primary.png`) */}
+            {/* 입원시킬 환자(다쳤고 치료 중이 아닌 장수)가 있고 빈 방이 있을 때만 켠다 (2026-12-14 기획자) —
+                안 되는 이유는 위의 의원이 말한다 */}
             <button
-              className={`btn wide${admitBlocked === null ? ' primary' : ''}`}
+              className="btn wide primary hsp-admit-btn"
               data-action="admit"
-              disabled={admitBlocked !== null || busy}
-              onClick={() => { setError(null); setPicking(true); }}
+              disabled={busy || admitBlocked !== null}
+              onClick={() => { setError(null); setView('admit'); }}
             >
-              <span className="lbl"><GameIcon name="hosp-admit" label={t('hospital.admit')} text /></span>
+              {/* 탕약은 단추 왼쪽 벽, 글자는 단추 가운데 (2026-12-13 기획자) */}
+              <GameIcon name="hosp-admit" label={t('hospital.admit')} className="hsp-admit-ic" />
+              <span className="lbl">{t('hospital.admit')}</span>
             </button>
         </CmdPanel>
 
       </div>
+      </>)}
 
-      {picking && (
-        <div className="modal-back" data-modal="hospitalPick" onClick={() => setPicking(false)}>
-          <div className="modal frg-confirm hsp-pick" onClick={(e) => e.stopPropagation()}>
-            <p className="modal-ttl">{t('hospital.pick.title')}</p>
-            <p className="frg-confirm-body" data-field="free">
-              {/* 치료 시간을 줄이는 컬렉션은 지금 없다(2026-12-12 — 인장 · 「~~1분~~ → …」을 걷었다). 값은 그래도 `healMsFor`가 낸다 */}
-              <Sentence k="hospital.pick.free" vars={{
-                n: free, cool: formatSpan(ROOM_CYCLE_MS - HEAL_MS),
-                heal: formatSpan(healMsFor(profile, now)),
-              }} />
-            </p>
-            <ul className="hsp-list">
-              {injured.map((o) => (
-                <li key={o.id} className="hsp-row" data-officer={o.id} data-healing={o.healing ? 'true' : 'false'}>
-                  {/* 이름 · 부상 · 남은 시간을 **한 칸에 세 줄**로 — 옆 칸에 두었더니 긴 번역(몽골어)의
-                      「자연 회복까지」가 폭을 다 가져가 이름이 0폭으로 사라졌다 */}
-                  <span className="hsp-row-nm">
-                    <b>{nameOf(o.id)} <LevelBadge level={o.level} /></b>
-                    <span className="hsp-row-sub">{t('hospital.penalty', { n: INJURY_PENALTY })}</span>
-                    <span className="hsp-row-left" data-field="left">
-                      {o.healing
-                        ? <GameIcon name="st-healing" label={t('hospital.ward.healing.short', { time: formatLeft(o.left) })} text />
-                        : <GameIcon name="st-recover" label={t('hospital.pick.natural', { time: formatLeft(o.left) })} text />}
+      {admitView && (
+      <>
+        {/* 머리 판 — 공용 머리 판(`HeadPanel`, 병영 · 장터 홈과 같은 상자 · 폭) 세 칸, 글 없이 아이콘 … 수 (2026-12-13 기획자):
+            환자(부상 장수 전부) · 준비중(쿨타임 방) · 가용(빈 방). 아이콘은 칸 왼쪽 벽, ×n은 오른쪽 벽 */}
+        <HeadPanel field="counts" className="hsp-head" cells={[
+          { key: 'patients', icon: 'st-injured', label: t('hospital.count.patients'), value: `×${injured.length}`, valueField: 'n' },
+          { key: 'cooldown', icon: 'hosp-cooldown', label: t('hospital.slot.cooldown'), value: `×${cooling}`, valueField: 'n' },
+          { key: 'free', icon: 'hosp-ward', label: t('hospital.count.free'), value: `×${free}`, valueField: 'n' },
+        ]} />
+
+        {/* 가운데 판 — 「입원실」 + 줄 다섯. 열린 줄은 세 칸 1 : 2 : 1 (2026-12-13 기획자):
+            [그림(왼쪽)] [비었음 · 장수 이름 · 준비중(가운데)] [⏳ 남은 시간 · ⏳ -(오른쪽)].
+            비었음 = 침상이 크게 · 초록 네온, 누르면 환자 고르기 / 진료중 = 쓰러진 꼬마, 줄을 누르면 장수 상세 / 준비중 = 눌러도 아무 일 없다 */}
+        <section className="place-panel hsp-wardlist" data-field="wardList">
+          <p className="hsp-wardlist-ttl">{t('hospital.wards.title')}</p>
+          <div className="hsp-rows">
+            {Array.from({ length: ROWS }, (_, i) => {
+              if (i >= rooms) {
+                // 잠긴 줄 — 줄 통째로 주홍 붓 획(줄 i는 병원 Lv i+1에 열린다)
+                return (
+                  <div key={i} className="hsp-wrow" data-row={i} data-locked="1">
+                    <span className="frm-stroke frm-stroke-locked hsp-lock">
+                      <GameIcon name="mk-lock" label={t('farm.slot.locked', { n: i + 1 })} className="hsp-lock-ic" />
+                      {t('farm.slot.locked', { n: i + 1 })}
                     </span>
-                  </span>
-                  {!o.healing && (
-                    <button
-                      className="btn primary sm"
-                      data-action="admitOfficer"
-                      disabled={busy || free <= 0}
-                      onClick={() => admit(o.id)}
-                    >
-                      {t('hospital.pick.ok')}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <div className="frg-confirm-acts">
-              <button className="btn wide" data-action="closePick" onClick={() => setPicking(false)}>
-                {t('hospital.pick.close')}
-              </button>
-            </div>
+                  </div>
+                );
+              }
+              const w = wards[i] ?? { state: 'empty' as const };
+              const left = w.state === 'empty' ? null : (w.state === 'healing' ? w.healedAt : w.freeAt) - now;
+              const time = (
+                <span className="left" data-field="left">
+                  <GameIcon name="mk-inprogress" label={t('hospital.wards.title')} className="hsp-hourglass" />
+                  <span>{left === null ? '-' : formatHealLeftShort(left)}</span>
+                </span>
+              );
+              if (w.state === 'empty') {
+                return (
+                  <div key={i} className="hsp-wrow" data-row={i} data-state="empty">
+                    <span className="art">
+                      <button className="hsp-bench-btn" data-action="pickPatient" title={t('hospital.pick.title')}
+                        onClick={() => { if (waiting === 0) { setError(t('hospital.admit.none')); return; } setError(null); setPicking(true); }}>
+                        <GameIcon name="hosp-ward" label={t('hospital.pick.title')} />
+                      </button>
+                    </span>
+                    <span className="mid">{t('hospital.ward.empty')}</span>
+                    {time}
+                  </div>
+                );
+              }
+              if (w.state === 'healing') {
+                return (
+                  <div key={i} className="hsp-wrow" data-row={i} data-state="healing" data-officer={w.officer}
+                    role="button" tabIndex={0} onClick={() => { setError(null); setCardOf(w.officer); }}>
+                    <span className="art"><OfficerFallen officer={w.officer} className="hsp-fallen" /></span>
+                    <span className="mid">{nameOf(w.officer)}</span>
+                    {time}
+                  </div>
+                );
+              }
+              return (
+                <div key={i} className="hsp-wrow" data-row={i} data-state="cooldown">
+                  <span className="art"><GameIcon name="hosp-cooldown" label={t('hospital.slot.cooldown')} className="hsp-cool-ic" /></span>
+                  <span className="mid">{t('hospital.slot.cooldown')}</span>
+                  {time}
+                </div>
+              );
+            })}
           </div>
+          <Say text={error} who="doctor" level={profile.cityLevel} name="error" repeat />
+        </section>
+
+        <div className="place-body hsp-body-admit" data-view="admit">
+        <CmdPanel className="hsp-cmd">
+          <button className="btn wide" data-action="admitBack" onClick={() => { setError(null); setView('home'); }}>
+            <span className="lbl">{stripBackArrow(t('match.back'))}</span>
+          </button>
+        </CmdPanel>
         </div>
+      </>
+      )}
+
+      {/* 환자 고르기 — 농지 보초병 배치와 같은 장수 고르기 판 (2026-12-14 기획자). 목록은 입원시킬 수 있는 장수
+          (다쳤고 치료 중이 아닌 장수)만. 카드의 [선택하기]가 곧 입원이다 */}
+      {picking && (
+        <OfficerPickModal
+          profile={profile}
+          onChange={onChange}
+          title={
+            <span className="sqe-pick-ttl">
+              <GameIcon name="bld-hospital" label={t('place.hospital')} />
+              <span>{t('squad.pickPrompt')}</span>
+            </span>
+          }
+          only={(officer) => {
+            const inst = profile.roster[officer];
+            return !!inst && isInjured(inst, now) && !isHealing(inst, now);
+          }}
+          pageSize={6}
+          arrows
+          selectGlow
+          duty
+          cardPick
+          cardPickInLevels
+          onPick={(officer) => { setPicking(false); admit(officer); }}
+          onClose={() => { setPicking(false); setError(null); }}
+        />
+      )}
+
+      {/* 입원한 장수 — 궁궐 · 병영 · 농지와 같은 장수 상세 */}
+      {cardOf && (
+        <OfficerDetailModal profile={profile} officer={cardOf} onChange={onChange} onClose={() => setCardOf(null)} />
       )}
 
       <BusyVeil busy={busy} scene="hospital" />

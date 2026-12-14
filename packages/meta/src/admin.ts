@@ -22,7 +22,7 @@ import { EQUIPMENT, ITEMS, RAID, buildingById, officerById } from '@samchess/dat
 import type { BuildingId } from '@samchess/data';
 import { academyOf } from './academy.ts';
 import { fightingAi, forfeitAiBattle } from './aiBattle.ts';
-import { BUILD_CITY_LEVEL, HEAL_MS, ROOM_CYCLE_MS, buildingLevel, grainCap, healMsOf, injuryHealsAt, isInjured, syncCity } from './city.ts';
+import { BUILD_CITY_LEVEL, HEAL_MS, ROOM_CYCLE_MS, buildingLevel, grainCap, healMsOf, healedInstance, injuryHealsAt, isInjured, syncCity } from './city.ts';
 import { carriedCount, inPlayOf, isCarriedBattle, marketHeldCount, settleCarried } from './market.ts';
 import { raidActive, raidDay, surrenderRaid } from './raid.ts';
 import { addCard } from './profile.ts';
@@ -275,7 +275,7 @@ export function changedProfileFields(before: PlayerProfile, after: PlayerProfile
  * | `aiBattle` | 지금 **패배로 정산** — `syncAiBattle`의 60분 정산과 같은 함수(`forfeitAiBattle`) | 시작 + 60분 |
  * | `raid` | 지금 **항복** — 약탈까지, `POST /raid/surrender`와 같다 | 대기 10분 · 전투 60분 |
  * | `academy` | 진행 중인 연구를 **지금 끝낸다** — `doneAt`은 지금, `startedAt`은 안 옮긴다 | 시작 + 연구 시간 |
- * | `injury` | 장수 하나를 **지금 낫게** — 낫는 시각이 지금이 되게 시각을 옮긴다(필드를 안 지운다) | 60분 · 치료 1분 |
+ * | `injury` | 장수 하나를 **지금 낫게** — 병원 치료 중이면 낫는 시각을 지금으로 옮기고(방과 짝이 유지된다), 아니면 부상 자국을 지운다 | 치료 1분 · 그 밖엔 저절로 안 낫는다(2026-12-14) |
  * | `inPlay` | 판 도중 빠진 아이템 — **판(`battle`)을 하나 골라** 그 판의 줄만. 기본 **소모**, `refund`면 돌려준다(`settleCarried`) | 그 판이 정산될 때 |
  *
  * **시각을 옮기는 쪽은 언제나 「지금」까지만이다** — 이미 시작한 판의 재생은 그 판의 시작 시각으로 계정을 보므로
@@ -337,8 +337,10 @@ export function applyResolution(profile: PlayerProfile, res: Resolution, nowMs: 
       const officer = res.officer as OfficerId;
       const inst = profile.roster[officer];
       if (!inst) throw new Error('풀에 없는 장수다');
+      if (!isInjured(inst, now)) throw new Error('부상이 아니다');
       const healsAt = injuryHealsAt(inst);
-      if (healsAt === null || !isInjured(inst, now)) throw new Error('부상이 아니다');
+      // 병원에 안 들어간 부상은 저절로 낫지 않는다(2026-12-14) — 옮길 시각이 없으니 자국을 지운다
+      if (healsAt === null) return { ...profile, roster: { ...profile.roster, [officer]: healedInstance(inst) } };
       // 낫는 시각을 지금으로 당긴다 — 부상 · 치료 시각을 같은 만큼 앞으로 옮긴다. 치료 중이면 그 방의 해제 시각도
       // 같이 옮긴다(방과 환자는 `healingAt + 주기 === 해제 시각`으로 짝짓는다, `hospitalWards`)
       const shift = healsAt - now;

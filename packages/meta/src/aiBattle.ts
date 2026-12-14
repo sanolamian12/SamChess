@@ -21,7 +21,7 @@
  *
  * meta는 시계 · 난수를 안 읽는다 — 시각과 시드는 인자로 받는다(패를 뽑는 함수도).
  */
-import { REFEREE_INTENTS, countFallen, countKills, countWounded, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
+import { REFEREE_INTENTS, countInjuries, countKills, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
 import type { BattleState, DuelPick, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
 import { makeAiOpponent } from './match.ts';
 import { rosterPower } from './power.ts';
@@ -245,8 +245,7 @@ function outcomeOf(ai: AiBattleState, state: BattleState, result: BattleOutcome[
   return {
     // 공성전은 전적의 「공성전」 갈래, 순수 AI 대전은 세지 않는다(2026-10-28 기획자 확정)
     result, opponent: ai.defender ? 'siege' : 'ai', picks: ai.picks,
-    kills: countKills(state, 'P1'), fallen: countFallen(state, 'P1') as OfficerId[],
-    wounded: countWounded(state, 'P1') as OfficerId[],
+    kills: countKills(state, 'P1'), injuries: countInjuries(state, 'P1'),
     power: { mine: rosterPower(ai.entries ?? []), theirs: ai.foe.power },
     at, opponentId: ai.defender?.uid ?? null, mySquad: squadName, theirSquad: ai.defender?.squadName ?? null,
   };

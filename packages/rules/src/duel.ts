@@ -62,8 +62,7 @@ export function gaugeOf(unit: UnitState, kind: DuelKind): number {
  * **판 안에서 대결에 져서 깎인 능력은 안 들어간다** — 상한이 판 도중에 줄면 「다 찼다」가 흔들린다.
  */
 export function gaugeMaxOf(unit: UnitState, kind: DuelKind): number {
-  const startInjured = !!unit.injured && !unit.duelInjured;
-  const s = baseStats(unit.officer, unit.bonuses ?? [], startInjured);
+  const s = baseStats(unit.officer, unit.bonuses ?? [], unit.injured);
   return FORMULA.duelGaugeBase + (kind === 'duel' ? s.might : s.intellect);
 }
 
@@ -320,7 +319,8 @@ function grantBoon(s: BattleState, side: Side, kind: DuelKind, events: BattleEve
 /**
  * 게이지 0 (R11) — **그 종류에서 빠지고**(게이지가 다시 꽉 찰 때까지) **즉시 다친다**.
  *
- * 다침 = 일반 부상(`injured` — 무 · 지 · 통 −10, 겹치지 않는다) + 진 종류의 능력 −10 더(`duelWound`, 같은 종류는 한 번).
+ * 다침 = 진 종류의 원인(`duelWound` — 일기토 무력 −20 · 설전 지력 −20, 같은 종류는 한 번, 2026-12-14 기획자 표 `wounds.ts`).
+ * 안고 들어온 부상과는 능력마다 큰 값으로 합쳐진다(`baseStats`).
  * 통솔이 깎이므로 **`wtBase`를 다시 잰다** — 안 그러면 통솔 −10이 화면 숫자에만 남는다. 지금 WT는 그대로라 **다음 차례부터** 늦다.
  * 청낭서를 든 장수는 안 다친다(GDD §5.7 · §6.5) — 빠지는 것은 같다. 헌제는 2026-11-06부터 대결에 아예 안 선다(`duelExempt`) — 등급 검사는 지킴으로 남긴다.
  */
@@ -328,8 +328,6 @@ export function woundByDuel(unit: UnitState, kind: DuelKind, events: BattleEvent
   unit.duelBenched = { ...unit.duelBenched, [kind]: true };
   const hurt = combatantById.get(unit.officer)?.grade !== 'E' && !heldEffectOf(unit.held).noInjury;
   if (hurt) {
-    if (!unit.injured) unit.duelInjured = true;
-    unit.injured = true;
     unit.duelWound = { ...unit.duelWound, [kind]: true };
     const next = wtBaseOf(officerStats(unit).leadership, unit.held);
     if (next !== unit.wtBase) unit.wtBase = next;

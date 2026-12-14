@@ -37,7 +37,8 @@
 import { BUILDINGS, CITY_LEVELS, CITY_RULES, ECONOMY, buildingById, officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { battleWinsOf } from './wins.ts';
-import type { OfficerId } from '@samchess/rules';
+import type { InjuryHit, OfficerId, StatPenalty } from '@samchess/rules';
+import { hasWounds, mergeWounds, woundPenalty } from '@samchess/rules';
 import { collectForgeResearch } from './forge.ts';
 import { collectResearch } from './academy.ts';
 import { cityBonus, shortenMs } from './cityBonus.ts';
@@ -280,36 +281,34 @@ export function syncGrain(profile: PlayerProfile, nowMs: number): PlayerProfile 
   };
 }
 
-// ── 부상과 치료 (GDD §5.7, 2026-09-04 신설) ────────────────────
-
-/** 부상이 무·지·통에서 각각 깎는 값 */
-export const INJURY_PENALTY = CITY_RULES.injuryPenalty;
-/** 저절로 낫는 데 걸리는 시간 */
-export const INJURY_RECOVER_MS = CITY_RULES.injuryRecoverMin * MS_PER_MIN;
-/** 병원 치료에 걸리는 시간. **0이 아니다** — 즉시 완치면 치료가 화면에서 사라진다 */
+// ── 부상과 치료 (GDD §5.7, 2026-09-04 신설 · 2026-12-14 기획자 개편) ────────────
+//
+// **부상은 시간이 지나도 낫지 않는다** — 낫는 길은 셋이다(2026-12-14 기획자):
+//  1. 병원 입원 — 치료 1분(`HEAL_MS`), 그 뒤 방은 5분 쉰다
+//  2. 장터 도시 물자 「요양」 — 금화로 그 자리에서(`applyCure`)
+//  3. **그 장수를 빼고 한 판을 치른다** — 판이 끝나면 안 나간 부상 장수가 전부 낫는다(`recoverBenched`)
+// 그래서 화면이 떠 있는 동안 저절로 바뀌는 것은 「병원 치료 1분이 끝났다」뿐이다.
+// 깎는 양은 원인 묶음의 표(`@samchess/rules`의 `woundPenalty` — Overkill 무 · 지 · 통 −10, 일기토 무 −20, 설전 지 −20)./** 병원 치료에 걸리는 시간. **0이 아니다** — 즉시 완치면 치료가 화면에서 사라진다 */
 export const HEAL_MS = CITY_RULES.healMin * MS_PER_MIN;
 /** room 하나의 재사용 주기 — 치료 + 쿨타임 */
 export const ROOM_CYCLE_MS = (CITY_RULES.healMin + CITY_RULES.roomCooldownMin) * MS_PER_MIN;
 
-/**
- * 부상 능력치를 화면·전투가 쓰는 값으로. **하한 1.**
- *
- * 지금 데이터로는 하한에 닿는 장수가 없다 — 헌제(1/1/1)는 애초에 부상하지 않고,
- * 그다음으로 낮은 값이 11이다. **닿지 않는 방어를 남겨 두는 이유**는 엑셀의
- * 능력치가 바뀌면 조용히 0이나 음수가 새어 들어오기 때문이다.
- */
-export const injuredStat = (base: number): number => Math.max(1, base - INJURY_PENALTY);
+/** 이 장수의 부상이 무 · 지 · 통에서 깎는 양 — 다치지 않았으면 0 · 0 · 0 */
+export const injuryPenaltyOf = (inst: OfficerInstance): StatPenalty => woundPenalty(inst.wounds);
 
 /**
- * 이 장수가 낫는 시각. 부상이 아니면 `null`.
- *
- * ★ **저장하는 것은 「사건이 일어난 때」이지 「끝나는 때」가 아니다.** 회복 60분과
- * 치료 1분이 **엑셀에서 오므로**, 끝 시각을 저장해 두면 그 값을 바꿔도 이미
- * 저장된 계정은 옛 규칙으로 남는다 — `grainAt`과 같은 결이다.
+ * 부상 능력치를 화면이 쓰는 값으로. **하한 1** — 엔진(`injuredValue`)과 같은 식이다.
+ * 헌제(1/1/1)는 애초에 부상하지 않는다.
+ */
+export const injuredStat = (base: number, penalty: number): number => (penalty > 0 ? Math.max(1, base - penalty) : base);
+
+/**
+ * 이 장수가 낫는 시각 — **병원에서 치료 중일 때만** 있다. 아니면 `null`(부상은 저절로 낫지 않는다, 2026-12-14).
+ * 치료 시작 시각을 저장하고 끝은 매번 다시 잰다 — `grainAt`과 같은 결이다.
  */
 export function injuryHealsAt(inst: OfficerInstance): number | null {
-  if (inst.injuredAt === undefined) return null;
-  return inst.healingAt !== undefined ? inst.healingAt + healMsOf(inst) : inst.injuredAt + INJURY_RECOVER_MS;
+  if (!hasWounds(inst.wounds) || inst.healingAt === undefined) return null;
+  return inst.healingAt + healMsOf(inst);
 }
 
 /** 이 장수의 치료 시간 — 시작할 때 굳힌 컬렉션 감소율(`healCut`)을 `HEAL_MS`에 건다 */
@@ -322,10 +321,35 @@ export const healMsFor = (profile: PlayerProfile, nowMs: number): number =>
 /** room 하나의 재사용 주기 = 그 장수의 치료 시간 + 쿨타임 5분(쿨타임은 컬렉션이 안 줄인다) */
 const roomCycleOf = (inst: OfficerInstance): number => healMsOf(inst) + ROOM_CYCLE_MS - HEAL_MS;
 
-/** 지금 부상인가. **낫는 시각이 지났으면 필드가 남아 있어도 아니다** (정리는 sync가 늦게 한다) */
+/** 지금 부상인가. **병원 치료가 끝났으면 필드가 남아 있어도 아니다** (정리는 sync가 늦게 한다) */
 export function isInjured(inst: OfficerInstance, nowMs: number): boolean {
+  if (!hasWounds(inst.wounds)) return false;
   const at = injuryHealsAt(inst);
-  return at !== null && nowMs < at;
+  return at === null || nowMs < at;
+}
+
+/** 부상 자국(시각 · 원인 · 치료)을 떼어 낸 장수 — 낫게 하는 자리(병원 정리 · 요양 · 판 뒤 회복)가 이것 하나를 지난다 */
+export function healedInstance(inst: OfficerInstance): OfficerInstance {
+  const { injuredAt: _a, wounds: _w, healingAt: _b, healCut: _c, ...rest } = inst;
+  return rest;
+}
+
+/**
+ * **한 판을 치르면 그 판에 안 나간 부상 장수가 전부 낫는다** (2026-12-14 기획자 — 셋째 길).
+ *
+ * 부르는 자리는 성립한 판의 정산 둘이다 — `applyBattleResult`(AI 대전 · 공성전 · 선전포고)와 `settleRaid`(도적떼).
+ * 튜토리얼 · 성립하지 않은 판(배치 중 이탈 등)은 정산이 안 불리므로 안 센다. `participants`는 내 쪽으로 나간 장수 전부다 —
+ * 그 판에 다친 채 나간 장수는 그대로 남는다. 병원에서 치료 중이던 장수도 판에 안 나갔으면 낫는다(방은 제 시각까지 쉰다).
+ */
+export function recoverBenched(profile: PlayerProfile, participants: readonly OfficerId[], nowMs: number): PlayerProfile {
+  const playing = new Set(participants);
+  let roster: PlayerProfile['roster'] | null = null;
+  for (const [id, inst] of Object.entries(profile.roster)) {
+    if (playing.has(id as OfficerId) || !isInjured(inst, nowMs)) continue;
+    roster ??= { ...profile.roster };
+    roster[id as OfficerId] = healedInstance(inst);
+  }
+  return roster ? { ...profile, roster } : profile;
 }
 
 /** 치료 중인가 — 부상이면서 room에 들어가 있다 */
@@ -429,23 +453,59 @@ export function applyHeal(profile: PlayerProfile, officer: OfficerId, nowMs: num
 }
 
 /**
- * 전투에서 HP 0으로 퇴각한 장수들에게 부상을 매긴다.
+ * **요양** — 장터 [도시 물자]에서 금화 1을 내면 의원이 장수의 집으로 찾아가 **그 자리에서** 낫는다 (2026-12-14 기획자).
+ * 사는 순간 쓴다(보관하지 않는다). 병원이 없어도 된다 — 병원이 없는 계정이 부상을 푸는 길 둘 중 하나다(다른 하나는 「한 판 쉬기」,
+ * `recoverBenched`). 이미 병원에서 치료 중이면 막는다 — 곧 나을 장수에게 금화를 쓰게 두지 않는다.
+ */
+export const CURE_GOLD = 1;
+
+export function canCure(profile: PlayerProfile, officer: OfficerId, nowMs: number): MetaResult {
+  const inst = profile.roster[officer];
+  if (!inst) return { ok: false, reason: '없는 장수입니다' };
+  if (!isInjured(inst, nowMs)) return { ok: false, reason: '다친 장수가 아닙니다', code: 'heal.notInjured' };
+  if (isHealing(inst, nowMs)) return { ok: false, reason: '이미 치료 중입니다', code: 'heal.healing' };
+  if (profile.gold < CURE_GOLD) {
+    return { ok: false, reason: `금화가 부족합니다 — ${profile.gold}/${CURE_GOLD}`, code: 'market.notEnoughGold', params: { have: profile.gold, need: CURE_GOLD } };
+  }
+  return { ok: true };
+}
+
+/** 요양을 사서 바로 쓴다 — 금화(서버 소유)를 내므로 **부르는 자리는 서버다**(`POST /market/cure`) */
+export function applyCure(profile: PlayerProfile, officer: OfficerId, nowMs: number): PlayerProfile {
+  const check = canCure(profile, officer, nowMs);
+  if (!check.ok) rejectWith(check);
+  return {
+    ...profile,
+    gold: profile.gold - CURE_GOLD,
+    roster: { ...profile.roster, [officer]: healedInstance(profile.roster[officer]!) },
+  };
+}
+
+/** 요양을 받을 장수가 있는가 — 다쳤고 병원에서 치료 중이 아닌 장수 */
+export const curableOfficers = (profile: PlayerProfile, nowMs: number): OfficerId[] =>
+  (Object.keys(profile.roster) as OfficerId[]).filter((id) => {
+    const inst = profile.roster[id]!;
+    return isInjured(inst, nowMs) && !isHealing(inst, nowMs);
+  });
+
+/**
+ * 판에서 다친 장수들에게 부상을 매긴다 — 원인(`InjuryHit.wounds`)은 판의 끝(`countInjuries`)이 낸다.
  *
  * **헌제는 건너뛴다** — 능력치가 1/1/1이라 깎을 것이 없다 (GDD §5.7).
- * **중첩되지 않는다** — 이미 부상이어도 `−10` 그대로이고 **타이머만 다시 선다.**
- * 중첩시키면 연패한 계정이 회복 불가능해진다. 치료 중이었다면 그 치료는
- * 무효가 된다(`healingAt`을 지운다) — 다시 다쳤으니 room을 다시 잡아야 한다.
+ * **이미 다쳐 있으면 원인을 합친다** — 깎는 양은 능력마다 큰 값이라 끝없이 쌓이지 않는다(`woundPenalty`).
+ * 치료 중이었다면 그 치료는 무효가 된다(`healingAt`을 지운다) — 다시 다쳤으니 room을 다시 잡아야 한다.
  */
 export function applyInjuries(
-  profile: PlayerProfile, fallen: readonly OfficerId[], nowMs: number,
+  profile: PlayerProfile, hits: readonly InjuryHit[], nowMs: number,
 ): PlayerProfile {
   const roster = { ...profile.roster };
   let changed = false;
-  for (const id of fallen) {
+  for (const { officer: id, wounds } of hits) {
     const inst = roster[id];
-    if (!inst || officerById.get(id)?.grade === 'E') continue;
+    if (!inst || officerById.get(id)?.grade === 'E' || !hasWounds(wounds)) continue;
+    const before = isInjured(inst, nowMs) ? inst.wounds : undefined;
     const { healingAt: _drop, healCut: _cut, ...rest } = inst;
-    roster[id] = { ...rest, injuredAt: nowMs };
+    roster[id] = { ...rest, injuredAt: nowMs, wounds: mergeWounds(before, wounds)! };
     changed = true;
   }
   return changed ? { ...profile, roster } : profile;
@@ -474,10 +534,10 @@ export function syncCity(profile: PlayerProfile, nowMs: number): PlayerProfile {
   // 이 정리가 늦어도 규칙은 옳다** — 저장을 덜 하기 위한 청소일 뿐이다.
   let roster: PlayerProfile['roster'] | null = null;
   for (const [id, inst] of Object.entries(next.roster)) {
-    if (inst.injuredAt === undefined || isInjured(inst, now)) continue;
-    const { injuredAt: _a, healingAt: _b, healCut: _c, ...rest } = inst;
+    const marked = inst.injuredAt !== undefined || inst.wounds !== undefined || inst.healingAt !== undefined;
+    if (!marked || isInjured(inst, now)) continue;
     roster ??= { ...next.roster };
-    roster[id as OfficerId] = rest;
+    roster[id as OfficerId] = healedInstance(inst);
   }
   if (roster) next = { ...next, roster };
 

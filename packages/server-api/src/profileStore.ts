@@ -17,8 +17,8 @@ import {
   ACADEMY_RESEARCH_MS, applyAckResearch, applyCancelResearch, applyResetAcademy, applyStartResearch,
   collectResearch,
   addCard, applyBuyMaterials, applyCityUpgrade, applyHeal, applyInjuries,
-  applyBuyGrain, applyBuyMarketItem, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
-  applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
+  applyBuyGrain, applyBuyMarketItem, applyBuyRaidWire, applyCure, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
+  applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyResetForge, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
   fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
   settleCarried, syncAiBattle, syncCity, syncRaid, completeTutorial as completeTutorialRules,
 } from '@samchess/meta';
@@ -329,7 +329,9 @@ export type ForgeAction =
   | { kind: 'research'; items: string[] }
   | { kind: 'cancel' }
   /** 축하 화면을 봤다 — 그때부터 장터에 진열된다 */
-  | { kind: 'ack' };
+  | { kind: 'ack' }
+  /** 연구 초기화 (2026-12-14) — 금화(서버 소유)를 내므로 여기서 함께 깎는다 */
+  | { kind: 'reset' };
 
 export async function applyForgeAction(uid: string, action: ForgeAction): Promise<CityActionResult> {
   const now = Date.now();
@@ -338,7 +340,8 @@ export async function applyForgeAction(uid: string, action: ForgeAction): Promis
     try {
       const next = action.kind === 'research' ? applyStartForgeResearch(profile, action.items, now)
         : action.kind === 'cancel' ? applyCancelForgeResearch(profile, now)
-        : applyAckForge(profile);
+        : action.kind === 'ack' ? applyAckForge(profile)
+        : applyResetForge(profile);
       return { next, value: { ok: true, profile: next } };
     } catch (e) {
       // `canStartForgeResearch` · `canCancelForgeResearch`가 던진 사람 말이다
@@ -478,6 +481,10 @@ export type AccountAction =
    * 한다 — `PUT`은 `grain`을 통째로 버린다(H3d).
    */
   | { kind: 'buyGrain' }
+  /** 요양 (2026-12-14) — 금화 1을 내고 그 자리에서 부상을 푼다(`applyCure`) */
+  | { kind: 'cure'; officer: OfficerId }
+  /** 철조망 하나 사기 (2026-12-14) — 금화 1, 재고(`raidWire`)가 서버 소유다 */
+  | { kind: 'buyWire' }
   /** 개발용 — 라우트가 `SAMCHESS_DEV_GRANTS=1`일 때만 부른다. 값의 범위도 라우트가 본다.
       `injure`는 병원 시험용 강제 부상(2026-09-18) — 전투의 퇴각과 같은 `applyInjuries()`를 서버 시계로 */
   | {
@@ -510,6 +517,8 @@ async function accountAction(uid: string, action: AccountAction): Promise<CityAc
         if (!can.ok) return { next: null, value: { ok: false, status: 400, ...rejection(new RuleRejected(can)) } };
         next = applyBuyGrain(profile, now);
       }
+      else if (action.kind === 'cure') next = applyCure(profile, action.officer, now);
+      else if (action.kind === 'buyWire') next = applyBuyRaidWire(profile);
       else if (action.kind === 'buyItem') {
         const can = canBuyMarketItem(profile, action.item, now);
         // 규칙이 거부한 말을 그대로 올린다 — 서버가 이유를 다시 짓지 않는다
@@ -524,7 +533,7 @@ async function accountAction(uid: string, action: AccountAction): Promise<CityAc
       else {
         next = { ...profile, gold: profile.gold + action.gold };
         if (action.officer && action.cards > 0) next = addCard(next, action.officer, action.cards);
-        if (action.injure.length > 0) next = applyInjuries(next, action.injure, now);
+        if (action.injure.length > 0) next = applyInjuries(next, action.injure.map((officer) => ({ officer, wounds: { overkill: true } })), now);
         const r = next.academy?.research;
         if (action.finishResearch && r) {
           // 시작 시각을 연구 시간만큼 당긴 뒤 **정상 경로(`collectResearch`)로** 거둔다 —

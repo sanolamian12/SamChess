@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createBattle } from '@samchess/rules';
+import { RAID_WIRE_ROW, createBattle } from '@samchess/rules';
 import type { Intent, OfficerId, PieceType } from '@samchess/rules';
 import {
   raidWinsOf,
@@ -251,6 +251,23 @@ describe('[지금 전투]', () => {
     assert.doesNotThrow(() => createBattle(cfg), '계정이 만든 설정은 언제나 판이 된다');
   });
 
+  it('철조망 — [지금 전투]에서 하나 쓰고 판에 굳는다. 없으면 막고, 되접기를 지나도 남는다 (2026-12-14)', () => {
+    const base = setGuards(spawned(3), [P('King', 'yu-bi')]);
+    assert.throws(() => startRaid(base, T0 + MIN, 5, true), /철조망이 없습니다/);
+    const p = startRaid({ ...base, raidWire: 2 }, T0 + MIN, 5, true);
+    assert.equal(p.raidWire, 1);
+    assert.equal(p.raid!.battle!.wire, true);
+    assert.equal(raidBattleConfig(p).wire, true);
+    assert.equal(createBattle(raidBattleConfig(p)).wireRow, RAID_WIRE_ROW);
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(p)))!.raid, p.raid, '재생이 같은 판을 열려면 남아야 한다');
+    const plain = startRaid({ ...base, raidWire: 2 }, T0 + MIN, 5);
+    assert.equal(plain.raidWire, 2, '안 쓰면 그대로');
+    assert.equal(raidBattleConfig(plain).wire, undefined);
+    // 끊긴 판을 되살려도 철조망은 그대로다
+    const resumed = resumeRaidState(p, []);
+    assert.ok(resumed.ok && resumed.state.wireRow === RAID_WIRE_ROW);
+  });
+
   it('결과 없이 60분이 지나면 항복으로 정산한다', () => {
     let p = startRaid(setGuards(spawned(4), [P('King', 'yu-bi')]), T0 + MIN, 1);
     assert.equal(syncRaid(p, T0 + MIN + RAID_ABANDON_MS - 1, { spawn: false }), p);
@@ -266,7 +283,7 @@ describe('결말', () => {
 
   it('승리 — 대전의 「약한 상대에게 승」 보상, 전적·이력에는 안 센다 (2026-10-27)', () => {
     const p = fighting([P('King', 'yu-bi')]);
-    const next = settleRaid(p, { winner: 'P1', banditsAlive: 1, fallen: [] }, T0 + 5 * MIN);
+    const next = settleRaid(p, { winner: 'P1', banditsAlive: 1, injuries: [] }, T0 + 5 * MIN);
     assert.equal(next.raid!.status, 'won');
     assert.equal(next.raid!.loot, 0);
     assert.equal(next.materials, p.materials, '자재는 센 상대에게 이긴 판에만');
@@ -280,7 +297,7 @@ describe('결말', () => {
 
   it('승리 — 파수꾼 수와 무관하게 같은 군량 (보상 군량은 모드를 안 본다, 2026-10-27)', () => {
     const p = fighting([P('King', 'yu-bi'), P('Rock', 'gwan-u'), P('Queen', 'jo-jo'), P('Pawn', 'jo-sik')], 4);
-    const next = settleRaid(p, { winner: 'P1', banditsAlive: 0, fallen: [] }, T0 + 5 * MIN);
+    const next = settleRaid(p, { winner: 'P1', banditsAlive: 0, injuries: [] }, T0 + 5 * MIN);
     assert.equal(next.grain, p.grain + REWARD_TABLE.weakWin.grain);
   });
 
@@ -288,7 +305,7 @@ describe('결말', () => {
     const grades = new Set<string>();
     for (let seed = 1; seed <= 300; seed++) {
       const p = startRaid(setGuards(spawned(3), [P('King', 'yu-bi')]), T0 + MIN, seed);
-      const next = settleRaid(p, { winner: 'P1', banditsAlive: 0, fallen: [] }, T0 + 5 * MIN);
+      const next = settleRaid(p, { winner: 'P1', banditsAlive: 0, injuries: [] }, T0 + 5 * MIN);
       for (const c of next.raid!.rewards!.cards) grades.add(c.grade);
     }
     assert.ok(!grades.has('S') && !grades.has('A') && !grades.has('B') && !grades.has('E'), `나온 등급: ${[...grades].join(',')}`);
@@ -303,7 +320,7 @@ describe('결말', () => {
 
   it('패배 — 살아 있는 도적 × 10%, 쓰러진 파수꾼은 부상', () => {
     const p = fighting([P('King', 'yu-bi'), P('Rock', 'gwan-u')]);
-    const next = settleRaid(p, { winner: 'P2', banditsAlive: 2, fallen: [O('yu-bi')] }, T0 + 5 * MIN);
+    const next = settleRaid(p, { winner: 'P2', banditsAlive: 2, injuries: [{ officer: O('yu-bi'), wounds: { overkill: true } }] }, T0 + 5 * MIN);
     assert.equal(next.raid!.status, 'lost');
     assert.equal(next.raid!.loot, 8);                    // 40 × 20%
     assert.equal(next.grain, 32);
@@ -312,16 +329,26 @@ describe('결말', () => {
     assert.equal(next.raid!.rewards, undefined, '패배 카드는 없다');
   });
 
+  it('도적떼도 한 판이다 — 안 나간 부상 장수는 낫고, 다친 채 나간 파수꾼은 그대로 (2026-12-14 기획자)', () => {
+    const base = fighting([P('King', 'yu-bi')]);
+    const benched = (Object.keys(base.roster) as OfficerId[]).find((o) => o !== O('yu-bi'))!;
+    const hurt = (o: OfficerId) => ({ ...base.roster[o]!, injuredAt: T0, wounds: { overkill: true } as const });
+    const p: PlayerProfile = { ...base, roster: { ...base.roster, [benched]: hurt(benched), [O('yu-bi')]: hurt(O('yu-bi')) } };
+    const next = settleRaid(p, { winner: 'P1', banditsAlive: 0, injuries: [] }, T0 + 5 * MIN);
+    assert.equal(next.roster[benched]!.wounds, undefined, '안 나간 장수는 낫는다');
+    assert.deepEqual(next.roster[O('yu-bi')]!.wounds, { overkill: true }, '나간 장수는 그대로');
+  });
+
   it('무승부 — 약탈도 보상도 없다', () => {
     const p = fighting([P('King', 'yu-bi')]);
-    const next = settleRaid(p, { winner: null, banditsAlive: 3, fallen: [] }, T0 + 5 * MIN);
+    const next = settleRaid(p, { winner: null, banditsAlive: 3, injuries: [] }, T0 + 5 * MIN);
     assert.equal(next.raid!.status, 'drawn');
     assert.equal(next.grain, p.grain);
   });
 
   it('싸우는 중이 아니면 정산하지 않는다 — 두 번 정산이 없다', () => {
-    const p = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P1', banditsAlive: 0, fallen: [] }, T0 + 5 * MIN);
-    assert.throws(() => settleRaid(p, { winner: 'P1', banditsAlive: 0, fallen: [] }, T0 + 6 * MIN));
+    const p = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P1', banditsAlive: 0, injuries: [] }, T0 + 5 * MIN);
+    assert.throws(() => settleRaid(p, { winner: 'P1', banditsAlive: 0, injuries: [] }, T0 + 6 * MIN));
   });
 });
 
@@ -471,11 +498,11 @@ describe('자동 전투 — 전투력으로 결말 (2026-11-27)', () => {
 
   it('막아 낸 횟수 — 직접 · 자동 승리만 세고, 되접기를 지나도 남는다 (2026-12-10)', () => {
     const fighting = (guards: RosterPick[]): PlayerProfile => startRaid(setGuards(spawned(3), guards), T0 + MIN, 77);
-    const won = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P1', banditsAlive: 0, fallen: [] }, T0 + 5 * MIN);
+    const won = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P1', banditsAlive: 0, injuries: [] }, T0 + 5 * MIN);
     assert.equal(raidWinsOf(won), 1);
-    const lost = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P2', banditsAlive: 1, fallen: [] }, T0 + 5 * MIN);
+    const lost = settleRaid(fighting([P('King', 'yu-bi')]), { winner: 'P2', banditsAlive: 1, injuries: [] }, T0 + 5 * MIN);
     assert.equal(raidWinsOf(lost), 0, '패배는 안 센다');
-    const drawn = settleRaid(fighting([P('King', 'yu-bi')]), { winner: null, banditsAlive: 1, fallen: [] }, T0 + 5 * MIN);
+    const drawn = settleRaid(fighting([P('King', 'yu-bi')]), { winner: null, banditsAlive: 1, injuries: [] }, T0 + 5 * MIN);
     assert.equal(raidWinsOf(drawn), 0, '무승부는 안 센다');
     assert.equal(raidWinsOf(surrenderRaid(spawned(2), T0 + MIN)), 0, '항복은 안 센다');
     assert.equal(raidWinsOf(autoRaid(spawned(2), T0 + MIN)), 0, '자동 패배는 안 센다');

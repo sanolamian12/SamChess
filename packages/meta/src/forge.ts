@@ -8,10 +8,11 @@
  * | | |
  * |---|---|
  * | 단위 | **계정.** 연구한 병기는 장터 진열대에 영구히 오른다 — 사는 것 · 두는 것 · 들려 보내는 것은 장터 아이템과 같다(1회용) |
- * | 몫 | 대장간 Lv*L*에서 **병기 *L*개**를 한 번에 고른다 — 1 + 2 + 3 + 4 + 5 = 15, Lv5면 전부 (`forgeQuota`) |
- * | 후보 | 해금 레벨 ≤ *L*이고 아직 연구 안 한 것 — 아래 레벨에서 안 고른 것은 위 레벨에도 남는다 (`forgeCandidates`) |
+ * | 몫 | 대장간 Lv*L*에서 **그 레벨의 병기 셋 중 하나** — 다 해도 다섯이다 (`forgeQuota`, 2026-12-14 기획자: 「Lv5면 전부」를 엎었다) |
+ * | 후보 | 해금 레벨이 **정확히 *L***인 셋 — 안 고른 둘은 그 레벨에서 사라진다(태학과 같은 결, `forgeCandidates`) |
  * | 차례 | **Lv1부터 차례로** — 레벨 *L*은 1~*L*−1을 끝내고 대장간 Lv ≥ *L*일 때(태학과 같은 결) |
- * | 진행 | **동시에 하나** · 실제 1시간 · 무료 · 취소 가능 · **되돌리기 없음** |
+ * | 진행 | **동시에 하나** · 10분 · 무료 · 취소 가능 |
+ * | 되돌리기 | 장터 도시 물자 「대장간 연구 초기화」 금화 10 — 끝낸 연구를 전부 비우고 Lv1부터 다시 고른다. **전에 끝냈던 레벨까지는 기다림 없이** 끝난다(`instantUntil`, 태학과 같은 결) |
  * | 진열 | 끝나면 `notice`에 들고, 대장간의 축하 화면을 **본 뒤**(`POST /forge/ack`) 장터에 진열된다 (`forgeShelf`) |
  *
  * 옛 대장간(제조 · 자루 · 지급 · 종류당 피라미드)은 이 개편으로 걷었다. 옛 계정에 남은 자루는
@@ -42,13 +43,19 @@ export const forgeResearchMs = (profile: PlayerProfile, startedAt: number): numb
 /** 대장간의 최대 레벨 — 데이터가 정한다 */
 export const FORGE_MAX_LEVEL: number = buildingById.get('forge')?.maxLevel ?? 5;
 
-/** 대장간 레벨 Lv*L*에서 고르는 병기 수 — *L*개 (기획자 지정: 1 · 2 · 3 · 4 · 5 = 15 전부) */
-export const forgeQuota = (level: number): number => Math.max(0, Math.min(level, FORGE_MAX_LEVEL));
+/** 대장간 레벨 Lv*L*에서 고르는 병기 수 — 그 레벨의 셋 중 **하나** (2026-12-14 기획자 — 옛 「Lv*L*이면 *L*개, Lv5면 전부」를 엎었다) */
+export const forgeQuota = (level: number): number => (level >= 1 && level <= FORGE_MAX_LEVEL ? 1 : 0);
+
+/**
+ * 연구 되돌리기 값 — 금화 10 (2026-12-14 기획자). 규칙 상수는 코드에 둔다(2026-11-24부터 엑셀을 안 본다).
+ * **리터럴로 적는다** — 화면이 같은 값을 보여 준다.
+ */
+export const FORGE_RESET_GOLD = 10;
 
 /** 이 파일의 규칙이 낼 수 있는 이유 코드 — 화면 번역(`reason.{code}`)이 빠지면 테스트가 깨진다 */
 export const FORGE_REASONS = [
   'forge.unknown', 'forge.notBuilt', 'forge.locked', 'forge.levelDone', 'forge.busy',
-  'forge.count', 'forge.notCandidate', 'forge.idle', 'forge.ended',
+  'forge.count', 'forge.notCandidate', 'forge.idle', 'forge.ended', 'forge.nothing', 'forge.gold',
 ] as const;
 
 const EMPTY: ForgeState = { done: [] };
@@ -88,15 +95,16 @@ function firstUndone(f: ForgeState): number {
 }
 
 /**
- * 대장간 Lv`level`에서 고를 수 있는 병기 — 해금 레벨이 그 이하이고 **아직 연구 안 한 것**
- * (진행 중인 것도 뺀다). 해금 레벨 · 진열 순서대로.
+ * 대장간 Lv`level`에서 고를 수 있는 병기 — 해금 레벨이 **정확히 그 레벨**인 셋(2026-12-14 기획자). 진열 순서대로.
+ * 한 레벨은 한 번만 연구하므로(차례 규칙) 이미 고른 것을 뺄 까닭이 없다.
  */
-export function forgeCandidates(profile: PlayerProfile, level: number): ItemData[] {
-  const f = forgeOf(profile);
-  const taken = new Set([...f.done.flatMap((d) => d.items), ...(f.research?.items ?? [])]);
-  return EQUIPMENT.filter((e) => e.unlockLevel <= level && !taken.has(e.id))
-    .sort((a, b) => a.unlockLevel - b.unlockLevel || a.order - b.order);
+export function forgeCandidates(_profile: PlayerProfile, level: number): ItemData[] {
+  return EQUIPMENT.filter((e) => e.unlockLevel === level).sort((a, b) => a.order - b.order);
 }
+
+/** 되돌리기 뒤 **전에 끝냈던 레벨**이면 기다림 없이 끝난다(태학의 `isInstantResearch`와 같은 결) */
+export const isInstantForgeResearch = (profile: PlayerProfile, level: number): boolean =>
+  level <= (forgeOf(profile).instantUntil ?? 0);
 
 /**
  * **[연구하기]가 열 레벨.**
@@ -161,11 +169,50 @@ export function applyStartForgeResearch(profile: PlayerProfile, items: readonly 
   if (!check.ok) rejectWith(check);
   const f = forgeOf(profile);
   // 진열 순서로 적는다 — 고른 순서는 뜻이 없고, 같은 고름이 늘 같은 값이어야 되접기 · 비교가 곧다
-  const order = forgeCandidates(profile, firstUndone(f)).map((e) => e.id);
+  const level = firstUndone(f);
+  const order = forgeCandidates(profile, level).map((e) => e.id);
   const sorted = [...items].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  // 되돌리기 뒤의 레벨이면 그 자리에서 끝낸다 — `doneAt`은 지금, 축하 화면(`notice`)도 똑같이 뜬다
+  if (isInstantForgeResearch(profile, level)) {
+    return {
+      ...profile,
+      forge: {
+        ...f,
+        done: [...f.done.filter((d) => d.level !== level), { level, items: sorted, doneAt: Math.floor(nowMs) }],
+        notice: [...new Set([...(f.notice ?? []), ...sorted])],
+      },
+    };
+  }
   return {
     ...profile,
-    forge: { ...f, research: { level: firstUndone(f), items: sorted, startedAt: Math.floor(nowMs) } },
+    forge: { ...f, research: { level, items: sorted, startedAt: Math.floor(nowMs) } },
+  };
+}
+
+/** 대장간 연구 초기화를 살 수 있나 — 되돌릴 연구가 있고 금화가 있어야 한다 */
+export function canResetForge(profile: PlayerProfile): MetaResult {
+  const f = forgeOf(profile);
+  if (f.done.length === 0 && !f.research) {
+    return forgeLevel(profile) < 1 ? no('대장간을 아직 짓지 않으셨습니다', 'notBuilt') : no('되돌릴 연구가 없습니다', 'nothing');
+  }
+  if (profile.gold < FORGE_RESET_GOLD) {
+    return no(`금화가 부족합니다 — ${profile.gold}/${FORGE_RESET_GOLD}`, 'gold', { have: profile.gold, need: FORGE_RESET_GOLD });
+  }
+  return { ok: true };
+}
+
+/**
+ * 대장간 연구를 **전부** 되돌린다 — 끝낸 것 · 진행 중인 것 · 축하 전인 것을 비운다. 그 뒤는 정상 연구 절차를 다시 밟는다.
+ * **전에 끝냈던 레벨까지만** 기다림 없이 끝난다(진행 중이던 것은 안 센다 — 태학과 같은 결). 이미 사 둔 병기는 보관함에 그대로다 —
+ * 진열대에서만 내려간다(`forgeShelf`). **부르는 자리는 서버다**(`POST /forge/reset`, 금화가 서버 소유라서다).
+ */
+export function applyResetForge(profile: PlayerProfile): PlayerProfile {
+  const check = canResetForge(profile);
+  if (!check.ok) rejectWith(check);
+  const earned = forgeOf(profile).done.length;
+  return {
+    ...profile, gold: profile.gold - FORGE_RESET_GOLD,
+    forge: earned > 0 ? { done: [], instantUntil: earned } : { done: [] },
   };
 }
 

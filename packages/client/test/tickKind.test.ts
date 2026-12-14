@@ -37,3 +37,7 @@ test('둘 다 걸려 있으면 깎인 양으로 가른다 · 이 통에서 풀�
   assert.equal(tickKind(stateWith([]), hp(-3, 'dot')), 'fire');
   assert.equal(tickKind(stateWith([]), hp(-1, 'dot')), 'hurt');
 });
+
+test('도적단 판의 철조망은 wire (2026-12-14)', () => {
+  assert.equal(tickKind(stateWith([]), hp(-7, 'wire')), 'wire');
+});

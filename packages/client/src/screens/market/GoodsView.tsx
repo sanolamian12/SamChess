@@ -7,7 +7,15 @@
  *          [연구 초기화 ............ 🪙]             ← 한 줄
  *          [초심의 서 .............. 🪙]             ← 한 줄
  * 바닥     [뒤로 가기]
+ *
+ * 둘째 쪽 (2026-12-14 기획자 — 판 가운데 위아래 꺾쇠 `PageArrow`)
+ *          [요양 🪙] [철조망 🪙]                     ← 두 칸
+ *          [대장간 연구 초기화 ...... 🪙]            ← 한 줄
  * ```
+ * 두 쪽은 같은 자리에 겹쳐 그리고 안 보이는 쪽만 숨긴다 — 판 높이가 늘 큰 쪽이라 넘길 때 안 흔들린다.
+ * **요양**은 사는 순간 쓴다 — 다친 장수를 고르면 그 자리에서 낫는다(`canCure`/`POST /market/cure`).
+ * **철조망**은 재고로 쌓이고 도적단 퇴치 [지금 전투]에서 하나 쓴다(`canBuyRaidWire`/`POST /market/wire`).
+ * **대장간 연구 초기화**는 태학 것과 같은 걸음이다(`canResetForge`/`POST /forge/reset`).
  * 꼴은 용병 시장 그대로다(대자보 종이 카드 + 붓 획 가격 띠, 2026-11-25 기획자). 못 사는 칸 — 군량 창고가 참 · 태학이 없거나
  * 되돌릴 연구가 없음 · Lv2 이상 장수가 없음 · 금화 모자람 — 은 잿빛이고, **눌러도 판이 안 뜨고 내관이 까닭을 말한다**.
  *
@@ -28,13 +36,15 @@ import { useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
 import {
-  ACADEMY_RESET_GOLD, GRAIN_PACK, MATERIAL_PACK, RESPEC_GOLD, academyOf, canBuyGrain, canBuyMaterials,
-  canResetAcademy, canRespec, cardsSpentOn, grainCap, grainPackCost, materialPackCost,
+  ACADEMY_RESET_GOLD, CURE_GOLD, FORGE_RESET_GOLD, GRAIN_PACK, MATERIAL_PACK, RAID_WIRE_GOLD, RESPEC_GOLD, academyOf,
+  canBuyGrain, canBuyMaterials, canBuyRaidWire, canCure, canResetAcademy, canResetForge, canRespec, cardsSpentOn,
+  curableOfficers, forgeOf, grainCap, grainPackCost, materialPackCost,
 } from '@samchess/meta';
 import type { MetaResult, PlayerProfile } from '@samchess/meta';
 import {
-  buyGrainOnServer, buyMaterialsOnServer, resetAcademyOnServer, respecOnServer,
+  buyGrainOnServer, buyMaterialsOnServer, buyWireOnServer, cureOnServer, resetAcademyOnServer, resetForgeOnServer, respecOnServer,
 } from '../../meta/city.ts';
+import { PageArrow } from '../PageArrow.tsx';
 import { Say } from '../Steward.tsx';
 import { t } from '../../i18n/index.ts';
 import { reasonText } from '../../i18n/reason.ts';
@@ -51,17 +61,30 @@ import type { ServerCall } from './parts.tsx';
 import { GameIcon } from '../GameIcon.tsx';
 import { useAllLangLayout } from '../useAllLangLayout.ts';
 
-type Good = 'materials' | 'grain' | 'academyReset' | 'respec';
+type Good = 'materials' | 'grain' | 'academyReset' | 'respec' | 'cure' | 'wire' | 'forgeReset';
+/** 「구매할까요?」 → 「+n」으로 끝나는 칸 */
+type Pack = 'materials' | 'grain' | 'wire';
+
+/** 쪽마다 칸 — 첫 줄 두 칸, 그 밑 한 줄씩 */
+const PAGES: readonly { pair: readonly [Good, Good]; wides: readonly Good[] }[] = [
+  { pair: ['materials', 'grain'], wides: ['academyReset', 'respec'] },
+  { pair: ['cure', 'wire'], wides: ['forgeReset'] },
+];
 
 /** 사고 난 뒤의 판 */
 type Step =
   | null
-  | { at: 'goodAsk'; good: 'materials' | 'grain' }
+  | { at: 'goodAsk'; good: Pack }
   | { at: 'academyAsk' }
+  | { at: 'forgeAsk' }
   | { at: 'respecPick' }
   | { at: 'respecAsk'; officer: OfficerId }
-  | { at: 'done'; good: 'materials' | 'grain'; n: number }
+  | { at: 'curePick' }
+  | { at: 'cureAsk'; officer: OfficerId }
+  | { at: 'cureDone'; officer: OfficerId }
+  | { at: 'done'; good: Pack; n: number }
   | { at: 'academyDone' }
+  | { at: 'forgeDone' }
   | { at: 'respecDone'; officer: OfficerId; refund: number; fromLevel: number };
 
 /**
@@ -102,9 +125,9 @@ export function GoodsStatus({ profile }: { profile: PlayerProfile }): React.JSX.
 }
 
 /** 가격 띠의 붓 획 색 — 용병 시장과 같은 그림(`.mkt-pack-price[data-stroke]`) */
-const GOOD_STROKE: Record<Good, number> = { materials: 2, grain: 5, academyReset: 7, respec: 6 };
+const GOOD_STROKE: Record<Good, number> = { materials: 2, grain: 5, academyReset: 7, respec: 6, cure: 3, wire: 4, forgeReset: 5 };
 
-export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
+export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onForge }: {
   profile: PlayerProfile;
   onChange: (next: PlayerProfile) => void;
   busy: boolean;
@@ -112,8 +135,11 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
   onBack: () => void;
   /** [태학으로 이동] */
   onAcademy: () => void;
+  /** [대장간으로 이동] */
+  onForge: () => void;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>(null);
+  const [page, setPage] = useState(0);
   /** 막힌 칸을 눌렀을 때 내관이 하는 말 — 누를 때마다 다시 선다(용병 시장과 같은 몸짓) */
   const [why, setWhy] = useState<{ text: string; code: string } | null>(null);
   const now = Date.now();
@@ -127,21 +153,33 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
     return { ok: true };
   })();
 
+  /** 요양은 **장수마다** 되는지가 갈려 여기서는 「고칠 장수가 있는가 + 금화」만 본다 */
+  const curable = curableOfficers(profile, now);
+  const cureAny: MetaResult = curable.length === 0 ? { ok: false, reason: t('market.goods.cureNone'), code: 'cureNone' }
+    : canCure(profile, curable[0]!, now);
+
   const goods: { id: Good; icon: string; gold: number; can: MetaResult; amount?: number; desc: string }[] = [
     {
-      id: 'materials', icon: 'materials', gold: materialPackCost(), can: canBuyMaterials(profile), amount: MATERIAL_PACK,
+      id: 'materials', icon: 'market/materials.png', gold: materialPackCost(), can: canBuyMaterials(profile), amount: MATERIAL_PACK,
       desc: t('market.goods.materials.desc', { n: MATERIAL_PACK }),
     },
     {
-      id: 'grain', icon: 'grain', gold: grainPackCost(), can: canBuyGrain(profile, now), amount: GRAIN_PACK,
+      id: 'grain', icon: 'market/grain.png', gold: grainPackCost(), can: canBuyGrain(profile, now), amount: GRAIN_PACK,
       desc: t('market.goods.grain.desc', { n: GRAIN_PACK }),
     },
     {
-      id: 'academyReset', icon: 'respec-scroll', gold: ACADEMY_RESET_GOLD, can: canResetAcademy(profile),
+      id: 'academyReset', icon: 'market/respec-scroll.png', gold: ACADEMY_RESET_GOLD, can: canResetAcademy(profile),
       desc: t('market.goods.academyReset.desc'),
     },
     // 「초심의 서」 (2026-09-25 개명) — 그림도 두루마리에서 책 한 권으로
-    { id: 'respec', icon: 'gacha-single', gold: RESPEC_GOLD, can: respecAny, desc: t('market.goods.respec.desc') },
+    { id: 'respec', icon: 'market/gacha-single.png', gold: RESPEC_GOLD, can: respecAny, desc: t('market.goods.respec.desc') },
+    // 둘째 쪽 (2026-12-14 기획자) — 요양 그림은 병원 [입원시키기]와 같은 것(같은 뜻이라서다)
+    { id: 'cure', icon: 'icons/facility/hosp-admit.png', gold: CURE_GOLD, can: cureAny, desc: t('market.goods.cure.desc') },
+    { id: 'wire', icon: 'market/wire.png', gold: RAID_WIRE_GOLD, can: canBuyRaidWire(profile), amount: 1, desc: t('market.goods.wire.desc') },
+    {
+      id: 'forgeReset', icon: 'icons/city/bld-forge.png', gold: FORGE_RESET_GOLD, can: canResetForge(profile),
+      desc: t('market.goods.forgeReset.desc'),
+    },
   ];
   /* 긴 칸 둘(연구 초기화 · 초심의 서)의 높이는 열 언어 가운데 가장 큰 것에 맞춘다 — 어느 언어로 봐도 판이 같은 크기다
      (`useAllLangLayout`, 2026-11-13 기획자). `sig`는 언어와 무관한 값만 */
@@ -153,7 +191,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
 
   /** 못 사는 까닭 — 규칙이 코드를 실었으면 그 언어 문구로, 아니면 화면이 지은 문장(`respecNone`) 그대로 */
   const whyText = (r: MetaResult): string =>
-    r.ok ? '' : r.code === 'respecNone' ? r.reason : reasonText(r);
+    r.ok ? '' : r.code === 'respecNone' || r.code === 'cureNone' ? r.reason : reasonText(r);
 
   /**
    * 칸을 누르면 다음 판이 곧장 뜬다. 자재 · 군량은 「구매할까요?」 확인 판, 연구 초기화는 제 확인 판, 초심의 서는 장수 고르기 판.
@@ -164,18 +202,25 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
     if (!g || busy) return;
     if (!g.can.ok) { setWhy({ text: whyText(g.can), code: g.can.code ?? id }); return; }
     setWhy(null);
-    if (id === 'materials' || id === 'grain') {
+    if (id === 'materials' || id === 'grain' || id === 'wire') {
       setStep({ at: 'goodAsk', good: id });
     } else if (id === 'academyReset') {
       setStep({ at: 'academyAsk' });
+    } else if (id === 'forgeReset') {
+      setStep({ at: 'forgeAsk' });
+    } else if (id === 'cure') {
+      setStep({ at: 'curePick' });
     } else {
       setStep({ at: 'respecPick' });
     }
   };
 
   /** 확인 판의 [확정] — 서버가 사고, 늘어난 만큼을 완료 판이 말한다 */
-  const purchase = (good: 'materials' | 'grain'): void => {
-    if (good === 'materials') {
+  const purchase = (good: Pack): void => {
+    if (good === 'wire') {
+      const before = profile.raidWire ?? 0;
+      run(buyWireOnServer, (next) => setStep({ at: 'done', good: 'wire', n: (next.raidWire ?? 0) - before }));
+    } else if (good === 'materials') {
       const before = profile.materials;
       run(buyMaterialsOnServer, (next) => setStep({ at: 'done', good: 'materials', n: next.materials - before }));
     } else {
@@ -190,13 +235,14 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
     return o ? pickOfficerName(o) : id;
   };
   const instantUntil = academyOf(profile).done.length;
+  const forgeInstantUntil = forgeOf(profile).done.length;
 
   /** 칸 하나 — 용병 시장과 같은 종이 카드. 막힌 칸은 잿빛이지만 눌린다(`data-locked`) */
   const card = (g: (typeof goods)[number], wide: boolean): React.JSX.Element => (
     <button key={g.id} type="button" className={`mkt-pack mkt-good${wide ? ' mkt-good-wide' : ''}`}
       data-action="buyGood" data-good={g.id} data-can={g.can.ok ? '1' : '0'} data-locked={g.can.ok ? undefined : true}
       aria-label={t(`market.goods.${g.id}`)} disabled={busy} onClick={() => buy(g.id)}>
-      <span className="mkt-good-art"><img src={`market/${g.icon}.png`} alt="" /></span>
+      <span className="mkt-good-art"><img src={g.icon} alt="" /></span>
       {/* 받는 양 — 그림에서 떨어져 가격 띠(붓 획)의 오른쪽 끝에 맞춘다 (2026-11-25 기획자) */}
       {g.amount !== undefined && <span className="mkt-good-qty" data-field="goodQty">+{g.amount}</span>}
       <span className="mkt-good-body">
@@ -210,16 +256,24 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
 
   return (
     <>
-      {/* 용병 시장의 꼴 (2026-11-25 기획자) — 첫 줄 건축 자재 · 군량 두 칸, 그 밑 연구 초기화 한 줄, 초심의 서 한 줄 */}
-      <section ref={listRef} className="place-panel mkt-list mkt-charge mkt-merc-shop mkt-goods" data-field="goods">
-        <div className="mkt-packs mkt-goods-pair">
-          {card(byId('materials'), false)}
-          {card(byId('grain'), false)}
+      {/* 용병 시장의 꼴 (2026-11-25 기획자) — 첫 줄 두 칸, 그 밑 한 줄씩. 쪽은 둘(2026-12-14) — 같은 자리에 겹쳐 그리고
+          안 보이는 쪽만 숨겨 판 높이가 늘 큰 쪽이다 */}
+      <section ref={listRef} className="place-panel mkt-list mkt-charge mkt-merc-shop mkt-goods" data-field="goods" data-page={page}>
+        <PageArrow dir="prev" show disabled={page <= 0} onClick={() => { setWhy(null); setPage(page - 1); }} />
+        <div className="mkt-goods-pages">
+          {PAGES.map((pg, i) => (
+            <div key={i} className="mkt-goods-page" data-goods-page={i} data-on={i === page ? '1' : undefined} aria-hidden={i !== page}>
+              <div className="mkt-packs mkt-goods-pair">
+                {card(byId(pg.pair[0]), false)}
+                {card(byId(pg.pair[1]), false)}
+              </div>
+              <div className="mkt-goods-wides">
+                {pg.wides.map((id) => card(byId(id), true))}
+              </div>
+            </div>
+          ))}
         </div>
-        <div className="mkt-goods-wides">
-          {card(byId('academyReset'), true)}
-          {card(byId('respec'), true)}
-        </div>
+        <PageArrow dir="next" show disabled={page >= PAGES.length - 1} onClick={() => { setWhy(null); setPage(page + 1); }} />
       </section>
       <Say text={why?.text ?? null} level={profile.cityLevel} name="goodsWhy" code={why?.code} repeat />
 
@@ -233,14 +287,14 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
 
       {step?.at === 'done' && (
         <DoneModal
-          title={t(step.good === 'materials' ? 'market.goods.materials.done' : 'market.goods.grain.done')}
+          title={t(`market.goods.${step.good}.done`)}
           field="goodsDone"
           onClose={() => setStep(null)}
           actions={<button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>}
         >
           <img className="mkt-done-art" src={`market/${step.good}.png`} alt="" />
           <p className="mkt-done-big" data-field="goodsGot">
-            {t(step.good === 'materials' ? 'market.goods.materials.got' : 'market.goods.grain.got', { n: step.n })}
+            {t(`market.goods.${step.good}.got`, { n: step.n })}
           </p>
         </DoneModal>
       )}
@@ -257,7 +311,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
             onConfirm={() => purchase(step.good)}
             onClose={() => setStep(null)}
           >
-            <img className="mkt-done-art" src={`market/${g.icon}.png`} alt="" />
+            <img className="mkt-done-art" src={g.icon} alt="" />
             <p className="mkt-confirm-lead" data-field="goodAskWhat">{g.desc}</p>
             <p className="mkt-confirm-ask">{t('market.confirm.ask')}</p>
           </ConfirmModal>
@@ -292,6 +346,93 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy }: {
           )}
         >
           <img className="mkt-done-art" src="market/respec-scroll.png" alt="" />
+        </DoneModal>
+      )}
+
+      {/* ── 대장간 연구 초기화 (2026-12-14) — 태학 것과 같은 걸음 ── */}
+      {step?.at === 'forgeAsk' && (
+        <ConfirmModal
+          title={t('market.goods.forgeReset')}
+          field="forgeAsk"
+          okLabel={<OkFor gold={FORGE_RESET_GOLD} />}
+          disabled={busy}
+          onConfirm={() => run(resetForgeOnServer, () => setStep({ at: 'forgeDone' }))}
+          onClose={() => setStep(null)}
+        >
+          <p className="mkt-confirm-lead">{t('market.forgeReset.what')}</p>
+          <p>{forgeInstantUntil > 0 ? t('market.academyReset.instant', { level: forgeInstantUntil }) : t('market.academyReset.noInstant')}</p>
+          <p className="mkt-confirm-ask">{t('market.confirm.ask')}</p>
+        </ConfirmModal>
+      )}
+      {step?.at === 'forgeDone' && (
+        <DoneModal
+          title={t('market.academyReset.done')}
+          field="forgeDone"
+          onClose={() => setStep(null)}
+          actions={(
+            <>
+              <button className="btn wide" data-action="toForge" onClick={onForge}>{t('market.forgeReset.go')}</button>
+              <button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>
+            </>
+          )}
+        >
+          <img className="mkt-done-art" src="icons/city/bld-forge.png" alt="" />
+        </DoneModal>
+      )}
+
+      {/* ── 요양 (2026-12-14) — 다친 장수를 고르고 확정하면 그 자리에서 낫는다 ── */}
+      {step?.at === 'curePick' && (
+        <Layer>
+        <OfficerPickModal
+          profile={profile}
+          onChange={onChange}
+          title={t('market.cure.pickTitle')}
+          only={(id) => curable.includes(id)}
+          // 상태 칸(부상)을 보이고 줄을 누르면 곧장 「확정하시겠습니까?」
+          health
+          direct
+          onPick={(officer) => setStep({ at: 'cureAsk', officer })}
+          onClose={() => setStep(null)}
+          className="mkt-pick-back"
+        />
+        </Layer>
+      )}
+      {step?.at === 'cureAsk' && (() => {
+        const officer = step.officer;
+        const can = canCure(profile, officer, now);
+        return (
+          <ConfirmModal
+            title={t('market.goods.cure')}
+            field="cureAsk"
+            className="mkt-respec-ask"
+            okLabel={<OkFor gold={CURE_GOLD} />}
+            disabled={busy || !can.ok}
+            onConfirm={() => run(() => cureOnServer(officer), () => setStep({ at: 'cureDone', officer }))}
+            onClose={() => setStep({ at: 'curePick' })}
+          >
+            <p className="mkt-confirm-lead rsp-ask-lead cure-ask-lead">{t('market.goods.cure.desc')}</p>
+            <span className="rsp-ask-fig">
+              {STAND_GLOW[gradeOf(officer)] && <BlinkGlow tone={STAND_GLOW[gradeOf(officer)]!} className="rsp-ask-glow" />}
+              <OfficerActionArt officer={officer} className="rsp-ask-art" />
+            </span>
+            <p className="rsp-ask-who" data-field="cureWho">
+              <GlowGrade grade={gradeOf(officer)} />
+              <b>{nameOf(officer)}</b>
+            </p>
+            <Say text={can.ok ? null : reasonText(can)} level={profile.cityLevel} name="cureWhy" />
+            <p className="mkt-confirm-ask rsp-ask-q">{t('market.confirm.ask')}</p>
+          </ConfirmModal>
+        );
+      })()}
+      {step?.at === 'cureDone' && (
+        <DoneModal
+          title={t('market.cure.done')}
+          field="cureDone"
+          onClose={() => setStep(null)}
+          actions={<button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>}
+        >
+          <img className="mkt-done-art" src="icons/facility/hosp-admit.png" alt="" />
+          <p className="mkt-done-big" data-field="cureGot"><b>{nameOf(step.officer)}</b> — {t('market.cure.got')}</p>
         </DoneModal>
       )}
 

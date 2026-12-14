@@ -7,12 +7,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CITY_RULES, officerById } from '@samchess/data';
+import { officerById } from '@samchess/data';
 import {
   advanceTime, apply, attackRange, createBattle, deployZone, forecastAttack, legalMovesFor,
   legalTargetsFor, validate,
 } from '../src/battle.ts';
-import { defaultDeployPos, injuredValue, officerStats } from '../src/state.ts';
+import { damageUnit, defaultDeployPos, injuredValue, officerStats } from '../src/state.ts';
+import { countInjuries } from '../src/replay.ts';
+import { woundPenalty } from '../src/wounds.ts';
 import { floatAt, roll } from '../src/rng.ts';
 import { SKIP_TO_WIN } from '../src/timing.ts';
 import { FORMULA, type BattleState, type RosterEntry, type Side, type UnitId } from '../src/types.ts';
@@ -698,7 +700,7 @@ test('부상 — 무·지·통이 깎이고 WT가 늘어난다', () => {
   const hurt = createBattle({
     matchId: 't', seed: 1, mode: '3v3',
     rosters: {
-      P1: [{ ...R('yu-bi', 'King'), injured: true }, R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')],
+      P1: [{ ...R('yu-bi', 'King'), injured: { overkill: true } }, R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')],
       P2: [R('jo-jo', 'King'), R('jang-hap', 'Bishop'), R('heon-je', 'Queen')],
     },
   });
@@ -706,16 +708,16 @@ test('부상 — 무·지·통이 깎이고 WT가 늘어난다', () => {
   const a = healthy.units[U('P1-King')]!;
   const b = hurt.units[U('P1-King')]!;
   assert.equal(a.injured, undefined, '멀쩡하면 키 자체가 없다');
-  assert.equal(b.injured, true);
+  assert.deepEqual(b.injured, { overkill: true });
 
-  // 유비 무력 74 · 지력 74 · 통솔 91 (엑셀). 각 −10
-  assert.equal(officerStats(a).might - officerStats(b).might, CITY_RULES.injuryPenalty);
-  assert.equal(officerStats(a).intellect - officerStats(b).intellect, CITY_RULES.injuryPenalty);
-  assert.equal(officerStats(a).leadership - officerStats(b).leadership, CITY_RULES.injuryPenalty);
+  // 유비 무력 74 · 지력 74 · 통솔 91 (엑셀). Overkill은 각 −10 (2026-12-14 기획자 표)
+  assert.equal(officerStats(a).might - officerStats(b).might, 10);
+  assert.equal(officerStats(a).intellect - officerStats(b).intellect, 10);
+  assert.equal(officerStats(a).leadership - officerStats(b).leadership, 10);
 
   // **통솔이 깎이면 `WT = 190 − 통솔력`이 늘어 차례가 늦게 온다** — 부상이
   // 능력치만이 아니라 전투 속도로도 드러나는 자리다
-  assert.equal(b.wtBase - a.wtBase, CITY_RULES.injuryPenalty);
+  assert.equal(b.wtBase - a.wtBase, 10);
 });
 
 test('부상 — 크리티컬 확률이 실제로 달라진다 (`officerStats`를 지나는지)', () => {
@@ -724,7 +726,7 @@ test('부상 — 크리티컬 확률이 실제로 달라진다 (`officerStats`�
     rosters: {
       P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')],
       P2: [
-        injured ? { ...R('jo-jo', 'King'), injured: true } : R('jo-jo', 'King'),
+        injured ? { ...R('jo-jo', 'King'), injured: { overkill: true } } : R('jo-jo', 'King'),
         R('jang-hap', 'Bishop'), R('heon-je', 'Queen'),
       ],
     },
@@ -739,11 +741,48 @@ test('부상 — 크리티컬 확률이 실제로 달라진다 (`officerStats`�
   const vsHurt = forecastAttack(place(make(true)), U('P1-Rock'), U('P2-King'))!;
   assert.ok(vsHealthy && vsHurt);
   // 수비측 무력이 10 낮아지면 크리티컬 확률은 정확히 10 오른다 (`20 + 무력차`)
-  assert.equal(vsHurt.criticalRate - vsHealthy.criticalRate, CITY_RULES.injuryPenalty);
+  assert.equal(vsHurt.criticalRate - vsHealthy.criticalRate, 10);
 });
 
 test('부상 — 능력치 하한은 1이다 (헌제는 애초에 부상하지 않는다)', () => {
-  assert.equal(injuredValue(CITY_RULES.injuryPenalty + 5), 5);
-  assert.equal(injuredValue(1), 1, '0이나 음수가 되면 확률식이 뒤집힌다');
-  assert.equal(injuredValue(0), 1);
+  assert.equal(injuredValue(15, 10), 5);
+  assert.equal(injuredValue(1, 10), 1, '0이나 음수가 되면 확률식이 뒤집힌다');
+  assert.equal(injuredValue(0, 10), 1);
+  assert.equal(injuredValue(7, 0), 7, '안 다쳤으면 그대로');
+});
+
+test('부상 원인 표 — 능력마다 큰 값 (2026-12-14 기획자 A~E)', () => {
+  assert.deepEqual(woundPenalty({ duel: true }), { might: 20, intellect: 0, leadership: 0 }, 'A');
+  assert.deepEqual(woundPenalty({ debate: true }), { might: 0, intellect: 20, leadership: 0 }, 'B');
+  assert.deepEqual(woundPenalty({ overkill: true }), { might: 10, intellect: 10, leadership: 10 }, 'C');
+  assert.deepEqual(woundPenalty({ duel: true, overkill: true }), { might: 20, intellect: 10, leadership: 10 }, 'D');
+  assert.deepEqual(woundPenalty({ debate: true, overkill: true }), { might: 10, intellect: 20, leadership: 10 }, 'E');
+  assert.deepEqual(woundPenalty(undefined), { might: 0, intellect: 0, leadership: 0 });
+});
+
+test('Overkill — 남은 HP보다 큰 피해로 퇴각해야 다친다. 딱 0(즉사 기술 포함)은 안 다친다', () => {
+  const hit = (amount: (hp: number) => number, reason = 'attack'): BattleState => {
+    const s = running(battle());
+    const u = s.units[U('P2-Bishop')]!;
+    u.hp = 3;
+    damageUnit(s, u, amount(u.hp), reason, []);
+    return s;
+  };
+  const exact = hit((hp) => hp);
+  assert.equal(exact.units[U('P2-Bishop')]!.alive, false);
+  assert.equal(exact.units[U('P2-Bishop')]!.overkilled, undefined, '딱 0');
+  assert.deepEqual(countInjuries(exact, 'P2'), []);
+
+  const execute = hit((hp) => hp, 'execute');
+  assert.deepEqual(countInjuries(execute, 'P2'), [], '즉사는 남은 HP만큼이다');
+
+  const over = hit((hp) => hp + 1);
+  assert.equal(over.units[U('P2-Bishop')]!.overkilled, true);
+  assert.deepEqual(countInjuries(over, 'P2'), [{ officer: over.units[U('P2-Bishop')]!.officer, wounds: { overkill: true } }]);
+
+  const fire = hit((hp) => hp + 2, 'terrain');
+  assert.equal(fire.units[U('P2-Bishop')]!.overkilled, true, '지형 · 지속 피해도 같은 규칙');
+
+  const alive = hit((hp) => hp - 1);
+  assert.equal(alive.units[U('P2-Bishop')]!.overkilled, undefined, '안 쓰러지면 아무 일 없다');
 });

@@ -181,8 +181,9 @@ export interface UserDetail {
   /**
    * 지금 부상인 장수 — 서버가 `isInjured`로 가른 것. `roster`의 `injuredAt`은 나은 뒤에도 잠시 남아 있어(`syncCity`가
    * 늦게 지운다) 필드만 보면 틀린다. 화면이 회복 규칙을 다시 짓지 않게 여기서 준다.
+   * `healsAt`은 **병원에서 치료 중일 때만** 있다 — 부상은 저절로 안 낫는다(2026-12-14). `penalty`는 원인 표가 낸 깎는 양.
    */
-  injuries: { officer: string; healsAt: number; healing: boolean }[];
+  injuries: { officer: string; healsAt: number | null; healing: boolean; penalty: { might: number; intellect: number; leadership: number } }[];
   /**
    * 손대지 않으면 서버가 저절로 정산하는 시각(ms) — 정리 경고의 「그냥 두면 ○시에 같은 처리가 된다」. 정산과 같은 함수가 낸다
    * (`aiAbandonAt` · `raidAutoSurrenderAt`). 화면이 「60분 · 10분」을 다시 적지 않게 — 도적떼 응전 시간은 엑셀 값에 컬렉션이

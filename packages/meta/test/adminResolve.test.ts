@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Intent, OfficerId, PieceType } from '@samchess/rules';
 import {
-  AI_ABANDON_MS, BASIC_TUTORIALS, SORTIE_TUTORIALS, HEAL_MS, INJURY_RECOVER_MS, ROOM_CYCLE_MS, aiAbandonAt, academyTopics, appendAiIntents, applyResolution,
+  AI_ABANDON_MS, BASIC_TUTORIALS, SORTIE_TUTORIALS, HEAL_MS, ROOM_CYCLE_MS, aiAbandonAt, academyTopics, appendAiIntents, applyResolution,
   applyStartResearch, createProfile, forfeitAiBattle, freeRooms, hospitalWards, initialBuildings, injuryHealsAt,
   isInjured, matchAiBattle, newInstance, parseResolution, raidAutoSurrenderAt, researchedUpgrades, setGuards, startAiBattle, startRaid,
   syncAiBattle, syncRaid,
@@ -138,17 +138,16 @@ describe('태학 — doneAt은 지금, startedAt은 안 옮긴다', () => {
   });
 });
 
-describe('부상 — 낫는 시각을 지금으로 당긴다(필드는 남긴다)', () => {
-  it('자연 회복 중 — 지금 낫고, 지금 전에는 여전히 부상', () => {
+describe('부상 — 지금 낫게 한다', () => {
+  it('병원 밖의 부상 — 저절로 안 낫으니(2026-12-14) 자국을 지운다', () => {
     const p = city();
-    const injured = { ...p, roster: { ...p.roster, [O('gwan-u')]: { ...p.roster[O('gwan-u')]!, injuredAt: T0 } } };
+    const injured = { ...p, roster: { ...p.roster, [O('gwan-u')]: { ...p.roster[O('gwan-u')]!, injuredAt: T0, wounds: { overkill: true } as const } } };
     const now = T0 + 10 * MIN;
     const after = applyResolution(injured, { kind: 'injury', officer: 'gwan-u' }, now);
     const inst = after.roster[O('gwan-u')]!;
-    assert.equal(inst.injuredAt, now - INJURY_RECOVER_MS, '필드는 남고 시각만 옮긴다');
-    assert.equal(injuryHealsAt(inst), now);
+    assert.equal(inst.injuredAt, undefined);
+    assert.equal(inst.wounds, undefined);
     assert.equal(isInjured(inst, now), false);
-    assert.equal(isInjured(inst, now - 1), true, '지금 전에 시작한 판에서는 부상 그대로');
   });
 
   it('치료 중 — 방의 해제 시각도 같이 옮겨 짝이 유지된다(쿨타임은 남는다)', () => {
@@ -156,7 +155,7 @@ describe('부상 — 낫는 시각을 지금으로 당긴다(필드는 남긴다
     const healingAt = T0 + 30_000;
     const healing = {
       ...p,
-      roster: { ...p.roster, [O('gwan-u')]: { ...p.roster[O('gwan-u')]!, injuredAt: T0, healingAt } },
+      roster: { ...p.roster, [O('gwan-u')]: { ...p.roster[O('gwan-u')]!, injuredAt: T0, wounds: { overkill: true } as const, healingAt } },
       hospitalBusy: [healingAt + ROOM_CYCLE_MS],
     };
     assert.equal(hospitalWards(healing, healingAt + 1)[0]?.state, 'healing');

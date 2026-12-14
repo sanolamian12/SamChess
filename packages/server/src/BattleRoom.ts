@@ -27,7 +27,7 @@
 
 import { Room } from '@colyseus/core';
 import type { Client } from '@colyseus/core';
-import { RECONNECT_GRACE_MS, countFallen, countKills, countWounded } from '@samchess/rules';
+import { RECONNECT_GRACE_MS, countInjuries, countKills } from '@samchess/rules';
 import type { Side } from '@samchess/rules';
 import { WAR_JOIN_MS, rosterPower } from '@samchess/meta';
 import type { LiveRoomSummary } from '@samchess/meta';
@@ -265,8 +265,8 @@ export class BattleRoom extends Room {
         uid, result: winner === null ? 'draw' : side === winner ? 'win' : 'lose', seed: this.seed,
         picks: mine.entries.map((e) => ({ officer: e.officer, piece: e.piece })),
         kills: countKills(room.battle, side),
-        fallen: countFallen(room.battle, side),
-        wounded: countWounded(room.battle, side),
+        // 이 판에서 다친 장수와 원인(2026-12-14 — Overkill · 일기토 · 설전)
+        injuries: countInjuries(room.battle, side),
         // 인원 3 ~ 5명 한 모델(2026-11-30 부대 통합) — 선전포고 판은 4명 부대도 선다
         power: { mine: rosterPower(mine.entries), theirs: rosterPower(theirs.entries) },
         opponentId: theirs.playerId, mySquad: mine.squadId ?? null, theirSquad: theirs.squadName,

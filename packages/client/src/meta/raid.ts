@@ -48,7 +48,7 @@ async function post(path: string, body: unknown): Promise<PlayerProfile> {
 }
 
 /** [지금 전투] — 서버가 시드를 내고 그날의 도적떼를 써 버린다. 판의 설정은 받은 프로필에서 만든다 */
-export const startRaidOnServer = (): Promise<PlayerProfile> => post('/raid/start', {});
+export const startRaidOnServer = (wire = false): Promise<PlayerProfile> => post('/raid/start', wire ? { wire: true } : {});
 
 /** [항복] */
 export const surrenderRaidOnServer = (): Promise<PlayerProfile> => post('/raid/surrender', {});

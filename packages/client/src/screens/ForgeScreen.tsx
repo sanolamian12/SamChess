@@ -4,8 +4,9 @@
  * 태학(`AcademyScreen`)과 같은 틀이다 — 위는 **현황판**(대장간 레벨 · 연구한 병기 · 연구 중), 아래는 **명령 판**
  * ([연구하기] / 연구 중이면 붉은 [연구 취소]). 다른 것은 둘이다.
  *
- * 1. **한 번에 그 레벨의 몫을 고른다** — 대장간 Lv*L*이면 병기 *L*개(도시 증축의 건물 고르기처럼). 판의 후보는
- *    해금 레벨 ≤ *L*이고 아직 연구 안 한 것(`forgeCandidates`). 몫을 다 채워야 [연구 시작]이 켜진다.
+ * 1. **레벨마다 셋 중 하나** (2026-12-14 기획자 — 태학과 같은 결) — 판의 후보는 그 레벨에서 열리는 병기 셋
+ *    (`forgeCandidates`), 하나를 고르면 [연구 시작]이 켜진다. 다른 것을 누르면 고른 것이 바뀐다.
+ *    장터 [도시 물자]의 「대장간 연구 초기화」(금화 10)로 되돌리면 전에 끝냈던 레벨까지는 즉시 끝난다.
  * 2. **축하는 대장간에서 한 번** — 끝나면 대장간에 들어왔을 때 축하 화면이 뜨고, [확인](`POST /forge/ack`) 뒤부터 장터에
  *    진열된다. 병기 1개는 가운데 · 2개는 좌우 · 3개 이상은 삼각형으로 서고, 아래에 붓선 줄이 병기마다 하나.
  *    대장간 밖에서는 대장장이가 부른다(`ForgeCall`, `forgeSeen.ts`).
@@ -19,7 +20,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { equipmentById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
-  FORGE_RESEARCH_MS, applyAckForge, canStartForgeResearch, forgeCandidates, forgeLevel, forgeOf, forgeQuota,
+  FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, applyAckForge, canStartForgeResearch, forgeCandidates, forgeLevel, forgeOf, forgeQuota,
+  isInstantForgeResearch,
   forgeResearchMs, forgeResearchRemainingMs, nextForgeResearch, syncCity,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
@@ -140,7 +142,8 @@ export function ForgeScreen({ profile, onBack, onChange }: {
   // 레벨 차례 · 진열 순서로 — 끝낸 순서가 아니라 병기의 자리대로
   const done = useMemo(() => state.done.flatMap((d) => d.items).map((id) => equipmentById.get(id)).filter((x): x is ItemData => !!x)
     .sort((a, b) => a.unlockLevel - b.unlockLevel || a.order - b.order), [state.done]);
-  const total = equipmentById.size;
+  /** 레벨마다 하나라 대장간 최고 레벨 수 — 병기 열다섯 중 다섯만 연구한다 (2026-12-14) */
+  const total = FORGE_MAX_LEVEL;
 
   /*
    * **남은 시간이 0이 되는 순간에 정산한다** — `App.tsx`도 그 순간에 한 번 더 정산하지만, 화면이 대장간에 있으면 축하가 바로 떠야 한다.
@@ -164,6 +167,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
   const pickLevel = next.state === 'open' ? next.level : null;
   const quota = pickLevel !== null ? forgeQuota(pickLevel) : 0;
   const candidates = pickLevel !== null ? forgeCandidates(profile, pickLevel) : [];
+  const instant = pickLevel !== null && isInstantForgeResearch(profile, pickLevel);
 
   /** 서버에 시키고 받은 프로필로 갈아 끼운다 — 못 닿았으면 아무것도 안 바뀌었다고 말한다 */
   const run = (call: () => Promise<PlayerProfile | null>, after?: () => void): void => {
@@ -189,7 +193,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
 
   const openPick = (): void => { setError(null); setPicked([]); setModal('pick'); };
   const toggle = (id: string): void => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id)
-    : cur.length >= quota ? cur : [...cur, id]));
+    : cur.length < quota ? [...cur, id] : quota === 1 ? [id] : cur));
   const pickedCheck = picked.length === quota ? canStartForgeResearch(profile, picked) : null;
   const openPeek = (id: string): void => {
     const el = statusRef.current;
@@ -284,7 +288,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
               <div className="frg-rs-list">
                 {candidates.map((item) => {
                   const on = picked.includes(item.id);
-                  const full = !on && picked.length >= quota;
+                  const full = !on && quota > 1 && picked.length >= quota;
                   return (
                     <button key={item.id} className={`opt lv-tactic-row frg-rs-row${on ? ' on' : ''}`} data-item={item.id}
                       data-picked={on ? '1' : '0'} disabled={full} onClick={() => toggle(item.id)}>
@@ -303,8 +307,8 @@ export function ForgeScreen({ profile, onBack, onChange }: {
                   disabled={picked.length !== quota || busy || (pickedCheck !== null && !pickedCheck.ok)}
                   title={pickedCheck && !pickedCheck.ok ? reasonText(pickedCheck) : undefined}
                   onClick={() => run(() => startForgeResearchOnServer(picked), () => setModal(null))}>
-                  {/* 「연구 시작 ( ⏳ 1시간 )」 — 태학과 같은 모래시계 · 같은 글 */}
-                  <>{t('forge.pick.start')} ( <img className="acd-timer" src="blacksmith/timer.png" alt="" /> <Sentence k="academy.pick.hours" vars={{ time: <Span base={FORGE_RESEARCH_MS} now={forgeResearchMs(profile, now)} /> }} /> )</>
+                  {/* 「연구 시작 ( ⏳ 10분 )」 — 태학과 같은 모래시계 · 같은 글. 초기화 뒤 전에 끝냈던 레벨이면 「즉시 완료」 */}
+                  {instant ? t('academy.pick.startInstant') : <>{t('forge.pick.start')} ( <img className="acd-timer" src="blacksmith/timer.png" alt="" /> <Sentence k="academy.pick.hours" vars={{ time: <Span base={FORGE_RESEARCH_MS} now={forgeResearchMs(profile, now)} /> }} /> )</>}
                 </button>
                 {/* 연구 시간을 줄인 컬렉션의 인장 — 단추 안에는 단추를 못 넣어 옆에 선다 */}
                 <CityBonusMark profile={profile} keys={['forge']} atMs={now} />

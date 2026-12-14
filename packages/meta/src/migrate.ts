@@ -32,7 +32,7 @@
 
 import { BUILDINGS, TACTICS, equipmentById, officerById, tacticById, tacticsForLevel } from '@samchess/data';
 import type { BuildingId, Grade } from '@samchess/data';
-import { MAX_BANDITS, SQUAD_MAX } from '@samchess/rules';
+import { MAX_BANDITS, SQUAD_MAX, parseWounds } from '@samchess/rules';
 import type { Intent, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
 import { MARKET_ITEM_IDS, fitCarry, isCarriedBattle } from './market.ts';
 import { PROFILE_VERSION, checkGrowth, foldSurplus, settleLegacyBox } from './profile.ts';
@@ -168,6 +168,8 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   if (raid) profile.raid = raid;
   // 도적떼를 막아 낸 횟수(2026-12-10) — 더해지기만 해서 버전을 안 올린다. **여기 없으면 읽을 때마다 0으로 돌아간다**
   if (Number.isSafeInteger(raw.raidWins) && (raw.raidWins as number) > 0) profile.raidWins = raw.raidWins as number;
+  // 철조망(2026-12-14) — 더해지기만 해서 버전을 안 올린다. **여기 없으면 읽을 때마다 산 것이 사라진다**
+  if (Number.isSafeInteger(raw.raidWire) && (raw.raidWire as number) > 0) profile.raidWire = raw.raidWire as number;
   // AI 대전(2026-10-15) — **여기 없으면 서버가 읽을 때마다 버려 같은 판을 다시 정산할 수 있게 된다**
   const aiBattle = readAiBattle(raw.aiBattle);
   // v8 이하의 판은 옛 칸으로 싸우던 판 — 부대가 버려졌으니 부대 없이 나간 판(`null`)이다
@@ -258,14 +260,27 @@ function migrateInstance(officer: OfficerId, value: unknown, version: number): O
     // 부상 두 필드 (GDD §5.7, 2026-09-04에 더해졌다). **되접기가 이 둘을 빠뜨리고 있었다**
     // (2026-09-17에 잡았다) — 서버는 계정을 읽을 때마다 여기를 지나므로 **다친 장수가
     // 다음 읽기에서 조용히 나았다.** 병영의 「부상」 표시를 시험하려고 부상을 심었는데
-    // 화면이 「건강」을 띄워서 드러났다. 낫는 시각이 지났는지는 `isInjured()`가 본다.
-    ...(finiteNum((value as { injuredAt?: unknown }).injuredAt) !== null
-      ? { injuredAt: finiteNum((value as { injuredAt?: unknown }).injuredAt)! } : {}),
-    ...(finiteNum((value as { healingAt?: unknown }).healingAt) !== null
-      ? { healingAt: finiteNum((value as { healingAt?: unknown }).healingAt)! } : {}),
-    // 컬렉션 치료 감소율 (2026-10-15) — 빠뜨리면 읽을 때마다 버려져 치료가 조용히 1분으로 돌아간다
-    ...(finiteNum((value as { healCut?: unknown }).healCut) !== null
-      ? { healCut: finiteNum((value as { healCut?: unknown }).healCut)! } : {}),
+    // 화면이 「건강」을 띄워서 드러났다. 병원 치료가 끝났는지는 `isInjured()`가 본다.
+    // **원인(`wounds`, 2026-12-14)이 없는 옛 부상은 나은 것으로 접는다** — 그때는 60분이면 저절로 나았고
+    // 원인을 알 길이 없다. 원인이 있을 때만 부상 필드 넷을 담는다
+    ...injuryFieldsOf(value),
+  };
+}
+
+/** 부상 필드 넷(시각 · 원인 · 치료 시작 · 치료 감소율) — 원인이 없으면 하나도 안 담는다 */
+function injuryFieldsOf(value: unknown): Partial<OfficerInstance> {
+  const v = value as { injuredAt?: unknown; wounds?: unknown; healingAt?: unknown; healCut?: unknown };
+  const wounds = parseWounds(v.wounds);
+  if (!wounds) return {};
+  const at = finiteNum(v.injuredAt);
+  const healing = finiteNum(v.healingAt);
+  // 컬렉션 치료 감소율 (2026-10-15) — 빠뜨리면 읽을 때마다 버려져 치료가 조용히 1분으로 돌아간다
+  const cut = finiteNum(v.healCut);
+  return {
+    ...(at !== null ? { injuredAt: at } : {}),
+    wounds,
+    ...(healing !== null ? { healingAt: healing } : {}),
+    ...(cut !== null ? { healCut: cut } : {}),
   };
 }
 
@@ -547,7 +562,7 @@ function legacyForgeItems(owned: unknown, order: unknown): string[] {
 }
 
 /**
- * 대장간 연구 — 줄 단위로 거른다. 한 레벨의 줄은 **그 레벨의 몫만큼**, 해금 레벨이 그 이하인 병기로, 다른 레벨과
+ * 대장간 연구 — 줄 단위로 거른다. 한 레벨의 줄은 **그 레벨의 몫(하나)만큼**, 해금 레벨이 정확히 그 레벨인 병기로(2026-12-14), 다른 레벨과
  * 겹치지 않게 — 하나라도 어긋나면 그 줄을 버린다(그 레벨은 다시 고르면 된다). 진행 중인 연구도 같은 잣대이고
  * 이미 끝낸 레벨이면 버린다. 남는 것이 없으면 `undefined` — 키를 안 만든다.
  */
@@ -557,7 +572,7 @@ function readForge(raw: unknown): ForgeState | undefined {
   const itemsOk = (items: unknown, level: number): items is string[] =>
     Array.isArray(items) && Number.isInteger(level) && level >= 1 && level <= FORGE_MAX_LEVEL
     && items.length === forgeQuota(level) && new Set(items).size === items.length
-    && items.every((id) => typeof id === 'string' && (equipmentById.get(id)?.unlockLevel ?? Infinity) <= level && !used.has(id));
+    && items.every((id) => typeof id === 'string' && equipmentById.get(id)?.unlockLevel === level && !used.has(id));
   const done: ForgeDone[] = [];
   for (const d of Array.isArray(raw.done) ? raw.done : []) {
     if (!isRecord(d)) continue;
@@ -580,7 +595,9 @@ function readForge(raw: unknown): ForgeState | undefined {
   const notice = (Array.isArray(raw.notice) ? raw.notice : [])
     .filter((id): id is string => typeof id === 'string' && done.some((d) => d.items.includes(id)));
   if (notice.length > 0) out.notice = [...new Set(notice)];
-  return done.length > 0 || out.research ? out : undefined;
+  const instant = num(raw.instantUntil, 0);
+  if (Number.isInteger(instant) && instant >= 1) out.instantUntil = Math.min(instant, FORGE_MAX_LEVEL);
+  return done.length > 0 || out.research || out.instantUntil ? out : undefined;
 }
 
 /**
@@ -818,6 +835,8 @@ function readRaid(raw: unknown): RaidState | undefined {
       .map((g) => ({ piece: g.piece as PieceType, officer: g.officer as OfficerId }));
     if (Number.isFinite(seed) && Number.isFinite(startedAt) && guards.length > 0) {
       out.battle = { seed: Math.floor(seed) >>> 0, startedAt: Math.floor(startedAt), guards };
+      // 철조망(2026-12-14) — **여기 없으면 읽을 때마다 떨어져 재생이 철조망 없는 판을 열고 정산이 어긋난다**
+      if (b.wire === true) out.battle.wire = true;
       // 덧붙여 둔 의도 — **여기서 안 담으면 서버가 읽을 때마다 조용히 버린다**(CLAUDE.md, 컬렉션이 밟았다).
       // 모양만 거른다(`t`가 있는 것). 맞는 수인지는 재생(`replayPrefix`)이 본다
       if (Array.isArray(b.intents)) {

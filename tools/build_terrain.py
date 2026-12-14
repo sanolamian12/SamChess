@@ -68,9 +68,19 @@ TERRAIN = {
 
 PROPS = {
     "부표": "buoy",
+    "철조망_전투판 위 한칸용": "wire",
 }
 """원본 파일명(한글) → 그림 이름. **엔진의 지형이 아니라 판 위의 그림뿐**이다 — 튜토리얼 방통 판의 부표(2026-11-02).
 지형과 같은 크기 · 같은 굽기로 `public/terrain/{이름}.png`에 나온다."""
+
+PROP_DIRS = {
+    "철조망_전투판 위 한칸용": ROOT / "assets" / "icons" / "new",
+}
+"""`assets/icons/map/`이 아닌 곳에 둔 소품 원본 — 철조망(2026-12-14, 도적단 퇴치 판의 y=6 한 줄). 그림이 칸 가로 끝까지 닿아 이어 깔면 한 줄이 된다."""
+
+STRIPS = {"wire": 512}
+"""정사각으로 채우지 않고 **위아래만 잘라** 가로 띠로 굽는 소품 → 출력 폭(px). 화면이 `TileSprite`로 행 전체에 되풀이해 깐다 —
+정사각 칸 하나에 넣으면 띠가 칸 높이의 1/4뿐이라 판 전체를 비출 때(배율 0.16) 점선으로 사라졌다."""
 
 DEFAULT_SIZE = 128
 """출력 한 변(px). 위 「왜 그냥 복사하지 않는가」 참조."""
@@ -173,6 +183,17 @@ def resize(im: Image.Image, size: int) -> Image.Image:
 def build(path: Path, size: int) -> Image.Image:
     rgba = load(path)
     return resize(square(rgba, bbox(rgba[:, :, 3])), size)
+
+
+def build_strip(path: Path, width: int) -> Image.Image:
+    """가로 띠 — 위아래 빈 곳만 잘라 내고 가로는 원본 그대로(끝까지 닿아 이어진다), 폭 `width`로 줄인다."""
+    rgba = load(path)
+    top, _, bottom, _ = bbox(rgba[:, :, 3])
+    im = Image.fromarray(rgba[top:bottom], "RGBA")
+    if im.width <= width:
+        return im
+    h = round(im.height * width / im.width)
+    return im.convert("RGBa").resize((width, h), Image.LANCZOS).convert("RGBA")
 
 
 def build_fort(force: bool) -> tuple[list[str], int, list[str]]:
@@ -298,6 +319,10 @@ def main() -> int:
         return 0
 
     found = {unicodedata.normalize("NFC", p.stem): p for p in SRC.glob("*.png")}
+    for stem, folder in PROP_DIRS.items():
+        hit = [p for p in folder.glob("*.png") if unicodedata.normalize("NFC", p.stem) == stem] if folder.is_dir() else []
+        if hit:
+            found[stem] = hit[0]
     OUT.mkdir(parents=True, exist_ok=True)
 
     made: list[tuple[str, Image.Image]] = []
@@ -313,7 +338,7 @@ def main() -> int:
         if dst.exists() and not args.force and dst.stat().st_mtime >= path.stat().st_mtime:
             skipped += 1
             continue
-        im = build(path, args.size)
+        im = build_strip(path, STRIPS[terrain]) if terrain in STRIPS else build(path, args.size)
         im.save(dst)
         made.append((terrain, im))
 

@@ -35,6 +35,12 @@ export const BANDIT_SIDE: Side = 'P2';
 export const RAID_CASTLE_CENTER: Readonly<Vec2> = { x: 12, y: 12 };
 export const RAID_CASTLE_RADIUS = 1;
 
+/**
+ * 철조망의 줄 (2026-12-14 기획자) — 중립 지대의 북쪽에서 둘째 줄(도적 진영 끝 `y 4`에서 두 칸 아래). 도적이 이 줄에 들어서거나
+ * 뛰어넘으면 걸린다. 성채(`y 11–13`)에서 멀어 도적이 파수꾼 앞에 닿기 전에 깎인다
+ */
+export const RAID_WIRE_ROW = 6;
+
 /** 진영 = 판 전체 폭 × 5행. 인원(1~5)과 무관하다 — 대전의 `인원 × 5` 폭과 다른 점이다 */
 export function raidZone(side: Side): DeployZone {
   const x1 = RAID_BOARD.x - 1;

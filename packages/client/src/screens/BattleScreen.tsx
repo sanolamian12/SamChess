@@ -48,7 +48,7 @@ import {
 import type {
   AiBattleState, BattleOutcome, BattleResult, BattleRewards, MatchOpponent, PlayerProfile, RosterPick, Squad,
 } from '@samchess/meta';
-import { bootBattle, countFallen, countKills, countWounded } from '../battle/boot.ts';
+import { bootBattle, countFallen, countInjuries, countKills } from '../battle/boot.ts';
 import { LocalTransport } from '../battle/transport.ts';
 import type { BattleTransport } from '../battle/transport.ts';
 import { settleAiBattle } from '../meta/aiBattle.ts';
@@ -234,10 +234,10 @@ export function BattleScreen({ profile, picks, seed: given, squad, opponent, onl
         // 전적 갈래 — 방에 붙은 판은 야전, 서버에 굳힌 판에 방어자가 있으면 공성전, 나머지는 세지 않는 AI 대전 (2026-10-28)
         result, opponent: online ? 'field' : ai?.defender ? 'siege' : 'ai',
         picks, kills: countKills(state, humanSide), power,
-        // HP 0으로 퇴각한 내 장수 — 승패와 무관하게 부상이 된다 (GDD §5.7)
+        // HP 0으로 퇴각한 내 장수 — 결과 화면의 「퇴각」만 본다(부상과 무관)
         fallen: countFallen(state, humanSide),
-        // 대결에 져서 다친 채 살아남은 장수 — 계정에는 같은 부상이 남는다 (GDD §3.11 R11)
-        wounded: countWounded(state, humanSide),
+        // 이 판에서 다친 장수와 원인 — Overkill · 일기토 · 설전 (GDD §5.7, 2026-12-14)
+        injuries: countInjuries(state, humanSide),
         // 시각은 **화면이 넣는다** — meta는 시계를 읽지 않는다 (C2의 군량 충전과 같은 규약)
         at: Date.now(),
         // 이력의 빈 칸 둘이 여기서 채워진다 (§4-7② — F). 내 쪽은 **칸 id**(2026-11-14), 상대 쪽은 상대의 도시 이름.

@@ -89,6 +89,8 @@ const POPUP_LEAN = 0.25;
 const DRAG_THRESHOLD_PX = 8;
 /** 시간이 깎는 HP의 아이콘 텍스처 (`tickPopup`) — `assets/icons/ui/stat/ic_stat_instakill` → `public/icons/stat/stat-instakill.png` */
 const TICK_HURT_KEY = 'tick:hurt';
+/** 철조망 띠의 높이 — 칸 높이의 몫(`drawWire`) */
+const WIRE_H = 0.8;
 /** 시간이 깎거나 채우는 HP를 띄우는 시간 (2026-11-09 기획자 — 「1초간」) */
 const TICK_POPUP_MS = 1000;
 /** 한 장수에게 한 통에 여러 번 닿으면(긴 시간 경과) 이만큼씩 늦춰 겹치지 않게 */
@@ -387,6 +389,8 @@ export class BattleScene extends Phaser.Scene {
     if (own) this.load.image('raidmap', own);
     // 부표를 세우는 판(튜토리얼 방통 판)만 그 그림을 받는다
     if (((this.registry.get('buoys') as readonly Vec2[] | undefined) ?? []).length || this.registry.get('buoyArt')) this.load.image('terrain:buoy', terrainUrl('buoy'));
+    // 철조망을 깐 도적단 판만 그 그림을 받는다(`drawWire`)
+    if (typeof this.registry.get('wireRow') === 'number') this.load.image('terrain:wire', terrainUrl('wire'));
     this.hiddenUnits = new Set((this.registry.get('hiddenUnits') as readonly UnitId[] | undefined) ?? []);
   }
 
@@ -398,6 +402,7 @@ export class BattleScene extends Phaser.Scene {
     this.poses.restFacing = screenDir(1, this.board);
     this.drawBoard();
     this.drawBuoys();
+    this.drawWire();
     this.hints = this.add.graphics().setDepth(5);
     this.marks = this.add.graphics().setDepth(15);
     if (this.registry.get('tutorialHint')) {
@@ -1327,7 +1332,7 @@ export class BattleScene extends Phaser.Scene {
       let icon: Phaser.GameObjects.Image | null = null;
       if (kind === 'heal') this.healGlint(unit, TICK_POPUP_MS, 'green');
       else {
-        const key = kind === 'fire' ? `terrain:${TERRAIN_ART.fire}` : TICK_HURT_KEY;
+        const key = kind === 'fire' ? `terrain:${TERRAIN_ART.fire}` : kind === 'wire' && this.textures.exists('terrain:wire') ? 'terrain:wire' : TICK_HURT_KEY;
         if (this.textures.exists(key)) {
           const side = CELL_H * 0.5;
           icon = this.add.image(x, y, key).setDisplaySize(side * 0.7, side * 0.7).setDepth(11).setAlpha(0);
@@ -1364,6 +1369,26 @@ export class BattleScene extends Phaser.Scene {
     }
     this.debugBuoys = buoys.length;
   }
+
+  /**
+   * 철조망 — 도적단 퇴치 판의 한 행 전체(2026-12-14, `RAID_WIRE_ROW`). 넘는 도적만 HP 절반을 잃는다(엔진의 `crossWire`).
+   * 부표와 같은 자리(지형 위 · 장수 아래). 가로 띠 그림 하나를 행 전체에 되풀이해 깐다(`TileSprite`) — 칸 높이의 `WIRE_H`.
+   * 칸마다 정사각으로 깔았더니 띠가 칸 높이의 1/4뿐이라 판 전체를 비출 때 점선으로 사라졌다.
+   * 그림은 `assets/icons/new/철조망_전투판 위 한칸용.png` → `public/terrain/wire.png`(`build_terrain.py`의 `STRIPS`).
+   */
+  private drawWire(): void {
+    const row = this.registry.get('wireRow');
+    if (typeof row !== 'number' || !this.textures.exists('terrain:wire')) return;
+    const src = this.textures.get('terrain:wire').getSourceImage() as { width: number; height: number };
+    const h = CELL_H * WIRE_H;
+    const { y } = cellCenter(0, row, this.board);
+    this.add.tileSprite(0, y, this.board.w / (h / src.height), src.height, 'terrain:wire')
+      .setOrigin(0, 0.5).setScale(h / src.height).setDepth(4);
+    this.debugWire = this.board.cols;
+  }
+
+  /** 스모크가 읽는다 — 판에 깐 철조망 칸 수 */
+  debugWire = 0;
 
   /** 판 도중에 부표를 더 세운다 — 안내의 그 차례가 열릴 때(`GuideTurn.buoys`, 2026-11-10 제갈량 판) */
   placeBuoys(buoys: readonly Vec2[]): void {

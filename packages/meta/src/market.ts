@@ -27,7 +27,7 @@
 
 import { ITEMS, itemById, marketItemsForMarket } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
-import type { OfficerId } from '@samchess/rules';
+import type { InjuryHit, OfficerId } from '@samchess/rules';
 import { buildingLevel } from './city.ts';
 import { forgeShelf, onForgeShelf } from './forge.ts';
 import type { CarriedBattle, InPlayItem, MetaResult, PlayerProfile, ReasonParams } from './types.ts';
@@ -493,9 +493,9 @@ export function injuryShielded(profile: PlayerProfile, battle: CarriedBattle): b
 }
 
 /** 부상을 입을 장수만 남긴다 — 이 판에 청낭서가 나갔으면 아무도 안 다친다 */
-export const fallenAfterShield = (
-  profile: PlayerProfile, battle: CarriedBattle, fallen: readonly OfficerId[],
-): OfficerId[] => (injuryShielded(profile, battle) ? [] : [...fallen]);
+export const injuriesAfterShield = (
+  profile: PlayerProfile, battle: CarriedBattle, hits: readonly InjuryHit[],
+): InjuryHit[] => (injuryShielded(profile, battle) ? [] : [...hits]);
 
 /** 데이터에 있는 모든 아이템 id(장터 품목 + 병기) — 되접기가 모르는 키를 거를 때 쓴다 */
 export const MARKET_ITEM_IDS: ReadonlySet<string> = new Set(ITEMS.map((m) => m.id));

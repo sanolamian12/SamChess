@@ -46,8 +46,8 @@ import { SKIP_TO_WIN } from './timing.ts';
 import { roll, shuffle } from './rng.ts';
 import {
   SIDES, SQUAD_MAX, SQUAD_MIN,
-  actingAs, aliveUnits, baseStats, byTurnRank, duelRulesOn, checkEnd, checkGoals, checkSupplyTaken, consumeCharge, controllingSide, damageUnit, effectSide, endBattle, findStatus, hasStatus, healUnit,
-  checkTimeLimit, defaultDeployPos, deployZoneOf, inZone, injuredValue, isOver, legalMovesFor, legalTargetsFor,
+  actingAs, aliveUnits, baseStats, byTurnRank, duelRulesOn, checkEnd, checkGoals, checkSupplyTaken, consumeCharge, crossWire, controllingSide, damageUnit, effectSide, endBattle, findStatus, hasStatus, healUnit,
+  checkTimeLimit, defaultDeployPos, deployZoneOf, inZone, isOver, legalMovesFor, legalTargetsFor,
   maskMovesFor, officerStats, other,
   removeStatus, resolveAttack, samePos, threatRangeFor, uniqueSkillCost, unitAt, unitsOf, wtBaseOf,
 } from './state.ts';
@@ -57,8 +57,9 @@ import {
   tacticMpCost, terrainSucceeds,
 } from './effects.ts';
 import { hasSkillScript, runSkillScript } from './scripts.ts';
-import { GUARD_SIDE, MAX_BANDITS, RAID_BOARD, RAID_CASTLE_CENTER, raidCastle, raidDefaultPositions } from './raid.ts';
+import { GUARD_SIDE, MAX_BANDITS, RAID_BOARD, RAID_CASTLE_CENTER, RAID_WIRE_ROW, raidCastle, raidDefaultPositions } from './raid.ts';
 import { siegeCastle } from './siege.ts';
+import { hasWounds } from './wounds.ts';
 
 export * from './state.ts';
 export * from './duel.ts';
@@ -100,7 +101,7 @@ function buildUnit(
   // **부상은 통솔력도 깎는다** → `WT = 190 − 통솔력`이 늘어 차례가 늦게 온다.
   // 판 안에서 안 바뀌므로 여기서 한 번 계산해 둔다 (`officerStats()` 참조)
   // 컬렉션의 통솔 보너스도 여기 들어간다 — 읽는 식은 `officerStats()`와 같은 `baseStats()` 하나다
-  const { leadership } = baseStats(entry.officer, bonuses, !!entry.injured);
+  const { leadership } = baseStats(entry.officer, bonuses, entry.injured);
   // 들고 온 것의 WT 몫은 **기준값에 얹는다** — 화면이 `wtBase`를 그대로 그리므로
   // 여기서 얹어야 「왜 빠른지」가 보인다. HP에 따라 바뀌는 몫(절영)만 매 턴
   // 다시 잰다(`wtHeldAdjust()`). 대결에 져서 다칠 때 다시 재는 자리와 같은 식이다(`wtBaseOf`)
@@ -126,7 +127,7 @@ function buildUnit(
     uniqueSkillUses: officer.uniqueSkill ? 1 : 0,
     alive: true,
     // 화면이 「이 유닛은 부상」을 말할 수 있게 그대로 싣는다 (GDD §5.7)
-    ...(entry.injured ? { injured: true } : {}),
+    ...(hasWounds(entry.injured) ? { injured: { ...entry.injured } } : {}),
     ...(bonuses.length ? { bonuses: [...bonuses] } : {}),
   };
 }
@@ -284,6 +285,7 @@ export function createBattle(config: BattleConfig): BattleState {
     ...(setup?.goals ? { goals: setup.goals } : {}),
     ...(duels ? { duels: true as const } : {}),
     ...(config.policy ? { policy: config.policy } : {}),
+    ...(raid && config.wire ? { wireRow: RAID_WIRE_ROW } : {}),
     // 튜토리얼에는 배치 · 정찰이 없다 — 자리가 정해져 있어 곧장 시간이 흐른다(데모 판과 같은 시작)
     phase: setup ? 'running' : 'deploy',
     time: 0,
@@ -873,6 +875,7 @@ export function apply(state: BattleState, side: Side, intent: Intent): { state: 
       events.push({ e: 'moved', unit: unit.id, from, to: unit.pos });
       // 군량고 탈취 — 위치가 바뀌는 자리는 여기 하나다(넉백 · 순간이동 효과가 없다)
       checkSupplyTaken(s, unit, events);
+      crossWire(s, unit, from, events);
       break;
     }
 

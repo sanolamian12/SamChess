@@ -28,11 +28,11 @@
 
 import { RAID } from '@samchess/data';
 import { GUARD_SIDE, banditRoster, raidMode, replayPrefix } from '@samchess/rules';
-import type { BattleConfig, BattleState, Intent, OfficerId, Side } from '@samchess/rules';
+import type { BattleConfig, BattleState, InjuryHit, Intent, OfficerId, Side } from '@samchess/rules';
 import { unitSumPower } from './power.ts';
-import { applyInjuries, buildingLevel } from './city.ts';
+import { applyInjuries, buildingLevel, recoverBenched } from './city.ts';
 import { cityBonus } from './cityBonus.ts';
-import { fallenAfterShield, settleCarried } from './market.ts';
+import { injuriesAfterShield, settleCarried } from './market.ts';
 import { grantBattleRewards, rewardSpecOf } from './rewards.ts';
 import type { RewardKey, RewardSpec } from './rewards.ts';
 import { toRosterEntries } from './roster.ts';
@@ -399,6 +399,33 @@ export function raidWinsOf(profile: PlayerProfile): number {
   return profile.raidWins ?? 0;
 }
 
+// ── 철조망 (2026-12-14 기획자) ─────────────────────────────
+
+/** 철조망 한 개의 값 — 장터 [도시 물자]에서 산다 */
+export const RAID_WIRE_GOLD = 1;
+/** 쌓아 둘 수 있는 수 — 한 판에 하나씩 쓰므로 넉넉하다. 상한은 「잘못 눌러 금화를 다 쓰는」 것만 막는다 */
+export const RAID_WIRE_MAX = 99;
+
+/** 가진 철조망 수 (`PlayerProfile.raidWire`, 없으면 0) */
+export const raidWireOf = (profile: PlayerProfile): number => profile.raidWire ?? 0;
+
+/** 철조망을 살 수 있나 — 농지가 있어야 쓸 데가 있다 */
+export function canBuyRaidWire(profile: PlayerProfile): MetaResult {
+  if (buildingLevel(profile, 'farm') < 1) return no('농지가 없습니다 — 철조망은 농지의 도적단 퇴치에 씁니다', 'wire.noFarm');
+  if (raidWireOf(profile) >= RAID_WIRE_MAX) return no(`철조망을 더 둘 자리가 없습니다 — ${RAID_WIRE_MAX}개`, 'wire.full', { max: RAID_WIRE_MAX });
+  if (profile.gold < RAID_WIRE_GOLD) {
+    return { ok: false, reason: `금화가 부족합니다 — ${profile.gold}/${RAID_WIRE_GOLD}`, code: 'market.notEnoughGold', params: { have: profile.gold, need: RAID_WIRE_GOLD } };
+  }
+  return { ok: true };
+}
+
+/** 철조망 하나를 산다 — 금화 · 재고 둘 다 서버 소유라 **부르는 자리는 서버다**(`POST /market/wire`) */
+export function applyBuyRaidWire(profile: PlayerProfile): PlayerProfile {
+  const check = canBuyRaidWire(profile);
+  if (!check.ok) rejectWith(check);
+  return { ...profile, gold: profile.gold - RAID_WIRE_GOLD, raidWire: raidWireOf(profile) + 1 };
+}
+
 // ── 전투 (서버) ─────────────────────────────────────────────
 
 /** [지금 전투]를 누를 수 있는가 */
@@ -420,13 +447,20 @@ export function canStartRaid(profile: PlayerProfile, nowMs: number): MetaResult 
  * 하루 한 번에 참가비도 없어 AI 대전보다 유인이 크다. 파수꾼도 여기서 굳힌다 —
  * 전투 중에 농지 화면에서 바꿔도 재생 검증은 시작할 때의 편성으로 판을 다시 만든다.
  */
-export function startRaid(profile: PlayerProfile, nowMs: number, seed: number): PlayerProfile {
+export function startRaid(profile: PlayerProfile, nowMs: number, seed: number, wire = false): PlayerProfile {
   const check = canStartRaid(profile, nowMs);
   if (!check.ok) rejectWith(check);
+  // 철조망 (2026-12-14) — 판이 열리는 순간 재고에서 하나 빠진다. 돌려주지 않는다(항복 · 패배여도)
+  if (wire && raidWireOf(profile) < 1) rejectWith({ reason: '철조망이 없습니다', code: 'wire.none' });
+  const stock = wire ? raidWireOf(profile) - 1 : raidWireOf(profile);
   const raid = profile.raid!;
   return {
     ...profile,
-    raid: { ...raid, status: 'fighting', battle: { seed: seed >>> 0, startedAt: Math.floor(nowMs), guards: guardsOf(profile) } },
+    ...(wire ? { raidWire: stock } : {}),
+    raid: {
+      ...raid, status: 'fighting',
+      battle: { seed: seed >>> 0, startedAt: Math.floor(nowMs), guards: guardsOf(profile), ...(wire ? { wire: true as const } : {}) },
+    },
   };
 }
 
@@ -440,12 +474,13 @@ export function startRaid(profile: PlayerProfile, nowMs: number, seed: number): 
 export function raidBattleConfig(profile: PlayerProfile): BattleConfig & { humanSide: Side } {
   const raid = profile.raid;
   if (raid?.status !== 'fighting' || !raid.battle) throw new Error('진행 중인 도적떼 전투가 없습니다');
-  const { seed, startedAt, guards } = raid.battle;
+  const { seed, startedAt, guards, wire } = raid.battle;
   return {
     matchId: `raid-${raid.day}-${seed}`,
     seed,
     mode: raidMode(guards.length),
     scenario: 'raid',
+    ...(wire ? { wire: true } : {}),
     rosters: { P1: toRosterEntries(profile, guards, startedAt), P2: banditRoster(raid.bandits) },
     humanSide: GUARD_SIDE,
   };
@@ -470,7 +505,7 @@ export function resumeRaidState(profile: PlayerProfile, intents: readonly Intent
   const { humanSide, ...config } = raidBattleConfig(profile);
   return replayPrefix({
     matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
-    humanSide, rosters: config.rosters, deploy: null, humanIntents: intents,
+    humanSide, rosters: config.rosters, deploy: null, humanIntents: intents, ...(config.wire ? { wire: true } : {}),
   });
 }
 
@@ -501,8 +536,8 @@ export interface RaidBattleEnd {
   winner: Side | null;
   /** 판이 끝났을 때 살아 있는 도적 수 */
   banditsAlive: number;
-  /** HP 0으로 퇴각한 파수꾼 — 부상이 된다 */
-  fallen: readonly OfficerId[];
+  /** 이 판에서 다친 파수꾼과 원인(`countInjuries`) — 부상이 된다 */
+  injuries: readonly InjuryHit[];
 }
 
 /**
@@ -519,9 +554,11 @@ export function settleRaid(profile: PlayerProfile, end: RaidBattleEnd, nowMs: nu
   const raid = profile.raid;
   if (raid?.status !== 'fighting' || !raid.battle) throw new Error('진행 중인 도적떼 전투가 없습니다');
   const at = Math.floor(nowMs);
-  // 청낭서를 들고 나간 파수꾼은 빠진다 (2026-09-23, GDD §6.5)
-  const hurt = fallenAfterShield(profile, 'raid', end.fallen);
-  let next = hurt.length ? applyInjuries(profile, hurt, at) : profile;
+  // 안 나간 부상 장수는 낫고(2026-12-14 기획자 — 도적떼도 한 판이다), 다친 파수꾼은 부상이 된다.
+  // 청낭서를 들고 나간 판은 아무도 안 다친다 (2026-09-23, GDD §6.5)
+  let next = recoverBenched(profile, raid.battle.guards.map((g) => g.officer), at);
+  const hurt = injuriesAfterShield(next, 'raid', end.injuries);
+  if (hurt.length) next = applyInjuries(next, hurt, at);
 
   if (end.winner === GUARD_SIDE) {
     const { profile: rewarded, rewards } = grantBattleRewards(next, RAID_WIN_REWARD, raid.battle.seed, 'raid');

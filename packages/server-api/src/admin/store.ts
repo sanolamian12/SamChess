@@ -12,7 +12,7 @@ import { CityNameTakenError, mutateProfile, syncAtServer } from '../profileStore
 import { grantsOfAccount } from '../grants.ts';
 import { defenseSummary } from '../defense.ts';
 import {
-  ADMIN_ROLES, MAIL_TTL_MS, adminPlayStatus, aiAbandonAt, poolCap, defenseResultOf, applyForceRenameCity, changedProfileFields, forceRenameMail, normalizeCityName, csCheck, csDayStartMs, csUsageFromAudit, hasPermission, injuryHealsAt, isGrantCapped,
+  ADMIN_ROLES, MAIL_TTL_MS, adminPlayStatus, aiAbandonAt, poolCap, defenseResultOf, applyForceRenameCity, changedProfileFields, forceRenameMail, normalizeCityName, csCheck, csDayStartMs, csUsageFromAudit, hasPermission, injuryHealsAt, injuryPenaltyOf, isGrantCapped,
   isInjured, migrateProfile, raidAutoSurrenderAt, roleForbiddenMessage, BUILD_CITY_LEVEL, upgradeChecklist, battleWinsOf,
 } from '@samchess/meta';
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
@@ -149,7 +149,7 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
     profile,
     injuries: Object.entries(profile?.roster ?? {})
       .filter(([, inst]) => isInjured(inst, now))
-      .map(([officer, inst]) => ({ officer, healsAt: injuryHealsAt(inst)!, healing: inst.healingAt !== undefined })),
+      .map(([officer, inst]) => ({ officer, healsAt: injuryHealsAt(inst), healing: inst.healingAt !== undefined, penalty: injuryPenaltyOf(inst) })),
     autoResolveAt: { aiBattle: profile ? aiAbandonAt(profile) : null, raid: profile ? raidAutoSurrenderAt(profile) : null },
     poolCap: profile ? poolCap(profile) : null,
     play: profile ? adminPlayStatus(profile) : null,

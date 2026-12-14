@@ -40,6 +40,7 @@ import { rankingBackdrop } from './backdrop.ts';
 import { stripBackArrow, useRankingBoard } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon } from './GameIcon.tsx';
+import { HeadPanel } from './HeadPanel.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { BlinkGlow } from './BlinkGlow.tsx';
 import { t } from '../i18n/index.ts';
@@ -79,24 +80,18 @@ function detailText(profile: PlayerProfile, board: RankBoard): string {
 }
 
 /**
- * 머리 판 — 공용 머리 판(장터 · 병영의 `.mkt-status`)에 세 칸, 칸마다 [메달] … 순위 (2026-12-09 기획자).
+ * 머리 판 — 공용 머리 판(`HeadPanel`, 장터 · 병영의 `.mkt-status`)에 세 칸, 칸마다 [메달] … 순위 (2026-12-09 기획자).
  * 대자보는 이 한 줄, 랭킹은 `detail`로 아랫줄(내 기록)을 하나 더 단다.
  */
 export function RankHead({ profile, ranks, detail = false }: {
   profile: PlayerProfile; ranks: MyRanks | null; detail?: boolean;
 }): React.JSX.Element {
   return (
-    <section className={`place-panel mkt-status brd-head${detail ? ' brd-head-2' : ''}`} data-field="board">
-      {RANK_BOARDS.map((b) => (
-        <span key={b} className="brd-cell" data-mine={b}>
-          <span className="brd-line">
-            <GameIcon name={BOARD_ICON[b]} label={t(BOARD_TITLE[b])} />
-            <b className="brd-rank" data-field="rank">{rankText(myScore(profile, b) === null ? null : ranks?.[b])}</b>
-          </span>
-          {detail && <span className="brd-sub" data-field="detail">{detailText(profile, b)}</span>}
-        </span>
-      ))}
-    </section>
+    <HeadPanel field="board" sub={detail} cells={RANK_BOARDS.map((b) => ({
+      key: b, icon: BOARD_ICON[b], label: t(BOARD_TITLE[b]),
+      value: rankText(myScore(profile, b) === null ? null : ranks?.[b]),
+      ...(detail ? { sub: detailText(profile, b) } : {}),
+    }))} />
   );
 }
 

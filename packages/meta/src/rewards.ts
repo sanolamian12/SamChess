@@ -40,8 +40,8 @@ import { ECONOMY, OFFICERS } from '@samchess/data';
 import { hash32 } from '@samchess/rules';
 import type { Grade, OfficerId } from '@samchess/rules';
 import { addCard, ownedOfficers, poolSeatsFree } from './profile.ts';
-import { applyInjuries, grainCap } from './city.ts';
-import { fallenAfterShield } from './market.ts';
+import { applyInjuries, grainCap, recoverBenched } from './city.ts';
+import { injuriesAfterShield } from './market.ts';
 import { carriedOf } from './types.ts';
 import { MATCH_BAND, winChance } from './power.ts';
 import { MATCH_LOG_CAP, accountKey, bumpTally } from './records.ts';
@@ -203,20 +203,17 @@ export function applyBattleResult(
   // ── 누적 승리 (2026-11-14) — 증축 조건. **AI 대전도 센다**(위 전적과 다르다) ──
   if (result === 'win') next.battleWins = battleWinsOf(profile) + 1;
 
-  // ── 부상 (GDD §5.7, 2026-09-04) ──
+  // ── 부상 (GDD §5.7, 2026-12-14 기획자 개편) ──
   //
-  // **승패와 무관하다** — 「HP 0으로 퇴각했다」가 곧 부상이라 별도 판정이 없다.
-  // 시각은 `outcome.at`을 그대로 쓴다(meta에 시계를 들이지 않는다). 헌제를
-  // 거르는 것도 중첩을 막는 것도 `applyInjuries()` 안에 있다.
-  // **청낭서를 들고 나간 장수는 빠진다** (2026-09-23, GDD §6.5) — 무엇이 나갔는지는
+  // **먼저 낫게 하고 그다음 다치게 한다** — 이 판에 안 나간 부상 장수는 낫는다(`recoverBenched`), 나간 장수는 그대로다.
+  // 다치는 것은 승패와 무관하고 원인(Overkill · 일기토 · 설전)은 판의 끝(`countInjuries`)이 낸다. 시각은 `outcome.at`
+  // (meta에 시계를 들이지 않는다). 헌제를 거르는 것도 원인을 합치는 것도 `applyInjuries()` 안에 있다.
+  // **청낭서를 들고 나간 판은 아무도 안 다친다** (2026-09-23, GDD §6.5) — 무엇이 나갔는지는
   // `marketInPlay`가 들고 있고, 이 정산 뒤에 `settleCarried()`가 비운다. **이 판(`opponent`)에 든 것만** 본다 —
   // 같은 장수가 도적떼에 든 청낭서는 이 판을 안 지킨다(2026-10-21)
-  // 대결에 져서 다친 장수(GDD §3.11 R11)도 같은 부상이다 — 둘에 함께 들었으면 한 번만
-  const injured = [...new Set([...(outcome.fallen ?? []), ...(outcome.wounded ?? [])])];
-  if (injured.length) {
-    const hurt = fallenAfterShield(next, carriedOf(opponent), injured);
-    if (hurt.length) next = applyInjuries(next, hurt, outcome.at);
-  }
+  next = recoverBenched(next, outcome.picks.map((p) => p.officer), outcome.at);
+  const hurt = injuriesAfterShield(next, carriedOf(opponent), outcome.injuries ?? []);
+  if (hurt.length) next = applyInjuries(next, hurt, outcome.at);
 
   // ── 이력 한 줄 (DB 한 행) — AI 대전은 안 남긴다 ──
   if (opponent === 'ai') return grantBattleRewards(next, rewardKey(result, rewardTier(outcome.power)), seed, winKindOf(opponent));

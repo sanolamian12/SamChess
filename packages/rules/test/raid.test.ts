@@ -11,7 +11,7 @@ import { autoBattle, takeTurn } from '../src/ai.ts';
 import { controllingSide, deployZoneOf } from '../src/state.ts';
 import { replayLocalMatch } from '../src/replay.ts';
 import {
-  BANDIT_SIDE, GUARD_SIDE, MAX_BANDITS, RAID_BOARD, RAID_CASTLE_CENTER,
+  BANDIT_SIDE, GUARD_SIDE, MAX_BANDITS, RAID_BOARD, RAID_CASTLE_CENTER, RAID_WIRE_ROW,
   banditRoster, raidDefaultPositions, raidMode, raidZone,
 } from '../src/raid.ts';
 import type { BattleState, Intent, RosterEntry } from '../src/types.ts';
@@ -242,4 +242,62 @@ test('재생 검증 — 도적떼 판도 사람의 의도만으로 같은 결말
   // scenario를 빼고 재생하면 같은 판이 아니다 — 인원 규칙부터 어긋난다
   const { scenario: _, ...asDuel } = cfg;
   assert.throws(() => replayLocalMatch({ ...asDuel, humanSide: 'P1', rosters, deploy: null, humanIntents }));
+});
+
+// ── 철조망 (2026-12-14 기획자) ─────────────────────────────────
+
+test('철조망 — 도적이 줄을 처음 넘어서면 지금 HP의 절반(내림)을 잃고, 장수마다 한 번뿐이다', () => {
+  const wired = createBattle({
+    matchId: 'raid-wire', seed: 1, mode: raidMode(1), scenario: 'raid', wire: true,
+    rosters: { P1: [R('yu-bi', 'King')], P2: banditRoster(5) },
+  });
+  assert.equal(wired.wireRow, RAID_WIRE_ROW);
+  assert.equal(raid([R('yu-bi', 'King')], 5).wireRow, undefined, '안 사면 줄이 없다');
+
+  // 줄 앞(y 5)에서 한 칸 내려와 줄에 선다
+  let s = giveControl(place(wired, { 'P2-King': { x: 3, y: RAID_WIRE_ROW - 1 } }), U('P2-King'));
+  const hp = s.units[U('P2-King')]!.hp;
+  const r = apply(s, BANDIT_SIDE, { t: 'move', to: { x: 3, y: RAID_WIRE_ROW } });
+  const king = r.state.units[U('P2-King')]!;
+  assert.equal(king.hp, hp - Math.floor(hp / 2));
+  assert.equal(king.wired, true);
+  assert.ok(r.events.some((e) => e.e === 'hpChanged' && e.reason === 'wire'));
+
+  // 되돌아갔다 다시 넘어도 한 번뿐
+  s = giveControl(place(r.state, { 'P2-King': { x: 3, y: RAID_WIRE_ROW - 1 } }), U('P2-King'));
+  assert.equal(apply(s, BANDIT_SIDE, { t: 'move', to: { x: 3, y: RAID_WIRE_ROW } }).state.units[U('P2-King')]!.hp, king.hp);
+
+  // Knight가 뛰어넘어도 걸린다
+  s = giveControl(place(wired, { 'P2-Knight': { x: 10, y: RAID_WIRE_ROW - 1 } }), U('P2-Knight'));
+  const jump = legalMovesFor(s, U('P2-Knight')).find((p) => p.y > RAID_WIRE_ROW)!;
+  assert.ok(jump, '줄 너머로 뛸 칸이 있다');
+  const kn = apply(s, BANDIT_SIDE, { t: 'move', to: jump }).state.units[U('P2-Knight')]!;
+  assert.equal(kn.wired, true);
+
+  // HP 1이면 깎을 것이 없다 — 죽지 않는다
+  s = giveControl(place(wired, { 'P2-King': { x: 3, y: RAID_WIRE_ROW - 1 } }), U('P2-King'));
+  s.units[U('P2-King')]!.hp = 1;
+  const one = apply(s, BANDIT_SIDE, { t: 'move', to: { x: 3, y: RAID_WIRE_ROW } }).state.units[U('P2-King')]!;
+  assert.deepEqual([one.hp, one.alive, one.wired], [1, true, true]);
+});
+
+test('철조망 — 파수꾼 · 줄 안쪽에서의 이동 · 대전 판은 안 걸린다', () => {
+  const wired = createBattle({
+    matchId: 'raid-wire', seed: 1, mode: raidMode(1), scenario: 'raid', wire: true,
+    rosters: { P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock')], P2: banditRoster(1) },
+  });
+  // 파수꾼이 북쪽에서 내려와도 안 걸린다
+  let s = giveControl(place(wired, { 'P1-Rock': { x: 3, y: RAID_WIRE_ROW - 1 } }), U('P1-Rock'));
+  const rock = apply(s, GUARD_SIDE, { t: 'move', to: { x: 3, y: RAID_WIRE_ROW + 2 } }).state.units[U('P1-Rock')]!;
+  assert.equal(rock.wired, undefined);
+  // 이미 줄을 넘은 도적이 더 내려가는 것은 「넘는 것」이 아니다
+  s = giveControl(place(wired, { 'P2-King': { x: 3, y: RAID_WIRE_ROW } }), U('P2-King'));
+  const k = apply(s, BANDIT_SIDE, { t: 'move', to: { x: 3, y: RAID_WIRE_ROW + 1 } }).state.units[U('P2-King')]!;
+  assert.equal(k.wired, undefined);
+  // 대전 판에서는 `wire`를 줘도 줄이 없다
+  const duel = createBattle({
+    matchId: 'duel-wire', seed: 1, wire: true,
+    rosters: { P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')], P2: [R('jo-jo', 'King'), R('jang-hap', 'Rock'), R('jo-un', 'Pawn')] },
+  });
+  assert.equal(duel.wireRow, undefined);
 });

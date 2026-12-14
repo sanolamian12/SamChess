@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { OfficerId, PieceType } from '@samchess/rules';
 import {
-  BASIC_TUTORIALS, SORTIE_TUTORIALS, applyBattleResult, carryItem, consumeCarried, createProfile, fallenAfterShield, initialBuildings, isInjured,
+  BASIC_TUTORIALS, SORTIE_TUTORIALS, applyBattleResult, carryItem, consumeCarried, createProfile, injuriesAfterShield, initialBuildings, isInjured,
   marketHeldCount, matchAiBattle, migrateProfile, newInstance, RAID_ABANDON_MS, setGuards, settleAiBattleIntents, settleCarried,
   startAiBattle, startRaid, surrenderRaid, syncRaid,
 } from '../src/index.ts';
@@ -82,8 +82,8 @@ describe('청낭서는 든 판만 지킨다', () => {
 
   it('★ 도적떼에 든 청낭서는 온라인 판의 부상을 막지 않는다', () => {
     const p = shielded();
-    assert.deepEqual(fallenAfterShield(p, 'raid', [O('gwan-u')]), [], '든 판은 지킨다');
-    assert.deepEqual(fallenAfterShield(p, 'online', [O('gwan-u')]), [O('gwan-u')], '다른 판은 안 지킨다');
+    assert.deepEqual(injuriesAfterShield(p, 'raid', [{ officer: O('gwan-u'), wounds: { overkill: true } }]).map((h) => h.officer), [], '든 판은 지킨다');
+    assert.deepEqual(injuriesAfterShield(p, 'online', [{ officer: O('gwan-u'), wounds: { overkill: true } }]).map((h) => h.officer), [O('gwan-u')], '다른 판은 안 지킨다');
   });
 
   it('★ 다른 판의 정산 뒤에도 보호가 남는다 — 예전에는 기록 전체가 비워져 사라졌다', () => {
@@ -91,19 +91,19 @@ describe('청낭서는 든 판만 지킨다', () => {
     p = consumeCarried(carryItem({ ...p, marketOwned: { [TANG]: 1 } }, O('jang-bi'), TANG), [O('jang-bi')], 'online');
     const after = applyBattleResult(p, {
       result: 'lose', opponent: 'field', picks: PICKS,
-      kills: {}, fallen: [O('jang-bi')], power: { mine: 1, theirs: 1 }, at: T0,
+      kills: {}, injuries: [{ officer: O('jang-bi'), wounds: { overkill: true } }], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
     const settled = settleCarried(after, true, 'online');
     assert.equal(isInjured(settled.roster[O('jang-bi')]!, T0), true, '온라인에서 쓰러진 장비는 다친다');
-    assert.deepEqual(fallenAfterShield(settled, 'raid', [O('gwan-u')]), [], '도적떼의 청낭서는 그대로 남아 있다');
+    assert.deepEqual(injuriesAfterShield(settled, 'raid', [{ officer: O('gwan-u'), wounds: { overkill: true } }]).map((h) => h.officer), [], '도적떼의 청낭서는 그대로 남아 있다');
   });
 
   it('정산이 `outcome.opponent`로 제 판의 보호를 본다', () => {
     const p = shielded();
     const lose = (opponent: 'ai' | 'field') => applyBattleResult(p, {
       result: 'lose', opponent, picks: PICKS,
-      kills: {}, fallen: [O('gwan-u')], power: { mine: 1, theirs: 1 }, at: T0,
+      kills: {}, injuries: [{ officer: O('gwan-u'), wounds: { overkill: true } }], power: { mine: 1, theirs: 1 }, at: T0,
       opponentId: null, mySquad: null, theirSquad: null,
     }, 1).profile;
     assert.equal(isInjured(lose('field').roster[O('gwan-u')]!, T0), true, '도적떼에 든 청낭서로는 온라인에서 안 지켜진다');
@@ -143,7 +143,7 @@ describe('도적떼 항복은 셋 다 도적떼의 줄을 내려놓는다', () =
     const after = syncRaid(p, T0 + MIN + RAID_ABANDON_MS, { spawn: false });
     assert.equal(after.raid?.status, 'surrendered');
     assert.deepEqual(after.marketInPlay?.map((x) => x.battle), ['online'], '온라인의 줄은 남는다');
-    assert.deepEqual(fallenAfterShield(after, 'raid', [O('gwan-u')]), [O('gwan-u')]);
+    assert.deepEqual(injuriesAfterShield(after, 'raid', [{ officer: O('gwan-u'), wounds: { overkill: true } }]).map((h) => h.officer), [O('gwan-u')]);
     assert.equal(marketHeldCount(after, NANG), 0, '돌아오지 않는다 — 성립한 판은 소모');
   });
 

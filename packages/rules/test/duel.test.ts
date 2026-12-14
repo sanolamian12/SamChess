@@ -14,7 +14,7 @@ import { advanceTime, apply, createBattle, validate } from '../src/battle.ts';
 import { challengeTargets, commandsFor } from '../src/commands.ts';
 import { DUEL_CHALLENGER_PIECE, REFEREE_INTENTS, duelForecast, duelOdds, gaugeMaxOf, gaugeOf, gaugeRegenOf } from '../src/duel.ts';
 import { forecastAttack, officerStats, legalMovesFor, legalTargetsFor } from '../src/state.ts';
-import { countFallen, countWounded } from '../src/replay.ts';
+import { countFallen, countInjuries } from '../src/replay.ts';
 import { DUEL_ROUNDS, TIMING_INVARIANTS } from '../src/timing.ts';
 import { toWire } from '../src/wire.ts';
 import { FORMULA, type BattleEvent, type BattleState, type DuelKind, type DuelPick, type Intent, type RosterEntry, type Side } from '../src/types.ts';
@@ -343,28 +343,29 @@ function knockOut(s: BattleState, kind: 'duel' | 'debate' = 'duel'): { state: Ba
   return r;
 }
 
-test('R11 — 0이 되면 퇴각하지 않고, 그 종류에서 빠지고, 다친다(일반 −10 + 무력 −10 더) · WT는 다음 차례부터 늦다', () => {
+test('R11 — 0이 되면 퇴각하지 않고, 그 종류에서 빠지고, 다친다(일기토 = 무력 −20만, 2026-12-14 기획자 표) · 통솔은 그대로', () => {
   const before = setup().units[BISHOP]!;
   const r = knockOut(setup());
   const u = r.state.units[BISHOP]!;
   assert.equal(u.alive, true, '퇴각 없음');
   assert.deepEqual(u.duelBenched, { duel: true });
-  assert.equal(u.injured, true);
-  assert.deepEqual(officerStats(u), { might: 70, intellect: 52, leadership: 78 }, '무 90−20 · 지 62−10 · 통 88−10');
-  assert.equal(u.wtBase, before.wtBase + 10, '통솔 −10 → 기준값 +10');
+  assert.equal(u.injured, undefined, '안고 들어온 부상과 따로 — 이 판의 것은 duelWound');
+  assert.deepEqual(u.duelWound, { duel: true });
+  assert.deepEqual(officerStats(u), { might: 70, intellect: 62, leadership: 88 }, '무 90−20 · 지 · 통 그대로');
+  assert.equal(u.wtBase, before.wtBase, '통솔이 안 깎이니 기준값도 그대로');
   assert.equal(u.wt, before.wt, '지금 WT는 그대로 — 다음 차례부터');
   assert.ok(r.events.some((e) => e.e === 'duelWounded' && e.unit === BISHOP && e.hurt));
 });
 
-test('R11 — 설전에서 지면 지력이 10 더 깎인다', () => {
+test('R11 — 설전에서 지면 지력만 −20', () => {
   const u = knockOut(setup({}, battle(), 'debate'), 'debate').state.units[BISHOP]!;
-  assert.deepEqual(officerStats(u), { might: 80, intellect: 42, leadership: 78 });
+  assert.deepEqual(officerStats(u), { might: 90, intellect: 42, leadership: 88 });
 });
 
-test('R11 — 부상은 겹치지 않는다: 다친 채 들어온 장수는 추가 −10만, 같은 종류에서 또 져도 한 번', () => {
+test('R11 — 부상은 능력마다 큰 값: Overkill로 다친 채 들어와 일기토에 지면 무 −20 · 지 · 통 −10 (D)', () => {
   const hurt = battle(1, {
     P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')],
-    P2: [R('jo-jo', 'King'), { ...R('jang-hap', 'Bishop'), injured: true }, R('heon-je', 'Queen')],
+    P2: [R('jo-jo', 'King'), { ...R('jang-hap', 'Bishop'), injured: { overkill: true } }, R('heon-je', 'Queen')],
   });
   const before = setup({}, hurt).units[BISHOP]!;
   const s = knockOut(setup({}, hurt)).state;
@@ -433,7 +434,7 @@ test('R24 — time 10마다 상한의 5%, 상한에서 멈추고, 꽉 차면 빠
   const full = advanceTime(near).state.units[BISHOP]!;
   assert.equal(gaugeOf(full, 'duel'), JH.duel);
   assert.equal(full.duelBenched, undefined);
-  assert.equal(full.injured, true, '부상은 판 끝까지 남는다');
+  assert.deepEqual(full.duelWound, { duel: true }, '부상은 판 끝까지 남는다');
 });
 
 test('상한 = 100 + 판 시작의 능력 — 대결에 져서 깎여도 그대로, 안고 들어온 부상 · 컬렉션은 든다 · 누구든 2일 안에 다 찬다', () => {
@@ -449,7 +450,7 @@ test('상한 = 100 + 판 시작의 능력 — 대결에 져서 깎여도 그대�
   // 다친 채 들어오면 그 능력으로
   const hurt = setup({}, battle(1, {
     P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')],
-    P2: [R('jo-jo', 'King'), { ...R('jang-hap', 'Bishop'), injured: true }, R('heon-je', 'Queen')],
+    P2: [R('jo-jo', 'King'), { ...R('jang-hap', 'Bishop'), injured: { overkill: true } }, R('heon-je', 'Queen')],
   }));
   assert.equal(gaugeMaxOf(hurt.units[BISHOP]!, 'duel'), 100 + officerStats(hurt.units[BISHOP]!).might);
   // 0에서 꽉 차기까지 회복 20번(time 200) 이내 — 상한이 101이든 200이든
@@ -536,14 +537,14 @@ test('SP 상한 — 대전 · 공성전은 3v3 · 5v5 모두 15 (2026-11-05 기�
 
 test('계정 부상 — 대결로 다친 채 살아남은 장수를 따로 센다(쓰러진 장수와 별개) · 안 다치는 장수는 안 든다 (R11)', () => {
   const s = knockOut(setup()).state;
-  assert.deepEqual(countWounded(s, 'P2'), ['jang-hap']);
-  assert.deepEqual(countWounded(s, 'P1'), []);
+  assert.deepEqual(countInjuries(s, 'P2'), [{ officer: 'jang-hap', wounds: { duel: true } }]);
+  assert.deepEqual(countInjuries(s, 'P1'), []);
   assert.deepEqual(countFallen(s, 'P2'), [], '퇴각은 아니다 — 결과 화면의 「퇴각」에는 안 든다');
   const shielded = battle(1, {
     P1: [R('yu-bi', 'King'), R('gwan-u', 'Rock'), R('jo-sik', 'Pawn')],
     P2: [R('jo-jo', 'King'), { ...R('jang-hap', 'Bishop'), held: 'cheong-nang-seo' } as RosterEntry, R('heon-je', 'Queen')],
   });
-  assert.deepEqual(countWounded(knockOut(setup({}, shielded)).state, 'P2'), [], '청낭서');
+  assert.deepEqual(countInjuries(knockOut(setup({}, shielded)).state, 'P2'), [], '청낭서');
 });
 
 // ── 단계 5 — 판정 주체 의도 (설계서 §3-5) ──

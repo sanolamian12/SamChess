@@ -260,6 +260,11 @@ export function describeEvents(state: BattleState, events: readonly BattleEvent[
 
       case 'hpChanged': {
         // 공격 피해는 「공격했다」 줄이 이미 적었다. 여기서는 도트·지형만 남긴다.
+        // 철조망은 제 문장이다 — 「{reason}로」의 조사가 「철조망」에 안 맞는다(2026-12-14)
+        if (ev.reason === 'wire') {
+          push(t('log.wired', { who: subj(name(ev.unit)), amount: Math.abs(ev.delta) }), 'bad');
+          break;
+        }
         const reason = reasonLabel(ev.reason);
         if (!reason) break;
         const vars = { who: subj(name(ev.unit)), reason, amount: Math.abs(ev.delta) };

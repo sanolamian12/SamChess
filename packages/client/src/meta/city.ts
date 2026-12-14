@@ -211,6 +211,14 @@ export const buyMaterialsOnServer = (): Promise<PlayerProfile | null> =>
 export const buyGrainOnServer = (): Promise<PlayerProfile | null> =>
   post('/market/grain', {});
 
+/** 요양 (2026-12-14) — 금화 1, 그 장수의 부상이 그 자리에서 낫는다. 금화가 서버 소유라 못 닿으면 물러나지 않는다 */
+export const cureOnServer = (officer: OfficerId): Promise<PlayerProfile | null> =>
+  post('/market/cure', { officer });
+
+/** 철조망 하나 사기 (2026-12-14) — 금화 1. 재고(`raidWire`)가 서버 소유다 */
+export const buyWireOnServer = (): Promise<PlayerProfile | null> =>
+  post('/market/wire', {});
+
 /**
  * 시장 아이템 한 개를 산다 (2026-09-23, GDD §6.5).
  *
@@ -242,6 +250,9 @@ export const cancelForgeResearchOnServer = (): Promise<PlayerProfile | null> => 
 
 /** 축하 화면을 봤다 — 서버의 `notice`를 비운다. 그때부터 장터에 진열된다 */
 export const ackForgeOnServer = (): Promise<PlayerProfile | null> => post('/forge/ack', {});
+
+/** 대장간 연구 초기화 — 금화 10 (2026-12-14, 장터 [도시 물자]에서 사고 바로 쓴다). 금화가 서버 소유라 못 닿으면 물러나지 않는다 */
+export const resetForgeOnServer = (): Promise<PlayerProfile | null> => post('/forge/reset', {});
 
 // ── 태학 — 책략 개량 연구 (2026-09-22, GDD §5.12) ─────────────────────
 //

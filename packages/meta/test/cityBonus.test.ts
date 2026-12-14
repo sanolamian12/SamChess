@@ -167,7 +167,7 @@ describe('병원 — 치료 시간 −50%', () => {
   function injured(p: PlayerProfile): [PlayerProfile, OfficerId] {
     const who = Object.keys(p.roster)[0] as OfficerId;
     const q = { ...p, buildings: { ...p.buildings, hospital: 1 } };
-    return [applyInjuries(q, [who], T0), who];
+    return [applyInjuries(q, [{ officer: who, wounds: { overkill: true } }], T0), who];
   }
 
   it('치료 30초 · 쿨타임 5분은 그대로 · 방 · 줄 · 판정이 같은 끝을 본다', () => {

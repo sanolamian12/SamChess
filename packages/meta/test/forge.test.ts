@@ -2,8 +2,8 @@
  * 대장간 연구 회귀 (2026-11-28 기획자 확정 — `history/2026-11-28d_대장간연구개편_2_연구.md`).
  *
  * 여기서 고정하는 것.
- *  - **몫은 대장간 레벨 수** — Lv1 1 · 2 · 3 · 4 · 5 = 15, Lv5를 다 끝내면 병기 열다섯 전부
- *  - **후보는 해금 레벨 ≤ L이고 아직 안 한 것** — 아래 레벨에서 안 고른 것이 위 레벨에도 남는다
+ *  - **레벨마다 셋 중 하나** (2026-12-14 기획자 — 태학과 같은 결) — 후보는 해금 레벨이 그 레벨인 병기 셋, 몫은 1
+ *  - **연구 초기화**(금화 10) — 전부 비우고, 전에 끝냈던 레벨까지는 기다림 없이 끝난다
  *  - **차례로** — 앞 레벨을 끝내야 다음, 대장간 레벨이 모자라면 잠긴다
  *  - **동시에 하나 · 1시간 · 취소 가능 · 무료** — 취소하면 그 레벨을 다시 고른다
  *  - **진열은 축하를 본 뒤** — 거두면 `notice`, `applyAckForge`가 비우면 `forgeShelf`에 오른다
@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EQUIPMENT } from '@samchess/data';
 import {
-  FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, applyAckForge, applyCancelForgeResearch, applyStartForgeResearch,
+  FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, FORGE_RESET_GOLD, applyAckForge, applyResetForge, canResetForge, applyCancelForgeResearch, applyStartForgeResearch,
   canStartForgeResearch, collectForgeResearch, createProfile, forgeCandidates, forgeQuota, forgeResearchRemainingMs,
   forgeShelf, guardServerOwned, migrateProfile, nextForgeResearch, researchedWeapons, syncCity,
 } from '../src/index.ts';
@@ -39,39 +39,72 @@ function finishNext(p: PlayerProfile, at: number): PlayerProfile {
 }
 
 describe('몫과 후보', () => {
-  it('몫은 1 · 2 · 3 · 4 · 5 — 합이 병기 수(15)와 같다', () => {
-    assert.deepEqual([1, 2, 3, 4, 5].map(forgeQuota), [1, 2, 3, 4, 5]);
-    assert.equal([1, 2, 3, 4, 5].reduce((n, l) => n + forgeQuota(l), 0), EQUIPMENT.length);
+  it('몫은 레벨마다 1 — 다섯 레벨을 끝내면 병기 다섯', () => {
+    assert.deepEqual([1, 2, 3, 4, 5].map(forgeQuota), [1, 1, 1, 1, 1]);
+    assert.deepEqual([0, 6].map(forgeQuota), [0, 0]);
     assert.equal(FORGE_MAX_LEVEL, 5);
   });
 
-  it('후보 수는 3 · 5 · 6 · 6 · 5 — 앞 레벨에서 안 고른 것이 남는다', () => {
+  it('후보는 그 레벨에서 열리는 병기 셋 — 앞에서 안 고른 것은 남지 않는다', () => {
     let p = smith();
     const counts: number[] = [];
     for (let i = 0; i < 5; i++) {
       const level = (nextForgeResearch(p) as { level: number }).level;
-      counts.push(forgeCandidates(p, level).length);
+      const cands = forgeCandidates(p, level);
+      counts.push(cands.length);
+      assert.ok(cands.every((e) => e.unlockLevel === level));
       p = finishNext(p, T0 + i * 2 * H);
     }
-    assert.deepEqual(counts, [3, 5, 6, 6, 5]);
-    assert.equal(researchedWeapons(p).size, 15, 'Lv5까지 끝내면 열다섯 전부');
+    assert.deepEqual(counts, [3, 3, 3, 3, 3]);
+    assert.equal(researchedWeapons(p).size, 5, 'Lv5까지 끝내면 다섯');
     assert.equal(nextForgeResearch(p).state, 'allDone');
-    assert.equal(forgeShelf(p).length, 15);
+    assert.equal(forgeShelf(p).length, 5);
   });
 
-  it('고른 수가 몫과 다르거나 겹치거나 후보가 아니면 거부한다', () => {
+  it('고른 수가 하나가 아니거나 후보가 아니면 거부한다', () => {
     const p = smith();
     const [a, b] = forgeCandidates(p, 1);
     const code = (r: ReturnType<typeof canStartForgeResearch>) => (r.ok ? 'ok' : r.code);
     assert.equal(code(canStartForgeResearch(p, [])), 'forge.count');
     assert.equal(code(canStartForgeResearch(p, [a!.id, b!.id])), 'forge.count');
+    assert.equal(code(canStartForgeResearch(p, [a!.id, a!.id])), 'forge.count', '겹침');
     const lv2 = EQUIPMENT.find((e) => e.unlockLevel === 2)!;
     assert.equal(code(canStartForgeResearch(p, [lv2.id])), 'forge.notCandidate', 'Lv1 몫에 Lv2 병기');
     assert.equal(code(canStartForgeResearch(p, ['no-such'])), 'forge.unknown');
     assert.equal(code(canStartForgeResearch(p, [a!.id])), 'ok');
     const two = finishNext(p, T0);
-    const left = forgeCandidates(two, 2).map((e) => e.id);
-    assert.equal(code(canStartForgeResearch(two, [left[0]!, left[0]!])), 'forge.count', '겹침');
+    assert.equal(code(canStartForgeResearch(two, [b!.id])), 'forge.notCandidate', 'Lv1에서 안 고른 것은 Lv2에 없다');
+  });
+});
+
+describe('연구 초기화', () => {
+  it('금화 10을 내고 전부 비운다 — 끝냈던 레벨까지는 기다림 없이, 그 위는 다시 기다린다', () => {
+    const p = finishNext(finishNext(smith(5, { gold: 30 }), T0), T0 + 2 * H);
+    const reset = applyResetForge(p);
+    assert.equal(reset.gold, 30 - FORGE_RESET_GOLD);
+    assert.deepEqual(reset.forge, { done: [], instantUntil: 2 });
+    assert.deepEqual(forgeShelf(reset), [], '진열대에서 내려간다');
+    const [, other] = forgeCandidates(reset, 1);
+    const now = applyStartForgeResearch(reset, [other!.id], T0 + 9 * H);
+    assert.equal(now.forge?.research, undefined, 'Lv1은 즉시');
+    assert.deepEqual(now.forge?.done, [{ level: 1, items: [other!.id], doneAt: T0 + 9 * H }]);
+    assert.deepEqual(now.forge?.notice, [other!.id], '축하는 똑같이 뜬다');
+    const lv2 = applyStartForgeResearch(applyAckForge(now), [forgeCandidates(now, 2)[2]!.id], T0 + 9 * H);
+    assert.equal(lv2.forge?.research, undefined, 'Lv2도 즉시');
+    const lv3 = applyStartForgeResearch(applyAckForge(lv2), [forgeCandidates(lv2, 3)[0]!.id], T0 + 9 * H);
+    assert.equal(lv3.forge?.research?.level, 3, 'Lv3은 전에 안 끝냈으니 기다린다');
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(lv3)))!.forge, lv3.forge, '되접기를 지나도 남는다');
+  });
+
+  it('되돌릴 것이 없거나 금화가 모자라면 거부한다', () => {
+    const code = (r: ReturnType<typeof canResetForge>) => (r.ok ? 'ok' : r.code);
+    assert.equal(code(canResetForge(smith(0, { gold: 99 }))), 'forge.notBuilt');
+    assert.equal(code(canResetForge(smith(5, { gold: 99 }))), 'forge.nothing');
+    const done = finishNext(smith(5, { gold: FORGE_RESET_GOLD - 1 }), T0);
+    assert.equal(code(canResetForge(done)), 'forge.gold');
+    assert.equal(code(canResetForge({ ...done, gold: FORGE_RESET_GOLD })), 'ok');
+    const going = applyStartForgeResearch(smith(5, { gold: 10 }), [forgeCandidates(smith(), 1)[0]!.id], T0);
+    assert.deepEqual(applyResetForge(going).forge, { done: [] }, '진행 중이던 것만 있으면 즉시 몫이 없다');
   });
 });
 
@@ -80,7 +113,7 @@ describe('차례 · 진행 · 취소', () => {
     assert.equal(nextForgeResearch(smith(0)).state, 'notBuilt');
     const p = finishNext(smith(1), T0);
     assert.deepEqual(nextForgeResearch(p), { state: 'locked', level: 2 });
-    const pick = forgeCandidates(p, 2).slice(0, 2).map((e) => e.id);
+    const pick = forgeCandidates(p, 2).slice(0, 1).map((e) => e.id);
     const r = canStartForgeResearch(p, pick);
     assert.equal(r.ok === false && r.code, 'forge.locked');
   });
@@ -108,13 +141,6 @@ describe('차례 · 진행 · 취소', () => {
     assert.equal(canStartForgeResearch(back, [b!.id]).ok, true);
     assert.throws(() => applyCancelForgeResearch(going, T0 + H), /이미 끝난/);
     assert.throws(() => applyCancelForgeResearch(p, T0), /진행 중인 연구가 없/);
-  });
-
-  it('고른 순서와 상관없이 진열 순서로 적는다', () => {
-    const p = finishNext(smith(), T0);
-    const c = forgeCandidates(p, 2).map((e) => e.id);
-    const a = applyStartForgeResearch(p, [c[3]!, c[1]!], T0);
-    assert.deepEqual(a.forge?.research?.items, [c[1], c[3]]);
   });
 });
 
@@ -148,7 +174,7 @@ describe('되접기 · 서버 소유', () => {
 
   it('연구 상태는 JSON 왕복을 지나도 남고, 모양이 어긋난 줄만 버린다', () => {
     const p = finishNext(finishNext(smith(), T0), T0 + 2 * H);
-    const going = applyStartForgeResearch(p, forgeCandidates(p, 3).slice(0, 3).map((e) => e.id), T0 + 4 * H);
+    const going = applyStartForgeResearch(p, forgeCandidates(p, 3).slice(0, 1).map((e) => e.id), T0 + 4 * H);
     assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(going)))!.forge, going.forge);
 
     const lv5 = EQUIPMENT.find((e) => e.unlockLevel === 5)!.id;

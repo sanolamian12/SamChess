@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, cardsToLevelUp, freeRooms, heldFor, hospitalRooms, injuryHealsAt, isHealing, isInjured, nextRoomFreeAt, officerDuty, officerLevelCap,
+  canLevelUp, cardsToLevelUp, freeRooms, heldFor, hospitalRooms, injuryHealsAt, injuryPenaltyOf, isHealing, isInjured, nextRoomFreeAt, officerDuty, officerLevelCap,
   officerRankRows, pendingGuide,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
@@ -52,7 +52,7 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
   useLang();
   const [managing, setManaging] = useState(false);
   const [picking, setPicking] = useState(false);
-  // 부상은 시각으로 풀린다 — 화면 층이 시계를 읽는다(meta는 시계를 안 든다). 열려 있는 동안 남은 시간이 흐르게 주기적으로 다시 읽는다
+  // 병원 치료는 시각으로 풀린다 — 화면 층이 시계를 읽는다(meta는 시계를 안 든다). 열려 있는 동안 남은 시간이 흐르게 주기적으로 다시 읽는다
   const [now, setNow] = useState(() => Date.now());
   const [healBusy, setHealBusy] = useState(false);
   const [healError, setHealError] = useState<string | null>(null);
@@ -95,6 +95,7 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
   };
   const injury: CardInjury | undefined = hurt ? {
     left: (injuryHealsAt(inst) ?? now) - now,
+    penalty: injuryPenaltyOf(inst),
     healing: isHealing(inst, now),
     // 「병원이 있으면 [입원]」 — 없으면 단추째로 없다. 막히는 이유는 병원 화면과 같은 문구
     ...(hospitalRooms(profile) > 0 ? {

@@ -178,6 +178,31 @@ const STAND_SCALE: Readonly<Record<string, number>> = {
 /** 꼬마 크기 보정 배율 — 없으면 1. 도적떼 자동 전투의 움직이는 꼬마(`RaidAlert`)도 같은 값을 쓴다 */
 export const standScale = (officer: string): number => STAND_SCALE[officer] ?? 1;
 
+/**
+ * 쓰러진 꼬마 — 18칸 애니메이션 시트의 **피격 → 퇴각 마지막 칸**(`ANIM.fall`의 끝, 17칸) 한 장 (2026-12-13 기획자 — 병원 입원실의
+ * 「진료중」 줄). B급 이하는 누워 있다. 칸 위 머리 여백(55/165)은 잘라 내고 아래 정사각 + 옆 여백만 보인다 — 누운 몸은 옆으로 길다.
+ * 상자 비율은 CSS(`.ofc-fallen` — 187 : 110)가 정한다. 그림이 없는 장수는 빈 칸으로 자리만 지킨다.
+ */
+export function OfficerFallen({ officer, title, className }: {
+  officer: string;
+  title?: string;
+  className?: string;
+}): React.JSX.Element {
+  return (
+    <span
+      className={`ofc-fallen${className ? ` ${className}` : ''}`}
+      title={title}
+      data-officer={officer}
+      style={hasArt(officer) ? {
+        backgroundImage: `url(${animSheetHdUrl(officer)})`,
+        // 칸 하나 = 상자 폭, 칸 높이(165) = 상자 높이(110)의 1.5배 → 바닥에 맞춰 머리 여백을 위로 밀어낸다
+        backgroundSize: `${FRAME_COUNT * 100}% ${(FRAME_H / FRAME_SIZE) * 100}%`,
+        backgroundPosition: `${(ANIM.fall[ANIM.fall.length - 1]! / (FRAME_COUNT - 1)) * 100}% 100%`,
+      } : undefined}
+    />
+  );
+}
+
 export function OfficerStand({ officer, title, className }: {
   officer: string;
   title?: string;

@@ -117,7 +117,8 @@ export function toRosterEntries(
   return picks.map((pick) => {
     const inst = profile.roster[pick.officer];
     if (!inst) throw new Error(`보유하지 않은 장수다: ${pick.officer}`);
-    const injured = nowMs !== undefined && isInjured(inst, nowMs);
+    // 부상은 **원인 묶음**으로 싣는다(2026-12-14 — 깎는 양은 엔진의 `woundPenalty`가 낸다)
+    const injured = nowMs !== undefined && isInjured(inst, nowMs) ? inst.wounds : undefined;
     // 컬렉션 효과도 **`nowMs`를 준 자리에서만** — 전투력(`rosterPower`)에 안 들어가는 것이 구조로 선다
     const bonuses = nowMs === undefined ? [] : collectionBonusesFor(profile, inst.officer, nowMs);
     return {
@@ -130,7 +131,7 @@ export function toRosterEntries(
       statPicks: statPicksOf(inst),
       tactics: upgradeTactics(profile, tacticsOf(inst), nowMs),
       // `exactOptionalPropertyTypes` — 아닐 때는 키 자체를 안 넣는다
-      ...(injured ? { injured: true } : {}),
+      ...(injured ? { injured: { ...injured } } : {}),
       // **들고 온 것** — 시장 아이템이 있으면 아이템, 없으면 대장간 병기다
       // (2026-09-23, GDD §6.5). 장수 하나는 **둘 중 하나**만 들므로 칸이 하나이고,
       // 고르는 자리는 `heldFor()`, 엔진에서 두 표를 가르는 자리는 `rules`의

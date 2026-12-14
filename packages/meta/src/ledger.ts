@@ -36,15 +36,16 @@ import type { Adjustment } from './admin.ts';
  * | `forge` | 옛 대장간 자루(`forge.{병기 키}`) — **2026-11-28에 없어졌다**(병기도 `market.*`의 낱개). 옛 장부 줄을 읽으려고 이름만 남긴다 |
  * | `collection` | `collection.{컬렉션}` — 채운 칸 수 |
  * | `surplus` | 잉여 카드 수 (2026-11-24) |
+ * | `wire` | 가진 철조망 수 (2026-12-14) |
  * | `record` | `record.{갈래}/{모드}` — 계정 전적의 **승점**(랭킹의 정렬 값, 2026-11-12 — 저장 하나로 위조할 수 있었다) |
  */
 export type LedgerGroup =
   | 'gold' | 'grain' | 'materials' | 'cityLevel'
-  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus';
+  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire';
 
 export const LEDGER_GROUPS: readonly LedgerGroup[] = [
   'gold', 'grain', 'materials', 'cityLevel',
-  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus',
+  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire',
 ];
 
 /** 감시하는 값 — 평평한 표. 0인 칸은 없다(없는 것과 0을 같게 본다) */
@@ -67,6 +68,7 @@ export function ledgerValues(p: PlayerProfile): LedgerValues {
   put('materials', p.materials);
   put('cityLevel', p.cityLevel);
   put('surplus', p.surplusCards);
+  put('wire', p.raidWire);
   for (const [id, n] of Object.entries(p.cards ?? {})) put(`cards.${id}`, n);
   for (const [id, inst] of Object.entries(p.roster ?? {})) {
     put(`pool.${id}`, 1);
@@ -159,6 +161,7 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /forge/research': [],
   'POST /forge/cancel': [],
   'POST /forge/ack': [],
+  'POST /forge/reset': [],
   'POST /collection/register': ['collection'],
   'POST /academy/research': [],
   'POST /academy/cancel': [],
@@ -168,6 +171,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 장터 — 금화를 내고 산다
   'POST /market/materials': ['materials'],
   'POST /market/grain': ['grain'],
+  // 요양 — 금화를 내고 부상을 푼다(늘리는 감시 값이 없다) · 철조망 — 금화를 내고 철조망 하나 (2026-12-14)
+  'POST /market/cure': [],
+  'POST /market/wire': ['wire'],
   'POST /market/item': ['market'],
   'POST /market/items': ['market'],
   // 가챠 — Lv9 장수의 카드는 잉여 카드 (2026-11-24)

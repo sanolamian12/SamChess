@@ -24,7 +24,7 @@ import {
   settleRaid, startRaid, startsWithRaidIntents, surrenderRaid,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
-import { BANDIT_SIDE, GUARD_SIDE, countFallen, replayLocalMatch } from '@samchess/rules';
+import { BANDIT_SIDE, GUARD_SIDE, countInjuries, replayLocalMatch } from '@samchess/rules';
 import type { Intent } from '@samchess/rules';
 import { mutateProfile } from './profileStore.ts';
 
@@ -36,7 +36,7 @@ const fail = (status: number, reason: string, code?: string): RaidActionResult =
   ({ ok: false, status, reason, ...(code ? { code } : {}) });
 
 /** [지금 전투] — 시드를 내고 그날의 도적떼를 써 버린다 */
-export async function startRaidAction(uid: string): Promise<RaidActionResult> {
+export async function startRaidAction(uid: string, wire = false): Promise<RaidActionResult> {
   const now = Date.now();
   const seed = randomInt(0, 2 ** 31);
   return mutateProfile<RaidActionResult>(uid, (profile) => {
@@ -46,7 +46,9 @@ export async function startRaidAction(uid: string): Promise<RaidActionResult> {
     // 파수꾼이 들고 나가는 아이템은 **판이 열리는 순간** 빠진다 (GDD §6.5) —
     // 참가비와 같은 자리다. 도적떼는 참가비가 없지만 「판이 열린다」는 같다.
     // 누가 나가는지는 **서버가 `guardsOf()`로 다시 거른 명단**이 정한다
-    const next = consumeCarried(startRaid(profile, now, seed), guardsOf(profile).map((g) => g.officer), 'raid');
+    // 철조망을 쓴다고 했는데 없으면 막는다 — 몰래 철조망 없이 열면 「샀는데 안 깔렸다」가 된다
+    if (wire && (profile.raidWire ?? 0) < 1) return { next: null, value: fail(409, '철조망이 없습니다', 'wire.none') };
+    const next = consumeCarried(startRaid(profile, now, seed, wire), guardsOf(profile).map((g) => g.officer), 'raid');
     return { next, value: { ok: true, profile: next } };
   });
 }
@@ -117,7 +119,7 @@ export async function settleRaidAction(uid: string, humanIntents: readonly Inten
     const { humanSide, ...config } = raidBattleConfig(profile);
     const replay = replayLocalMatch({
       matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
-      humanSide, rosters: config.rosters, deploy: null, humanIntents,
+      humanSide, rosters: config.rosters, deploy: null, humanIntents, ...(config.wire ? { wire: true } : {}),
     });
     if (!replay.ok) {
       console.error(`[raid] 재생 실패 — uid=${uid} reason=${replay.reason}`);
@@ -127,7 +129,7 @@ export async function settleRaidAction(uid: string, humanIntents: readonly Inten
 
     const { state } = replay;
     const banditsAlive = Object.values(state.units).filter((u) => u.side === BANDIT_SIDE && u.alive).length;
-    const settled = settleRaid(profile, { winner: state.winner, banditsAlive, fallen: countFallen(state, GUARD_SIDE) }, now);
+    const settled = settleRaid(profile, { winner: state.winner, banditsAlive, injuries: countInjuries(state, GUARD_SIDE) }, now);
     // 판이 끝났다 — 참전한 것은 돌아오지 않는다(`settleOutcome`과 같은 규칙)
     const next = settleCarried(settled, true, 'raid');
     return { next, value: { ok: true, profile: next } };

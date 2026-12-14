@@ -3,7 +3,8 @@
  */
 import { randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import type { Intent, OfficerId } from '@samchess/rules';
+import type { InjuryHit, Intent, OfficerId } from '@samchess/rules';
+import { parseWounds } from '@samchess/rules';
 import type {
   BattleOutcome, MarketBasket, RosterPick, StatPick,
 } from '@samchess/meta';
@@ -303,7 +304,9 @@ export function registerRoutes(app: FastifyInstance): void {
   app.post('/raid/start', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    return sendRaid(reply, await startRaidAction(user.uid));
+    // 철조망을 칠지 (2026-12-14) — 몸이 없거나 `wire`가 참이 아니면 안 친다
+    const b = (req.body ?? {}) as Partial<{ wire: unknown }>;
+    return sendRaid(reply, await startRaidAction(user.uid, b.wire === true));
   });
 
   app.post('/raid/surrender', async (req, reply) => {
@@ -412,6 +415,18 @@ export function registerRoutes(app: FastifyInstance): void {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const r = await applyForgeAction(user.uid, { kind: 'ack' });
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return r.profile;
+  });
+
+  /**
+   * 연구 초기화 — 금화 10 (2026-12-14, 장터 [도시 물자]에서 사고 바로 쓴다). 끝낸 연구를 전부 비우고,
+   * 전에 끝냈던 레벨까지는 다시 고르면 기다림 없이 끝난다(`applyResetForge`)
+   */
+  app.post('/forge/reset', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const r = await applyForgeAction(user.uid, { kind: 'reset' });
     if (!r.ok) return reply.code(r.status).send(refusal(r));
     return r.profile;
   });
@@ -541,6 +556,26 @@ export function registerRoutes(app: FastifyInstance): void {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const r = await applyAccountAction(user.uid, { kind: 'buyGrain' });
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return r.profile;
+  });
+
+  /** 요양 (2026-12-14) — 금화 1, 사는 순간 그 장수의 부상이 낫는다. 판정은 `canCure()` */
+  app.post('/market/cure', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = req.body as Partial<{ officer: string }>;
+    if (typeof b.officer !== 'string' || !officerById.has(b.officer as OfficerId)) return reply.code(400).send({ error: 'invalid body' });
+    const r = await applyAccountAction(user.uid, { kind: 'cure', officer: b.officer as OfficerId });
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return r.profile;
+  });
+
+  /** 철조망 하나 사기 (2026-12-14) — 금화 1. 도적단 퇴치 [지금 전투]에서 하나 쓴다. 판정은 `canBuyRaidWire()` */
+  app.post('/market/wire', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const r = await applyAccountAction(user.uid, { kind: 'buyWire' });
     if (!r.ok) return reply.code(r.status).send(refusal(r));
     return r.profile;
   });
@@ -785,7 +820,7 @@ export function registerRoutes(app: FastifyInstance): void {
     }
     const b = req.body as Partial<{
       uid: string; result: 'win' | 'draw' | 'lose'; seed: number;
-      picks: RosterPick[]; kills: Record<string, number>; fallen: OfficerId[]; wounded: OfficerId[];
+      picks: RosterPick[]; kills: Record<string, number>; injuries: unknown[];
       power: { mine: number; theirs: number };
       opponentId: string | null; mySquad: string | null; theirSquad: string | null;
     }>;
@@ -799,10 +834,8 @@ export function registerRoutes(app: FastifyInstance): void {
       // 방에 붙어 사람과 둔 판(대기열 · 선전포고)은 야전이다 (2026-10-28)
       result: b.result, opponent: 'field', picks: b.picks,
       ...(b.kills ? { kills: b.kills } : {}),
-      // 퇴각한 장수는 승패·무승부와 무관하게 부상이 된다 (GDD §5.7)
-      ...(b.fallen ? { fallen: b.fallen } : {}),
-      // 대결에 져서 다친 장수도 같은 부상이다 (GDD §3.11 R11)
-      ...(Array.isArray(b.wounded) ? { wounded: b.wounded } : {}),
+      // 이 판에서 다친 장수와 원인 — 승패와 무관하다 (GDD §5.7, 2026-12-14). 서버 간 요청이라도 모양은 다시 만든다
+      ...(Array.isArray(b.injuries) ? { injuries: injuryHitsOf(b.injuries) } : {}),
       power: b.power, at: Date.now(),
       opponentId: b.opponentId ?? null, mySquad: b.mySquad ?? null, theirSquad: b.theirSquad ?? null,
     };
@@ -810,4 +843,15 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!settled.ok) return reply.code(settled.status).send({ error: settled.reason });
     return { rewards: settled.rewards };
   });
+}
+
+/** 판 결과의 부상 목록을 다시 만든다 — 모르는 장수 · 원인은 버린다 */
+function injuryHitsOf(raw: readonly unknown[]): InjuryHit[] {
+  const out: InjuryHit[] = [];
+  for (const x of raw) {
+    const r = x as { officer?: unknown; wounds?: unknown } | null;
+    const wounds = parseWounds(r?.wounds);
+    if (typeof r?.officer === 'string' && officerById.has(r.officer) && wounds) out.push({ officer: r.officer as OfficerId, wounds });
+  }
+  return out;
 }

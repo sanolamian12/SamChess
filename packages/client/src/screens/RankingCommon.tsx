@@ -12,7 +12,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById, skillById, tacticById } from '@samchess/data';
 import type { EquipmentData } from '@samchess/data';
-import { INJURY_PENALTY, RANK_TOP, injuredStat } from '@samchess/meta';
+import { RANK_TOP, injuredStat } from '@samchess/meta';
 import type { OfficerRankRow, RankBoard } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { fetchRanking, peekRanking } from '../meta/ranking.ts';
@@ -44,8 +44,10 @@ import { playSfx } from '../audio/sfx.ts';
  * 랭킹의 다른 계정 장수에는 안 넘긴다. **안 넘기면 부상이 아니다** — 카드에 아무 흔적도 없다.
  */
 export interface CardInjury {
-  /** 낫기까지 남은 ms — 치료 중이면 치료가 끝나기까지 */
+  /** 병원 치료가 끝나기까지 남은 ms — 치료 중일 때만 뜻이 있다(부상은 저절로 안 낫는다, 2026-12-14) */
   left: number;
+  /** 원인 표가 낸 깎는 양 — 능력마다 다르다(Overkill 각 −10 · 일기토 무력 −20 · 설전 지력 −20) */
+  penalty: { might: number; intellect: number; leadership: number };
   /** 병원 치료실에 들어가 있는가 */
   healing: boolean;
   /** 병원이 있을 때만 — 없으면 [입원시키기] 단추가 아예 없다(「병원이 있으면 [치료]」) */
@@ -67,6 +69,15 @@ export interface CardInjury {
  * 유일한 신호다. 그래서 **번역 문자열 자체는 안 건드리고** 여기서만 잘라낸다.
  */
 export const stripBackArrow = (label: string): string => label.replace(/^[←\s]+/, '');
+
+/** 부상이 깎은 양 — 「무력 −20 · 지력 −10 · 통솔 −10」. 깎지 않은 능력은 안 적는다(2026-12-14 원인 표) */
+export function penaltyText(p: { might: number; intellect: number; leadership: number }): string {
+  const parts: string[] = [];
+  if (p.might > 0) parts.push(`${t('ranking.card.might')} −${p.might}`);
+  if (p.intellect > 0) parts.push(`${t('ranking.card.intellect')} −${p.intellect}`);
+  if (p.leadership > 0) parts.push(`${t('ranking.card.leadership')} −${p.leadership}`);
+  return parts.join(' · ');
+}
 
 /**
  * 랭킹 세 판의 바닥 명령 판 — [뒤로 가기] 한 칸 (2026-09-18 지정).
@@ -467,8 +478,9 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
   const story = pickStory(row.story);
   // [부상] 라벨을 눌러 펼친 설명 — 닫혀 있는 것이 기본이다(라벨이 이유를 이미 말한다)
   const [injuryOpen, setInjuryOpen] = useState(false);
-  /** 부상이면 **깎인 값 하나만** 보인다 — 「40 (−10)」처럼 나란히 두지 않는다(GDD §8.2) */
-  const shown = (base: number): number => (injury ? injuredStat(base) : base);
+  /** 부상이면 **깎인 값 하나만** 보인다 — 「40 (−10)」처럼 나란히 두지 않는다(GDD §8.2). 깎는 양은 능력마다 다르다 */
+  const shown = (base: number, stat: 'might' | 'intellect' | 'leadership'): number =>
+    (injury ? injuredStat(base, injury.penalty[stat]) : base);
 
   return (
     <section className="place-panel ofcard">
@@ -502,9 +514,9 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
           {/* 판 이름 — 「능력치」(열 언어, 2026-11-19 기획자) */}
           <h3 className="ofcard-stat-head" data-field="headStats">{t('ranking.card.head.stats')}</h3>
           <div className="ofcard-bar ofcard-bar-abl" data-injured={injury ? '1' : '0'}>
-            <Stat icon={{ src: 'icons/stat-might.png', alt: t('ranking.card.might') }} v={shown(row.might)} field="might" />
-            <Stat icon={{ src: 'icons/stat-intellect.png', alt: t('ranking.card.intellect') }} v={shown(row.intellect)} field="intellect" />
-            <Stat icon={{ src: 'icons/stat-leadership.png', alt: t('ranking.card.leadership') }} v={shown(row.leadership)} field="leadership" />
+            <Stat icon={{ src: 'icons/stat-might.png', alt: t('ranking.card.might') }} v={shown(row.might, 'might')} field="might" />
+            <Stat icon={{ src: 'icons/stat-intellect.png', alt: t('ranking.card.intellect') }} v={shown(row.intellect, 'intellect')} field="intellect" />
+            <Stat icon={{ src: 'icons/stat-leadership.png', alt: t('ranking.card.leadership') }} v={shown(row.leadership, 'leadership')} field="leadership" />
           </div>
           <div className="ofcard-bar ofcard-bar-lv">
             <Stat k={<GameIcon name="stat-hp" label="HP" />} v={row.stats.hp} field="hp" />
@@ -521,12 +533,13 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
               </button>
               {injuryOpen && (
                 <div className="ofcard-injury-info" data-field="injuryInfo">
-                  <span data-field="injuryLeft">
-                    {injury.healing
-                      ? <GameIcon name="st-healing" label={t('hospital.ward.healing.short', { time: formatHealLeft(injury.left) })} text />
-                      : <GameIcon name="st-recover" label={t('hospital.pick.natural', { time: formatHealLeft(injury.left) })} text />}
-                  </span>
-                  <span>{t('hospital.penalty', { n: INJURY_PENALTY })}</span>
+                  {/* 저절로는 안 낫는다(2026-12-14) — 남은 시간은 병원에서 치료 중일 때만 */}
+                  {injury.healing && (
+                    <span data-field="injuryLeft">
+                      <GameIcon name="st-healing" label={t('hospital.ward.healing.short', { time: formatHealLeft(injury.left) })} text />
+                    </span>
+                  )}
+                  <span data-field="injuryPenalty">{penaltyText(injury.penalty)}</span>
                   {injury.heal && !injury.healing && (
                     <>
                       <button className="btn sm" data-action="healOfficer"

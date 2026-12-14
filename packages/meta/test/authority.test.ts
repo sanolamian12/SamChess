@@ -52,6 +52,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     'raid',
     // 도적떼를 막아 낸 횟수(2026-12-10) — 정산(`settleRaid` · `autoRaid`)만 올린다
     'raidWins',
+    // 철조망(2026-12-14) — 금화로 산다. `POST /market/wire`가 늘리고 [지금 전투]가 하나 쓴다
+    'raidWire',
     // 태학 연구(2026-09-22) — 전투의 책략을 바꾼다. `POST /academy/*`만 정한다
     'academy',
     // 시장 아이템 — 금화로 산다 (2026-09-23, GDD §6.5). `marketCarry`는 여기 없다:
@@ -89,6 +91,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       cityNameChangedAt: T0,
       raid: { day: '2026-09-21', bandits: 5, spawnedAt: T0, grainAtSpawn: 40, status: 'pending' },
       raidWins: 3,
+      raidWire: 2,
       academy: { done: [], research: { level: 1, tactic: 'jeung-pok-plus' as TacticId, startedAt: T0 } },
       marketOwned: { 'tang-yak': 1 },
       marketInPlay: [{ officer: who!, item: 'tang-yak', battle: 'online' }],
@@ -116,6 +119,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       raid: { day: '2026-09-21', bandits: 5, spawnedAt: T0, grainAtSpawn: 40, status: 'won', loot: 0 },
       // 막아 낸 횟수를 불린다 — 보초병 배치 화면의 머리 줄에 뜬다
       raidWins: 9999,
+      raidWire: 99,
       // 태학 연구를 1시간 기다리지 않고 「끝났다」로 적는다 — 개량형으로 싸운다
       academy: { done: [{ level: 1, tactic: 'jeung-pok-plus' as TacticId, doneAt: 0 }] },
       // 금화를 안 쓰고 아이템을 채워 넣는다 — 보관함 상한을 넘겨 쌓는다
@@ -188,10 +192,10 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     const [who] = Object.keys(base.roster) as OfficerId[];
     const hurt: PlayerProfile = {
       ...base,
-      roster: { ...base.roster, [who!]: { ...base.roster[who!]!, injuredAt: T0 } },
+      roster: { ...base.roster, [who!]: { ...base.roster[who!]!, injuredAt: T0, wounds: { overkill: true } } },
     };
     // 서버는 다쳤다고 알고 클라이언트가 지운다
-    const { injuredAt: _drop, ...healed } = hurt.roster[who!]!;
+    const { injuredAt: _drop, wounds: _w, ...healed } = hurt.roster[who!]!;
     const erased = guardServerOwned({ ...hurt, roster: { ...hurt.roster, [who!]: healed } }, hurt);
     assert.equal(isInjured(erased.roster[who!]!, T0), true, '부상은 지워지지 않는다');
     // 서버는 멀쩡하다고 알고 클라이언트가 부상을 우긴다(이득은 없지만 방향과 무관하게 서버가 정본이다)

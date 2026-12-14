@@ -5,7 +5,7 @@
  * 이 파일은 위 두 모듈을 import하지 않는다 — 순환 참조를 막기 위한 경계다.
  */
 
-import { CITY_RULES, combatantById, skillById } from '@samchess/data';
+import { combatantById, skillById } from '@samchess/data';
 import {
   FORMULA,
   type ActiveStatus,
@@ -24,7 +24,9 @@ import {
 import { applyFinalDamage, heldEffectOf, heldOf } from './held.ts';
 import { attackCells, inBounds, legalMoves, threatRange } from './pieces.ts';
 import { roll } from './rng.ts';
-import { raidZone } from './raid.ts';
+import { BANDIT_SIDE, raidZone } from './raid.ts';
+import { mergeWounds, woundPenalty } from './wounds.ts';
+import type { Wounds } from './wounds.ts';
 import { SIEGE_DEFENDER } from './siege.ts';
 
 export const SIDES: readonly Side[] = ['P1', 'P2'];
@@ -361,6 +363,19 @@ export function checkSupplyTaken(state: BattleState, unit: UnitState, events: Ba
   if (depot && samePos(unit.pos, depot)) endBattle(state, unit.side, 'supplyTaken', events);
 }
 
+/**
+ * **철조망** (2026-12-14 기획자, `BattleState.wireRow`) — 도적이 제 발로 줄을 처음 넘어서면(`from.y` < 줄 ≤ 지금 `y` — 줄에 서거나
+ * Knight처럼 뛰어넘어도) 지금 HP의 절반을 잃는다. **내림이라 죽지 않는다**(HP 1이면 0). 장수마다 판에 한 번이다 — 걸린 뒤 되돌아가
+ * 다시 넘어도 안 걸린다. 파수꾼은 안 걸린다. 위치가 바뀌는 다른 자리(개산대부의 밀기)는 도적을 북쪽으로만 밀어 여기 오지 않는다.
+ */
+export function crossWire(state: BattleState, unit: UnitState, from: Vec2, events: BattleEvent[]): void {
+  const row = state.wireRow;
+  if (row === undefined || state.phase === 'finished' || !unit.alive || unit.wired) return;
+  if (unit.side !== BANDIT_SIDE || !(from.y < row && unit.pos.y >= row)) return;
+  unit.wired = true;
+  damageUnit(state, unit, Math.floor(unit.hp / 2), 'wire', events);
+}
+
 // ═══════════════════════════════════════════════════════════════
 // 체력 · 사망 · 승패
 // ═══════════════════════════════════════════════════════════════
@@ -382,6 +397,9 @@ export function damageUnit(state: BattleState, unit: UnitState, amount: number, 
   unit.hp -= amount;
   events.push({ e: 'hpChanged', unit: unit.id, delta: -amount, reason });
   if (unit.hp > 0) return;
+  // 남은 HP보다 큰 피해 = Overkill (2026-12-14 기획자) — 딱 0이면(즉사 기술은 남은 HP만큼이다) 안 다친다.
+  // 지형 · 지속 피해도 여기를 지나므로 같은 규칙이다. 적로로 버티면 아래에서 지운다
+  const overkill = unit.hp < 0;
 
   // 적로 — **한 번만** HP 1로 버틴다. 즉사(`execute`)도 여기를 지나므로 함께 막는다.
   if (heldOf(unit).surviveOnce && !unit.survivedOnce) {
@@ -394,6 +412,7 @@ export function damageUnit(state: BattleState, unit: UnitState, amount: number, 
 
   unit.hp = 0;
   unit.alive = false;
+  if (overkill) unit.overkilled = true;
   events.push({ e: 'unitDied', unit: unit.id });
 
   /*
@@ -655,13 +674,10 @@ export interface AttackForecast {
 
 /**
  * 부상이 깎은 값. **하한 1** — 0이나 음수가 되면 확률식이 뒤집힌다.
- *
- * 값은 엑셀 「도시 건물」의 `injuryPenalty`에서 온다(`@samchess/data`). 계정 규칙이
- * 아니라 **데이터**라서 룰 엔진이 읽어도 계층이 안 뒤집힌다 — `meta`는 `rules`를
- * 부르지 그 반대가 아니다.
+ * 깎는 양은 원인 묶음의 표(`wounds.ts`의 `woundPenalty`)가 낸다 (2026-12-14 기획자).
  */
-export const injuredValue = (base: number): number =>
-  Math.max(1, base - CITY_RULES.injuryPenalty);
+export const injuredValue = (base: number, penalty: number): number =>
+  penalty > 0 ? Math.max(1, base - penalty) : base;
 
 /**
  * 이 유닛이 **지금 쓰는** 무력·지력·통솔력.
@@ -675,27 +691,25 @@ export const injuredValue = (base: number): number =>
  * 계산해 두고 판 안에서 안 바뀐다 — 부상도 판 안에서 안 바뀌므로 둘이 맞물린다.
  */
 export function officerStats(unit: UnitState): { might: number; intellect: number; leadership: number } {
-  return baseStats(unit.officer, unit.bonuses ?? [], !!unit.injured, unit.duelWound);
+  return baseStats(unit.officer, unit.bonuses ?? [], unit.injured, unit.duelWound);
 }
 
 /**
  * 장수 · 켜진 보너스 · 부상에서 무 · 지 · 통을 낸다 — `officerStats()`와 유닛을 만드는 자리(`wtBase`)가
  * 이것 하나를 부른다. **컬렉션 보너스를 먼저 더하고 부상을 뺀다**(하한 1은 부상 쪽).
- * 대결에 져서 다쳤으면(`duelWound`, GDD §3.11 R11) 진 종류의 능력 — 일기토 무력 · 설전 지력 — 을 `duelWoundExtra` 더 뺀다.
+ * 부상은 안고 들어온 원인(`injured`)과 이 판에서 대결에 져 생긴 원인(`duelWound`, GDD §3.11 R11)을 합쳐
+ * `woundPenalty()`가 능력마다 가장 큰 값을 낸다 (2026-12-14 기획자 표).
  */
 export function baseStats(
-  officer: string, bonuses: readonly RosterBonus[], injured: boolean,
+  officer: string, bonuses: readonly RosterBonus[], injured: Wounds | undefined,
   wound?: UnitState['duelWound'],
 ): { might: number; intellect: number; leadership: number } {
   const o = combatantById.get(officer)!;
   const plus = (stat: 'might' | 'intellect' | 'leadership'): number =>
     bonuses.reduce((n, b) => (b.kind === 'stat' && b.stat === stat ? n + b.value : n), 0);
-  const v = (stat: 'might' | 'intellect' | 'leadership', extra = false): number => {
-    const raw = o[stat] + plus(stat);
-    const hurt = injured ? injuredValue(raw) : raw;
-    return extra ? Math.max(1, hurt - FORMULA.duelWoundExtra) : hurt;
-  };
-  return { might: v('might', !!wound?.duel), intellect: v('intellect', !!wound?.debate), leadership: v('leadership') };
+  const pen = woundPenalty(mergeWounds(injured, wound));
+  const v = (stat: 'might' | 'intellect' | 'leadership'): number => injuredValue(o[stat] + plus(stat), pen[stat]);
+  return { might: v('might'), intellect: v('intellect'), leadership: v('leadership') };
 }
 
 /**

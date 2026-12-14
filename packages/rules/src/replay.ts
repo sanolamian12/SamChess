@@ -30,6 +30,8 @@ import { advanceTime, apply, createBattle, validate } from './battle.ts';
 import { takeTurn } from './ai.ts';
 import { duelAiIntent, revealWithSeed } from './duelAi.ts';
 import { controllingSide, other } from './state.ts';
+import { mergeWounds } from './wounds.ts';
+import type { Wounds } from './wounds.ts';
 import type {
   BattleMode, BattleScenario, BattleState, DefensePolicy, Intent, OfficerId, RosterEntry, Side, UnitId, Vec2,
 } from './types.ts';
@@ -53,6 +55,8 @@ export interface ReplayInput {
   aiDeploy?: { unit: UnitId; pos: Vec2 }[] | null;
   /** AI 쪽 방침 — 공성전 수비군(GDD §8.8 단계 6). 없으면 기본 AI다 */
   aiPolicy?: DefensePolicy;
+  /** 도적떼 판의 철조망 (2026-12-14, `BattleConfig.wire`) — 판을 연 그대로 다시 연다 */
+  wire?: boolean;
   /** 사람이 낸 의도. 순서 그대로 — 로컬 전투에서 실제로 눌린 순서다 */
   humanIntents: readonly Intent[];
 }
@@ -93,10 +97,11 @@ export function replayPrefix(input: ReplayInput): ReplayResult {
  * 이것을 불러야 재생과 같은 판이 선다(`@samchess/meta`의 `aiBattleState`).
  */
 export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleState {
-  const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy } = input;
+  const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy, wire } = input;
   let state = createBattle({
     matchId, seed, rosters, ...(mode ? { mode } : {}), ...(scenario ? { scenario } : {}),
     ...(aiPolicy ? { policy: { [other(humanSide)]: aiPolicy } } : {}),
+    ...(wire ? { wire: true } : {}),
   });
   if (deploy && validate(state, humanSide, { t: 'deploy', placements: deploy }).ok) {
     state = apply(state, humanSide, { t: 'deploy', placements: deploy }).state;
@@ -194,16 +199,26 @@ export function countFallen(state: BattleState, side: Side): OfficerId[] {
 }
 
 /**
- * **대결에 져서 다친 채 살아 있는 쪽 장수들** (GDD §3.11 R11, 2026-11-05) — 판이 끝나면 계정에 **일반 부상 하나**가 남는다.
+ * **이 판에서 다친 쪽 장수와 그 원인** (2026-12-14 기획자 — 부상 원인 표 `wounds.ts`).
  *
- * 쓰러진 장수(`countFallen`)와 따로 센다 — 결과 화면의 「퇴각」은 쓰러진 장수만이고, 부상은 둘을 합친 것이다.
- * 안 다치는 장수(헌제 · 청낭서)는 엔진이 애초에 `duelWound`를 안 적어 여기 안 든다. 클라이언트와 서버가 같은 함수를 쓴다.
+ * - `overkill` — 남은 HP보다 큰 피해로 퇴각했다(`UnitState.overkilled`). 딱 0이면 안 든다.
+ * - `duel` · `debate` — 대결에 졌다(`duelWound`). 안 다치는 장수(헌제 · 청낭서)는 엔진이 애초에 안 적는다.
+ *
+ * 퇴각했어도 딱 0이었으면 여기 없다 — 결과 화면의 「퇴각」(`countFallen`)과 다른 목록이다.
+ * Overkill의 헌제 · 청낭서 예외는 계정 쪽(`applyInjuries` · `fallenAfterShield`)이 거른다. 클라이언트와 서버가 같은 함수를 쓴다.
  */
-export function countWounded(state: BattleState, side: Side): OfficerId[] {
-  return Object.values(state.units)
-    .filter((u) => u.side === side && u.alive && u.duelWound)
-    .map((u) => u.officer);
+export function countInjuries(state: BattleState, side: Side): InjuryHit[] {
+  const out: InjuryHit[] = [];
+  for (const u of Object.values(state.units)) {
+    if (u.side !== side) continue;
+    const wounds = mergeWounds(u.duelWound, !u.alive && u.overkilled ? { overkill: true } : undefined);
+    if (wounds) out.push({ officer: u.officer, wounds });
+  }
+  return out;
 }
+
+/** 다친 장수 하나와 그 원인 — 판의 끝(`countInjuries`)에서 계정(`applyInjuries`)으로 넘어간다 */
+export interface InjuryHit { officer: OfficerId; wounds: Wounds }
 
 /**
  * 로그에서 장수별 처치 수를 센다 (GDD §7 랭킹 지표).
