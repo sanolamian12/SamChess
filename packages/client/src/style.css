@@ -8938,32 +8938,39 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .scr-building-farm .frm-body-guards[data-view="guards"] { gap: .6rem; }
 .scr-building-farm .place-panel.frm-gtop { flex: none; padding-top: .35rem; padding-bottom: .45rem; }
 .frm-gtop .bar-forces { margin-top: 0; }
-/* 인원 짝(아이콘 + 수)을 King과 전투력 아이콘 사이 한가운데에 (2026-12-10 기획자) — 그 양옆 두 열(2 · 4)이 남는 폭을 반씩 먹는다.
-   두 아이콘 다 제 열 끝에 붙어(그 뒤 수와 붙는다) 두 틈이 같다(두 아이콘 다 1.9rem · 왼쪽 여백 .3rem) */
-.frm-gtop .bar-force > .bar-force-pwic { justify-self: end; }
 .frm-gtop .bar-force { cursor: default; }
-/* 8 : 2 두 칸 (2026-12-14 기획자) — 망루 · 다 참 표시를 걷어 열은 [King] [1fr] [기물 수 짝] [1fr] [전투력 짝] [막은 횟수].
-   오른쪽 칸은 가진 철조망 — 둥근 금테(장수 상세 [아이템] 단추의 둥근 배지와 같은 값) + 수 */
-.frm-gtop-row { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 2fr); align-items: center; }
-.frm-gtop .bar-forces { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto max-content; }
+/* 7 : 2 두 칸 (2026-12-14 기획자) — 망루 · 다 참 표시는 걷었다.
+   왼쪽 칸: [King][기물 수 아이콘] 붙여서 · 아이콘과 수 사이 숫자 한 자 · 수 뒤 숫자 두 자 · [전투력 아이콘] · 숫자 한 자 · 전투력 ·
+   남는 폭(1fr) · 막은 횟수(아이콘 + 넉 자리를 미리 잡은 수)는 칸 오른쪽 끝에. 비었으면 붓 획이 King 뒤 다섯 칸을 덮는다.
+   오른쪽 칸: 가진 철조망 — 왼쪽 칸의 금테 원(`--frm-ic`)과 같은 크기, 그림은 칸 왼쪽 · 수는 칸 오른쪽 */
+.frm-gtop-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 2fr); align-items: center; }
+/* 아이콘은 모두 병영 줄(1.9rem)의 1.1배 (2026-12-14 기획자) — King · 기물 수 · 전투력 · 막은 횟수 · 철조망 */
+.frm-gtop { --frm-ic: 2.09rem; }
+.frm-gtop .bar-force > .bar-king { width: var(--frm-ic); height: var(--frm-ic); }
+.frm-gtop .bar-forces .bar-force-badge img, .frm-gtop .bar-forces .bar-force-ic img, .frm-gtop .bar-forces .bar-force-v .gic img { width: var(--frm-ic); height: var(--frm-ic); }
+.frm-gtop .bar-forces { grid-template-columns: auto auto auto auto auto minmax(0, 1fr) max-content; }
+.frm-gtop .bar-force > .bar-force-ic { justify-self: start; margin-left: .15rem; }
+.frm-gtop .bar-force > .bar-force-pwic { justify-self: start; margin-left: 0; }
+.frm-gtop .bar-force-num { padding-left: 1ch; }
+.frm-gtop .bar-force-num[data-field="count"] { min-width: 0; margin-right: 2ch; }
+.frm-gtop .bar-force-pw { min-width: 0; }
 .frm-gtop .bar-forces .bar-force-mark { grid-column: 2 / 7; }
-.frm-gtop .bar-force-v { grid-column: 7; }
-.frm-gtop .bar-force-v .v { min-width: 0; }
+.frm-gtop .bar-force-v { grid-column: 7; justify-self: end; }
+.frm-gtop .bar-force-v .v { min-width: 4ch; text-align: right; }
 .frm-wire {
   display: flex; align-items: center; justify-content: center; gap: .25rem; align-self: stretch;
   margin-left: .3rem; padding-left: .3rem; border-left: 1px solid #5a412866;
 }
 .frm-wire-badge {
-  position: relative; flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; box-sizing: border-box;
-  background: linear-gradient(145deg, #fff2b8 0%, #e2b64e 30%, #9a6a1c 55%, #f3d27a 80%, #8a5a14 100%);
-  box-shadow: 0 .06rem .18rem #0009, inset 0 0 .1rem #5a3a0a;
+  position: relative; flex: none; width: var(--frm-ic); height: var(--frm-ic); border-radius: 50%;
+  background: url(icons/stat/stat-power-badge.png) center / 100% 100% no-repeat;
 }
 .frm-wire-in {
   position: absolute; inset: .1rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
   background: radial-gradient(circle, #2a2218 0%, #0b0906 75%); box-shadow: inset 0 0 .25rem #000;
 }
 .frm-wire-in img { width: 80%; height: 80%; object-fit: contain; }
-.frm-wire-n { font-size: 1rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.frm-wire-n { font-size: 1rem; font-weight: 700; color: #221407; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 /* 제목 — `.scr-bg .cap`의 밝은 회색은 양피지 위에서 사라진다(두 칸 세게 적는다) */
 /* 제목 「보초병 배치 (n/m 명)」 — 현황판에서 옮겨 와 왼쪽 벽에 (2026-11-16 기획자) */
 .frm-grows { display: flex; flex-direction: column; }
