@@ -3978,6 +3978,8 @@ button.mkt-pack.mkt-recruit[data-locked] > .mkt-pack-name { visibility: hidden; 
 .mkt-pack-lock {
   position: absolute; inset: .4rem; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
   background: #1a1108a6; border-radius: .3rem; pointer-events: none;
+/* 위 꺾쇠가 머리 판(현황판) 밑으로 들어가지 않게 — 전투 아이템 · 보관함과 같은 값 (2026-12-14 기획자) */
+.mkt-goods .page-arrow-row { z-index: 10; }
 }
 .mkt-pack-lock .gic img { width: 2.4rem; height: 2.4rem; object-fit: contain; filter: drop-shadow(0 2px 3px #000); }
 .mkt-pack-lock > span:last-child {
