@@ -74,6 +74,7 @@ import { labelWrapWidth, wrapLabel } from './wrapLabel.ts';
 import { formatCountdown } from './raidText.ts';
 import type { ExtBuildingId, PlaceId } from './backdrop.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
+import { CityPan } from './CityPan.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import { currentLang, t } from '../i18n/index.ts';
@@ -315,6 +316,22 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   const [band] = useState(currentBand);
   /** 성 안인가 산 너머인가. **화면을 새로 만들지 않는다** — 배경과 핫스팟만 갈린다 */
   const [view, setView] = useState<CityView>(initialView ?? 'core');
+  /**
+   * 성 안 ↔ 마을은 장면 전환(`CityPan`)을 지나 바뀐다 (2026-12-14 기획자) — 흐르는 동안 닿을 쪽과, 다 흐른 뒤 이어 할 일(알림 단추의 다음 걸음).
+   * 화면(`setView`)은 다 흐른 뒤 그 층을 걷는 같은 렌더에서 바꾼다. 움직임 줄이기면 예전처럼 곧장.
+   */
+  const [pan, setPan] = useState<{ to: CityView; then: (() => void) | null } | null>(null);
+  const turnTo = (to: CityView, then: (() => void) | null = null): void => {
+    if (pan) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setView(to); then?.(); return; }
+    setPan({ to, then });
+  };
+  const panDone = (): void => {
+    if (!pan) return;
+    setView(pan.to);
+    setPan(null);
+    pan.then?.();
+  };
   const [askLogout, setAskLogout] = useState(false);
   /*
    * 알림 단추(병영 · 농지 · 태학 · 대장간)를 누르면 한 걸음씩 데려간다 (2026-12-13 기획자):
@@ -325,16 +342,18 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   const guideTimers = useRef<number[]>([]);
   useEffect(() => () => guideTimers.current.forEach((id) => clearTimeout(id)), []);
   const walkTo = (place: 'barracks' | ExtBuildingId): void => {
-    if (walking) return;
+    if (walking || pan) return;
     const need: CityView = place === 'barracks' ? 'core' : 'ext';
-    const turn = need !== at;
-    if (turn) setView(need);
     const later = (ms: number, f: () => void): void => { guideTimers.current.push(window.setTimeout(f, ms)); };
-    later(turn ? 450 : 0, () => setWalking(place));
-    later((turn ? 450 : 0) + GUIDE_PULSE_MS, () => {
-      setWalking(null);
-      if (place === 'barracks') onGo('barracks'); else onBuilding(place);
-    });
+    /** 그 자리에 섰다 — 이름표가 다시 떠오를 틈(`lead`)을 두고 두 번 반짝인 뒤 들어간다 */
+    const arrive = (lead: number): void => {
+      later(lead, () => setWalking(place));
+      later(lead + GUIDE_PULSE_MS, () => {
+        setWalking(null);
+        if (place === 'barracks') onGo('barracks'); else onBuilding(place);
+      });
+    };
+    if (need !== at) turnTo(need, () => arrive(400)); else arrive(0);
   };
   const [mailOpen, setMailOpen] = useState(false);
 
@@ -369,10 +388,12 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
       className="scr-main"
       account={currentSession()?.email ?? null}
       onLogout={() => setAskLogout(true)}
-      artOverlay={
+      artOverlay={<>
+        {pan && <CityPan to={pan.to} band={band} emperor={hasEmperor(profile)} onDone={panDone} />}
         <svg
           className="city-hots"
           data-view={at}
+          data-pan={pan ? '' : undefined}
           viewBox={`0 0 ${art.w} ${art.h}`}
           preserveAspectRatio="xMidYMid slice"
           aria-hidden="false"
@@ -460,11 +481,11 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
               role="button"
               tabIndex={0}
               aria-label={t(at === 'ext' ? 'city.gate.back' : 'city.gate.go')}
-              onClick={() => setView(at === 'ext' ? 'core' : 'ext')}
+              onClick={() => turnTo(at === 'ext' ? 'core' : 'ext')}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault();
-                setView(at === 'ext' ? 'core' : 'ext');
+                turnTo(at === 'ext' ? 'core' : 'ext');
               }}
             >
               <rect
@@ -504,7 +525,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             </g>
           )}
         </svg>
-      }
+      </>}
     >
       <div className="city">
         <div className="city-head">

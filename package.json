@@ -32,6 +32,7 @@
     "backgrounds": "python tools/build_backgrounds.py",
     "audio": "python tools/build_audio.py",
     "opening": "python tools/build_opening.py",
+    "citypan": "python tools/build_city_pan.py",
     "market": "python tools/build_market.py",
     "collections": "python tools/build_collections.py",
     "burst": "python tools/build_burst.py",

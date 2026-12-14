@@ -5374,6 +5374,64 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 /* 이 층이 서 있는 동안 진짜 화면 배경은 첫 자세에 묶는다 — 인트로 1이 그 자리에서 떠오른다 */
 #frame[data-intro] .scr-art { transform: scale(1.06) !important; transition: transform .5s ease !important; }
 
+/* ── 성 안 ↔ 마을 장면 전환 (2026-12-14 기획자, `CityPan.tsx`) ─────────────────
+ *
+ * 그림 층(`.scr-art`) 안에서 [마을 | 고갯길 | 성 안] 띠가 옆으로 흐른다 — 배경과 같은 상자 · 같은 `cover`라 첫 장 · 끝 장이 진짜
+ * 배경과 겹친다. 이음매 둘은 운무가 덮고(띠와 함께), 안개 자락이 더 빨리 지나가며, 가마가 길을 걷는다.
+ * 띠는 두 구간이다 — 고갯길까지(`leg1`) · 머묾(`hold`) · 닿을 쪽까지(`leg2`), 구간마다 감속 · 가속. 길이는 `CITY_PAN_MS`가 인라인 변수로 준다
+ * (`--cp-leg` 한 구간 · `--cp-all` 전체 — 가마 · 안개 자락은 멈추지 않고 전체 동안 지나간다).
+ * 쌓임: 띠(운무 포함) → 가마 → 안개 자락 → 건물 이름표(`.city-hots`, 흐르는 동안 흐려지고 안 눌린다).
+ */
+.city-pan { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; cursor: pointer; }
+.city-pan-track {
+  position: absolute; inset: 0; will-change: transform;
+  transition: transform var(--cp-leg) cubic-bezier(.45, 0, .3, 1);
+}
+.city-pan[data-phase="stand"] .city-pan-track { transition: none; }
+.city-pan-panel { position: absolute; top: 0; width: 100%; height: 100%; background: center / cover no-repeat; }
+/* 이음매 위의 안개 기둥 — 가운데가 이음매에 온다. 위아래를 조금 넘겨 드리프트 자세에서도 끝이 안 보이게 */
+.city-pan-mist {
+  position: absolute; top: -3%; height: 106%; width: 90%; transform: translateX(-50%);
+  background: center / 100% 100% no-repeat; opacity: 0;
+}
+/* 서 있을 때(첫 장 · 고갯길에 머묾 · 끝 장)는 이음매가 화면 가장자리라 운무 절반이 화면에 든다 — 구간을 흐르는 동안에만 짙어진다.
+   두 구간이 이름을 달리 쓰는 것은 같은 이름이면 구간이 바뀌어도 애니메이션이 다시 안 돌기 때문이다 */
+.city-pan[data-phase="leg1"] .city-pan-mist { animation: city-pan-mist-1 var(--cp-leg) ease-in-out both; }
+.city-pan[data-phase="leg2"] .city-pan-mist { animation: city-pan-mist-2 var(--cp-leg) ease-in-out both; }
+@keyframes city-pan-mist-1 { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes city-pan-mist-2 { 0% { opacity: 0; } 30%, 75% { opacity: 1; } 100% { opacity: 0; } }
+/* 가마 — 화면 폭의 64%, 길(고갯길 그림의 70 ~ 80% 높이) 위를 걷는다. 마을로는 왼쪽, 성 안으로는 뒤집어 오른쪽 */
+.city-pan-walker { position: absolute; bottom: 17%; width: 64%; aspect-ratio: 1.152; left: 100%; }
+.city-pan[data-to="core"] .city-pan-walker { left: -64%; }
+.city-pan[data-to="core"] .city-pan-palanquin { transform: scaleX(-1); }
+.city-pan:not([data-phase="stand"]) .city-pan-walker { animation: city-pan-walk-left var(--cp-all) linear both; }
+.city-pan:not([data-phase="stand"])[data-to="core"] .city-pan-walker { animation-name: city-pan-walk-right; }
+@keyframes city-pan-walk-left { from { left: 100%; } to { left: -64%; } }
+@keyframes city-pan-walk-right { from { left: -64%; } to { left: 100%; } }
+.city-pan-palanquin {
+  width: 100%; height: 100%; background: 0 0 / 300% 100% no-repeat;
+  animation: city-pan-step .45s steps(3) infinite;
+}
+@keyframes city-pan-step { from { background-position-x: 0%; } to { background-position-x: 150%; } }
+/* 앞을 더 빨리 지나가는 안개 줄기 — 띠와 같은 쪽으로(마을로 가면 땅은 오른쪽으로 흐른다) */
+.city-pan-wisp {
+  position: absolute; top: 30%; width: 170%; aspect-ratio: 2.33; left: -170%; opacity: .5;
+  background: center / 100% 100% no-repeat;
+}
+.city-pan:not([data-phase="stand"]) .city-pan-wisp { animation: city-pan-wisp-right var(--cp-all) cubic-bezier(.45, .05, .4, 1) both; }
+.city-pan:not([data-phase="stand"])[data-to="core"] .city-pan-wisp { animation-name: city-pan-wisp-left; }
+@keyframes city-pan-wisp-right { 0% { left: -170%; opacity: 0; } 25%, 75% { opacity: .5; } 100% { left: 100%; opacity: 0; } }
+@keyframes city-pan-wisp-left { 0% { left: 100%; opacity: 0; } 25%, 75% { opacity: .5; } 100% { left: -170%; opacity: 0; } }
+/* 시간대 빛깔 — 운무 · 안개 자락은 흰빛 한 벌, 가마는 낮 그림 한 벌이라 여기서 입힌다 */
+.city-pan[data-band="dusk"] :is(.city-pan-mist, .city-pan-wisp) { filter: sepia(.9) saturate(2) hue-rotate(-18deg) brightness(.96); }
+.city-pan[data-band="dusk"] .city-pan-palanquin { filter: sepia(.2) saturate(1.1) brightness(.9); }
+.city-pan[data-band="night"] :is(.city-pan-mist, .city-pan-wisp) { filter: brightness(.6) sepia(.3) hue-rotate(180deg) saturate(.8); }
+.city-pan[data-band="night"] .city-pan-palanquin { filter: brightness(.6) saturate(.7); }
+/* 흐르는 동안 건물 이름표는 흐려지고 안 눌린다 — 닿은 쪽 이름표로 바뀐 뒤 다시 떠오른다 */
+.city-hots { transition: opacity .35s ease; }
+.city-hots[data-pan] { opacity: 0; }
+.city-hots[data-pan] * { pointer-events: none !important; }
+
 .modal .hint { color: #6f7680; font-size: .9rem; text-align: right; }
 .opt-row { display: flex; align-items: center; gap: .5rem; min-height: 1.7rem; }
 .opt-row .k { flex: none; width: 5.2rem; font-size: .9rem; color: #8b929c; }
