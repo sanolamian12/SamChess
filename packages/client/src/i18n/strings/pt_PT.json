@@ -534,7 +534,7 @@
   "gp.new.go": "Definir ordens",
   "gp.new.close": "Fechar",
   "reason.sortie.noGarrison": "Forme o seu esquadrão de defesa {size} contra {size} para partir — é a guarnição que defende a sua cidade",
-  "reason.sortie.healing": "{name} está em tratamento no hospital e não pode partir — retire-o do esquadrão ou aguarde o fim do tratamento.",
+  "reason.sortie.healing": "Ainda há um oficial em tratamento no hospital.",
   "squad.col.piece": "Peça",
   "squad.col.status": "Estado",
   "squad.col.equip": "Equip.",

@@ -534,7 +534,7 @@
   "gp.new.go": "Configurar",
   "gp.new.close": "Cerrar",
   "reason.sortie.noGarrison": "Forme su escuadra de defensa de {size} contra {size} para salir a campaña — es la guarnición que defiende su ciudad",
-  "reason.sortie.healing": "{name} está en tratamiento en el hospital y no puede salir a campaña — sáquelo de la escuadra o espere a que termine.",
+  "reason.sortie.healing": "Todavía hay un oficial en tratamiento en el hospital.",
   "squad.col.piece": "Pieza",
   "squad.col.status": "Estado",
   "squad.col.equip": "Equipo",

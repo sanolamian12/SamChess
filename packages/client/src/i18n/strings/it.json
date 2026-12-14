@@ -534,7 +534,7 @@
   "gp.new.go": "Imposta ordini",
   "gp.new.close": "Chiudi",
   "reason.sortie.noGarrison": "Componga la squadra di difesa {size} contro {size} per partire — è la guarnigione che difende la sua città",
-  "reason.sortie.healing": "{name} è in cura in ospedale, quindi non può partire — lo tolga dalla squadra o attenda la fine delle cure.",
+  "reason.sortie.healing": "C'è ancora un ufficiale in cura in ospedale.",
   "squad.col.piece": "Pezzo",
   "squad.col.status": "Stato",
   "squad.col.equip": "Equip.",

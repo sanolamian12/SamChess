@@ -534,7 +534,7 @@
   "gp.new.go": "Set Orders",
   "gp.new.close": "Close",
   "reason.sortie.noGarrison": "Assemble your {size}v{size} defense squad to sortie — it is the garrison that defends your city",
-  "reason.sortie.healing": "{name} is being treated in the hospital, so you cannot march — take them out of the squad or wait for the treatment to end.",
+  "reason.sortie.healing": "An officer is still being treated in the hospital.",
   "squad.col.piece": "Piece",
   "squad.col.status": "Status",
   "squad.col.equip": "Gear",

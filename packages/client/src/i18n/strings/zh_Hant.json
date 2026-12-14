@@ -534,7 +534,7 @@
   "gp.new.go": "設定方針",
   "gp.new.close": "關閉",
   "reason.sortie.noGarrison": "編成{size}對{size}守備隊後才能出征 — 守備隊就是守城的守備軍",
-  "reason.sortie.healing": "有武將({name})正在醫館治療，無法出征 — 請將其移出部隊，或等待治療結束。",
+  "reason.sortie.healing": "還有武將正在醫館治療。",
   "squad.col.piece": "棋子",
   "squad.col.status": "狀態",
   "squad.col.equip": "兵器",

@@ -368,7 +368,7 @@ export function healingBlocksSortie(profile: PlayerProfile, officers: readonly s
     return !!inst && isHealing(inst, nowMs);
   });
   return officer === undefined ? { ok: true }
-    : { ok: false, reason: '병원에서 치료 중인 장수가 있어 출정하실 수 없습니다', code: 'sortie.healing', params: { officer } };
+    : { ok: false, reason: '아직 병원에서 치료 중인 장수가 있습니다', code: 'sortie.healing', params: { officer } };
 }
 
 /**

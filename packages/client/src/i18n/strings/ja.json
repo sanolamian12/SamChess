@@ -534,7 +534,7 @@
   "gp.new.go": "方針を設定",
   "gp.new.close": "閉じる",
   "reason.sortie.noGarrison": "{size}対{size}の守備隊を編成すると出陣できます — 守備隊が城を守る守備軍です",
-  "reason.sortie.healing": "病院で治療中の武将({name})がいるため出陣できません — 部隊から外すか、治療が終わるまでお待ちください。",
+  "reason.sortie.healing": "まだ病院で治療中の武将がいます。",
   "squad.col.piece": "駒",
   "squad.col.status": "状態",
   "squad.col.equip": "武具",
