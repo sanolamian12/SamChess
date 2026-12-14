@@ -3989,7 +3989,7 @@ button.mkt-pack.mkt-recruit[data-locked] > .mkt-pack-name { visibility: hidden; 
 .mkt-goods-wides { display: flex; flex-direction: column; gap: .45rem; margin-top: .45rem; }
 /* 두 쪽 (2026-12-14 기획자) — 같은 칸에 겹쳐 그려 판 높이가 늘 큰 쪽이다. 안 보이는 쪽은 숨는다(눌리지도 않는다) */
 .mkt-goods { position: relative; }
-.mkt-goods-pages { display: grid; }
+.mkt-goods-pages { display: grid; grid-template-columns: minmax(0, 1fr); }   /* 칸 폭은 판 폭 — 없으면 긴 이름(몽골어)이 칸을 판 밖으로 민다 */
 .mkt-goods-page { grid-area: 1 / 1; }
 .mkt-goods-page:not([data-on]) { visibility: hidden; }
 .mkt-good-art { position: relative; display: flex; align-items: center; justify-content: center; width: 3.6rem; height: 3.6rem; flex: none; }
@@ -4001,6 +4001,8 @@ button.mkt-pack.mkt-recruit[data-locked] > .mkt-pack-name { visibility: hidden; 
 :root:is([data-lang="zh_Hans"], [data-lang="zh_Hant"]) .mkt-good-fx { word-break: normal; }
 /* 두 칸의 받는 양 — 가격 띠 바로 위, 붓 획 오른쪽 끝에 오른쪽을 맞춘다(글꼴은 「x1」 표와 같다) */
 .mkt-good-qty {
+/* 한 줄 칸의 이름은 접는다 — 휴대폰에서 글 칸이 145px 남짓이라 긴 이름(「Reiniciar investigación de la Herrería」)이 잘렸다 (2026-12-14) */
+.mkt-good-wide .mkt-good-nm { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.2; }
   position: absolute; z-index: 3; right: .75rem; bottom: 2.85rem; line-height: 1; color: #000;
   font-size: 1.04rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; font-variant-numeric: tabular-nums;
 }

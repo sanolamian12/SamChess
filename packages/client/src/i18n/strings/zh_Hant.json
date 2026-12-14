@@ -1509,7 +1509,7 @@
   "market.cure.done": "療養完成",
   "market.cure.got": "傷勢已痊癒。",
   "market.goods.wire": "鐵絲網",
-  "market.goods.wire.desc": "在討伐盜賊的棋盤上拉起一道鐵絲網。越過的盜賊體力減半。",
+  "market.goods.wire.desc": "越過的盜賊體力減半。",
   "market.goods.wire.done": "鐵絲網購買完成",
   "market.goods.wire.got": "鐵絲網 +{n}",
   "reason.wire.noFarm": "沒有農田 — 鐵絲網用於農田的討伐盜賊",

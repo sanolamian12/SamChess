@@ -1509,7 +1509,7 @@
   "market.cure.done": "療養完了",
   "market.cure.got": "負傷が治りました。",
   "market.goods.wire": "鉄条網",
-  "market.goods.wire.desc": "盗賊団討伐の盤に鉄条網を一列張ります。越えてくる盗賊は体力が半分になります。",
+  "market.goods.wire.desc": "越えてくる盗賊の体力を半分にします。",
   "market.goods.wire.done": "鉄条網の購入完了",
   "market.goods.wire.got": "鉄条網 +{n}",
   "reason.wire.noFarm": "農地がありません — 鉄条網は農地の盗賊団討伐で使います",

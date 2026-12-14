@@ -2284,7 +2284,7 @@
   "market.cure.done": "요양 완료",
   "market.cure.got": "부상이 나았습니다.",
   "market.goods.wire": "철조망",
-  "market.goods.wire.desc": "도적단 퇴치 판에 철조망 한 줄을 칩니다. 넘어오는 도적은 체력이 절반으로 줄어듭니다.",
+  "market.goods.wire.desc": "넘어오는 도적의 체력을 절반으로 깎습니다.",
   "market.goods.wire.done": "철조망 구매 완료",
   "market.goods.wire.got": "철조망 +{n}",
   "reason.wire.noFarm": "농지가 없습니다 — 철조망은 농지의 도적단 퇴치에 씁니다",

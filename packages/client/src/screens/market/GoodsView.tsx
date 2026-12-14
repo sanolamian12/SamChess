@@ -66,9 +66,10 @@ type Good = 'materials' | 'grain' | 'academyReset' | 'respec' | 'cure' | 'wire' 
 type Pack = 'materials' | 'grain' | 'wire';
 
 /** 쪽마다 칸 — 첫 줄 두 칸, 그 밑 한 줄씩 */
-const PAGES: readonly { pair: readonly [Good, Good]; wides: readonly Good[] }[] = [
+const PAGES: readonly { pair?: readonly [Good, Good]; wides: readonly Good[] }[] = [
   { pair: ['materials', 'grain'], wides: ['academyReset', 'respec'] },
-  { pair: ['cure', 'wire'], wides: ['forgeReset'] },
+  // 둘째 쪽은 한 줄씩 셋 — 대장간 연구 초기화 · 요양 · 철조망 (2026-12-14 기획자)
+  { wides: ['forgeReset', 'cure', 'wire'] },
 ];
 
 /** 사고 난 뒤의 판 */
@@ -185,7 +186,9 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
      (`useAllLangLayout`, 2026-11-13 기획자). `sig`는 언어와 무관한 값만 */
   const listRef = useRef<HTMLElement>(null);
   useAllLangLayout(
-    [{ box: listRef, rows: ':scope .mkt-good-wide' }],
+    // 판 높이는 박지 않는다(`panel: false`) — 두 쪽을 한 칸에 겹쳐 그려 「판 = 줄 수 × 줄 높이」가 아니다(다섯 줄을 다 더해 판이 270px 커졌다).
+    // 줄 높이(`--row-h`)만 열 언어 가장 큰 것으로 박으면 겹친 칸이 가장 큰 쪽을 따라 판도 언어마다 같다
+    [{ box: listRef, rows: ':scope .mkt-good-wide', panel: false }],
     JSON.stringify([goods.map((g) => [g.id, g.gold, g.can.ok]), profile.materials, profile.grain, profile.gold]),
   );
 
@@ -244,7 +247,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
       aria-label={t(`market.goods.${g.id}`)} disabled={busy} onClick={() => buy(g.id)}>
       <span className="mkt-good-art"><img src={g.icon} alt="" /></span>
       {/* 받는 양 — 그림에서 떨어져 가격 띠(붓 획)의 오른쪽 끝에 맞춘다 (2026-11-25 기획자) */}
-      {g.amount !== undefined && <span className="mkt-good-qty" data-field="goodQty">+{g.amount}</span>}
+      {!wide && g.amount !== undefined && <span className="mkt-good-qty" data-field="goodQty">+{g.amount}</span>}
       <span className="mkt-good-body">
         <span className="mkt-good-nm">{t(`market.goods.${g.id}`)}</span>
         {wide && <span className="mkt-good-fx">{g.desc}</span>}
@@ -263,10 +266,12 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         <div className="mkt-goods-pages">
           {PAGES.map((pg, i) => (
             <div key={i} className="mkt-goods-page" data-goods-page={i} data-on={i === page ? '1' : undefined} aria-hidden={i !== page}>
-              <div className="mkt-packs mkt-goods-pair">
-                {card(byId(pg.pair[0]), false)}
-                {card(byId(pg.pair[1]), false)}
-              </div>
+              {pg.pair && (
+                <div className="mkt-packs mkt-goods-pair">
+                  {card(byId(pg.pair[0]), false)}
+                  {card(byId(pg.pair[1]), false)}
+                </div>
+              )}
               <div className="mkt-goods-wides">
                 {pg.wides.map((id) => card(byId(id), true))}
               </div>

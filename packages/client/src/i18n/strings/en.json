@@ -1509,7 +1509,7 @@
   "market.cure.done": "Treatment complete",
   "market.cure.got": "The wound has healed.",
   "market.goods.wire": "Barbed Wire",
-  "market.goods.wire.desc": "Lays a line of barbed wire on the bandit-raid board. Bandits who cross it lose half their HP.",
+  "market.goods.wire.desc": "Bandits who cross it lose half their HP.",
   "market.goods.wire.done": "Barbed wire purchased",
   "market.goods.wire.got": "Barbed wire +{n}",
   "reason.wire.noFarm": "No farmland — barbed wire is used in the farmland bandit raid",
