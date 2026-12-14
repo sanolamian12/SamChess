@@ -743,8 +743,9 @@ try {
   if ((await getProfile(uid))!.materials <= mats) fail('건축 자재가 안 늘었다');
   ok('건축 자재 — 칸을 누르면 확인 판 · 물리면 그대로 · [확정]하면 샀고 완료 판 · 막힌 군량은 내관이 까닭을 말한다');
   await page.click('[data-action="goodsClose"]');
+  await page.waitForSelector('[data-modal="goodsDone"]', { state: 'detached', timeout: 5_000 });
 
-  step('태학 연구 초기화 (87쪽) — 사서 바로 쓰고 [태학으로 이동]');
+  step('태학 연구 초기화 (87쪽) — 사면 축하 화면, 눌러서 닫힌다');
   await page.click('[data-good="academyReset"]');
   await page.waitForSelector('[data-modal="academyAsk"]', { timeout: 5_000 });
   await shot('academy-ask');
@@ -754,9 +755,10 @@ try {
   const afterReset = (await getProfile(uid))!;
   if ((afterReset.academy?.done.length ?? 0) !== 0 || afterReset.academy?.instantUntil !== 1) fail('서버의 태학 연구가 안 비었다');
   ok('서버 — 연구가 비고 Lv1까지는 기다림 없이');
-  await page.click('[data-action="toAcademy"]');
-  await page.waitForSelector('.scr-building-academy', { timeout: 10_000 });
-  ok('[태학으로 이동] → 태학');
+  // 완료는 전투 아이템 구매와 같은 축하 화면이다(2026-12-14 기획자) — 옛 [태학으로 이동]은 없고 아무 데나 누르면 닫힌다
+  await page.click('[data-action="goodsClose"]');
+  await page.waitForSelector('[data-modal="academyDone"]', { state: 'detached', timeout: 5_000 });
+  ok('축하 화면을 누르면 닫힌다');
 
   step('장수 재설계 (88쪽) — Lv2 이상만, 무대는 눌러서 닫힌다');
   await page.goto(BASE, { waitUntil: 'networkidle' });

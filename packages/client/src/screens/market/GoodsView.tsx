@@ -51,7 +51,7 @@ import { reasonText } from '../../i18n/reason.ts';
 import { pickOfficerName } from '../../i18n/story.ts';
 import { CityBonusMark } from '../CityBonus.tsx';
 import { OfficerPickModal } from '../OfficerListScreen.tsx';
-import { ConfirmModal, DoneModal, GoldCost, Layer } from './parts.tsx';
+import { ConfirmModal, GoldCost, Layer } from './parts.tsx';
 import { BlinkGlow, STAND_GLOW } from '../BlinkGlow.tsx';
 import { GlowGrade } from '../GlowGrade.tsx';
 import { LevelBadge } from '../LevelBadge.tsx';
@@ -129,16 +129,12 @@ export function GoodsStatus({ profile }: { profile: PlayerProfile }): React.JSX.
 /** 가격 띠의 붓 획 색 — 용병 시장과 같은 그림(`.mkt-pack-price[data-stroke]`) */
 const GOOD_STROKE: Record<Good, number> = { materials: 2, grain: 5, academyReset: 7, respec: 6, cure: 3, wire: 4, forgeReset: 5 };
 
-export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onForge }: {
+export function GoodsView({ profile, onChange, busy, run, onBack }: {
   profile: PlayerProfile;
   onChange: (next: PlayerProfile) => void;
   busy: boolean;
   run: ServerCall;
   onBack: () => void;
-  /** [태학으로 이동] */
-  onAcademy: () => void;
-  /** [대장간으로 이동] */
-  onForge: () => void;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>(null);
   const [page, setPage] = useState(0);
@@ -291,32 +287,12 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         </div>
       </section>
 
-      {/* 철조망 구매 완료 — 전투 아이템 구매와 같은 금화 분수 도입부 → 물자 상자 앞에 철조망이 「쑥」 (2026-12-14 기획자) */}
-      {step?.at === 'done' && step.good === 'wire' && (
-        <Layer>
-          <Celebrate modal="goodsDone" intro="coins" tier="small" className="itm-done" title={t('market.goods.wire.done')}
-            art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
-            badge={<img className="itm-cel-good" src="market/wire.png" alt="" />}
-            tone="gold" okAction="goodsClose" onClose={() => setStep(null)}>
-            <p className="lvd-row itm-done-row" data-field="goodsGot" data-good="wire">
-              <img className="frg-done-medal" src="market/wire.png" alt="" />
-              <b>{t('market.goods.wire.got', { n: step.n })}</b>
-            </p>
-          </Celebrate>
-        </Layer>
-      )}
-      {step?.at === 'done' && step.good !== 'wire' && (
-        <DoneModal
-          title={t(`market.goods.${step.good}.done`)}
-          field="goodsDone"
-          onClose={() => setStep(null)}
-          actions={<button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>}
-        >
-          <img className="mkt-done-art" src={`market/${step.good}.png`} alt="" />
-          <p className="mkt-done-big" data-field="goodsGot">
-            {t(`market.goods.${step.good}.got`, { n: step.n })}
-          </p>
-        </DoneModal>
+      {/* 도시 물자 구매 완료 — 전투 아이템 구매와 같은 금화 분수 도입부 → 물자 상자 앞에 물자 그림이 「쑥」 (2026-12-14 기획자) */}
+      {step?.at === 'done' && (
+        <GoodsDone field="goodsDone" title={t(`market.goods.${step.good}.done`)} art={`market/${step.good}.png`}
+          rowField="goodsGot" good={step.good} onClose={() => setStep(null)}>
+          {t(`market.goods.${step.good}.got`, { n: step.n })}
+        </GoodsDone>
       )}
 
       {/* ── 건축 자재 · 군량 — 「구매할까요?」 (2026-11-13 기획자) ── */}
@@ -354,19 +330,10 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         </ConfirmModal>
       )}
       {step?.at === 'academyDone' && (
-        <DoneModal
-          title={t('market.academyReset.done')}
-          field="academyDone"
-          onClose={() => setStep(null)}
-          actions={(
-            <>
-              <button className="btn wide" data-action="toAcademy" onClick={onAcademy}>{t('market.academyReset.go')}</button>
-              <button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>
-            </>
-          )}
-        >
-          <img className="mkt-done-art" src="market/respec-scroll.png" alt="" />
-        </DoneModal>
+        <GoodsDone field="academyDone" title={t('market.academyReset.done')} art="market/respec-scroll.png"
+          good="academyReset" onClose={() => setStep(null)}>
+          {t('market.goods.academyReset')}
+        </GoodsDone>
       )}
 
       {/* ── 대장간 연구 초기화 (2026-12-14) — 태학 것과 같은 걸음 ── */}
@@ -385,19 +352,10 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         </ConfirmModal>
       )}
       {step?.at === 'forgeDone' && (
-        <DoneModal
-          title={t('market.academyReset.done')}
-          field="forgeDone"
-          onClose={() => setStep(null)}
-          actions={(
-            <>
-              <button className="btn wide" data-action="toForge" onClick={onForge}>{t('market.forgeReset.go')}</button>
-              <button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>
-            </>
-          )}
-        >
-          <img className="mkt-done-art" src="icons/city/bld-forge.png" alt="" />
-        </DoneModal>
+        <GoodsDone field="forgeDone" title={t('market.academyReset.done')} art="icons/city/bld-forge.png"
+          good="forgeReset" onClose={() => setStep(null)}>
+          {t('market.goods.forgeReset')}
+        </GoodsDone>
       )}
 
       {/* ── 요양 (2026-12-14) — 다친 장수를 고르고 확정하면 그 자리에서 낫는다 ── */}
@@ -445,15 +403,10 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         );
       })()}
       {step?.at === 'cureDone' && (
-        <DoneModal
-          title={t('market.cure.done')}
-          field="cureDone"
-          onClose={() => setStep(null)}
-          actions={<button className="btn wide" data-action="goodsClose" onClick={() => setStep(null)}>{t('market.close')}</button>}
-        >
-          <img className="mkt-done-art" src="icons/facility/hosp-admit.png" alt="" />
-          <p className="mkt-done-big" data-field="cureGot"><b>{nameOf(step.officer)}</b> — {t('market.cure.got')}</p>
-        </DoneModal>
+        <GoodsDone field="cureDone" title={t('market.cure.done')} art="icons/facility/hosp-admit.png"
+          rowField="cureGot" good="cure" onClose={() => setStep(null)}>
+          <b>{nameOf(step.officer)}</b> — {t('market.cure.got')}
+        </GoodsDone>
       )}
 
       {/* ── 장수 재설계 (88쪽) — Lv2 이상만 ── */}
@@ -518,5 +471,28 @@ export function GoodsView({ profile, onChange, busy, run, onBack, onAcademy, onF
         <RespecDone officer={step.officer} fromLevel={step.fromLevel} refund={step.refund} onClose={() => setStep(null)} />
       )}
     </>
+  );
+}
+
+/**
+ * 도시 물자 완료 (2026-12-14 기획자) — 전투 아이템 구매 완료(`ItemShop`의 `ItemBoughtDone`)와 같은 축하 화면: 금화 분수 도입부(`coins`) →
+ * 물자 상자 앞에 물자 그림이 「쑥」, 붓 획 한 줄에 작은 그림 + 글. 단추 없이 아무 데나 누르면 닫힌다(누름 칸 `data-action="goodsClose"`).
+ * 검사는 옛 완료 판처럼 `data-modal`(`goodsDone` · `academyDone` · `forgeDone` · `cureDone`)로 찾는다.
+ */
+function GoodsDone({ field, title, art, rowField, good, onClose, children }: {
+  field: string; title: string; art: string; rowField?: string; good: Good; onClose: () => void; children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <Layer>
+      <Celebrate modal={field} intro="coins" tier="small" className="itm-done" title={title}
+        art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
+        badge={<img className="itm-cel-good" src={art} alt="" />}
+        tone="gold" okAction="goodsClose" onClose={onClose}>
+        <p className="lvd-row itm-done-row" data-field={rowField} data-good={good}>
+          <img className="frg-done-medal" src={art} alt="" />
+          <span>{children}</span>
+        </p>
+      </Celebrate>
+    </Layer>
   );
 }

@@ -932,8 +932,6 @@ export function App(): React.JSX.Element {
           profile={profile}
           onBack={() => setScreen({ name: 'main' })}
           onChange={setProfile}
-          onAcademy={() => setScreen({ name: 'building', building: 'academy' })}
-          onForge={() => setScreen({ name: 'building', building: 'forge' })}
         />
       ) : screen.name === 'city' ? (
         <CityScreen

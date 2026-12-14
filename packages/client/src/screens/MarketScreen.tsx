@@ -81,15 +81,11 @@ const GOLD_SHOP = [
 /** 가격 — 환율은 아직 안 따진다. 원화 그대로 「₩1,000」(언어와 무관하게 같은 꼴) */
 const krwText = (krw: number): string => `₩${krw.toLocaleString('en-US')}`;
 
-export function MarketScreen({ profile, onBack, onChange, onAcademy, onForge }: {
+export function MarketScreen({ profile, onBack, onChange }: {
   profile: PlayerProfile;
   /** 「도시로」 */
   onBack: () => void;
   onChange: (next: PlayerProfile) => void;
-  /** 태학 연구 초기화 뒤 [태학으로 이동] */
-  onAcademy: () => void;
-  /** 도시 물자의 [대장간으로 이동] (2026-12-14) */
-  onForge: () => void;
 }): React.JSX.Element {
   useLang();
   const [view, setView] = useState<View>('home');
@@ -200,8 +196,6 @@ export function MarketScreen({ profile, onBack, onChange, onAcademy, onForge }: 
             busy={busy}
             run={run}
             onBack={up}
-            onAcademy={onAcademy}
-            onForge={onForge}
           />
         )}
 

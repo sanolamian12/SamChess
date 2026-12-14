@@ -8185,7 +8185,7 @@ button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items:
 @media (prefers-reduced-motion: reduce) {
   .cco-coin, .cco-coin img, .cco-pop { animation: none; display: none; }
 }
-/* 도시 물자(철조망)는 금테 메달이 없어 물자 그림을 그대로 — 둥글게 자르지 않는다 */
+/* 도시 물자는 금테 메달이 없어 물자 그림을 그대로 — 둥글게 자르지 않는다 */
 .cel-badge .itm-cel-good { width: min(9.5rem, 44vw); height: auto; filter: drop-shadow(0 0 .9rem #f0c674aa) drop-shadow(0 .4rem .7rem #000c); }
 /* 무대 — 뒤는 물자 상자(대장간의 모루와 같은 자리, 어둡게 가라앉힌다), 앞에 아이템 메달이 「쑥」 튀어나온다(내려찍는 `cel-slam` 대신) */
 .itm-done .cel-stage .cel-art { inset: 12% 4% 4%; }
