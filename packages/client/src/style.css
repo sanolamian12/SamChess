@@ -7009,8 +7009,9 @@ button.sql-row:hover { background: #3a2c1e14; }
   background: none; border: none; cursor: pointer;
 }
 .ofcard-close-icon { width: 100%; height: 100%; display: block; }
-/* 장수 상세의 [아이템] · [강화] — 바닥 명령 판(`.cmd-panel`)과 같은 글자(1.17rem 굵게, 2026-11-27 기획자) */
-.ofcard .btn.ofcard-lead .lbl, .ofcard .btn.ofcard-mid .lbl, .ofcard .btn.ofcard-mid .sub { font-size: 1.17rem; font-weight: 700; }
+/* 장수 상세의 [아이템] · [강화] · 그 자리의 한 수([선택하기] · [해제하기], 2026-12-14 기획자 — [아이템]에 맞춘다) — 바닥 명령 판(`.cmd-panel`)과 같은 글자(1.17rem 굵게, 2026-11-27 기획자) */
+.ofcard .btn.ofcard-lead .lbl, .ofcard .btn.ofcard-mid .lbl, .ofcard .btn.ofcard-mid .sub,
+.ofcard .btn.primary.ofcard-select .lbl, .ofcard .btn.primary.ofcard-release .lbl { font-size: 1.17rem; font-weight: 700; }
 /* 장수 상세의 닫기 — 붉은 체크(`icons/confirm.png`), 옛 X(1.6rem)의 1.2배 · 위아래로 살짝 둥실 (2026-11-27 기획자).
    이름 줄 붓 획의 오른쪽 끝에 살짝 닿아도 된다 */
 /* 같은 날 두 번째 — 1.2배 더(1.92 → 2.3rem), 오르내림 폭 2배(±.12 → ±.24rem) · 더 빠르게(1.6 → 1초) */
