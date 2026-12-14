@@ -347,12 +347,12 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
           onClose={() => setStep(null)}
         >
           <p className="mkt-confirm-lead">{t('market.forgeReset.what')}</p>
-          <p>{forgeInstantUntil > 0 ? t('market.academyReset.instant', { level: forgeInstantUntil }) : t('market.academyReset.noInstant')}</p>
+          <p>{forgeInstantUntil > 0 ? t('market.forgeReset.instant', { level: forgeInstantUntil }) : t('market.forgeReset.noInstant')}</p>
           <p className="mkt-confirm-ask">{t('market.confirm.ask')}</p>
         </ConfirmModal>
       )}
       {step?.at === 'forgeDone' && (
-        <GoodsDone field="forgeDone" title={t('market.academyReset.done')} art="icons/city/bld-forge.png"
+        <GoodsDone field="forgeDone" title={t('market.forgeReset.done')} art="icons/city/bld-forge.png"
           good="forgeReset" onClose={() => setStep(null)}>
           {t('market.goods.forgeReset')}
         </GoodsDone>
@@ -366,8 +366,13 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
           onChange={onChange}
           title={t('market.cure.pickTitle')}
           only={(id) => curable.includes(id)}
-          // 상태 칸(부상)을 보이고 줄을 누르면 곧장 「확정하시겠습니까?」
+          // 상태 칸(부상) · 무력 · 지력 · 통솔(머리를 눌러 정렬)을 보이고 줄을 누르면 곧장 「확정하시겠습니까?」.
+          // 판은 늘 여섯 줄 높이, 넘으면 꺾쇠로 넘긴다 (2026-12-14 기획자)
           health
+          healthStats
+          pageSize={6}
+          arrows
+          reserve
           direct
           onPick={(officer) => setStep({ at: 'cureAsk', officer })}
           onClose={() => setStep(null)}

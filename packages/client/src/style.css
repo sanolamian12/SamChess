@@ -4937,6 +4937,10 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .ofc-row.ofc-row-equip.ofc-row-health {
   grid-template-columns: minmax(0, 1fr) 3.8rem minmax(0, 1fr) 2.4rem;
 }
+/* 장터 요양(`PickMode.healthStats`, 2026-12-14 기획자) — 이름 · 상태(아이콘) · 무력 · 지력 · 통솔, 병기 칸 없음. 삼능력은 장수 일람과 같은 폭 */
+.ofc-row.ofc-row-equip.ofc-row-health.ofc-row-hstat { grid-template-columns: minmax(0, 1fr) 3rem 2.3rem 2.3rem 2.3rem; }
+/* 판을 한 쪽 줄 수만큼 잡는 보이지 않는 줄(`chrome.reserve`) */
+.ofc-row.ofc-row-ghost { visibility: hidden; pointer-events: none; }
 .ofc-row-health .c-hs {
   font-size: .9rem; font-weight: 700; text-align: center; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; min-width: 0; color: #3f6b2a;

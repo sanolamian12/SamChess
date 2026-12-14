@@ -198,6 +198,11 @@ interface PickMode {
    */
   health?: boolean;
   /**
+   * 상태 칸 오른쪽에 **무력 · 지력 · 통솔** 세 칸(머리를 눌러 정렬)을 되살리고 [병기] 칸을 걷는다 (2026-12-14 기획자, 장터 요양) —
+   * 요양할 장수를 고를 때는 「누구를 먼저 낫게 할까」라 능력치가 본다. `health`와 함께 쓴다
+   */
+  healthStats?: boolean;
+  /**
    * **줄을 누르면 바로 고른다** (2026-10-22, 부대 편성 — 기획자 지정). 체크 칸 · [선택하기]가 없고
    * 장수 카드도 안 열린다. 카드를 보면서 고르게 하려던 것이었는데, 고르려고 자연히 줄을 눌러
    * 카드만 열렸다. 값이 나가거나 병기를 벗기는 고르기(대장간 · 장터)는 그대로 두 번 누른다
@@ -306,6 +311,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
     duty?: boolean;
     /** 편집 중인 초안의 소속 — 저장 전이면 소속 칸이 흑백(`DutyIcon`) */
     dutyDraft?: (officer: OfficerId) => Duty | null;
+    /** 장수가 적어도 판을 한 쪽(`pageSize`) 줄 수만큼 미리 잡는다 — 빈 자리는 보이지 않는 줄(2026-12-14 기획자, 장터 요양) */
+    reserve?: boolean;
   };
 }): React.JSX.Element {
   const lang = useLang();
@@ -321,6 +328,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
   const [cardOf, setCardOf] = useState<OfficerId | null>(openOfficer ?? null);
   const only = equipPick?.only;
   const health = !!equipPick?.health;
+  const hstat = health && !!equipPick?.healthStats;
   const direct = !!equipPick?.direct;
   const cardPick = !!equipPick?.cardPick || !!equipPick?.cardAction;
   const growth = !!equipPick?.growth;
@@ -332,7 +340,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
   const assign = !!equipPick && !direct && !cardPick && !growth;
   /** 꺾쇠 쪽 넘김 — 전면 화면 · 아이템 지급 고르기 · 부대 편집의 장수 고르기 */
   const arrows = !chrome || assign || !!chrome.arrows;
-  const rowMod = `${equipPick ? ' ofc-row-equip' : ''}${health ? ' ofc-row-health' : ''}${growth ? ' ofc-row-growth' : ''}${direct || cardPick || growth || assign ? ' ofc-row-direct' : ''}${assign ? ' ofc-row-assign' : ''}`;
+  const rowMod = `${equipPick ? ' ofc-row-equip' : ''}${health ? ' ofc-row-health' : ''}${hstat ? ' ofc-row-hstat' : ''}${growth ? ' ofc-row-growth' : ''}${direct || cardPick || growth || assign ? ' ofc-row-direct' : ''}${assign ? ' ofc-row-assign' : ''}`;
   // 부상은 시각으로 풀린다 — 화면 층이 시계를 읽는다(meta는 시계를 안 든다).
   // 카드가 열려 있는 동안 남은 시간이 흘러야 하므로 상태로 들고 주기적으로 다시 읽는다(아래 effect)
   const [now] = useState(() => Date.now());
@@ -471,12 +479,12 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 <img src={src} alt="" />
               </SortHead>
             ))}
-            {!health && !growth && STAT_COLS.map(([key, label]) => (
+            {(!health || hstat) && !growth && STAT_COLS.map(([key, label]) => (
               <SortHead key={key} col={key} sort={sort} label={t(label)} className="c-st ic">
                 <img src={`icons/stat-${key}.png`} alt="" />
               </SortHead>
             ))}
-            {equipPick && !growth && (chrome?.duty
+            {equipPick && !growth && !hstat && (chrome?.duty
               ? (
                 // 소속 머리 — 글자 대신 그림(`goal-convert`, 2026-12-03 기획자), 눌러 정렬(공격대 > 수성군 > 파수꾼 > 없음)
                 <SortHead col="duty" sort={sort} label={t('officers.col.affil')} className="c-eq c-duty ic">
@@ -490,7 +498,9 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
             ref={rowsRef}
             style={fill ? { '--ofc-page': pageSize } as React.CSSProperties : undefined}
           >
-            {pageRows.map((r) => {
+            {/* 판을 한 쪽 줄 수만큼 미리 잡는다(`chrome.reserve`) — 모자란 자리는 첫 줄을 본뜬 보이지 않는 줄이라 높이가 실제 줄과 같다 */}
+            {[...pageRows, ...(chrome?.reserve && pageRows.length > 0 ? Array.from({ length: pageSize - pageRows.length }, () => pageRows[0]!) : [])].map((r, idx) => {
+              const ghost = idx >= pageRows.length;
               // 지급 모드에서만 쓴다 — 평소엔 O(장수 수)만큼 매 렌더 훑을 이유가 없다
               const held = equipPick ? heldItemOf(profile, r.officer) : undefined;
               const blocked = equipPick?.blocked?.(r.officer) ?? null;
@@ -500,9 +510,10 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
               const RowTag = equipPick ? 'div' : 'button';
               return (
               <RowTag
-                key={r.officer}
-                className={`ofc-row${rowMod}`}
-                data-officer={r.officer}
+                key={ghost ? `ghost-${idx}` : r.officer}
+                className={`ofc-row${rowMod}${ghost ? ' ofc-row-ghost' : ''}`}
+                aria-hidden={ghost ? true : undefined}
+                data-officer={ghost ? undefined : r.officer}
                 data-grade={r.grade}
                 data-levelup={r.canLevelUp ? '1' : '0'}
                 data-action={direct || growth || assign ? 'directPick' : undefined}
@@ -512,6 +523,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 tabIndex={equipPick && !(cardPick && blocked) ? 0 : undefined}
                 aria-disabled={cardPick && blocked ? true : undefined}
                 onClick={() => {
+                  if (ghost) return;
                   // 바로 고르기 — 못 고르는 장수는 아무 일도 안 한다(이유는 `title` · 흐림이 말한다)
                   if (direct || growth || assign) { if (!blocked) equipPick!.onPick(r.officer); return; }
                   // 카드에서 고르기 — 못 고르는 장수는 카드도 안 연다
@@ -545,9 +557,18 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                   const hurt = !!inst && isInjured(inst, now);
                   const bed = !!inst && isHealing(inst, now);
                   return (
-                    <span className="c-hs" data-field="status" data-injured={hurt ? '1' : '0'} data-healing={bed ? '1' : undefined}>
-                      <HealthIcon hurt={hurt} healing={bed} label={t(bed ? 'squad.status.healing' : hurt ? 'squad.status.injured' : 'squad.status.ok')} />
-                    </span>
+                    <>
+                      <span className="c-hs" data-field="status" data-injured={hurt ? '1' : '0'} data-healing={bed ? '1' : undefined}>
+                        <HealthIcon hurt={hurt} healing={bed} label={t(bed ? 'squad.status.healing' : hurt ? 'squad.status.injured' : 'squad.status.ok')} />
+                      </span>
+                      {hstat && (
+                        <>
+                          <span className="c-st" data-field="might">{r.might}</span>
+                          <span className="c-st" data-field="intellect">{r.intellect}</span>
+                          <span className="c-st" data-field="leadership">{r.leadership}</span>
+                        </>
+                      )}
+                    </>
                   );
                 })() : growth ? (
                   <>
@@ -567,7 +588,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                     알아채기 어려웠다(2026-09-10, 장수 124명 계정으로 확인). 글자로
                     한 번 더 적는 대신 색으로 가른다 — 칸이 좁아 문장이 안 들어간다. */}
                 {equipPick && !growth && !assign && chrome?.duty && <DutyIcon profile={profile} officer={r.officer} {...(chrome?.dutyDraft ? { draft: chrome.dutyDraft } : {})} />}
-                {equipPick && !growth && !assign && !chrome?.duty && (
+                {equipPick && !growth && !assign && !chrome?.duty && !hstat && (
                   <span className="c-eq" data-held={held ? '1' : '0'}>
                     {held ? pickEquipName(held) : t('officers.equip.none')}
                   </span>
@@ -681,7 +702,7 @@ export function OfficerListScreen({ profile, onBack, onChange, openOfficer }: {
  * 좁혀진 규칙 예순 몇 줄이라(style.css), 값을 대장간 쪽으로 옮겨 적는 대신
  * 팝업 뿌리에 같은 이름을 준다. 두 번째로 같은 값을 눈대중으로 잡지 않는다.
  */
-export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty, dutyDraft }: {
+export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, healthStats, reserve, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty, dutyDraft }: {
   profile: PlayerProfile;
   onChange: (p: PlayerProfile) => void;
   /** 판 안 첫 줄의 제목 — 대장간은 「지급할 장수 선택」, 부대는 [부대 메달][기물] 「장수를 선택해주세요」 */
@@ -701,6 +722,10 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
   only?: (officer: OfficerId) => boolean;
   /** `PickMode.health` — 삼능력 대신 상태 칸 */
   health?: boolean;
+  /** `PickMode.healthStats` — 상태 칸 옆에 무 · 지 · 통(정렬), 병기 칸 없음 */
+  healthStats?: boolean;
+  /** `chrome.reserve` — 한 쪽 줄 수만큼 판을 미리 잡는다 */
+  reserve?: boolean;
   /** `PickMode.direct` — 줄을 누르면 바로 고른다 */
   direct?: boolean;
   /** `PickMode.cardPick` — 카드의 [선택하기]로 고른다 */
@@ -732,8 +757,8 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
         <OfficerListPanel
           profile={profile}
           onChange={onChange}
-          equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}) }}
-          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}), ...(duty ? { duty } : {}), ...(dutyDraft ? { dutyDraft } : {}) }}
+          equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(healthStats ? { healthStats } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}) }}
+          chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}), ...(duty ? { duty } : {}), ...(dutyDraft ? { dutyDraft } : {}), ...(reserve ? { reserve } : {}) }}
         />
         {/* [뒤로 가기] — 오른쪽 위 [X]와 **같은 일**을 하는 둘째 문이다
             (2026-09-11 지정). 대장간의 다른 화면들이 판 아래에 같은 단추를
