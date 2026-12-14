@@ -85,7 +85,8 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
   const [ask, setAsk] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
   /** 철조망을 칠지 (2026-12-14) — 직접 전투에서만, [지금 전투]를 누를 때 재고 하나를 쓴다 */
-  const [wire, setWire] = useState(false);
+  // 철조망이 하나라도 있으면 처음부터 켜 둔다 — 없으면 `wireOn`이 거짓이고 칸은 꺼진다 (2026-12-14 기획자)
+  const [wire, setWire] = useState(true);
   /** 철조망이 없는데 눌렀다 — 농부가 말한다 */
   const [wireWhy, setWireWhy] = useState<string | null>(null);
 
@@ -249,21 +250,23 @@ function ModePanel({ profile, mode, locked, onTurn, loss, win, left, fading, wir
   );
   const body = (m: RaidMode): React.JSX.Element => (
     <>
-      <p className="rdp-note">
-        {t(m === 'direct' ? 'raid.mode.directNote' : 'raid.mode.autoNote')}
-        {m === 'auto' && (
-          <> – <span className={`rdp-expect ${win ? 'is-win' : 'is-lose'}`} data-field="expect" data-win={win ? '1' : '0'}>{t(win ? 'raid.auto.win' : 'raid.auto.lose')}</span></>
-        )}
-      </p>
-      {/* 철조망 설치 (보유 n) — 누르면 켜고 끈다. 없으면 농부가 「장터에서 산다」고 말한다 (2026-12-14 기획자) */}
+      {/* 직접 전투의 소개 줄(「유저가 전투를 지휘합니다」)은 걷었다 — 그 자리에 철조망 줄 (2026-12-14 기획자) */}
+      {m === 'auto' && (
+        <p className="rdp-note">
+          {t('raid.mode.autoNote')}
+          {' – '}<span className={`rdp-expect ${win ? 'is-win' : 'is-lose'}`} data-field="expect" data-win={win ? '1' : '0'}>{t(win ? 'raid.auto.win' : 'raid.auto.lose')}</span>
+        </p>
+      )}
+      {/* [(철조망) 설치 (쓸 수 / 가진 수 보유) ····· □] — 누르면 켜고 끈다. 하나라도 있으면 처음부터 켜져 있고, 하나도 없으면 줄이 꺼진다. 나무 칸은 줄 오른쪽 끝.
+          (2026-12-14 기획자) */}
       {m === 'direct' && wire && (
         <button type="button" className="rdp-wire" data-action="raidWire" data-on={wire.on ? '1' : '0'} data-stock={wire.stock}
-          aria-pressed={wire.on} disabled={locked} onClick={wire.toggle}>
+          aria-pressed={wire.on} disabled={locked || wire.stock < 1} onClick={wire.toggle}>
+          <img className="rdp-wire-art" src="market/wire.png" alt="" />
+          <span className="rdp-wire-lbl">{t('raid.wire.install', { used: wire.on ? 1 : 0, n: wire.stock })}</span>
           <span className="lv-check rdp-wire-check" aria-hidden="true">
             {wire.on && <img className="lv-check-icon" src="icons/confirm.png" alt="" />}
           </span>
-          <img className="rdp-wire-art" src="market/wire.png" alt="" />
-          <span className="rdp-wire-lbl">{t('raid.wire.toggle', { n: wire.stock })}</span>
         </button>
       )}
       <h4 className="rdp-sub">{t('result.rewards')}</h4>
