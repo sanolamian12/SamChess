@@ -103,7 +103,7 @@ function FightSprite({ officer, frame, dx, down }: { officer: string; frame: num
 
 /**
  * 대치 판 — 고유기술 판(`panel-battle-skill`) 위에 반씩. 꼬마는 전투 시트 0번 칸, 도적은 왼쪽을 본다.
- * 자동 전투 예측(`power`)이면 「아군」 · 「적군」 밑에 전투력을 한 줄씩 단다
+ * 퇴치 화면(`power`)이면 「아군」 · 「적군」과 같은 줄에 전투력을 단다 — 연출이 끝난 뒤에도 남는다 (2026-12-16 기획자)
  */
 export function VsBoard({ profile, power, fight, verdict, fieldWhenNone }: {
   profile: PlayerProfile;
@@ -160,8 +160,10 @@ export function VsBoard({ profile, power, fight, verdict, fieldWhenNone }: {
               <span className="frm-stroke frm-stroke-locked raid-vs-unassigned" data-field="unassigned">{t('raid.alert.unassigned')}</span>
             </div>
           )}
-        <p className="raid-vs-cap"><span className="who">{t('raid.alert.ally')}</span></p>
-        {power && pow(power.mine, 'minePower')}
+        <div className="raid-vs-line">
+          <p className="raid-vs-cap"><span className="who">{t('raid.alert.ally')}</span></p>
+          {power && pow(power.mine, 'minePower')}
+        </div>
       </div>
       <div className="raid-vs-mid" aria-hidden="true">
         <img className="raid-vs-hit" src="duel/hit.png" alt="" />
@@ -169,8 +171,10 @@ export function VsBoard({ profile, power, fight, verdict, fieldWhenNone }: {
       </div>
       <div className="raid-vs-side foe" data-field="bandits" data-n={raid.bandits}>
         <Stands ids={bandits.map((b) => b.id)} flip fight={fight && { side: 'foe', ...fight }} march={reach ? reach.foe * p : 0} />
-        <p className="raid-vs-cap"><span className="who">{t('raid.alert.foe')}</span></p>
-        {power && pow(power.theirs, 'theirPower')}
+        <div className="raid-vs-line">
+          <p className="raid-vs-cap"><span className="who">{t('raid.alert.foe')}</span></p>
+          {power && pow(power.theirs, 'theirPower')}
+        </div>
       </div>
       {verdict && (
         <p className={`raid-fight-verdict ${verdict.win ? 'win' : 'lose'}`} data-field="fightVerdict" data-win={verdict.win ? '1' : '0'}
@@ -194,7 +198,7 @@ export function LootBig({ loot }: { loot: number }): React.JSX.Element {
 }
 
 /** 보초병이 없는 판에서 도적의 칸이 농지 그림 오른쪽 끝을 넘어 들어오는 거리(rem) — 그림끼리 닿아 보이게 */
-const FIELD_TOUCH = 0.9;
+const FIELD_TOUCH = 1.3;
 
 /** 맞붙은 동안 섞어 트는 소리 */
 export const CLASH_SFX: readonly SfxId[] = ['attack_sword', 'attack_spear', 'attack_fist', 'attack_arrow', 'attack_chain', 'forge_clang'];

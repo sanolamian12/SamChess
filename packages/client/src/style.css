@@ -9247,6 +9247,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .raid-vs-unassigned.frm-stroke { box-sizing: border-box; width: 9.4rem; min-width: 0; max-width: 100%; }
 .raid-vs-cap { margin: 0; font-size: .9rem; line-height: 1.25; text-align: center; color: #d8ccb2; word-break: keep-all; }
 .raid-vs-cap .who { font-weight: 800; color: #f4ecd8; }
+.raid-vs-line { display: flex; align-items: center; justify-content: center; gap: .35rem; white-space: nowrap; }
 .raid-vs-mid { position: relative; width: 3.4rem; height: 3.4rem; display: grid; place-items: center; }
 .raid-vs-hit { position: absolute; inset: -.9rem; width: calc(100% + 1.8rem); height: calc(100% + 1.8rem); object-fit: contain; opacity: .9; pointer-events: none; }
 .raid-vs-swords { position: relative; width: 2.6rem; height: 2.6rem; object-fit: contain; filter: drop-shadow(0 1px 2px #000c); }
@@ -9343,9 +9344,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 가운데 쌍검은 걸어 나오면 물러나고, 맞붙는 동안 섬광이 번쩍인다 */
 .raid-vs-fighting .raid-vs-mid { z-index: 3; pointer-events: none; }
 .raid-vs-fighting .raid-vs-swords { opacity: 0; transition: opacity .4s; }
-/* 걸어 나오기 시작하면 양쪽 전투력은 흐려져 사라진다(2026-11-27 기획자) — 자리는 남는다(판 크기 그대로) */
-.raid-vs-fighting .raid-vs-pow { animation: raid-pow-out .7s ease-out forwards; }
-@keyframes raid-pow-out { from { opacity: 1; } to { opacity: 0; } }
 .raid-vs-fighting .raid-vs-hit { opacity: 0; transition: opacity .3s; }
 .raid-vs-fighting[data-clash="1"] .raid-vs-hit { animation: raid-clash .5s ease-out infinite; }
 @keyframes raid-clash { 0% { opacity: .85; transform: scale(.6) rotate(0deg); } 55% { opacity: .5; transform: scale(1) rotate(20deg); } 100% { opacity: 0; transform: scale(1.15) rotate(35deg); } }
@@ -9368,7 +9366,12 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .scr-raid-prep .rdp-body > .rdp-cmd { margin-top: auto; flex: none; }
 /* 위 · 가운데 판의 폭은 제목 바 · 바닥 명령 판과 같다 — 화면 몸통의 옆 여백(.8rem)만 (2026-12-14 기획자, 옛 .75rem 안쪽 들임 걷음) */
 .rdp-top { flex: none; margin: 0; }
-.rdp-top .raid-vs { margin: 0; }
+/* 꼬마 1.5배(2026-12-16 기획자, 2.6 → 3.9rem) — 판 높이는 그대로: 전투력을 「아군」 · 「적군」 줄에 올리고 그 줄을 바닥에 붙여 낸 자리다.
+   꼬마 사이(`--step`)는 1.5배보다 좁다 — 앞줄 셋이 반쪽 판(최소사양 약 9rem)을 넘지 않게 */
+.rdp-top .raid-vs { margin: 0; padding-top: 0; padding-bottom: 0; }
+.rdp-top .raid-vs-side { gap: .1rem; }
+.rdp-top .raid-vs-stands { --step: 2.5rem; --sw: 3.9rem; --lift: .75rem; height: 4.7rem; }
+.rdp-top .raid-vs-none { width: 4.7rem; height: 4.7rem; }
 .rdp-stage { position: relative; flex: none; }
 /* 높이는 내용이 정한다 — 두 방식의 몸통이 한 칸에 겹쳐(`.rdp-mode-stack`) 방식을 넘겨도 판이 안 출렁인다. 바닥은 열 언어 중 가장 긴 판(몽골어 · 스페인어, 최소사양에서 352px)에 맞춘 `min-height: 23.3rem` — 남는 자리는 말풍선 위아래로 나눈다. 옛 `min-height: 23.5rem`은
    말풍선을 판 바닥으로 밀어 판을 키웠고, 그만큼 바닥 명령 판이 화면 밖으로 밀려 다른 화면과 바닥 간격이 달랐다 (2026-12-13 기획자)

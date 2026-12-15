@@ -3,7 +3,7 @@
  *
  * ```
  * [←] 도적단 퇴치
- * ┌ 대치 판 ──────────────────────────┐   ← 메인 알림의 그 판(`VsBoard`) — 아군 꼬마 · 쌍검 · 도적 꼬마, 밑에 전투력
+ * ┌ 대치 판 ──────────────────────────┐   ← 메인 알림의 그 판(`VsBoard`) — 아군 꼬마 · 쌍검 · 도적 꼬마, 바닥에 「아군 (전투력)」 한 줄
  * └──────────────────────────────────┘
  * ┌ 전투 방식 ─────────── 직접 전투 ┐   ← 제목 왼쪽 · 고른 방식 오른쪽
  * │《  설명 한 줄                   》│   ← 양옆 파란 겹 꺾쇠로 [직접 전투] ↔ [AI 자동전투]
@@ -148,7 +148,7 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
           <>
             <div className="rdp-top" data-field="vs">
               <VsBoard profile={profile} fieldWhenNone
-                power={f && !(run?.plan.empty) ? { mine: f.mine, theirs: f.theirs } : undefined}
+                power={f ? { mine: f.mine, theirs: f.theirs } : undefined}
                 fight={run ? { plan: run.plan, t: ms } : undefined} />
             </div>
             <div className="rdp-stage" data-fight={run ? '1' : '0'}>
