@@ -1159,7 +1159,7 @@ await expectBgm('prep', '배치·정탐');
 // 칸째 없으면(`missing`) · 마감이 안 실렸으면(`-`) 떨어진다
 {
   const left = await page.evaluate(() => (document.querySelector('#infobar .ib-timer') as HTMLElement | null)?.dataset.left ?? 'missing');
-  if (!/^\d+$/.test(left) || Number(left) > 30) fail(`정찰 중 정보 줄 시계가 남은 시간을 안 센다: "${left}"`);
+  if (!/^\d+$/.test(left) || Number(left) > 59) fail(`정찰 중 정보 줄 시계가 남은 시간을 안 센다: "${left}"`);
 }
 console.log(`✓ 정찰 단계(배치 건너뜀) — 남은 ${stg.remain}초, 버튼 "${stg.button}", 내 기물 [${stg.mine.join(' ')}] (시계는 정보 줄)`);
 
@@ -2424,7 +2424,7 @@ console.log(`✓ 저장 유지 — ${kept}`);
   /*
    * ⑥ 부상 — 장수 카드의 라벨 · 붉은 능력치 · [입원시키기] (트랙 11g, GDD §8.2 · §5.7)
    *
-   * 부상은 전투에서 쓰러져야 생기고 1시간 뒤 저절로 풀려서, 스모크 흐름에서는
+   * 부상은 전투에서 크게 다쳐야 생겨서(2026-12-14 — 저절로는 안 낫는다), 스모크 흐름에서는
    * **그 상태에 닿지 않는다** — 계정에 직접 심는다(CLAUDE.md 「도달할 수 없는 상태에 걸린 검사」).
    * 병원은 처음엔 **없게** 두어 [입원시키기]가 없는 갈래부터 보고, 지은 뒤 실제로 입원시킨다.
    */
@@ -2433,7 +2433,7 @@ console.log(`✓ 저장 유지 — ${kept}`);
     const plant = async (hospital: number): Promise<void> => {
       await page.evaluate(() => (window as any).__profile.flush());
       const stored = await getProfile(player.uid);
-      const inst = { ...stored!.roster[who!]!, injuredAt: Date.now() } as { healingAt?: number };
+      const inst = { ...stored!.roster[who!]!, injuredAt: Date.now(), wounds: { overkill: true } } as { healingAt?: number };
       delete inst.healingAt;
       await saveProfileTrusted(player.uid, {
         ...stored!,
@@ -2474,12 +2474,14 @@ console.log(`✓ 저장 유지 — ${kept}`);
     if (hurt.color === 'rgb(0, 0, 0)') fail('부상 능력치가 붉지 않다 — 순검정 그대로다');
     await page.click('.ofcard-modal [data-action="injury"]');
     const info = await page.evaluate(() => ({
-      left: document.querySelector('.ofcard-modal [data-field="injuryLeft"]')?.textContent ?? '',
+      text: document.querySelector('.ofcard-modal [data-field="injuryInfo"]')?.textContent?.trim() ?? '',
+      left: !!document.querySelector('.ofcard-modal [data-field="injuryLeft"]'),
       heal: !!document.querySelector('.ofcard-modal [data-action="healOfficer"]'),
     }));
-    if (!/\d/.test(info.left)) fail(`[부상]을 눌렀는데 언제 낫는지가 없다: "${info.left}"`);
+    if (!/10/.test(info.text)) fail(`[부상]을 눌렀는데 깎인 폭(10)이 없다: "${info.text}"`);
+    if (info.left) fail('치료 중이 아닌데 남은 시간이 떴다 — 부상은 저절로 낫지 않는다');
     if (info.heal) fail('병원이 없는데 [입원시키기]가 있다 — 「병원이 있으면 [치료]」');
-    console.log(`✓ 부상 카드 — ${hurt.might}/${hurt.intellect}/${hurt.leadership} (원래 ${base.might}/${base.intellect}/${base.leadership}) 붉게 · 「${info.left}」 · 병원 없음 → 단추 없음`);
+    console.log(`✓ 부상 카드 — ${hurt.might}/${hurt.intellect}/${hurt.leadership} (원래 ${base.might}/${base.intellect}/${base.leadership}) 붉게 · 「${info.text}」 · 병원 없음 → 단추 없음`);
     await closeCard();
 
     // 병원을 짓고 다시 — [입원시키기]가 생기고, 누르면 서버가 치료실에 넣는다

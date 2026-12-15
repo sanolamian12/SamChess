@@ -663,8 +663,7 @@ export interface BattleRewards {
   /** 재료 — 센 상대에게 이겼을 때만 1 (GDD §6.4, 2026-10-27) */
   materials: number;
   /**
-   * 받은 장수 카드 — **1~2장** (2026-10-27). 이기면 두 장(둘째는 D급 전원에서), 비기거나 지면 한 장.
-   * 차례는 보상표(`REWARD_TABLE`)의 칸 차례다.
+   * 받은 장수 카드 — 전투에서는 **언제나 한 장**이다(2026-12-15 기획자, `WIN_CARDS`). 배열인 것은 옛 판의 기록이 두 장이라서다.
    */
   cards: { officer: OfficerId; grade: Grade }[];
 }

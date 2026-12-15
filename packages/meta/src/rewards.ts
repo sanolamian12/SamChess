@@ -91,8 +91,9 @@ export const REWARD_TABLE: Readonly<Record<RewardKey, RewardSpec>> = {
  * |---|---|
  * | 도적떼 | C~D 한 장 |
  * | 공성전(AI 수비군) | B~D 한 장 |
- * | 야전(사람) | 두 장 — 첫 장 B~D, 둘째 C~D (B는 많아야 한 장) |
+ * | 야전(사람) | B~D 한 장 (2026-12-15 기획자 — 그전엔 둘째 장 C~D가 더 있었다) |
  *
+ * **어느 판이든 카드는 한 장이다** — 진 판의 줄도 한 장씩이다.
  * 보유 · 새 장수가 같은 등급이다(궁궐에 빈자리가 없으면 새 장수는 후보가 아니다 — `cardCandidates`).
  * **카드만** 이 표가 정하고 군량 · 자재는 여전히 보상표의 승리 줄(센가 약한가)이다. 무 · 패는 보상표 그대로다.
  * 엑셀(`economy.json`)에는 안 옮긴다 — 기획자가 더는 엑셀을 안 본다(2026-11-24).
@@ -102,7 +103,7 @@ const pool = (grades: readonly Grade[]): CardPool => ({ owned: grades, fresh: gr
 export const WIN_CARDS: Readonly<Record<WinKind, readonly CardPool[]>> = {
   raid: [pool(['C', 'D'])],
   siege: [pool(['B', 'C', 'D'])],
-  field: [pool(['B', 'C', 'D']), pool(['C', 'D'])],
+  field: [pool(['B', 'C', 'D'])],
 };
 
 /** 판의 상대 → 이긴 판의 카드 갈래. 사람 없는 AI 야전(`ai`)은 AI와 싸운 판이라 공성전 줄이다 */

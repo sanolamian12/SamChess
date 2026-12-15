@@ -101,11 +101,15 @@ describe('보상표 네 줄 (2026-10-27)', () => {
     assert.deepEqual(REWARD_TABLE.weakLose, { cards: [{ owned: ['C', 'D'], fresh: ['D'] }], materials: 0, grain: 0 });
   });
 
-  it('이긴 판의 카드는 갈래가 정한다 — 도적떼 C~D 1 · 공성전 B~D 1 · 야전 B~D + C~D (2026-11-26)', () => {
+  it('이긴 판의 카드는 갈래가 정한다 — 도적떼 C~D 1 · 공성전 B~D 1 · 야전 B~D 1 (2026-11-26 · 2026-12-15)', () => {
     const P = (g: string[]) => ({ owned: g, fresh: g });
     assert.deepEqual(WIN_CARDS, {
-      raid: [P(['C', 'D'])], siege: [P(['B', 'C', 'D'])], field: [P(['B', 'C', 'D']), P(['C', 'D'])],
+      raid: [P(['C', 'D'])], siege: [P(['B', 'C', 'D'])], field: [P(['B', 'C', 'D'])],
     });
+    // 어느 판이든 카드는 한 장이다 (2026-12-15 기획자)
+    for (const key of ['strongWin', 'weakWin', 'strongLose', 'weakLose'] as RewardKey[]) {
+      for (const kind of ['raid', 'siege', 'field'] as const) assert.equal(rewardSpecOf(key, kind).cards.length, 1, `${kind} ${key}`);
+    }
     assert.equal(winKindOf('field'), 'field');
     assert.equal(winKindOf('siege'), 'siege');
     assert.equal(winKindOf('ai'), 'siege', 'AI와 싸운 판은 공성전 줄');
@@ -156,16 +160,16 @@ describe('보상표 네 줄 (2026-10-27)', () => {
     }
   });
 
-  it('진 판 · 비긴 판의 보상은 상대를 안 본다 — 이긴 판의 카드만 갈래로 갈린다 (2026-11-26)', () => {
-    // 2026-08-18의 「AI와 온라인이 갈리지 않는다」는 2026-11-26에 이긴 판의 카드에서만 풀렸다(야전 두 장 · AI 한 장)
+  it('사람과 싸우든 AI와 싸우든 보상이 같다 — 카드는 언제나 한 장 (2026-12-15)', () => {
+    // 2026-11-26 ~ 12-14에는 사람 야전 승리만 두 장이었다
     for (const size of SIZES) {
       const picks = picksOf(profile(), size);
-      for (const result of ['draw', 'lose'] as BattleResult[]) {
+      for (const result of ['win', 'draw', 'lose'] as BattleResult[]) {
         const online = fight(profile(), { result, picks, opponent: 'field' });
         const ai = fight(profile(), { result, picks, opponent: 'ai' });
         assert.deepEqual(ai.rewards, online.rewards, `${result} ${size}명에서 AI만 다르다`);
       }
-      assert.equal(fight(profile(), { picks, opponent: 'field' }).rewards.cards.length, 2);
+      assert.equal(fight(profile(), { picks, opponent: 'field' }).rewards.cards.length, 1);
       assert.equal(fight(profile(), { picks, opponent: 'ai' }).rewards.cards.length, 1);
       assert.equal(fight(profile(), { picks, opponent: 'siege' }).rewards.cards.length, 1);
     }
