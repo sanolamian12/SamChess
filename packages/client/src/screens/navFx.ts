@@ -390,12 +390,182 @@ export function installNavFx(frame: HTMLElement): () => void {
     window.setTimeout(() => back.remove(), dur + 30);
   };
 
+  // ── 판 안 쪽 넘김 (2026-12-15 기획자) ──
+  // 위아래 꺾쇠(`PageArrow`) — 다음 쪽이 따라오며 지금 쪽을 밀어낸다(아래 꺾쇠면 위로, 위 꺾쇠면 아래로).
+  // 좌우 파란 꺾쇠 중 **포개지 않고 갈아 끼우는** 것(컬렉션 갈래 · 도적단 퇴치 방식) — 전투 준비의 단추처럼 슉 날아가고 반대편에서 날아와 선다.
+  // 포개 둔 덱(`.gpl-deck-arrow` — 태학 · 대장간 · 수비 방침)은 제 연출이 있어 안 건드린다.
+  // **줄마다가 아니라 내용 전체가 한 장으로 움직인다**(2026-12-15 기획자) — 줄이 판에 바로 놓인 화면(튜토리얼)에서 줄마다 따로 갈려 보였다.
+  // 화면 전환과 같은 까닭으로 **진짜 내용은 제자리에 투명하게** 두고 사본이 움직인다.
+  type PageSnap = {
+    panel: HTMLElement; clone: HTMLElement;
+    /** 누르기 직전의 높이 — 사본의 요소마다(떼어 낸 사본은 스스로 잴 수 없다) */
+    heights: Map<Element, number>;
+    kind: 'push' | 'fly'; dir: 1 | -1; at: number;
+  };
+  /** 바뀐 묶음 — 그것을 품은 요소(옛 · 지금)와 그 안의 자식들 */
+  type PageDiff = { old: HTMLElement; now: HTMLElement; oldKids: HTMLElement[]; nowKids: HTMLElement[] };
+  let pageSnap: PageSnap | null = null;
+  let pageLive: (() => void) | null = null;
+  const pageKids = (el: Element): HTMLElement[] =>
+    [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement
+      && !c.matches('.page-arrow-row, .clx-side-arrow, .rdp-side-arrow, [data-nfx-ghost]'));
+
+  const onPageClick = (e: MouseEvent): void => {
+    if (reduced() || !frame.classList.contains('meta')) return;
+    const target = e.target instanceof Element ? e.target : null;
+    const btn = target?.closest<HTMLButtonElement>('.page-arrow, .clx-side-arrow, .rdp-side-arrow');
+    if (!btn || btn.disabled || btn.closest('[data-nfx-ghost]')) return;
+    const panel = btn.closest<HTMLElement>('.place-panel, section');
+    if (!panel) return;
+    pageLive?.();
+    const clone = panel.cloneNode(true) as HTMLElement;
+    const heights = new Map<Element, number>();
+    const measure = (live: Element, copy: Element, depth: number): void => {
+      heights.set(copy, live.getBoundingClientRect().height);
+      if (depth < 4) [...live.children].forEach((c, i) => measure(c, copy.children[i]!, depth + 1));
+    };
+    measure(panel, clone, 0);
+    pageSnap = {
+      panel, clone, heights, kind: btn.matches('.page-arrow') ? 'push' : 'fly',
+      dir: btn.dataset['dir'] === 'prev' ? -1 : 1, at: performance.now(),
+    };
+  };
+
+  /**
+   * 옛 사본과 지금을 견줘 **바뀐 묶음 하나**를 찾는다 — 앞뒤의 같은 것(제목 · 검색 · 열 머리)은 빼고, 처음 바뀐 것부터 끝까지 한 덩어리다.
+   * 우연히 같은 줄이 끝에 있어도 떨어져 남지 않게 같은 꼴(첫 class)의 이웃은 함께 넣는다. 바뀐 것이 상자 하나뿐이면 그 안으로 들어간다.
+   * 견줄 때는 제 속성까지 본다 — 겹쳐 그린 쪽은 안쪽 글이 그대로이고 `data-on`만 옮겨 간다(장터 도시 물자).
+   */
+  const diffPage = (old: HTMLElement, now: HTMLElement): PageDiff | null => {
+    const ok = pageKids(old);
+    const nk = pageKids(now);
+    const same = (x: Element | undefined, y: Element | undefined): boolean => !!x && !!y && x.outerHTML === y.outerHTML;
+    let head = 0;
+    while (head < ok.length && head < nk.length && same(ok[head], nk[head])) head += 1;
+    if (head === ok.length && head === nk.length) return null;
+    let tail = 0;
+    while (tail < ok.length - head && tail < nk.length - head && same(ok.at(-1 - tail), nk.at(-1 - tail))) tail += 1;
+    const kin = (x: Element | undefined, y: Element | undefined): boolean => !!x && !!y && !!x.classList[0] && x.classList[0] === y.classList[0];
+    while (head > 0 && (kin(nk[head - 1], nk[head]) || kin(ok[head - 1], ok[head]))) head -= 1;
+    while (tail > 0 && (kin(nk.at(-tail), nk.at(-tail - 1)) || kin(ok.at(-tail), ok.at(-tail - 1)))) tail -= 1;
+    const oldKids = ok.slice(head, ok.length - tail);
+    const nowKids = nk.slice(head, nk.length - tail);
+    if (oldKids.length === 1 && nowKids.length === 1 && pageKids(oldKids[0]!).length > 1 && pageKids(nowKids[0]!).length > 1) {
+      const inner = diffPage(oldKids[0]!, nowKids[0]!);
+      if (inner) return inner;
+    }
+    return { old, now, oldKids, nowKids };
+  };
+
+  const tryPage = (): void => {
+    const s = pageSnap;
+    if (!s) return;
+    if (performance.now() - s.at > 1000 || !s.panel.isConnected) { pageSnap = null; return; }
+    if (!diffPage(s.clone, s.panel)) return;
+    pageSnap = null;
+    later(() => {
+      const d = s.panel.isConnected ? diffPage(s.clone, s.panel) : null;
+      if (d) playPage(s, d);
+    });
+  };
+
+  const playPage = (s: PageSnap, d: PageDiff): void => {
+    const host = d.now === s.panel ? s.panel : d.now.parentElement;
+    if (!host) return;
+    const at = d.now.getBoundingClientRect();
+    const cs = getComputedStyle(d.now);
+
+    const layer = document.createElement('div');
+    layer.setAttribute('data-nfx-ghost', '');
+    layer.setAttribute('aria-hidden', 'true');
+    layer.setAttribute('inert', '');
+    Object.assign(layer.style, {
+      position: 'absolute', left: '0', top: '0', width: `${at.width}px`, height: `${at.height}px`,
+      overflow: 'hidden', pointerEvents: 'none', zIndex: '3', margin: '0',
+    });
+
+    /**
+     * 한 쪽의 사본 — 묶음을 품은 요소를 **통째로** 뜨고 묶음 밖은 숨긴다. 줄만 떼어 오면 「판 > 줄」로 적힌 꼴과 줄 사이 간격을 잃는다.
+     * 바탕 · 테는 진짜 판이 그리고 있으므로 지운다. 돌려주는 것은 움직일 겉상자와, 그 안에서 묶음이 차지하는 위아래
+     */
+    const sheet = (src: HTMLElement, kids: HTMLElement[], height: number): { box: HTMLElement; top: number; bottom: number } => {
+      const all = [...src.children];
+      const picked = new Set(kids.map((k) => all.indexOf(k)));
+      const c = src.cloneNode(true) as HTMLElement;
+      c.removeAttribute('id');
+      c.querySelectorAll('[data-nfx-ghost]').forEach((x) => x.remove()); // 판 자체를 뜨면 방금 붙인 사본 층(맨 끝 자식)까지 딸려 온다
+      c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+      c.setAttribute('data-nfx-sheet', '');
+      Object.assign(c.style, {
+        position: 'absolute', left: '0', top: '0', width: `${at.width}px`, height: `${height}px`, minHeight: '0', maxHeight: 'none', margin: '0',
+        boxSizing: 'border-box', overflow: 'visible', background: 'none', boxShadow: 'none',
+        borderImage: 'none', borderStyle: 'solid', borderColor: 'transparent', borderWidth: cs.borderWidth,
+        padding: cs.padding, display: cs.display, flexDirection: cs.flexDirection, gap: cs.gap,
+        gridTemplateColumns: cs.gridTemplateColumns, alignItems: cs.alignItems, justifyContent: cs.justifyContent,
+      });
+      const copies = [...c.children] as HTMLElement[];
+      copies.forEach((x, i) => { if (!picked.has(i)) x.setAttribute('data-nfx-hide', ''); });
+      const box = document.createElement('div');
+      Object.assign(box.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%' });
+      box.appendChild(c);
+      layer.appendChild(box);
+      const base = layer.getBoundingClientRect().top;
+      const rects = copies.filter((x, i) => picked.has(i) && isFlowing(x)).map((x) => x.getBoundingClientRect()).filter((r) => r.height > 0);
+      return { box, top: Math.min(...rects.map((r) => r.top)) - base, bottom: Math.max(...rects.map((r) => r.bottom)) - base };
+    };
+
+    host.appendChild(layer);
+    const a = sheet(d.old, d.oldKids, s.heights.get(d.old) ?? at.height);
+    const b = sheet(d.now, d.nowKids, at.height);
+    settle(layer);
+    const top = Math.min(a.top, b.top);
+    const height = Math.max(a.bottom, b.bottom) - top;
+    if (!Number.isFinite(height) || height <= 0) { layer.remove(); return; }
+    // 창은 두 쪽의 묶음을 합친 자리 — 그 밖(제목 · 꺾쇠 · 판의 테)으로는 안 나간다
+    const zero = layer.getBoundingClientRect();
+    Object.assign(layer.style, { left: `${at.left - zero.left}px`, top: `${at.top - zero.top + top}px`, height: `${height}px` });
+    for (const x of [a, b]) x.box.style.top = `${-top}px`;
+
+    for (const el of d.nowKids) el.setAttribute('data-nfx-hide', '');
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      for (const el of d.nowKids) el.removeAttribute('data-nfx-hide');
+      layer.remove();
+      if (pageLive === finish) pageLive = null;
+    };
+    pageLive = finish;
+
+    if (s.kind === 'push') {
+      // 한 장 넘김 — 다음 쪽 전체가 뒤에 붙어 올라오며 지금 쪽 전체를 밀어낸다(위 꺾쇠면 아래로)
+      const far = s.dir * (height + (Number.parseFloat(cs.rowGap) || 0));
+      const o = { duration: 560, easing: 'cubic-bezier(.65,0,.3,1)', fill: 'both' } as const;
+      a.box.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-far}px)` }], o);
+      b.box.animate([{ transform: `translateY(${far}px)` }, { transform: 'translateY(0)' }], o);
+      window.setTimeout(finish, 580);
+    } else {
+      // 날리기 — 누른 꺾쇠 쪽으로 슉 나가고, 반대편에서 날아와 선다(전투 준비 단추와 같은 값)
+      const far = s.dir * at.width * .6;
+      a.box.animate([
+        { transform: 'translateX(0) scaleX(1)', opacity: 1 },
+        { transform: `translateX(${far}px) scaleX(1.3)`, opacity: 0 },
+      ], { duration: 170, easing: 'cubic-bezier(.55, 0, 1, .45)', fill: 'forwards' });
+      b.box.animate([
+        { transform: `translateX(${-far}px) scaleX(1.3)`, opacity: 0 },
+        { transform: 'translateX(0) scaleX(1)', opacity: 1 },
+      ], { duration: 230, delay: 60, easing: 'cubic-bezier(0, .55, .25, 1)', fill: 'backwards' });
+      window.setTimeout(finish, 310);
+    }
+  };
+
   /** 다음 그림 직전에 — 위 머리말의 「움직임은 rAF에」 */
   const later = (f: () => void): void => { requestAnimationFrame(f); };
   const isModal = (el: Node): el is HTMLElement => el instanceof HTMLElement && el.matches(MODAL_SEL) && !el.matches(MODAL_SKIP);
 
   const mo = new MutationObserver((records) => {
     tryScreen();
+    tryPage();
     if (reduced() || !frame.classList.contains('meta')) return;
     for (const r of records) {
       for (const n of r.addedNodes) {
@@ -408,12 +578,16 @@ export function installNavFx(frame: HTMLElement): () => void {
       }
     }
   });
-  mo.observe(frame, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  // 속성은 다 본다 — 겹쳐 그린 쪽을 속성(`data-on` 등)만 바꿔 넘기는 판이 있다(장터 도시 물자 · 도적단 퇴치 방식)
+  mo.observe(frame, { childList: true, subtree: true, attributes: true });
   frame.addEventListener('click', onClick, true);
+  frame.addEventListener('click', onPageClick, true);
 
   return () => {
     mo.disconnect();
     frame.removeEventListener('click', onClick, true);
+    frame.removeEventListener('click', onPageClick, true);
+    pageLive?.();
     finishLive?.();
   };
 }

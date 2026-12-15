@@ -448,13 +448,14 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
               {/* 첫 줄 — 왼쪽 벽에 제목, 오른쪽 벽 맨 위에 [X](지정 그대로) */}
               <div className="ofcpick-titlerow">
                 <span className="ofcpick-title">{chrome.title}</span>
+                {/* 아이템 주기(`assign`)는 [X] 대신 장수 상세와 같은 통통 튀는 붉은 체크 (2026-12-15 기획자) */}
                 <button
-                  className="ofcard-close"
+                  className={`ofcard-close${assign ? ' ofcard-close-check' : ''}`}
                   data-action="closeOfficerPick"
                   onClick={chrome.onClose}
                   aria-label={t('ranking.card.close')}
                 >
-                  <img className="ofcard-close-icon" src="icons/close.png" alt="" />
+                  <img className="ofcard-close-icon" src={assign ? 'icons/confirm.png' : 'icons/close.png'} alt="" />
                 </button>
               </div>
               {/* 둘째 줄 — 검색(정렬은 열 머리가 한다, 2026-11-19 기획자 — 정렬 단추 · 지금 기준 나무판을 걷었다) */}

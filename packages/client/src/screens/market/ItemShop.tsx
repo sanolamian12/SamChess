@@ -31,7 +31,7 @@ import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
   canBuyMarketBasket, canCarryItem, carryItem,
-  marketCapacity, marketOwnedCount, marketUnits, shelfOf, uncarryItem,
+  marketCapacity, marketOwnedCount, marketUnits, officerDuty, shelfOf, uncarryItem,
 } from '@samchess/meta';
 import type { MarketBasket, MarketUnit, PlayerProfile } from '@samchess/meta';
 import { Say } from '../Steward.tsx';
@@ -534,6 +534,11 @@ export function ItemStorage({ profile, onChange, onBack }: {
           onChange={onChange}
           title={t('market.storage.pickOfficer')}
           onPick={setGiveTo}
+          // 수비대 · 농지 보초병은 못 고른다 — 흐리게 · 안 눌림, 까닭은 그 자리 이름(2026-12-15 기획자)
+          blocked={(o) => {
+            const duty = officerDuty(profile, o);
+            return duty === 'defense' ? t('barracks.squad.defense') : duty === 'guard' ? t('place.farm') : null;
+          }}
           onClose={() => setPicked(null)}
           pageSize={6}
           health

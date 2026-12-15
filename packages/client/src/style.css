@@ -5032,7 +5032,7 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .scr-officers .place-panel.ofc-table.ofc-arrows { position: relative; }
 /* 꺾쇠는 판 테 위로 반쯤 튀어나온다 — 감싼 `.place-body`(`overflow: hidden`)가 그 반쪽을 잘랐다(2026-12-03 기획자).
    한 쪽 줄 수가 정해져 있어(`pageSize`) 넘칠 일이 없으니 이 자리만 자르지 않는다 */
-.ofcpick-modal .place-body:has(> .ofc-arrows) { overflow: visible; }
+.ofcpick-modal .place-body:has(> .ofc-arrows), .ofcpick-modal .place-body:has(> .ofc-assign) { overflow: visible; }
 .sqe-pick-ttl { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 800; }
 .sqe-pick-ttl .gic img { height: 1.9rem; width: auto; }
 .sqe-pick-ttl .frm-piece { height: 1.9rem; width: auto; filter: drop-shadow(0 1px 1px #0006); }
@@ -12198,3 +12198,10 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .scr[data-nfx-ghost]::before { content: none; }
 /* 진짜 새 판은 사본이 움직이는 동안 투명하게 제자리에 — 재는 화면이 기울어진 판을 재지 않게 (`navFx.ts`의 `run`) */
 [data-nfx-hide] { opacity: 0 !important; }
+/* 쪽 넘김의 사본(`playPage`) — 판의 장식은 진짜 판이 그리고 있다 */
+[data-nfx-sheet]::before, [data-nfx-sheet]::after { content: none !important; }
+/* 아이템 주기(`.ofc-assign`) — 꺾쇠는 판 테 위로 튀어나와도 늘 맨 위(2026-12-15 기획자 — 판 밖으로 나간 반쪽이 잘렸다) ·
+   닫기는 통통 튀는 붉은 체크(장수 상세의 1.2배 꼴) · 수비대 · 농지 보초병 줄은 흐리고 안 눌린다 */
+.ofc-assign .page-arrow-row { z-index: 20; }
+.ofc-assign .ofcpick-titlerow .ofcard-close.ofcard-close-check { width: 1.75rem; height: 1.75rem; top: -.1rem; }
+.ofc-row-assign[data-blocked="1"] { cursor: not-allowed; filter: grayscale(.7); }
