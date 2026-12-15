@@ -8,6 +8,8 @@
  *   여성 장수는 축융 · 이명 둘뿐이다(기획자 확인 2026-11-05) — 데이터에 성별 칸이 없어 여기 표 하나로 둔다.
  */
 
+import { playSound, preloadSounds } from './soundBank.ts';
+import type { Sound } from './soundBank.ts';
 import { volumeScale } from './volume.ts';
 
 /** 여성 장수 — 기획자 확인(2026-11-05). 늘면 여기 한 줄 */
@@ -16,17 +18,14 @@ export const FEMALE_OFFICERS: ReadonlySet<string> = new Set(['chuk-yung', 'i-mye
 export type DuelVoiceCue = 'shout' | 'ouch' | 'laugh';
 
 const VOLUME = 0.9;
-let challenge: HTMLAudioElement | null = null;
+let challenge: Sound | null = null;
 
 /** 신청 소리를 깐다 — 답이 오면 `stopChallengeSound()` */
 export function playChallengeSound(): void {
   stopChallengeSound();
   const scale = volumeScale('fx');
   if (scale === 0) return;
-  const el = new Audio('effects/duel_challenge.mp3');
-  el.volume = Math.min(1, VOLUME * scale);
-  challenge = el;
-  void el.play().catch(() => { /* 자동재생이 막혔거나 파일이 없다 */ });
+  challenge = playSound('effects/duel_challenge.mp3', { volume: Math.min(1, VOLUME * scale) }, true);
 }
 
 export function stopChallengeSound(): void {
@@ -43,7 +42,9 @@ export function playDuelVoice(officer: string, cue: DuelVoiceCue, pick: number):
   if (scale === 0) return;
   const who = FEMALE_OFFICERS.has(officer) ? 'f' : 'm';
   const name = cue === 'ouch' ? 'ouch' : `${cue}${(pick % 2) + 1}`;
-  const el = new Audio(`duelvoice/${who}-${name}.mp3`);
-  el.volume = Math.min(1, VOLUME * scale);
-  void el.play().catch(() => { /* 파일이 없으면 조용히 */ });
+  playSound(`duelvoice/${who}-${name}.mp3`, { volume: Math.min(1, VOLUME * scale) });
 }
+
+/** 기합 열 개 — 판에 들어갈 때 받아 둔다(`battleVoices.ts`). 더빙이 갈리지 않는다 */
+export const preloadDuelVoices = (): Promise<void> => preloadSounds(
+  ['m', 'f'].flatMap((who) => ['shout1', 'shout2', 'ouch', 'laugh1', 'laugh2'].map((name) => `duelvoice/${who}-${name}.mp3`)));

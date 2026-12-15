@@ -55,7 +55,8 @@ export class UnitPopup {
   show(unitId: UnitId | null): void {
     if (this.unitId === unitId) return;
     // 열리거나 다른 장수로 넘어갈 때만 소리 — 닫히는 것은 「정보가 열렸다」가 아니다
-    if (unitId !== null) playSfx('paper');
+    // (판을 누른 것은 단추가 아니라 공용 클릭음이 안 걸린다 — 같은 정보 확인 소리를 여기서 낸다. 옛 종이 소리는 2026-12-15에 걷었다)
+    if (unitId !== null) playSfx('battle_info_click');
     this.unitId = unitId;
     this.lastKey = '';
   }

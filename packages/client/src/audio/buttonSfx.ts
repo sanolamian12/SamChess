@@ -5,11 +5,19 @@
  * 쓴다) — 그래서 호출부마다 손대는 대신, 클릭이 지나가는 지점 하나(`window`)에서
  * `<button>`을 잡는다. 새 화면이 늘어도 이 파일은 건드릴 일이 없다.
  *
- * 소리는 **전투 안/밖**으로 먼저 갈린다 — `#frame`의 클래스(`battle`/`meta`,
+ * **단추의 그림이 먼저다** (2026-12-15 기획자) — 아래 넷은 전투 안팎을 가리지 않는다.
+ * - 옥색 두루마리(`ui/btn-primary.png`) → `control_select`. 클래스가 아니라 **칠해진 그림**(`border-image`)을 본다 —
+ *   같은 그림을 쓰는 클래스가 화면마다 다르다(`.btn.primary` · `.go` · `.raid-btn-fight` · `.city-forge-btn` …)
+ * - 쪽 넘김의 붉은 겹꺾쇠(`.page-arrow`) → `control_doubleclick`
+ * - 배치 화면의 판 옮기기 꺾쇠 넷(`.sqb-pan`) → `control_doubleclick2`
+ * - 파란 겹꺾쇠(`icons/policy/chevron-blue.png` — 갈래 · 방침 · 배치 명령 돌리기) → `control_click`
+ *
+ * 말 울음(`select_confirm`)은 **로그인하는 [입장]만**이다 — 그 단추가 `data-sfx="login"`을 단다.
+ *
+ * 나머지는 **전투 안/밖**으로 갈린다 — `#frame`의 클래스(`battle`/`meta`,
  * `App.tsx`·`DemoBattle.tsx`가 매긴다)로 판단한다.
  *
  * 전투 밖(hall):
- * - `.btn.primary`(초록/확정 버튼) → `select_confirm`
  * - `.opt`(환경설정 언어·더빙·음소거 칩, 정렬·필터 칩, 레벨업 스탯/문파 선택 등
  *   "이미 열린 화면 안에서 값을 고르는" 버튼) → `select_option`
  * - 그 밖의 모든 `<button>`(`.btn.ghost` 등 — 매뉴 이동·패널 열기) → `hall_click`
@@ -57,7 +65,16 @@ export function installButtonSfx(): void {
   }, { capture: true });
 }
 
+/** 옥색 두루마리로 칠해진 단추인가 — 누를 때 한 번만 재므로 값이 싸다 */
+const isGreenScroll = (btn: Element): boolean =>
+  btn.classList.contains('primary') || getComputedStyle(btn).borderImageSource.includes('btn-primary');
+
 function sfxFor(btn: Element): SfxId {
+  if ((btn as HTMLElement).dataset.sfx === 'login') return 'select_confirm';
+  if (btn.classList.contains('sqb-pan')) return 'control_doubleclick2';
+  if (btn.classList.contains('page-arrow')) return 'control_doubleclick';
+  if (btn.querySelector('img[src*="chevron-blue"]')) return 'control_click';
+  if (isGreenScroll(btn)) return 'control_select';
   const inBattle = document.getElementById('frame')?.classList.contains('battle') === true;
   if (inBattle) {
     if (btn.closest('#ctx-flow')) {
@@ -66,7 +83,6 @@ function sfxFor(btn: Element): SfxId {
     }
     return 'battle_info_click';
   }
-  if (btn.classList.contains('primary')) return 'select_confirm';
   if (btn.classList.contains('opt')) return 'select_option';
   return 'hall_click';
 }

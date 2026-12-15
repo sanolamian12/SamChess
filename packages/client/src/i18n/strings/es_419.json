@@ -1116,6 +1116,7 @@
   "server.offline": "No se pudo conectar al servidor — no cambió nada. Inténtelo de nuevo en un momento.",
   "load.hawk": "Esperando al servidor",
   "load.rejoin": "Volviendo a la batalla...",
+  "load.tutorial": "Rumbo a la batalla de tutorial...",
   "load.sortie": "Buscando rival...",
   "load.market": "Trayendo la mercancía...",
   "load.upgrade": "En obras...",

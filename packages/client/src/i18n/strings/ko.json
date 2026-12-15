@@ -278,6 +278,7 @@
 
   "load.hawk": "서버를 기다리는 중",
   "load.rejoin": "끊긴 전투로 다시 가는 중...",
+  "load.tutorial": "튜토리얼 전투로 가는 중...",
   "load.sortie": "상대를 찾고 있습니다...",
   "load.market": "물품 가져오는 중...",
   "load.upgrade": "공사중...",

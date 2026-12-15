@@ -47,6 +47,7 @@ import { BlinkGlow } from './BlinkGlow.tsx';
 import type { BlinkTone } from './BlinkGlow.tsx';
 import { FitLine } from './FitLine.tsx';
 import { playSfx } from '../audio/sfx.ts';
+import type { Sound } from '../audio/soundBank.ts';
 import { holdBgm } from '../audio/bgm.ts';
 import type { SfxId } from '../audio/sfx.ts';
 import { t } from '../i18n/index.ts';
@@ -314,7 +315,7 @@ const RECRUIT_STEPS_FADE_AT = 4300;
 const RECRUIT_STEPS_FADE_MS = 500;
 
 /** 소리를 `ms` 동안 줄이다 멈춘다 */
-function fadeOut(el: HTMLAudioElement, msLen: number): number {
+function fadeOut(el: Sound, msLen: number): number {
   const from = el.volume;
   const t0 = performance.now();
   const id = window.setInterval(() => {
@@ -591,7 +592,7 @@ function CelebrateRun({ modal, title, art, badge, big, bigField = 'doneLevel', t
     const main = sound ? playSfx(sound, { from: instant ? 0 : intro === 'coins' ? 5 - COINS_MS / 1000 : SOUND_FROM[tier] }) : null;
     const fades: number[] = [];
     // 장수 모집 — 걸음 소리를 시간차로 겹치고, 번쩍 직전에 잦아들게
-    const steps: HTMLAudioElement[] = [];
+    const steps: Sound[] = [];
     const stepTimers = recruit ? (RECRUIT_STEPS[walkers!.length] ?? RECRUIT_STEPS[1]!).map(([at, volume, rate]) => window.setTimeout(() => {
       const el = playSfx('walking_edit', { volume, rate });
       if (el) { steps.push(el); }

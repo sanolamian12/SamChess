@@ -2308,8 +2308,9 @@ console.log(`✓ 저장 유지 — ${kept}`);
   await page.click('[data-action="upgradeConfirm"]');
   // **증축은 서버 왕복이다**(`POST /city/upgrade`) — 고정 대기 대신 결과(완료 팝업) 또는
   // 거절(이유 한 줄)이 뜰 때까지 본다. 거절이면 그 말을 그대로 실패에 싣는다
-  await page.waitForSelector('[data-modal="upgradeDone"], .stw[data-say="refused"]', { timeout: 8_000 })
-    .catch(() => fail('[증축 확인]을 눌렀는데 8초가 지나도 완료도 거절도 안 뜬다'));
+  // 축하는 로딩 장면(3초 + 걷힘)이 다 걷힌 뒤 공사 연출 5초를 지나 뜬다(`loadGate.ts`) — 왕복을 빼고도 8초가 넘는다
+  await page.waitForSelector('[data-modal="upgradeDone"], .stw[data-say="refused"]', { timeout: 20_000 })
+    .catch(() => fail('[증축 확인]을 눌렀는데 20초가 지나도 완료도 거절도 안 뜬다'));
   {
     const refused = await page.textContent('.stw[data-say="refused"] [data-field="guideText"]').catch(() => null);
     if (refused) fail(`서버가 증축을 거절했다: "${refused}"`);

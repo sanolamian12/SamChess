@@ -40,17 +40,12 @@ const uid = (await (await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: MIN_SPEC.width, height: MIN_SPEC.height }, deviceScaleFactor: 2 });
 page.on('pageerror', (e) => errors.push(e.message));
-// 재생한 소리를 센다 — 헤드리스는 소리를 안 내지만 `play()`는 불린다
-await page.addInitScript(() => {
-  const w = window as unknown as { __sfx: string[] };
-  w.__sfx = [];
-  const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { w.__sfx.push(this.src); return play.call(this); };
-});
+// 재생한 소리를 센다 — 효과음은 `audio/soundBank.ts`가 튼 것을 `window.__sounds.played`에 적는다
 const whooshes = async (): Promise<number> => {
-  const n = await page.evaluate(() => (window as unknown as { __sfx: string[] }).__sfx.filter((s) => s.includes('intro_city')).length);
-  await page.evaluate(() => { (window as unknown as { __sfx: string[] }).__sfx = []; });
-  return n;
+  return page.evaluate(() => {
+    const played = (window as unknown as { __sounds: { played: { url: string }[] } }).__sounds.played;
+    return played.splice(0).filter((s) => s.url.includes('intro_city')).length;
+  });
 };
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
 page.on('response', (r) => { if (r.status() >= 400 && new URL(r.url()).pathname.startsWith('/citypan')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });

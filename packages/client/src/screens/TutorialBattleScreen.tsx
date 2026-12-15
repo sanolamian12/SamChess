@@ -25,7 +25,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createBattle } from '@samchess/rules';
 import type { Intent, Vec2 } from '@samchess/rules';
 import {
-  TUTORIAL_HUMAN_SIDE, finaleOfficers, stewardTier, isBasicsTab, isSay, lineKey, tutorialDuelAi, tutorialDuelHold, tutorialDuelReveal, tutorialEnemyTurn, tutorialSceneHook, tutorialStages,
+  TUTORIAL_HUMAN_SIDE, finaleOfficers, stewardTier, isBasicsTab, isSay, lineKey, stageLines, tutorialDuelAi, tutorialDuelHold, tutorialDuelReveal, tutorialEnemyTurn, tutorialSceneHook, tutorialStages,
 } from '@samchess/meta';
 import type { GuideLine, PlayerProfile, TutorialId, TutorialSpot } from '@samchess/meta';
 import { bootBattle } from '../battle/boot.ts';
@@ -36,12 +36,17 @@ import { completeTutorialOnServer } from '../meta/city.ts';
 import type { TutorialDone } from '../meta/city.ts';
 import { battleArtUrl, hasArt, tutorialMapUrl } from '../ui/art.ts';
 import { pickOfficerNameById, setOfficerAliases } from '../i18n/story.ts';
-import { t } from '../i18n/index.ts';
+import { currentDubLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { BattleStage } from './BattleStage.tsx';
-import { playStewardVoice } from '../audio/stewardVoice.ts';
-import { playTutorialVoice, stopTutorialVoice } from '../audio/tutorialVoice.ts';
+import { bgmReady } from '../audio/bgm.ts';
+import { preloadBattleVoices } from '../audio/battleVoices.ts';
+import { preloadSfx } from '../audio/sfx.ts';
+import { preloadSounds, upTo } from '../audio/soundBank.ts';
+import { playStewardVoice, stewardVoiceUrl } from '../audio/stewardVoice.ts';
+import { playTutorialVoice, preloadTutorialVoices, stopTutorialVoice } from '../audio/tutorialVoice.ts';
+import { BusyVeil } from './BusyVeil.tsx';
 import { guideVoicePrefix } from './guideScript.ts';
 import type { GuideSpeaker } from './guideScript.ts';
 import { TutorialSteward } from './TutorialSteward.tsx';
@@ -93,9 +98,18 @@ const SPOT_PANEL: Record<TutorialSpot, string> = {
   // 전투 화면 개편 2(2026-12-02) — 순서는 순서 트랙, 일 수는 정보 줄, SP는 판 안(꾸러미 왼쪽)
   order: '#race', day: '#infobar', sp: '#infobar .ib-sp', leadership: '#ctx', skillSp: '#ctx',
 };
+/**
+ * **들어가는 길의 로딩 화면** (2026-12-15 기획자) — 첫 대사가 판과 함께 시작하므로 소리를 다 받은 뒤에 판을 띄운다. 판을 먼저 띄우고
+ * 덮으면 안내가 가리개 밑에서 시작한다. 들어올 때 한 번뿐이다 — 다음 판 · 다시 하기는 이미 받아 두어 곧장 간다.
+ * 적어도 `MIN`(장면 한 바퀴 남짓), 망이 느려도 `MAX`까지만 붙든다.
+ */
+const LOAD_SCENE_MIN_MS = 1_500;
+const LOAD_SCENE_MAX_MS = 12_000;
 interface LitRect { x: number; y: number; w: number; h: number }
 const spotsOf = (line: GuideLine | undefined): readonly TutorialSpot[] =>
   line !== undefined && typeof line !== 'string' && !isSay(line) ? line.spots ?? [] : [];
+
+const themeOf = (id: TutorialId): 'tutorial' | 'tutorialS' => (isBasicsTab(id) ? 'tutorial' : 'tutorialS');
 
 const sceneOf = (handle: BattleHandle): BattleScene | null =>
   (handle.game.scene.getScene('battle') as BattleScene | null) ?? null;
@@ -139,7 +153,29 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
   const wonLogs = useRef<Intent[][]>([]);
   done.current = onDone;
 
+  /** 소리를 다 받았다 — 판을 띄운다 · 판이 드러났다 — 로딩 화면을 걷는다 */
+  const [loaded, setLoaded] = useState(false);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
+    let left = false;
+    const speaker = TUTORIAL_SPEAKER[id];
+    const configs = stages.map((s) => createBattle(s.config));
+    const sounds = Promise.all([
+      preloadSfx(),
+      bgmReady(themeOf(id)),
+      preloadTutorialVoices(stages.flatMap(stageLines).filter(isSay).map((l) => l.say)),
+      ...configs.map((s) => preloadBattleVoices(s.units, TUTORIAL_HUMAN_SIDE)),
+      ...(speaker ? [preloadSounds([stewardVoiceUrl(stewardTier(cityLevel), currentDubLang(), guideVoicePrefix(speaker))], { first: true })] : []),
+    ]);
+    void Promise.all([upTo(sounds, LOAD_SCENE_MAX_MS), new Promise((r) => setTimeout(r, LOAD_SCENE_MIN_MS))])
+      .then(() => { if (!left) setLoaded(true); });
+    return () => { left = true; };
+    // 들어올 때 한 번 — 판마다 `key`로 새로 선다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return undefined;
     const stage = stages[stageIdx]!;
     const last = stageIdx === stages.length - 1;
     // 판 도중의 장면(방통 판의 화계) — 그 차례가 끝난 통 뒤에 한 번
@@ -213,7 +249,8 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
     const handle = bootBattle({
       transport,
       // 전투 기초(기본 셋 · 일기토 · 설전)와 S급 판은 곡이 다르다 (2026-11-11)
-      bgm: isBasicsTab(id) ? 'tutorial' : 'tutorialS',
+      bgm: themeOf(id),
+      onShown: () => setShown(true),
       // 다음에 누를 곳을 초록으로 깜빡인다 — 전투 기초부터(2026-11-11 기획자), S급도(2026-12-03 기획자 — 명령이 판 위 돌림판으로 들어와서)
       tutorialHint: true,
       // S급 판은 제 지도를 깐다 · 끝 장면에 나타날 장수의 그림을 미리 불러 둔다
@@ -329,7 +366,7 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
     return () => { clearInterval(timer); if (duelGuideTimer) clearTimeout(duelGuideTimer); setGuide(null); handle.destroy(); setOfficerAliases(null); };
     // 판 하나는 한 번 띄우면 끝까지 간다 — 다음 판 · 다시 하기만 새로 띄운다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageIdx, attempt]);
+  }, [loaded, stageIdx, attempt]);
 
   const lastPage = guide ? page >= guide.keys.length - 1 : false;
   const line = guide?.keys[page];
@@ -418,6 +455,7 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
   return (
     <>
       <BattleStage />
+      <BusyVeil busy={!shown} scene="tutorial" />
       {lit && (
         // 판때기 미리 비추기 — 어둠은 안내 창의 가리개와 같은 색이라 창으로 넘어갈 때 이음매가 없다. 그사이 누른 것은 막는다
         <div className="tut-lit" data-modal="tutorialSpotlight">

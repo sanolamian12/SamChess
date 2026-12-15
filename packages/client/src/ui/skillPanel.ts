@@ -13,7 +13,6 @@
  */
 
 import { skillById } from '@samchess/data';
-import { playSfx } from '../audio/sfx.ts';
 import { t } from '../i18n/index.ts';
 import { pickCastDelay, pickSkillName, pickSkillText, pickStory, splitOrigin } from '../i18n/story.ts';
 import { skillArtUrl } from './art.ts';
@@ -40,7 +39,6 @@ export class SkillPanel {
   show(skillId: string): void {
     const skill = skillById.get(skillId);
     if (!skill) return;
-    playSfx('paper');
     const modal = el('div', 'modal ofc-skill-modal');
     // 판 그림이 등급별로 세 장(S·E / A / B) — `SkillModal`과 같은 갈래
     modal.dataset.tierGroup = skillPanelGroup(skill);

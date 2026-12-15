@@ -36,9 +36,8 @@ const OLD_ENTER_SFX: Partial<Record<IntroId, SfxId>> = { palace: 'enter_palace',
  * 파일이 없으면(404) 옛 진입음으로 물러나고, 그것도 없는 자리는 조용하다.
  */
 export function playIntroSfx(id: IntroId): void {
-  const el = playSfx(`intro_${id}` as SfxId);
   const old = OLD_ENTER_SFX[id];
-  if (el && old) el.addEventListener('error', () => playSfx(old), { once: true });
+  playSfx(`intro_${id}` as SfxId, old ? { onMissing: () => playSfx(old) } : {});
 }
 
 /** 길이(ms) — `.intro-enter`의 전환 길이와 같은 값이어야 한다 */

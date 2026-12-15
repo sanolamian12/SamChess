@@ -51,8 +51,9 @@ import { setRankingVisit } from '../meta/ranking.ts';
 import { HeadToolsLayer } from './HeadTools.tsx';
 import { HomeContext } from './PlaceBar.tsx';
 import { officerById } from '@samchess/data';
-import { playBgm, trackForRaid, trackForResult, trackForScreen } from '../audio/bgm.ts';
-import { playSfx } from '../audio/sfx.ts';
+import { bgmReady, playBgm, primeBgm, trackForRaid, trackForResult, trackForScreen } from '../audio/bgm.ts';
+import { playSfx, preloadSfx } from '../audio/sfx.ts';
+import { upTo } from '../audio/soundBank.ts';
 import { installButtonSfx } from '../audio/buttonSfx.ts';
 import { loadDubLang, loadLang, t } from '../i18n/index.ts';
 import { clearCache, deleteProfileOnServer, isOffline, loadProfile, pendingSave, saveProfile } from '../meta/storage.ts';
@@ -294,6 +295,9 @@ const GRAIN_TICK_MS = 60_000;
 const WHITE_OUT_MS = 650;
 const WHITE_IN_MS = 800;
 
+/** 입장 하늘이 소리를 기다리는 한도 — 넘으면 그냥 내려간다(소리는 뒤에서 계속 받는다) */
+const SOUND_WAIT_MS = 8_000;
+
 export function App(): React.JSX.Element {
   const [profile, setProfileState] = useState<PlayerProfile | null>(null);
   // 한 마디 안내(`Say`)의 옷 — 계정을 안 받는 화면(장수 카드 · 로그인)도 지금 도시 레벨의 내관이 선다
@@ -466,7 +470,9 @@ export function App(): React.JSX.Element {
     const band = currentBand();
     const covered = new Promise<void>((resolve) => { skyCovered.current = resolve; });
     setSky({ band, to: null });
-    return loadProfile().then((p) => {
+    // 소리도 하늘에서 기다린다 (2026-12-15 기획자) — 효과음 전부와 메인 곡. 간판에서 이미 받기 시작했으니 대개 벌써 와 있다
+    const sounds = upTo(Promise.all([preloadSfx(), bgmReady('main')]), SOUND_WAIT_MS);
+    return Promise.all([loadProfile(), sounds]).then(([p]) => {
       setProfileState(p);
       if (p) {
         // 끊긴 판으로 곧장 돌아가면 메인에 내려앉지 않는다 — 하늘에서 흐려지며 전투를 비춘다
@@ -480,7 +486,7 @@ export function App(): React.JSX.Element {
       // 새 계정 — 하늘에 닿은 뒤(계정 읽기가 더 빨랐어도) 하늘 장면에서 흰 전환으로 도시 이름 짓기에. 하늘 층은 바꾸는 순간 걷는다.
       // 도시 짓기 곡은 흰 전환이 **시작될 때** 바꾼다(화면이 바뀌는 순간까지 기다리면 0.65초 늦는다, 2026-10-20 기획자 지정)
       setSky((s) => s && { ...s, to: 'cut' });
-      return covered.then(() => {
+      return Promise.all([covered, upTo(bgmReady('createCity'), SOUND_WAIT_MS / 2)]).then(() => {
         playBgm(trackForScreen('newgame'), { fromStart: true });
         return whiteCut(() => { setSky(null); setScreen({ name: 'newgame' }); });
       });
@@ -538,7 +544,7 @@ export function App(): React.JSX.Element {
   // (곡을 고르는 effect는 도적떼 알림 상태를 함께 봐야 해서 도적떼 블록 뒤로 옮겼다 — 아래 「배경음악」)
 
   /** 버튼 효과음 위임 리스너 — 한 번만 건다 (`audio/buttonSfx.ts` 참조) */
-  useEffect(() => { installButtonSfx(); }, []);
+  useEffect(() => { installButtonSfx(); void preloadSfx(); }, []);
 
   /*
    * 군량 시간 충전 — **지금 시각을 넣는 자리는 여기 하나다** ★ (C2 · GDD §5)
@@ -723,6 +729,10 @@ export function App(): React.JSX.Element {
     const raidTrack = raidOn && track && screen.name !== 'result' && screen.name !== 'raidResult' && !NO_ALERT.includes(screen.name);
     if (raidTrack) playBgm('prep');
     else if (track) playBgm(track, { fromStart: screen.name === 'newgame' });
+    // 판 전용 곡도 한 걸음 먼저 — 어느 판으로 갈지는 화면만 안다(나머지 다음 곡은 `bgm.ts`의 `NEXT`)
+    if (raidOn) void primeBgm(['raid']);
+    else if (screen.name === 'sortie') void primeBgm(['prep', 'siege']);
+    else if (screen.name === 'tutorials') void primeBgm(['tutorial', 'tutorialS']);
   }, [screen, raidAlert, raid?.status, raid?.spawnedAt]);
 
   const closeRaidAlert = (): void => {

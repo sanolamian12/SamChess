@@ -1116,6 +1116,7 @@
   "server.offline": "Não foi possível conectar ao servidor — nada mudou. Tente de novo em instantes.",
   "load.hawk": "Aguardando o servidor",
   "load.rejoin": "Voltando à batalha...",
+  "load.tutorial": "A caminho da batalha do tutorial...",
   "load.sortie": "Procurando oponente...",
   "load.market": "Trazendo as mercadorias...",
   "load.upgrade": "Em obras...",

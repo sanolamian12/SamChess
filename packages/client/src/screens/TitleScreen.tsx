@@ -137,7 +137,7 @@ export function TitleScreen({ onSignedIn }: {
         <button className="btn wide" data-action="languageOpen" onClick={() => setModal('language')}>
           {t('title.language')}
         </button>
-        <button className="btn primary wide" data-action="loginOpen" disabled={checking} onClick={enterDirect}>
+        <button className="btn primary wide" data-action="loginOpen" data-sfx={account ? 'login' : undefined} disabled={checking} onClick={enterDirect}>
           {t('title.enter')}
         </button>
         <button className="btn wide" data-action="signupOpen" onClick={() => { preloadSky(currentBand()); setModal('signup'); }}>

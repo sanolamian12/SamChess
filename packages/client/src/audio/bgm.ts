@@ -134,11 +134,66 @@ let started = false;
 /** 페이드 중인 타이머. 곡이 연달아 바뀔 때 이전 페이드를 끊는다. */
 const fades = new Map<HTMLAudioElement, ReturnType<typeof setInterval>>();
 
+/* ── 한 걸음 먼저 받기 (2026-12-15 기획자) ──
+ *
+ * 곡은 0.5~5MB라 트는 순간 받기 시작하면 화면이 바뀌고 한참 뒤에 나온다. 전부 받으면 첫 화면이 늦으므로, **지금 화면에서 갈 수 있는
+ * 다음 곡**만 지금 곡이 다 실린 뒤에 하나씩 받는다. 요소의 `preload`는 휴대폰이 무시하는 일이 있어 바이트를 통째로 받아 물린다. */
+const NEXT: Partial<Record<BgmTrack, readonly BgmTrack[]>> = {
+  main: ['roster', 'shop'],
+  createCity: ['main'],
+  roster: ['prep'],
+  shop: ['main'],
+  prep: ['battle'],
+  battle: ['result', 'resultLose', 'resultDraw', 'duel', 'debate'],
+  siege: ['result', 'resultLose', 'duel', 'debate'],
+  raid: ['result', 'resultLose', 'resultDraw'],
+  tutorial: ['result', 'duel', 'debate'],
+  tutorialS: ['result'],
+};
+
+/** 미리 받은 곡(물릴 주소) · 받는 중인 곡 */
+const primed = new Map<BgmTrack, string>();
+const priming = new Map<BgmTrack, { stop: AbortController; done: Promise<void> }>();
+
+function prime(track: BgmTrack): Promise<void> {
+  if (players.has(track) || primed.has(track)) return Promise.resolve();
+  const now = priming.get(track);
+  if (now) return now.done;
+  const stop = new AbortController();
+  const done = fetch(`bgm/${track}.mp3`, { signal: stop.signal })
+    .then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') ? r.blob() : null))
+    .then((b) => { if (b && !players.has(track)) primed.set(track, URL.createObjectURL(b)); })
+    .catch(() => { /* 못 받았거나 그새 틀었다 — 틀 때 흘려 받는다 */ })
+    .then(() => { priming.delete(track); });
+  priming.set(track, { stop, done });
+  return done;
+}
+
+/** 곧 틀 곡을 차례로 받아 둔다 */
+export async function primeBgm(tracks: readonly BgmTrack[]): Promise<void> {
+  for (const t of tracks) await prime(t);
+}
+
+/** 이 요소가 끊기지 않고 틀 만큼 실렸다 — 실패도 「기다릴 것 없다」 */
+const loaded = (el: HTMLAudioElement): Promise<void> => new Promise((done) => {
+  if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || el.error) { done(); return; }
+  for (const ev of ['canplay', 'error']) el.addEventListener(ev, () => done(), { once: true });
+});
+
+/** 이 곡을 곧장 틀 수 있을 때까지 — 로딩 화면이 기다린다(부르는 쪽이 시간을 자른다, `upTo`) */
+export async function bgmReady(track: BgmTrack): Promise<void> {
+  await prime(track);
+  const el = players.get(track);
+  if (el) await loaded(el);
+}
+
 function audioOf(track: BgmTrack): HTMLAudioElement {
   let el = players.get(track);
   if (!el) {
-    // **필요할 때 만든다.** 여섯 곡이 17MB라 처음에 다 받으면 첫 화면이 그만큼 늦다.
-    el = new Audio(`bgm/${track}.mp3`);
+    // **필요할 때 만든다.** 여섯 곡이 17MB라 처음에 다 받으면 첫 화면이 그만큼 늦다 — 다음 곡만 미리 받는다(`NEXT`).
+    // 받는 중이던 것은 그만둔다 — 같은 곡을 두 번 받지 않게
+    priming.get(track)?.stop.abort();
+    el = new Audio(primed.get(track) ?? `bgm/${track}.mp3`);
     el.loop = true;
     el.preload = 'auto';
     el.volume = 0;
@@ -189,6 +244,9 @@ export function playBgm(track: BgmTrack | null, opts: { fromStart?: boolean } = 
 
   const el = audioOf(track);
   if (opts.fromStart) el.currentTime = 0;
+  // 지금 곡이 실린 뒤에 다음 곡을 — 먼저 시작하면 지금 곡이 늦는다
+  const next = NEXT[track];
+  if (next) void loaded(el).then(() => { if (current === track) void primeBgm(next); });
 
   // 붙들린 동안 곡이 바뀌면 이름만 기억해 두고, 풀릴 때 그 곡을 튼다
   if (held) return;
@@ -287,6 +345,9 @@ function start(): void {
     /** 붙들렸는가(`holdBgm`) · 지금 곡이 멈춰 있는가 — 축하 화면 · 장수 모집 동안 곡이 멎는지 검사가 본다 */
     get held() { return held; },
     get paused() { return current ? audioOf(current).paused : null; },
+    /** 미리 받아 둔 곡 · 지금 곡이 실린 정도(0~4) */
+    get primed() { return [...primed.keys()]; },
+    get readyState() { return current ? audioOf(current).readyState : null; },
   };
 
   const unlock = (): void => {

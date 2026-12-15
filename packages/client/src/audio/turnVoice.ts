@@ -16,6 +16,8 @@
 
 import { officerById } from '@samchess/data';
 
+import { playSound, preloadSounds } from './soundBank.ts';
+import type { Sound } from './soundBank.ts';
 import { volumeScale } from './volume.ts';
 import { currentDubLang } from '../i18n/index.ts';
 
@@ -97,7 +99,7 @@ export function turnVoiceKey(officerId: string): string | null {
 }
 
 /** 지금 나오는 차례 음성 — 다음 차례가 오면 앞의 것을 끊는다(겹쳐 들리지 않게) */
-let playing: HTMLAudioElement | null = null;
+let playing: Sound | null = null;
 
 /** 내 장수 `officerId`가 차례를 받았을 때 부른다. */
 export function playTurnVoice(officerId: string): void {
@@ -105,8 +107,11 @@ export function playTurnVoice(officerId: string): void {
   const key = turnVoiceKey(officerId);
   if (!key) return;
   playing?.pause();
-  const el = new Audio(`turnvoice/${key}.${currentDubLang()}.mp3`);
-  el.volume = volumeScale('fx');
-  playing = el;
-  void el.play().catch(() => { /* 자동재생이 막혔거나 파일이 없다 */ });
+  playing = playSound(urlOf(key), { volume: volumeScale('fx') });
 }
+
+const urlOf = (key: string): string => `turnvoice/${key}.${currentDubLang()}.mp3`;
+
+/** 차례가 오기 전에 받아 둔다 — 배치하는 동안 내가 부릴 장수의 것(`battleVoices.ts`) */
+export const preloadTurnVoices = (officerIds: readonly string[]): Promise<void> =>
+  preloadSounds(officerIds.flatMap((id) => { const key = turnVoiceKey(id); return key ? [urlOf(key)] : []; }), { first: true });

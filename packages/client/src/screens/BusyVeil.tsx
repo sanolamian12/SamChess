@@ -50,6 +50,8 @@ export const LOAD_MIN_MS = 3000;
 const TIMING: Record<LoadSceneKind, VeilTiming> = {
   hawk: { showAfter: 0, minMs: 1000, exitMs: 1400 },
   rejoin: { showAfter: 180, minMs: 600, exitMs: 250 },
+  // 최소 시간은 화면이 센다 — 판이 뜬 뒤에도 덮고 있으면 첫 안내가 가리개 밑에서 시작한다 (`TutorialBattleScreen`)
+  tutorial: { showAfter: 0, minMs: 0, exitMs: 250 },
   sortie: { showAfter: 180, minMs: 600, exitMs: 250 },
   market: { showAfter: 0, minMs: LOAD_MIN_MS, exitMs: 250 },
   upgrade: { showAfter: 0, minMs: LOAD_MIN_MS, exitMs: 250 },

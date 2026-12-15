@@ -1116,6 +1116,7 @@
   "server.offline": "無法連接伺服器 — 沒有任何變化。請稍後再試。",
   "load.hawk": "正在等待伺服器",
   "load.rejoin": "正在返回中斷的戰鬥...",
+  "load.tutorial": "正在前往教學戰鬥...",
   "load.sortie": "正在尋找對手...",
   "load.market": "正在運來貨物...",
   "load.upgrade": "施工中...",

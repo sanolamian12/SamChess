@@ -16,10 +16,16 @@ import { BattleScene } from './BattleScene.ts';
 import { boardFlipFor } from './layout.ts';
 import { Playback } from './playback.ts';
 import type { BattleTransport, RoomClose } from './transport.ts';
+import { bgmReady } from '../audio/bgm.ts';
 import type { BattleTheme } from '../audio/bgm.ts';
+import { preloadBattleVoices } from '../audio/battleVoices.ts';
+import { preloadSfx } from '../audio/sfx.ts';
+import { upTo } from '../audio/soundBank.ts';
 
 /** 첫 장면을 못 그려도 이만큼 지나면 가림막을 걷는다 */
 const BOOT_COVER_MAX_MS = 8000;
+/** 첫 장면이 선 뒤 소리를 더 기다리는 한도 — 온라인은 배치 시계가 이미 돌고 있어 길게 못 붙든다 */
+const SOUND_WAIT_MS = 2500;
 
 export interface BattleHandle {
   game: Phaser.Game;
@@ -55,6 +61,8 @@ export function bootBattle(opts: {
   hiddenUnits?: readonly string[];
   /** 진영의 도시 이름 — 정보 줄이 지금 차례인 쪽의 것을 적는다(`ui/infoBar.ts`). 모르는 쪽은 진영 이름 */
   sideNames?: Partial<Record<Side, string>>;
+  /** 가림막이 걷혔다 — 그 위에 제 로딩 화면을 세운 쪽(튜토리얼)이 함께 걷는다 */
+  onShown?: () => void;
 }): BattleHandle {
   const scene = new BattleScene(
     (self) => new Playback(opts.transport, {
@@ -73,8 +81,11 @@ export function bootBattle(opts: {
   const reveal = (): void => {
     if (revealed) return;
     revealed = true;
-    requestAnimationFrame(() => frame?.removeAttribute('data-booting'));
+    requestAnimationFrame(() => { frame?.removeAttribute('data-booting'); opts.onShown?.(); });
   };
+  // 효과음 · 이 판의 곡도 함께 기다리고(2026-12-15 기획자), 출전 장수의 목소리는 배치하는 동안 받는다
+  const sounds = upTo(Promise.all([preloadSfx(), bgmReady(opts.bgm ?? 'prep')]), SOUND_WAIT_MS);
+  void preloadBattleVoices(opts.transport.initial.units, opts.transport.humanSide);
   const coverTimer = window.setTimeout(reveal, BOOT_COVER_MAX_MS);
 
   const game = new Phaser.Game({
@@ -101,7 +112,7 @@ export function bootBattle(opts: {
   game.registry.set('buoyArt', !!opts.buoyArt);
   game.registry.set('hiddenUnits', opts.hiddenUnits ?? []);
   game.registry.set('sideNames', opts.sideNames ?? {});
-  game.registry.set('onReady', reveal);
+  game.registry.set('onReady', () => { void sounds.then(reveal); });
   game.registry.set('officerIds', [...new Set([
     ...Object.values(opts.transport.initial.units).map((u) => u.officer as string),
     ...(opts.extraOfficers ?? []),

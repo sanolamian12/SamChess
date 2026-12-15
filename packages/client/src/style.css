@@ -5079,9 +5079,12 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
  * 옮겨 적는 대신 선택자를 나란히 세운다.
  *
  * 걸음(`data-phase`)은 컴포넌트가 센다 — `hidden`(입력만 막고 투명) → `on`(흐리게 들어옴) → `leaving`(흐리게 나감).
+/* 튜토리얼 판에 들어가는 길 — 밑에는 아직 빈 전투 화면뿐이라 처음부터 다 덮는다 (2026-12-15) */
+.busy-veil[data-scene="tutorial"], .busy-veil[data-scene="tutorial"][data-phase="hidden"] { background: #0a0c10; }
  * 옻칠 판 · 황금 원반은 걷었다(2026-12-08 기획자) — 어두운 화면 위에 바로 장면과 금빛 붓선 글.
  */
 .busy-veil {
+.busy-veil[data-scene="tutorial"][data-phase="on"] { opacity: 1; animation: none; }
   position: absolute; inset: 0; z-index: 60;
   display: flex; align-items: center; justify-content: center; padding: 1rem;
   background: #050608e8; overflow: hidden; container-type: size;
@@ -5104,9 +5107,9 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
   display: flex; flex-direction: column; align-items: center; gap: .9rem;
   width: 100%; max-width: 100%;
 }
-.ld-scene[data-scene="rejoin"] { --ld-h: 3.4rem; }
+.ld-scene:is([data-scene="rejoin"], [data-scene="tutorial"]) { --ld-h: 3.4rem; }
 .ld-stage { display: flex; align-items: flex-end; justify-content: center; gap: .5rem; max-width: 100%; }
-.ld-scene[data-scene="rejoin"] .ld-stage { gap: .15rem; }
+.ld-scene:is([data-scene="rejoin"], [data-scene="tutorial"]) .ld-stage { gap: .15rem; }
 .ld-scene[data-scene="forge"] .ld-stage { gap: 1.4rem; }
 .ld-scene[data-scene="levelup"] .ld-stage,
 .ld-scene[data-scene="hospital"] .ld-stage { gap: .9rem; }

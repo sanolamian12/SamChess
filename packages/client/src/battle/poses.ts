@@ -641,7 +641,7 @@ export class PoseDirector {
           // 이벤트가 도착한 즉시 틀면 카메라가 도착하기도 전에 소리만 먼저 난다
           // (기획자 지적 2026-08-26, 상대 턴에서만 도드라졌다 — 내 턴은 대개 카메라가
           // 이미 그 자리를 보고 있어 `CAM_LEAD_MS`가 안 붙었을 뿐이다).
-          // 전용 공격음(여포 · 관우 · 장비)은 소리가 길어 동작 안의 정해 둔 칸에서 먼저 튼다(`attackSfxFrame`, 2026-12-03 기획자)
+          // 전용 공격음(여포 · 관우 · 장비 · 조운)과 대도 · 도끼는 소리가 길어 동작 안의 정해 둔 칸에서 먼저 튼다(`attackSfxFrame`, 2026-12-03 기획자)
           const sfxFrame = attackSfxFrame(state.units[ev.unit]?.officer ?? '');
           soundCues.push({ at: sfxFrame === null ? hitAt : cursor + Math.min(sfxFrame, ANIM.windup.length) * WINDUP_STEP_MS, k: 'attackHit', ev });
           face(ev.unit, cursor, xOf(ev.unit), xOf(ev.target));      // 때리는 쪽은 대상을

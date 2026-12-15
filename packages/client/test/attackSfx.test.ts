@@ -5,11 +5,12 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { combatantById } from '@samchess/data';
 
-import { ATTACK_WEAPON, SIGNATURE, attackSfxFor } from '../src/audio/attackSfx.ts';
+import { ATTACK_WEAPON, SIGNATURE, attackSfxFor, attackSfxFrame, attackSfxFrom } from '../src/audio/attackSfx.ts';
 import { artKey } from '../src/ui/art.ts';
 
 const COMBATANTS = [...combatantById.values()];
@@ -23,11 +24,30 @@ test('기획자가 이름으로 짚은 자리', () => {
   assert.equal(attackSfxFor('gam-nyeong'), 'attack_chain');
   assert.equal(attackSfxFor('ha-hu-yeon'), 'attack_arrow');
   assert.equal(attackSfxFor('hwang-chung'), 'attack_arrow'); // 새 공격 그림이 활 (2026-12-01)
-  assert.equal(attackSfxFor('ma-cho'), 'attack_sword');
+  assert.equal(attackSfxFor('ma-cho'), 'attack_spear');
+  assert.equal(attackSfxFor('jo-jo'), 'attack_sword');
   assert.equal(attackSfxFor('je-gal-ryang'), 'attack_fist'); // 부채
 });
 
-test('여포 · 관우 · 장비는 전용 공격음', () => {
+test('대도 · 도끼는 무거운 날의 소리 — 앞을 덜고 첫 칸부터 (2026-12-15)', () => {
+  for (const id of ['jang-ryo', 'bang-deok', 'seo-hwang', 'mun-chu']) {
+    assert.equal(attackSfxFor(id), 'attack_heavy', id);
+    assert.equal(attackSfxFrame(id), 0, id);
+    assert.ok(attackSfxFrom(id) > 0, id);
+  }
+  // 전용음이 앞선다 · 다른 무기는 처음부터, 맞는 순간에
+  assert.equal(attackSfxFrom('gwan-u'), 0);
+  assert.equal(attackSfxFrame('ma-cho'), null);
+});
+
+test('한 장수는 한 무기 — 표끼리 겹치지 않는다', () => {
+  const src = readFileSync(new URL('../src/audio/attackSfx.ts', import.meta.url), 'utf8');
+  const ids = [...src.matchAll(/^const [A-Z]+ = \[([\s\S]*?)\];/gm)].flatMap((m) => [...m[1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!));
+  assert.equal(ids.length, ATTACK_WEAPON.size, '겹친 id가 있다');
+});
+
+test('여포 · 관우 · 장비 · 조운은 전용 공격음', () => {
+  assert.equal(attackSfxFor('jo-un'), 'signature_jo-un');
   assert.equal(attackSfxFor('yeo-po'), 'signature_yeo-po');
   assert.equal(attackSfxFor('gwan-u'), 'signature_gwan-u');
   assert.equal(attackSfxFor('jang-bi'), 'signature_jang-bi');

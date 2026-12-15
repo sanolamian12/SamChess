@@ -197,7 +197,7 @@ export function LootBig({ loot }: { loot: number }): React.JSX.Element {
 const FIELD_TOUCH = 0.9;
 
 /** 맞붙은 동안 섞어 트는 소리 */
-export const CLASH_SFX: readonly SfxId[] = ['attack_sword', 'attack_fist', 'attack_arrow', 'attack_chain', 'forge_clang'];
+export const CLASH_SFX: readonly SfxId[] = ['attack_sword', 'attack_spear', 'attack_fist', 'attack_arrow', 'attack_chain', 'forge_clang'];
 
 /** 시트를 미리 받아 둔다 — 예측 판이 열려 있는 동안. 연출 첫 걸음에 그림이 비지 않게 */
 export function usePreloadSheets(ids: readonly string[]): void {

@@ -70,9 +70,7 @@
  * 카드 수 — `cardsToLevelUp()`이 단일 출처다(`OfficerDetailScreen`의 같은
  * 자리와 같은 규칙).
  *
- * 카드를 열 때 `playSfx('paper')`를 튼다(2026-09-02, 세 번째 지정) —
- * `OfficerRankingScreen`의 「보기」·`OfficerDetailScreen`의 장수 상세가 이미
- * 같은 소리를 쓴다(둘 다 「종이 자료를 펼친다」는 같은 몸짓이다).
+ * 카드를 열 때 나던 종이 소리(`paper`)는 2026-12-15에 걷었다(기획자) — 보통 단추와 같은 클릭음만 난다.
  *
  * [정렬 필터] **왼쪽에 지금 기준을 나무판으로 늘 띄운다**(2026-09-02, 네 번째
  * 지정) — 팝업을 열지 않고도 지금 무엇으로 정렬 중인지 보이게 한다. 누르는
@@ -394,7 +392,8 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
 
   const openCard = (officer: OfficerId): void => {
     if (!profile.roster[officer]) return;
-    playSfx('paper');
+    // 지급 · 고르기 줄은 단추가 아니라(`RowTag`) 공용 클릭음이 안 걸린다 — 여기서 같은 소리를 낸다
+    if (equipPick) playSfx('hall_click');
     setCardOf(officer);
   };
 

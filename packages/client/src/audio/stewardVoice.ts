@@ -14,11 +14,13 @@
 
 import type { GuideHonor } from '@samchess/meta';
 
+import { playSound } from './soundBank.ts';
+import type { Sound } from './soundBank.ts';
 import { volumeScale } from './volume.ts';
 import { currentDubLang } from '../i18n/index.ts';
 
 /** 지금 나오는 목소리 — 안내가 곧바로 이어지면(인사 → 레벨) 앞의 것을 끊는다 */
-let playing: HTMLAudioElement | null = null;
+let playing: Sound | null = null;
 
 export const stewardVoiceUrl = (honor: GuideHonor, dub: string, prefix = ''): string =>
   `cityvoice/${prefix ? `${prefix}-` : ''}${honor}.${dub}.mp3`;
@@ -27,8 +29,5 @@ export const stewardVoiceUrl = (honor: GuideHonor, dub: string, prefix = ''): st
 export function playStewardVoice(honor: GuideHonor, prefix = ''): void {
   if (volumeScale('fx') === 0) return;
   playing?.pause();
-  const el = new Audio(stewardVoiceUrl(honor, currentDubLang(), prefix));
-  el.volume = volumeScale('fx');
-  playing = el;
-  void el.play().catch(() => { /* 자동재생이 막혔거나 파일이 없다 */ });
+  playing = playSound(stewardVoiceUrl(honor, currentDubLang(), prefix), { volume: volumeScale('fx') });
 }

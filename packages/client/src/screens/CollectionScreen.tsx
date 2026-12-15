@@ -188,10 +188,7 @@ export function CollectionScreen({ profile, onBack, onChange }: {
           ))}
           <div className="clx-rows">
             {pageRows.length === 0 && <p className="clx-empty" data-field="empty">{t(FILTER_EMPTY[filter])}</p>}
-            {pageRows.map((r, i) => <CollectionLine key={r.collection.id} row={r} order={i} onOpen={() => {
-              playSfx('paper');
-              setOpenId(r.collection.id);
-            }} />)}
+            {pageRows.map((r, i) => <CollectionLine key={r.collection.id} row={r} order={i} onOpen={() => setOpenId(r.collection.id)} />)}
           </div>
           <PageArrow dir="next" show={pageCount > 1} disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />
         </section>
@@ -330,7 +327,6 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
   const close = (): void => {
     if (busy || celebrating) return;
     setAsking(null);
-    playSfx('paper');
     onClose();
   };
 
@@ -340,7 +336,7 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
     void (async () => {
       try {
         const next = await registerCollectionOnServer(c.id, index);
-        if (next) { onChange(next); playSfx('select_confirm'); setAsking(null); } else setError(t('server.offline'));
+        if (next) { onChange(next); setAsking(null); } else setError(t('server.offline'));
       } catch (e) {
         setError(e instanceof CityActionRejected ? e.message : String(e));
       } finally {

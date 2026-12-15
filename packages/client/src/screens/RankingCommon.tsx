@@ -36,7 +36,6 @@ import { BlinkGlow, STAND_GLOW } from './BlinkGlow.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 import { loreTeaser } from './loreTeaser.ts';
 import { lifeSpanText } from './lifeSpan.ts';
-import { playSfx } from '../audio/sfx.ts';
 
 /**
  * 장수 카드의 부상 (GDD §8.2 · §5.7, 트랙 11g). **caller가 넘긴다** — 카드는 프로필도
@@ -395,7 +394,7 @@ export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, l
           levelsEligible={levelsEligible ?? false}
           onOpenSkill={() => setSkillOpen(true)}
           onOpenTactic={setTacticOpen}
-          onOpenLore={() => { playSfx('paper'); setLoreOpen(true); }}
+          onOpenLore={() => setLoreOpen(true)}
         />
       </div>
       {skillOpen && skill && <SkillModal skill={skill} onClose={() => setSkillOpen(false)} />}

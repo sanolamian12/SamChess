@@ -16,17 +16,24 @@
  * 먼저 시도하고 실패하면 `.wav`로 한 번 더 시도한다.
  */
 
+import { playSound, preloadSounds, soundExists } from './soundBank.ts';
+import type { Sound } from './soundBank.ts';
 import { volumeScale } from './volume.ts';
 import { currentDubLang } from '../i18n/index.ts';
 
 /** 지금 나오는 대사 — 장수 일람의 미리보기를 중간에 닫으면 함께 끊는다(`stopSkillVoice`) */
-let playing: HTMLAudioElement | null = null;
+let playing: Sound | null = null;
 
 function tryPlay(src: string, onFail?: () => void): void {
-  const el = new Audio(src);
-  el.volume = volumeScale('fx');
+  const el: Sound = playSound(src, { volume: volumeScale('fx'), onMissing: () => { if (playing === el) onFail?.(); } });
   playing = el;
-  el.play().catch(() => { if (playing === el) onFail?.(); });
+}
+
+/** 시전하기 전에 받아 둔다 — 배치하는 동안 출전 장수의 것(`battleVoices.ts`) */
+export async function preloadSkillVoices(skillIds: readonly string[]): Promise<void> {
+  const dub = currentDubLang();
+  await preloadSounds(skillIds.map((id) => `skillvoice/${id}.${dub}.mp3`), { first: true });
+  for (const id of skillIds) if (!await soundExists(`skillvoice/${id}.${dub}.mp3`)) await preloadSounds([`skillvoice/${id}.${dub}.wav`], { first: true });
 }
 
 /** 고유기술 `skillId`가 시전된 순간 부른다. */

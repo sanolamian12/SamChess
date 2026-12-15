@@ -1116,6 +1116,7 @@
   "server.offline": "Couldn't reach the server — nothing changed. Try again shortly.",
   "load.hawk": "Waiting for the server",
   "load.rejoin": "Heading back to the battle...",
+  "load.tutorial": "Heading to the tutorial battle...",
   "load.sortie": "Searching for an opponent...",
   "load.market": "Bringing the goods...",
   "load.upgrade": "Under construction...",

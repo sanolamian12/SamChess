@@ -32,7 +32,7 @@ import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 
 export type LoadSceneKind =
-  | 'hawk' | 'rejoin' | 'sortie' | 'market' | 'upgrade' | 'collection'
+  | 'hawk' | 'rejoin' | 'tutorial' | 'sortie' | 'market' | 'upgrade' | 'collection'
   | 'levelup' | 'academy' | 'forge' | 'hospital' | 'ranking';
 
 /** 띠 하나 — 이름(`loading/{src}.webp`) · 칸 수 · 칸 폭(px, 높이 300 기준) · 한 바퀴(초) */
@@ -42,14 +42,18 @@ interface Actor { sprite: Sprite; h: number; delay?: number; key?: string; /** �
 
 const S = (src: string, n: number, w: number, sec: number): Sprite => ({ src, n, w, sec });
 
+/** 나란히 걷는 장비 · 관우 · 유비와 스태프 — 끊긴 전투로 돌아가는 길과 튜토리얼 판에 들어가는 길(2026-12-15 기획자)이 함께 쓴다 */
+const MARCH: readonly Actor[] = [
+  { sprite: S('jang-bi-walk', 4, 276, .72), h: 1 },
+  { sprite: S('gwan-u-walk', 4, 279, .72), h: 1, delay: -.18 },
+  { sprite: S('yu-bi-walk', 4, 157, .72), h: .92, delay: -.36 },
+  { sprite: S('staff-walk', 4, 232, .72), h: .98, delay: -.54, ml: .35 }, // 유비와의 틈을 두 배로 (12-09 기획자)
+];
+
 /** 장면마다 왼쪽부터 선다. `hawk` · `sortie`는 짜임이 달라 따로 그린다 */
 const ROWS: Record<Exclude<LoadSceneKind, 'hawk' | 'sortie'>, readonly Actor[]> = {
-  rejoin: [
-    { sprite: S('jang-bi-walk', 4, 276, .72), h: 1 },
-    { sprite: S('gwan-u-walk', 4, 279, .72), h: 1, delay: -.18 },
-    { sprite: S('yu-bi-walk', 4, 157, .72), h: .92, delay: -.36 },
-    { sprite: S('staff-walk', 4, 232, .72), h: .98, delay: -.54, ml: .35 }, // 유비와의 틈을 두 배로 (12-09 기획자)
-  ],
+  rejoin: MARCH,
+  tutorial: MARCH,
   market: [{ sprite: S('cart-run', 4, 607, .5), h: 1.3 }],
   upgrade: [
     { sprite: S('ha-hu-don-walk', 4, 193, .8), h: 1 },
@@ -80,7 +84,7 @@ const ROWS: Record<Exclude<LoadSceneKind, 'hawk' | 'sortie'>, readonly Actor[]> 
 };
 
 const LABEL: Record<LoadSceneKind, Parameters<typeof t>[0]> = {
-  hawk: 'load.hawk', rejoin: 'load.rejoin', sortie: 'load.sortie', market: 'load.market', upgrade: 'load.upgrade',
+  hawk: 'load.hawk', rejoin: 'load.rejoin', tutorial: 'load.tutorial', sortie: 'load.sortie', market: 'load.market', upgrade: 'load.upgrade',
   collection: 'load.collection', levelup: 'load.levelup', academy: 'load.academy', forge: 'load.forge',
   hospital: 'load.hospital', ranking: 'load.ranking',
 };

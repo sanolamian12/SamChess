@@ -182,7 +182,7 @@ export function LoginModal({ mode = 'login', initialEmail, onSignedIn, onPhase, 
             빼면 [비밀번호 초기화]·[취소]가 전부 로그인(계정 생성)을 시도한다. */}
         {mode === 'login' ? (
           <>
-            <button className="btn primary wide" type="submit" data-action="enter" disabled={busy}>
+            <button className="btn primary wide" type="submit" data-action="enter" data-sfx="login" disabled={busy}>
               {busy ? t('title.working') : t('title.enter')}
             </button>
             <button className="btn wide" type="button" data-action="reset" disabled={busy} onClick={runReset}>

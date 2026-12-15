@@ -62,7 +62,7 @@ import { BOARD_MAP_URL, RAID_MAP_URL, animSheetUrl, hasArt } from '../ui/art.ts'
 import { holdBgm, playBgm, trackForPhase } from '../audio/bgm.ts';
 import type { BattleTheme } from '../audio/bgm.ts';
 import { playSfx } from '../audio/sfx.ts';
-import { attackSfxFor } from '../audio/attackSfx.ts';
+import { attackSfxFor, attackSfxFrom } from '../audio/attackSfx.ts';
 import { playSkillVoice } from '../audio/skillVoice.ts';
 import { playTurnVoice } from '../audio/turnVoice.ts';
 import { skillById } from '@samchess/data';
@@ -2569,7 +2569,8 @@ export class BattleScene extends Phaser.Scene {
       case 'attackHit': {
         // 무기에 따라 소리가 갈린다(`audio/attackSfx.ts`). 쓰러진 장수도 `state.units`에서 빠지지 않는다
         const attacker = this.state.units[cue.ev.unit];
-        playSfx(attacker ? attackSfxFor(attacker.officer) : 'battle_attack');
+        if (attacker) playSfx(attackSfxFor(attacker.officer), { from: attackSfxFrom(attacker.officer) });
+        else playSfx('battle_attack');
         break;
       }
       case 'moveStart': playSfx('battle_moving'); break;
