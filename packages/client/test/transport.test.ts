@@ -73,7 +73,7 @@ function collect(initial: BattleState, humanSide: Side | null): ServerMsg[] {
   return msgs;
 }
 
-/** 한 프레임의 실시간. 정찰 30초를 60프레임에 지나므로 회귀가 빠르다 */
+/** 한 프레임의 실시간. 정찰 시간을 60프레임 남짓에 지나므로 회귀가 빠르다 */
 const STEP_MS = 500;
 
 interface Driven {
@@ -292,7 +292,7 @@ test('마감을 제 시계에 얹는 것은 재생기다', () => {
   assert.equal(playback.deadlineMs, clock.t + DEPLOY_MS);
   assert.equal(playback.remainingSec, DEPLOY_MS / 1000);
   clock.t += 25_000;
-  assert.equal(playback.remainingSec, 5);
+  assert.equal(playback.remainingSec, DEPLOY_MS / 1000 - 25);
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -471,9 +471,9 @@ test('화면이 본 이벤트가 곧 로그다 — 빠뜨리거나 두 번 보�
 // 시간 상수의 단일 출처
 // ═══════════════════════════════════════════════════════════════
 
-test('전투 단계의 실시간 제한은 GDD §3.9 그대로다 (배치 30초 · 정찰 30초)', () => {
-  assert.equal(DEPLOY_MS, 30_000);
-  assert.equal(SCOUT_MS, 30_000);
+test('전투 단계의 실시간 제한은 GDD §3.9 그대로다 (배치 59초 · 정찰 59초)', () => {
+  assert.equal(DEPLOY_MS, 59_000);
+  assert.equal(SCOUT_MS, 59_000);
 });
 
 test('로그를 떼는 자리와 되붙이는 자리가 서로의 역이다', () => {
@@ -537,7 +537,44 @@ test('AI와 싸우는 판은 배치를 건너뛴다(`skipDeploy`) — 정찰부�
   const viaReplay = apply(apply(initial, 'P2', { t: 'ready' }).state, 'P1', { t: 'ready' }).state;
   assert.deepEqual({ ...t.initial, log: [] }, { ...viaReplay, log: [] });
 
-  // 끊긴 판(배치가 이미 지났다)이나 사람 대 사람은 건너뛰지 않는다
+  // 끊긴 판(배치가 이미 지났다)이나 건너뛰라고 안 한 판(튜토리얼 · 데모)은 건너뛰지 않는다
   assert.equal(new LocalTransport(viaReplay, 'P1', { skipDeploy: true }).skippedDeploy, false);
   assert.equal(new LocalTransport(initial, 'P1').skippedDeploy, false);
+});
+
+test('[전투 시작] — 사람끼리의 판은 판정 주체에 알리고 기다린다 · 로컬은 바로 넘어간다 (2026-12-15)', () => {
+  const clock = { t: 1_000_000 };
+  const now = (): number => clock.t;
+  const scout = apply(apply(fresh('3v3', 21), 'P2', { t: 'ready' }).state, 'P1', { t: 'ready' }).state;
+  let begins = 0;
+  let inbox: ((m: ServerMsg) => void) | null = null;
+  const sync = (over: Partial<ServerMsg> = {}): ServerMsg => ({ t: 'sync', state: toWire(scout, 'P1'), events: [], deadlineInMs: 40_000, ...over });
+  const online: BattleTransport = {
+    initial: scout, humanSide: 'P1', skippedDeploy: true,
+    open: (f) => { inbox = f; f(sync()); }, send: () => {}, ready: () => {}, close: () => {}, begin: () => { begins++; },
+  };
+  const p = new Playback(online, { onChange: () => {}, onTick: () => {} }, { now });
+  p.start();
+  assert.equal(p.begun, false);
+  p.beginBattle();
+  p.beginBattle();
+  assert.equal(begins, 1, '두 번 눌러 두 번 보냈다');
+  assert.equal(p.begun, true);
+  assert.equal(p.phase, 'scouting', '상대가 안 눌렀는데 정찰을 떠났다');
+  assert.equal(p.remainingSec, 40, '기다리는 동안 시계가 사라졌다');
+  inbox!(sync({ begun: true }));
+  assert.equal(p.begun, true);
+  // 다시 붙은 통이 「안 눌렀다」고 하면 그쪽이 맞다 — 다시 누를 수 있다
+  inbox!(sync());
+  assert.equal(p.begun, false);
+  // 시간이 다 된 것은 누른 것이 아니다 — 방이 스스로 연다
+  clock.t += 41_000;
+  p.update(16);
+  assert.equal(begins, 1);
+
+  const local = new Playback(new LocalTransport(fresh('3v3', 21), 'P1', { now, skipDeploy: true }), { onChange: () => {}, onTick: () => {} }, { now });
+  local.start();
+  assert.equal(local.phase, 'scouting');
+  local.beginBattle();
+  assert.notEqual(local.phase, 'scouting', 'AI 판이 기다린다');
 });

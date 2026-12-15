@@ -230,7 +230,7 @@ try {
   const fee = { a: squadGrainCost(A.profile, squadAt(A.profile, 'attack')!.picks.map((x) => x.officer)), d: squadGrainCost(D.profile, squadAt(D.profile, 'attack')!.picks.map((x) => x.officer)) };
   await pd.click('[data-modal="warInbox"] [data-action="warFight"]');
   for (const [p, who] of [[pa, 'A'], [pd, 'D']] as const) {
-    await p.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'deploying', null, { timeout: 40_000 })
+    await p.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'scouting', null, { timeout: 40_000 })
       .catch(() => fail(`[응전]했는데 ${who}의 화면이 판으로 안 간다`));
   }
   const sides = await Promise.all([pa, pd].map((p) => p.evaluate(() => (window as any).__battle.scene.debugPlayback.humanSide as string)));
@@ -246,12 +246,6 @@ try {
 
   // ── 4. 끝까지 ──
   const phaseOf = (p: Page): Promise<string> => p.evaluate(() => (window as any).__battle?.scene?.debugPlayback?.phase ?? '');
-  await pa.click('#ctx-prep button[data-action="ready"]');
-  await pd.click('#ctx-prep button[data-action="ready"]');
-  for (const p of [pa, pd]) {
-    await p.waitForFunction(() => (document.getElementById('ctx-prep') as HTMLElement)?.dataset.phase === 'scouting', null, { timeout: 20_000 })
-      .catch(() => fail('둘 다 준비했는데 정찰로 안 간다'));
-  }
   await Promise.all([pa, pd].map((p) => p.click('#ctx-prep button[data-action="begin"]')));
   for (let i = 0; i < 160; i++) {
     const [fa, fd] = await Promise.all([phaseOf(pa), phaseOf(pd)]);
@@ -273,7 +267,7 @@ try {
     fail(`두 계정의 이력이 서로를 상대로 한 야전이 아니다 — ${JSON.stringify({ rowA, rowD })}`);
   }
   if (rowA!.result === rowD!.result) fail(`두 계정의 결말이 같다 — ${rowA!.result}`);
-  ok(`끝 — 준비 → 정찰 → 항복 → 두 결과 화면 · 이력은 서로를 상대로 야전(A ${rowA!.result} · D ${rowD!.result})`);
+  ok(`끝 — 정찰([전투 시작] 둘) → 항복 → 두 결과 화면 · 이력은 서로를 상대로 야전(A ${rowA!.result} · D ${rowD!.result})`);
   if (errors.length) fail(`페이지 오류 — ${errors.join(' | ')}`);
   console.log(`\n사진: ${OUT}`);
 } catch (e) {

@@ -17,7 +17,7 @@
  * **선전포고** 하나다: A가 출정 지도(야전 쪽)에서 B의 핀 → [선전포고] → B의 메인 스티커 → 병영 선전포고 판 → [응전].
  *
  * 찍는 것 — 온라인으로만 닿는 갈래 둘:
- * 1. **배치 대기(`waiting`)** — A가 먼저 [준비완료], B는 몇 초 뒤.
+ * 1. **정찰로 열린 두 화면** — 배치 단계가 없다(2026-12-15 기획자). 두 화면 다 발동 장면 · 주사위 · 남은 시간.
  * 2. **상대 차례에 장수 팝업을 열어 둘 때의 카메라** — B의 차례에 A가 순서 판 줄로 팝업을 열고,
  *    B가 생각하는 동안(몇 초) · B가 움직인 뒤를 연달아 찍는다.
  * 3. **끊긴 대전에 다시 붙기** — A가 판 도중 새로고침한다.
@@ -167,29 +167,31 @@ await pb.waitForSelector('[data-modal="warInbox"] [data-action="warFight"]', { t
 await shot(pb, '01b-war-inbox');
 await pb.click('[data-modal="warInbox"] [data-action="warFight"]');
 for (const p of [pa, pb]) {
-  await p.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'deploying', null, { timeout: 40_000 })
-    .catch(() => fail('전투 화면의 배치 단계로 안 들어간다 — 대전 서버(2567)가 떠 있나?'));
+  await p.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'scouting', null, { timeout: 40_000 })
+    .catch(() => fail('전투 화면의 정찰 단계로 안 들어간다 — 대전 서버(2567)가 떠 있나?'));
 }
-console.log('✓ 선전포고 → 응전 → 두 화면 배치');
+console.log('✓ 선전포고 → 응전 → 두 화면 정찰');
 await pa.waitForTimeout(1500);
-await shot(pa, '02-deploy');
+await shot(pa, '02-scout-A');
+await shot(pb, '02-scout-B');
 
-// 1. 배치 대기 — A만 먼저
-await pa.click('#ctx-prep button[data-action="ready"]');
-await pa.waitForFunction(() => (document.getElementById('ctx-prep') as HTMLElement).dataset.phase === 'waiting', null, { timeout: 10_000 })
-  .catch(() => fail('A가 준비했는데 대기 화면이 안 선다'));
-await pa.waitForTimeout(600);
-await shot(pa, '03-waiting-A');
-await shot(pb, '03-deploying-B');
-await pb.waitForTimeout(2500);
-await pb.click('#ctx-prep button[data-action="ready"]');
+// 1. 정찰
 for (const p of [pa, pb]) {
-  await p.waitForFunction(() => (document.getElementById('ctx-prep') as HTMLElement).dataset.phase === 'scouting', null, { timeout: 15_000 })
-    .catch(() => fail('둘 다 준비했는데 정찰로 안 간다'));
+  if (await p.locator('#ctx-prep button[data-action="ready"]:visible').count()) fail('배치가 없는데 [준비완료]가 보인다');
 }
-await shot(pa, '04-scouting');
-await Promise.all([pa, pb].map((p) => p.click('#ctx-prep button[data-action="begin"]')));
-console.log('✓ 배치 대기 → 정찰 → 전투');
+// A만 [전투 시작] → 「상대를 기다리는 중」 → B도 누르면 곧장 전투
+await pa.click('#ctx-prep button[data-action="begin"]');
+await pa.waitForSelector('#ctx-prep button.wait-foe:disabled', { timeout: 5_000 }).catch(() => fail('A가 눌렀는데 「상대를 기다리는 중」이 안 선다'));
+await pa.waitForTimeout(1500);
+if (await phaseOf(pa) !== 'scouting') fail('한쪽만 눌렀는데 정찰이 끝났다');
+if (await pb.locator('#ctx-prep button.wait-foe').count()) fail('안 누른 B의 단추가 기다리는 중이다');
+await shot(pa, '03-wait-foe-A');
+await pb.click('#ctx-prep button[data-action="begin"]');
+for (const p of [pa, pb]) {
+  await p.waitForFunction(() => (document.getElementById('ctx-prep') as HTMLElement).dataset.phase === '', null, { timeout: 8_000 })
+    .catch(() => fail('둘 다 눌렀는데 전투가 안 열린다'));
+}
+console.log('✓ 정찰 — 한쪽만 누르면 기다린다 → 둘 다 누르면 전투');
 
 // 2. 상대 차례 — 사람 쪽 진영과 지금 차례를 재생기에서 읽는다
 const sideOf = (p: Page): Promise<string> => p.evaluate(() => (window as any).__battle.scene.debugPlayback.humanSide);
@@ -211,15 +213,13 @@ console.log(`✓ 상대 차례 — 기다리는 쪽 ${waiter === pa ? 'A' : 'B'}
 await waiter!.waitForTimeout(800);
 await shot(waiter!, '05-their-turn');
 
-// 순서 판의 둘째 줄(지금 차례가 아닌 장수)을 눌러 팝업을 연다
-// (연출용 유령 줄 `ord-row-ghost`는 빼고, 지금 차례가 아닌 첫 줄 — 순서 판이 접혀 있어도 줄의 click이 팝업을 연다)
+// 순서 트랙에서 지금 차례가 아닌 장수를 눌러 팝업을 연다
 const opened = await waiter!.evaluate(() => {
-  const row = document.querySelector<HTMLElement>('#order .ord-row[data-unit]:not(.ord-row-ghost):not([data-active])')
-    ?? document.querySelector<HTMLElement>('#order .ord-row[data-unit]:not(.ord-row-ghost)');
+  const row = document.querySelector<HTMLElement>('#race .rt-runner[data-unit]:not([data-active="1"])');
   row?.click();
   return row?.dataset.unit ?? '';
 });
-if (!opened) fail('순서 판에 줄이 없다');
+if (!opened) fail('순서 트랙에 장수가 없다');
 for (const ms of [400, 3000, 7000]) {
   await waiter!.waitForTimeout(ms === 400 ? 400 : ms - 400);
   await shot(waiter!, `06-their-turn-popup-${ms}ms`);

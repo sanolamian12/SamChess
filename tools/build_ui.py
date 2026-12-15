@@ -29,6 +29,7 @@
 | `era-stroke.jpg`·`era-stroke-{색}.jpg` | `public/ui/era-stroke-{a,b}-{1~8}.png` 폭 800 | 컬렉션 시대 칩의 붓 「一」 — A 물들임 · B 색마다 (2026-10-14) |
 | `대자보 패널.jpg` | `public/ui/panel-board-paper.png` · `-wide.png` | 컬렉션 목록 판 — 대자보에서 떼어 온 종이 한 장, 검은 바탕을 걷는다 (2026-10-14). 시계 방향 90도로 눕힌 `-wide`는 발동 장면의 라벨 받침 (2026-10-16) |
 | `battle_plate_table.jpg` | `public/ui/battle-table.jpg` | 전투 화면 전체 바탕 — 군막 탁자 (2026-10-08) |
+| `track_clay.jpeg` | `public/ui/track-clay.jpg` | 순서 팝업의 육상 트랙 바닥 — 흙만, 레인 줄은 CSS가 긋는다 (2026-12-15) |
 | `Grade.png`(등급 배지 6개 가로 묶음) | `public/icons/grade-{d,c,b,a,s,e}.png` 128² | 이름 앞뒤의 등급 글자를 대신하는 배지 — `.gr[data-grade]` (2026-09-22) |
 | `전투-항복.jpg`·`전투-준비.jpg` | `public/icons/raid-{surrender,prepare}.png` 128² | 도적떼 알림의 [항복] 백기 · [전투 준비] 뿔피리 — 흰 바탕 JPG (2026-10-15) |
 | `mail.jpg`·`info.jpg` | `public/icons/{mail,info}.png` 128² | 메인 머리의 기어 왼쪽 — 우편함 · 사용안내. 검은 바탕 JPG (2026-10-21) |
@@ -276,7 +277,10 @@ ERA_STROKE_WIDTH = 800
 """굽는 폭. 칩은 화면에서 높이 약 30px · 폭 120~230px이라 이것으로 넉넉하다."""
 
 # 전투 화면 전체 바탕(2026-10-08) — 군막 탁자. 투명이 필요 없어 JPG로 굽는다. 원본 → `public/ui/` 이름
-BACKDROPS: dict[str, str] = {"battle_plate_table": "battle-table.jpg"}
+BACKDROPS: dict[str, str] = {
+    "battle_plate_table": "battle-table.jpg",
+    "track_clay": "track-clay.jpg",   # 순서 팝업의 트랙 바닥 (2026-12-15)
+}
 
 # **검은 바탕 위의 빛 그림 → 밝기가 곧 투명도인 PNG** (2026-10-19, 가입 오프닝의 장수 등장 섬광 `blink.jpg`).
 # 검정을 걷는 판때기 방식(`knock_out_black`)은 빛줄기의 옅은 끝을 자르거나 회색 테를 남긴다 — 빛은 「얼마나 밝은가」가 곧
@@ -1560,7 +1564,7 @@ def main() -> int:
 
     # ── 전투 화면 바탕(군막 탁자) ──
     for stem, out_name in BACKDROPS.items():
-        src = next((p for p in (SRC / f"{stem}.png", SRC / f"{stem}.jpg") if p.exists()), None)
+        src = next((p for p in (SRC / f"{stem}.png", SRC / f"{stem}.jpg", SRC / f"{stem}.jpeg") if p.exists()), None)
         if src is None:
             missing.append(f"{stem}.png/.jpg")
             continue

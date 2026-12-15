@@ -14,7 +14,7 @@ import {
   UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, HEAL_MS, MAX_CITY_LEVEL, allOfficersMilestone, buildingLevel, guideHonor,
   officerLevelCap,
 } from '@samchess/meta';
-import { CONTROL_MS, DEPLOY_MS, SCOUT_MS } from '@samchess/rules';
+import { CONTROL_MS, SCOUT_MS } from '@samchess/rules';
 import type { GuideChapter, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
@@ -385,7 +385,7 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
       return [
         { text: t('guide.sortie.intro.1'), spot: 'pickMode' },
         // 시간은 대본에 적지 않는다 — 판을 재는 클라 · 서버가 같이 읽는 `timing.ts`에서
-        { text: t('guide.sortie.intro.2', { deploy: DEPLOY_MS / 1000, scout: SCOUT_MS / 1000, control: CONTROL_MS / 1000 }) },
+        { text: t('guide.sortie.intro.2', { scout: SCOUT_MS / 1000, control: CONTROL_MS / 1000 }) },
       ];
     case 'result.first':
       return [

@@ -648,7 +648,7 @@ export interface UnitOverride {
  */
 export type BattlePhase =
   | 'deploy'      // 배치 — 진영 안에서 자리를 잡는다 (DEPLOY_MS)
-  | 'waiting'     // 상대 준비 대기 (WAITING_MS). **AI 상대에게는 나타나지 않는다**
+  | 'waiting'     // 상대 준비 대기 — 배치 단계가 있는 판의 걸음. **대전은 배치를 건너뛰어 나타나지 않는다** (데모 `?late=1`만)
   | 'scout'       // 정찰 — 양측 기물을 살펴본다 (SCOUT_MS)
   | 'running'     // 절대시간 진행 중
   | 'control'     // 제어권 부여, 절대시간 정지 (CONTROL_MS — 온라인에만)

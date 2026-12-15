@@ -289,7 +289,7 @@ try {
   await page.click('[data-action="raidOpen"]');
   await page.waitForSelector('.scr-raid-prep [data-field="modeName"][data-mode="direct"]');
   await page.click('[data-action="raidPrepFight"]');
-  // AI와 싸우는 판은 배치 30초를 건너뛰고 정찰부터 연다 (2026-11-27 기획자)
+  // AI와 싸우는 판은 배치를 건너뛰고 정찰부터 연다 (2026-11-27 기획자)
   await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'scouting', undefined, { timeout: 20_000 })
     .catch(() => fail('[전투하기]를 눌렀는데 정찰 단계가 안 온다 — 배치를 건너뛰지 않았다'));
   {

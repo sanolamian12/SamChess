@@ -55,7 +55,7 @@
  */
 
 import { advanceTime, apply, duelAiIntent, eventsFor, other, revealWithSeed, takeTurn, toWire, validate } from '@samchess/rules';
-import { SCOUT_MS, collectionIntroMs, deployLimitMs, duelStepKey, duelStepMs } from '@samchess/rules';
+import { SCOUT_MS, deployLimitMs, duelStepKey, duelStepMs, skippedScoutLimitMs } from '@samchess/rules';
 import type { BattleEvent, BattlePhase, BattleState, Intent, ServerMsg, Side } from '@samchess/rules';
 import type { BattleRewards } from '@samchess/meta';
 
@@ -100,6 +100,12 @@ export interface BattleTransport {
    */
   ready(): void;
 
+  /**
+   * 정찰에서 [전투 시작]을 눌렀다고 알린다 (2026-12-15 기획자, `OnlineTransport` 전용) — 상대도 누르면 방이 곧장 전투를 연다.
+   * 없으면(로컬) 기다릴 사람이 없으니 재생기가 바로 넘어간다
+   */
+  begin?(): void;
+
   close(): void;
 
   /**
@@ -112,17 +118,11 @@ export interface BattleTransport {
   waitForSettled?(timeoutMs: number): Promise<BattleRewards | null>;
 
   /**
-   * 배치 30초를 건너뛰고 정찰부터 열었다 (2026-11-27 기획자 — **AI와 싸우는 판**: AI 대전 · 공성전 · 도적떼).
-   * 화면은 배치가 열릴 때 돌던 컬렉션 발동 장면 · 동점 주사위를 정찰이 열릴 때 돌린다. 온라인(사람 대 사람)은 언제나 거짓이다
+   * 배치를 건너뛰고 정찰부터 열었다 — AI와 싸우는 판(2026-11-27 기획자) · 사람 대 사람(2026-12-15 기획자, 언제나 참).
+   * 화면은 배치가 열릴 때 돌던 컬렉션 발동 장면 · 동점 주사위를 정찰이 열릴 때 돌린다. 거짓인 것은 튜토리얼 · 데모 판이다
    */
   readonly skippedDeploy?: boolean;
 }
-
-/**
- * 배치를 건너뛴 판의 정찰 마감 — 정찰 30초 앞에 컬렉션 발동 장면을 붙인다(배치 마감 `deployLimitMs`와 같은 결).
- * 화면이 남은 시간에서 장면이 어디까지 갔는지 거꾸로 잴 때도 이 값을 쓴다
- */
-export const skippedScoutLimitMs = (state: Pick<BattleState, 'units'>): number => SCOUT_MS + collectionIntroMs(state);
 
 /**
  * 단계별 실시간 제한 — **없으면 마감이 없다.**
@@ -233,7 +233,7 @@ export class LocalTransport implements BattleTransport {
        */
       hold?: (state: BattleState) => boolean;
       /**
-       * **배치를 건너뛴다** (2026-11-27 기획자) — AI와 싸우는 판은 초를 세며 상대를 기다릴 일이 없어 배치 30초가 쓸모없다.
+       * **배치를 건너뛴다** (2026-11-27 기획자) — AI와 싸우는 판은 초를 세며 상대를 기다릴 일이 없어 배치 시간이 쓸모없다.
        * 판이 배치 단계로 왔으면 상대(AI) → 사람 순으로 `ready`를 넣어(서버 재생 `replayLocalMatch`와 같은 순서) 정찰부터 연다.
        * 사람의 `ready`는 수 기록에 들어가고, 덧붙이기(`onIntent`)는 `open()`에서 한 번 부른다. 배치는 저장된 프리셋 그대로다
        */

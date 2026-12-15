@@ -338,7 +338,7 @@ export function healedInstance(inst: OfficerInstance): OfficerInstance {
  * **한 판을 치르면 그 판에 안 나간 부상 장수가 전부 낫는다** (2026-12-14 기획자 — 셋째 길).
  *
  * 부르는 자리는 성립한 판의 정산 둘이다 — `applyBattleResult`(AI 대전 · 공성전 · 선전포고)와 `settleRaid`(도적떼).
- * 튜토리얼 · 성립하지 않은 판(배치 중 이탈 등)은 정산이 안 불리므로 안 센다. `participants`는 내 쪽으로 나간 장수 전부다 —
+ * 튜토리얼 · 성립하지 않은 판(양쪽 이탈 등)은 정산이 안 불리므로 안 센다. `participants`는 내 쪽으로 나간 장수 전부다 —
  * 그 판에 다친 채 나간 장수는 그대로 남는다. 병원에서 치료 중이던 장수도 판에 안 나갔으면 낫는다(방은 제 시각까지 쉰다).
  */
 export function recoverBenched(profile: PlayerProfile, participants: readonly OfficerId[], nowMs: number): PlayerProfile {

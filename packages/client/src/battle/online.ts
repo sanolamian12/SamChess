@@ -60,6 +60,8 @@ export interface EnlistOptions {
 }
 
 export class OnlineTransport implements BattleTransport {
+  /** 방은 배치 없이 정찰부터 열린다 (2026-12-15 기획자, `room-logic`의 `openRoom`) — 발동 장면 · 동점 주사위가 정찰에서 돈다 */
+  readonly skippedDeploy = true;
   readonly initial: BattleState;
   readonly humanSide: Side;
 
@@ -133,6 +135,11 @@ export class OnlineTransport implements BattleTransport {
   /** 의도만 보낸다. **판정 결과는 절대 안 보낸다** (GDD §10) */
   send(intent: Intent): void {
     this.room.send('intent', { intent });
+  }
+
+  /** [전투 시작] — 둘 다 누르면 방이 정찰을 끝낸다. 결과는 통으로 온다(`begun` · 단계) */
+  begin(): void {
+    this.room.send('begin', {});
   }
 
   /** 서버는 기다려 주지 않는다 — 여기서 할 일이 없다 (파일 머리 참조) */

@@ -58,6 +58,11 @@ try {
   // 대결은 명령 돌림판의 한 칸이다(전투 화면 개편 2 — 옛 「차례 맨 앞의 물음」을 갈음했다). 신청할 수 있으면 처음 서는 칸
   await page.waitForSelector('#wheel[data-item="duel"]:not([hidden])', { timeout: 20_000 });
   ok(true, '차례 맨 앞의 돌림판에 [일기토]');
+  // 장수 카드의 일기토 그림 — 지금 걸 수 있으면 초록 네온이 깜박인다 (2026-12-15 기획자)
+  const duelCell = () => page.$eval('#ctx-card .oc[data-unit="P1-Knight"] .oc-duel', (e) => ({ ready: 'ready' in (e as HTMLElement).dataset,
+    used: 'used' in (e as HTMLElement).dataset, neon: getComputedStyle(e.querySelector('.gic img')!).animationName, filter: getComputedStyle(e.querySelector('.gic img')!).filter })).catch(() => null);
+  const before = await duelCell();
+  ok(before?.ready && !before.used && before.neon === 'oc-neon-pulse', `장수 카드의 일기토 그림이 초록으로 깜박인다 (${JSON.stringify(before)})`);
   await shot('ask');
 
   await page.click('#wheel .cw-sym');
@@ -121,8 +126,10 @@ try {
   }
   await page.waitForSelector('#duel[data-open="0"]', { timeout: DUEL_MAX_MS + 15_000, ...gone });
   ok(true, '대결이 끝나면 층이 닫힌다');
-  ok(await attr(page, '.gi-side[data-side="P1"] .gi-right[data-kind="duel"]', 'data-used') === '1', '남군 일기토 신청권이 「씀」');
-  ok(await attr(page, '.gi-side[data-side="P1"] .gi-right[data-kind="debate"]', 'data-used') === '0', '〃 설전은 남았다');
+  const rights = await page.evaluate(() => (window as any).__battle.scene.debugPlayback.state.duelUsed?.P1 ?? {});
+  ok(rights.duel && !rights.debate, `남군 일기토 신청권만 「씀」 (${JSON.stringify(rights)})`);
+  const after = await duelCell();
+  ok(after === null || (after.used && !after.ready && after.neon === 'none' && !/255, 255, 255|182, 255, 196/.test(after.filter)), `쓴 뒤의 일기토 그림에는 네온이 없다 (${JSON.stringify(after)})`);
   await shot('after');
 
   // ── 2. 적이 건다 ──
@@ -153,8 +160,8 @@ try {
   // ── 3. 설전 — 같은 틀에 설전 그림(`public/duel/scene/debate/`)이 실제로 받아지는가 (2026-11-06) ──
   console.log('설전 — 내가 건다 (?duel=1&kind=debate — Bishop이 선다)');
   await page.goto(`${base}/?demo=1&duel=1&kind=debate&seed=2`);
-  await page.waitForSelector('#ctx-flow[data-view="ask"]', { timeout: 20_000 });
-  await page.click('#ctx-flow button[data-action="challenge-debate"]');
+  await page.waitForSelector('#wheel[data-item="debate"]:not([hidden])', { timeout: 20_000 });
+  await page.click('#wheel .cw-sym');
   await page.waitForSelector('#ctx-flow[data-view="confirm"][data-kind="challenge"]');
   await page.click('#ctx-flow button[data-action="commit"]');
   await page.waitForSelector('#duel[data-open="1"]', { timeout: 10_000 });
@@ -185,8 +192,8 @@ try {
   // ── 4. 건 쪽의 기다림 — AI가 늦게 답하는 흉내 통로(`?slowAnswer=`)로만 닿는다(AI는 같은 통에서 곧장 답한다) (2026-11-07) ──
   console.log('건 쪽의 기다림 (?duel=1&slowAnswer=2500)');
   await page.goto(`${base}/?demo=1&duel=1&seed=2&slowAnswer=2500`);
-  await page.waitForSelector('#ctx-flow[data-view="ask"]', { timeout: 20_000 });
-  await page.click('#ctx-flow button[data-action="challenge-duel"]');
+  await page.waitForSelector('#wheel[data-item="duel"]:not([hidden])', { timeout: 20_000 });
+  await page.click('#wheel .cw-sym');
   await page.waitForSelector('#ctx-flow[data-view="confirm"][data-kind="challenge"]');
   await page.click('#ctx-flow button[data-action="commit"]');
   await page.waitForSelector('#duel[data-view="wait"]', { timeout: 5_000 });

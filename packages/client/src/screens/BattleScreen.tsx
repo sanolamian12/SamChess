@@ -81,7 +81,7 @@ export interface BattleDone {
     power: { mine: number; theirs: number };
     seed: number;
     /**
-     * **성립하지 않은 판**이다 — 배치 중 이탈 · 양쪽 이탈 · 양쪽 유휴 (GDD §3.9).
+     * **성립하지 않은 판**이다 — 양쪽 이탈 · 양쪽 유휴 (GDD §3.9).
      * 전적도 보상도 없고 **환불만** 있다. `null`이면 평범한 결말이다.
      */
     voided: { reason: 'left' | 'idle'; refunded: boolean } | null;
@@ -157,7 +157,7 @@ export function BattleScreen({ profile, picks, seed: given, squad, opponent, onl
           initialState = made.state;
           const t = new LocalTransport(made.state, 'P1', {
             intentLog: saved, onIntent: () => uploader?.push(),
-            // AI와 싸우는 판은 배치 30초가 없다 — 정찰부터(2026-11-27 기획자). 배치는 서버가 깐 프리셋 그대로
+            // 배치 단계가 없다 — 정찰부터(2026-11-27 기획자). 배치는 서버가 깐 프리셋 그대로
             skipDeploy: true,
             // 대결의 패는 서버가 낸다 — 시드는 이 화면이 알아 엔진 난수로 뽑으면 미리 읽힌다(GDD §3.11 R16)
             duelReveal: () => uploader?.revealDuel() ?? Promise.resolve(null),
@@ -170,7 +170,7 @@ export function BattleScreen({ profile, picks, seed: given, squad, opponent, onl
         console.warn(`[ai-battle] 적힌 판을 되살리지 못했다 — ${made.reason}`);
       }
       // 판은 `deploy` 단계로 만들지만 배치는 건너뛴다 — 프리셋을 깔고 곧장 정찰 → 전투 (2026-11-27 기획자, `skipDeploy`).
-      // 배치 30초는 사람 대 사람(온라인)에만 있다.
+      // 사람 대 사람도 같다(2026-12-15, 서버의 `openRoom`).
       let initial = createBattle({
         matchId: `${opponent.kind}-${seed}`,
         seed,

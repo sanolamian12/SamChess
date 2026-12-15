@@ -5,6 +5,8 @@
  * 700px(세로 모니터)까지 변하는데 글자만 고정이면 좁은 화면에서 커맨드가 줄바꿈되고
  * 넓은 화면에서는 허전해진다.
  *
+ * `--frame-h`는 프레임 높이다 — 전투의 배치 팝업(순서 · 고유기술)이 「화면 세로의 몇 %」로 선다(2026-12-15).
+ *
  * `--board`는 체스판 가로 폭이다. 하단 패널의 수묵화가 "판 가로의 절반"을 넘지 않게
  * 재는 기준인데, `rem`은 글자 기준이라 이 제한을 표현할 수 없어 따로 넘긴다.
  *
@@ -30,6 +32,7 @@ export function useFrameFit(ref: RefObject<HTMLElement | null>): void {
       const { width, height } = frame.getBoundingClientRect();
       if (width === 0) return;
       const root = document.documentElement.style;
+      root.setProperty('--frame-h', `${height}px`);
       if (currentOrientation() === 'landscape') {
         root.fontSize = `${Math.max(LANDSCAPE_REM_MIN, height / LANDSCAPE_REM_DIV)}px`;
         root.setProperty('--board', `${height}px`);

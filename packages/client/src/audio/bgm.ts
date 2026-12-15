@@ -19,7 +19,7 @@
  *
  * 판 전용 곡(`BattleTheme`)은 그 판의 **배치곡 · 전투곡을 함께 대신한다** — 일기토 · 설전만 그 위에 선다.
  *
- * **성립하지 않은 판**(배치 중 이탈 등, `screen.voided`)은 승/무/패가 의미가 없다
+ * **성립하지 않은 판**(양쪽 이탈 등, `screen.voided`)은 승/무/패가 의미가 없다
  * (GDD §3.9) — `trackForResult`가 그때는 늘 `result`(원래 하나였던 곡)로 물러난다.
  *
  * 원본은 `assets/Audio/bgm/배경곡_*.mp3` 이고 `tools/build_audio.py`(`npm run audio`)가

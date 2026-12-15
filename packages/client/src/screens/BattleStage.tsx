@@ -67,15 +67,13 @@ export function BattleStage(): React.JSX.Element {
         </div>
         <div id="log" />      {/* 시스템 메시지 — 판 왼쪽 위 3줄 + [...] (pptx 98쪽, `ui/systemLog.ts`) */}
         <div id="ctx-prep" /> {/* 배치 · 정찰 — 판 한가운데 단추 하나 + 양옆 파란 꺾쇠: [준비완료|전투 시작] · [책략 확인] · [순서 보기] · [고유기술 보기] (`ui/deployPanel.ts`) */}
-        <div id="order" />    {/* 순서 팝업 — 배치 · 정찰의 [순서 보기] (`ui/orderPanel.ts`) */}
-        <div id="prepskills" /> {/* 고유기술 팝업 — 배치 · 정찰의 [고유기술 보기] (`ui/deployPanel.ts`) */}
+        <div id="prepcount" /> {/* 판 가운데 카운트 「N초 전」 — 단추와 지도 바닥 사이 (`ui/deployPanel.ts`) */}
         <div id="askpop">     {/* 물음 팝업 — 묻는 것 · 고르는 것 · 확인창 (전투 화면 개편 2 · 4단계, `ui/contextPanel.ts`) */}
           <div id="ctx-flow" />
         </div>
         <div id="unitpop" />  {/* 장수 팝업 — 판 오른쪽 가운데 (pptx 98쪽, `ui/unitPopup.ts`) */}
         <div id="dice" />     {/* 동점 추첨 주사위 — 배치 화면이 열릴 때 한 번 (pptx 90쪽) */}
         <div id="cfx" />      {/* 컬렉션 발동 알림 — 전투로 넘어가는 순간 한 번 (`ui/collectionFx.ts`) */}
-        <div id="intel" />    {/* 적 책략 팝업 — 배치 판의 [책략 확인] (pptx 91쪽, `ui/deployPanel.ts`) */}
         <div id="tip" />      {/* 버프/디버프·책략 설명 */}
         <div id="history" className="hidden" />  {/* 전투 기록 — [...]로 연다 (설계 확정 7). 씬이 붙기 전에도 숨어 있다 */}
       </main>
@@ -86,6 +84,12 @@ export function BattleStage(): React.JSX.Element {
       </footer>
       {/* 고유기술 팝업 — 고유기술 패널의 라벨 (100쪽, `ui/skillPanel.ts`).
           판이 아니라 프레임 전체를 덮는다 — 판(정사각) 안에서는 유래가 긴 기술의 [뒤로]가 스크롤 밖으로 밀렸다 */}
+      {/* 순서 · 고유기술 팝업 — 배치 · 정찰의 [순서 보기] · [고유기술 보기]. 판이 아니라 프레임 한가운데에 화면의 90% × 80%로 뜬다
+          (2026-12-15 기획자, `ui/orderPanel.ts` · `ui/deployPanel.ts`) */}
+      <div id="prepshade" className="hidden" /> {/* 팝업 셋의 어두운 뒷배경 — 누르면 닫힌다 (2026-12-15 기획자) */}
+      <div id="order" />
+      <div id="prepskills" />
+      <div id="intel" />    {/* 적 책략 팝업 — [책략 확인] (pptx 91쪽) */}
       <div id="skillpop" className="modal-back" />
       {/* 고유기술 발동 연출 — 죽간 (2026-12-02부터 판이 아니라 프레임 전체를 덮는다 — 프레임의 94% × 80%, `ui/skillFx.ts`) */}
       <div id="fx" />

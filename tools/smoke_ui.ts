@@ -20,6 +20,7 @@
 import { UNIQUE_SKILLS, combatantById } from '@samchess/data';
 import {
   commandsFor, forecastAttack, illusionChance, legalMovesFor, meditateGain, skillStatus, supplyDepotOf, tacticsRevealed, turnForecast,
+  uniqueSkillCost,
 } from '@samchess/rules';
 import { chromium } from 'playwright';
 import { SUPPLY_TAKEN_MS } from '../packages/client/src/battle/poses.ts';
@@ -697,6 +698,10 @@ const checkInfoBar = async (where: string): Promise<string> => {
   for (let i = 1; i < seq.length; i++) {
     if (seq[i - 1]!.bottom > seq[i]!.top + 1) fail(`머리 줄 · 정보 줄 · 차례 줄 · 순서 트랙 · 판 · 아래 칸이 위에서 아래로 겹치지 않고 서지 않는다 (${i - 1}번 바닥 ${seq[i - 1]!.bottom} > ${i}번 위 ${seq[i]!.top})`);
   }
+  // 아래 칸의 장수 정보 판은 프레임의 좌우 끝 · 바닥까지 (2026-12-15 기획자)
+  const fr = await page.evaluate(() => { const b = document.getElementById('frame')!.getBoundingClientRect(); return { l: b.left, r: b.right, b: b.bottom }; });
+  const ctx = stage.ctx!;
+  if (Math.abs(ctx.left - fr.l) > 1 || Math.abs(ctx.right - fr.r) > 1 || Math.abs(ctx.bottom - fr.b) > 1) fail(`장수 정보 판이 화면 좌우 · 바닥에 안 붙는다: ${JSON.stringify({ ctx, fr })}`);
   if (stage.strips > 0) fail(`카드 줄이 남아 있다 (${stage.strips}개)`);
   if (Object.values(stage.homes).some((x) => !x)) fail(`칸의 자리가 어긋난다: ${JSON.stringify(stage.homes)}`);
   if (stage.gone.length > 0) fail(`걷은 옛 판이 남아 있다: #${stage.gone.join(', #')}`);
@@ -1146,6 +1151,74 @@ const catchOpponent = (ms: number) => page.evaluate((limit) => new Promise<{
 }
 
 // ── 배치 중의 위 칸 (pptx 90쪽 · 전투 UI 개편 3단계) ───────────
+/** 장수마다 **첫 차례**만 — 빠른 장수가 느린 장수의 첫 차례 전에 한 번 더 도는 판이 있어 예보를 사람 수만큼만 읽으면 느린 장수가 빠진다 */
+function firstTurns(state: Parameters<typeof turnForecast>[0], alive: number): ReturnType<typeof turnForecast> {
+  const seen = new Set<string>();
+  return turnForecast(state, alive * 4).filter((s) => !seen.has(s.unit) && !!seen.add(s.unit));
+}
+/** 순서 팝업이 그린 것 — 숫자 · 꼬마 · 흑백 꼬마 · 점선 (자리는 가운데로 잰다) */
+const readOrder = () => page.evaluate(() => {
+  const r = (e: Element) => e.getBoundingClientRect();
+  const cx = (e: Element) => (r(e).left + r(e).right) / 2;
+  const q = (sel: string) => document.querySelector(`#order ${sel}`)!;
+  const o = r(document.querySelector('#order')!); const f = r(document.querySelector('#frame')!);
+  const num = (sel: string) => ({ text: q(sel).textContent ?? '', x: cx(q(sel)), y: (r(q(sel)).top + r(q(sel)).bottom) / 2 });
+  return { open: !document.getElementById('order')!.classList.contains('hidden'),
+    w: o.width / f.width, h: o.height / f.height, mid: Math.abs((o.top + o.bottom) / 2 - (f.top + f.bottom) / 2),
+    zero: num('.ord-zero'), near: num('.ord-near'), far: num('.ord-far'), finish: cx(q('.ord-finish')),
+    // 못 박힌 두 끝 — 앞은 방패 오른쪽에서 기물 아이콘 하나 띄운 꼬마의 가운데, 뒤는 줄 오른쪽 끝에 붙은 꼬마의 가운데
+    ends: { front: r(q('.ord-n')).right + r(q('.ord-runner .pc-icon')).width + r(q('.ord-runner')).width / 2,
+      back: r(q('.ord-row')).right - r(q('.ord-runner')).width / 2 },
+    lanes: document.querySelectorAll('#order .ord-track-lane').length,
+    note: r(q('.ord-note')).height > 0 && q('.ord-note').scrollHeight <= q('.ord-note').clientHeight, check: !!q('.pop-check'),
+    dashes: [...document.querySelectorAll<HTMLElement>('#order .ord-dash')].map((d) => ({ unit: d.dataset.unit, x: cx(d),
+      toBottom: Math.abs(r(d).bottom - r(q('.ord-track')).bottom) < 3,
+      under: !!(d.compareDocumentPosition(q('.ord-row')) & Node.DOCUMENT_POSITION_FOLLOWING) })),
+    runners: [...document.querySelectorAll<HTMLElement>('#order .ord-row')].map((row) => {
+      const run = row.querySelector('.ord-runner:not(.ord-again)')!; const b = r(run); const n = row.querySelector('.ord-n')!;
+      const again = row.querySelector('.ord-again'); const mini = run.querySelector('.ord-mini');
+      return { unit: row.dataset.unit, side: row.dataset.side, x: cx(run), foot: b.bottom,
+        inside: b.right <= o.right && b.bottom <= o.bottom, onFinish: Math.abs(cx(n) - cx(q('.ord-finish'))) < 1.5,
+        neon: !!mini && getComputedStyle(mini).animationName === 'ord-neon',
+        walk: getComputedStyle(run.querySelector('.ord-mini-frame')!).animationName === 'ord-walk', piece: !!run.querySelector('.pc-icon'),
+        again: again ? { x: cx(again), gray: getComputedStyle(again.querySelector('.ord-mini')!).filter.includes('grayscale'), badge: again.querySelector('.ord-2nd')?.textContent ?? '',
+          neon: getComputedStyle(again.querySelector('.ord-mini')!).animationName === 'ord-neon' } : null };
+    }) };
+});
+/**
+ * 순서 팝업 = 엔진 예보 — 결승선이 0.00, 가장 빠른 장수는 방패에서 기물 아이콘 하나 띄운 자리 · 가장 느린 장수는 트랙 끝에 못 박히고
+ * 나머지는 그 사이에 대기시간대로 선다.
+ * 가장 느린 장수의 첫 차례보다 먼저 오는 둘째 차례만 흑백 꼬마 + 바닥까지의 점선(꼬마 밑)
+ */
+function checkOrder(ord: Awaited<ReturnType<typeof readOrder>>, state: Parameters<typeof turnForecast>[0], alive: number): number {
+  if (!ord.open) fail('[순서 보기]를 눌렀는데 순서 팝업이 안 뜬다');
+  if (Math.abs(ord.w - 0.9) > 0.02 || Math.abs(ord.h - 0.8) > 0.02 || ord.mid > 2) fail(`순서 팝업이 화면 한가운데 90% × 80%가 아니다: ${JSON.stringify(ord)}`);
+  const first = firstTurns(state, alive); const max = first[first.length - 1]!.at;
+  const min = first[0]!.at;
+  const want = (at: number) => ord.ends.front + (ord.ends.back - ord.ends.front) * (at - min) / (max - min);
+  if (ord.zero.text !== '0.00' || Math.abs(ord.zero.x - ord.finish) > 1.5) fail(`결승선 위에 0.00이 없다: ${JSON.stringify(ord.zero)}`);
+  if (ord.near.text !== (first[0]!.at / 100).toFixed(2) || ord.far.text !== (max / 100).toFixed(2)) fail(`대기시간 ${ord.near.text} · ${ord.far.text}가 엔진(${first[0]!.at} · ${max})과 다르다`);
+  if (Math.abs(ord.near.x - want(min)) > 1.5 || Math.abs(ord.far.x - want(max)) > 1.5) fail('대기시간 숫자가 그 장수 위에 없다');
+  if (Math.abs(ord.zero.y - ord.near.y) > 1 || Math.abs(ord.zero.y - ord.far.y) > 1) fail('대기시간 숫자 셋이 한 줄이 아니다');
+  if (ord.lanes !== ord.runners.length) fail(`레인 ${ord.lanes}개 — 장수는 ${ord.runners.length}명`);
+  const slots = turnForecast(state, alive * 4);
+  let ghosts = 0;
+  ord.runners.forEach((r, i) => {
+    if (Math.abs(r.x - want(first[i]!.at)) > 1.5) fail(`순서 팝업의 ${r.unit} 자리 ${r.x} — 대기시간대로면 ${want(first[i]!.at)}`);
+    if (!r.inside || !r.onFinish || !r.walk || !r.piece) fail(`순서 팝업의 줄이 어긋난다: ${JSON.stringify(r)}`);
+    if (r.neon !== (r.side === 'mine')) fail(`초록 네온은 우리 편만이다: ${JSON.stringify(r)}`);
+    if (i > 0 && r.foot <= ord.runners[i - 1]!.foot) fail('순서 팝업의 줄이 위에서 아래로 안 선다');
+    const second = slots.filter((s) => s.unit === r.unit)[1];
+    const due = !!second && slots.indexOf(second) < slots.findIndex((s) => s.unit === first[first.length - 1]!.unit);
+    const dash = ord.dashes.find((d) => d.unit === r.unit);
+    if (due !== !!r.again || due !== !!dash) fail(`${r.unit}의 둘째 차례(${second?.at})와 흑백 꼬마 · 점선이 안 맞는다: ${JSON.stringify({ again: r.again, dash })}`);
+    if (!due) return;
+    ghosts++;
+    if (Math.abs(r.again!.x - want(second!.at)) > 1.5 || !r.again!.gray || r.again!.neon || r.again!.badge !== '2nd') fail(`흑백 꼬마가 둘째 차례 자리에 없다: ${JSON.stringify(r.again)}`);
+    if (Math.abs(dash!.x - r.again!.x) > 1.5 || !dash!.toBottom || !dash!.under) fail(`점선이 어긋난다: ${JSON.stringify(dash)}`);
+  });
+  return ghosts;
+}
 // 배치 · 정찰 중엔 순서 판이 제 칸(`#top`) 전체를 쓰고(두 열 1~5 · 6~10) 게임 정보가 숨는다. 그 칸은 이때 판 **아래**에 선다(100쪽 — 위 · 아래 맞바꿈).
 // 주사위가 도는 동안 동점 줄이 반짝인다 (2026-10-06 기획자 확정). seed 1 · 3v3에 동점이 있다.
 // 데모는 기본 배치로 곧장 전투에 들어가므로 `?deploy=1`로 배치 단계부터 연다.
@@ -1173,7 +1246,7 @@ const catchOpponent = (ms: number) => page.evaluate((limit) => new Promise<{
   });
   if (dep.phase !== 'deploying') fail(`?deploy=1인데 배치 단계가 아니다: ${dep.phase}`);
   if (dep.rows.length !== dep.alive) fail(`배치 중 순서 판이 ${dep.rows.length}줄 — 전원(${dep.alive})이어야 한다`);
-  if (dep.rows.map((r) => r.unit).join(',') !== turnForecast(dep.state, dep.alive).map((w) => w.unit).join(',')) {
+  if (dep.rows.map((r) => r.unit).join(',') !== firstTurns(dep.state, dep.alive).map((w) => w.unit).join(',')) {
     fail('배치 중 순서 판이 엔진 예보와 다르다');
   }
   if (dep.mode !== 'battle' || dep.infoShown.length !== 3) fail(`배치 중 위 칸이 전투와 다르다 — 보이는 것 [${dep.infoShown.join(' ')}] (mode ${dep.mode})`);
@@ -1182,21 +1255,37 @@ const catchOpponent = (ms: number) => page.evaluate((limit) => new Promise<{
   await page.waitForFunction(() => (window as any).__battle.scene.debugDice.active === false, null, { timeout: 15_000 });
   await page.waitForTimeout(100);
   if (await page.locator('#order .ord-row.flash').count() > 0) fail('주사위가 끝났는데 줄이 계속 반짝인다');
-  // [순서 보기] → 판 위 순서 팝업 — 두 열(1~5 · 6~10), 판 폭 거의 전부. 빈 곳을 누르면 닫힌다
+  // [순서 보기] → 프레임 한가운데 순서 팝업 — 화면의 90% × 80%, 육상 트랙 (2026-12-15 기획자)
   await prepPress('order');
-  const ord = await page.evaluate(() => {
-    const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-    const rows = document.querySelectorAll('#order .ord-row:not(.ord-row-ghost)');
-    return { open: !document.getElementById('order')!.classList.contains('hidden'), orderW: r('#order').width, boardW: r('#board').width,
-      twoCols: rows.length > 5 && rows[5]!.getBoundingClientRect().left > rows[0]!.getBoundingClientRect().right };
-  });
-  if (!ord.open) fail('[순서 보기]를 눌렀는데 순서 팝업이 안 뜬다');
-  if (ord.orderW < ord.boardW * 0.9) fail(`순서 팝업이 판 폭을 안 쓴다 (${ord.orderW} / ${ord.boardW})`);
-  if (!ord.twoCols) fail('배치 중 순서 팝업이 두 열(1~5 · 6~10)이 아니다');
-  await page.click('#order', { position: { x: 4, y: 4 } });
+  const ord = await readOrder();
+  checkOrder(ord, dep.state, dep.alive);
+  if (!ord.note || !ord.check) fail(`순서 팝업의 설명 · 체크가 없다: ${JSON.stringify(ord)}`);
+  await page.click('#order .ord-note');
   if (await page.evaluate(() => !document.getElementById('order')!.classList.contains('hidden'))) fail('순서 팝업의 빈 곳을 눌렀는데 안 닫힌다');
+  await prepPress('order');
+  await page.click('#order .pop-check');
+  if (await page.evaluate(() => !document.getElementById('order')!.classList.contains('hidden'))) fail('순서 팝업의 체크를 눌렀는데 안 닫힌다');
   await prepTurnTo('go');
-  console.log(`✓ 배치 중 위 칸 = 전투와 같음 · 순서 ${dep.rows.length}줄 = 엔진 예보 · 주사위 중 동점 ${dep.tied}줄 반짝임 · [순서 보기] → 판 위 팝업(두 열) · 빈 곳 → 닫힘`);
+  console.log(`✓ 배치 중 위 칸 = 전투와 같음 · 순서 ${dep.rows.length}줄 = 엔진 예보 · 주사위 중 동점 ${dep.tied}줄 반짝임 · [순서 보기] → 화면 90% × 80% 육상 트랙(0.00 · ${ord.near.text} · ${ord.far.text} = 엔진 · 걷는 꼬마 · 아군만 네온) · 빈 곳 · 체크 → 닫힘`);
+}
+// 둘째 차례 — 빠른 장수가 가장 느린 장수보다 먼저 한 번 더 도는 판은 드물다(데모 시드 6,000판 중 7판). 5v5 · seed 332가 그 판이다
+{
+  await page.goto(`${BASE}/?demo=1&seed=332&mode=5v5&side=P1&deploy=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const s = (window as any).__battle?.scene;
+    return s?.debugPlayback?.phase === 'deploying' && !s.debugDice.active && !!document.querySelector('#ctx-prep .pp-btn:not(:disabled)');
+  }, null, { timeout: 30_000 });
+  await prepPress('order');
+  const st = await page.evaluate(() => (window as any).__battle.scene.debugPlayback.state);
+  const ghosts = checkOrder(await readOrder(), st, 10);
+  if (ghosts === 0) fail('seed 332에 둘째 차례가 없다 — 흑백 꼬마 검사가 돌지 않는다');
+  console.log(`✓ 순서 팝업의 둘째 차례 — 흑백 꼬마 ${ghosts} · 점선이 바닥까지(꼬마 밑)`);
+  // 다음 검사는 앞 판(seed 1 · 3v3)을 이어 쓴다
+  await page.goto(`${BASE}/?demo=1&seed=1&mode=3v3&side=P1&deploy=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const s = (window as any).__battle?.scene;
+    return s?.debugPlayback?.phase === 'deploying' && !s.debugDice.active && !!document.querySelector('#ctx-prep .pp-btn:not(:disabled)');
+  }, null, { timeout: 30_000 });
 }
 
 // ── 배치 · 정찰 화면 (2026-12-14 기획자 — 전투와 같은 꼴) ───────
@@ -1229,20 +1318,24 @@ const prepProbe = () => page.evaluate(() => {
     phase: scene.debugPlayback.phase as string,
     units: Object.values(st.units) as { id: string; side: string; officer: string; tactics: string[] }[],
     oldCmd: !!document.getElementById('cmd'),
-    cols: [...document.querySelectorAll('#prepskills .sk-col')].map((c) => ({
-      side: (c as HTMLElement).dataset.side ?? '',
-      rows: [...c.querySelectorAll('.sk-row')].map((r) => {
-        const b = r.getBoundingClientRect();
-        return {
-          unit: (r as HTMLElement).dataset.unit ?? '', skill: (r as HTMLElement).dataset.skill ?? '',
-          // 라벨 단추 — 고유기술이 없으면 꺼진다. 꼬마 그림은 언제나 눌린다(아래 칸 카드)
-          off: (r.querySelector('.sk-banner') as HTMLButtonElement).disabled,
-          art: !!r.querySelector('.sk-art'),
-          // 줄이 팝업 안에 다 들어오는가 — 700px에서 5번째 줄이 잘렸던 자리
-          inside: b.top >= cmd.top - 1 && b.bottom <= cmd.bottom + 1 && b.height > 12,
-        };
-      }),
-    })),
+    // 고유기술 팝업 — 한 단 (2026-12-15 기획자). 줄 = [내 꼬마] [라벨] [적 꼬마]
+    rows: [...document.querySelectorAll('#prepskills .sk-row')].map((r) => {
+      const b = r.getBoundingClientRect();
+      const kids = [...r.children] as HTMLElement[];
+      const at = kids.findIndex((k) => k.matches('button.sk-art'));
+      return {
+        unit: (r as HTMLElement).dataset.unit ?? '', skill: (r as HTMLElement).dataset.skill ?? '',
+        side: (r as HTMLElement).dataset.side ?? '',
+        // 라벨 — 고유기술이 없으면 꺼진다(`data-off`). 꼬마 그림은 언제나 눌린다(아래 칸 카드)
+        off: (r as HTMLElement).hasAttribute('data-off'),
+        art: at, artW: kids[0]!.getBoundingClientRect().width, bannerW: kids[2]!.getBoundingClientRect().left - kids[0]!.getBoundingClientRect().right,
+        // 등급 프레임의 갈래 · 우리 편 초록 네온 (2026-12-15 기획자)
+        frame: kids[1]!.dataset.tierGroup ?? '', neon: kids.some((k) => { const i = k.querySelector('img'); return k.matches('button.sk-art') && !!i && getComputedStyle(i).animationName === 'ord-neon'; }),
+        // 줄이 팝업 안에 다 들어오는가 — 700px에서 5번째 줄이 잘렸던 자리
+        inside: b.top >= cmd.top - 1 && b.bottom <= cmd.bottom + 1 && b.height > 12,
+      };
+    }),
+    count: (() => { const c = document.getElementById('prepcount')!; return { text: c.textContent ?? '', shown: c.getClientRects().length > 0 && getComputedStyle(c).visibility !== 'hidden' }; })(),
     prepPhase: (document.getElementById('ctx-prep') as HTMLElement).dataset.phase ?? '',
     // 위 칸 · 판 · 아래 칸 차례가 전투와 같다 (옛 맞바꾸기는 걷었다)
     ordered: (() => {
@@ -1273,8 +1366,11 @@ const prepProbe = () => page.evaluate(() => {
     skillsOpen: !document.getElementById('prepskills')!.classList.contains('hidden'),
     intelRows: [...document.querySelectorAll('#intel .intel-tactics')].map((e) => ({
       unit: (e as HTMLElement).dataset.unit ?? '',
-      tactics: [...e.querySelectorAll('.chip')].map((c) => (c as HTMLElement).dataset.tactic ?? ''),
-      none: !!e.querySelector('.intel-none'),
+      col: (e.closest('.intel-col') as HTMLElement).dataset.side ?? '',
+      tactics: [...e.querySelectorAll('.intel-tac')].map((c) => (c as HTMLElement).dataset.tactic ?? ''),
+      slots: e.childElementCount,
+      int: Number(e.closest('.intel-row')!.querySelector('.intel-int-n')!.textContent),
+      broken: [...e.closest('.intel-row')!.querySelectorAll('img')].filter((g) => g.complete && g.naturalWidth === 0).length,
     })),
   };
 });
@@ -1284,6 +1380,10 @@ const prepProbe = () => page.evaluate(() => {
   if (!p.ordered || p.stage !== 'battle' || !p.prepFlag) fail(`배치 중 칸 차례가 전투와 다르다 (stage ${p.stage} · data-prep ${p.prepFlag} · 위→판→아래 ${p.ordered})`);
   if (p.oldClock) fail('걷은 판 가운데 카운트(#countdown)가 남아 있다');
   if (!/^\d+$/.test(p.clock)) fail(`배치 중 정보 줄 시계가 남은 시간을 안 센다: ${p.clock}`);
+  // 판 가운데 카운트 「N초 전」 (2026-12-15) — 정보 줄 시계와 같은 수
+  if (!p.count.shown || !/^\d+초 전$/.test(p.count.text) || Math.abs(parseInt(p.count.text, 10) - Number(p.clock)) > 1) {
+    fail(`판 가운데 카운트가 정보 줄 시계(${p.clock})와 다르다: ${JSON.stringify(p.count)}`);
+  }
   if (p.oldCmd) fail('걷은 명령 판(#cmd)이 남아 있다');
   if (p.acts.join(',') !== 'prev,ready,intel,order,skills,next') fail(`판 가운데 단추가 [${p.acts}] — 꺾쇠 · 준비완료 · 책략 확인 · 순서 보기 · 고유기술 보기 · 꺾쇠여야 한다`);
   if (p.item !== 'go' || p.visible.join(',') !== 'ready') fail(`처음 보이는 단추가 [준비완료] 하나가 아니다: ${p.item} / [${p.visible}]`);
@@ -1303,30 +1403,46 @@ const prepProbe = () => page.evaluate(() => {
   await prepPress('skills');
   p = await prepProbe();
   if (!p.skillsOpen) fail('[고유기술 보기]를 눌렀는데 고유기술 팝업이 안 뜬다');
-  if (p.cols.map((c) => c.side).join(',') !== 'mine,foe') fail(`고유기술 목록의 두 열이 아군 · 적군이 아니다: ${p.cols.map((c) => c.side)}`);
-  for (const [i, side] of (['P1', 'P2'] as const).entries()) {
-    const want = p.units.filter((u) => u.side === side);
-    const rows = p.cols[i]!.rows;
-    if (rows.map((r) => r.unit).sort().join(',') !== want.map((u) => u.id).sort().join(',')) {
-      fail(`${side} 열의 줄이 그 진영 전원이 아니다: ${rows.map((r) => r.unit)}`);
-    }
-    for (const r of rows) {
-      const skill = combatantById.get(want.find((u) => u.id === r.unit)!.officer)?.uniqueSkill ?? '';
-      if (r.skill !== skill) fail(`${r.unit}의 고유기술 줄이 데이터와 다르다: ${r.skill} ≠ ${skill}`);
-      if (r.off !== !skill) fail(`${r.unit} — 고유기술이 ${skill ? '있는데 꺼져' : '없는데 켜져'} 있다`);
-      if (!r.inside) fail(`${r.unit}의 줄이 고유기술 팝업 밖으로 넘친다`);
-    }
+  if (p.rows.map((r) => r.unit).sort().join(',') !== p.units.map((u) => u.id).sort().join(',')) {
+    fail(`고유기술 목록의 줄이 판의 전원이 아니다: ${p.rows.map((r) => r.unit)}`);
   }
-  if (p.cols.some((c) => c.rows.some((r) => !r.art))) fail('고유기술 패널에 꼬마 그림이 없는 줄이 있다');
-  // 제목 줄의 진영 이름 — 왼쪽 열 = 아군(사람이 남군 P1), 오른쪽 열 = 적군. 열마다 **가운데** (104쪽, 2026-10-09)
-  const armies = await page.evaluate(() => [...document.querySelectorAll('#prepskills .sk-head-cell')].map((c) => {
-    const a = c.querySelector('.sk-army') as HTMLElement | null;
-    const cb = c.getBoundingClientRect(); const ab = a?.getBoundingClientRect();
-    return { army: a?.dataset.army ?? '', side: a?.dataset.side ?? '', text: a?.textContent ?? '',
-      off: ab ? Math.abs((cb.left + cb.right) / 2 - (ab.left + ab.right) / 2) : 99 };
-  }));
-  if (armies.map((x) => `${x.army}/${x.side}`).join(',') !== 'P1/mine,P2/foe' || armies.some((x) => !x.text || x.off > 2)) {
-    fail(`고유기술 패널 제목 줄의 진영 이름이 어긋난다: ${JSON.stringify(armies)}`);
+  for (const r of p.rows) {
+    const u = p.units.find((x) => x.id === r.unit)!;
+    const skill = combatantById.get(u.officer)?.uniqueSkill ?? '';
+    if (r.skill !== skill) fail(`${r.unit}의 고유기술 줄이 데이터와 다르다: ${r.skill} ≠ ${skill}`);
+    if (r.off !== !skill) fail(`${r.unit} — 고유기술이 ${skill ? '있는데 꺼져' : '없는데 켜져'} 있다`);
+    if (!r.inside) fail(`${r.unit}의 줄이 고유기술 팝업 밖으로 넘친다`);
+    // 꼬마 그림은 제 진영 쪽 — 아군은 라벨 왼쪽(첫 칸), 적군은 오른쪽(끝 칸). 한 줄은 1 : 5 : 1
+    if (r.side !== (u.side === 'P1' ? 'mine' : 'foe') || r.art !== (u.side === 'P1' ? 0 : 2)) fail(`${r.unit}의 꼬마 그림이 제 진영 쪽에 없다: ${JSON.stringify(r)}`);
+    if (Math.abs(r.bannerW / r.artW - 5) > 0.6) fail(`고유기술 줄이 1 : 5 : 1이 아니다: ${JSON.stringify(r)}`);
+    const tier = UNIQUE_SKILLS.find((x) => x.id === r.skill)?.tier ?? '';
+    const frame = ({ S: 's-e', E: 's-e', A: 'a', B: 'b' } as Record<string, string>)[tier] ?? '';
+    if (r.frame !== frame) fail(`${r.unit}의 라벨 프레임이 등급(${tier || '없음'})과 다르다: ${JSON.stringify(r)}`);
+    if (r.neon !== (r.side === 'mine')) fail(`고유기술 팝업의 초록 네온은 우리 편만이다: ${JSON.stringify(r)}`);
+  }
+  // 순서 — SP가 적은 것부터, 같으면 쓸 차례가 먼저 오는 것부터. 고유기술이 없는 장수는 맨 아래(차례 순)
+  {
+    const st = await page.evaluate(() => (window as any).__battle.scene.debugPlayback.state);
+    const alive = (Object.values(st.units) as { alive: boolean }[]).filter((u) => u.alive).length;
+    const turn = new Map(firstTurns(st, alive).map((s, i) => [s.unit, i] as const));
+    const key = (id: string) => {
+      const sk = combatantById.get(st.units[id].officer)?.uniqueSkill;
+      return [sk ? uniqueSkillCost(st.units[id]) ?? 99 : Infinity, turn.get(id as never) ?? Infinity] as const;
+    };
+    const want = p.rows.map((r) => r.unit).sort((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1]);
+    if (p.rows.map((r) => r.unit).join(',') !== want.join(',')) fail(`고유기술 목록이 SP · 차례 순이 아니다: ${p.rows.map((r) => r.unit)} ≠ ${want}`);
+  }
+  // 머리 줄 — 왼쪽 벽에 아군(사람이 남군 P1)의 도시, 오른쪽 벽에 적군의 도시(데모는 진영 이름) (2026-12-15 기획자)
+  const armies = await page.evaluate(() => {
+    const c = document.querySelector('#prepskills .sk-head-row')!.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>('#prepskills .sk-army')].map((a) => {
+      const ab = a.getBoundingClientRect();
+      return { army: a.dataset.army ?? '', side: a.dataset.side ?? '', text: a.textContent ?? '', left: ab.left - c.left, right: c.right - ab.right };
+    });
+  });
+  if (armies.map((x) => `${x.army}/${x.side}`).join(',') !== 'P1/mine,P2/foe' || armies.some((x) => !x.text)
+    || armies[0]!.left > armies[0]!.right || armies[1]!.right > armies[1]!.left) {
+    fail(`고유기술 팝업 머리 줄의 도시 이름이 어긋난다: ${JSON.stringify(armies)}`);
   }
   // 명패 「고유기술」 — 판때기 **위 테** 가운데. 위 끝 가까이 있고 **어느 줄도 가리지 않는다**
   const plate = await page.evaluate(() => {
@@ -1337,12 +1453,15 @@ const prepProbe = () => page.evaluate(() => {
       const q = r.getBoundingClientRect();
       return q.top < b.bottom - 1 && q.bottom > b.top + 1 && q.left < b.right - 1 && q.right > b.left + 1;
     }).length;
-    return { text: p!.textContent, high: b.top < c.top + b.height / 2, covered,
+    const f = document.getElementById('frame')!.getBoundingClientRect();
+    return { text: p!.textContent, w: c.width / f.width, h: c.height / f.height, high: b.top < c.top + b.height / 2, covered,
+      check: !!document.querySelector('#prepskills .pop-check'),
       mid: Math.abs((b.left + b.right) / 2 - (c.left + c.right) / 2) };
   });
-  if (!plate || !plate.text || !plate.high || plate.covered > 0 || plate.mid > 2) fail(`고유기술 명패가 위 테 가운데에 없거나 줄을 가린다: ${JSON.stringify(plate)}`);
+  if (!plate || !plate.text || !plate.high || plate.covered > 0 || plate.mid > 2 || !plate.check) fail(`고유기술 명패가 위 테 가운데에 없거나 줄을 가린다(또는 체크가 없다): ${JSON.stringify(plate)}`);
+  if (Math.abs(plate!.w - 0.9) > 0.02 || Math.abs(plate!.h - 0.8) > 0.02) fail(`고유기술 팝업이 화면의 90% × 80%가 아니다: ${JSON.stringify(plate)}`);
   // 라벨 → 고유기술 팝업 (메타의 SkillModal과 같은 껍데기 · 발동 영상 단추는 없다, 100쪽 4)
-  const withSkill = p.cols.flatMap((c) => c.rows).find((r) => !r.off);
+  const withSkill = p.rows.find((r) => !r.off);
   if (!withSkill) fail('seed 1 · 3v3에 고유기술 있는 장수가 없다 — 설명 검사가 돌지 않는다');
   await page.click(`#prepskills .sk-row[data-unit="${withSkill!.unit}"] .sk-banner`);
   const pop = await page.evaluate(() => {
@@ -1356,8 +1475,8 @@ const prepProbe = () => page.evaluate(() => {
   await page.click('#skillpop [data-action="close"]');
   if (await page.evaluate(() => !document.getElementById('skillpop')!.classList.contains('hidden'))) fail('[뒤로]를 눌렀는데 고유기술 팝업이 안 닫힌다');
   // 꼬마 그림 → 그 장수가 아래 칸 카드에, 고유기술 팝업은 닫힌다. 장수 팝업은 배치 중 안 뜬다
-  const anyRow = p.cols[1]!.rows[0]!;
-  await page.click(`#prepskills .sk-row[data-unit="${anyRow.unit}"] .sk-art`);
+  const anyRow = p.rows.find((r) => r.side === 'foe')!;
+  await page.click(`#prepskills .sk-row[data-unit="${anyRow.unit}"] button.sk-art`);
   await page.waitForTimeout(100);
   p = await prepProbe();
   if (p.card.unit !== anyRow.unit || p.skillsOpen || p.unitPop) fail(`꼬마 그림을 눌렀는데 아래 칸 카드가 그 장수가 아니다: ${JSON.stringify({ card: p.card, skills: p.skillsOpen, pop: p.unitPop })}`);
@@ -1372,7 +1491,7 @@ const prepProbe = () => page.evaluate(() => {
   if (blind || !p.intel || !p.intel.off) fail(`척후기가 없는데 [책략 확인]이 켜져 있다 (엔진 ${blind} · ${JSON.stringify(p.intel)})`);
   if (!p.intel.why) fail('[책략 확인]이 꺼진 이유(title)를 안 적는다');
   await prepTurnTo('go');
-  console.log(`✓ 배치 화면(2026-12-14) — 위 칸 · 판 · 아래 칸 전투 그대로 · 시계 ${p.clock}초(정보 줄) · 판 가운데 [준비완료] + 꺾쇠 넷 돌기 · [고유기술 보기] ${p.cols.map((c) => `${c.side} ${c.rows.length}줄`).join(' · ')} (데이터와 일치 · 칸 안) → 라벨 = 고유기술 팝업(영상 없음) · 꼬마 = 아래 칸 카드 · [책략 확인] 꺼짐(척후기 없음)`);
+  console.log(`✓ 배치 화면(2026-12-14) — 위 칸 · 판 · 아래 칸 전투 그대로 · 시계 ${p.clock}초(정보 줄) = 판 가운데 「${p.count.text}」 · 판 가운데 [준비완료] + 꺾쇠 넷 돌기 · [고유기술 보기] 한 단 ${p.rows.length}줄 (데이터와 일치 · SP · 차례 순 · 1 : 5 : 1 · 칸 안) → 라벨 = 고유기술 팝업(영상 없음) · 꼬마 = 아래 칸 카드 · [책략 확인] 꺼짐(척후기 없음)`);
 }
 
 // ── 배치 중 장수를 누르면 (pptx 90쪽 · 전투 UI 개편 6단계) ─────
@@ -1436,35 +1555,59 @@ const prepProbe = () => page.evaluate(() => {
   await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'deploying', null, { timeout: 15_000 });
   await prepPress('skills');
   let p = await prepProbe();
-  if (p.cols.some((c) => c.rows.length !== 5 || c.rows.some((r) => !r.inside))) {
-    fail(`5v5 고유기술 목록이 진영마다 다섯 줄로 칸 안에 안 든다: ${JSON.stringify(p.cols.map((c) => c.rows.map((r) => r.inside)))}`);
+  if (p.rows.length !== 10 || p.rows.some((r) => !r.inside)) {
+    fail(`5v5 고유기술 목록이 열 줄로 칸 안에 안 든다: ${JSON.stringify(p.rows.map((r) => r.inside))}`);
   }
   await page.click('#prepskills', { position: { x: 6, y: 6 } });
   if ((await prepProbe()).skillsOpen) fail('고유기술 팝업의 빈 곳을 눌렀는데 안 닫힌다');
+  await prepPress('skills');
+  await page.click('#prepskills .pop-check');
+  if ((await prepProbe()).skillsOpen) fail('고유기술 팝업의 체크를 눌렀는데 안 닫힌다');
   if (!revealedTo(p.units) || !p.intel || p.intel.off) fail(`척후기를 들었는데 [책략 확인]이 꺼져 있다: ${JSON.stringify(p.intel)}`);
   await prepPress('intel');
   p = await prepProbe();
   const foes = p.units.filter((u) => u.side === 'P2');
   if (!p.intelOpen) fail('[책략 확인]을 눌렀는데 적 책략 팝업이 안 뜬다');
-  if (p.intelRows.map((r) => r.unit).sort().join(',') !== foes.map((u) => u.id).sort().join(',')) {
-    fail(`적 책략 팝업의 줄이 적 전원이 아니다: ${p.intelRows.map((r) => r.unit)}`);
+  if (p.intelRows.map((r) => r.unit).sort().join(',') !== p.units.map((u) => u.id).sort().join(',')) {
+    fail(`책략 팝업의 칸이 양쪽 전원이 아니다: ${p.intelRows.map((r) => r.unit)}`);
   }
   for (const r of p.intelRows) {
-    const want = foes.find((u) => u.id === r.unit)!.tactics;
-    if (r.tactics.join(',') !== want.join(',')) fail(`${r.unit}의 책략 칩이 상태와 다르다: ${r.tactics} ≠ ${want}`);
-    if (r.none !== (want.length === 0)) fail(`${r.unit} — 「없음」 표시가 어긋난다`);
+    const u = p.units.find((x) => x.id === r.unit)!;
+    if (r.col !== (u.side === 'P1' ? 'mine' : 'foe')) fail(`${r.unit}이 ${r.col} 단에 섰다 — 왼쪽이 우리 편이다`);
+    if (r.tactics.join(',') !== u.tactics.join(',')) fail(`${r.unit}의 책략 그림이 상태와 다르다: ${r.tactics} ≠ ${u.tactics}`);
+    if (r.slots !== 8) fail(`${r.unit}의 책략 자리가 여덟이 아니다: ${r.slots}`);
+    if (!(r.int > 0) || r.broken > 0) fail(`${r.unit} — 지력 · 그림이 비었다: ${JSON.stringify(r)}`);
   }
-  if (p.intelRows.every((r) => r.tactics.length === 0)) fail('적이 책략을 하나도 안 들었다 — 칩 → 설명 검사가 돌지 않는다');
+  if (p.intelRows.filter((r) => r.col === 'foe').every((r) => r.tactics.length === 0)) fail('적이 책략을 하나도 안 들었다 — 그림 → 설명 검사가 돌지 않는다');
+  // 다섯 장수의 책략 자리가 전부 제 칸 · 팝업 안에 들고, 우리 편은 왼쪽 · 적은 오른쪽에 붙는다 (2026-12-15)
+  const cut = await page.evaluate(() => {
+    const box = document.getElementById('intel')!.getBoundingClientRect();
+    return [...document.querySelectorAll('#intel .intel-row')].filter((r) => {
+      const b = r.getBoundingClientRect();
+      const q = [...r.querySelectorAll('.intel-tactics > *, .intel-mini, .intel-int')].map((c) => c.getBoundingClientRect());
+      const mini = r.querySelector('.intel-mini')!.getBoundingClientRect(); const int = r.querySelector('.intel-int')!.getBoundingClientRect();
+      const first = r.querySelector('.intel-tactics > *')!.getBoundingClientRect();
+      const mine = (r.parentElement as HTMLElement).dataset.side === 'mine';
+      const hug = mine ? mini.left < b.left + 2 && mini.right < int.left && first.left < b.left + 4 : mini.right > b.right - 2 && int.right < mini.left && first.right > b.right - 4;
+      return !hug || b.bottom > box.bottom || q.some((c) => c.bottom > b.bottom + 1 || c.right > b.right + 1 || c.left < b.left - 1);
+    }).map((r) => (r as HTMLElement).dataset.unit);
+  });
+  if (cut.length > 0) fail(`책략 팝업에서 잘리거나 벽에 안 붙은 장수: ${cut}`);
+  // 우리 편 꼬마만 초록 네온 (2026-12-15 기획자)
+  const neon = await page.evaluate(() => [...document.querySelectorAll('#intel .intel-col')].map((c) => [...c.querySelectorAll('.intel-mini > img')]
+    .map((g) => getComputedStyle(g).animationName === 'ord-neon')));
+  if (neon[0]!.length === 0 || neon[0]!.some((x) => !x) || neon[1]!.some((x) => x)) fail(`책략 팝업의 네온이 우리 편에만 있지 않다: ${JSON.stringify(neon)}`);
   // 책략을 누르면 설명 팝업이 그 위에 하나 더 (91쪽)
-  await page.click('#intel .intel-tactics .chip');
+  await page.click('#intel .intel-tac');
   const tacticTip = await page.evaluate(() => ({
-    tip: !document.getElementById('tip')!.classList.contains('hidden') && !!document.querySelector('#tip .tip-name.tactic'),
+    tip: !document.getElementById('tip')!.classList.contains('hidden') && !!document.querySelector('#tip .tip-name.tactic')
+      && (() => { const b = document.querySelector('#tip .tip-name')!.getBoundingClientRect(); return !!document.elementFromPoint(b.left + 3, b.top + 3)?.closest('#tip'); })(),
     intel: !document.getElementById('intel')!.classList.contains('hidden'),
   }));
-  if (!tacticTip.tip || !tacticTip.intel) fail(`책략 칩 → 설명 팝업이 팝업 위에 안 뜬다: ${JSON.stringify(tacticTip)}`);
+  if (!tacticTip.tip || !tacticTip.intel) fail(`책략 그림 → 설명 팝업이 팝업 위에 안 뜬다: ${JSON.stringify(tacticTip)}`);
   await page.click('#tip .tip-close');
-  await page.click('#intel .intel-close');
-  if ((await prepProbe()).intelOpen) fail('적 책략 팝업이 × 로 안 닫힌다');
+  await page.click('#intel .pop-check');
+  if ((await prepProbe()).intelOpen) fail('적 책략 팝업이 체크로 안 닫힌다');
   // **판 아무 데나 누르면 닫힌다** (6단계 확정 5) — 팝업이 판 대부분을 덮으므로 그 밖으로 드러난 판 칸을 누른다
   await prepPress('intel');
   if (!(await prepProbe()).intelOpen) fail('[책략 확인]을 다시 눌렀는데 팝업이 안 뜬다');
@@ -1479,15 +1622,16 @@ const prepProbe = () => page.evaluate(() => {
         if (taken.has(`${x},${y}`)) continue;
         const px = rect.left + ((x * 96 + 48 - v.x) / v.width) * rect.width;
         const py = rect.top + ((y * 120 + 60 - v.y) / v.height) * rect.height;
-        if (document.elementFromPoint(px, py)?.tagName === 'CANVAS') return { x: px, y: py };
+        if (document.elementFromPoint(px, py)?.id === 'prepshade') return { x: px, y: py };
       }
     }
     return null;
   });
-  if (!bare) fail('적 책략 팝업 밖으로 드러난 판 칸이 없다');
+  if (!bare) fail('책략 팝업 밖의 판이 어두운 뒷배경(#prepshade)에 덮이지 않았다');
   await page.mouse.click(bare!.x, bare!.y);
   await page.waitForTimeout(150);
   if ((await prepProbe()).intelOpen) fail('판을 눌렀는데 적 책략 팝업이 안 닫힌다 (6단계 확정 5)');
+  if (await page.locator('#prepshade').isVisible()) fail('팝업이 닫혔는데 어두운 뒷배경이 남았다');
   console.log('✓ 판 아무 데나 → 적 책략 팝업 닫힘');
 
   // 정찰 — 같은 자리에서 [전투 시작]으로. 팝업을 열어 둔 채 시작하면 함께 걷힌다
@@ -1517,7 +1661,7 @@ const prepProbe = () => page.evaluate(() => {
   if (p.intelOpen) fail('전투가 시작됐는데 적 책략 팝업이 남아 있다');
   if (p.prepShown || p.prepPhase !== '') fail(`전투가 시작됐는데 배치 판이 남아 있다 (phase ${p.prepPhase})`);
   if (p.skillsOpen || p.card.view === 'picked') fail('전투가 시작됐는데 배치의 고유기술 팝업 · 고른 장수 카드가 남아 있다');
-  console.log(`✓ [책략 확인] 켜짐(척후기) → 적 ${p.intelRows.length || foes.length}명 [장수][지력][책략] = 상태 · 칩 → 설명 · × 닫기 → 정찰 [전투 시작] → 배치 판 · 팝업 걷힘`);
+  console.log(`✓ [책략 확인] 켜짐(척후기) → 양쪽 두 단(적 ${foes.length}명) [꼬마 + 기물][지력][책략 여덟 자리] = 상태 · 그림 → 설명 · 다섯 칸 안 · 체크 닫기 → 정찰 [전투 시작] → 배치 판 · 팝업 걷힘`);
 }
 
 // ── 턴 흐름 (GDD §3.4 · pptx 29쪽 · 전투 화면 개편 2 · 3단계) ─────────
@@ -1983,6 +2127,13 @@ if (wantSkill === 'none' ? popup.skill !== null : popup.skill?.state !== wantSki
   fail(`팝업의 고유기술 상태가 엔진과 다르다 — 화면 ${popup.skill?.state ?? '없음'} · 엔진 ${wantSkill}`);
 }
 // 습득 책략 줄은 105쪽 카드에 없다(2026-10-09) — 적 책략이 노출될 자리 자체가 없다. 카드는 스크롤 없이 들어온다
+const popShape = await page.evaluate(() => {
+  const p = document.getElementById('unitpop')!;
+  return { h: p.getBoundingClientRect().height / document.getElementById('board')!.getBoundingClientRect().width,
+    scroll: [...p.querySelectorAll('.oc-skill-ic')].some((e) => e.getClientRects().length > 0) };
+});
+if (Math.abs(popShape.h - 0.49) > 0.01) fail(`장수 팝업의 높이가 판 폭의 0.49가 아니다 (${popShape.h.toFixed(3)})`);
+if (popShape.scroll) fail('장수 팝업에 작은 두루마리 아이콘이 보인다 — 아래 칸 카드의 것이다');
 if (popup.overflow > 1) fail(`장수 팝업의 카드가 팝업 상자 밖으로 ${popup.overflow}px 넘친다`);
 
 /*
@@ -2646,7 +2797,7 @@ await jaPage.close();
   cp.on('pageerror', (e) => cErrors.push(e.message));
   await cp.goto(`${BASE}/?demo=1&seed=1&mode=5v5&side=P1&deploy=1&collections=1`, { waitUntil: 'networkidle' });
   await cp.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback, null, { timeout: 20000 });
-  // 발동 장면 (2026-10-16, pptx 106~112쪽) — 배치가 열리자마자 덱에서 라벨이 나온다. 배치 30초는 장면이 끝난 뒤부터 센다
+  // 발동 장면 (2026-10-16, pptx 106~112쪽) — 배치가 열리자마자 덱에서 라벨이 나온다. 준비 시간은 장면이 끝난 뒤부터 센다
   await cp.waitForFunction(() => document.getElementById('cfx')!.dataset.active === 'on', null, { timeout: 20000 });
   const intro = await cp.evaluate(() => {
     const sc = (window as any).__battle.scene;
@@ -2675,7 +2826,7 @@ await jaPage.close();
   }
   if (!intro.held) fail('발동 장면이 도는데 판이 멈추지 않았다');
   if (!intro.clockHidden || !intro.readyOff) fail(`장면 동안 판 가운데 단추 · [준비완료]가 살아 있다 — 숨김 ${intro.clockHidden} · 꺼짐 ${intro.readyOff}`);
-  if (intro.remaining <= 30) fail(`장면이 도는데 배치 마감이 ${intro.remaining}초다 — 장면 길이가 마감에 안 들었다`);
+  if (intro.remaining <= 59) fail(`장면이 도는데 배치 마감이 ${intro.remaining}초다 — 장면 길이가 마감에 안 들었다`);
   await cp.waitForFunction(() => document.getElementById('cfx')!.dataset.active === '', null, { timeout: intro.cards.length * 1500 + 8000 });
   await cp.waitForFunction(() => !document.getElementById('ctx-prep')!.classList.contains('dimmed')
     && !(window as any).__battle.scene.debugDice?.active, null, { timeout: 20000 });
@@ -2683,8 +2834,8 @@ await jaPage.close();
     remaining: (window as any).__battle.scene.debugPlayback.remainingSec as number,
     readyOn: !document.querySelector<HTMLButtonElement>('#ctx-prep button[data-action="ready"]')!.disabled,
   }));
-  if (afterIntro.remaining < 25 || afterIntro.remaining > 30 || !afterIntro.readyOn) {
-    fail(`장면이 걷힌 뒤 배치가 ${afterIntro.remaining}초 · [준비완료] ${afterIntro.readyOn} — 30초부터 세야 한다`);
+  if (afterIntro.remaining < 54 || afterIntro.remaining > 59 || !afterIntro.readyOn) {
+    fail(`장면이 걷힌 뒤 배치가 ${afterIntro.remaining}초 · [준비완료] ${afterIntro.readyOn} — 59초부터 세야 한다`);
   }
   console.log(`✓ 컬렉션 발동 장면 — ${intro.cards.length}장(북군 먼저) = 엔진, 도는 동안 판 · 판 가운데 단추 · [준비완료] 정지(마감 ${intro.remaining}초) → 걷힌 뒤 ${afterIntro.remaining}초`);
   // 덱은 정보 줄(`#infobar`의 SP 묶음 끝, 전투 화면 개편 2) — 배치 중에도 정보 줄이 서므로 함께 보인다 (2026-12-14). 목록은 전투가 열린 뒤 본다
@@ -2700,7 +2851,7 @@ await jaPage.close();
   };
   for (const id of ['P1-King', 'P2-King']) {
     await cpSkills();
-    await cp.click(`#prepskills .sk-row[data-unit="${id}"] .sk-art`);
+    await cp.click(`#prepskills .sk-row[data-unit="${id}"] button.sk-art`);
     await cp.waitForTimeout(150);
     const card = await cp.evaluate(() => {
       const pop = document.getElementById('ctx-card')!;
@@ -2746,7 +2897,7 @@ await jaPage.close();
 
   while (await cp.$eval('#ctx-prep', (e) => (e as HTMLElement).dataset.item) !== 'go') await cp.click('#ctx-prep .pp-next');
   await cp.click('#ctx-prep button[data-action="ready"]');
-  // 정찰 30초를 기다리지 않고 [전투 시작] — 예전엔 전투로 넘어가는 순간의 띠를 40초 기다리며 정찰을 흘려보냈다
+  // 정찰 시간을 기다리지 않고 [전투 시작] — 예전엔 전투로 넘어가는 순간의 띠를 40초 기다리며 정찰을 흘려보냈다
   await cp.waitForSelector('#ctx-prep button[data-action="begin"]', { timeout: 20000 });
   await cp.click('#ctx-prep button[data-action="begin"]');
   if (cErrors.length) fail(`컬렉션 판 콘솔 오류: ${cErrors[0]}`);

@@ -36,7 +36,7 @@ import { randomUUID } from 'node:crypto';
 import type { Room } from 'colyseus.js';
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { DEPLOY_MS, SCOUT_MS, challengeTargets, legalMovesFor } from '@samchess/rules';
+import { SCOUT_MS, challengeTargets, legalMovesFor } from '@samchess/rules';
 import type { BattleState, Side } from '@samchess/rules';
 import { SORTIE_TUTORIALS, createProfile } from '@samchess/meta';
 import type { WarView } from '@samchess/meta';
@@ -201,47 +201,24 @@ async function pump(ms: number, stepMs = 40): Promise<void> {
 
 await pump(400);
 if (seats.some((s) => s.changes === 0)) await fail('첫 통이 안 왔다');
-if (seats.some((s) => s.play.phase !== 'deploying')) {
-  await fail(`배치 단계가 아니다: ${seats.map((s) => s.play.phase).join(' / ')}`);
-}
-ok('첫 통이 왔다 — 양쪽 다 배치 단계');
-
-// ── `waiting` — 준비를 마친 쪽만의 걸음 ─────────────────────────
-seats[0]!.play.submitReady();
-await pump(400);
-// 기다림은 배치 단계 안의 걸음이다 — 재생기는 `deploying`, 대기는 `state.ready`가 가른다(2026-10-07,
-// 예전엔 `aiThinking`이라 배치 판이 비고 화면이 「상대 차례」를 그렸다)
-if (seats[0]!.play.phase !== 'deploying' || !seats[0]!.play.state.ready[seats[0]!.side]) {
-  await fail(`준비를 마친 쪽이 배치 단계 안에서 기다리지 않는다: ${seats[0]!.play.phase}`);
-}
-if (seats[1]!.play.phase !== 'deploying') await fail(`아직 배치 중인 쪽이 끌려갔다: ${seats[1]!.play.phase}`);
-if (seats[0]!.play.state.phase !== 'waiting') await fail(`전선의 phase가 관점을 안 실었다: ${seats[0]!.play.state.phase}`);
-if (seats[1]!.play.state.phase !== 'deploy') await fail('아직 배치 중인 쪽에 waiting이 갔다');
-ok('`waiting` — 전선의 phase는 받는 사람의 걸음이다');
-
-// 마감도 갈린다 — 준비를 마친 쪽은 상대 대기, 아닌 쪽은 배치 잔여
-const leftReady = seats[0]!.play.remainingSec ?? 0;
-const leftDeploy = seats[1]!.play.remainingSec ?? 0;
-if (leftReady <= DEPLOY_MS / 1000) await fail(`준비를 마친 쪽의 마감이 배치 잔여다: ${leftReady}초`);
-if (leftDeploy > DEPLOY_MS / 1000) await fail(`배치 중인 쪽의 마감이 이상하다: ${leftDeploy}초`);
-ok(`마감이 진영마다 다르다 — 대기 ${leftReady}초 / 배치 ${leftDeploy}초`);
-
-seats[1]!.play.submitReady();
-await pump(600);
+// 배치 단계가 없다 — 방이 정찰로 열린다 (2026-12-15 기획자)
 if (seats.some((s) => s.play.phase !== 'scouting')) {
-  await fail(`정찰로 안 넘어갔다: ${seats.map((s) => s.play.phase).join(' / ')}`);
+  await fail(`정찰로 안 열렸다: ${seats.map((s) => s.play.phase).join(' / ')}`);
 }
-ok('둘 다 준비를 마쳐 정찰로 넘어갔다');
+const lefts = seats.map((s) => s.play.remainingSec ?? 0);
+if (lefts.some((n) => n <= 0 || n > SCOUT_MS / 1000)) await fail(`정찰의 남은 시간이 이상하다: ${lefts.join(' / ')}초`);
+ok(`첫 통이 왔다 — 양쪽 다 배치 없이 정찰 (${lefts.join(' / ')}초)`);
 
-// ── 정찰 마감은 **서버가 잰다** — 클라가 건너뛰라고 해도 서버 시계다 ──
-const scoutStart = Date.now();
-while (seats.some((s) => s.play.phase === 'scouting') && Date.now() - scoutStart < SCOUT_MS + 5_000) {
-  await pump(500);
-}
-if (seats.some((s) => s.play.phase === 'scouting')) await fail('정찰이 안 끝났다');
-const scoutTook = Date.now() - scoutStart;
-if (scoutTook < SCOUT_MS - 2_000) await fail(`정찰이 너무 빨리 끝났다: ${scoutTook}ms — 서버가 안 쟀다`);
-ok(`정찰 ${Math.round(scoutTook / 1000)}초를 서버가 쟀다`);
+// ── [전투 시작] — 한쪽만 누르면 기다리고, 둘 다 누르면 곧장 열린다 (2026-12-15 기획자). 59초를 다 세는 갈래는 회귀가 본다 ──
+seats[0]!.play.beginBattle();
+await pump(2_000);
+if (seats.some((s) => s.play.phase !== 'scouting')) await fail(`한쪽만 눌렀는데 정찰이 끝났다: ${seats.map((s) => s.play.phase).join(' / ')}`);
+if (!seats[0]!.play.begun || seats[1]!.play.begun) await fail(`기다리는 쪽이 어긋났다: ${seats.map((s) => s.play.begun).join(' / ')}`);
+const beginAt = Date.now();
+seats[1]!.play.beginBattle();
+while (seats.some((s) => s.play.phase === 'scouting') && Date.now() - beginAt < 5_000) await pump(100);
+if (seats.some((s) => s.play.phase === 'scouting')) await fail('둘 다 눌렀는데 전투가 안 열린다');
+ok(`[전투 시작] — 한쪽만 누르면 기다린다 · 둘 다 누르니 ${Date.now() - beginAt}ms 만에 전투`);
 
 // ── 끊겼다가 열쇠로 다시 붙는다 (2026-10-15) — 서버는 이미 60초를 기다려 주고 있었고 클라에 길이 없었다 ──
 {
@@ -390,5 +367,5 @@ ok('한쪽이 끊겨도 유예 안에는 방이 그대로다 (판정은 회귀�
 d.transport.close();
 
 await teardown();
-console.log('\n온라인 스모크 통과 — 선전포고 방 · 진영 · waiting · 마감 · 재접속 · 일기토 · 항복 · 로그 동일성 · 이탈 유예');
+console.log('\n온라인 스모크 통과 — 선전포고 방 · 진영 · 정찰 시작 · 마감 · 재접속 · 일기토 · 항복 · 로그 동일성 · 이탈 유예');
 process.exit(0);

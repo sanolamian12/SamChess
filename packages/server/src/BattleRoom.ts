@@ -101,6 +101,7 @@ export class BattleRoom extends Room {
       if (msg.t === 'intent' && this.room) {
         this.dispatch(step(this.room, { t: 'intent', side, intent: msg.intent }, now()));
       }
+      if (msg.t === 'begin' && this.room) this.dispatch(step(this.room, { t: 'begin', side }, now()));
       // 다시 붙은 쪽이 리스너를 걸고 청한다 — 「돌아왔다」와 같은 처리라 스냅샷 한 통이 간다(`protocol.ts`)
       if (msg.t === 'resync' && this.room) this.dispatch(step(this.room, { t: 'joined', side }, now()));
     });
@@ -219,7 +220,7 @@ export class BattleRoom extends Room {
    * `out`을 진영별로 뿌린다. **방이 접혔으면 그 통이 마지막이다.**
    *
    * `closed.refund`도 여기서 재계산시킨다(H3b) — `RoomClose`는 **성립하지 않은 판**
-   * (배치 중 이탈 · 양쪽 이탈 · 양쪽 유휴)에만 실리고, 클라이언트는 이걸 그대로
+   * (양쪽 이탈 · 양쪽 유휴)에만 실리고, 클라이언트는 이걸 그대로
    * 믿고 제 계정에 적용했었다(`wire.ts`의 경고 주석 참조). 서버가 직접 정산한다.
    */
   private dispatch(res: StepResult): void {

@@ -25,7 +25,7 @@
  */
 
 import {
-  DUEL_CHALLENGER_PIECE, FORMULA, attackRange, duelExempt, duelRulesOn, duelUsedBy, officerStats, skillStatus, uniqueSkillCost,
+  DUEL_CHALLENGER_PIECE, FORMULA, attackRange, challengeTargets, duelExempt, duelRulesOn, duelUsedBy, officerStats, skillStatus, uniqueSkillCost,
 } from '@samchess/rules';
 import type { BattleState, DuelKind, Side, UnitState } from '@samchess/rules';
 import { combatantById, itemById, skillById } from '@samchess/data';
@@ -92,7 +92,7 @@ export function officerCardKey(state: BattleState, unit: UnitState): string {
     + `|${skillStatus(state, unit.id)}|${auraKey(state, unit)}|${currentLang()}`
     + `|${veilKey(veil(unit.id))}`
     + `|${JSON.stringify(unit.duelWound ?? {})}`
-    + `|${unit.held ?? ''}:${unit.itemUsed ?? ''}|${JSON.stringify(state.duelUsed?.[unit.side] ?? {})}:${JSON.stringify(unit.duelBenched ?? {})}`;
+    + `|${unit.held ?? ''}:${unit.itemUsed ?? ''}|${JSON.stringify(state.duelUsed?.[unit.side] ?? {})}:${JSON.stringify(unit.duelBenched ?? {})}:${duelReady(state, unit)}`;
 }
 
 // 전의 · 정신력 줄은 카드에 없다 — 걸거나 받는 때(신청 확인창 · 받는 팝업 · 합 화면)에만 보인다 (2026-11-07 기획자)
@@ -142,6 +142,7 @@ export function renderOfficerCard(state: BattleState, unit: UnitState, tip: Stat
     icon('might', t('oc.might'), s.might), icon('intellect', t('oc.intellect'), s.intellect),
     icon('leadership', t('oc.leadership'), s.leadership),
   );
+  card.style.setProperty('--ld', String(String(s.leadership).length));   // 고유기술 자리(아래 칸 카드)가 통솔력 숫자의 길이를 본다
   const at = attackRange(state, unit.id);
   const vitals = el('div', 'oc-vitals');
   vitals.append(
@@ -282,7 +283,7 @@ function heldCell(unit: UnitState): HTMLElement {
 
 /**
  * 일기토 · 설전 칸(셋째 줄 오른쪽, 5차) — 신청하는 기물(Knight 일기토 · Bishop 설전, `DUEL_CHALLENGER_PIECE`)만 그린다.
- * 쓸 수 있으면 컬러, 이 판에 진영이 이미 썼거나(`duelUsedBy`) 게이지가 비어 빠져 있으면 회색. 해당 없는 장수 · 대결 없는 판은 빈칸
+ * 쓸 수 있으면 컬러 + 네온(지금 걸 수 있으면 초록이 깜박이고 아니면 흰빛, 2026-12-15 기획자 — 판정은 엔진의 `challengeTargets`), 이 판에 진영이 이미 썼거나(`duelUsedBy`) 게이지가 비어 빠져 있으면 회색. 해당 없는 장수 · 대결 없는 판은 빈칸
  */
 function duelCell(state: BattleState, unit: UnitState): HTMLElement {
   const cell = el('div', 'oc-duel');
@@ -290,8 +291,15 @@ function duelCell(state: BattleState, unit: UnitState): HTMLElement {
   if (!kind || !duelRulesOn(state) || duelExempt(unit)) return cell;
   cell.dataset.kind = kind;
   if (duelUsedBy(state, unit.side, kind) || unit.duelBenched?.[kind]) cell.dataset.used = '';
+  else if (duelReady(state, unit)) cell.dataset.ready = '';
   cell.append(gameIconEl(kind === 'duel' ? 'cmd-duel' : 'cmd-debate', ''));
   return cell;
+}
+
+/** 이 장수가 지금 일기토 · 설전을 걸 수 있는가 — 제 차례이고 붙은 상대가 있다 */
+function duelReady(state: BattleState, unit: UnitState): boolean {
+  return state.activeUnit === unit.id
+    && (Object.keys(DUEL_CHALLENGER_PIECE) as DuelKind[]).some((k) => challengeTargets(state, unit.side, k).length > 0);
 }
 
 /**

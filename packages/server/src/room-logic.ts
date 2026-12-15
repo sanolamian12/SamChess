@@ -10,8 +10,8 @@
  * 왜 순수 층으로 가르나 ★
  * ────────────────────────────────────────────────────────────────
  *
- * 여기서 굳는 규칙들 — **배치 30초 · 정찰 30초 · 제어 20초 · `[차례 넘기기]` 3번 ·
- * 재접속 유예 1분 · 방 유휴 2분 · 이탈 표 네 줄** — 은 전부 **브라우저 둘을 띄우고
+ * 여기서 굳는 규칙들 — **정찰 59초 · 제어 20초 · `[차례 넘기기]` 3번 ·
+ * 재접속 유예 1분 · 방 유휴 3분 · 이탈 표 네 줄** — 은 전부 **브라우저 둘을 띄우고
  * 한쪽을 닫아야만** 보이는 종류다. 그런 것을 껍데기에 적으면 검사가 아예 도는 적이
  * 없다(§5-52). 시각을 인자로 받으면 가짜 시계로 한 판을 통째로 밀 수 있고,
  * `npm test`가 전부 잡는다 — 되접기를 `@samchess/meta`에 둔 것과 같은 이유다.
@@ -30,7 +30,7 @@
  * ────────────────────────────────────────────────────────────────
  *
  * 1. **의도를 검증하고 적용한다** — 클라이언트는 판정 결과를 보내지 않는다(GDD §10)
- * 2. **마감을 잰다** — 배치·정찰이 지나면 대신 넘기고, 제어 20초는 **재기만 한다**
+ * 2. **마감을 잰다** — 정찰이 지나면(또는 둘 다 [전투 시작]을 누르면) 넘기고, 제어 20초는 **재기만 한다**
  *    (넘기는 것은 상대의 선택이다). 일기토 · 설전의 두 마감(응답 10초 · 합의 카운트)은
  *    **넘긴다** — 응답이 없으면 수락 + AI 대리, 카운트가 끝나면 공개(GDD §3.11 R18)
  * 3. **시간을 진행시킨다** — `running`이면 곧바로 `advanceTime`
@@ -42,7 +42,7 @@
  */
 
 import {
-  CONTROL_MS, DUEL_OUTRO_MS, deployLimitMs, duelStepKey, duelStepMs, RECONNECT_GRACE_MS, ROOM_IDLE_MS, SCOUT_MS, WAITING_MS,
+  CONTROL_MS, DUEL_OUTRO_MS, duelStepKey, duelStepMs, RECONNECT_GRACE_MS, ROOM_IDLE_MS, skippedScoutLimitMs,
   REFEREE_INTENTS, advanceTime, apply, createBattle, eventsFor, orientDeploy, revealWithRng, toWire, validate,
 } from '@samchess/rules';
 import type {
@@ -67,7 +67,7 @@ export interface RoomState {
   seats: Record<Side, Seat>;
   /**
    * 지금 단계가 시작된 실시간. **단계가 바뀔 때만 다시 잰다** —
-   * 통마다 새로 재면 배치 중에 기물을 옮길 때마다 30초가 되살아난다(§5-56).
+   * 통마다 새로 재면 수를 낼 때마다 제어 20초가 되살아난다(§5-56).
    */
   phaseAt: number;
   /** 마지막으로 본 단계. 위 값을 언제 다시 잴지 정한다 */
@@ -82,15 +82,15 @@ export interface RoomState {
    * 그것으로 채우면 손댄 클라이언트가 AI 대리(무응답 · 끊김) 상대의 패를 미리 계산한다. 이 값은 전선에 안 실린다.
    */
   fill: { seed: number; rngCursor: number };
-  /** 진영별 「내가 준비를 마친 시각」 — `waiting` 마감의 기준점 */
-  readyAt: Record<Side, number | null>;
   /**
    * 마지막으로 **어느 쪽에서든 의도가 온** 시각 — 유휴 상한의 기준 (§5-68).
    *
    * **서버가 스스로 민 것은 세지 않는다.** 「어느 쪽에서도 의도가 안 오면」이
-   * 규칙이라, 자동 준비·자동 정찰 종료를 세면 아무도 안 두는 판이 영원히 안 접힌다.
+   * 규칙이라, 자동 정찰 종료를 세면 아무도 안 두는 판이 영원히 안 접힌다.
    */
   aliveAt: number;
+  /** 정찰에서 [전투 시작]을 누른 쪽 — **둘 다면 곧장 전투다** (2026-12-15 기획자). 끊겼다 돌아와도 남는다 */
+  begun: Record<Side, boolean>;
   closed: RoomClose | null;
 }
 
@@ -103,6 +103,8 @@ export type RoomEvent =
   | { t: 'joined'; side: Side }
   | { t: 'gone'; side: Side }
   | { t: 'intent'; side: Side; intent: Intent }
+  /** [전투 시작] — 엔진의 의도가 아니다. 정찰을 끝내는 것은 방이다(`drive`) */
+  | { t: 'begin'; side: Side }
   /** 아무 일도 없었다 — 마감만 본다 */
   | { t: 'tick' };
 
@@ -118,7 +120,10 @@ export interface StepResult {
 // ═══════════════════════════════════════════════════════════════
 
 /**
- * 두 사람이 다 모였다 — 판을 만들고 **배치 프리셋을 깐다.**
+ * 두 사람이 다 모였다 — 판을 만들고 **배치 프리셋을 깔고, 배치 없이 정찰부터 연다.**
+ *
+ * **배치 단계가 없다** (2026-12-15 기획자) — AI와 싸우는 판(`LocalTransport`의 `skipDeploy`, 2026-11-27)과 같다. 양쪽의 `ready`를
+ * 방이 넣으므로 방은 `deploy` · `waiting`을 안 지난다. 판은 열리는 순간 성립한다 — 그 뒤의 이탈은 항복이다.
  *
  * **프리셋은 서버가 깐다** — 예전에는 `BattleScreen`이 깔았는데, 그러면 북군(P2)의
  * 프리셋이 「내가 언제나 남군」인 오프라인에서 한 번도 안 돈다. 판정이 서버로
@@ -148,6 +153,7 @@ export function openRoom(
     if (!validate(battle, side, { t: 'deploy', placements }).ok) continue;
     battle = apply(battle, side, { t: 'deploy', placements }).state;
   }
+  for (const side of SIDES) battle = apply(battle, side, { t: 'ready' }).state;
 
   return {
     battle,
@@ -159,8 +165,8 @@ export function openRoom(
     phaseNow: battle.phase,
     duelKey: null,
     fill: { seed: fillSeed >>> 0, rngCursor: 0 },
-    readyAt: { P1: null, P2: null },
     aliveAt: nowMs,
+    begun: { P1: false, P2: false },
     closed: null,
   };
 }
@@ -209,8 +215,15 @@ export function step(room: RoomState, ev: RoomEvent, nowMs: number): StepResult 
     case 'intent': {
       if (!accepts(room, ev.side, ev.intent, nowMs)) break;
       room.aliveAt = nowMs;
-      if (ev.intent.t === 'ready' && room.readyAt[ev.side] === null) room.readyAt[ev.side] = nowMs;
       run(() => apply(room.battle, ev.side, ev.intent));
+      break;
+    }
+    case 'begin': {
+      if (room.battle.phase !== 'scout' || room.begun[ev.side]) break;
+      room.begun[ev.side] = true;
+      room.aliveAt = nowMs;
+      // 혼자 눌렀으면 「상대를 기다리는 중」 — 둘 다 눌렀으면 아래 `drive`가 전투를 연다
+      if (!SIDES.every((s) => room.begun[s])) out.push({ to: ev.side, msg: sync(room, ev.side, [], nowMs) });
       break;
     }
     case 'tick':
@@ -220,12 +233,11 @@ export function step(room: RoomState, ev: RoomEvent, nowMs: number): StepResult 
   // ── ② 서버가 할 일 — 마감과 시간 진행 ──
   drive(room, nowMs, run);
 
-  // ── ③ 사라진 쪽이 있다 — 항복시킬 것인가, 방을 접을 것인가 ──
+  // ── ③ 한쪽이 사라졌다 — 그 쪽을 항복시킨다 ──
   const gone = goneSides(room, nowMs);
-  if (gone.length === 1 && room.seats[other(gone[0]!)].connected
-      && room.battle.phase !== 'deploy' && room.battle.phase !== 'finished') {
+  if (gone.length === 1 && room.seats[other(gone[0]!)].connected && room.battle.phase !== 'finished') {
     /*
-     * **정찰 이후 갈래에는 새 규칙이 없다** (§5-64) — 사라진 쪽 대신
+     * **이탈에는 새 규칙이 없다** (§5-64) — 사라진 쪽 대신
      * `{t:'surrender'}`를 적용하면 `outcome: 'surrender'`가 그대로 나오고
      * 보상표(GDD §6.4)가 그대로 걸린다. **성립한 판이라 `close`를 안 만든다.**
      */
@@ -273,9 +285,7 @@ function accepts(room: RoomState, side: Side, intent: Intent, nowMs: number): bo
 /**
  * 서버가 스스로 미는 것 — **마감이 지났거나 시간이 흘러야 할 때.**
  *
- * `for`로 도는 이유: 한 걸음이 다음 걸음을 곧바로 부른다. 배치 마감으로 둘 다
- * 준비를 마치면 그 자리에서 `scout`이 되고, 정찰 마감이 지나 있으면 이어서
- * `running`이 되며, `running`은 곧바로 제어권까지 간다. 상한은 안전장치다 —
+ * `for`로 도는 이유: 한 걸음이 다음 걸음을 곧바로 부른다. 정찰 마감이 지나면 `running`이 되고, `running`은 곧바로 제어권까지 간다. 상한은 안전장치다 —
  * 이 갈래는 언제나 몇 걸음 안에 `control`이나 `finished`에서 멈춘다.
  */
 function drive(
@@ -286,28 +296,10 @@ function drive(
     const b = room.battle;
     if (b.phase === 'finished') return;
 
-    if (b.phase === 'deploy') {
-      // 컬렉션 발동 장면이 끝난 뒤부터 30초 — 화면의 카운트와 같은 함수 (`timing.ts`)
-      if (nowMs - room.phaseAt < deployLimitMs(b)) return;
-      /*
-       * **끊긴 사람에게는 자동 `[준비완료]`를 걸지 않는다** ★ (§5-69)
-       *
-       * 배치 마감의 자동 준비는 **자리에 있는데 시간이 다 된** 사람을 위한 편의다.
-       * 끊긴 사람에게까지 걸면 `+30초`에 `ready`가 서고 `+60초`에 유예가 끝날 때는
-       * 이미 정찰 이후라, **배치 중 이탈이 언제나 항복으로 판정되어 이탈 표의 첫
-       * 줄이 영원히 안 돈다** — 「도달할 수 없는 갈래」가 규칙 쪽에 생기는 자리다.
-       */
-      const auto = SIDES.filter((s) => room.seats[s].connected && !b.ready[s]);
-      if (auto.length === 0) return;   // 끊긴 쪽만 남았다 — 유예가 판정한다
-      for (const s of auto) {
-        if (room.readyAt[s] === null) room.readyAt[s] = nowMs;
-        run(() => apply(room.battle, s, { t: 'ready' }));
-      }
-      continue;
-    }
-
     if (b.phase === 'scout') {
-      if (nowMs - room.phaseAt < SCOUT_MS) return;
+      // 컬렉션 발동 장면이 끝난 뒤부터 `SCOUT_MS` — 화면의 카운트와 같은 함수 (`timing.ts`)
+      // 둘 다 [전투 시작]을 눌렀으면 안 기다린다
+      if (!SIDES.every((s) => room.begun[s]) && nowMs - room.phaseAt < skippedScoutLimitMs(b)) return;
       run(() => advanceTime(room.battle));
       continue;
     }
@@ -349,11 +341,10 @@ function goneSides(room: RoomState, nowMs: number): Side[] {
  *
  * | | 사라진 쪽 | 남은 쪽 |
  * |---|---|---|
- * | 한쪽만 · 배치 중 | 참가비를 **잃는다** | **환불** · 전적도 보상도 없다 |
- * | 한쪽만 · 정찰 이후 | **항복과 같다** | 승리 보상·전적 |
+ * | 한쪽만 | **항복과 같다** | 승리 보상·전적 |
  * | 양쪽 다 | 양쪽 **환불** · 전적도 보상도 없다 | |
  *
- * 가운데 줄은 여기 안 온다 — `step()`이 이미 `surrender`를 적용했고, 그건
+ * 첫 줄은 여기 안 온다 — `step()`이 이미 `surrender`를 적용했고, 그건
  * **성립한 판**이라 정산 지시가 필요 없다.
  */
 function resolveClose(room: RoomState, nowMs: number): RoomClose | null {
@@ -367,25 +358,11 @@ function resolveClose(room: RoomState, nowMs: number): RoomClose | null {
     return { reason: 'left', refund: ['P1', 'P2'] };
   }
 
-  if (gone.length === 1) {
-    const g = gone[0]!;
-    const rest = other(g);
-    /*
-     * **판정 시점은 「기다린 사람이 있었는가」로 갈린다** (§5-66) — 상대가 붙어
-     * 있으면 곧바로 끝내고(기다리는 사람을 더 기다리게 하지 않는다), 그때 상대도
-     * 끊겨 있으면 **재촉할 사람이 없으므로** 둘의 유예가 모두 끝날 때까지 둔다.
-     */
-    if (!room.seats[rest].connected) return null;
-    /*
-     * 여기 오는 것은 **배치 중**뿐이다(정찰 이후는 `step()`이 항복시켰다).
-     * **배치 중 이탈에 승리는 주지 않는다** — 주면 「상대를 끊게 만드는 것」이
-     * 이득이 되고, 성립한 적 없는 전투의 전적이 남는다. 환불까지가 지킬 몫이다.
-     *
-     * **사라진 쪽은 `refund`에 없다** — 돌려주면 참가비를 낸 뒤 끊어서 회피할 수
-     * 있어 「다시 찾기」(−1)가 통째로 무력해진다(§5-65).
-     */
-    return { reason: 'left', refund: [rest] };
-  }
+  /*
+   * **한쪽만** — 상대가 붙어 있었으면 `step()`이 이미 항복시켜 여기 안 온다. 상대도 끊겨 있으면(유예 안)
+   * **재촉할 사람이 없으므로** 둘의 유예가 모두 끝날 때까지 둔다 (§5-66)
+   */
+  if (gone.length === 1) return null;
 
   /*
    * **양쪽 다 손을 놓았다** (§5-68) — 어느 쪽에서도 의도가 안 온다.
@@ -397,7 +374,7 @@ function resolveClose(room: RoomState, nowMs: number): RoomClose | null {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 3. 통 한 개 — 마감은 **받는 사람의 것**이다
+// 3. 통 한 개
 // ═══════════════════════════════════════════════════════════════
 
 /**
@@ -421,27 +398,21 @@ function markPhase(room: RoomState, nowMs: number): void {
 }
 
 /**
- * 지금 단계가 끝나기까지 **남은 ms** — 진영마다 다르다.
+ * 지금 단계가 끝나기까지 **남은 ms** — 양쪽이 같다(배치 대기가 없어져 진영마다 갈리던 것이 사라졌다, 2026-12-15).
  *
- * | 단계 | 누구에게 | 무엇 |
- * |---|---|---|
- * | `deploy` (아직 준비 전) | 그 쪽 | `deployLimitMs()` 잔여 — 컬렉션 발동 장면 + `DEPLOY_MS` |
- * | `deploy` (준비를 마쳤다 = 전선의 `waiting`) | 그 쪽 | `WAITING_MS` 잔여 |
- * | `scout` | 양쪽 | `SCOUT_MS` 잔여 |
- * | `control` | 양쪽 | `CONTROL_MS` 잔여 — **0이 되면 상대에게 `[차례 넘기기]`가 열린다** |
- * | `duel` | 양쪽 | 지금 걸음(응답 · 합)의 `duelStepMs()` 잔여 — 로컬(`LocalTransport`)과 같은 함수 |
+ * | 단계 | 무엇 |
+ * |---|---|
+ * | `scout` | `skippedScoutLimitMs()` 잔여 — 컬렉션 발동 장면 + `SCOUT_MS` |
+ * | `control` | `CONTROL_MS` 잔여 — **0이 되면 상대에게 `[차례 넘기기]`가 열린다** |
+ * | `duel` | 지금 걸음(응답 · 합)의 `duelStepMs()` 잔여 — 로컬(`LocalTransport`)과 같은 함수 |
  *
  * 제어 마감을 싣는 것이 요점이다 — 안 실으면 화면이 제 시계로 20초를 다시 재고,
  * **상수가 두 벌이 되면 어긋나도 화면은 아무 말도 안 한다.**
  */
-export function deadlineFor(room: RoomState, side: Side, nowMs: number): number | null {
+export function deadlineFor(room: RoomState, nowMs: number): number | null {
   const b = room.battle;
   const left = (from: number, span: number): number => Math.max(0, span - (nowMs - from));
-  if (b.phase === 'deploy') {
-    if (!b.ready[side]) return left(room.phaseAt, deployLimitMs(b));
-    return left(room.readyAt[side] ?? room.phaseAt, WAITING_MS);
-  }
-  if (b.phase === 'scout') return left(room.phaseAt, SCOUT_MS);
+  if (b.phase === 'scout') return left(room.phaseAt, skippedScoutLimitMs(b));
   if (b.phase === 'control') return left(room.phaseAt, CONTROL_MS);
   const duel = duelStepMs(b);
   if (duel !== undefined) return left(room.phaseAt, duel);
@@ -454,7 +425,8 @@ function sync(room: RoomState, side: Side, events: BattleEvent[], nowMs: number)
     t: 'sync',
     state: toWire(room.battle, side),
     events: eventsFor(room.battle, events, side),
-    deadlineInMs: deadlineFor(room, side, nowMs),
+    deadlineInMs: deadlineFor(room, nowMs),
+    ...(room.battle.phase === 'scout' && room.begun[side] ? { begun: true } : {}),
   };
 }
 

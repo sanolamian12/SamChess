@@ -43,7 +43,7 @@ export type BattleStateWire = Omit<BattleState, 'log'>;
 /**
  * 방이 접힌 사연과 그 정산 (GDD §3.9 이탈 표 · §5-64~68).
  *
- * **성립하지 않은 판**(배치 중 이탈 · 양쪽 이탈 · 양쪽 유휴)에만 실린다.
+ * **성립하지 않은 판**(양쪽 이탈 · 양쪽 유휴)에만 실린다.
  * 정찰 이후의 이탈은 서버가 사라진 쪽 대신 `surrender`를 적용하므로 **여기 안 온다** —
  * 엔진이 낸 평범한 결말이고 보상표(§6.4)가 그대로 걸린다.
  *
@@ -51,7 +51,7 @@ export type BattleStateWire = Omit<BattleState, 'log'>;
  * 브라우저에 있어서다(§5-61) — 서버가 재검증하는 것은 H3다. 아는 채로 둔다.
  */
 export interface RoomClose {
-  /** `left` 재접속 유예를 넘겨 안 돌아왔다 · `idle` 방 유휴 상한 2분 */
+  /** `left` 재접속 유예를 넘겨 안 돌아왔다 · `idle` 방 유휴 상한(`ROOM_IDLE_MS`) */
   reason: 'left' | 'idle';
   /**
    * 참가비를 **돌려받는** 진영.
@@ -88,6 +88,11 @@ export interface ServerMsg {
    */
   deadlineInMs: number | null;
   /**
+   * **받는 사람이** 정찰에서 [전투 시작]을 이미 눌렀다 — 상대가 누르기를 기다리는 중 (2026-12-15 기획자, 온라인만).
+   * 둘 다 누르면 방이 곧장 전투로 넘긴다. 엔진의 사실이 아니라 방의 사실이라 `state`가 아니라 여기 실린다(다시 붙어도 남는다)
+   */
+  begun?: boolean;
+  /**
    * 방이 접혔다 — **성립하지 않은 판**이다. 전적도 보상도 없고 정산만 있다.
    *
    * 있으면 이 통이 마지막이고, 받는 쪽은 곧바로 결말로 간다.
@@ -109,7 +114,7 @@ export interface ServerMsg {
  * | `state.ready[받는 쪽]` | 전선의 phase | 재생기의 걸음 | 마감 |
  * |---|---|---|---|
  * | `false` | `deploy` | `deploying` | `DEPLOY_MS` 잔여 |
- * | `true` | **`waiting`** | `aiThinking` | `WAITING_MS` 잔여 |
+ * | `true` | **`waiting`** | `deploying` | 없음 |
  *
  * 이렇게 두면 `BattlePhase` 하나가 재생기의 걸음 하나로 곧게 떨어진다 —
  * 「`phase`는 화면이 읽는 값이라 거짓말을 하면 안 된다」의 짝이다.

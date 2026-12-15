@@ -63,7 +63,7 @@ if (ONLY.has('deploy')) {
   await page.click('#ctx-prep button[data-action="skills"]');
   await page.waitForTimeout(300);
   await shot(page, 'deploy-skills');
-  await page.click('#prepskills .sk-banner:not(:disabled)');
+  await page.click('#prepskills .sk-row:not([data-off]) .sk-banner');
   await page.waitForTimeout(700);
   await shot(page, 'deploy-skill');
   await page.close();

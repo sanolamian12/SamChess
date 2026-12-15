@@ -12,7 +12,7 @@
 import Phaser from 'phaser';
 import { VISUAL_EFFECTS, collectionById, combatantById } from '@samchess/data';
 import {
-  STATUS_META, SIDES, attackCellsOf, deployCellsFor, supplyDepotOf, deployLimitMs, firedCollections, forecastAttack, legalMovesFor, legalTargetsFor,
+  STATUS_META, SIDES, attackCellsOf, deployCellsFor, supplyDepotOf, deployLimitMs, firedCollections, forecastAttack, legalMovesFor, legalTargetsFor, skippedScoutLimitMs,
 } from '@samchess/rules';
 import { tickKind } from './tickKind.ts';
 import type { TickKind } from './tickKind.ts';
@@ -25,8 +25,7 @@ import {
 import type { BoardDims } from './layout.ts';
 import { Playback } from './playback.ts';
 import type { RoomClose } from './transport.ts';
-import { skippedScoutLimitMs } from './transport.ts';
-import { FRAME_H, FRAME_ORIGIN_Y, FRAME_SIZE, FRAME_W, POSE, PoseDirector, type GlintKind, type SoundCue } from './poses.ts';
+import { FRAME_H, FRAME_SIZE, FRAME_W, POSE, PoseDirector, type GlintKind, type SoundCue } from './poses.ts';
 import { CameraRig, FOCUS_CELLS, GUIDE_FOLLOW_PER_SEC, SCALE_FIT, SCALE_FOCUS, viewOf, type CameraCue, type View } from './camera.ts';
 import {
   PendingRings, RING_FRAME_MS, RING_FRAMES, ringAt, ringFrame, ringOf, ringUrl, ringsOn, counterOn,
@@ -108,6 +107,20 @@ const REFOCUS_HOLD_MS = 50;
  * 도넛 구멍에 캐릭터가 들어앉은 것처럼 보인다 — 같으면 테두리가 몸에 겹친다.
  */
 const RING_SIZE = 124;
+
+/**
+ * 판 위 장수 그림(액션 시트)의 크기 — 아래 정사각(`FRAME_SIZE`)이 칸 높이 − 10에 그려지던 것을 **발 자리를 축으로** 키운다
+ * (2026-12-15 기획자 — 칸 안에 다 넣으려 하지 말고 머리 끝이 칸 윗선에 닿거나 살짝 넘어도 된다). 발은 그 정사각의 95%
+ * (`tools/build_anim_frames.py`의 `FOOT`)라 원점을 발에 두고 옛 발 자리(`STAND_FOOT_DY`)에 세운다 — 커져도 서 있는 자리는 그대로다.
+ */
+const STAND_ART_SCALE = 1.18;
+const STAND_SQ = (CELL_H - 10) * STAND_ART_SCALE;
+const STAND_ORIGIN_Y = (FRAME_H - FRAME_SIZE * 0.05) / FRAME_H;
+/** 칸 가운데에서 발까지 — 옛 그림(배율 1)의 발 자리 */
+const STAND_FOOT_DY = (CELL_H - 10) * 0.45;
+function standArt(sprite: Phaser.GameObjects.Sprite): Phaser.GameObjects.Sprite {
+  return sprite.setOrigin(0.5, STAND_ORIGIN_Y).setDisplaySize(STAND_SQ * FRAME_W / FRAME_SIZE, STAND_SQ * FRAME_H / FRAME_SIZE);
+}
 /**
  * 링이 살아 움직인다 (2026-10-09 기획자 지정) — 천천히 돌면서, 조금 줄었다가 돌아오고, 살짝 흐려졌다가 돌아온다.
  * 숨 한 번의 길이와 그 깊이. 링 스왑(3초 유지 + 1초 페이드)의 불투명도 위에 곱해 얹는다.
@@ -173,7 +186,7 @@ interface UnitView {
   /**
    * 곽가 「유언계책」의 표식 — 머리 위 가운데의 엠블럼 (2026-10-26). 곽가 자신의 상태 칸에 뜨는 것과 **같은 그림**
    * (`ui/emblems/deathCurse.png`)이라 둘이 짝으로 읽힌다 — 글자 띠(「유언」)는 언어마다 폭이 달라져 그림으로 갈았다(기획자).
-   * 표식은 곽가 편의 전선에만 실려 오므로(`toWire`가 뗀다) 화면은 「있으면 그린다」뿐이다. 순서 판의 `.ord-mark`와 짝이다.
+   * 표식은 곽가 편의 전선에만 실려 오므로(`toWire`가 뗀다) 화면은 「있으면 그린다」뿐이다.
    */
   markTag: Phaser.GameObjects.Image;
 }
@@ -536,10 +549,11 @@ export class BattleScene extends Phaser.Scene {
     });
     // 배치 · 정찰 — 판 한가운데 단추 하나 + 꺾쇠, 팝업 셋(적 책략 · 순서 · 고유기술) (2026-12-14 기획자)
     this.prep = new PrepPanel(document.getElementById('ctx-prep')!, document.getElementById('intel')!,
-      document.getElementById('order')!, document.getElementById('prepskills')!, this.tip, side, {
+      document.getElementById('order')!, document.getElementById('prepskills')!, this.tip, side,
+      sideNames, document.getElementById('prepcount')!, document.getElementById('prepshade')!, {
       ready: () => { this.playback.submitReady(); this.syncUnits(); },
       begin: () => { this.playback.beginBattle(); this.syncUnits(); },
-      // 고유기술 팝업 — 꼬마 그림은 그 장수를 아래 칸 카드에(팝업을 닫는다), 라벨은 고유기술 팝업(발동 영상 없음)
+      // 고유기술 팝업 — 꼬마 그림은 그 장수를 아래 칸 카드에(팝업을 닫는다), 줄의 나머지는 고유기술 상세(발동 영상 없음)
       openUnit: (unitId) => { this.tip.hide(); this.prep.closePopups(); this.selectUnit(unitId); },
       openSkill: (skillId) => { this.tip.hide(); this.skillPop.show(skillId); },
     });
@@ -609,7 +623,7 @@ export class BattleScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     // 고유기술 연출 중에는 **판을 멈춘다** — 시간도 흐르지 않고 입력도 받지 않는다.
     // 고유기술은 턴을 소비하지 않으므로(GDD §3.4) 연출이 끝나면 곧바로 이동·행동이 이어진다.
-    // 컬렉션 발동 장면도 판을 멈춘다 — 배치 30초는 장면이 끝난 뒤부터 센다(마감에 장면 길이가 들어 있다, `timing.ts`)
+    // 컬렉션 발동 장면도 판을 멈춘다 — 준비 시간은 장면이 끝난 뒤부터 센다(마감에 장면 길이가 들어 있다, `timing.ts`)
     if (this.collectionFx.active) {
       this.collectionFx.update(delta);
       this.syncCamera(delta);
@@ -700,7 +714,7 @@ export class BattleScene extends Phaser.Scene {
       if (prevTrack === 'prep' && nextTrack === 'battle') {
         playSfx('roar2');
       }
-      // 컬렉션 발동 장면 — 배치가 열리자마자, 판마다 한 번(2026-10-16 기획자). 마감이 「장면 + 30초」라 남은 시간에서
+      // 컬렉션 발동 장면 — 배치가 열리자마자, 판마다 한 번(2026-10-16 기획자). 마감이 「장면 + 배치 시간」이라 남은 시간에서
       // 지난 만큼을 거꾸로 잰다 — 배치 중에 재접속하면 그 자리부터 마저 돈다. 이미 준비를 마친 쪽(대기)의 마감은
       // 대기 마감이라 잴 수 없고, 그때는 장면도 이미 지났다
       const side = this.playback.humanSide;
@@ -709,7 +723,7 @@ export class BattleScene extends Phaser.Scene {
         const left = this.playback.remainingMs;
         this.collectionFx.play(left === null ? 0 : deployLimitMs(this.state) - left);
       }
-      // AI와 싸우는 판은 배치를 건너뛰고 정찰부터 연다(2026-11-27) — 장면은 정찰이 열리자마자, 마감은 「장면 + 정찰 30초」
+      // 대전은 배치를 건너뛰고 정찰부터 연다(AI 2026-11-27 · 사람 2026-12-15) — 장면은 정찰이 열리자마자, 마감은 「장면 + 정찰 시간」. 재접속하면 그 자리부터
       if (!this.introShown && this.playback.phase === 'scouting' && this.playback.skippedDeploy) {
         this.introShown = true;
         const left = this.playback.remainingMs;
@@ -1139,8 +1153,7 @@ export class BattleScene extends Phaser.Scene {
     // 정사각 칸이라 세로에 맞춰 균등 배율로 넣는다. 가로로 조금 넘치는 부분은
     // 무기·이펙트라 투명하고, 옆 칸과 겹쳐 보이는 편이 오히려 자연스럽다.
     // 칸은 머리 위 여백만큼 길고(`FRAME_H`) 옆 여백만큼 넓다(`FRAME_W`) — 원점을 아래 정사각의 가운데에 두어 서 있는 자리는 옛 그대로
-    const portrait = this.add.sprite(0, 0, this.textures.exists(key) ? key : '__MISSING', POSE.idle)
-      .setOrigin(0.5, FRAME_ORIGIN_Y).setDisplaySize((CELL_H - 10) * FRAME_W / FRAME_SIZE, (CELL_H - 10) * FRAME_H / FRAME_SIZE);
+    const portrait = standArt(this.add.sprite(0, STAND_FOOT_DY, this.textures.exists(key) ? key : '__MISSING', POSE.idle));
 
     /*
      * **바는 HP 하나뿐이다** (2026-08-13 기획자 지정).
@@ -1240,7 +1253,8 @@ export class BattleScene extends Phaser.Scene {
       const base = this.add.ellipse(c.x, c.y + CELL_H * 0.28, CELL_W * 0.92, CELL_H * 0.34,
         side === 'P1' ? COLOR.p1 : COLOR.p2, SUPPLY_BASE_ALPHA).setDepth(4);
       const art = this.textures.exists(`terrain:${SUPPLY_ART}`)
-        ? this.add.image(c.x, c.y + CELL_H * 0.1, `terrain:${SUPPLY_ART}`).setDisplaySize(SUPPLY_SIZE, SUPPLY_SIZE).setDepth(4)
+        // 바닥은 옛 자리(칸 가운데 + 0.1칸 + 옛 크기 94의 반)에 두고 위로 키운다 — 지붕이 칸 윗선을 살짝 넘어도 된다(2026-12-15 기획자)
+        ? this.add.image(c.x, c.y + CELL_H * 0.1 + 47, `terrain:${SUPPLY_ART}`).setOrigin(0.5, 1).setDisplaySize(SUPPLY_SIZE, SUPPLY_SIZE).setDepth(4)
         : null;
       this.depotViews.set(side, { base, art, pos });
     }
@@ -2105,8 +2119,7 @@ export class BattleScene extends Phaser.Scene {
         frame.toggleAttribute('data-prep', deploy);
       }
     }
-    this.order.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.phase, this.playback.busy,
-      this.selected, this.dice.active ? this.diceTied : NO_UNITS);
+    this.order.refresh(this.stateForOrder(), this.playback.phase, this.selected, this.dice.active ? this.diceTied : NO_UNITS);
     // 시계 — 제어 마감, 배치 · 정찰에는 그 단계의 남은 시간(옛 판 가운데 카운트를 갈음한다)
     this.info.refresh(this.state, this.playback.displayTime, this.playback.phase, this.playback.busy,
       this.state.phase === 'control' || deploy ? this.playback.remainingSec : null);
@@ -2133,7 +2146,7 @@ export class BattleScene extends Phaser.Scene {
       this.striker ?? this.state.activeUnit ?? this.actor, deploy ? this.prepCard() : null);
     this.ctx.place(this.askSide(), this.mapBottom());
     this.duel.refresh(this.state, side, this.playback.phase, this.playback.remainingMs, this.playback.busy);
-    this.prep.refresh(this.state, this.playback.phase, this.collectionFx.active);
+    this.prep.refresh(this.state, this.playback.phase, this.collectionFx.active, deploy ? this.playback.remainingSec : null, this.playback.begun);
     // 판 가운데 단추는 동점 주사위(판 한가운데, 배치가 열릴 때 한 번)가 도는 동안 비켜 선다 — 둘이 겹쳐 읽히지 않았다.
     // 컬렉션 장면 동안에도
     this.prep.dim(this.dice.active || this.collectionFx.active);
@@ -2227,10 +2240,10 @@ export class BattleScene extends Phaser.Scene {
     const arrive = f.appear.map((a, i) => new Promise<void>((done) => {
       const key = `act:${a.officer}`;
       const c = cellCenter(a.at.x, a.at.y, this.board);
-      const sprite = this.add.sprite(c.x, c.y - CELL_H * 0.6, this.textures.exists(key) ? key : '__MISSING', POSE.idle)
-        .setOrigin(0.5, FRAME_ORIGIN_Y).setDisplaySize((CELL_H - 10) * FRAME_W / FRAME_SIZE, (CELL_H - 10) * FRAME_H / FRAME_SIZE).setDepth(11).setAlpha(0);
+      const sprite = standArt(this.add.sprite(c.x, c.y + STAND_FOOT_DY - CELL_H * 0.6, this.textures.exists(key) ? key : '__MISSING', POSE.idle))
+        .setDepth(11).setAlpha(0);
       this.finaleSprites.set(a.officer, sprite);
-      this.tweens.add({ targets: sprite, alpha: 1, y: c.y, delay: i * 350, duration: 650, ease: 'Back.easeOut', onComplete: () => done() });
+      this.tweens.add({ targets: sprite, alpha: 1, y: c.y + STAND_FOOT_DY, delay: i * 350, duration: 650, ease: 'Back.easeOut', onComplete: () => done() });
     }));
     return Promise.all(arrive).then(() => undefined);
   }
@@ -2260,7 +2273,7 @@ export class BattleScene extends Phaser.Scene {
         const to = cellCenter(r.to.x, r.to.y, this.board);
         sprite.setFrame(POSE.move);
         this.tweens.add({
-          targets: sprite, x: to.x, y: to.y, delay: 450, duration: 1500, ease: 'Sine.easeInOut',
+          targets: sprite, x: to.x, y: to.y + STAND_FOOT_DY, delay: 450, duration: 1500, ease: 'Sine.easeInOut',
           onComplete: () => {
             sprite.setFrame(POSE.idle);
             if (leave) this.tweens.add({ targets: sprite, alpha: 0, duration: 500, onComplete: () => done() });

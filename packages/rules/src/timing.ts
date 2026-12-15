@@ -31,19 +31,18 @@ import type { BattleState, Side } from './types.ts';
  * **배치가 길면 판이 늘어진다** (2026-08-04 기획자 조정). 기물 몇 개를 옮기는 데
  * 1분은 과하고, 오히려 서로를 살펴보는 정찰이 짧았다. 둘을 30초로 맞췄고
  * 전투 이전 단계 전체는 그대로 1분이다.
+ *
+ * **30초 → 59초** (2026-12-15 기획자) — 책략 · 고유기술 · 순서 팝업이 생겨 준비하며 볼 것이 늘었다. 정찰도 함께 59초다.
  */
-export const DEPLOY_MS = 30_000;
+export const DEPLOY_MS = 59_000;
 
 /**
- * 상대 준비 대기 (GDD §3.9). 초과하면 커넥션 체크 → 끊겼으면 안내 후 종료.
+ * 정찰 — 양측 기물을 살펴본다. 원안 15초 → 30초 → 59초 (위 `DEPLOY_MS` 참조).
  *
- * **오프라인에서는 한 번도 돌지 않는다** — AI는 곧바로 준비를 마치므로 `waiting`
- * 단계가 엔진에도 화면에도 나타나지 않는다. 사람 둘이 붙는 날 처음 돈다.
+ * **대전은 배치 없이 이것이 준비 시간 전부다** — AI와 싸우는 판은 2026-11-27부터, 사람 대 사람은 2026-12-15부터(기획자).
+ * 배치는 부대 편집에서 저장한 그대로 서고, 배치 단계는 튜토리얼 · 데모 판에만 남았다.
  */
-export const WAITING_MS = 60_000;
-
-/** 정찰 — 양측 기물을 살펴본다. 원안 15초에서 30초로 (위 `DEPLOY_MS` 참조) */
-export const SCOUT_MS = 30_000;
+export const SCOUT_MS = 59_000;
 
 /** 정찰은 끝까지 세되 **마지막 5초만** 카운트다운을 보여준다 (GDD §3.9) */
 export const SCOUT_COUNTDOWN_MS = 5_000;
@@ -89,8 +88,7 @@ export const SKIP_TO_WIN = 3;
  * 실제로는 더 길다. 유예를 그 하한과 같게 두면 **돌아온 사람이 언제나 3번에 닿기 전에
  * 도착한다**(제 차례에 1초라도 두면 그 턴은 세어지지 않는다).
  *
- * `WAITING_MS`와 **같은 수인 것이 우연이 아니다** — 「상대가 올 때까지 기다리는 시간」으로
- * 같은 것을 재고 있다.
+ * 정찰부터는 판이 성립했다 — 유예를 넘기면 사라진 쪽의 패배다(배치가 없어져 전투 전이라도 같다, 2026-12-15).
  */
 export const RECONNECT_GRACE_MS = 60_000;
 
@@ -102,17 +100,20 @@ export const RECONNECT_GRACE_MS = 60_000;
  *
  * `SKIP_TO_WIN`과는 **겹치지 않는다**: 누르는 사람이 있으면 방은 유휴가 아니고,
  * 아무도 안 누르면 3번에 닿을 일이 없다.
+ *
+ * **준비 시간(컬렉션 발동 장면 + 정찰) + 첫 제어보다도 길어야 한다** (2026-12-15, 2분 → 3분) — 유휴는 **의도**만 세는데 정찰에는 낼 의도가
+ * 없어, 짧으면 둘 다 살펴보기만 한 판이 첫 차례 즈음에 「손을 놓았다」로 접힌다. 장면의 길이는 켜진 컬렉션 수만큼이라 여유를 크게 둔다.
  */
-export const ROOM_IDLE_MS = 120_000;
+export const ROOM_IDLE_MS = 180_000;
 
 /**
- * 방을 접기 전 마지막으로 기다리는 세 값의 **관계**가 규칙 그 자체다 (§5-67~69).
+ * 방을 접기 전 마지막으로 기다리는 값들의 **관계**가 규칙 그 자체다 (§5-67~69).
  * 하나만 고치면 **화면은 아무 말도 하지 않으므로** 여기 적고 회귀가 고정한다.
  *
  * ```
- * WAITING_MS === RECONNECT_GRACE_MS            같은 기다림을 잰다
  * RECONNECT_GRACE_MS <= CONTROL_MS * SKIP_TO_WIN   돌아온 사람은 3번에 닿기 전에 도착한다
  * ROOM_IDLE_MS > RECONNECT_GRACE_MS            돌아오는 중인 사람이 먼저 잘리지 않는다
+ * ROOM_IDLE_MS > SCOUT_MS + CONTROL_MS         살펴보기만 한 판이 첫 차례 전에 접히지 않는다
  * ```
  */
 /**
@@ -161,18 +162,18 @@ export const DUEL_MAX_MS = CHALLENGE_ANSWER_MS + DUEL_INTRO_MS + DUEL_FIRST_COUN
   + (DUEL_ROUNDS - 1) * DUEL_COUNT_MS + (DUEL_ROUNDS - 1) * DUEL_REVEAL_MS;
 
 export const TIMING_INVARIANTS = [
-  ['매칭 대기와 재접속 유예는 같은 기다림이다', WAITING_MS === RECONNECT_GRACE_MS],
   ['유예는 넘기기 3번의 하한을 넘지 않는다', RECONNECT_GRACE_MS <= CONTROL_MS * SKIP_TO_WIN],
   ['유휴 상한은 재접속 유예보다 길다', ROOM_IDLE_MS > RECONNECT_GRACE_MS],
+  ['유휴 상한은 정찰 + 첫 제어보다 길다', ROOM_IDLE_MS > SCOUT_MS + CONTROL_MS],
   // 「대결 하나는 재접속 유예보다 짧다」는 2026-11-11에 뺐다 — 대결이 88.5초로 길어졌고, 유예를 넘기면 대결 도중이라도 항복한다(`DUEL_MAX_MS`)
 ] as const;
 
 /**
- * 컬렉션 발동 장면 (2026-10-16 기획자, pptx 106~112쪽) — **배치가 열리자마자** 켜진 컬렉션 라벨이 진영의 덱(판 오른쪽 위 북군 ·
+ * 컬렉션 발동 장면 (2026-10-16 기획자, pptx 106~112쪽) — **판이 열리자마자** 켜진 컬렉션 라벨이 진영의 덱(판 오른쪽 위 북군 ·
  * 오른쪽 아래 남군)에서 나와 판 가운데에서 0.7초 빛나고 돌아간다(1초에서 줄였다, 2026-10-16). **북군을 다 보이고 남군.**
  *
- * **배치 30초는 이 장면이 끝난 뒤부터 센다** — 그래서 길이가 화면이 아니라 여기에 있다. 배치 마감을 재는 주체가 클라(AI)와
- * 서버(온라인) 둘이라, 화면만 늦게 세면 서버는 장면 길이만큼 먼저 배치를 닫는다. 길이는 엔진이 판을 만들 때 남긴
+ * **준비 시간(정찰 — 배치가 있는 판은 배치)은 이 장면이 끝난 뒤부터 센다** — 그래서 길이가 화면이 아니라 여기에 있다. 마감을 재는 주체가
+ * 클라(AI)와 서버(온라인) 둘이라, 화면만 늦게 세면 서버는 장면 길이만큼 먼저 정찰을 닫는다. 길이는 엔진이 판을 만들 때 남긴
  * `UnitState.bonuses`에서만 나온다 — 양쪽이 같은 판을 들고 있으므로 같은 값이 나온다.
  *
  * 진영마다 한 마디(segment): 「북군 컬렉션」 제목이 징 소리와 함께 펼쳐졌다 사라지고(`TITLE`, 2026-10-16 기획자) → 첫 장이 덱에서
@@ -208,7 +209,7 @@ export function firedCollections(state: Pick<BattleState, 'units'>): FiredCollec
   return out;
 }
 
-/** 장면 전체 길이. 켜진 것이 없으면 0 — 배치가 곧장 센다 */
+/** 장면 전체 길이. 켜진 것이 없으면 0 — 준비 시간을 곧장 센다 */
 export function collectionIntroMs(state: Pick<BattleState, 'units'>): number {
   const fired = firedCollections(state);
   return collectionSegmentMs(fired.filter((f) => f.side === 'P2').length)
@@ -221,7 +222,15 @@ export function collectionSegmentMs(n: number): number {
     : COLLECTION_TITLE_MS + COLLECTION_IN_MS + n * COLLECTION_HOLD_MS + (n - 1) * COLLECTION_SWAP_MS + COLLECTION_OUT_MS;
 }
 
-/** 배치 단계의 실시간 제한 — 장면 + `DEPLOY_MS`. 배치 마감을 재는 자리(로컬 · 서버)는 이것만 읽는다 */
+/**
+ * 배치를 건너뛴 판(대전 전부)의 정찰 마감 — 장면 + `SCOUT_MS`. 로컬과 서버가 이것 하나를 읽는다.
+ * 화면이 남은 시간에서 장면이 어디까지 갔는지 거꾸로 잴 때도 이 값을 쓴다
+ */
+export function skippedScoutLimitMs(state: Pick<BattleState, 'units'>): number {
+  return SCOUT_MS + collectionIntroMs(state);
+}
+
+/** 배치 단계(튜토리얼 · 데모 판)의 실시간 제한 — 장면 + `DEPLOY_MS` */
 export function deployLimitMs(state: Pick<BattleState, 'units'>): number {
   return DEPLOY_MS + collectionIntroMs(state);
 }

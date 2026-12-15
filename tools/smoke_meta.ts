@@ -1128,9 +1128,9 @@ const stage = () => page.evaluate(() => {
 });
 
 /*
- * **AI와 싸우는 판은 배치 30초를 건너뛰고 정찰부터 연다** (2026-11-27 기획자, `LocalTransport`의 `skipDeploy`).
+ * **AI와 싸우는 판은 배치를 건너뛰고 정찰부터 연다** (2026-11-27 기획자, `LocalTransport`의 `skipDeploy`).
  * 판을 만들 때 AI → 사람 순으로 `ready`가 들어가 있으므로 양쪽 다 준비를 마친 상태다. 배치를 옮겨 보는 검사는
- * 사람 대 사람 판(배치 30초가 남은 곳)의 몫이라 여기서는 안 한다 — `npm run look:online`이 그 판을 지난다.
+ * 배치 단계가 남은 데모 판(`smoke:ui`)의 몫이라 여기서는 안 한다 — 사람 대 사람도 2026-12-15부터 정찰로 시작한다.
  */
 // 판이 서고 정찰 단계로 들어설 때까지 — 고정 대기 대신 단계를 본다
 await page.waitForFunction(() => (window as any).__battle?.scene?.debugPlayback?.phase === 'scouting', null, { timeout: 15_000 }).catch(() => {});
@@ -1139,8 +1139,8 @@ if (stg?.phase !== 'scouting') fail(`출전 뒤 정찰 단계가 아니다 — A
 if (stg.hidden) fail('정찰 단계인데 배치 패널이 숨겨져 있다');
 if (!stg.ready['P2']) fail('AI가 준비를 마치지 않았다');
 if (!stg.ready['P1']) fail('배치를 건너뛰었는데 내 ready가 서지 않았다');
-// 정찰 30초(+ 컬렉션 발동 장면) — 이 계정은 컬렉션이 없어 30초를 넘지 않는다
-if (!stg.remain || stg.remain > 30) fail(`정찰 제한시간이 이상하다: ${stg.remain} (30초여야 한다)`);
+// 정찰 59초(+ 컬렉션 발동 장면) — 이 계정은 컬렉션이 없어 59초를 넘지 않는다. 옛 30초로 돌아가면 떨어진다
+if (!stg.remain || stg.remain > 59 || stg.remain <= 30) fail(`정찰 제한시간이 이상하다: ${stg.remain} (59초여야 한다)`);
 
 /*
  * **배치 프리셋이 실제로 깔렸는가** (E · §5-14). 저장은 됐는데 전투에 안 실리면

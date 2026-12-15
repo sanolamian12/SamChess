@@ -114,13 +114,16 @@ export class Playback {
   deadlineMs: number | null = null;
 
   /**
-   * 방이 접혔다 — **성립하지 않은 판**이다 (배치 중 이탈 · 양쪽 이탈 · 양쪽 유휴).
+   * 방이 접혔다 — **성립하지 않은 판**이다 (양쪽 이탈 · 양쪽 유휴).
    *
    * 엔진이 낸 결말이 아니므로 `state.winner`는 `null`이고, 화면은 전적도 보상도
    * 남기지 않고 **정산(환불)만** 한다. 오프라인에서는 언제나 `null`이다 —
    * 혼자 두는 판에는 사라질 상대도 접힐 방도 없다.
    */
   close: RoomClose | null = null;
+
+  /** 내가 [전투 시작]을 눌렀고 상대를 기다린다 — 사람끼리의 판의 정찰에서만. 다시 붙으면 통이 알려 준다(`ServerMsg.begun`) */
+  begun = false;
 
   private readonly transport: BattleTransport;
   private readonly listener: PlaybackListener;
@@ -183,7 +186,7 @@ export class Playback {
     return this.deadlineMs === null ? null : Math.max(0, this.deadlineMs - this.now());
   }
 
-  /** 배치를 건너뛰고 정찰부터 연 판(AI와 싸우는 판, 2026-11-27) — 컬렉션 발동 장면 · 동점 주사위가 정찰이 열릴 때 돈다 */
+  /** 배치를 건너뛰고 정찰부터 연 판(대전 전부 — AI 2026-11-27 · 사람 2026-12-15) — 컬렉션 발동 장면 · 동점 주사위가 정찰이 열릴 때 돈다 */
   get skippedDeploy(): boolean { return this.transport.skippedDeploy ?? false; }
 
   /** 연출에 필요한 시간을 알린다. `onChange` 안에서 화면이 부른다. */
@@ -203,9 +206,23 @@ export class Playback {
     this.submit({ t: 'ready' });
   }
 
-  /** 정찰을 건너뛰고 전투를 시작한다. 시간이 다 되어도 같은 길로 온다. */
+  /**
+   * 정찰의 [전투 시작]. 로컬은 바로 전투로 간다. **사람끼리의 판은 둘 다 눌러야 한다** (2026-12-15 기획자) —
+   * 방에 알리고 기다린다(`begun`). 시계는 그대로 흐르고, 상대가 안 눌러도 시간이 다 되면 방이 연다.
+   */
   beginBattle(): void {
     if (this.phase !== 'scouting') return;
+    if (this.transport.begin) {
+      if (this.begun) return;
+      this.begun = true;
+      this.transport.begin();
+      return;
+    }
+    this.endScout();
+  }
+
+  /** 정찰을 끝낸다 — 로컬의 [전투 시작]과 시간이 다 된 것이 같은 길로 온다. 온라인이면 서버가 여는 것을 기다린다 */
+  private endScout(): void {
     this.deadlineMs = null;
     this.request();
   }
@@ -257,7 +274,7 @@ export class Playback {
       return;
     }
     if (this.phase === 'scouting') {
-      if (this.remainingSec === 0) this.beginBattle();
+      if (this.remainingSec === 0) this.endScout();
       return;
     }
 
@@ -312,6 +329,7 @@ export class Playback {
     this.state = applyWire(this.state, msg);
     this.deadlineMs = msg.deadlineInMs === null ? null : this.now() + msg.deadlineInMs;
     this.asked = false;
+    this.begun = msg.begun ?? false;
     // **접힘은 마지막 통에 실려 온다.** 걸음을 정하기 전에 받아 둬야 `settle()`이 안다
     if (msg.close) this.close = msg.close;
     this.listener.onChange(this.state, msg.events);

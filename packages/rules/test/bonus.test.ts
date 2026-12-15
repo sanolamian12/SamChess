@@ -151,11 +151,11 @@ test('보너스 — 부상과 겹치면 보너스를 먼저 더하고 부상을 
   assert.equal(officerStats(s.units[U('P1-King')]!).might - officerStats(hurt.units[U('P1-King')]!).might, 2);
 });
 
-test('발동 장면 — 북군 먼저 · 진영마다 컬렉션 한 장(여러 장수에 붙어도) · 길이는 장 수로, 배치 마감은 장면 + 30초', () => {
+test('발동 장면 — 북군 먼저 · 진영마다 컬렉션 한 장(여러 장수에 붙어도) · 길이는 장 수로, 배치 마감은 장면 + `DEPLOY_MS`', () => {
   const hp = (src: string): RosterBonus => ({ source: src, kind: 'stat', stat: 'hp', value: 1 }) as RosterBonus;
   const none = plain();
   assert.equal(collectionIntroMs(none), 0, '켜진 것이 없는데 장면 길이가 있다');
-  assert.equal(deployLimitMs(none), DEPLOY_MS, '켜진 것이 없으면 배치는 곧장 30초다');
+  assert.equal(deployLimitMs(none), DEPLOY_MS, '켜진 것이 없으면 배치는 곧장 센다');
   // 남군 둘(그중 하나는 두 장수에 붙었다) · 북군 하나 — 같은 컬렉션이 양 진영에 켜지면 진영마다 한 장
   const s = make(
     [withB(R('yu-bi', 'King'), hp('shared'), hp('south')), withB(R('gwan-u', 'Rock'), hp('shared')), R('jo-sik', 'Pawn')],
