@@ -295,14 +295,32 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   };
   /** 배치를 정했다 — 공격대는 곧장 저장, 수성군은 방침을 한 번 더 묻는다(방침 화면 → 저장) */
   const deployChosen = (deploy: Squad['deploy']): void => {
-    if (squad.role === 'defense') { setView('main'); setPolicyAsk(deploy); } else saveWith(deploy);
+    if (squad.role === 'defense') setPolicyAsk(deploy); else saveWith(deploy);
   };
   /** [저장하기] — 성립한 부대는 배치를 묻고, 덜 찬 부대(판에 안 선다)는 그대로 저장한다 */
   const trySave = (): void => (complete ? setSaveAsk(true) : save());
 
+  /** 수성군의 방침 물음 — 배치 화면 위에 뜬다(2026-12-15 기획자: 물음 뒤에서 화면이 먼저 부대 편집으로 돌아가 있었다). 부대 편집 걸음에서도 같은 것 */
+  const policyAskModal = policyAsk ? (
+    <div className="modal-back sqe-dupe-back" data-modal="policyAsk" onClick={() => setPolicyAsk(null)}>
+      <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
+        <p className="modal-ttl" data-field="policyAskTitle">{t('squad.cmd.policy')}</p>
+        <div className="row sqe-dupe-body" data-field="policyAskBody"><span>{t('squad.policyAsk.body')}</span></div>
+        <button className="btn wide sqe-skip" data-action="policyDefault" disabled={policyMission}
+          onClick={() => { const d = policyAsk; setPolicyAsk(null); saveWith(d, null); }}>
+          <span className="lbl">{t('squad.policyAsk.default')}</span>
+        </button>
+        <button className="btn wide primary" data-action="policyOpen" data-guide-cue={policyMission ? '' : undefined}
+          onClick={() => { setPolicyDeploy(policyAsk); setPolicyAsk(null); setView('policy'); }}>
+          <span className="lbl">{t('squad.saveAsk.ok')}</span>
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   // ── 걸음: 배치 편집 ──
   if (view === 'deploy') {
-    return (
+    return (<>
       <SquadDeployScreen
         profile={profile}
         onProfile={onChange}
@@ -318,7 +336,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         // 배치를 마치면 곧장 부대까지 저장하고 부대 관리로 (2026-12-03 기획자 — [저장하기] → [확인] → 배치 → 저장)
         onSave={deployChosen}
       />
-    );
+      {policyAskModal}
+    </>);
   }
 
   // ── 걸음: 행동 방침 (수성군) — 초안을 얹은 계정 위에서 고치고, 저장한 방침만 초안으로 가져온다 ──
@@ -561,22 +580,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       )}
       {/* 수성군의 방침 물음 — 배치를 정한 뒤 「수비 방침 화면으로 이동합니다.」 [생략(기본 방침)](금빛 두루마리, 기본 방침으로 저장하고 부대 관리로) ·
           [확인](옥색, AI 수비 방침 화면으로 — 그 [저장]이 부대째 저장한다) (2026-12-03 기획자 — 부대 편집의 [AI 수비 방침] 단추를 걷었다) */}
-      {policyAsk && (
-        <div className="modal-back sqe-dupe-back" data-modal="policyAsk" onClick={() => setPolicyAsk(null)}>
-          <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
-            <p className="modal-ttl" data-field="policyAskTitle">{t('squad.cmd.policy')}</p>
-            <div className="row sqe-dupe-body" data-field="policyAskBody"><span>{t('squad.policyAsk.body')}</span></div>
-            <button className="btn wide sqe-skip" data-action="policyDefault" disabled={policyMission}
-              onClick={() => { const d = policyAsk; setPolicyAsk(null); saveWith(d, null); }}>
-              <span className="lbl">{t('squad.policyAsk.default')}</span>
-            </button>
-            <button className="btn wide primary" data-action="policyOpen" data-guide-cue={policyMission ? '' : undefined}
-              onClick={() => { setPolicyDeploy(policyAsk); setPolicyAsk(null); setView('policy'); }}>
-              <span className="lbl">{t('squad.saveAsk.ok')}</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {policyAskModal}
       {/* 이미 편성된 장수 — 「변경할까요?」 + 「현재: [소속][기물]」, [뒤로 가기](미색) 위 · [변경하기](옥색) 아래 (2026-12-03 기획자).
           장수 고르기 · 장수 상세보다 위에 뜬다 */}
       {dupe && (

@@ -101,6 +101,7 @@ import { RaidRequestFailed, autoRaidOnServer, startRaidOnServer, surrenderRaidOn
 import { pickOfficerNameById } from '../i18n/story.ts';
 import { useFrameFit } from './useFrameFit.ts';
 import { TapTip } from './TapTip.tsx';
+import { installNavFx } from './navFx.ts';
 
 /**
  * 지금 화면이 「지난 설명」의 어느 1단인가 (2026-10-23 기획자 — 건물 안에서 열면 그 건물 안내가 펼쳐져 있다).
@@ -361,6 +362,8 @@ export function App(): React.JSX.Element {
     setIntro({ id, frames: [second], dark: false, back: true, go });
   }, []);
   const frameRef = useRef<HTMLDivElement>(null);
+  // 건물 안 화면 전환 · 팝업 걸기 (2026-12-15 기획자, `navFx.ts`) — 프레임 하나에 한 번 건다
+  useEffect(() => (frameRef.current ? installNavFx(frameRef.current) : undefined), []);
 
   /** 프로필이 바뀌면 곧바로 저장한다 — 나가기 버튼 같은 걸 두지 않기 위함이다.
    *  **실패해도 화면은 안 멈춘다**(`saveProfile`이 던지지 않는다, §5-61) */
@@ -873,6 +876,7 @@ export function App(): React.JSX.Element {
       data-sky={sky ? '' : undefined}
       data-intro={intro ? '' : undefined}
       data-flash={flash ?? undefined}
+      data-visit={sayVisitOf(screen)}
     >
       {/* 머리 줄의 우편함 · 사용 안내 — 기어 옆에 늘 떠 있다(2026-10-23 기획자). 목록 · 팝업 · 다시 듣기는 여기 한 벌이고,
           단추는 `ScreenChrome`이 문맥으로 받아 세운다(`HeadTools.tsx`). 전투 · 매칭 · 결과에서는 안 선다 */}

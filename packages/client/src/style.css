@@ -6136,7 +6136,8 @@ button.sql-row:hover { background: #3a2c1e14; }
   color: #f3e8c8; text-shadow: 0 1px 2px #000a;
 }
 /* [생략(기본 배치)] — 금빛 두루마리(`btn-alert.png`, 같은 틀 · 자르기 `12% 11%`, 2026-12-03 기획자) */
-.scr-squad-edit .modal.mod-plank .btn.sqe-skip {
+.scr-squad-edit .modal.mod-plank .btn.sqe-skip,
+.sqe-dupe-back .modal.mod-plank .btn.sqe-skip {
   border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
   border-image: url(ui/btn-alert.png) 12% 11% fill;
   color: #4a2e12; text-shadow: 0 1px 0 #fff3c080;
@@ -12190,3 +12191,10 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
    es_419 「El juramento del jardín de melocotoneros」가 최소사양(393 폭, 판 363px)에서 한 줄에 드는 1.1rem(2026-12-11 실측: 1.4rem이면 447px) */
 .clc-done .clc-name { align-self: center; min-width: 66%; max-width: 100%; min-height: 3rem; font-size: 1.1rem; white-space: nowrap; animation: cel-rise .45s ease-out .75s both; }
 .clc-done .clc-name b { font-weight: 700; }
+
+/* ── 건물 안 화면 전환의 사본 (`screens/navFx.ts`, 2026-12-15 기획자) ──
+ * 누르기 직전 화면의 사본이 새 화면 위에 겹쳐 판들만 내보낸다 — 바탕색 · 어둠(`::before`)이 남으면 새 화면을 덮는다. */
+.scr[data-nfx-ghost] { background: transparent; }
+.scr[data-nfx-ghost]::before { content: none; }
+/* 진짜 새 판은 사본이 움직이는 동안 투명하게 제자리에 — 재는 화면이 기울어진 판을 재지 않게 (`navFx.ts`의 `run`) */
+[data-nfx-hide] { opacity: 0 !important; }
