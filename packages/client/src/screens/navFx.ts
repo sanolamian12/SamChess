@@ -8,13 +8,11 @@
  * 1. **누르는 순간 지금 화면(`.scr`)의 사본을 떠 둔다**(`click` 캡처 — React의 `onClick`보다 먼저 돈다).
  * 2. 그 뒤 DOM이 바뀌었을 때(`MutationObserver` — 그리기 전에 돈다) **제목 명패의 글 · 화면 뿌리 · 뿌리의 class** 중 하나가
  *    바뀌었고 **같은 건물 안**(`#frame[data-visit]`)이면 전환이다. 사본을 옛 자리에 겹쳐 내보내고 새 판들을 들인다.
- * 3. 방향(들어간다 / 돌아온다)은 그 건물 안에서 지나온 제목의 길로 잰다 — 지나온 제목으로 돌아가면 「뒤로」다.
+ * 3. 방향(들어간다 / 돌아온다)은 그 건물 안에서 지나온 화면의 길로 잰다 — 지나온 화면으로 돌아가면 「뒤로」다. 건물을 나가면 길을 잊는다.
  *
- * 꼴은 둘이다(기획자가 견줘 보고 고른다) — `?fx=slide`(1안: 들어가면 옛 판이 왼쪽으로 밀리고 새 판이 오른쪽에서,
- * 돌아오면 반대) · `?fx=drop`(2안: 옛 판이 한쪽 위 모서리부터 풀려 뚝뚝 떨어지고 새 판이 제자리에 걸린다, 방향 없음).
- * `?fx=off`는 끈다. 고른 것은 `localStorage`에 남는다. 제목은 두 꼴 모두 글자만 흐려졌다 떠오른다.
- *
- * **2안이 기본이다**(2026-12-15 기획자 — 「좀 더 게임 같다」, 길이 · 기울기도 이대로).
+ * **옆으로 민다**(2026-12-16 기획자) — 들어가면 새 판들이 오른쪽에서 오며 옛 판들을 왼쪽으로 밀고, 돌아오면 반대다. 판마다가 아니라
+ * **화면 하나가 한 장으로** 움직인다. 제목은 명패가 그대로 서 있고 글자만 흐려졌다 떠오른다. 처음 꼴이던 「떨어지고 걸리기」(2026-12-15)는
+ * 본 사람들이 「건물이 무너지는 것 같다」고 해서 걷었다 — 되살릴 때는 커밋 1bce926의 이 파일을 본다. `?fx=off`는 끈다(`localStorage`에 남는다).
  *
  * 팝업은 둘로 갈린다(2026-12-15 기획자) — 체크로 닫는 작은 두루마리(`.tac-modal` — 책략 · 병기 · 건물 · 연구 한 장)만
  * 「못에 거는 액자」(들어올 때 위에서 내려와 흔들리다 서고, 나갈 때 살짝 들렸다 흐려진다)이고, 큰 팝업(장수 상세 · 컬렉션 · 열전 · 고유기술)과
@@ -25,11 +23,11 @@
  * 도시 관리 · 장터 물자 · 전투 아이템 · 컬렉션)이 기울어진 판을 재서 줄 높이가 부풀어 박혔다(도시 관리가 깨지고 명령 판이 바닥에 붙었다).
  * 재기는 커밋 뒤 마이크로태스크라 rAF보다 먼저 끝나고, rAF는 첫 그림 전이라 새 판이 제자리에 한 번 비치는 일도 없다.
  *
- * 움직임 줄이기 · 자동화 브라우저(스모크 — 남는 사본이 선택자에 걸린다)에서는 안 돈다. 자동화에서 보려면 `?fx=slide` 등을 준다.
+ * 움직임 줄이기 · 자동화 브라우저(스모크 — 남는 사본이 선택자에 걸린다)에서는 안 돈다. 자동화에서 보려면 `?fx=slide`를 준다.
  */
 import { t } from '../i18n/index.ts';
 
-export type NavFxMode = 'slide' | 'drop' | 'off';
+export type NavFxMode = 'slide' | 'off';
 
 const FX_KEY = 'samchess.navFx';
 
@@ -37,13 +35,13 @@ function readMode(): NavFxMode {
   let pick: string | null = null;
   try {
     pick = new URLSearchParams(location.search).get('fx');
-    if (pick === 'slide' || pick === 'drop' || pick === 'off') localStorage.setItem(FX_KEY, pick);
+    if (pick === 'slide' || pick === 'off') localStorage.setItem(FX_KEY, pick);
     else pick = localStorage.getItem(FX_KEY);
   } catch { /* 없어도 된다 */ }
-  if (pick === 'slide' || pick === 'drop' || pick === 'off') return pick;
+  if (pick === 'slide' || pick === 'off') return pick;
   // 자동화 브라우저는 따로 고르지 않았으면 끈다 — 남는 사본 · 나가는 팝업이 스모크의 선택자에 걸린다
   if (navigator.webdriver) return 'off';
-  return 'drop';
+  return 'slide';
 }
 
 /** 팝업 가리개들 — 축하(제 연출이 있다) · 튜토리얼 무관 · 로딩은 뺀다 */
@@ -81,7 +79,7 @@ function backLabels(): Set<string> {
 
 /**
  * 움직일 판들 — 뿌리의 직계 자식에서 그림 · 머리 · 제목 막대 · 떠 있는 것(팝업 · 가리개 · 말풍선)을 뺀다.
- * 판이 아닌 감싸개가 판 여럿을 품으면(`.place-body` 등) 그 안의 판으로 내려간다 — 2안에서 하나씩 떨어지도록.
+ * 판이 아닌 감싸개가 판 여럿을 품으면(`.place-body` 등) 그 안의 판으로 내려간다.
  */
 function panelsOf(scr: HTMLElement): HTMLElement[] {
   const out: HTMLElement[] = [];
@@ -107,7 +105,8 @@ function isFlowing(el: HTMLElement): boolean {
   return pos !== 'absolute' && pos !== 'fixed';
 }
 
-const EASE_PUSH = 'cubic-bezier(.3,.7,.2,1)';
+const EASE_PUSH = 'cubic-bezier(.4,.1,.2,1)';
+const PUSH_MS = 440;
 
 /** 자리 옮김은 원래의 `transform`(가운데 맞춤 등) 위에 **더한다** — 갈아 끼우면 판이 튄다 */
 function move(el: HTMLElement, kf: Keyframe[], o: KeyframeAnimationOptions): Animation {
@@ -135,12 +134,12 @@ function withOrigin(el: HTMLElement, origin: string, ms: number): void {
 }
 
 export function installNavFx(frame: HTMLElement): () => void {
-  const mode = readMode();
-  if (mode === 'off') return () => {};
+  if (readMode() === 'off') return () => {};
 
   let snap: Snap | null = null;
-  /** 지금 건물 안에서 지나온 제목들 — 방향을 잰다 */
-  let trail: string[] = [];
+  /** 지금 건물 안에서 지나온 화면들 — 방향을 잰다. 제목이 같고 뿌리의 class만 다른 화면도 있어 둘을 함께 적는다 */
+  type Stop = { title: string; cls: string };
+  let trail: Stop[] = [];
   let trailVisit = '';
   let backs = backLabels();
 
@@ -166,7 +165,15 @@ export function installNavFx(frame: HTMLElement): () => void {
     };
   };
 
+  /** 지나온 길에서 그 화면의 마지막 자리(없으면 −1) — `strict`가 아니면 제목만 같아도 친다 */
+  const lastStop = (title: string, cls: string, strict = false): number => {
+    const exact = trail.map((x) => x.title === title && x.cls === cls).lastIndexOf(true);
+    return exact >= 0 || strict ? exact : trail.map((x) => x.title).lastIndexOf(title);
+  };
+
   const tryScreen = (): void => {
+    // 건물을 나갔다 — 남겨 두면 다시 들어와 같은 화면으로 갈 때 「뒤로」로 읽힌다
+    if (trailVisit !== (frame.dataset['visit'] ?? '')) { trail = []; trailVisit = frame.dataset['visit'] ?? ''; }
     const s = snap;
     if (!s) return;
     if (performance.now() - s.at > 1500) { snap = null; return; }
@@ -180,11 +187,12 @@ export function installNavFx(frame: HTMLElement): () => void {
     if (scr === s.scr && title === s.title && scr.className === s.cls) return;
     snap = null;
 
-    if (trailVisit !== visit) { trail = []; trailVisit = visit; }
-    if (trail.length === 0 || trail[trail.length - 1] !== s.title) trail.push(s.title);
-    const seen = trail.lastIndexOf(title);
+    const from = lastStop(s.title, s.cls);
+    if (from >= 0) trail = trail.slice(0, from + 1); else trail.push({ title: s.title, cls: s.cls });
+    // 같은 제목의 다른 꼴(class만 바뀜)은 똑같은 곳을 지났을 때만 「지나온 화면」이다
+    const seen = lastStop(title, scr.className, title === s.title);
     const back = s.backish || (seen >= 0 && seen < trail.length - 1);
-    if (seen >= 0) trail = trail.slice(0, seen + 1); else trail.push(title);
+    if (seen >= 0) trail = trail.slice(0, seen + 1); else trail.push({ title, cls: scr.className });
 
     run(s, scr, title !== s.title, back);
   };
@@ -291,56 +299,11 @@ export function installNavFx(frame: HTMLElement): () => void {
       // 진짜 판이 하나도 안 잡혔으면(판 없는 화면) 사본을 띄울 까닭이 없다
       if (news.length === 0) inc.style.visibility = 'hidden';
 
-      if (mode === 'slide') {
-        const w = fr.width;
-        const dir = back ? 1 : -1;
-        const dur = 460;
-        olds.forEach((el, i) => {
-          const o = { duration: dur, delay: i * 25, easing: EASE_PUSH, fill: 'forwards' } as const;
-          move(el, [{ transform: 'translateX(0)' }, { transform: `translateX(${dir * w}px)` }], o);
-          fade(el, [{ opacity: 1 }, { opacity: .5 }], o);
-          end = Math.max(end, dur + i * 25);
-        });
-        news.forEach((el, i) => {
-          const o = { duration: dur, delay: i * 25, easing: EASE_PUSH, fill: 'backwards' } as const;
-          move(el, [{ transform: `translateX(${-dir * w}px)` }, { transform: 'translateX(0)' }], o);
-          fade(el, [{ opacity: .5 }, { opacity: 1 }], o);
-          end = Math.max(end, dur + i * 25);
-        });
-      } else {
-        const h = fr.height;
-        olds.forEach((el, i) => {
-          // 오른쪽 위가 먼저 풀리면 왼쪽 위 못에 매달려 시계 방향으로 돈다 — 그 반대도 같다
-          const fromRight = Math.random() < .5;
-          const sgn = fromRight ? 1 : -1;
-          el.style.transformOrigin = fromRight ? '0 0' : '100% 0';
-          const dur = 760;
-          const delay = i * 110;
-          move(el, [
-            { transform: 'rotate(0deg)', easing: 'cubic-bezier(.3,.6,.4,1)' },
-            { transform: `rotate(${sgn * 11}deg)`, offset: .3, easing: 'ease-in-out' },
-            { transform: `rotate(${sgn * 8}deg)`, offset: .42, easing: 'cubic-bezier(.55,0,.9,.5)' },
-            { transform: `translateY(${Math.round(h * 1.15)}px) rotate(${sgn * 32}deg)` },
-          ], { duration: dur, delay, fill: 'forwards' });
-          end = Math.max(end, dur + delay);
-        });
-        const base = Math.min(380, olds.length * 110 + 160);
-        news.forEach((el, i) => {
-          const sgn = i % 2 ? 1 : -1;
-          const dur = 720;
-          const delay = base + i * 110;
-          el.style.transformOrigin = '50% -.6rem';
-          move(el, [
-            { transform: `translateY(-${Math.round(h * .06)}px) rotate(${sgn * -5}deg)`, easing: 'cubic-bezier(.3,.8,.4,1)' },
-            { transform: `translateY(2px) rotate(${sgn * 3}deg)`, offset: .36, easing: 'ease-in-out' },
-            { transform: `rotate(${sgn * -1.6}deg)`, offset: .58, easing: 'ease-in-out' },
-            { transform: `rotate(${sgn * .7}deg)`, offset: .78, easing: 'ease-in-out' },
-            { transform: 'rotate(0deg)' },
-          ], { duration: dur, delay, fill: 'both' });
-          fade(el, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1 }], { duration: dur, delay, fill: 'both' });
-          end = Math.max(end, dur + delay);
-        });
-      }
+      const far = (back ? 1 : -1) * frame.getBoundingClientRect().width;
+      const o = { duration: PUSH_MS, easing: EASE_PUSH, fill: 'both' } as const;
+      for (const el of olds) move(el, [{ transform: 'translateX(0)' }, { transform: `translateX(${far}px)` }], o);
+      for (const el of news) move(el, [{ transform: `translateX(${-far}px)` }, { transform: 'translateX(0)' }], o);
+      end = Math.max(end, PUSH_MS);
       timers.push(window.setTimeout(finish, end + 20));
     }));
   };

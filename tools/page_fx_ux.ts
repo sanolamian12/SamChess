@@ -7,6 +7,7 @@
  * 필요한 것: `npm run dev`(5173) · `npm run server-api`(8787). 시험 계정을 심고 끝나면 지운다.
  * - 꺾쇠가 있는 화면마다 — 사본이 한 장인가(줄마다 갈리지 않나) · 새 쪽 사본의 끝자리가 진짜와 1px 안에 겹치나
  * - 장수 상세 「아이템 설정」 — 칸 열여섯 · 빈 낱개를 누르면 쥔다 · 남이 든 낱개는 회수 확인 · 확인해도 이 판은 안 닫힌다
+ * - 건물 안 화면 전환 — 들어가면 왼쪽으로, 돌아오면 오른쪽으로 밀리나 · 끝나면 사본이 안 남나 · 나갔다 다시 들어와도 방향이 맞나
  * 하나라도 어긋나면 실패(exit 1)한다.
  */
 import { randomUUID } from 'node:crypto';
@@ -44,7 +45,7 @@ const fail = (m: string): void => { fails.push(m); console.log(`✗ ${m}`); };
 
 try {
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('samchess.navFx', 'drop'); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('samchess.navFx', 'slide'); });
   if (LANG) await page.evaluate((l) => localStorage.setItem('samchess.lang', l), LANG);
   await page.reload({ waitUntil: 'networkidle' });
   await page.click('[data-action="loginOpen"]');
@@ -71,7 +72,7 @@ try {
   const roster = { ...stored.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...base, officer: o.id, level: 1, growth: [] }])) };
   const now = Date.now();
   await saveProfileTrusted(uid, {
-    ...stored, roster, cityLevel: 2, gold: 99, tutorial: { done: [...SORTIE_TUTORIALS] }, buildings: { ...stored.buildings, market: 2, farm: 1 },
+    ...stored, roster, cityLevel: 2, gold: 99, tutorial: { done: [...SORTIE_TUTORIALS] }, buildings: { ...stored.buildings, market: 2, farm: 1, forge: 1, academy: 1, hospital: 1 },
     // 오늘 도적떼는 이미 막아 냈다 — 농지가 있으면 도적떼 방어전이 떠 화면을 덮는다
     raid: { day: raidDay(now), bandits: 1, spawnedAt: now - 60_000, grainAtSpawn: 0, status: 'won', settledAt: now - 30_000 },
     // 소속 아이콘을 보려고 — 넷째 · 다섯째는 공격대, 일곱째는 수비대, 여섯째는 농지 파수꾼.
@@ -94,10 +95,13 @@ try {
   await page.waitForSelector('[data-field="storage"] .mkt-store-grid .mkt-store-card[data-item]');
 
   await page.evaluate(() => {
-    const w = window as unknown as { __freeze: boolean };
+    const w = window as unknown as { __freeze: boolean; __push?: number[] };
     const an = Element.prototype.animate; const st = window.setTimeout.bind(window);
     Element.prototype.animate = function (this: Element, k: Keyframe[] | PropertyIndexedKeyframes | null, o?: number | KeyframeAnimationOptions) {
       const r = an.call(this, k, o);
+      // 화면 전환의 방향 — 사본의 판이 밀리는 쪽(나가는 판은 0에서, 들어오는 판은 0으로)
+      const ks = Array.isArray(k) ? k.map((x) => /^translateX\((-?[\d.]+)(px)?\)$/.exec(String(x['transform'] ?? ''))?.[1]) : [];
+      if (ks.length === 2 && ks[0] !== undefined && ks[1] !== undefined && this.closest('.scr[data-nfx-ghost]')) (w.__push ??= []).push(Math.sign(Number(ks[1]) - Number(ks[0])));
       if (w.__freeze) { r.pause(); r.currentTime = Number((o as KeyframeAnimationOptions).duration) * .5; }
       return r;
     };
@@ -177,6 +181,43 @@ try {
   await go({ name: 'collection' }); await page.waitForTimeout(1800); await film('clx', `.clx-list ${N}`); await film('clxfly', '.clx-side-arrow[data-dir="next"]');
   await go({ name: 'ranking', from: 'main' }); await page.waitForTimeout(7000); await film('rank', `.rkm-panel ${N}`);
   await go({ name: 'sortie' }); await page.waitForTimeout(7000); await film('sortie', `.mch-list ${N}`);
+
+  // ── 건물 안 화면 전환 — 들어가면 왼쪽(−1), 돌아오면 오른쪽(+1)
+  const turn = async (name: string, sel: string, want: 1 | -1, shot = false): Promise<void> => {
+    const b = page.locator(sel).last();
+    if (!await b.count()) { fail(`${name} — 누를 단추가 없다 (${sel})`); return; }
+    await page.evaluate((z) => { const w = window as unknown as { __freeze: boolean; __push: number[] }; w.__push = []; w.__freeze = z; }, shot);
+    await b.click(); await page.waitForTimeout(shot ? 500 : 900);
+    if (shot) {
+      await page.screenshot({ path: `${SHOTS}/turn-${name}.png` });
+      await page.evaluate(() => { (window as unknown as { __freeze: boolean }).__freeze = false; });
+      await page.waitForTimeout(2600);
+    }
+    const got = await page.evaluate(() => ({ push: (window as unknown as { __push: number[] }).__push, left: document.querySelectorAll('[data-nfx-ghost], [data-nfx-hide]').length }));
+    if (!got.push.length || got.push.some((d) => d !== want)) fail(`${name} — 방향 ${JSON.stringify(got.push)}, ${want}이어야 한다`);
+    else if (got.left) fail(`${name} — 사본이 ${got.left}개 남았다`);
+    else console.log(`✓ ${name} — ${want < 0 ? '← 들어간다' : '→ 돌아온다'} (판 ${got.push.length})`);
+  };
+  const BACK = '[data-action="backBottom"], [data-action="backHome"], [data-action="admitBack"], [data-action="guardsBack"], .scr:not([data-nfx-ghost]) .cmd-panel .btn:last-of-type';
+  const enter = async (x: unknown): Promise<void> => { await go({ name: 'main' }); await page.waitForTimeout(400); await go(x); await page.waitForTimeout(1500); };
+  const act = (a: string): string => `.scr:not([data-nfx-ghost]) [data-action="${a}"]`;
+  for (const [nm, x, a] of [
+    ['궁궐-도시관리', { name: 'place', place: 'palace' }, 'city'], ['궁궐-장수일람', { name: 'place', place: 'palace' }, 'officers'],
+    ['병영-부대편집', { name: 'place', place: 'barracks' }, 'editSquad'], ['병영-튜토리얼', { name: 'place', place: 'barracks' }, 'tutorial'],
+    ['농지-보초병', { name: 'building', building: 'farm' }, 'openGuards'], ['대장간-연구', { name: 'building', building: 'forge' }, 'openResearch'],
+    ['태학-연구', { name: 'building', building: 'academy' }, 'openResearch'], ['병원-입원', { name: 'building', building: 'hospital' }, 'admit'],
+    ['대자보-순위', { name: 'board' }, 'ranking'], ['대자보-컬렉션', { name: 'board' }, 'collection'],
+    ['장터-물자', { name: 'market' }, 'openGoods'],
+  ] as const) {
+    await enter(x); await turn(nm, act(a), -1, true);
+    if (a === 'ranking') await page.waitForTimeout(6000);
+    await turn(`${nm}-뒤로`, BACK, 1, a === 'city');
+  }
+  // 두 겹 들어갔다 나오기 · 안에서 곧장 나갔다 다시 들어가기(지난 길이 남으면 「뒤로」로 읽힌다)
+  await enter({ name: 'market' });
+  await turn('장터-아이템', act('openItems'), -1); await turn('장터-보관함', act('openStorage'), -1);
+  await turn('장터-보관함-뒤로', BACK, 1); await turn('장터-아이템-뒤로', BACK, 1); await turn('장터-아이템-또', act('openItems'), -1);
+  await enter({ name: 'market' }); await turn('장터-나갔다 다시', act('openItems'), -1);
   if (errors.length) fail(`화면 오류 — ${errors.join(' / ')}`);
   console.log(fails.length ? `실패 ${fails.length}건` : `모두 통과 — 사진 ${SHOTS}`);
   if (fails.length) process.exitCode = 1;
