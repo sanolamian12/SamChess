@@ -350,7 +350,7 @@ function useStorageRows(box: React.RefObject<HTMLElement | null>): number {
 /** 정렬 기준 넷 (2026-11-28 기획자) — 초록이 자연스러운 순서: 구매일은 최근 것이 위, 이름은 가나다(알파벳)순, 값은 비싼 것이 위, 지급은 지급된 것이 위 */
 type StoreCol = 'bought' | 'name' | 'price' | 'given';
 
-function sortUnits(units: readonly MarketUnit[], key: StoreCol, flip: boolean): MarketUnit[] {
+export function sortUnits(units: readonly MarketUnit[], key: StoreCol, flip: boolean): MarketUnit[] {
   const name = (u: MarketUnit): string => itemName(itemById.get(u.item)!);
   const primary = (a: MarketUnit, b: MarketUnit): number => {
     switch (key) {
@@ -363,6 +363,34 @@ function sortUnits(units: readonly MarketUnit[], key: StoreCol, flip: boolean): 
   // 같으면 이름순 → 최근 것 (뒤집어도 그대로 — 뒤집는 것은 고른 기준뿐이다)
   return [...units].sort((a, b) => (flip ? -primary(a, b) : primary(a, b))
     || name(a).localeCompare(name(b)) || (b.boughtAt ?? 0) - (a.boughtAt ?? 0));
+}
+
+/** 보관함의 그림 한 칸 — 둥근 금테 그림, 지급한 것은 오른쪽 아래에 그 장수의 얼굴 배지. 장수 상세의 「아이템 설정」(`HeldPicker`)도 이것을 쓴다 */
+export function StoreArt({ item, holder }: { item: ItemData; holder: OfficerId | null }): React.JSX.Element {
+  return (
+    <span className="mkt-store-art">
+      <ItemArt item={item} />
+      {holder && (
+        <span className="mkt-store-face" data-field="holder" data-holder={holder}>
+          <OfficerArt officer={holder} primary="portrait" className="mkt-store-face-img" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** [아이템 회수] 확인 — 보관함과 장수 상세의 「아이템 설정」이 함께 쓴다 */
+export function RevokeModal({ officer, item, onConfirm, onClose }: {
+  officer: OfficerId; item: ItemData | undefined; onConfirm: () => void; onClose: () => void;
+}): React.JSX.Element {
+  return (
+    <ConfirmModal title={t('market.storage.revokeTitle')} field="revokeItem" allLang={`${officer}<${item?.id ?? ''}`}
+      onConfirm={onConfirm} onClose={onClose}>
+      <p className="mkt-confirm-lead">
+        {t('market.storage.revokeAsk', { officer: pickOfficerNameById(officer, officer), item: item ? itemName(item) : '' })}
+      </p>
+    </ConfirmModal>
+  );
 }
 
 /**
@@ -393,14 +421,7 @@ function StoreCard({ item, holder, boughtAt, measure, onClick }: {
       tabIndex={measure ? -1 : undefined}
       onClick={onClick}
     >
-      <span className="mkt-store-art">
-        <ItemArt item={item} />
-        {holder && (
-          <span className="mkt-store-face" data-field="holder" data-holder={holder}>
-            <OfficerArt officer={holder} primary="portrait" className="mkt-store-face-img" />
-          </span>
-        )}
-      </span>
+      <StoreArt item={item} holder={holder} />
       <span className="mkt-store-nm">{itemName(item)}</span>
     </button>
   );
@@ -570,20 +591,8 @@ export function ItemStorage({ profile, onChange, onBack }: {
 
       {/* [아이템 회수] — 대장간의 [장비 회수]처럼 한 번 묻는다 */}
       {revoking && (
-        <ConfirmModal
-          title={t('market.storage.revokeTitle')}
-          field="revokeItem"
-          allLang={`${revoking}<${revokingItem?.id ?? ''}`}
-          onConfirm={() => { onChange(uncarryItem(profile, revoking)); setRevoking(null); }}
-          onClose={() => setRevoking(null)}
-        >
-          <p className="mkt-confirm-lead">
-            {t('market.storage.revokeAsk', {
-              officer: pickOfficerNameById(revoking, revoking),
-              item: revokingItem ? itemName(revokingItem) : '',
-            })}
-          </p>
-        </ConfirmModal>
+        <RevokeModal officer={revoking} item={revokingItem}
+          onConfirm={() => { onChange(uncarryItem(profile, revoking)); setRevoking(null); }} onClose={() => setRevoking(null)} />
       )}
     </>
   );

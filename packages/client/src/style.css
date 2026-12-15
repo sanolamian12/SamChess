@@ -5641,6 +5641,7 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
    ★ **두 곳의 자르기 값은 함께 고친다** — 2026-10-19에 간판 쪽만 `12% 11%`로 고쳤더니 입장 팝업(이 판 안)의 [입장]은
    이 규칙(세기가 같고 파일에서 더 아래)이 이겨 옛 값 그대로였다. 화면에선 「패널 안 단추만 안 바뀌었다」로만 보였다.
    우편함(죽간 종이, `.mail-modal`)의 [닫기]도 같은 그림이다(2026-10-23 기획자 — 환경설정의 [닫기]와 같게). */
+.modal.mkt-confirm .btn.primary,
 .modal.mod-plank .btn.primary,
 .modal.mail-modal > .btn.primary {
   background: transparent; background-size: 100% 100%;
@@ -6278,47 +6279,21 @@ button.sql-row:hover { background: #3a2c1e14; }
   font-size: .9rem; line-height: 1.3; height: 2.6em; color: #cbb98f;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-/* 병기 | 아이템 — 동전 둘이 패널 폭을 1:1로(2026-11-17 기획자). 고른 쪽은 동전에 금빛 네온 · 글자가 빛나고, 안 고른 쪽은 잿빛으로 가라앉는다 */
-.sqh-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
-.sqh-tab {
-  /* 동전은 왼쪽 끝, 이름은 남은 폭의 가운데 한 줄 — 어느 언어도 두 줄로 안 접힌다(2026-11-17 기획자). 테는 금테 둘째(`frame-gold-2`) */
-  display: flex; align-items: center; justify-content: flex-start; gap: .35rem; min-width: 0; padding: .1rem .3rem;
-  font: inherit; cursor: pointer; background: #00000059; border-radius: 0;
-  border: .155rem solid transparent; border-image: url(ui/frame-gold-2.png) 4% stretch;   /* .22 × 0.7 (2026-11-17 기획자) */
+/* 아이템 설정의 종이(2026-12-15 기획자) — 대자보 종이를 통째로, 넷 × 넷 그림. 꺾쇠는 종이 위아래 끝 가운데에 걸친다(종이엔 테가 없다).
+   목판 안이라 판이 자르지 않게 하고, 쪽을 넘겨도 높이가 안 흔들리게 빈 칸도 자리를 지킨다 */
+.sqh-paper {
+  position: relative; --page-arrow-bar: -.2rem; --store-art: 3.3rem; margin: .55rem 0 .65rem;
+  padding: 1.15rem 1.1rem 1.15rem 1.2rem; background: url(ui/panel-board-paper-wide.png) center / 100% 100% no-repeat;
 }
-.sqh-tab .gic { flex: none; }
-.sqh-tab .gic img { height: 2.3rem; width: auto; filter: grayscale(.8) brightness(.6); transition: filter .15s; }
-/*
- * 속판 — 병기는 [책략 확인](`btn-battle-intel`, 쪽빛), 아이템은 [준비완료](`btn-battle-ready`, 비취)의 **안쪽 색 판만**(2026-11-17 기획자).
- * 그림을 키워 안쪽 판(820×200 중 x 80–736 · y 36–160, 잰 값)만 상자에 들게 민다 — 놋쇠 축 · 쇠테는 상자 밖으로 나가 안 보인다.
- * 테는 그대로 금테(`frame-gold-2`). 안 고른 쪽은 속판 위에 어둠을 한 겹(안쪽 그림자) 덮어 가라앉힌다
- */
-.sqh-tab[data-tab] { background-clip: padding-box; background-repeat: no-repeat; background-size: 125% 161%; background-position: 48.8% 47.6%; }
-.sqh-tab[data-tab="weapon"] { background-image: url(ui/btn-battle-intel.png); }
-.sqh-tab[data-tab="item"] { background-image: url(ui/btn-battle-ready.png); }
-.sqh-tab:not(.on) { box-shadow: inset 0 0 0 10rem #0000008c; }
-.sqh-tab:hover:not(.on) { box-shadow: inset 0 0 0 10rem #00000059; }
-.sqh-tab.on .gic img { filter: drop-shadow(0 0 .25rem #f0c674) drop-shadow(0 0 .5rem #f0c674aa); }
-.sqh-tab:hover:not(.on) .gic img { filter: grayscale(.4) brightness(.8); }
-.sqh-tab-lbl {
-  flex: 1 1 auto; min-width: 0; text-align: center;
-  font-size: .9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
-  color: #8f8573; text-shadow: 0 1px 2px #000c; transition: color .15s;
-}
-.sqh-tab.on .sqh-tab-lbl { color: #f6dc9a; text-shadow: 0 0 .35rem #f0c674aa, 0 1px 2px #000c; }
-.sqh-tab:hover:not(.on) .sqh-tab-lbl { color: #c4b89c; }
-.sqh-grid {
-  /* 넷 × 두 줄 = 한 쪽 8칸, 아래 쪽 줄(2026-11-17 기획자 — 장터 아이템 16종 · 병기 15종이 두 쪽에). 높이는 두 줄에 고정 */
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); gap: .4rem .3rem; align-content: start;
-  min-height: 9.4rem; padding: .15rem;
-}
-.sqh-none { grid-column: 1 / -1; margin: auto 0; text-align: center; font-size: .9rem; color: #cbb98f; }
-.sqh-cell { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .2rem 0; cursor: pointer; font: inherit; background: none; border: 0; min-width: 0; }
-.sqh-cell .sqh-tile { width: 3rem; height: 3rem; }
-.sqh-cell:not(:disabled):hover .sqh-tile { filter: brightness(1.15); }
-.sqh-cell[data-on="1"] .sqh-tile { box-shadow: 0 0 .45rem #f0d48acc, inset 0 0 .35rem #f0d48a66; }
-.sqh-cell:disabled { opacity: .4; cursor: not-allowed; }
-.sqh-cap { max-width: 100%; font-size: .9rem; color: #e6d5a8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sqh-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(var(--store-art) + .35rem); gap: .1rem; place-items: center; }
+.sqh-cell { display: block; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; line-height: 0; border-radius: 50%; }
+.sqh-cell:hover { filter: brightness(1.12); }
+/* 남이 든 것은 잿빛(보관함 카드와 같다), 지금 이 장수가 든 것은 제 색 + 금빛 고리 */
+.sqh-cell[data-assigned="1"]:not([data-on="1"]) .mkt-store-art > .c-art { filter: grayscale(1); }
+.sqh-cell[data-on="1"] .mkt-store-art > .c-art { box-shadow: 0 0 0 .14rem #c8861c, 0 0 .6rem .15rem #f0b040; }
+.sqh-paper .mkt-store-face { width: 1.8rem; height: 1.8rem; left: auto; right: -.45rem; }   /* 칸이 좁아 이웃을 안 덮을 만큼 */
+.sqh-slot { width: var(--store-art); height: var(--store-art); box-sizing: border-box; border: .1rem dashed #8a6a3e55; border-radius: 50%; }
+.sqh-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 1.5rem; text-align: center; font-size: .95rem; font-weight: 700; color: #5a4128; }
 /* 남은 글자 머리(등급·이름·레벨)도 **겹치기 전에 잘린다** — 아이콘으로 바꾼 셋
    말고는 칸이 넉넉하지만, 열 언어 중 무엇이 길지는 다 세어 보기 전에는 모른다 */
 

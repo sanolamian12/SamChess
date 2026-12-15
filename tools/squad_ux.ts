@@ -89,7 +89,7 @@ try {
   const roster = { ...p.roster };
   for (const id of own) roster[id] = newInstance(id);
   const now = Date.now();
-  roster[own[1]!] = { ...roster[own[1]!]!, injuredAt: now };
+  roster[own[1]!] = { ...roster[own[1]!]!, injuredAt: now, wounds: { duel: true } };
   const atkPicks: RosterPick[] = [
     { piece: 'King', officer: own[0]! }, { piece: 'Rock', officer: own[1]! }, { piece: 'Queen', officer: own[2]! },
   ];
@@ -133,6 +133,7 @@ try {
   ok('메인');
 
   const toBarracks = async (): Promise<void> => {
+    await page.waitForSelector('.intro-enter', { state: 'detached' });   // 건물에서 나올 때의 인트로가 메인을 덮는 동안의 클릭은 건너뛰기로 먹힌다
     await page.click('.scr-main [data-place="barracks"]', { force: true });
     await page.waitForSelector('.scr-place-barracks [data-action="editSquad"][data-role="defense"]');
   };
@@ -318,48 +319,19 @@ try {
   await shot('08-card');
   await page.click('.ofcard [data-action="heldOpen"]');
   await page.waitForSelector('[data-modal="heldPick"]');
-  // 처음 탭은 병기(병기를 들었다) — 든 병기가 켜진다
-  if (await page.getAttribute('[data-modal="heldPick"] .sqh-tab[data-on="1"]', 'data-tab') !== 'weapon') fail('병기를 든 장수인데 병기 탭으로 안 열린다');
-  if (await page.getAttribute('[data-modal="heldPick"] .sqh-cell[data-equip="dae-gam-do"]', 'data-on') !== '1') fail('고르기 팝업의 병기 탭에서 든 병기가 안 켜진다');
-  // 한 쪽에 넷 × 두 줄 = 8, 병기 15종은 두 쪽. 「n개」 — 전부 하나씩(대감도는 이 장수가 든 그 하나)
-  const cellsOf = () => page.$$eval('[data-modal="heldPick"] .sqh-cell', (els) => els.map((e) => (e.querySelector('.sqh-cap') as HTMLElement).textContent ?? ''));
-  const pg = await page.$eval('[data-modal="heldPick"] [data-field="heldPager"]', (e) => `${(e as HTMLElement).dataset.page}/${(e as HTMLElement).dataset.pages}`);
-  if (pg === '2/2') await page.click('[data-modal="heldPick"] [data-action="heldPrevPage"]');   // 든 병기가 둘째 쪽이면 거기서 열린다
-  const p1 = await cellsOf();
-  const grid1 = await page.$eval('[data-modal="heldPick"] .sqh-grid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
-  const box1 = await page.$eval('[data-modal="heldPick"] .modal', (m) => m.getBoundingClientRect().height);
-  await page.click('[data-modal="heldPick"] [data-action="heldNextPage"]');
-  const p2 = await cellsOf();
-  const box2 = await page.$eval('[data-modal="heldPick"] .modal', (m) => m.getBoundingClientRect().height);
-  await page.click('[data-modal="heldPick"] [data-action="heldPrevPage"]');
-  if (!pg.endsWith('/2') || p1.length !== 8 || p2.length !== EQUIPMENT.length - 8 || grid1 !== 4) fail(`쪽 ${pg} · 칸 ${p1.length}+${p2.length} · 열 ${grid1} — 넷 × 두 줄, 두 쪽이어야`);
-  if ([...p1, ...p2].some((c) => c !== S('squad.items.left', { n: 1 }))) fail(`병기 칸 글자가 [${[...p1, ...p2].join(',')}]다 — 전부 「${S('squad.items.left', { n: 1 })}」여야`);
-  if (Math.abs(box1 - box2) > 1) fail(`쪽을 넘기자 팝업 높이가 ${box1} → ${box2}로 바뀐다`);
-  {
-    // 탭 — 동전은 왼쪽 끝 · 이름은 열 언어 어디서도 한 줄, 「…」로 안 잘린다 · 금테 (2026-11-17 기획자)
-    const names = ALL_STRINGS.map(({ lang, j }) => ({ lang, labels: ['squad.held.tab.weapon', 'squad.held.tab.item'].map((k) => j[k] ?? KO[k]!) }));
-    const tabs = await page.evaluate((all) => {
-      const tabEls = [...document.querySelectorAll('[data-modal="heldPick"] .sqh-tab')] as HTMLElement[];
-      const lbls = tabEls.map((e) => e.querySelector('.sqh-tab-lbl') as HTMLElement);
-      const keep = lbls.map((l) => l.textContent);
-      const cut = all.flatMap((n) => n.labels.map((text, i) => {
-        lbls[i]!.textContent = text;
-        return lbls[i]!.scrollWidth > lbls[i]!.clientWidth + 0.5 || lbls[i]!.getClientRects().length > 1 ? `${n.lang}:${text}` : null;
-      }).filter((x): x is string => x !== null));
-      lbls.forEach((l, i) => { l.textContent = keep[i]!; });
-      const left = tabEls.every((e) => (e.querySelector('.gic') as HTMLElement).getBoundingClientRect().left - e.getBoundingClientRect().left < 12);
-      const frame = tabEls.map((e) => getComputedStyle(e).borderImageSource);
-      // 쪽 넘김 단추 — 화살표 목판(`::before`) 한 장만. 단추 자체의 배경 · 테 그림은 없다
-      const pgs = [...document.querySelectorAll('[data-modal="heldPick"] .pg-btn')].map((b) => {
-        const cs = getComputedStyle(b);
-        return `${cs.backgroundImage}|${cs.borderImageSource}|${getComputedStyle(b, '::before').backgroundImage.includes('pager-next') ? 'arrow' : '-'}`;
-      });
-      return { cut, left, frame, pgs };
-    }, names);
-    if (tabs.cut.length) fail(`탭 이름이 잘린다 — ${tabs.cut.join(', ')}`);
-    if (!tabs.left || !tabs.frame.every((f) => f.includes('frame-gold-2'))) fail(`탭 — 동전 왼쪽 ${tabs.left} · 금테 ${tabs.frame.join(' / ')}`);
-    if (tabs.pgs.some((x) => x !== 'none|none|arrow')) fail(`쪽 넘김 단추에 그림이 겹친다 — ${tabs.pgs.join(' / ')}`);
-  }
+  // 병기 · 아이템을 안 가르는 4 × 4 종이 판 (2026-12-15) — 든 낱개가 있는 쪽부터 열리고 그 칸이 켜진다. 쪽 넘김 · 회수 확인은 `look:pageFx`가 본다
+  if (await page.getAttribute('[data-modal="heldPick"] .sqh-cell[data-on="1"]', 'data-item') !== 'dae-gam-do') fail('아이템 설정에서 든 병기가 안 켜진다');
+  if (await page.$$eval('[data-modal="heldPick"] .sqh-cell, [data-modal="heldPick"] .sqh-slot', (e) => e.length) !== 16) fail('아이템 설정의 칸이 열여섯이 아니다');
+  /** 안 든 탕약이 보일 때까지 쪽을 넘겨 누른다 */
+  const pickTangyak = async (): Promise<void> => {
+    const cell = page.locator('[data-modal="heldPick"] .sqh-cell[data-item="tang-yak"][data-assigned="0"]').first();
+    for (const dir of ['prev', 'prev', 'prev', 'next', 'next', 'next']) {
+      if (await cell.count()) break;
+      const arrow = page.locator(`[data-modal="heldPick"] .page-arrow[data-dir="${dir}"]:not([disabled])`);
+      if (await arrow.count()) await arrow.click();
+    }
+    await cell.click();
+  };
   {
     // 칸마다 후광 · 머리 「보유」는 지닌 것 칸 위, 「회수」는 회수 칸 위 (2026-11-17 기획자)
     const look = await page.evaluate(() => {
@@ -387,13 +359,10 @@ try {
   const top3 = await nameTop();
   await page.$eval('[data-modal="heldPick"] [data-field="heldText"]', (e) => { e.textContent = (e as HTMLElement).dataset.keep ?? ''; });
   if (Math.abs(top1 - top2) > 0.5 || Math.abs(top1 - top3) > 0.5) fail(`설명 길이에 따라 이름 줄이 움직인다 — ${top1} / ${top2} / ${top3}`);
-  if (!heldTxt || heldTxt === S('squad.held.tab.weapon') || heldTxt === S('squad.held.tab.item') || heldTxt === S('squad.held.tapGive')) fail(`지닌 것 밑 줄이 「${heldTxt}」다 — 효과 설명이어야`);
+  if (!heldTxt || heldTxt === S('squad.held.tapGive')) fail(`지닌 것 밑 줄이 「${heldTxt}」다 — 효과 설명이어야`);
   await page.waitForTimeout(500);
   await shot('09-held-weapon');
-  await page.click('[data-modal="heldPick"] .sqh-tab[data-tab="item"]');
-  const itemCaps = await page.$eval('[data-modal="heldPick"] .sqh-cell[data-item="tang-yak"] .sqh-cap', (e) => e.textContent);
-  if (itemCaps !== S('squad.items.left', { n: 2 })) fail(`탕약 칸이 「${itemCaps}」다 — 둘`);
-  await page.click('[data-modal="heldPick"] .sqh-cell[data-item="tang-yak"]');
+  await pickTangyak();
   await page.waitForTimeout(150);
   if (await page.getAttribute('[data-modal="heldPick"] .sqh-now [data-field="heldTile"]', 'data-held') !== 'tang-yak') fail('탕약을 골랐는데 고정 칸이 안 바뀐다');
   // 오른쪽 회수 — 누르면 비었음, 빈손이어도 눌린다(아무 일 없음)
@@ -404,7 +373,7 @@ try {
   if (!await page.isEnabled('[data-modal="heldPick"] [data-action="heldRevoke"]')) fail('빈손인데 회수 단추가 꺼졌다');
   await page.waitForTimeout(300);
   await shot('10-held-empty');
-  await page.click('[data-modal="heldPick"] .sqh-cell[data-item="tang-yak"]');
+  await pickTangyak();
   await page.waitForTimeout(150);
   await shot('11-held-item');
   // [설정 완료] — 바뀌었으면 「적용되었습니다」 미니 팝업 → [확인]으로 카드에 (2026-11-17 기획자)
@@ -429,7 +398,7 @@ try {
   if (await page.getAttribute('.sqe-row[data-piece="King"] [data-field="held"] .sqe-item', 'data-item') !== 'tang-yak') fail('King 줄 병기구 칸에 탕약이 안 보인다');
   // 계정에는 아직 안 얹혔다 — 초안이다(얹는 것은 [저장])
   if ((await profileNow()).marketCarry?.[own[0]!] !== 'dae-gam-do') fail('[부대 배치하기] 전에 아이템이 계정에 얹혔다 — 초안이어야');
-  ok(`카드 단추 [${cardActs}] · 병기 두 쪽 ${p1.length}+${p2.length} · 탕약 → 회수 → 탕약 · 줄에 탕약 · 계정은 아직 대감도`);
+  ok(`카드 단추 [${cardActs}] · 칸 열여섯 · 탕약 → 회수 → 탕약 · 줄에 탕약 · 계정은 아직 대감도`);
 
   step('부대원 빼기 — Queen 카드의 [해제하기] → 맨 위 줄 경고 · [부대 배치하기]가 곧장 저장(덜 찬 부대)');
   await page.click('.sqe-row[data-row="2"][data-officer]');

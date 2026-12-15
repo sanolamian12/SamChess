@@ -58,6 +58,7 @@
     "look:online": "node --experimental-strip-types --env-file=.env tools/online_look.ts",
     "look:forge": "node --experimental-strip-types --env-file=.env tools/forge_research_ux.ts",
     "look:items": "node --experimental-strip-types --env-file=.env tools/item_shop_look.ts",
+    "look:pageFx": "node --experimental-strip-types --env-file=.env tools/page_fx_ux.ts",
     "look:storage": "node --experimental-strip-types --env-file=.env tools/storage_look.ts",
     "look:city": "node --experimental-strip-types --env-file=.env tools/city_screen_look.ts",
     "smoke:academy-ux": "node --experimental-strip-types --env-file=.env tools/academy_ux.ts",

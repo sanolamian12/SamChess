@@ -64,7 +64,8 @@ import { OfficerDetailModal } from './OfficerDetail.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { GameIcon, HealthIcon } from './GameIcon.tsx';
 import { SquadDeployScreen } from './SquadDeployScreen.tsx';
-import { Pager } from './PagerButton.tsx';
+import { PageArrow } from './PageArrow.tsx';
+import { RevokeModal, StoreArt, sortUnits } from './market/ItemShop.tsx';
 import { GarrisonPolicyScreen } from './GarrisonPolicyScreen.tsx';
 import { ROLE_BADGE } from './SquadListScreen.tsx';
 import { DutyChangeModal } from './DutyChange.tsx';
@@ -122,7 +123,7 @@ function slotsOf(squad: Squad): Slot[] {
  */
 export type HeldOp =
   | { officer: OfficerId; kind: 'none' }
-  | { officer: OfficerId; kind: 'item'; item: string };
+  | { officer: OfficerId; kind: 'item'; item: string; /** 누른 낱개의 구매 시각 — 그 칸에 얼굴 배지가 붙는다(`marketCarryAt`) */ boughtAt?: number };
 
 /** 초안 — 부대원 · 배치(만들 때의 부대원과 함께) · 방침 · 아이템 */
 interface Draft {
@@ -144,7 +145,7 @@ const picksOf = (slots: readonly Slot[]): RosterPick[] =>
 export function applyHeld(profile: PlayerProfile, op: HeldOp): PlayerProfile {
   if (op.kind === 'none') return uncarryItem(profile, op.officer);
   if (profile.marketCarry?.[op.officer] === op.item || !canCarryItem(profile, op.officer, op.item).ok) return profile;
-  return carryItem(profile, op.officer, op.item);
+  return carryItem(profile, op.officer, op.item, op.boughtAt);
 }
 
 /** 아이템의 이름 · 효과 — 장터 품목이든 병기든 같은 규약(`nameI18n?.[lang] ?? name`)이라 갈래를 안 가른다 */
@@ -702,23 +703,26 @@ function HeldTile({ profile, officer }: { profile: PlayerProfile; officer: Offic
 }
 
 /**
- * 병기 · 아이템 고르기 — 장수 카드의 [아이템] (2026-11-17 기획자).
+ * 아이템 설정 — 장수 카드의 [아이템] (2026-11-17 기획자 · 2026-12-15 보관함 꼴로 다시 짬).
  *
  * ```
- * ┌ 목판 ─────────────────────────┐
- * │  「가후」의 병기 · 아이템         │
- * │  [지닌 것 칸]  대감도      [회수] │  ← 고정 칸 · 오른쪽 끝 회수(글자 없이 그림만, 언제나 눌린다)
- * │  (◉ 병기)      (◉ 아이템)       │  ← 동전 토글, 폭 1:1
- * │  ▣ ▣ ▣ ▣ / ▣ ▣ ▣ ▣  ‹ 1/2 ›     │  ← 보유한 것 그림 목록(종류마다 한 칸 · 「n개」, 쪽마다 8) — 누르면 지급
- * │  [ 뒤로 가기 ]                   │
- * └──────────────────────────────┘
+ * ┌ 목판 ────────────────┐
+ * │      아이템 설정        │
+ * │ [지닌 것] 대감도   [회수] │  ← 고정 칸 · 오른쪽 끝 회수(글자 없이 그림만, 언제나 눌린다)
+ * │ ┌ 종이 ── ︽ ───────┐ │
+ * │ │ ◉ ◉ ◉ ◉  (넷 × 넷) │ │  ← 보관함의 낱개(병기 · 아이템을 안 가른다). 이름 없이 그림만, 지급된 것은 얼굴 배지
+ * │ └──────── ︾ ───────┘ │
+ * │ [ 설정 완료 ]            │
+ * └──────────────────────┘
  * ```
  *
- * 고른 것은 초안으로 쌓이고(`HeldOp`) 화면은 초안을 얹은 계정(`work`)을 다시 그린다 — 고정 칸 · 남은 수 · 「누가 쥐고 있나」가 곧바로 바뀐다.
- * 계정에 얹히는 것은 [변경내용 저장] 때다.
+ * 빈 낱개를 누르면 곧장 쥔다(들고 있던 것은 보관함으로). **누가 든 낱개**를 누르면 장터 보관함과 같은 [아이템 회수] 확인이 뜬다.
+ * 차례도 보관함의 처음 정렬(최근에 산 것이 위) 그대로다 — 쥐거나 거둬도 칸이 안 옮겨 다닌다.
+ *
+ * 고른 것은 초안으로 쌓이고(`HeldOp`) 화면은 초안을 얹은 계정(`work`)을 다시 그린다 — 계정에 얹히는 것은 [변경내용 저장] 때다.
  */
-/** 고르기 팝업 한 쪽의 칸 수 — 넷 × 두 줄 */
-const HELD_PAGE = 8;
+/** 한 쪽의 칸 수 — 넷 × 넷 */
+const HELD_PAGE = 16;
 
 export function HeldPicker({ profile, officer, onPick, onClose }: {
   /** 초안을 얹은 계정 */
@@ -729,29 +733,17 @@ export function HeldPicker({ profile, officer, onPick, onClose }: {
 }): React.JSX.Element {
   useLang();
   const carrying = profile.marketCarry?.[officer];
-  // 병기 | 아이템 탭은 **보관함의 갈래**다 — 둘 다 보관함의 1회용 낱개이고 같은 길(`marketCarry`)로 든다(2026-11-28 대장간 연구 개편).
-  // 종류마다 한 칸 · 「n개」는 아무도 안 든 남은 수
-  const owned = [...new Set(marketUnits(profile).map((u) => u.item))];
-  const weapons = owned.filter((id) => itemById.get(id)?.source === 'forge');
-  const items = owned.filter((id) => itemById.get(id)?.source !== 'forge');
-  const [tab, setTab] = useState<'weapon' | 'item'>(carrying && itemById.get(carrying)?.source === 'forge' ? 'weapon' : carrying ? 'item' : 'weapon');
-  const myWeapon = carrying && weapons.includes(carrying) ? carrying : null;
-  const left = (item: string): number =>
-    marketHeldCount(profile, item) - carriedCount(profile, item) + (carrying === item ? 1 : 0);
-  // 한 쪽에 넷 × 두 줄 = 8 — 장터 아이템 16종 · 병기 15종이 두 쪽에 든다(2026-11-17 기획자: 두 줄 + 쪽 줄 = 세 줄).
-  // 탭을 열면 지금 지닌 것이 있는 쪽부터
-  const list = (k: 'weapon' | 'item'): string[] => (k === 'weapon' ? weapons : items);
-  const pageOf = (k: 'weapon' | 'item'): number => {
-    const i = list(k).indexOf((k === 'weapon' ? myWeapon : carrying) ?? '');
-    return i < 0 ? 0 : Math.floor(i / HELD_PAGE);
-  };
-  const [page, setPage] = useState(() => pageOf(tab));
-  const pickTab = (k: 'weapon' | 'item'): void => { setTab(k); setPage(pageOf(k)); };
-  const pageCount = Math.max(1, Math.ceil(list(tab).length / HELD_PAGE));
-  const onPage = (xs: string[]): string[] => xs.slice(page * HELD_PAGE, (page + 1) * HELD_PAGE);
+  const units = sortUnits(marketUnits(profile), 'bought', false);
+  const pageCount = Math.max(1, Math.ceil(units.length / HELD_PAGE));
+  // 열 때는 지금 지닌 것이 있는 쪽부터
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(units.findIndex((u) => u.holder === officer) / HELD_PAGE)));
+  const shown = Math.min(page, pageCount - 1);
+  const cells = Array.from({ length: HELD_PAGE }, (_, i) => units[shown * HELD_PAGE + i] ?? null);
+  /** [아이템 회수] 확인 중인 장수 */
+  const [revoking, setRevoking] = useState<OfficerId | null>(null);
   const heldId = heldFor(profile, officer);
   // [설정 완료] — 연 때와 지닌 것이 달라졌으면 「저장되었습니다」 미니 팝업 → [확인]으로 카드에, 그대로면 곧장 카드에 (2026-11-17 기획자).
-  // 비교는 「무엇을 쥐었나」(병기는 자루까지) — 바꿨다 되돌린 것은 바뀐 것이 아니다
+  // 비교는 「무엇을 쥐었나」— 바꿨다 되돌린 것은 바뀐 것이 아니다
   const nowKey = carrying ?? '';
   const [openedKey] = useState(nowKey);
   const [savedNote, setSavedNote] = useState(false);
@@ -762,9 +754,10 @@ export function HeldPicker({ profile, officer, onPick, onClose }: {
   const heldName = heldItem ? itemName(heldItem) : null;
 
   return (
+    <>
     <div className="modal-back" data-modal="heldPick" onClick={finish}>
       <div className="modal mod-plank sqh-pick" onClick={(e) => e.stopPropagation()}>
-        <p className="modal-ttl">{t('squad.held.title', { officer: pickOfficerNameById(officer, officer) })}</p>
+        <p className="modal-ttl">{t('squad.held.title')}</p>
         {/* 고정 칸 — 왼쪽은 지금 지닌 것, 오른쪽 끝은 회수(같은 크기 · 글자 없이 그림만 — 2026-11-17 기획자).
             회수는 **언제나 눌린다** — 빈손이면 아무 일도 없다(초안에 빈 수를 쌓으면 「저장하지 않고 나갈까요?」가 괜히 뜬다) */}
         {/* 머리 한 줄 — 왼쪽 「보유」(지닌 것 칸 위) · 오른쪽 「회수」(회수 칸 위) (2026-11-17 기획자) */}
@@ -782,45 +775,27 @@ export function HeldPicker({ profile, officer, onPick, onClose }: {
             <span className="sqh-tile"><GameIcon name="equip-revoke" label={t('forge.assign.revoke')} /></span>
           </button>
         </div>
-        {/* 병기 | 아이템 — 동전 둘(`ic_equip_tab_*`, 회수 단추와 같은 메달)이 패널 폭을 1:1로. 고른 쪽은 동전에 금빛 네온 · 글자가 빛난다
-            (2026-11-17 기획자 — 남군 · 북군 반반 판에서 바꿨다) */}
-        <div className="sqh-tabs" role="tablist">
-          {(['weapon', 'item'] as const).map((k) => (
-            <button key={k} className={`sqh-tab${tab === k ? ' on' : ''}`} role="tab" aria-selected={tab === k}
-              data-tab={k} data-on={tab === k ? '1' : '0'} onClick={() => pickTab(k)}>
-              <GameIcon name={k === 'weapon' ? 'equip-tab-weapon' : 'equip-tab-item'} label="" />
-              <span className="sqh-tab-lbl">{t(k === 'weapon' ? 'squad.held.tab.weapon' : 'squad.held.tab.item')}</span>
-            </button>
-          ))}
-        </div>
-        <div className="sqh-grid" data-tab={tab}>
-          {tab === 'weapon' && (weapons.length === 0 ? <p className="sqh-none">{t('squad.held.noWeapon')}</p> : onPage(weapons).map((id) => {
-            const equip = itemById.get(id)!;
-            const n = left(id);
-            const mine = myWeapon === id;
-            return (
-              <button key={id} className="sqh-cell" data-equip={id} data-on={mine ? '1' : '0'} disabled={!mine && n <= 0} title={itemName(equip)}
-                onClick={() => (mine ? undefined : onPick({ officer, kind: 'item', item: id }))}>
-                <span className="sqh-tile"><HeldArt id={id} /></span>
-                <span className="sqh-cap">{t('squad.items.left', { n: Math.max(0, n) })}</span>
-              </button>
-            );
-          }))}
-          {tab === 'item' && (items.length === 0 ? <p className="sqh-none">{t('squad.held.noItem')}</p> : onPage(items).map((id) => {
-            const item = itemById.get(id)!;
-            const n = left(id);
-            const mine = carrying === id;
-            return (
-              <button key={id} className="sqh-cell" data-item={id} data-on={mine ? '1' : '0'} disabled={!mine && n <= 0} title={itemName(item)}
-                onClick={() => (mine ? undefined : onPick({ officer, kind: 'item', item: id }))}>
-                <span className="sqh-tile"><HeldArt id={id} /></span>
-                <span className="sqh-cap">{t('squad.items.left', { n: Math.max(0, n) })}</span>
-              </button>
-            );
-          }))}
-        </div>
-        {/* 쪽은 늘 그린다 — 한 쪽뿐이어도 자리를 지켜 탭을 바꿀 때 판 높이가 안 흔들린다 */}
-        <Pager page={page} pageCount={pageCount} onPage={setPage} actionPrefix="held" field="heldPager" />
+        {/* 종이 한 장 — 넷 × 넷, 쪽 넘김은 종이 위아래 가운데의 붉은 쌍꺾쇠(한 쪽뿐이면 흐리게 선다) (2026-12-15 기획자) */}
+        <section className="sqh-paper" data-field="heldPaper" data-page={shown} data-pages={pageCount}>
+          <PageArrow dir="prev" show disabled={shown <= 0} onClick={() => setPage(shown - 1)} />
+          <div className="sqh-grid">
+            {cells.map((u, i) => {
+              const at = shown * HELD_PAGE + i;
+              if (!u) return <span key={`empty#${at}`} className="sqh-slot" aria-hidden="true" />;
+              const item = itemById.get(u.item)!;
+              return (
+                <button key={`${u.item}#${at}`} className="sqh-cell" data-item={u.item} data-on={u.holder === officer ? '1' : '0'}
+                  data-assigned={u.holder ? '1' : '0'} data-holder={u.holder ?? undefined} title={itemName(item)}
+                  onClick={() => (u.holder ? setRevoking(u.holder)
+                    : onPick({ officer, kind: 'item', item: u.item, ...(u.boughtAt === undefined ? {} : { boughtAt: u.boughtAt }) }))}>
+                  <StoreArt item={item} holder={u.holder} />
+                </button>
+              );
+            })}
+          </div>
+          {units.length === 0 && <p className="sqh-none">{t('squad.held.noItem')}</p>}
+          <PageArrow dir="next" show disabled={shown >= pageCount - 1} onClick={() => setPage(shown + 1)} />
+        </section>
         {/* 옥색 두루마리 [설정 완료] — 옛 [뒤로 가기] (2026-11-17 기획자) */}
         <button className="btn primary wide" data-action="heldClose" onClick={finish}>
           <span className="lbl">{t('squad.held.done')}</span>
@@ -839,6 +814,12 @@ export function HeldPicker({ profile, officer, onPick, onClose }: {
         </div>
       )}
     </div>
+    {/* 가리개 밖의 형제로 — 안에 두면 확인창의 클릭이 이 판의 가리개(`finish`)까지 올라가 함께 닫힌다 */}
+    {revoking && (
+      <RevokeModal officer={revoking} item={itemById.get(profile.marketCarry?.[revoking] ?? '')}
+        onConfirm={() => { onPick({ officer: revoking, kind: 'none' }); setRevoking(null); }} onClose={() => setRevoking(null)} />
+    )}
+    </>
   );
 }
 
