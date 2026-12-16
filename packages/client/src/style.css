@@ -2943,6 +2943,11 @@ button.lv-tactic-row {
   filter: drop-shadow(0 0 .35rem #ffd54dcc) drop-shadow(0 0 .1rem #fff7c2);
 }
 .city-hot:focus-visible { outline: none; }
+/* 둘러보는 동안 잠긴 건물 — 이끄는 건물 하나만 눌린다. 그 건물은 초록 테 (2026-12-16 기획자) */
+.city-hot[aria-disabled="true"] { pointer-events: none; }
+.city-lock-ring { fill: none; stroke: #3ddc6a; stroke-width: 7; filter: drop-shadow(0 0 14px #3ddc6a) drop-shadow(0 0 5px #d9ffe2); animation: city-lock-ring 1.4s ease-in-out infinite; }
+@keyframes city-lock-ring { 50% { stroke-opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .city-lock-ring { animation: none; } }
 /* 알림 단추(병영 · 농지 · 태학 · 대장간)로 데려갈 때 그 건물 자리가 두 번 반짝인다 (2026-12-13 기획자) — `MainScreen`의 `GUIDE_PULSE_MS`(900)와 같은 길이 */
 .city-hot[data-guide="1"] { stroke: #ffd54d; animation: city-guide-pulse .45s ease-in-out 2; }
 @keyframes city-guide-pulse {

@@ -63,10 +63,12 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { buildingLevel, growthCue, hasEmperor, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore } from '@samchess/meta';
+import { FIRST_WIN_GIFT_MATERIALS, buildingLevel, firstWinGiftReady, growthCue, guideSeen, hasEmperor, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
+import { claimFirstWinGiftOnServer } from '../meta/city.ts';
+import { Celebrate } from './Celebrate.tsx';
 import { currentSession, signOut } from '../meta/auth.ts';
 import { currentBand, extBackdrop, mainBackdrop } from './backdrop.ts';
 import { buildingDescText } from './buildingText.ts';
@@ -379,8 +381,25 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   // 둘러보기가 끝났으면 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 궁궐 자리를 가리킨다(그 일을 할 때까지)
   const growth = guidesOn && at === 'core' && !tourStop ? growthCue(profile) : null;
   const tourHot = tourStop ? TOUR_HOT[tourStop] : growth ? 'palace' : null;
+  // 둘러보는 동안은 **이끄는 건물 하나만** 눌린다 — 나머지는 어둡게 (2026-12-16 기획자). 인사를 듣기 전에도 궁궐이다
+  const tourOnly = guidesOn && at === 'core' && tourActive(profile) ? TOUR_HOT[tourStop ?? 'palace'] : null;
   const targetArtOk = useTargetArt();
-  const guide = useGuide(profile, onChange, pendingGuide(profile, 'main', { view: at, extended }), at);
+  /*
+   * 첫 승리 선물 (2026-12-16 기획자) — 내관의 첫 마디(`city.gift`)가 물러나면 서버에서 받아 축하 판을 띄우고, 그 판이 걷히면
+   * 둘째 마디(`city.giftGo`)가 궁궐을 가리킨다. 못 닿았으면 다음에 메인에 왔을 때 다시 받는다(서버가 한 번만 준다)
+   */
+  const [gift, setGift] = useState<'idle' | 'claiming' | 'show'>('idle');
+  const giftTried = useRef(false);
+  const guide = useGuide(profile, onChange, gift === 'idle' ? pendingGuide(profile, 'main', { view: at, extended }) : null, at);
+  const giftDue = guidesOn && at === 'core' && !guide.active && guideSeen(profile, 'city.gift') && firstWinGiftReady(profile);
+  useEffect(() => {
+    if (!giftDue || giftTried.current) return;
+    giftTried.current = true;
+    setGift('claiming');
+    claimFirstWinGiftOnServer()
+      .then((next) => { if (next) { onChange(next); setGift('show'); } else setGift('idle'); })
+      .catch((e: unknown) => { console.warn('[city] 첫 승리 선물을 못 받았다', e); setGift('idle'); });
+  }, [giftDue]);
 
   return (
     <ScreenChrome
@@ -398,20 +417,6 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
           preserveAspectRatio="xMidYMid slice"
           aria-hidden="false"
         >
-          {/* 둘러보기의 다음 곳 — 그 자리의 이름표 위에 가리킴 아이콘이 들썩인다(다녀오면 사라진다). 눌리지 않는 표지다 */}
-          {tourHot && hotspots.filter((h) => h.key === tourHot).map((h) => (
-            <g key="tour" className="guide-target" data-guide-target={tourStop ?? `growth-${growth}`} pointerEvents="none">
-              {targetArtOk ? (
-                // 그림은 세로로 긴 노리개(약 1:4)를 정사각 칸에 세운 것이다 — 130칸이면 폭이 30남짓, 술 끝이 이름 바로 위에 온다
-                <image href="ui/guide-target.png" x={h.label.x - 65} y={h.label.y - 178} width={130} height={130} />
-              ) : (
-                <>
-                  <circle cx={h.label.x} cy={h.label.y - 112} r={26} className="guide-target-ring" />
-                  <path d={`M ${h.label.x - 16} ${h.label.y - 82} L ${h.label.x + 16} ${h.label.y - 82} L ${h.label.x} ${h.label.y - 58} Z`} className="guide-target-arrow" />
-                </>
-              )}
-            </g>
-          ))}
           {hotspots.map((spot) => (
             <g key={spot.key}>
               <rect
@@ -426,10 +431,11 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
                 height={spot.rect.h}
                 rx={18}
                 role="button"
-                tabIndex={0}
+                tabIndex={tourOnly && tourOnly !== spot.key ? -1 : 0}
+                aria-disabled={tourOnly && tourOnly !== spot.key ? true : undefined}
                 aria-label={`${t(spot.nameKey)} — ${spot.sub}`}
-                onClick={spot.onClick}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spot.onClick(); } }}
+                onClick={tourOnly && tourOnly !== spot.key ? undefined : spot.onClick}
+                onKeyDown={(e) => { if (tourOnly && tourOnly !== spot.key) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spot.onClick(); } }}
               >
                 <title>{t(spot.nameKey)}</title>
               </rect>
@@ -470,6 +476,37 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             </g>
           ))}
 
+          {/* 둘러보는 동안의 잠금 — 이끄는 건물만 밝고 초록 테, 나머지는 어둡다. 이름표 · 그림 위를 덮되 누르기는 안 막는다(칸이 스스로 막는다) */}
+          {tourOnly && hotspots.filter((h) => h.key === tourOnly).map(({ rect: r }) => {
+            const box = { x: r.x, y: r.y, width: r.w, height: r.h, rx: 18 };
+            return (
+              <g key="lock" className="city-lock" data-tour-only={tourOnly} pointerEvents="none">
+                <defs>
+                  <filter id="city-lock-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16" /></filter>
+                  <mask id="city-lock-mask" maskUnits="userSpaceOnUse" x={-2000} y={-2000} width={8000} height={8000}>
+                    <rect x={-2000} y={-2000} width={8000} height={8000} fill="#fff" />
+                    <rect {...box} fill="#000" filter="url(#city-lock-blur)" />
+                  </mask>
+                </defs>
+                <rect x={-2000} y={-2000} width={8000} height={8000} fill="#0b0d10" fillOpacity={.58} mask="url(#city-lock-mask)" />
+                <rect {...box} className="city-lock-ring" />
+              </g>
+            );
+          })}
+          {/* 둘러보기의 다음 곳 — 그 자리의 이름표 위에 가리킴 아이콘이 들썩인다(다녀오면 사라진다). 눌리지 않는 표지다 */}
+          {tourHot && hotspots.filter((h) => h.key === tourHot).map((h) => (
+            <g key="tour" className="guide-target" data-guide-target={tourStop ?? `growth-${growth}`} pointerEvents="none">
+              {targetArtOk ? (
+                // 그림은 세로로 긴 노리개(약 1:4)를 정사각 칸에 세운 것이다 — 130칸이면 폭이 30남짓, 술 끝이 이름 바로 위에 온다
+                <image href="ui/guide-target.png" x={h.label.x - 65} y={h.label.y - 178} width={130} height={130} />
+              ) : (
+                <>
+                  <circle cx={h.label.x} cy={h.label.y - 112} r={26} className="guide-target-ring" />
+                  <path d={`M ${h.label.x - 16} ${h.label.y - 82} L ${h.label.x + 16} ${h.label.y - 82} L ${h.label.x} ${h.label.y - 58} Z`} className="guide-target-arrow" />
+                </>
+              )}
+            </g>
+          ))}
           {/*
             산 쪽 화살표 — 궁궐의 왼쪽, 병영의 위쪽 (기획자 지정 · pptx 58쪽).
             **추가 건물을 하나라도 지어야 보인다.** 산 너머에서는 같은 자리가
@@ -631,6 +668,18 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
         </div>
       )}
       {guide.node}
+      {gift === 'show' && (
+        <Celebrate modal="firstWinGift" okAction="firstWinGiftOk" tier="small" className="itm-done" tone="gold"
+          title={t('city.firstWin.title')}
+          art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
+          badge={<img className="itm-cel-good" src="market/materials.png" alt="" />}
+          onClose={() => setGift('idle')}>
+          <p className="lvd-row itm-done-row" data-field="firstWinGift">
+            <img className="itm-done-medal" src="market/materials.png" alt="" />
+            <span>{t('city.firstWin.body', { n: FIRST_WIN_GIFT_MATERIALS })}</span>
+          </p>
+        </Celebrate>
+      )}
     </ScreenChrome>
   );
 }

@@ -77,6 +77,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     'battleWins',
     // AI 단계전(2026-12-01) — `POST /ladder/match`와 정산만 바꾼다. 상대를 약하게 고쳐 올리면 단계를 거저 오른다
     'ladder',
+    // 첫 승리 선물(2026-12-16) — `POST /city/first-win-gift`만 적는다. 지우면 자재를 다시 받는다
+    'firstWinGiftAt',
   ];
 
   it('서버 소유 목록이 이것뿐이다 — 늘거나 줄면 여기서 먼저 걸린다', () => {
@@ -114,7 +116,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       cards: { [who!]: 999 } as PlayerProfile['cards'],
       roster: { ...current.roster, [who!]: { ...current.roster[who!]!, level: 9 } },
       // 금화·쿨다운 없이 이름을 바꾸려 한다 — 남의 도시 이름이면 그 뒤 저장이 전부 막힌다
-      cityName: '남의성', cityNameChangedAt: 0,
+      cityName: '남의성', cityNameChangedAt: 0, firstWinGiftAt: 1,
       // 도적떼를 「이미 이겼다」로 적는다 — 약탈을 피하고 출정의 막힘도 푼다
       raid: { day: '2026-09-21', bandits: 5, spawnedAt: T0, grainAtSpawn: 40, status: 'won', loot: 0 },
       // 막아 낸 횟수를 불린다 — 보초병 배치 화면의 머리 줄에 뜬다

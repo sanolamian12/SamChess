@@ -12,7 +12,7 @@
  *
  * 1차 묶음 — 첫 판과 첫 레벨업까지의 길 (2026-10-22 기획자)
  * 병영 첫 진입       barracks.intro       [출정하기]가 잠겼다 · 튜토리얼부터
- * 기본 셋을 끝낸 병영 barracks.sortieOpen  출정 길이 열렸다 · 군량 · 부대 관리
+ * 다섯 판을 끝낸 병영 barracks.sortieOpen  출진 길이 열렸다 · 군량 · 출진 준비
  * 튜토리얼 목록      tutorial.list        기본 1 · 2 · 3 · S급 판
  * 부대 관리         squads.intro         3대3 · 5대5 · 한 장수 여러 부대 · 배치
  * 출정              sortie.intro         상대 찾기 · 참가비 · 30초 · 30초 · 20초
@@ -33,26 +33,15 @@
  * 도시 관리 — 그다음         city.upgrade      [도시 증축]을 누르라 — 올릴 건물 셋을 고르면 함께 오른다
  *   (2026-11-23 — [건물 관리] · 건설 기회가 없어지며 옛 city.build · buildings.intro는 걷었다)
  *
- * 첫 편성 (2026-11-13 기획자) — 3인팀(3v3)이 아직 없는 동안, 병영의 무관이 한 걸음씩 (`squadCue`가 표지를 정한다)
- * 새 편성 — 이름이 비었다      squadNew.intro     3인팀 · 5인팀 · 3인팀부터 · 이름을 적어라
- * 새 편성 — 이름을 적었다      squadNew.mode      [3 vs 3] → [다음]
- * 부대원 — King · Rock · Queen   squadEdit.king · squadEdit.rock · squadEdit.queen   차례로 [선택] (Queen은 기물을 바꿀 수 있다)
- * 부대원 — 다 찼다            squadEdit.deploy   [부대 배치]
- * 배치 — King이 가운데가 아니다 squadDeploy.swap   King과 Rock의 자리를 바꾼다 · King 카드를 누르라 (2026-11-18 — 몸짓을 장수 카드로)
- * 배치 — 카드를 골랐다        squadDeploy.pick   King의 차례 · 우리 장수가 선 칸을 누르면 둘이 바꾼다 · 단검이 가리키는 칸을 누르라
- * 배치 — 바꿨다              squadDeploy.range  King을 눌러 움직일 수 있는 칸을 보라
- * 배치 — King을 눌러 봤다       squadDeploy.done   움직일 칸 · 가상의 상대 · 군량고(판에 가리키며) · [배치 완료]
- * 부대 현황 — 3인팀이 생겼다    squadView.garrison 첫 부대가 수비군이다 · [수비군 설정]으로
- *
- * 수비군 설정 미션 (2026-11-13 기획자) — 3인팀 수비군의 방침을 아직 한 번도 저장하지 않았다(`garrisonMissionPending`)
- * 수비군 설정 — 처음            garrison.intro     첫 기물의 행동 단추를 눌러 바꿔 보라
- * 수비군 설정 — 하나 바꿨다      garrison.save      책략 · 고유기술 탭 · 보이지 않는다 · [저장]
- * 수비군 설정 — 저장했다        garrison.done      준비 끝 · 5인팀은 직접 해 보라 (이것을 들으면 미션이 닫힌다)
+ * **시나리오 1 ~ 3 (2026-12-16 기획자 — `Design/안내_총점검`에서 묶음마다 확인)** — 처음 들어와 첫 승리까지의 한 줄기
+ * ① 둘러보기(`tourActive`) — 메인 → 궁궐(장수 일람 → 장수 상세 → 도시 관리 → 건물 설명) → 장터(금화 · 용병 · 물자 · 아이템)
+ *    → 대자보(컬렉션 · 랭킹) → 병영 → 튜토리얼 목록. 메인은 이끄는 건물 하나만 눌리고, 그 건물의 안내를 **다 들어야** 다음으로 간다
+ * ② 튜토리얼 — 판을 마치고 목록에 올 때마다 정리 한 장 + 다음 판 소개(`tutorial.recap*` · `tutorial.allDone`) → 병영 `barracks.sortieOpen`
+ * ③ 공격대 → 배치 → 수성군 → 배치 → 방침(기물마다 한 걸음) → 출진 → 첫 결과 → 첫 승리 선물(`city.gift`)
+ * 말은 한 번, 다음에 누를 곳의 초록 표지(`guideCue`)는 그 일을 할 때까지 남는다.
  *
  * 첫 판 점검으로 채운 빈자리 (2026-11-14, `history/2026-11-14_내관안내_빈자리점검.md`) — 처음 만나는 화면 · 사건
  * 도시 관리 — 조건이 아직       city.intro          무엇을 하는 곳(증축 · 새 건물 · 건물 올리기) · 장수는 용병 시장 · 전투 보상, 자재는 도시 물자 · 승리
- * 병영 — 두 수비군이 섰다       barracks.sortieReady [출정하기]로
- * 병영 — S급 판이 열렸다        barracks.sTutorial  튜토리얼의 S급 갈래
  * 공성전 도시 목록              siege.intro         도시를 고르면 수비군과 · ⚠ 약한 상대 · 접속 중이면 선전포고 · 자동 매칭
  * 장수 일람 — 처음 다친 장수     officer.injury      무 · 지 · 통 −10 · 한 시간 · 병원
  * 장터 — 용병 시장 · 전투 아이템  market.merc · market.items   카드 뽑기 · 카드 정리 / 보관함에서 장수에게 · 들고 나가면 사라진다
@@ -68,13 +57,15 @@
  */
 
 import { buildingLevel, canUpgradeCity, hasEmperor } from './city.ts';
+import { firstWinGiftReady } from './firstWinGift.ts';
 import { collectionRows } from './collection.ts';
 import { allOfficersMilestone, fanOfficerEligible } from './milestone.ts';
 import { canLevelUp } from './profile.ts';
 import { garrisonOf } from './garrison.ts';
 import { marketOwnedCount } from './market.ts';
 import { attackSquadOf } from './squads.ts';
-import { S_TUTORIAL_OFFICERS, sTutorialId, sortieGate, sortieTutorialsDone, tutorialStatus } from './tutorial.ts';
+import { BASICS_TAB, tutorialStatus } from './tutorial.ts';
+import type { PieceType } from '@samchess/rules';
 import type { PlayerProfile } from './types.ts';
 
 /** 도시 레벨 안내가 나오는 레벨 — pptx 115 · 116쪽 */
@@ -117,24 +108,16 @@ export const GUIDE_IDS = [
   'building.forge',
   'palace.upgrade',
   'city.upgrade',
-  'squadNew.intro',
-  'squadNew.mode',
   'squadEdit.king',
   'squadEdit.rock',
   'squadEdit.queen',
   'squadEdit.deploy',
-  'squadDeploy.swap',
   'squadDeploy.pick',
-  'squadDeploy.range',
   'squadDeploy.done',
-  'squadView.garrison',
   'garrison.intro',
   'garrison.save',
-  'garrison.done',
   // 첫 판 점검으로 채운 빈자리 (2026-11-14) — 처음 만나는 화면 · 사건
   'city.intro',
-  'barracks.sortieReady',
-  'barracks.sTutorial',
   'siege.intro',
   'officer.injury',
   'market.merc',
@@ -143,15 +126,36 @@ export const GUIDE_IDS = [
   'market.storage',
   'officers.intro',
   'officer.card',
+  // 시나리오 1 ~ 3 (2026-12-16 기획자) — 머리말의 세 줄기. 걸음(`GUIDE_STEPS`)은 지난 설명 목록에 안 남는다
+  'officers.back', 'palace.toCity', 'city.building', 'city.home',
+  'market.gold', 'market.toMerc', 'market.toGoods', 'market.goods', 'market.toItems',
+  'collection.intro', 'board.toRanking', 'ranking.intro',
+  'tutorial.recap1', 'tutorial.recap2', 'tutorial.recap3', 'tutorial.recap4', 'tutorial.allDone', 'tutorial.pages',
+  'barracks.prepare',
+  'officerPick.intro', 'squadEdit.saveAsk', 'squadDeploy.intro', 'squads.defense', 'squadEdit.garrison', 'squadDeploy.garrison',
+  'garrison.ask', 'garrison.rock', 'garrison.queen', 'garrison.bishop', 'garrison.knight', 'garrison.pawn', 'squads.march',
+  'sortie.foe', 'result.home', 'city.gift', 'city.giftGo',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
+
+/**
+ * **길 안내 걸음** — 「다음은 이것을 누르소서」처럼 그 자리에서만 뜻이 있는 한 마디. 지난 설명(`guideShelves`)에 안 올린다 (2026-12-16)
+ */
+export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
+  'tour.market', 'tour.board', 'tour.barracks',
+  'officers.back', 'palace.toCity', 'city.home', 'market.toMerc', 'market.toGoods', 'market.toItems', 'board.toRanking',
+  'tutorial.recap1', 'tutorial.recap2', 'tutorial.recap3', 'tutorial.recap4', 'tutorial.allDone', 'barracks.prepare',
+  'officerPick.intro', 'squadEdit.saveAsk', 'squads.defense', 'garrison.ask', 'garrison.rock', 'garrison.queen', 'garrison.bishop',
+  'garrison.knight', 'garrison.pawn', 'squads.march', 'result.home', 'city.gift', 'city.giftGo',
+]);
 
 /**
  * **안내가 서는 화면** — 다시 보기 목록이 이 단위로 묶인다(2026-10-22 기획자). 차례는 처음 하는 사람이 지나가는 길이다.
  */
 export const GUIDE_SCREENS = [
-  'main', 'palace', 'market', 'board', 'barracks', 'tutorial', 'squads', 'squadNew', 'squadEdit', 'squadDeploy', 'squadView', 'garrison', 'sortie', 'siege', 'result',
-  'officers', 'city', 'building', 'marketMerc', 'marketItems', 'marketStorage', 'officerCard',
+  'main', 'palace', 'market', 'board', 'barracks', 'tutorial', 'squads', 'squadEdit', 'officerPick', 'squadSaveAsk', 'squadDeploy', 'policyAsk', 'garrison', 'sortie', 'sortieFoe', 'siege', 'result',
+  'officers', 'city', 'cityPeek', 'building', 'marketGold', 'marketMerc', 'marketGoods', 'marketItems', 'marketStorage', 'officerCard',
+  'collection', 'ranking',
 ] as const;
 export type GuideScreen = typeof GUIDE_SCREENS[number];
 
@@ -173,36 +177,104 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'palace.grow': 'palace',
   'building.academy': 'building', 'building.farm': 'building', 'building.hospital': 'building', 'building.forge': 'building',
   'palace.upgrade': 'palace', 'city.upgrade': 'city',
-  'squadNew.intro': 'squadNew', 'squadNew.mode': 'squadNew',
   'squadEdit.king': 'squadEdit', 'squadEdit.rock': 'squadEdit', 'squadEdit.queen': 'squadEdit', 'squadEdit.deploy': 'squadEdit',
-  'squadDeploy.swap': 'squadDeploy', 'squadDeploy.pick': 'squadDeploy', 'squadDeploy.range': 'squadDeploy', 'squadDeploy.done': 'squadDeploy', 'squadView.garrison': 'squadView',
-  'garrison.intro': 'garrison', 'garrison.save': 'garrison', 'garrison.done': 'garrison',
-  'city.intro': 'city', 'barracks.sortieReady': 'barracks', 'barracks.sTutorial': 'barracks', 'siege.intro': 'siege',
+  'squadDeploy.intro': 'squadDeploy', 'squadDeploy.pick': 'squadDeploy', 'squadDeploy.done': 'squadDeploy', 'squadDeploy.garrison': 'squadDeploy',
+  'garrison.intro': 'garrison', 'garrison.save': 'garrison',
+  'city.intro': 'city', 'siege.intro': 'siege',
   'officer.injury': 'officers', 'market.merc': 'marketMerc', 'market.items': 'marketItems',
   'market.storage': 'marketStorage', 'officers.intro': 'officers', 'officer.card': 'officerCard',
+  'officers.back': 'officers', 'palace.toCity': 'palace', 'city.building': 'cityPeek', 'city.home': 'city',
+  'market.gold': 'marketGold', 'market.toMerc': 'market', 'market.toGoods': 'market', 'market.goods': 'marketGoods', 'market.toItems': 'market',
+  'collection.intro': 'collection', 'board.toRanking': 'board', 'ranking.intro': 'ranking',
+  'tutorial.recap1': 'tutorial', 'tutorial.recap2': 'tutorial', 'tutorial.recap3': 'tutorial', 'tutorial.recap4': 'tutorial',
+  'tutorial.allDone': 'tutorial', 'tutorial.pages': 'tutorial', 'barracks.prepare': 'barracks',
+  'officerPick.intro': 'officerPick', 'squadEdit.saveAsk': 'squadSaveAsk', 'squads.defense': 'squads', 'squadEdit.garrison': 'squadEdit',
+  'garrison.ask': 'policyAsk', 'garrison.rock': 'garrison', 'garrison.queen': 'garrison', 'garrison.bishop': 'garrison',
+  'garrison.knight': 'garrison', 'garrison.pawn': 'garrison', 'squads.march': 'squads',
+  'sortie.foe': 'sortieFoe', 'result.home': 'result', 'city.gift': 'main', 'city.giftGo': 'main',
 };
 
 /**
- * **둘러보기의 차례** (2026-10-23 기획자) — 도시 Lv1에서 덩치가 가장 큰 병영을 뒤로 미룬다.
- * 「다녀왔다」는 그곳의 첫 안내를 들었는가다 — 병영은 기본 셋 전이든 뒤든 그곳 안내 하나를 들었으면 다녀온 것이다.
+ * **둘러보기의 차례** (2026-10-23 기획자) — 덩치가 가장 큰 병영을 뒤로 미룬다. 한 곳은 **그곳의 내용 안내를 다 들어야** 끝난다
+ * (2026-12-16 기획자 — 도중에 [도시로]로 나오면 보던 건물이 그대로 빛나고, 다시 들어가면 남은 걸음부터 잇는다).
  */
 export const TOUR_STOPS = ['palace', 'market', 'board', 'barracks'] as const;
 export type TourStop = typeof TOUR_STOPS[number];
 
-const TOUR_VISITED: Record<TourStop, readonly GuideId[]> = {
-  palace: ['palace.intro'],
-  market: ['market.intro'],
-  board: ['board.intro'],
-  barracks: ['barracks.intro', 'barracks.sortieOpen'],
+const TOUR_GUIDES: Record<TourStop, readonly GuideId[]> = {
+  palace: ['palace.intro', 'officer.card', 'city.intro', 'city.building'],
+  market: ['market.intro', 'market.gold', 'market.merc', 'market.goods', 'market.items'],
+  board: ['board.intro', 'collection.intro', 'ranking.intro'],
+  barracks: ['tutorial.list'],
+};
+
+/** 장터 홈의 배너 차례 — 둘러보기가 이 차례로 이끈다 */
+const TOUR_MARKET = ['market.gold', 'market.merc', 'market.goods', 'market.items'] as const;
+const MARKET_DOORS = { 'market.gold': 'goldDoor', 'market.merc': 'mercDoor', 'market.goods': 'goodsDoor', 'market.items': 'itemsDoor' } as const;
+
+/**
+ * **둘러보는 중인가** (2026-12-16 기획자) — 메인은 이끄는 건물 하나만 눌린다. 튜토리얼 목록의 안내까지 가면 모두 풀린다.
+ * 기본 판을 하나라도 마쳤거나 도시가 자란 계정은 이미 길을 안다 — 옛 계정이 갇히지 않게.
+ */
+export const tourActive = (profile: PlayerProfile): boolean =>
+  profile.cityLevel === 1 && !guideSeen(profile, 'tutorial.list') && basicsDone(profile) === 0;
+
+/** 마친 전투 기초 판 수 — 앞에서부터 이어진 것만(차례로 열린다) */
+const basicsDone = (profile: PlayerProfile): number => {
+  const i = BASICS_TAB.findIndex((id) => tutorialStatus(profile, id) !== 'done');
+  return i < 0 ? BASICS_TAB.length : i;
 };
 
 /**
- * **다음에 들를 곳** — 메인 인사를 듣기 전이거나 다 돌았으면 `null`. 차례를 어기고 먼저 가 본 곳은 건너뛴다.
- * 메인은 이곳 자리에 표지(`MainScreen`의 가리킴 아이콘)를 세우고, 처음 한 번 `tour.*`로 한 마디 한다.
+ * **다음에 들를 곳** — 메인 인사를 듣기 전이거나 둘러보기가 끝났으면 `null`.
+ * 메인은 이곳만 초록으로 밝히고(`MainScreen`), 처음 한 번 `tour.*`로 한 마디 한다.
  */
 export function nextTourStop(profile: PlayerProfile): TourStop | null {
-  if (!guideSeen(profile, 'main.intro')) return null;
-  return TOUR_STOPS.find((stop) => !TOUR_VISITED[stop].some((id) => guideSeen(profile, id))) ?? null;
+  if (!tourActive(profile) || !guideSeen(profile, 'main.intro')) return null;
+  return TOUR_STOPS.find((stop) => TOUR_GUIDES[stop].some((id) => !guideSeen(profile, id))) ?? null;
+}
+
+/**
+ * **지금 화면에서 다음에 누를 곳** — 말이 끝난 뒤에도 그 일을 할 때까지 초록으로 남는 표지 (2026-12-16 기획자). 계정에서 내므로
+ * 나갔다 다시 들어와도 남은 걸음이 빛난다. 이름 → 요소는 화면(`guideScript.ts`의 `SPOT_SELECTOR`)이 안다.
+ */
+export type GuideCue =
+  | 'officersDoor' | 'cityDoor' | 'homeBtn' | 'backBtn' | 'officerRow' | 'palaceRow' | 'cardClose' | 'peekClose'
+  | 'goldDoor' | 'mercDoor' | 'goodsDoor' | 'itemsDoor' | 'collectionDoor' | 'rankingDoor' | 'tutorialDoor' | 'prepareDoor';
+
+export function guideCue(profile: PlayerProfile, screen: GuideScreen): GuideCue | null {
+  const heard = (id: GuideId): boolean => guideSeen(profile, id);
+  // 다섯 판을 마쳤다 — 목록에서는 [뒤로 가기], 병영에서는 부대가 다 설 때까지 [출진 준비]
+  if (screen === 'tutorial') return heard('tutorial.allDone') && !heard('barracks.sortieOpen') ? 'backBtn' : null;
+  if (screen === 'barracks' && heard('barracks.sortieOpen')) {
+    return attackSquadOf(profile) === null || garrisonOf(profile) === null ? 'prepareDoor' : null;
+  }
+  if (!tourActive(profile)) return null;
+  switch (screen) {
+    case 'palace':
+      if (!heard('palace.intro')) return null;
+      return !heard('officer.card') ? 'officersDoor' : !heard('city.intro') || !heard('city.building') ? 'cityDoor' : 'homeBtn';
+    case 'officers': return heard('officer.card') ? (heard('city.intro') ? null : 'backBtn') : heard('officers.intro') ? 'officerRow' : null;
+    case 'officerCard': return heard('officer.card') ? 'cardClose' : null;
+    case 'city': return heard('city.building') ? 'homeBtn' : heard('city.intro') ? 'palaceRow' : null;
+    case 'cityPeek': return heard('city.building') ? 'peekClose' : null;
+    case 'market': {
+      if (!heard('market.intro')) return null;
+      const next = TOUR_MARKET.find((id) => !heard(id));
+      return next === undefined ? 'homeBtn' : MARKET_DOORS[next];
+    }
+    case 'marketGold': return heard('market.gold') ? 'backBtn' : null;
+    case 'marketMerc': return heard('market.merc') ? 'backBtn' : null;
+    case 'marketGoods': return heard('market.goods') ? 'backBtn' : null;
+    case 'marketItems': return heard('market.items') ? 'homeBtn' : null;
+    case 'board':
+      if (!heard('board.intro')) return null;
+      return !heard('collection.intro') ? 'collectionDoor' : !heard('ranking.intro') ? 'rankingDoor' : 'homeBtn';
+    case 'collection': return heard('collection.intro') ? 'backBtn' : null;
+    case 'ranking': return heard('ranking.intro') ? 'homeBtn' : null;
+    case 'barracks': return heard('barracks.intro') ? 'tutorialDoor' : null;
+    default: return null;
+  }
 }
 
 /** 산 너머 건물 넷 — `building.*` 안내의 꼬리. 데이터의 건물 id와 같다 */
@@ -230,6 +302,8 @@ export function markGuideSeen(profile: PlayerProfile, id: GuideId): PlayerProfil
   const ids: GuideId[] = [id];
   const lv = cityGuideLevelOf(id);
   if (lv !== null) for (const l of CITY_GUIDE_LEVELS) if (l < lv) ids.push(`city.lv${l}`);
+  // 첫 승리 선물의 둘째 마디가 「증축할 채비가 갖추어졌다 · 궁궐로」다 — 같은 말(`city.ready`)을 잇지 않는다
+  if (id === 'city.giftGo') ids.push('city.ready');
   const fresh = ids.filter((g) => !guideSeen(profile, g));
   if (fresh.length === 0) return profile;
   return { ...profile, guide: { seen: [...(profile.guide?.seen ?? []), ...fresh] } };
@@ -250,21 +324,22 @@ export interface GuideContext {
   /** 산 너머 건물 화면 — 어느 건물인가 */
   building?: string;
   /**
-   * 첫 편성의 화면 사정 (2026-11-13) — 계정에 없는, 화면만 아는 값.
-   * `squad` — 지금 만드는 것이 새 3인팀인가(새 편성 화면은 언제나 참). `named` — 이름이 규칙을 통과했나(새 편성).
-   * `filled` — 앞에서부터 장수가 찬 줄 수(부대원). `swapped` — King이 가운데 · Rock이 왼쪽에 섰나(배치)
-   * `placing` — 카드 차례가 켜져 있나 · `ranged` — 바꾼 뒤 King을 눌러 움직일 칸을 봤나(배치)
+   * 첫 편성의 화면 사정 (2026-11-13, 12-16) — 계정에 없는, 화면만 아는 값.
+   * `role` — 지금 다루는 부대. `filled` — 앞에서부터 장수가 찬 줄 수(부대 편집).
+   * `placing` — 장수를 눌러 설 칸을 고르는 중 · `placed` — King을 세워 봤다(배치). `piece` — 지금 정할 기물, 다 정했으면 `null`(방침)
    */
-  squad?: boolean;
-  named?: boolean;
+  role?: 'attack' | 'defense';
   filled?: number;
-  swapped?: boolean;
   placing?: boolean;
-  ranged?: boolean;
-  /** 수비군 설정 — 손댄 칸이 있나 · 방금 저장했나 */
-  dirty?: boolean;
-  saved?: boolean;
+  placed?: boolean;
+  piece?: PieceType | null;
 }
+
+/** 방침을 정하는 차례 — 수성군에 있는 기물만 이 차례로 한 걸음씩 (2026-12-16 기획자) */
+export const GARRISON_STEPS: readonly { piece: PieceType; id: GuideId }[] = [
+  { piece: 'King', id: 'garrison.intro' }, { piece: 'Rock', id: 'garrison.rock' }, { piece: 'Queen', id: 'garrison.queen' },
+  { piece: 'Bishop', id: 'garrison.bishop' }, { piece: 'Knight', id: 'garrison.knight' }, { piece: 'Pawn', id: 'garrison.pawn' },
+];
 
 /** 이 화면에서 아직 안 본 것 하나 */
 const once = (profile: PlayerProfile, id: GuideId): GuideId | null => (guideSeen(profile, id) ? null : id);
@@ -279,33 +354,42 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
   switch (screen) {
     case 'main': return pendingMainGuide(profile, ctx.view ?? 'core', ctx.extended ?? false);
     case 'barracks': {
-      // 출정에 드는 판은 전투 기초 다섯(일기토 · 설전까지, 2026-11-14) — 다 끝내야 「출정 길이 열렸다」
-      if (!sortieTutorialsDone(profile)) return once(profile, 'barracks.intro');
+      // 출정에 드는 판은 전투 기초 다섯(일기토 · 설전까지, 2026-11-14) — 다 끝내야 출진 준비가 열린다
+      if (basicsDone(profile) < BASICS_TAB.length) return once(profile, 'barracks.intro');
       if (!guideSeen(profile, 'barracks.sortieOpen')) return 'barracks.sortieOpen';
-      // 두 수비군이 서서 출정이 처음 열렸다 — 5인팀은 안내 없이 직접 만든다(`garrison.done`), 다 만든 뒤 [출정하기]로 이끈다 (2026-11-14)
-      if (sortieGate(profile).ok && !guideSeen(profile, 'barracks.sortieReady')) return 'barracks.sortieReady';
-      // S급 장수의 판이 처음 열렸다 — 가챠 · 보상 · 우편 어느 길로 왔든 「열린 판이 있다」 하나로 본다 (2026-11-14).
-      // 새 계정은 처음 받은 다섯에 S급이 있어 기본 셋을 마치면 늘 열린다 — 부대 만들기 미션에 끼어들지 않게 출정 준비 뒤에 말한다
-      if (guideSeen(profile, 'barracks.sortieReady') && !guideSeen(profile, 'barracks.sTutorial') && S_TUTORIAL_OFFICERS.some((o) => tutorialStatus(profile, sTutorialId(o)) === 'open')) {
-        return 'barracks.sTutorial';
-      }
-      return null;
+      // 바로 안 누르고 나갔다가 부대 없이 다시 왔다 — 같은 방문에서는 화면이 거른다(`useGuide`의 `NOT_SAME_VISIT`)
+      return attackSquadOf(profile) === null ? once(profile, 'barracks.prepare') : null;
     }
     case 'siege': return once(profile, 'siege.intro');
     // 장터 안 — 장터 홈의 소개를 들은 뒤에만(같은 화면에서 둘이 겹쳐 서지 않게)
+    case 'marketGold': return guideSeen(profile, 'market.intro') ? once(profile, 'market.gold') : null;
+    case 'marketGoods': return guideSeen(profile, 'market.intro') ? once(profile, 'market.goods') : null;
     case 'marketMerc': return guideSeen(profile, 'market.intro') ? once(profile, 'market.merc') : null;
     case 'marketItems': return guideSeen(profile, 'market.intro') ? once(profile, 'market.items') : null;
     // 보관함 — 가리킬 [장수 선택]이 있어야 하니 아이템을 하나라도 가진 뒤에(2026-11-14 — 빈 보관함에서 말하면 가리킬 단추가 없다)
     case 'marketStorage': return guideSeen(profile, 'market.intro') && marketOwnedCount(profile) > 0 ? once(profile, 'market.storage') : null;
     // 장수 상세 패널 — 처음 열었을 때 파트마다 (2026-11-14 기획자). 장수 일람의 첫 안내(`officers.intro`)가 「장수를 눌러 보소서」로 이끈다
     case 'officerCard': return once(profile, 'officer.card');
-    case 'tutorial': return once(profile, 'tutorial.list');
+    // 목록 — 처음엔 다섯 판 소개, 판을 마치고 올 때마다 마친 판 정리 + 다음 판 (2026-12-16 기획자). 밀린 것은 마지막 것만
+    case 'tutorial': {
+      const n = basicsDone(profile);
+      if (n === 0) return once(profile, 'tutorial.list');
+      if (n < BASICS_TAB.length) return once(profile, `tutorial.recap${n as 1 | 2 | 3 | 4}`);
+      return guideSeen(profile, 'barracks.sortieOpen') ? once(profile, 'tutorial.pages') : once(profile, 'tutorial.allDone');
+    }
     case 'market': {
       // 「장터가 Lv2가 되어 전투 아이템이 열렸다」(2026-11-14)는 2026-11-28에 걷었다 — 아이템을 Lv1부터 판다
-      return guideSeen(profile, 'market.intro') ? null : 'market.intro';
+      if (!guideSeen(profile, 'market.intro')) return 'market.intro';
+      if (!tourActive(profile)) return null;
+      const next = TOUR_MARKET.find((id) => !guideSeen(profile, id));
+      return next === 'market.merc' ? once(profile, 'market.toMerc') : next === 'market.goods' ? once(profile, 'market.toGoods')
+        : next === 'market.items' ? once(profile, 'market.toItems') : null;
     }
+    case 'collection': return once(profile, 'collection.intro');
+    case 'ranking': return once(profile, 'ranking.intro');
     case 'board': {
       if (!guideSeen(profile, 'board.intro')) return 'board.intro';
+      if (tourActive(profile)) return guideSeen(profile, 'collection.intro') && !guideSeen(profile, 'ranking.intro') ? once(profile, 'board.toRanking') : null;
       // 컬렉션은 도시 Lv1부터 열려 있다 — 지금 가진 것으로 빈칸 하나라도 채울 수 있게 됐을 때 다시 말한다
       if (guideSeen(profile, 'board.collection')) return null;
       return collectionRows(profile).some((r) => r.ready > 0) ? 'board.collection' : null;
@@ -316,11 +400,21 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       // 안 지은 건물에 들어가면(「아직 열리지 않았다」) 안 나온다 — 강제 입장도 없다
       return buildingLevel(profile, b as GuideBuilding) > 0 ? once(profile, `building.${b as GuideBuilding}`) : null;
     }
-    case 'squads': return once(profile, 'squads.intro');
+    // 부대 관리 — 소개 → 공격대가 섰으면 수성군으로 → 둘 다 섰으면 출진 (2026-12-16 기획자)
+    case 'squads': {
+      if (!guideSeen(profile, 'squads.intro')) return 'squads.intro';
+      if (attackSquadOf(profile) === null) return null;
+      if (garrisonOf(profile) === null) return once(profile, 'squads.defense');
+      return guideSeen(profile, 'sortie.intro') ? null : once(profile, 'squads.march');
+    }
     case 'sortie': return once(profile, 'sortie.intro');
-    case 'result': return once(profile, 'result.first');
+    case 'sortieFoe': return once(profile, 'sortie.foe');
+    // 첫 결과 — 보상 장에서 한 마디, 이어서 마지막 장에서 [도시로]. 둘째는 첫째 바로 다음에만(옛 계정에 뒤늦게 안 나오게)
+    case 'result': return once(profile, 'result.first') ?? (profile.guide?.seen.at(-1) === 'result.first' ? 'result.home' : null);
     case 'palace': {
       if (!guideSeen(profile, 'palace.intro')) return 'palace.intro';
+      // 둘러보기 — 장수 상세를 보고 왔으면 도시 관리로 (2026-12-16)
+      if (tourActive(profile)) return guideSeen(profile, 'officer.card') && !guideSeen(profile, 'city.intro') ? once(profile, 'palace.toCity') : null;
       // 첫 증축의 길 (2026-11-13) — 증축할 채비가 됐으면 [도시 관리]를 누르라고 한 번
       if (growthCue(profile) === 'upgrade') return once(profile, 'palace.upgrade');
       // 도시 Lv2부터 — 건축 · 증축 · 장수 레벨업. Lv1에서는 셋 다 못 한다
@@ -329,39 +423,42 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     }
     // 첫 증축의 길 — [도시 증축]은 도시 관리 바닥에 있다(2026-11-23 — 건물 관리가 없어지며 돌아왔다)
     case 'city': {
+      // 둘러보기는 채비가 먼저 갖춰졌어도(우편 · 지급) 소개부터 — 안 그러면 궁궐이 안 끝나 다음 건물이 안 열린다
+      if (tourActive(profile) && !guideSeen(profile, 'city.intro')) return 'city.intro';
       if (growthCue(profile)) return once(profile, 'city.upgrade');
       // 증축 조건을 아직 못 채웠다 — 무엇을 어디서 채우는지 (2026-11-14). 조건이 이미 찼으면 위의 길이 말한다
-      return canUpgradeCity(profile).ok ? null : once(profile, 'city.intro');
+      if (!tourActive(profile) && canUpgradeCity(profile).ok) return null;
+      if (!guideSeen(profile, 'city.intro')) return 'city.intro';
+      // 건물 설명까지 봤으면 [도시로]를 가르친다 (2026-12-16)
+      return tourActive(profile) && guideSeen(profile, 'city.building') ? once(profile, 'city.home') : null;
     }
-    // 첫 편성 (2026-11-13) — 3인팀이 아직 없을 때만, 화면이 넘겨준 사정(`ctx`)으로 걸음을 고른다
-    case 'squadNew':
-      if (!firstSquadPending(profile)) return null;
-      return once(profile, ctx.named ? 'squadNew.mode' : 'squadNew.intro');
+    case 'cityPeek': return guideSeen(profile, 'city.intro') ? once(profile, 'city.building') : null;
+    // 첫 편성 (2026-11-13, 12-16) — 공격대가 아직 없을 때만, 화면이 넘겨준 사정(`ctx`)으로 걸음을 고른다. 수성군도 처음 한 번
     case 'squadEdit': {
-      if (!firstSquadPending(profile) || !ctx.squad) return null;
+      if (ctx.role === 'defense') return garrisonOf(profile) === null ? once(profile, 'squadEdit.garrison') : null;
+      if (!firstSquadPending(profile)) return null;
       const filled = ctx.filled ?? 0;
       const step: GuideId = filled >= FIRST_SQUAD_SIZE ? 'squadEdit.deploy' : (['squadEdit.king', 'squadEdit.rock', 'squadEdit.queen'] as const)[filled]!;
       return once(profile, step);
     }
+    case 'officerPick': return firstSquadPending(profile) ? once(profile, 'officerPick.intro') : null;
+    case 'squadSaveAsk': return ctx.role === 'attack' && firstSquadPending(profile) ? once(profile, 'squadEdit.saveAsk') : null;
     case 'squadDeploy':
-      if (!firstSquadPending(profile) || !ctx.squad) return null;
-      // King의 카드로 바꾸기 → 바꾼 뒤 King을 눌러 움직일 칸 — 가상의 상대 · 군량고는 끝 마디가 판에 가리키며 말한다
-      if (!ctx.swapped) return once(profile, 'squadDeploy.swap') ?? (ctx.placing ? once(profile, 'squadDeploy.pick') : null);
-      return once(profile, ctx.ranged ? 'squadDeploy.done' : 'squadDeploy.range');
-    // 첫 3인팀 직후 — 그 부대(3인팀 수비군)의 현황에서 수비군 설정으로 (2026-11-13). `ctx.squad` — 지금 보는 부대가 3인팀 수비군인가
-    case 'squadView':
-      return ctx.squad && garrisonMissionPending(profile) ? once(profile, 'squadView.garrison') : null;
-    // 수비군 설정 미션 — 바꿨나(`dirty`) · 저장했나(`saved`)로 걸음을 고른다. 끝 마디(`garrison.done`)를 들으면 닫힌다
+      if (ctx.role === 'defense') return garrisonOf(profile) === null ? once(profile, 'squadDeploy.garrison') : null;
+      if (!firstSquadPending(profile)) return null;
+      // 장수를 누르고 설 칸을 누르면 옮긴다 — King을 한 번 세워 보면 적의 자리 · 군량고를 판에 가리키며 말한다
+      return once(profile, 'squadDeploy.intro') ?? (ctx.placed ? once(profile, 'squadDeploy.done') : ctx.placing ? once(profile, 'squadDeploy.pick') : null);
+    case 'policyAsk': return garrisonMissionPending(profile) ? once(profile, 'garrison.ask') : null;
+    // 수성군 방침 — 있는 기물만 한 걸음씩(`ctx.piece`), 다 정하면 책략 · 고유기술과 [저장]
     case 'garrison':
-      if (!ctx.squad || guideSeen(profile, 'garrison.done')) return null;
-      if (ctx.saved) return 'garrison.done';
       if (!garrisonMissionPending(profile)) return null;
-      return once(profile, ctx.dirty ? 'garrison.save' : 'garrison.intro');
+      return once(profile, GARRISON_STEPS.find((g) => g.piece === ctx.piece)?.id ?? 'garrison.save');
     case 'officers': {
       // 처음 들어왔다 — 장수를 하나 눌러 상세를 열어 보라(2026-11-14 기획자). 상세를 이미 열어 봤으면 건너뛴다
       if (!guideSeen(profile, 'officers.intro') && !guideSeen(profile, 'officer.card')) return 'officers.intro';
       // 「하나 눌러 보소서」를 하는 동안은 다른 말을 잇지 않는다 — 이어 서면 사람이 장수를 누르는 순간 상세가 그 내관을 덮는다(2026-11-14)
       if (!guideSeen(profile, 'officer.card')) return null;
+      if (tourActive(profile)) return once(profile, 'officers.back');
       const ready = Object.keys(profile.roster).some((id) => canLevelUp(profile, id as Parameters<typeof canLevelUp>[1]).ok);
       if (ready && !guideSeen(profile, 'officer.levelup')) return 'officer.levelup';
       // 처음 다친 장수 — 시계가 없어 「지금 다쳐 있나」가 아니라 「다친 적이 있는 줄이 남아 있나」로 본다(`injuredAt`) (2026-11-14)
@@ -394,6 +491,10 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   // 둘러보기 — 다음 곳을 한 마디로(처음 한 번). 궁궐은 인사의 마지막 마디가 이미 가리켰다
   const stop = nextTourStop(profile);
   if (stop && stop !== 'palace' && !guideSeen(profile, `tour.${stop}`)) return `tour.${stop}`;
+  // 첫 승리 선물 (2026-12-16 기획자) — 자재 말고는 첫 증축 조건을 다 채웠다. 첫 마디를 들으면 화면이 서버에서 받고(`firstWinGift.ts`),
+  // 축하 판이 걷히면 둘째 마디가 궁궐을 가리킨다
+  if (firstWinGiftReady(profile)) return once(profile, 'city.gift');
+  if (profile.firstWinGiftAt !== undefined && profile.cityLevel === 1 && canUpgradeCity(profile).ok && !guideSeen(profile, 'city.giftGo')) return 'city.giftGo';
   // 증축할 채비가 끝났다 — **증축마다 한 번**(2026-11-14 기획자, 10-23의 「처음 한 번」을 뒤집음). 증축하면 `applyCityUpgrade`가
   // 들은 기록에서 이것을 지운다 — 다음 레벨의 조건이 차면 다시 나온다
   if (!guideSeen(profile, 'city.ready') && canUpgradeCity(profile).ok) return 'city.ready';
@@ -423,13 +524,12 @@ export type GrowthCue = 'upgrade';
 export const firstSquadPending = (profile: PlayerProfile): boolean => attackSquadOf(profile) === null;
 
 /**
- * **수비군 설정 미션이 열려 있나** (2026-11-13 기획자) — 수비군이 있고, 그 방침을 아직 한 번도 저장하지 않았고(`Squad.policy`가 없다),
- * 미션의 끝 마디(`garrison.done`)를 듣지 않았다. 부대 현황의 [수비군 설정] · 수비군 설정의 첫 기물 행동 단추 · [저장]이 이것이 참인 동안 빛난다.
+ * **수성군 방침 걸음이 열려 있나** (2026-11-13, 12-16 기획자) — 방침을 저장한 수성군이 아직 없고, 걸음의 끝 마디(`garrison.save`)를 듣지 않았다.
+ * 처음 세우는 동안(아직 저장 전)에도 참이다 — 방침 물음의 [생략]을 막고 [확인]이 빛난다.
  */
 export function garrisonMissionPending(profile: PlayerProfile): boolean {
-  if (guideSeen(profile, 'garrison.done')) return false;
-  const sq = garrisonOf(profile);
-  return !!sq && sq.policy === undefined;
+  if (guideSeen(profile, 'garrison.save')) return false;
+  return garrisonOf(profile)?.policy === undefined;
 }
 export function growthCue(profile: PlayerProfile): GrowthCue | null {
   // 증축할 수 있으면 **어느 레벨이든** 표지가 선다 (2026-11-14 기획자 — 둘째 증축부터 아무 표지가 없었다)
@@ -523,17 +623,29 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'building.forge': { chapter: 'forge' },
   'palace.upgrade': { chapter: 'palace' },
   'city.upgrade': { chapter: 'palace' },
-  'squadNew.intro': { chapter: 'barracks' }, 'squadNew.mode': { chapter: 'barracks' },
   'squadEdit.king': { chapter: 'barracks' }, 'squadEdit.rock': { chapter: 'barracks' }, 'squadEdit.queen': { chapter: 'barracks' },
-  'squadEdit.deploy': { chapter: 'barracks' }, 'squadDeploy.swap': { chapter: 'barracks' },
-  'squadDeploy.pick': { chapter: 'barracks' }, 'squadDeploy.range': { chapter: 'barracks' }, 'squadDeploy.done': { chapter: 'barracks' },
-  'squadView.garrison': { chapter: 'barracks' },
-  'garrison.intro': { chapter: 'barracks' }, 'garrison.save': { chapter: 'barracks' }, 'garrison.done': { chapter: 'barracks' },
+  'squadEdit.deploy': { chapter: 'barracks' }, 'squadDeploy.pick': { chapter: 'barracks' }, 'squadDeploy.done': { chapter: 'barracks' },
+  'garrison.intro': { chapter: 'barracks' }, 'garrison.save': { chapter: 'barracks' },
   'city.intro': { chapter: 'palace' }, 'officer.injury': { chapter: 'palace' },
-  'barracks.sortieReady': { chapter: 'barracks' }, 'barracks.sTutorial': { chapter: 'barracks' }, 'siege.intro': { chapter: 'barracks' },
+  'siege.intro': { chapter: 'barracks' },
   'market.merc': { chapter: 'market' }, 'market.items': { chapter: 'market' },
   'market.storage': { chapter: 'market' },
   'officers.intro': { chapter: 'palace' }, 'officer.card': { chapter: 'palace' },
+  'city.gift': { chapter: 'main', topic: 'ready' },
+  'city.giftGo': { chapter: 'main', topic: 'ready' },
+  'officers.back': { chapter: 'palace' }, 'palace.toCity': { chapter: 'palace' }, 'city.building': { chapter: 'palace' },
+  'city.home': { chapter: 'palace' },
+  'market.gold': { chapter: 'market' }, 'market.toMerc': { chapter: 'market' }, 'market.toGoods': { chapter: 'market' },
+  'market.goods': { chapter: 'market' }, 'market.toItems': { chapter: 'market' },
+  'collection.intro': { chapter: 'board' }, 'board.toRanking': { chapter: 'board' }, 'ranking.intro': { chapter: 'board' },
+  'tutorial.recap1': { chapter: 'barracks' }, 'tutorial.recap2': { chapter: 'barracks' }, 'tutorial.recap3': { chapter: 'barracks' },
+  'tutorial.recap4': { chapter: 'barracks' }, 'tutorial.allDone': { chapter: 'barracks' }, 'tutorial.pages': { chapter: 'barracks' },
+  'barracks.prepare': { chapter: 'barracks' }, 'officerPick.intro': { chapter: 'barracks' }, 'squadEdit.saveAsk': { chapter: 'barracks' },
+  'squadDeploy.intro': { chapter: 'barracks' }, 'squads.defense': { chapter: 'barracks' }, 'squadEdit.garrison': { chapter: 'barracks' },
+  'squadDeploy.garrison': { chapter: 'barracks' }, 'garrison.ask': { chapter: 'barracks' }, 'garrison.rock': { chapter: 'barracks' },
+  'garrison.queen': { chapter: 'barracks' }, 'garrison.bishop': { chapter: 'barracks' }, 'garrison.knight': { chapter: 'barracks' },
+  'garrison.pawn': { chapter: 'barracks' }, 'squads.march': { chapter: 'barracks' }, 'sortie.foe': { chapter: 'barracks' },
+  'result.home': { chapter: 'barracks' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */
@@ -550,7 +662,7 @@ export interface GuideShelf {
  * 본 순서로 늘어놓으면 함께 지나간 아래 레벨 안내(`markGuideSeen`)가 위 레벨 뒤에 붙는다.
  */
 export function guideShelves(profile: PlayerProfile): GuideShelf[] {
-  const seen = GUIDE_IDS.filter((id) => guideSeen(profile, id));
+  const seen = GUIDE_IDS.filter((id) => guideSeen(profile, id) && !GUIDE_STEPS.has(id));
   return GUIDE_CHAPTERS.map((chapter): GuideShelf => {
     const ids = seen.filter((id) => GUIDE_PLACE[id].chapter === chapter);
     const topics = chapter !== 'main' ? [] : GUIDE_MAIN_TOPICS

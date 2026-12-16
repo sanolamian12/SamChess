@@ -6,15 +6,21 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BASIC_TUTORIALS, SORTIE_TUTORIALS, GUIDE_IDS, canUpgradeCity, nextTourStop, GUIDE_SCREEN_OF, GUIDE_SCREENS, SERVER_OWNED_FIELDS, applyTutorialDone, cardsToLevelUp, createProfile, guardServerOwned, guideHonor, guideSeen, hasEmperor, markGuideSeen,
-  applyCityUpgrade, garrisonMissionPending, setSquadPolicy, growthCue, migrateProfile, pendingGuide, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
+  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyFirstWinGift, firstWinGiftReady, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, pendingGuide, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
 } from '../src/index.ts';
-import type { GuideId, PlayerProfile } from '../src/index.ts';
+import type { GuideId, GuideScreen, PlayerProfile } from '../src/index.ts';
 import { COLLECTIONS, MARKET_ITEMS, OFFICERS } from '@samchess/data';
 import { withGarrisons } from './fixtures.ts';
 
 const fresh = (): PlayerProfile => createProfile('안내성', 7);
 const at = (p: PlayerProfile, cityLevel: number): PlayerProfile => ({ ...p, cityLevel });
 const seen = (p: PlayerProfile, ...ids: GuideId[]): PlayerProfile => ids.reduce(markGuideSeen, p);
+/** 둘러보기를 다 마친 계정 — 튜토리얼 목록까지 (2026-12-16) */
+const TOURED: GuideId[] = [
+  'main.intro', 'palace.intro', 'officers.intro', 'officer.card', 'officers.back', 'palace.toCity', 'city.intro', 'city.building', 'city.home',
+  'tour.market', 'market.intro', 'market.gold', 'market.toMerc', 'market.merc', 'market.toGoods', 'market.goods', 'market.toItems', 'market.items',
+  'tour.board', 'board.intro', 'collection.intro', 'board.toRanking', 'ranking.intro', 'tour.barracks', 'barracks.intro', 'tutorial.list',
+];
 
 describe('띄울 차례', () => {
   it('가입 직후 — 성 안이면 인사, 산 너머면 돌아오는 길', () => {
@@ -53,12 +59,14 @@ describe('1차 묶음 — 메인 밖의 화면', () => {
     assert.equal(pendingGuide(fresh(), 'barracks'), 'barracks.intro');
     const done = SORTIE_TUTORIALS.reduce((p, id) => applyTutorialDone(p, id), fresh());
     assert.equal(pendingGuide(done, 'barracks'), 'barracks.sortieOpen');
-    assert.equal(pendingGuide(seen(done, 'barracks.sortieOpen'), 'barracks'), null);
+    // 듣고도 부대를 안 짜고 나갔다 — 한 번 더 [출진 준비]를 짚는다. 같은 방문에는 화면이 거른다(`useGuide`)
+    assert.equal(pendingGuide(seen(done, 'barracks.sortieOpen'), 'barracks'), 'barracks.prepare');
+    assert.equal(pendingGuide(withGarrisons(seen(done, 'barracks.sortieOpen')), 'barracks'), null);
   });
 
   it('화면마다 처음 한 번 — 튜토리얼 목록 · 부대 · 출정 · 결과 · 궁궐', () => {
-    const cases = [['tutorial', 'tutorial.list'], ['squads', 'squads.intro'], ['sortie', 'sortie.intro'],
-      ['result', 'result.first'], ['palace', 'palace.intro']] as const;
+    const cases = [['tutorial', 'tutorial.list'], ['squads', 'squads.intro'], ['sortie', 'sortie.intro'], ['sortieFoe', 'sortie.foe'],
+      ['palace', 'palace.intro'], ['collection', 'collection.intro'], ['ranking', 'ranking.intro']] as const;
     for (const [screen, id] of cases) {
       assert.equal(pendingGuide(fresh(), screen), id);
       assert.equal(pendingGuide(seen(fresh(), id), screen), null);
@@ -81,23 +89,56 @@ describe('1차 묶음 — 메인 밖의 화면', () => {
 });
 
 describe('동선 재설계 (2026-10-23) — 둘러보기 · 증축 · 궁궐 · 장터 · 대자보 · 건물', () => {
-  it('둘러보기 — 궁궐 → 장터 → 대자보 → 병영, 다녀온 곳은 건너뛴다', () => {
+  it('둘러보기 — 궁궐 → 장터 → 대자보 → 병영, 한 곳의 내용을 다 들어야 다음으로 (2026-12-16)', () => {
     assert.equal(nextTourStop(fresh()), null);   // 인사 전에는 가리키지 않는다
+    assert.equal(tourActive(fresh()), true, '건물 잠금은 인사 전부터');
     let p = seen(fresh(), 'main.intro');
     assert.equal(nextTourStop(p), 'palace');
     assert.equal(pendingGuide(p, 'main', { view: 'core' }), null);   // 궁궐은 인사가 가리켰다
-    p = seen(p, 'palace.intro');
+    p = seen(p, 'palace.intro', 'officer.card', 'city.intro');
+    assert.equal(nextTourStop(p), 'palace', '건물 설명이 남았다 — 도중에 나와도 궁궐이 그대로 빛난다');
+    p = seen(p, 'city.building');
     assert.equal(pendingGuide(p, 'main', { view: 'core' }), 'tour.market');
-    p = seen(p, 'tour.market', 'board.intro');   // 장터를 건너뛰고 대자보에 먼저 갔다
+    p = seen(p, 'tour.market', 'market.intro', 'market.gold', 'market.merc', 'market.goods');
     assert.equal(nextTourStop(p), 'market');
-    p = seen(p, 'market.intro');
+    p = seen(p, 'market.items', 'board.intro', 'collection.intro', 'ranking.intro');
     assert.equal(nextTourStop(p), 'barracks');
     assert.equal(pendingGuide(p, 'main', { view: 'core' }), 'tour.barracks');
-    assert.equal(nextTourStop(seen(p, 'barracks.sortieOpen')), null);
+    p = seen(p, 'barracks.intro');
+    assert.equal(nextTourStop(p), 'barracks');
+    assert.equal(tourActive(seen(p, 'tutorial.list')), false, '튜토리얼 목록까지 가면 모두 풀린다');
+  });
+
+  it('둘러보는 중이 아닌 계정 — 기본 판을 하나라도 마쳤거나 도시가 자랐으면 갇히지 않는다', () => {
+    assert.equal(tourActive(applyTutorialDone(fresh(), BASICS_TAB[0]!)), false);
+    assert.equal(tourActive(at(fresh(), 2)), false);
+  });
+
+  it('둘러보기를 끝까지 — 초록 표지만 따라가도 어느 화면에서도 막히지 않는다', () => {
+    // 화면마다 말을 다 듣고 표지가 가리키는 곳으로 간다. 표지가 없으면 막힌 것이다
+    const door = { officersDoor: 'officers', cityDoor: 'city', officerRow: 'officerCard', cardClose: 'officers', palaceRow: 'cityPeek', peekClose: 'city',
+      goldDoor: 'marketGold', mercDoor: 'marketMerc', goodsDoor: 'marketGoods', itemsDoor: 'marketItems', collectionDoor: 'collection', rankingDoor: 'ranking',
+      tutorialDoor: 'tutorial' } as const;
+    const back = { officers: 'palace', marketGold: 'market', marketMerc: 'market', marketGoods: 'market', collection: 'board' } as Record<string, GuideScreen>;
+    let p = fresh();
+    let here: GuideScreen = 'main';
+    const path: string[] = [];
+    for (let i = 0; i < 80 && tourActive(p); i++) {
+      for (let id = pendingGuide(p, here, { view: 'core' }); id; id = pendingGuide(p, here, { view: 'core' })) p = markGuideSeen(p, id);
+      if (!tourActive(p)) break;
+      if (here === 'main') { here = nextTourStop(p)!; path.push(here); continue; }
+      const cue = guideCue(p, here);
+      assert.ok(cue, `${here}에서 다음에 누를 곳이 없다`);
+      here = cue === 'homeBtn' ? 'main' : cue === 'backBtn' ? back[here]! : door[cue as keyof typeof door];
+      assert.ok(here, String(cue));
+    }
+    assert.equal(tourActive(p), false);
+    assert.deepEqual(path, ['palace', 'market', 'board', 'barracks']);
+    assert.deepEqual(TOURED.filter((id) => !guideSeen(p, id)), [], '건너뛴 안내');
   });
 
   it('증축할 채비 — 조건이 채워졌을 때 메인에서 처음 한 번만', () => {
-    const toured = seen(fresh(), 'main.intro', 'palace.intro', 'market.intro', 'board.intro', 'barracks.intro');
+    const toured = seen(fresh(), ...TOURED);
     assert.equal(pendingGuide(toured, 'main', { view: 'core' }), null);
     const extra = OFFICERS.filter((o) => !toured.roster[o.id as keyof typeof toured.roster]).slice(0, 20);
     const ready = {
@@ -111,7 +152,7 @@ describe('동선 재설계 (2026-10-23) — 둘러보기 · 증축 · 궁궐 · 
 
   it('궁궐 — Lv1은 소개만, Lv2부터 건축 · 증축 · 장수 레벨업', () => {
     assert.equal(pendingGuide(fresh(), 'palace'), 'palace.intro');
-    assert.equal(pendingGuide(seen(fresh(), 'palace.intro'), 'palace'), null);
+    assert.equal(pendingGuide(seen(fresh(), ...TOURED), 'palace'), null);
     assert.equal(pendingGuide(seen(at(fresh(), 2), 'palace.intro'), 'palace'), 'palace.grow');
     // Lv2에 처음 궁궐에 왔으면 소개 → 새로 열린 것 차례로
     assert.equal(pendingGuide(at(fresh(), 2), 'palace'), 'palace.intro');
@@ -120,7 +161,7 @@ describe('동선 재설계 (2026-10-23) — 둘러보기 · 증축 · 궁궐 · 
   it('장터 · 대자보 — 처음 한 번, 대자보는 컬렉션을 채울 수 있게 되면 다시', () => {
     assert.equal(pendingGuide(fresh(), 'market'), 'market.intro');
     assert.equal(pendingGuide(fresh(), 'board'), 'board.intro');
-    const p = seen(fresh(), 'board.intro');
+    const p = seen(fresh(), ...TOURED);
     const card = COLLECTIONS.flatMap((c) => c.slots).find((s) => s.kind === 'card')!;
     const ready = { ...p, roster: { ...p.roster, [card.id]: { officer: card.id, level: 1, growth: [] } }, cards: { ...p.cards, [card.id]: 3 } } as PlayerProfile;
     assert.equal(pendingGuide(ready, 'board'), 'board.collection');
@@ -237,14 +278,14 @@ describe('첫 증축의 길 — growthCue · palace.upgrade · city.upgrade', ()
   });
 
   it('upgrade — 궁궐은 [도시 관리]를, 도시 관리는 [도시 증축]을 한 번씩 (궁궐 소개를 들은 뒤)', () => {
-    const r = seen(readyToUpgrade(), 'palace.intro');
+    const r = seen(readyToUpgrade(), ...TOURED);
     assert.equal(pendingGuide(r, 'palace'), 'palace.upgrade');
     assert.equal(pendingGuide(seen(r, 'palace.upgrade'), 'palace'), null);
     assert.equal(pendingGuide(r, 'city'), 'city.upgrade');
     assert.equal(pendingGuide(seen(r, 'city.upgrade'), 'city'), null);
     // 조건이 안 찼으면 없다 (도시 관리는 조건을 채우는 법을 따로 한 번 말한다 — city.intro, 2026-11-14)
-    assert.equal(pendingGuide(seen(fresh(), 'palace.intro'), 'palace'), null);
-    assert.equal(pendingGuide(seen(fresh(), 'city.intro'), 'city'), null);
+    assert.equal(pendingGuide(seen(fresh(), ...TOURED), 'palace'), null);
+    assert.equal(pendingGuide(seen(fresh(), ...TOURED), 'city'), null);
   });
 
   it('증축하면 표지가 꺼진다 — 건물은 증축이 함께 올렸다(2026-11-23)', () => {
@@ -257,78 +298,143 @@ describe('첫 증축의 길 — growthCue · palace.upgrade · city.upgrade', ()
   });
 });
 
-// ── 수비군 설정 미션 (2026-11-13) — 3인팀 수비군의 방침을 저장할 때까지, 끝 마디를 들으면 닫힌다 ──
-describe('수비군 설정 미션 — garrisonMissionPending · squadView.garrison · garrison.*', () => {
-  const withSquad = (): PlayerProfile => withGarrisons(createProfile('수비성', 9));
+// ── 첫 편성 · 첫 수성군 · 방침 (2026-11-13, 12-16 시나리오 3) ──
+describe('첫 편성에서 방침까지', () => {
+  const basics = (): PlayerProfile => SORTIE_TUTORIALS.reduce(applyTutorialDone, seen(fresh(), ...TOURED));
+  const noDefense = (p: PlayerProfile): PlayerProfile => { const q = withGarrisons(p); return { ...q, squads: q.squads.filter((s) => s.role !== 'defense') }; };
 
-  it('3인팀이 없으면 닫혀 있고, 생기면 열린다 — 부대 현황(3인팀 수비군)에서 [수비군 설정]으로', () => {
-    assert.equal(garrisonMissionPending(createProfile('빈성', 9)), false);
-    const p = withSquad();
-    assert.equal(garrisonMissionPending(p), true);
-    assert.equal(pendingGuide(p, 'squadView', { squad: true }), 'squadView.garrison');
-    assert.equal(pendingGuide(p, 'squadView', { squad: false }), null, '3인팀 수비군이 아닌 부대 현황에서는 안 나온다');
+  it('부대 관리 — 소개 → (공격대를 짠 뒤) 수성군 → (둘 다 서면) 출진', () => {
+    const p = basics();
+    assert.equal(pendingGuide(p, 'squads'), 'squads.intro');
+    const a = seen(p, 'squads.intro');
+    assert.equal(pendingGuide(a, 'squads'), null, '공격대가 설 때까지는 초록 표지만');
+    assert.equal(pendingGuide(noDefense(a), 'squads'), 'squads.defense');
+    const both = withGarrisons(a);
+    assert.equal(pendingGuide(both, 'squads'), 'squads.march');
+    assert.equal(pendingGuide(seen(both, 'sortie.intro'), 'squads'), null, '출정을 이미 봤으면 더 이끌지 않는다');
   });
 
-  it('수비군 설정 — 처음 → 바꾸면 [저장] → 저장하면 끝 마디, 끝 마디를 들으면 닫힌다', () => {
-    const p = withSquad();
-    assert.equal(pendingGuide(p, 'garrison', { squad: true }), 'garrison.intro');
-    assert.equal(pendingGuide(seen(p, 'garrison.intro'), 'garrison', { squad: true, dirty: true }), 'garrison.save');
-    const sq = p.squads.find((s) => s.id === 'def')!;
-    const saved = setSquadPolicy(seen(p, 'garrison.intro', 'garrison.save'), sq.id, { stances: { [sq.picks[0]!.piece]: 'hold' } });
-    assert.equal(garrisonMissionPending(saved), false, '방침을 저장했는데 미션이 열려 있다');
-    assert.equal(pendingGuide(saved, 'garrison', { squad: true, saved: true }), 'garrison.done');
-    const done = seen(saved, 'garrison.done');
-    assert.equal(pendingGuide(done, 'garrison', { squad: true, saved: true }), null);
-    // 끝 마디를 들었으면 방침을 지워도(초기화) 다시 열리지 않는다
-    assert.equal(garrisonMissionPending({ ...done, squads: done.squads.map(({ policy: _p, ...s }) => s) }), false);
+  it('부대 편집 — 공격대는 King → Rock → Queen → 배치, 완성된 공격대가 있으면 조용하다', () => {
+    const p = basics();
+    assert.equal(pendingGuide(p, 'squadEdit', { role: 'attack', filled: 0 }), 'squadEdit.king');
+    assert.equal(pendingGuide(p, 'officerPick'), 'officerPick.intro');
+    assert.equal(pendingGuide(p, 'squadEdit', { role: 'attack', filled: 1 }), 'squadEdit.rock');
+    assert.equal(pendingGuide(p, 'squadEdit', { role: 'attack', filled: 2 }), 'squadEdit.queen');
+    for (const filled of [3, 5]) assert.equal(pendingGuide(p, 'squadEdit', { role: 'attack', filled }), 'squadEdit.deploy');
+    assert.equal(pendingGuide(p, 'squadSaveAsk', { role: 'attack' }), 'squadEdit.saveAsk');
+    assert.equal(pendingGuide(noDefense(p), 'squadEdit', { role: 'attack', filled: 0 }), null);
+    assert.equal(pendingGuide(noDefense(p), 'squadEdit', { role: 'defense', filled: 0 }), 'squadEdit.garrison');
+    assert.equal(pendingGuide(withGarrisons(p), 'squadEdit', { role: 'defense', filled: 0 }), null);
   });
-  it('첫 편성의 배치 — 바꾸기 → [장수 배치]를 켜면 한 번 → 바꾼 뒤 King 누르기 → 눌러 봐야 끝 마디', () => {
-    const p = fresh();
-    const ctx = { squad: true };
-    assert.equal(pendingGuide(p, 'squadDeploy', ctx), 'squadDeploy.swap');
-    assert.equal(pendingGuide(p, 'squadDeploy', { ...ctx, placing: true }), 'squadDeploy.swap', '바꾸기를 아직 안 들었으면 그것부터');
-    const a = seen(p, 'squadDeploy.swap');
-    assert.equal(pendingGuide(a, 'squadDeploy', ctx), null, '차례를 안 켰으면 표지만 — 말은 없다');
-    assert.equal(pendingGuide(a, 'squadDeploy', { ...ctx, placing: true }), 'squadDeploy.pick');
+
+  it('배치 — 소개 → King을 누르면 한 마디 → 세워 봐야 끝 마디. 수성군은 제 말 하나', () => {
+    const p = basics();
+    const at = (x: PlayerProfile, ctx: object): GuideId | null => pendingGuide(x, 'squadDeploy', { role: 'attack', ...ctx });
+    assert.equal(at(p, { placed: true }), 'squadDeploy.intro', '소개부터');
+    const a = seen(p, 'squadDeploy.intro');
+    assert.equal(at(a, {}), null, '아직 안 눌렀다 — 표지만');
+    assert.equal(at(a, { placing: true }), 'squadDeploy.pick');
     const b = seen(a, 'squadDeploy.pick');
-    assert.equal(pendingGuide(b, 'squadDeploy', { ...ctx, placing: true }), null, '차례는 한 번만 말한다');
-    assert.equal(pendingGuide(b, 'squadDeploy', { ...ctx, swapped: true }), 'squadDeploy.range');
-    const c = seen(b, 'squadDeploy.range');
-    assert.equal(pendingGuide(c, 'squadDeploy', { ...ctx, swapped: true }), null, 'King을 눌러 보기 전에는 끝 마디가 안 온다');
-    assert.equal(pendingGuide(c, 'squadDeploy', { ...ctx, swapped: true, ranged: true }), 'squadDeploy.done');
-    assert.equal(pendingGuide(c, 'squadDeploy', { swapped: true, ranged: true }), null, '첫 3인팀이 아니면 안 나온다');
+    assert.equal(at(b, { placing: true }), null);
+    assert.equal(at(b, { placed: true }), 'squadDeploy.done');
+    assert.equal(at(seen(b, 'squadDeploy.done'), { placed: true }), null);
+    assert.equal(pendingGuide(p, 'squadDeploy', { role: 'defense' }), 'squadDeploy.garrison');
+    assert.equal(pendingGuide(withGarrisons(p), 'squadDeploy', { role: 'attack' }), null, '완성된 공격대가 있으면 조용하다');
+  });
+
+  it('방침 — 물음 → 수성군에 있는 기물마다 하나씩 → 다 정하면 저장, 끝 마디를 들으면 닫힌다', () => {
+    const p = withGarrisons(basics());
+    assert.equal(garrisonMissionPending(p), true);
+    assert.equal(pendingGuide(p, 'policyAsk'), 'garrison.ask');
+    for (const { piece, id } of GARRISON_STEPS) assert.equal(pendingGuide(p, 'garrison', { piece }), id);
+    assert.equal(pendingGuide(p, 'garrison', { piece: null }), 'garrison.save');
+    const heard = seen(p, 'garrison.save');
+    assert.equal(garrisonMissionPending(heard), false);
+    assert.equal(pendingGuide(heard, 'garrison', { piece: 'King' }), null);
+    const sq = p.squads.find((s) => s.id === 'def')!;
+    const saved = setSquadPolicy(p, sq.id, { stances: { [sq.picks[0]!.piece]: 'hold' } });
+    assert.equal(garrisonMissionPending(saved), false, '방침을 저장했는데 걸음이 열려 있다');
+  });
+});
+
+// ── 튜토리얼 목록의 정리 · 첫 결과 · 첫 승리 선물 (2026-12-16 시나리오 2 · 3) ──
+describe('튜토리얼 목록 · 첫 결과 · 첫 승리 선물', () => {
+  it('목록 — 마친 판마다 정리 + 다음 판, 다섯을 마치면 병영으로, 병영 말을 들은 뒤에는 쪽 넘김', () => {
+    let p = seen(fresh(), ...TOURED);
+    assert.equal(pendingGuide(p, 'tutorial'), null);
+    for (let n = 1; n < BASICS_TAB.length; n++) {
+      p = applyTutorialDone(p, BASICS_TAB[n - 1]!);
+      assert.equal(pendingGuide(p, 'tutorial'), `tutorial.recap${n}`);
+    }
+    p = applyTutorialDone(p, BASICS_TAB.at(-1)!);
+    assert.equal(pendingGuide(p, 'tutorial'), 'tutorial.allDone');
+    p = seen(p, 'tutorial.allDone');
+    assert.equal(guideCue(p, 'tutorial'), 'backBtn');
+    assert.equal(pendingGuide(p, 'barracks'), 'barracks.sortieOpen');
+    p = seen(p, 'barracks.sortieOpen');
+    assert.equal(guideCue(p, 'barracks'), 'prepareDoor');
+    assert.equal(guideCue(withGarrisons(p), 'barracks'), null);
+    assert.equal(pendingGuide(p, 'tutorial'), 'tutorial.pages');
+  });
+
+  it('첫 결과 — 보상 한 마디 바로 다음에만 [도시로]. 옛 계정에 뒤늦게 안 나온다', () => {
+    assert.equal(pendingGuide(fresh(), 'result'), 'result.first');
+    const p = seen(fresh(), 'result.first');
+    assert.equal(pendingGuide(p, 'result'), 'result.home');
+    assert.equal(pendingGuide(seen(p, 'result.home'), 'result'), null);
+    assert.equal(pendingGuide(seen(p, 'sortie.foe'), 'result'), null);
+  });
+
+  /** 첫 승리까지 온 계정 — 자재만 모자라다 */
+  const won = (materials: number): PlayerProfile => {
+    const p = seen(fresh(), ...TOURED);
+    const extra = OFFICERS.filter((o) => !p.roster[o.id as keyof typeof p.roster]).slice(0, 20);
+    return { ...p, battleWins: 1, materials,
+      roster: { ...p.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...Object.values(p.roster)[0]!, officer: o.id }])) } } as PlayerProfile;
+  };
+  const need = (): number => { for (let m = 0; ; m++) if (canUpgradeCity(won(m)).ok) return m; };
+
+  it('첫 승리 선물 — 자재만 모자랄 때 한 번, 받으면 곧장 증축할 수 있고 궁궐로 잇는다', () => {
+    const p = won(need() - 1);
+    assert.equal(firstWinGiftReady(p), true);
+    assert.equal(pendingGuide(p, 'main', { view: 'core' }), 'city.gift');
+    const heard = seen(p, 'city.gift');
+    assert.equal(pendingGuide(heard, 'main', { view: 'core' }), null, '받기 전에 둘째 마디가 나오면 안 된다');
+    const got = applyFirstWinGift(heard, 123);
+    assert.equal(got.materials, p.materials + FIRST_WIN_GIFT_MATERIALS);
+    assert.equal(canUpgradeCity(got).ok, true);
+    assert.equal(pendingGuide(got, 'main', { view: 'core' }), 'city.giftGo');
+    assert.equal(pendingGuide(seen(got, 'city.giftGo'), 'main', { view: 'core' }), null, '같은 말(city.ready)을 잇지 않는다');
+    assert.throws(() => applyFirstWinGift({ ...got, materials: 0 }, 456), '두 번은 못 받는다');
+    // 되접기를 지나도 받은 것이 남는다 — 안 남으면 읽을 때마다 다시 받는다
+    assert.equal(migrateProfile(JSON.parse(JSON.stringify(got)))!.firstWinGiftAt, 123);
+    assert.ok((SERVER_OWNED_FIELDS as readonly string[]).includes('firstWinGiftAt'));
+    assert.equal(guardServerOwned({ ...got, firstWinGiftAt: undefined } as unknown as PlayerProfile, got).firstWinGiftAt, 123);
+  });
+
+  it('첫 승리 선물이 없는 때 — 이기기 전 · 자재가 이미 참 · 선물로도 모자람 · Lv2', () => {
+    assert.equal(firstWinGiftReady({ ...won(need() - 1), battleWins: 0 }), false);
+    assert.equal(firstWinGiftReady(won(need())), false);
+    assert.equal(firstWinGiftReady(won(need() - FIRST_WIN_GIFT_MATERIALS - 1)), false);
+    assert.equal(firstWinGiftReady(at(won(need() - 1), 2)), false);
+  });
+
+  it('길 안내 걸음은 지난 설명에 안 남는다', () => {
+    const p = seen(fresh(), ...GUIDE_IDS);
+    const shown = guideShelves(p).flatMap((s) => s.ids);
+    assert.deepEqual(shown.filter((id) => GUIDE_STEPS.has(id)), []);
+    assert.equal(shown.length, GUIDE_IDS.length - GUIDE_STEPS.size);
   });
 });
 
 // 첫 판 점검으로 채운 빈자리 (2026-11-14, history/2026-11-14_내관안내_빈자리점검.md)
 describe('처음 만나는 화면 · 사건 — 2026-11-14 점검', () => {
-  const sOfficer = OFFICERS.find((o) => o.grade === 'S')!.id;
-  const withS = (p: PlayerProfile): PlayerProfile =>
-    ({ ...p, roster: { ...p.roster, [sOfficer]: { ...Object.values(p.roster)[0]!, officer: sOfficer } } }) as PlayerProfile;
-  const basics = (p: PlayerProfile): PlayerProfile => SORTIE_TUTORIALS.reduce(applyTutorialDone, p);
-
   it('도시 관리 — 조건이 안 찼으면 city.intro 한 번, 찼으면 원래 길(city.upgrade)', () => {
     assert.equal(pendingGuide(fresh(), 'city'), 'city.intro');
-    assert.equal(pendingGuide(seen(fresh(), 'city.intro'), 'city'), null);
-    const ready = { ...fresh(), materials: 99, battleWins: 1, roster: Object.fromEntries(OFFICERS.slice(0, 20).map((o) => [o.id, { ...Object.values(fresh().roster)[0]!, officer: o.id }])) } as PlayerProfile;
+    assert.equal(pendingGuide(seen(fresh(), ...TOURED), 'city'), null);
+    const ready = { ...seen(fresh(), ...TOURED), materials: 99, battleWins: 1, roster: Object.fromEntries(OFFICERS.slice(0, 20).map((o) => [o.id, { ...Object.values(fresh().roster)[0]!, officer: o.id }])) } as PlayerProfile;
     assert.equal(canUpgradeCity(ready).ok, true);
     assert.equal(pendingGuide(ready, 'city'), 'city.upgrade');
-  });
-
-  it('병영 — 출정 소개 → 두 수비군이 서면 sortieReady → S급 판이 열렸으면 sTutorial', () => {
-    const p = basics(fresh());
-    assert.equal(pendingGuide(p, 'barracks'), 'barracks.sortieOpen');
-    const a = seen(p, 'barracks.sortieOpen');
-    assert.equal(pendingGuide(a, 'barracks'), null, '수비군이 없으면 아직');
-    const g = withGarrisons(a);
-    assert.equal(pendingGuide(g, 'barracks'), 'barracks.sortieReady');
-    // 새 계정은 처음 받은 다섯에 S급이 하나 있다 — 출정 준비를 들은 뒤 그 판을 알린다(편성 미션 중에는 끼어들지 않는다)
-    assert.equal(pendingGuide(withS(g), 'barracks'), 'barracks.sortieReady');
-    const b = seen(g, 'barracks.sortieReady');
-    assert.equal(pendingGuide(withS(b), 'barracks'), 'barracks.sTutorial');
-    assert.equal(pendingGuide(seen(withS(b), 'barracks.sTutorial'), 'barracks'), null);
-    // 기본 셋 전에는 S급 판이 잠겨 있다 — 말하지 않는다
-    assert.equal(pendingGuide(seen(withS(fresh()), 'barracks.intro'), 'barracks'), null);
   });
 
   it('장수 일람 — 레벨업이 먼저, 그다음 처음 다친 장수', () => {
@@ -336,12 +442,12 @@ describe('처음 만나는 화면 · 사건 — 2026-11-14 점검', () => {
     const id = Object.keys(p.roster)[0]!;
     const hurt = { ...p, roster: { ...p.roster, [id]: { ...p.roster[id as keyof typeof p.roster]!, injuredAt: 1 } } } as PlayerProfile;
     assert.equal(pendingGuide(p, 'officers'), 'officers.intro', '처음 들어오면 장수를 눌러 보라');
-    const toured = (x: PlayerProfile): PlayerProfile => seen(x, 'officers.intro', 'officer.card');
+    const toured = (x: PlayerProfile): PlayerProfile => seen(x, ...TOURED);
     assert.equal(pendingGuide(toured(p), 'officers'), null);
     assert.equal(pendingGuide(toured(hurt), 'officers'), 'officer.injury');
     const both = at({ ...hurt, cards: { ...hurt.cards, [id]: cardsToLevelUp(1) } } as PlayerProfile, 2);
     assert.equal(pendingGuide(toured(both), 'officers'), 'officer.levelup');
-    assert.equal(pendingGuide(seen(both, 'officers.intro', 'officer.card', 'officer.levelup'), 'officers'), 'officer.injury');
+    assert.equal(pendingGuide(seen(toured(both), 'officer.levelup'), 'officers'), 'officer.injury');
   });
 
   it('공성전 · 장터 안 — 처음 한 번, 장터 안은 장터 소개를 들은 뒤에만', () => {
@@ -360,7 +466,7 @@ describe('2026-11-14 둘째 지정', () => {
     const extra = OFFICERS.filter((o) => !p.roster[o.id as keyof typeof p.roster]).slice(0, 40);
     return { ...p, materials: 999, battleWins: 999, roster: { ...p.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...Object.values(p.roster)[0]!, officer: o.id }])) } } as PlayerProfile;
   };
-  const toured = (p: PlayerProfile): PlayerProfile => seen(p, 'main.intro', 'palace.intro', 'market.intro', 'board.intro', 'barracks.intro', 'tour.market', 'tour.board', 'tour.barracks');
+  const toured = (p: PlayerProfile): PlayerProfile => seen(p, ...TOURED);
 
   it('「증축할 채비」는 증축마다 — 증축하면 들은 기록에서 지워지고, 다음 레벨 조건이 차면 다시 나온다', () => {
     const lv1 = toured(stocked(fresh()));
@@ -390,7 +496,7 @@ describe('2026-11-14 둘째 지정', () => {
   });
 
   it('장터 — 소개 뒤 홈에서는 더 말하지 않고(아이템을 Lv1부터 판다, 2026-11-28), 보관함은 처음 들어갈 때', () => {
-    const m = seen(fresh(), 'market.intro');
+    const m = seen(fresh(), ...TOURED);
     assert.equal(pendingGuide(m, 'market'), null);
     const lv2 = { ...m, buildings: { ...m.buildings, market: 2 } } as PlayerProfile;
     assert.equal(pendingGuide(lv2, 'market'), null);
@@ -402,11 +508,12 @@ describe('2026-11-14 둘째 지정', () => {
   it('장수 일람 → 상세 — 상세를 한 번 열어 봤으면 일람의 첫 안내는 건너뛴다', () => {
     assert.equal(pendingGuide(fresh(), 'officers'), 'officers.intro');
     assert.equal(pendingGuide(fresh(), 'officerCard'), 'officer.card');
-    assert.equal(pendingGuide(seen(fresh(), 'officer.card'), 'officers'), null);
+    assert.equal(pendingGuide(seen(fresh(), 'officer.card'), 'officers'), 'officers.back', '둘러보는 중이면 돌아가는 길');
+    assert.equal(pendingGuide(seen(fresh(), ...TOURED), 'officers'), null);
     assert.equal(pendingGuide(seen(fresh(), 'officer.card'), 'officerCard'), null);
     // 「하나 눌러 보소서」 뒤 상세를 열기 전에는 다른 말(부상 등)을 잇지 않는다
     const hurt = seen({ ...fresh(), roster: Object.fromEntries(Object.entries(fresh().roster).map(([k, v]) => [k, { ...v, injuredAt: 1 }])) } as PlayerProfile, 'officers.intro');
     assert.equal(pendingGuide(hurt, 'officers'), null);
-    assert.equal(pendingGuide(seen(hurt, 'officer.card'), 'officers'), 'officer.injury');
+    assert.equal(pendingGuide(seen(hurt, ...TOURED), 'officers'), 'officer.injury');
   });
 });

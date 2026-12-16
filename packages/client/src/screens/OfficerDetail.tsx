@@ -17,7 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
   canLevelUp, cardsToLevelUp, freeRooms, heldFor, hospitalRooms, injuryHealsAt, injuryPenaltyOf, isHealing, isInjured, nextRoomFreeAt, officerDuty, officerLevelCap,
-  officerRankRows, pendingGuide,
+  officerRankRows, guideCue, pendingGuide,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
@@ -31,7 +31,7 @@ import { heldButtonName } from './heldName.ts';
 import type { HeldOp } from './SquadMembersScreen.tsx';
 import { formatHealLeft } from './healTime.ts';
 import { CityActionRejected, healOnServer } from '../meta/city.ts';
-import { useGuide } from './useGuide.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
 
 export function OfficerDetailModal({ profile, officer, onChange, onClose, action, held, guide = false }: {
   profile: PlayerProfile;
@@ -75,6 +75,7 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
     guide && row && !managing && !picking ? pendingGuide(profile, 'officerCard') : null,
     `card-${officer}`,
   );
+  useCue(guide && !managing && !picking ? guideCue(profile, 'officerCard') : null);
 
   if (!row || !inst) return null;
 

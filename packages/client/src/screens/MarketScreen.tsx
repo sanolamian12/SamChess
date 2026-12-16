@@ -26,9 +26,9 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useState } from 'react';
 import {
-  MARKET_ITEM_MIN_LEVEL, marketCapacity, marketLevel, marketOwnedCount, pendingGuide,
+  MARKET_ITEM_MIN_LEVEL, marketCapacity, marketLevel, marketOwnedCount, guideCue, pendingGuide,
 } from '@samchess/meta';
-import type { PlayerProfile } from '@samchess/meta';
+import type { GuideScreen, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
 import { devGrantOnServer, devGrantsEnabled } from '../meta/city.ts';
@@ -45,13 +45,18 @@ import { GoodsStatus, GoodsView } from './market/GoodsView.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel } from './LevelBadge.tsx';
-import { useGuide } from './useGuide.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
 
 type View = 'home' | 'gold' | 'merc' | 'items' | 'storage' | 'goods';
 
 /** 아래 [뒤로 가기]가 가는 곳 — 한 칸 위 판 */
 const PARENT: Record<Exclude<View, 'home'>, View> = {
   gold: 'home', merc: 'home', items: 'home', goods: 'home', storage: 'items',
+};
+
+/** 안내에서 부르는 이름 — 판마다 (meta `GUIDE_SCREENS`) */
+const GUIDE_OF: Record<View, GuideScreen> = {
+  home: 'market', gold: 'marketGold', merc: 'marketMerc', goods: 'marketGoods', items: 'marketItems', storage: 'marketStorage',
 };
 
 /** 제목 명패 — 판마다 (목업의 청동 명패 글자) */
@@ -90,25 +95,25 @@ export function MarketScreen({ profile, onBack, onChange }: {
   useLang();
   const [view, setView] = useState<View>('home');
   const { busy, note, setNote, run } = useServerCall(onChange);
+  /** 방금 받은 금화 — 「구매 완료」 축하 화면을 띄운다(금화 구매만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
+  const [bought, setBought] = useState<number | null>(null);
   const go = (v: View): void => { setNote(null); setView(v); };
   const up = (): void => go(view === 'home' ? 'home' : PARENT[view]);
   /**
-   * 장터 안의 안내 (2026-11-14) — 용병 시장 · 전투 아이템에 처음 들어왔을 때. 장터 홈의 소개(`market.intro`)는 앱이 세우고,
-   * 안의 갈래는 화면 안의 상태(`view`)라 이 화면이 세운다(도시 관리 · 건물 관리와 같은 결). 서버 일 중에는 미룬다
+   * 장터의 안내 — 홈과 안의 갈래 모두 화면 안의 상태(`view`)라 이 화면이 세운다 (2026-12-16 — 둘러보기가 금화 → 용병 → 물자 → 아이템으로
+   * 홈을 오가며 이끈다. 그전에는 홈만 앱이 세웠다). 서버 일 · 축하 화면 중에는 미룬다
    */
   const subGuide = useGuide(
     profile, onChange,
-    busy ? null : view === 'merc' ? pendingGuide(profile, 'marketMerc') : view === 'items' ? pendingGuide(profile, 'marketItems')
-      : view === 'storage' ? pendingGuide(profile, 'marketStorage') : null,
+    busy || bought !== null ? null : pendingGuide(profile, GUIDE_OF[view]),
     `market-${view}`,
   );
+  useCue(guideCue(profile, GUIDE_OF[view]));
 
   /** 팝업이 뜰 자리 — 화면(`.scr`) 그 자체(`market/parts.tsx`의 `Layer` 참조) */
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   /** 금화 상품 카드는 결제가 붙기 전까지 **`SAMCHESS_DEV_GRANTS=1`일 때만** 눌린다(그 금화를 개발용 지급으로 준다) */
   const [devOpen, setDevOpen] = useState(false);
-  /** 방금 받은 금화 — 「구매 완료」 축하 화면을 띄운다(금화 구매만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
-  const [bought, setBought] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
     void devGrantsEnabled().then((on) => { if (alive) setDevOpen(on); });

@@ -89,5 +89,8 @@ Design/튜토리얼더빙/prompts/
 # 글자 크기 점검판의 언어별 캡처 — tools/build_font_board.py가 다시 만든다(열 언어 × 55장, 20MB 남짓)
 Design/글자크기점검/shots/
 
+# 안내 총점검판의 그림 — tools/guide_walk.ts · tools/build_guide_board.py가 다시 만든다
+Design/안내_총점검/shots/
+
 # 전투 팝업 모음 — npm run board:battlePopups 가 다시 찍는다(약 15MB)
 /Design/전투팝업_모음.html

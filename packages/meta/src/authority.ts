@@ -87,6 +87,8 @@ export const SERVER_OWNED_FIELDS = [
   'cityLevel', 'record', 'matches', 'matchSeq',
   // 누적 승리 — 증축 조건이다. 정산만 늘린다(2026-11-14)
   'battleWins',
+  // 첫 승리 선물을 받은 시각 — 지우고 올리면 또 받는다. `POST /city/first-win-gift`만 적는다(2026-12-16)
+  'firstWinGiftAt',
   // 이룬 일 — 서버의 계정 쓰기만 적는다(2026-11-12, `milestone.ts`). 클라이언트가 적으면 팬 장수 순번 · 보유 상한을 자칭한다
   'milestones',
 ] as const satisfies readonly (keyof PlayerProfile)[];

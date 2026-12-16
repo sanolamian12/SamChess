@@ -96,7 +96,7 @@ export function HeadToolsLayer({ profile, onChange, on, refreshKey, chapter, chi
           id={replayId}
           tier={stewardTier(profile.cityLevel)}
           honor={guideHonor(profile)}
-          lines={guideLines(replayId, profile)}
+          lines={guideLines(replayId, profile, { replay: true })}
           delayMs={150}
           onRead={() => { /* 다시 듣기는 「들었다」를 다시 적지 않는다 */ }}
           onDone={() => setReplayId(null)}

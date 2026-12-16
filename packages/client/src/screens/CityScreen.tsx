@@ -63,7 +63,7 @@
 import { PlaceBar } from './PlaceBar.tsx';
 import { useRef, useState } from 'react';
 import { CityUpgrade } from './CityUpgrade.tsx';
-import { buildingRows, growthCue, pendingGuide, upgradeChecklist } from '@samchess/meta';
+import { buildingRows, growthCue, guideCue, pendingGuide, upgradeChecklist } from '@samchess/meta';
 import type { PlayerProfile, UpgradeCheck } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
 import { currentSession } from '../meta/auth.ts';
@@ -76,7 +76,7 @@ import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { useFitNames } from './fitNames.ts';
 import { useAllLangLayout } from './useAllLangLayout.ts';
-import { useGuide } from './useGuide.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { BuildingIcon, GameIcon } from './GameIcon.tsx';
 import type { GameIconName } from '../ui/gameIcon.ts';
@@ -109,7 +109,13 @@ export function CityScreen({ profile, onBack, onChange }: {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   /** [보기]로 연 건물 — 건물 한 장(`BuildingPeek`) */
   const [peek, setPeek] = useState<BuildingId | null>(null);
-  const guide = useGuide(profile, onChange, upgradeOpen ? null : pendingGuide(profile, 'city'), 'city');
+  // [보기]를 열면 그 판의 말(`city.building` — 궁궐 이야기라 궁궐을 열었을 때만)로 갈아탄다 (2026-12-16 기획자)
+  const guide = useGuide(
+    profile, onChange,
+    upgradeOpen ? null : peek === null ? pendingGuide(profile, 'city') : peek === 'palace' ? pendingGuide(profile, 'cityPeek') : null,
+    peek === null ? 'city' : 'cityPeek',
+  );
+  useCue(upgradeOpen ? null : guideCue(profile, peek === null ? 'city' : 'cityPeek'));
   /** 다음 레벨의 조건표 — 단추의 잠금(`can`)과 **같은 표**다. 진짜 최대면 `null` */
   const checklist = upgradeChecklist(profile);
   /*

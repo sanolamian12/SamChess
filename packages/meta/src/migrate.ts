@@ -201,6 +201,8 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   // 이룬 일(2026-11-12) — 같은 결로 버전을 안 올린다. **여기 없으면 읽을 때마다 버려져 순번을 다시 받는다**
   // 누적 승리 (2026-11-14) — 빠뜨리면 읽을 때마다 버려져 증축 조건이 전적의 승리 합으로 물러난다
   if (typeof raw.battleWins === 'number' && Number.isFinite(raw.battleWins)) profile.battleWins = Math.max(0, Math.floor(raw.battleWins));
+  // 첫 승리 선물 (2026-12-16) — **빠뜨리면 읽을 때마다 버려져 또 받는다**
+  if (typeof raw.firstWinGiftAt === 'number' && Number.isFinite(raw.firstWinGiftAt)) profile.firstWinGiftAt = raw.firstWinGiftAt;
   const milestones = readMilestones(raw.milestones);
   if (milestones) profile.milestones = milestones;
   // AI 단계전(2026-12-01) — 필드가 더해질 뿐이라 버전을 안 올린다. **여기 없으면 읽을 때마다 버려져 1단계로 돌아간다**

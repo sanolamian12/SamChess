@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { OFFICERS } from '@samchess/data';
-import { SORTIE_TUTORIALS, canUpgradeCity, createProfile, markGuideSeen } from '@samchess/meta';
+import { GUIDE_IDS, SORTIE_TUTORIALS, canUpgradeCity, createProfile } from '@samchess/meta';
 import type { GuideId, PlayerProfile } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
@@ -33,11 +33,11 @@ try {
   const extra = OFFICERS.filter((o) => !p.roster[o.id as keyof typeof p.roster]).slice(0, 20);
   p = {
     // 자재는 한 번 증축할 만큼만(10) — 넉넉하면 Lv2에 닿자마자 다음 증축 조건도 차서 표지가 다시 선다(2026-11-23 — 건설 기회가 막던 자리)
-    ...p, materials: 10, battleWins: 99, grainAt: Date.now(),   // 누적 승리도 증축 조건이다(2026-11-14)
+    ...p, materials: 10, battleWins: 99, firstWinGiftAt: Date.now(), grainAt: Date.now(),   // 누적 승리도 증축 조건이다(2026-11-14)
     roster: { ...p.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...Object.values(p.roster)[0]!, officer: o.id }])) },
   } as PlayerProfile;
-  const toured: GuideId[] = ['main.intro', 'palace.intro', 'market.intro', 'board.intro', 'barracks.sortieOpen', 'tour.market', 'tour.board', 'tour.barracks'];
-  p = toured.reduce(markGuideSeen, p);
+  const toured: GuideId[] = GUIDE_IDS.filter((id) => !['city.ready', 'palace.upgrade', 'city.upgrade'].includes(id));
+  p = { ...p, guide: { seen: toured } };
   if (!canUpgradeCity(p).ok) fail(`심은 계정이 증축 조건을 못 채웠다 — ${JSON.stringify(canUpgradeCity(p))}`);
   await saveProfileTrusted(u.uid, p);
 
@@ -130,8 +130,7 @@ try {
   ok(`완료 — 「도시 Lv2」 + 함께 오른 셋(${doneBox.built.join(' · ')}) · 표지가 꺼졌다`);
 
   // ── 메인으로: 가리킴도 사라졌다 ──
-  await page.click('[data-action="back"]');
-  await page.click('[data-action="back"]');
+  await page.click('[data-action="home"]', { force: true });
   await page.waitForSelector('.scr-main');
   await page.waitForTimeout(800);
   if (await page.$('.guide-target[data-guide-target^="growth-"]')) fail('증축했는데 메인 궁궐 위 가리킴이 남았다');

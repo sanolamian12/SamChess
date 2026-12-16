@@ -12,6 +12,7 @@ export * from './aiBattle.ts';
 export * from './ladder.ts';
 export * from './profile.ts';
 export * from './city.ts';
+export * from './firstWinGift.ts';
 export * from './forge.ts';
 export * from './academy.ts';
 export * from './migrate.ts';

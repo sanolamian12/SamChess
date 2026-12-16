@@ -227,6 +227,8 @@ export interface PlayerProfile {
    * 정산(`applyBattleResult`)만 늘린다. **없으면 전적의 승리 합**으로 읽는다(`battleWinsOf`) — 이 값이 생기기 전의 계정
    */
   battleWins?: number;
+  /** 첫 승리 선물(건축 자재 +5)을 받은 시각 — 있으면 받았다. **서버 소유다** (2026-12-16, `firstWinGift.ts`) */
+  firstWinGiftAt?: number;
   /** 대전 이력. **최근 것이 뒤**이고 `seq` 오름차순이다 */
   matches: MatchRow[];
   /** 다음 줄 번호. 오래된 줄을 덜어 내도 **줄지 않는다** */

@@ -499,7 +499,7 @@ function GoodsDone({ field, title, art, badge, rowField, good, onClose, children
         badge={badge ?? <img className="itm-cel-good" src={art} alt="" />}
         tone="gold" okAction="goodsClose" onClose={onClose}>
         <p className="lvd-row itm-done-row" data-field={rowField} data-good={good}>
-          <img className="frg-done-medal" src={art} alt="" />
+          <img className="itm-done-medal" src={art} alt="" />
           <span>{children}</span>
         </p>
       </Celebrate>

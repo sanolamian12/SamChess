@@ -43,7 +43,7 @@ import type {
 import {
   PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
   raidDeadline, buildingLevel, raidDay, raidLastCall,
-  raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, pendingGuide,
+  raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, guideCue, pendingGuide,
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
 import { setSayLevel, setSayVisit } from './Steward.tsx';
@@ -128,8 +128,10 @@ function guideChapterOf(screen: Screen): GuideChapter | null {
 function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContext; key: string } | null {
   switch (screen.name) {
     case 'place': return screen.place === 'barracks' || screen.place === 'palace' ? { screen: screen.place, key: screen.place } : null;
-    case 'market': return { screen: 'market', key: 'market' };
+    // 장터는 화면 안의 쪽(금화 · 용병 · 물자 · 아이템)마다 다른 말이라 `MarketScreen`이 직접 세운다 (2026-12-16)
     case 'board': return { screen: 'board', key: 'board' };
+    case 'collection': return { screen: 'collection', key: 'collection' };
+    case 'ranking': return { screen: 'ranking', key: 'ranking' };
     // 산 너머 건물 — 지은 것에 처음 들어갈 때만(강제 입장 없음, 2026-10-23 기획자)
     case 'building': return { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };
     case 'tutorials': return { screen: 'tutorial', key: 'tutorial' };
@@ -1063,6 +1065,7 @@ export function App(): React.JSX.Element {
           }}
           // AI 챌린지의 상대를 서버가 굳혔다 — 받은 계정이 정본(`PUT`으로 되올리지 않는다)
           onProfile={setProfileState}
+          onChange={setProfile}
           onReady={(spent, opponent, ai, squad) => {
             // 서버가 시작을 굳힌 판(공성전 · AI 챌린지) — 받은 계정이 정본이다
             setProfileState(spent);
@@ -1148,8 +1151,8 @@ export function App(): React.JSX.Element {
         <ScreenGuide
           profile={profile}
           onChange={setProfile}
-          // 수비군 설정 미션의 첫 마디(`squadView.garrison`)는 부대 편집이 [행동 방침]을 가리키며 직접 띄운다 (2026-11-17 — 부대 현황이 없어졌다)
           pending={pendingGuide(profile, guideAt.screen, guideAt.ctx)}
+          cue={guideCue(profile, guideAt.screen)}
           screenKey={guideAt.key}
         />
       )}

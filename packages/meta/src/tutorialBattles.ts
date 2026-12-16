@@ -396,7 +396,7 @@ const basic2 = (): TutorialStage[] => [{
   // 마지막 적은 왼쪽 위에 선다 — 오른쪽 위(열 6 ~ 8 · 행 0 ~ 3)는 미니맵과 포커싱 단추가 덮는다(2026-12-16 기획자, 좌우로 뒤집었다)
   // 이동 칸은 엔진으로 훑어 고른 것이다 — 회귀가 이 대본 그대로 두어 이기는지 본다
   guide: [
-    { unit: GA_HU_UNIT, phases: [{ lines: ['tut.b2.welcome', 'tut.b2.welcome2', 'tut.b2.tactic', 'tut.b2.tactic2'], allow: ['castTactic'], target: SON_UNIT }] },
+    { unit: GA_HU_UNIT, phases: [{ lines: ['tut.b2.welcome', 'tut.b2.tactic', 'tut.b2.tactic2'], allow: ['castTactic'], target: SON_UNIT }] },
     { unit: SON_UNIT, phases: [
       { lines: ['tut.go.move'], allow: ['move'], moveTo: { x: 5, y: 4 }, until: 'moved' },
       { lines: ['tut.b2.son.attack'], allow: ['attack'] },
@@ -460,7 +460,7 @@ const basic3 = (): TutorialStage[] => [{
     { unit: MA_UNIT, phases: [{ lines: ['tut.b3.crit'], allow: ['attack'], target: BANDIT_KING }] },
     { unit: MA_UNIT, phases: [{ lines: ['tut.b3.again'], allow: ['attack'], target: BANDIT_KING }] },
   ],
-  outro: ['tut.b3.done', 'tut.b3.next', 'tut.b3.next2'],
+  outro: ['tut.b3.done', 'tut.b3.next2'],
   config: config('basic-3', { P1: [entry(MA_DEUNG, 'Knight')], P2: [bandit('King')] }, {
     board: { x: 7, y: 7 },
     positions: { P1: [{ x: 3, y: 5 }], P2: [{ x: 3, y: 3 }] },
@@ -557,14 +557,14 @@ const DEBATE_GA = U('P1-Bishop');
 const basicDebate = (): TutorialStage[] => [{
   lesson: 'basic-debate',
   enemy: 'idle',
-  guide: [{ unit: DEBATE_GA, phases: [{ lines: ['tut.bt.welcome', 'tut.bt.mp', 'tut.bt.when', 'tut.bt.go'], allow: ['debate'] }] }],
+  guide: [{ unit: DEBATE_GA, phases: [{ lines: ['tut.bt.welcome', 'tut.bt.when', 'tut.bt.go'], allow: ['debate'] }] }],
   duelGuide: [
     ['tut.bt.r1', 'tut.bt.r1b', 'tut.bt.r1c', 'tut.bt.r1d'],
     ['tut.bt.r2', 'tut.bt.r2b'],
     ['tut.bt.r3', 'tut.bt.r3b'],
   ],
   // 설전이 전투 기초의 끝이다 — 출정이 여기서 열린다(2026-11-14, 그 전엔 기본 3의 끝 줄)
-  outro: ['tut.bt.won', 'tut.bt.mpup', 'tut.bt.wound', 'tut.bt.done', 'tut.bt.done2', 'tut.bt.open'],
+  outro: ['tut.bt.won', 'tut.bt.mpup', { note: 'tut.bt.wound', spots: [] }, 'tut.bt.done', 'tut.bt.done2', 'tut.bt.open'],
   config: config('basic-debate', {
     P1: [entry(YU_YEOP, 'Bishop', { level: 2, statPicks: ['mp'], tactics: [JEUNG_POK] })],
     P2: [bandit('King')],

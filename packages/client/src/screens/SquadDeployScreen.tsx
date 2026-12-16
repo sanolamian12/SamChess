@@ -58,10 +58,7 @@
  * 같은 카드를 다시 누르면 끈다. **판의 우리 기물을 눌러도 카드와 같다**(2026-12-03 기획자 — 세 번 눌러 옮긴다): ① 카드 · 기물 → 금빛 네온,
  * ② 칸 → 그 자리에 서고 거기서 **움직일 수 있는 칸**이 깜빡인다(`legalMoves`, 다른 기물을 장애물로), ③ 아무 데나 → 끝.
  * 가상의 상대는 옮기지 않는다 — 누르면 움직일 칸만 보이고, 다음 누름이 끈다.
- * **첫 편성 미션(King ↔ Rock)도 이 길이다** (2026-11-18 기획자) — 표지가 King의 카드 → 가운데 칸을 가리키고, 누르면
- * 둘이 맞바뀌어 끝난다(`deployMission.ts`). 바꾸면 차례를 끄고 King을 눌러 움직일 칸을 보게 한다.
- * **다만 같은 날 기본 배치가 King 가운데로 바뀌어**(`defaultSquadCells`) 새 부대는 처음부터 바꾼 상태다 — 미션은 곧장
- * 「King을 눌러 보기」에서 시작하고, 바꾸기 마디는 King이 가운데가 아닐 때만 선다.
+ * **첫 편성 미션도 이 길이다** (2026-12-16 기획자) — King을 눌러 원하는 칸에 세워 보면 끝이다(자리 바꾸기 걸음은 걷었다).
  *
  * ────────────────────────────────────────────────────────────────
  * 수비대는 북군 한 진영 · 수성전 판이다 (2026-11-17 기획자)
@@ -89,9 +86,7 @@ import { stripBackArrow } from './RankingCommon.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
-import { FIRST_SQUAD_SIZE, PIECE_TYPES, defaultSquadCells, isDeployable, pendingGuide } from '@samchess/meta';
-import { missionTarget, swapDone } from './deployMission.ts';
-import type { SwapGoal } from './deployMission.ts';
+import { PIECE_TYPES, defaultSquadCells, guideSeen, isDeployable, pendingGuide } from '@samchess/meta';
 import { useGuide } from './useGuide.tsx';
 import type { PlayerProfile, Squad, SquadCell } from '@samchess/meta';
 import { FORMULA, SIEGE_CASTLE_CENTER, SIEGE_CASTLE_RADIUS, SIEGE_DEFENDER, defaultDeployPos, deployZone, inZone, legalMoves, siegeCastle, supplyDepotOf } from '@samchess/rules';
@@ -150,12 +145,14 @@ export function enemyCells(enemySide: Side): SquadCell[] {
   return ENEMY_ORDER.map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
-export function SquadDeployScreen({ profile, onProfile, mission = false, squad, initial, isNew, doneLabel, onBack, onHome, onSave }: {
+export function SquadDeployScreen({ profile, onProfile, mission = false, paused = false, squad, initial, isNew, doneLabel, onBack, onHome, onSave }: {
   profile: PlayerProfile;
   /** 안내 무관의 「들었다」를 적는다 */
   onProfile: (next: PlayerProfile) => void;
-  /** 첫 편성의 배치 미션(King ↔ Rock)을 띄우는가 — 부대원 화면이 정한다(새 3인팀 · 3인팀 없음 · 안내 켬) */
+  /** 첫 편성 · 첫 수성군을 이끄는 중인가 — 부대원 화면이 정한다. 공격대는 King을 세워 보게 하고, 수성군은 [수비 방침 설정]만 빛난다 */
   mission?: boolean;
+  /** 이 화면 위에 물음이 떴다 — 안내가 물러난다 */
+  paused?: boolean;
   /** 부대원이 다 찬 부대 — 배치는 `initial`로 따로 받는다 */
   squad: Squad;
   /** 진영별 시작 배치. `null`인 진영은 기본 배치로 시작한다 */
@@ -193,8 +190,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   const [placing, setPlacing] = useState<number | null>(null);
   /** 머리 판 안내 한 줄의 덧말 — 우리 구역 밖을 눌렀다 */
   const [note, setNote] = useState<'out' | null>(null);
-  /** 배치 미션 — 바꾼 뒤 King을 눌러 움직일 칸을 봤나 */
-  const [ranged, setRanged] = useState(false);
+  /** 배치 미션 — King을 한 번 세워 봤나(제자리도 된다). 끝 마디를 들은 적이 있으면 이미 한 것이다 */
+  const [placed, setPlaced] = useState(() => guideSeen(profile, 'squadDeploy.done'));
 
   const ours = cells[side];
   const theirs = enemy[side];
@@ -248,8 +245,8 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
     setPlacing(null); setNote(null);
     // 둘째 누름 — 선 자리에서 움직일 수 있는 칸을 보여 준다. 셋째 누름(아무 데나)이 끈다
     setRange({ team: 'ours', piece: me.piece });
-    // 첫 편성 미션 — King을 세우고 움직일 칸을 봤다
-    if (me.piece === 'King' && side === 'P1') setRanged(true);
+    // 첫 편성 미션 — King을 세웠다
+    if (me.piece === 'King' && side === 'P1') setPlaced(true);
   };
 
   /*
@@ -283,28 +280,17 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   const ok = isDeployable(profile, squad, side, cells[side]);
 
   /*
-   * 첫 편성의 배치 미션 (2026-11-13 기획자) — King을 가운데로, 가운데 기물(Rock)을 왼쪽으로 바꾸게 한다. 2026-11-18부터 기본 배치가 King 가운데라
-   * 새 부대에서는 이미 끝난 상태로 열린다(머리말).
-   * 남군(P1) 판에서만. 다음에 누를 곳 하나에 표지 — 차례가 꺼져 있으면 그 장수(King부터)의 카드가 빛나고, 켜져 있으면 그 장수가 설 칸에
-   * 단검(`ui/turn/dagger.png` — 전투의 「내 차례」 표지). 계획은 `deployMission.ts`가 지금 자리 · 차례에서 매번 다시 낸다(2026-11-18)
+   * 첫 편성의 배치 미션 (2026-11-13, 12-16 기획자) — **장수를 누르고 원하는 칸에 세워 본다.** King에 단검(`ui/turn/dagger.png` — 전투의 「내 차례」
+   * 표지)과 초록 빛이 서고, 한 번 세우면(제자리도 된다) 판 전체로 물러나 움직일 칸 · 적의 자리 · 군량고를 짚은 뒤 [배치 완료]가 빛난다.
+   * (옛 걸음 「King과 Rock의 자리를 맞바꾸라」와 그 계획 `deployMission.ts`는 걷었다 — 기본 배치가 이미 King 가운데다)
    */
-  const goal: SwapGoal = {
-    center: defaultDeployPos(squad.picks.length, 'P1', 1), left: defaultDeployPos(squad.picks.length, 'P1', 0),
-    other: squad.picks[1]?.piece ?? 'Rock',
-  };
-  const missionOn = mission && squad.picks.length >= FIRST_SQUAD_SIZE && side === 'P1';
-  const swapped = swapDone(cells.P1, goal);
-  const target = missionOn && !swapped ? missionTarget(cells.P1, goal, placingCell?.piece ?? null) : null;
-  // 바꾼 뒤에는 King을 눌러 움직일 칸을 보게 한다 — 단검은 King에
-  const rangeStep = missionOn && swapped && !ranged;
-  const missionAt: Vec2 | null = rangeStep ? cells.P1.find((c) => c.piece === 'King') ?? null
-    : target?.kind === 'cell' ? target.at : null;
-  const missionBtn: PieceType | null = target?.kind === 'button' ? target.piece : null;
-  /** 바꾸기 · 움직일 칸 보기 동안은 남군 쪽 창 — 끝 마디(가상의 상대 · 군량고)에서 판 전체로 돌아온다 */
-  const zoom = missionOn && !(swapped && ranged);
-  const guide = useGuide(profile, onProfile, asking ? null : pendingGuide(profile, 'squadDeploy', {
-    squad: mission, swapped, placing: placing !== null, ranged,
-  }), 'squadDeploy');
+  const missionOn = mission && !defense;
+  const missionAt: Vec2 | null = missionOn && !placed && placing === null ? cells.P1.find((c) => c.piece === 'King') ?? null : null;
+  const guide = useGuide(profile, onProfile, asking || paused || (missionOn === false && !defense) ? null : pendingGuide(profile, 'squadDeploy', {
+    role: defense ? 'defense' : 'attack', placing: placing !== null, placed,
+  }), paused || asking ? 'squadDeploy-ask' : 'squadDeploy');
+  /** 끝 마디가 서 있는 동안만 판 전체 — 다 들으면 우리 쪽 창으로 돌아온다 */
+  const whole = missionOn && placed && (guide.active || !guideSeen(profile, 'squadDeploy.done'));
 
   /** 기본 배치와 같으면 `null` — 「배치 없음」 하나로 둔다(머리말 참조). 편집하지 않는 진영은 언제나 `null` */
   const result = (): Squad['deploy'] => {
@@ -315,7 +301,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   const finish = (): void => {
     // 새 부대를 **한 번도 안 만지고** 끝내면 기본 배치라는 것을 한 번 알린다(72쪽). 첫 편성 미션은 무관이 이미 말했다 —
     // 기본 배치가 King 가운데라(2026-11-18) 미션은 아무것도 안 옮기고 끝난다
-    if (isNew && !touched[side] && !missionOn) { setAsking(true); return; }
+    if (isNew && !touched[side] && !mission) { setAsking(true); return; }
     onSave(result());
   };
 
@@ -333,7 +319,6 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
   /*
    * 보이는 창 — 15 × 8, 초점을 가운데에 두되 판 끝에서 멈춘다. 첫 편성 미션의 끝 마디만 같은 틀에 판 전체(머리말)
    */
-  const whole = missionOn && !zoom;
   const win = whole
     ? { x0: 0, y0: 0, w: cols, h: rows }
     : {
@@ -449,14 +434,12 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
                 );
               }
               const data = officerOf(c.piece);
-              const cue = missionBtn === c.piece;
               const on = placing === i;
               return (
                 <button
                   key={c.piece} className="sqb-card" data-field="deployWho" data-action="deployPlace" data-piece={c.piece} data-grade={data?.grade}
                   data-turn={on ? '1' : undefined} data-on={on ? '1' : '0'} aria-pressed={on}
                   title={data ? pickOfficerName(data) : c.piece}
-                  data-mission={cue ? '1' : undefined} data-guide-cue={cue ? '' : undefined}
                   onClick={() => startPlacing(i)}
                 >
                   <span className="sqb-card-art">
@@ -481,7 +464,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
           {/* 판 무대 — 화살표는 판 **바깥**(좌우는 판때기 테, 위아래는 판때기 위 · 밑 테)에 선다.
               판 위에 얹으면 가장자리 칸을 덮어 그 칸을 못 누른다(2026-11-17 — squad_ux가 잡았다) */}
           <div className="sqb-stage">
-          <div className="sqb-view" data-zoom={zoom ? '1' : '0'} data-view={whole ? 'full' : 'near'}>
+          <div className="sqb-view" data-zoom={missionOn && !whole ? '1' : '0'} data-view={whole ? 'full' : 'near'}>
           <div
             className="sqb-board"
             style={{
@@ -598,7 +581,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, squad, 
         {/* 조작 판 — [배치 완료](수비대는 [수비 방침 설정]) 위 · [뒤로 가기] 아래 — 앞뒤 화면(부대 편집 · 수비군 설정)과 같은 차례
             (2026-12-03 기획자 — [기본 배치로]와 그 「배치 초기화」 물음을 걷었다). 크기는 공용 `CmdPanel`(단추 둘 = 부대 편집 · 수비군 설정과 같다) */}
         <CmdPanel className="sqd-acts sqb-acts">
-          <button className="btn primary wide" data-action="deploySave" data-guide-cue={missionOn && swapped && ranged && ok ? '' : undefined} disabled={!ok} onClick={finish}>
+          <button className="btn primary wide" data-action="deploySave" data-guide-cue={mission && (defense || placed) && ok ? '' : undefined} disabled={!ok} onClick={finish}>
             <span className="lbl">{doneLabel ?? (isNew ? t('deploy.done.new') : t('squad.save.edit'))}</span>
           </button>
           <button className="btn wide" data-action="deployBack" onClick={onBack}>

@@ -20,7 +20,7 @@
 import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useState } from 'react';
-import { firstSquadPending, healingBlocksSortie, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
+import { guideSeen, healingBlocksSortie, squadAt, squadRow, squadSlot, validateSquad } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { reasonText } from '../i18n/reason.ts';
 import { guidesEnabled } from './guideScript.ts';
@@ -48,9 +48,11 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
   onMarch: () => void;
 }): React.JSX.Element {
   useLang();
-  // 첫 편성(2026-11-13 · 11-14 공격대 먼저) — 공격대가 완성될 때까지 그 칸의 [편성하기]가 빛난다
-  const cue = guidesEnabled() && firstSquadPending(profile);
-  const formed = ROLES.every((role) => squadStateOf(profile, squadAt(profile, role) ?? null) === 'done');
+  const doneOf = (role: SquadRole): boolean => squadStateOf(profile, squadAt(profile, role) ?? null) === 'done';
+  const formed = ROLES.every(doneOf);
+  // 다음에 누를 곳 — 공격대 → 수성군 → [출진하기](출정 화면을 처음 볼 때까지) (2026-12-16 기획자. 그전에는 공격대까지만)
+  const cue = !guidesEnabled() ? null : !doneOf('attack') ? 'attack' : !doneOf('defense') ? 'defense'
+    : guideSeen(profile, 'sortie.intro') ? null : 'march';
   // 입원한 장수가 있는 공격대는 출진하지 못한다(2026-12-14 기획자) — 치료(1분)가 끝나면 저절로 풀리게 시각을 흘린다.
   // 무관이 까닭을 말하고, 빼고 다른 장수로 채울지 기다릴지는 사람이 고른다
   const [now, setNow] = useState(() => Date.now());
@@ -81,7 +83,7 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
                 <SquadStrip profile={profile} role={role} squad={squad} />
                 {/* 금빛 두루마리 — 「공격대 관리」 · 「수성군 관리」. 왼쪽 끝에 부대 메달, 오른쪽 끝에 완성 · 이슈 표 (2026-12-07 기획자) */}
                 <button className="btn wide sql-go" data-action={saved ? 'open' : 'fill'} data-role={role} data-state={state}
-                  data-guide-cue={cue && role === 'attack' ? '' : undefined}
+                  data-guide-cue={cue === role ? '' : undefined}
                   onClick={() => (squad && saved ? onOpen(squad.id) : onFill(role))}>
                   <GameIcon name={ROLE_BADGE[role]} label={t(role === 'attack' ? 'barracks.force.attack' : 'barracks.squad.defense')} className="sql-go-badge" />
                   <span className="lbl">{t(role === 'attack' ? 'squads.manageAttack' : 'squads.manageDefense')}</span>
@@ -98,7 +100,7 @@ export function SquadListScreen({ profile, onBack, onOpen, onFill, onMarch }: {
         <CmdPanel className="sqd-acts" extra={
           <Say text={formed && !healing.ok ? reasonText(healing) : null} who="army" level={profile.cityLevel} name="marchHealing" code={healing.ok ? undefined : healing.code} />
         }>
-          <button className="btn wide primary" data-action="march" disabled={!ready} data-blocked={formed && !healing.ok ? healing.code : undefined} onClick={onMarch}>
+          <button className="btn wide primary" data-action="march" data-guide-cue={cue === 'march' && ready ? '' : undefined} disabled={!ready} data-blocked={formed && !healing.ok ? healing.code : undefined} onClick={onMarch}>
             <span className="lbl">{t('squads.march')}</span>
           </button>
           <button className="btn wide" data-action="backBottom" onClick={onBack}>

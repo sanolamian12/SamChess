@@ -627,6 +627,15 @@ export function registerRoutes(app: FastifyInstance): void {
     return r.profile;
   });
 
+  /** 첫 승리 선물 — 건축 자재 +5, 계정마다 한 번. 받을 수 있는지는 `firstWinGiftReady()`가 본다 (2026-12-16) */
+  app.post('/city/first-win-gift', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const r = await applyAccountAction(user.uid, { kind: 'firstWinGift' });
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return r.profile;
+  });
+
   /** 재설계(둔갑천서) — 금화를 내고 쓴 카드를 돌려받는다 */
   app.post('/officer/respec', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);

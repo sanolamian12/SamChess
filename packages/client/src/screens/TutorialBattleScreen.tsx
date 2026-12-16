@@ -53,13 +53,13 @@ import { TutorialSteward } from './TutorialSteward.tsx';
 import { speechPages, speechText } from './tutorialSpeech.ts';
 
 /**
- * **안내판 대신 사람이 서는 판** (2026-11-13 기획자) — 일기토는 병사, 설전은 태학 학사가 도시 안내와 같은 꼴로 말한다(`TutorialSteward`).
+ * **안내판 대신 사람이 서는 판** (2026-11-13 기획자) — 전투 기초 다섯은 병영의 무관이 도시 안내와 같은 꼴로 말한다(`TutorialSteward`. 설전의 학사는 2026-12-16에 걷었다).
  * 진 판의 [목록으로] · [다시 하기]처럼 단추가 둘인 장은 옛 안내판 그대로다. 대사(`GuideSay`)는 장수 대사 판 그대로다.
  */
 const TUTORIAL_SPEAKER: Partial<Record<TutorialId, GuideSpeaker>> = {
   // 전투 기초의 기본 셋도 병영의 무관이 (2026-11-13 기획자) — 사람이 말하는 판은 두 문장까지 한 장으로 묶는다(`tutorialSpeech.ts`)
   'basic-1': 'army', 'basic-2': 'army', 'basic-3': 'army',
-  'basic-duel': 'army', 'basic-debate': 'school',
+  'basic-duel': 'army', 'basic-debate': 'army',
 };
 
 /** 떠 있는 안내 창 — 문장들을 한 장씩 넘기고, 마지막 장의 단추가 `then`을 부른다 */

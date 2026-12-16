@@ -47,7 +47,7 @@ export function garrisonGate(profile: PlayerProfile): MetaResult {
   if (garrisonOf(profile)) return { ok: true };
   return {
     ok: false, code: 'sortie.noGarrison',
-    reason: '수비대를 채우셔야 출정하실 수 있습니다 — 수비대가 성을 지키는 수비군입니다',
+    reason: '수성군을 먼저 세우셔야 출정하실 수 있습니다 — 수성군이 우리 성을 지킵니다',
   };
 }
 

@@ -45,7 +45,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import {
   SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, squadGrainCost, hasEmperor,
-  growthCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally,
+  growthCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally, tourActive,
   tutorialList, tutorialReady,
 } from '@samchess/meta';
 import type { DefenseSummary, PlayerProfile, SquadRole, TutorialId } from '@samchess/meta';
@@ -120,9 +120,8 @@ export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTut
              「고장인가」가 남는다」에 대한 처리였다. */
           /* 단추는 이름만, 가운데 (2026-11-19 기획자 — 소개 글을 걷었다) */
           <CmdPanel className="plc-cmds">
-            {/* 장수 일람으로 이끈다 — 상세를 한 번 열어 볼 때까지(`officer.card`), 증축 표지가 없을 때만 (2026-11-14 기획자) */}
-            <button className="btn wide" data-action="officers" onClick={onOfficers}
-              data-guide-cue={growthOn && !growthCue(profile) && !guideSeen(profile, 'officer.card') ? '' : undefined}>
+            {/* 둘러보는 동안의 초록 표지(장수 일람 → 도시 관리 → [도시로])는 앱이 단다(`guideCue`, 2026-12-16) */}
+            <button className="btn wide" data-action="officers" onClick={onOfficers}>
               <span className="lbl">{t('palace.officers')}</span>
             </button>
             {/* 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 [도시 관리]가 빛난다 */}
@@ -387,8 +386,9 @@ function BarracksDoors({ profile, onPrepare, onTutorial }: {
 }): React.JSX.Element {
   const open = sortieTutorialsDone(profile);
   // 병영의 첫 안내(`barracks.intro` — 튜토리얼부터 하라)가 서는 동안은 무관이 「출정 불가」를 겹쳐 말하지 않는다 — 같은 뜻을 두 사람이
-  // 동시에 말했고, 말풍선이 안내를 가렸다(2026-12-11). 안내를 들은 뒤(또는 안내를 꺼 두면) 말한다
-  const why = open || (guidesEnabled() && !guideSeen(profile, 'barracks.intro')) ? null : reasonText({ reason: '', code: 'tutorial.required' });
+  // 동시에 말했고, 말풍선이 안내를 가렸다(2026-12-11). 안내를 들은 뒤(또는 안내를 꺼 두면) 말한다.
+  // 둘러보는 동안에도 조용하다 — 안내가 [튜토리얼]을 이미 가리키고 있다(2026-12-16)
+  const why = open || (guidesEnabled() && (tourActive(profile) || !guideSeen(profile, 'barracks.intro'))) ? null : reasonText({ reason: '', code: 'tutorial.required' });
   return (
     <CmdPanel className="bar-doors" extra={<Say text={why} who="army" level={profile.cityLevel} name="sortieBlocked" code={open ? '' : 'tutorial.required'} />}>
       <button className="btn wide" data-action="tutorial" onClick={onTutorial}>

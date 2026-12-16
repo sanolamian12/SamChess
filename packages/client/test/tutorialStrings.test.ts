@@ -171,6 +171,8 @@ const BUTTONS: Record<string, string | ((table: Record<string, string>) => strin
   '대기': 'cmd.endTurn', '고유기술': 'sk.title', '준비완료': 'prep.ready', '출정하기': 'barracks.sortie',
   // 이동 직후 돌림판 끝의 [되돌리기] (2026-12-16)
   '되돌리기': 'cmd.undoMove',
+  // 병영 · 장터의 이름 (2026-12-16 — 안내 총점검에서 대본이 새로 부른다)
+  '출진 준비': 'barracks.prepare', '전투 아이템': 'market.shop.items',
   // 물음 칸의 [일기토 신청] · [설전 신청] — 화면이 `duel.ask.challenge`에 종류 이름을 끼워 짓는다(`contextPanel.ts`)
   '일기토 신청': (tb) => tb['duel.ask.challenge']!.replace('{kind}', tb['duel.kind.duel']!),
   '설전 신청': (tb) => tb['duel.ask.challenge']!.replace('{kind}', tb['duel.kind.debate']!),

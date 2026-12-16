@@ -6,34 +6,68 @@
  *   읽던 말풍선이 그 자리에서 갈린다. 물러나면 비우고, 밀린 것이 있으면 다음 것이 들어온다.
  * - **`resetKey`가 바뀌면 비운다** — 화면(또는 성 안 ↔ 산 너머)을 옮기면 앞 화면의 말을 들고 가지 않는다.
  * - 다시 듣기(`replay`)는 「들었다」를 다시 적지 않는다.
+ * - **말이 끝난 뒤의 초록 표지는 `useCue`** — 다음에 누를 곳(`guideCue`)이 그 일을 할 때까지 빛난다 (2026-12-16 기획자).
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { guideHonor, markGuideSeen, stewardTier } from '@samchess/meta';
-import type { GuideId, PlayerProfile } from '@samchess/meta';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { guideHonor, markGuideSeen, stewardTier, tourActive } from '@samchess/meta';
+import type { GuideCue, GuideId, PlayerProfile } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
-import { guideLines, guidesEnabled } from './guideScript.ts';
+import { SPOT_SELECTOR, guideLines, guidesEnabled } from './guideScript.ts';
+
+/** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
+const NOT_SAME_VISIT: Partial<Record<GuideId, GuideId>> = { 'barracks.prepare': 'barracks.sortieOpen' };
+
+/**
+ * 다음에 누를 곳을 초록으로 — 그 일을 할 때까지 남는다. 요소는 `SPOT_SELECTOR`로 조금씩 다시 고른다(늦게 그리는 줄 · 접히는 판).
+ * 화면이 스스로 단 표지(`data-guide-cue={…}`)는 건드리지 않고, 여기서 붙인 것만 걷는다.
+ */
+export function useCue(cue: GuideCue | null): void {
+  const [on] = useState(guidesEnabled);
+  const want = on ? cue : null;
+  useEffect(() => {
+    if (!want) return;
+    const mine = new Set<Element>();
+    const mark = (): void => {
+      const found = new Set(document.getElementById('frame')?.querySelectorAll(SPOT_SELECTOR[want]) ?? []);
+      for (const el of mine) if (!found.has(el)) { el.removeAttribute('data-guide-cue'); mine.delete(el); }
+      for (const el of found) if (!el.hasAttribute('data-guide-cue')) { el.setAttribute('data-guide-cue', ''); mine.add(el); }
+    };
+    mark();
+    const timer = window.setInterval(mark, 400);
+    return () => {
+      window.clearInterval(timer);
+      mine.forEach((el) => el.removeAttribute('data-guide-cue'));
+    };
+  }, [want]);
+}
 
 export function useGuide(
   profile: PlayerProfile,
   onChange: (next: PlayerProfile) => void,
   pending: GuideId | null,
   resetKey: string,
-): { node: React.JSX.Element | null; replay: (id: GuideId) => void } {
+  opts: { war?: boolean } = {},
+): { node: React.JSX.Element | null; replay: (id: GuideId) => void; /** 지금 서 있나 */ active: boolean } {
   const [on] = useState(guidesEnabled);
-  const [guide, setGuide] = useState<{ id: GuideId; replay: boolean } | null>(null);
-  const want = on ? pending : null;
-  useEffect(() => { setGuide(null); }, [resetKey]);
+  // `tour`는 **시작하는 순간의 값**을 든다 — 마지막 마디에서 「들었다」고 적히며 둘러보기가 끝나면 읽던 줄 수가 줄어든다
+  const [guide, setGuide] = useState<{ id: GuideId; replay: boolean; tour: boolean } | null>(null);
+  /** 이번 방문에 들은 것 */
+  const heardHere = useRef(new Set<GuideId>());
+  const after = pending ? NOT_SAME_VISIT[pending] : undefined;
+  const want = on && !(after && heardHere.current.has(after)) ? pending : null;
+  useEffect(() => { setGuide(null); heardHere.current.clear(); }, [resetKey]);
   useEffect(() => {
-    if (!guide && want) setGuide({ id: want, replay: false });
+    if (!guide && want) setGuide({ id: want, replay: false, tour: tourActive(profile) });
   }, [guide, want]);
   const read = useCallback(() => {
     if (!guide || guide.replay) return;
+    heardHere.current.add(guide.id);
     const next = markGuideSeen(profile, guide.id);
     if (next !== profile) onChange(next);
   }, [guide, profile, onChange]);
   const done = useCallback(() => setGuide(null), []);
-  const replay = useCallback((id: GuideId) => setGuide({ id, replay: true }), []);
+  const replay = useCallback((id: GuideId) => setGuide({ id, replay: true, tour: false }), []);
 
   const node = guide && (
     <Steward
@@ -41,21 +75,24 @@ export function useGuide(
       id={guide.id}
       tier={stewardTier(profile.cityLevel)}
       honor={guideHonor(profile)}
-      lines={guideLines(guide.id, profile)}
+      lines={guideLines(guide.id, profile, { replay: guide.replay, tour: guide.tour, ...opts })}
       delayMs={guide.replay ? 150 : 700}
       onRead={read}
       onDone={done}
     />
   );
-  return { node: node || null, replay };
+  return { node: node || null, replay, active: guide !== null };
 }
 
 /** 메인이 아닌 화면의 안내 — `App`이 지금 화면을 안내 화면으로 옮겨 넘긴다(`null`이면 아무것도 안 띄운다) */
-export function ScreenGuide({ profile, onChange, pending, screenKey }: {
+export function ScreenGuide({ profile, onChange, pending, cue, screenKey }: {
   profile: PlayerProfile;
   onChange: (next: PlayerProfile) => void;
   pending: GuideId | null;
+  /** 다음에 누를 곳 — 말이 끝난 뒤에도 초록으로 남는다(`guideCue`) */
+  cue: GuideCue | null;
   screenKey: string;
 }): React.JSX.Element | null {
+  useCue(cue);
   return useGuide(profile, onChange, pending, screenKey).node;
 }

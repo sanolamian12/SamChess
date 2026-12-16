@@ -6,12 +6,12 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { GUIDE_IDS } from '@samchess/meta';
+import { GUIDE_IDS, GUIDE_STEPS } from '@samchess/meta';
 
 const ko = JSON.parse(readFileSync(new URL('../src/i18n/strings/ko.json', import.meta.url), 'utf8')) as Record<string, string>;
 
 test('안내마다 다시 듣기 목록의 제목이 있다', () => {
-  const missing = GUIDE_IDS.filter((id) => !ko[`guide.title.${id}`]);
+  const missing = GUIDE_IDS.filter((id) => !GUIDE_STEPS.has(id) && !ko[`guide.title.${id}`]);   // 길 안내 걸음은 목록에 안 선다
   assert.deepEqual(missing, [], `제목이 없는 안내: ${missing.join(', ')}`);
 });
 

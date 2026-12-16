@@ -269,23 +269,26 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   });
 
   // ── 안내 ──
-  // 첫 편성(2026-11-13) — 새 3v3 공격대면 무관이 King → Rock → Queen → [부대 배치] → [저장]으로 이끈다
+  // 첫 편성(2026-11-13, 12-16) — 완성된 공격대가 없으면 무관이 King → Rock → Queen → [부대 배치하기] → 배치로 이끈다(덜 찬 채 저장해 두었어도)
   const [guidesOn] = useState(guidesEnabled);
-  const mission = guidesOn && isNew && squad.id === squadSlot('attack') && firstSquadPending(profile);
+  const mission = guidesOn && squad.role === 'attack' && firstSquadPending(profile);
   const lead = draft.slots.findIndex((s) => !s.officer);
   const filledN = lead < 0 ? draft.slots.length : lead;
-  // 수비군 설정 미션(2026-11-13) — 3v3 수성군이 완성돼 있으면 [행동 방침]으로 (옛 부대 현황의 [수비군 설정] 자리)
-  const policyMission = guidesOn && squad.id === squadSlot('defense') && garrisonMissionPending(profile);
-  const quiet = view !== 'main' || picking !== null || swapRow !== null || cardOf !== null || saveAsk || policyAsk !== null || dupe !== null || itemAsk !== null;
+  // 첫 수성군(2026-11-13, 12-16) — 방침을 저장한 적이 없으면 채우기 → 배치 → 방침까지 이어 이끈다
+  const policyMission = guidesOn && squad.role === 'defense' && garrisonMissionPending(profile);
+  /** 무엇이 떠 있나 — 판마다 말이 다르고, 다른 판이 뜨면 서 있던 안내는 물러난다(`useGuide`의 `resetKey`) */
+  const layer = policyAsk !== null ? 'policyAsk' : view !== 'main' ? view : dupe !== null || itemAsk !== null || leaving ? 'ask'
+    : cardOf !== null ? 'card' : picking !== null ? 'pick' : swapRow !== null ? 'swap' : saveAsk ? 'saveAsk' : 'main';
   const guide = useGuide(
     profile, onChange,
-    quiet ? null
-      : policyMission ? pendingGuide(profile, 'squadView', { squad: true })
-        : pendingGuide(profile, 'squadEdit', { squad: isNew && squad.id === squadSlot('attack'), filled: filledN }),
-    'squadEdit',
+    layer === 'main' ? pendingGuide(profile, 'squadEdit', { role: squad.role, filled: filledN })
+      : layer === 'pick' ? (squad.role === 'attack' ? pendingGuide(profile, 'officerPick') : null)
+        : layer === 'saveAsk' ? pendingGuide(profile, 'squadSaveAsk', { role: squad.role })
+          : layer === 'policyAsk' ? pendingGuide(profile, 'policyAsk') : null,
+    `squadEdit-${layer}`,
   );
   // 안내가 이끄는 것은 셋까지(`FIRST_SQUAD_SIZE`) — 그 뒤 눈짓은 [부대 배치하기]로 간다(넷째 줄에 남지 않는다)
-  const cueRow = mission && filledN < Math.min(size, FIRST_SQUAD_SIZE) ? filledN : null;
+  const cueRow = (mission || policyMission) && filledN < Math.min(size, FIRST_SQUAD_SIZE) ? filledN : null;
 
   const save = (): void => onSave((p, nowMs) => applyDraft(p, squad, draft, nowMs), picks);
   /** 배치까지 정한 초안으로 저장 — 배치 화면의 [완료] · 물음의 [기본 배치](배치를 비우면 기본 자리) */
@@ -325,7 +328,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
       <SquadDeployScreen
         profile={profile}
         onProfile={onChange}
-        mission={mission}
+        mission={mission || policyMission}
+        paused={policyAsk !== null}
         squad={{ ...squad, picks }}
         // 배치를 만든 부대원에서 지금 부대원으로 줄 차례대로 물려받는다(68·69쪽)
         initial={remapDeployment(draft.deployFor, picks, draft.deploy)}
@@ -338,6 +342,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         onSave={deployChosen}
       />
       {policyAskModal}
+      {guide.node}
     </>);
   }
 
@@ -476,7 +481,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         <CmdPanel className="sqd-acts sqe-acts"
           extra={<Say text={picks.length === size && !check.ok ? reasonText(check) : null} who="army" level={profile.cityLevel} name="why" />}>
           <button className={`btn wide primary${justOn ? ' sqe-just-on' : ''}`} data-action="saveSquad"
-            data-guide-cue={(mission && cueRow === null || policyMission) && complete ? '' : undefined} onClick={trySave}>
+            data-guide-cue={(mission || policyMission) && cueRow === null && complete ? '' : undefined} onClick={trySave}>
             <FitLabel text={t('squad.cmd.saveOnly')} />
           </button>
           <button className="btn wide" data-action="backBottom" onClick={() => (dirty ? askLeave(onBack) : onBack())}>
@@ -568,11 +573,11 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           <div className="modal mod-plank sqe-leave sqe-dupe sqe-saveask" onClick={(e) => e.stopPropagation()}>
             <p className="modal-ttl" data-field="saveAskTitle">{t('squad.cmd.deploy')}</p>
             <div className="row sqe-dupe-body" data-field="saveAskBody"><span>{t('squad.saveAsk.body')}</span></div>
-            <button className="btn wide sqe-skip" data-action="saveDefault" disabled={mission}
+            <button className="btn wide sqe-skip" data-action="saveDefault" disabled={mission || policyMission}
               onClick={() => { setSaveAsk(false); deployChosen({ P1: null, P2: null }); }}>
               <span className="lbl">{t('squad.saveAsk.default')}</span>
             </button>
-            <button className="btn wide primary" data-action="saveToDeploy" data-guide-cue={mission ? '' : undefined}
+            <button className="btn wide primary" data-action="saveToDeploy" data-guide-cue={mission || policyMission ? '' : undefined}
               onClick={() => { setSaveAsk(false); setView('deploy'); }}>
               <span className="lbl">{t('squad.saveAsk.ok')}</span>
             </button>

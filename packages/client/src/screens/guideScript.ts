@@ -11,58 +11,68 @@
  */
 
 import {
-  UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, HEAL_MS, MAX_CITY_LEVEL, allOfficersMilestone, buildingLevel, guideHonor,
+  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, HEAL_MS, MAX_CITY_LEVEL, allOfficersMilestone, buildingLevel, guideHonor,
   officerLevelCap,
 } from '@samchess/meta';
-import { CONTROL_MS, SCOUT_MS } from '@samchess/rules';
-import type { GuideChapter, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
+import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
+import type { DefenseStance, PieceType } from '@samchess/rules';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 
 /** 마디 동안 반짝이는 자리 → 그 요소를 고르는 선택자(프레임 안) */
 export const SPOT_SELECTOR = {
+  // 어느 화면에나 — 머리의 [도시로] · 바닥의 [뒤로 가기] (2026-12-16 시나리오 1 ~ 3)
+  homeBtn: '[data-action="home"]',
+  backBtn: '[data-action="backBottom"], [data-action="backHome"], [data-action="backRanking"], .tut-list ~ * [data-action="back"], .scr-tutorials [data-action="back"]',
   // 메인
+  mail: '.head-tool[data-action="mail"]',
+  settings: '[data-action="settings"]',
   info: '.head-tool[data-action="info"]',
   gate: '.city-gate .city-arrow',
   palace: '.city-hot[data-place="palace"]',
   barracks: '.city-hot[data-place="barracks"]',
   // 병영 · 궁궐(`PlaceScreen`) — 튜토리얼 목록의 단추도 `data-action="tutorial"`이라 `data-tutorial`이 없는 것만
   tutorialDoor: '[data-action="tutorial"]:not([data-tutorial])',
-  // 병영의 [출진 준비](2026-12-01) — 옛 [출정하기] · [부대 관리]가 그 뒤로 들어갔다. 안내 글은 UI가 끝난 뒤 다시 쓴다
-  sortieDoor: '[data-action="prepare"]',
-  squadsDoor: '[data-action="prepare"]',
-  grain: '[data-field="grain"]',
+  // 병영의 [출진 준비](2026-12-01) · 중단 판의 「다음 튜토리얼」 종이
+  prepareDoor: '[data-action="prepare"]',
+  tutorialNext: '[data-action="tutorialNext"]',
   officersDoor: '[data-action="officers"]',
   cityDoor: '[data-action="city"]',
   // 도시 관리 · 건물 관리 — 첫 증축의 길(2026-11-13). 지을 수 있는 줄의 단추만
   upgradeDoor: '[data-action="upgrade"]',
-  // 첫 편성(2026-11-13) — 새 편성 · 부대원 · 배치
-  squadName: '#squad-name',
-  mode3: '.sqd-modes [data-mode="3v3"]',
-  nameNext: '.sqd-form [data-action="next"]',
+  // 첫 편성(2026-11-13) — 부대원 · 배치
   pick0: '[data-action="pickOfficer"][data-row="0"]',
   pick1: '[data-action="pickOfficer"][data-row="1"]',
   pick2: '[data-action="pickOfficer"][data-row="2"]',
+  pick3: '[data-action="pickOfficer"][data-row="3"]',
   queenPiece: '[data-field="piece-2"]',
+  pickRow: '[data-modal="officerPick"] .ofc-rows > .ofc-row:first-child',
+  saveOk: '[data-modal="saveAsk"] [data-action="saveToDeploy"]',
   // 부대 편집의 [저장하기](2026-12-03 — 옛 [부대 배치]. 저장 물음의 [확인]으로 배치 화면에 간다)
   toDeploy: '[data-action="saveSquad"]',
-  // 첫 편성 배치 미션의 다음에 누를 곳 — 그 장수의 카드 단추 또는 판의 칸(2026-11-18)
-  missionCell: '.scr-squad-deploy [data-mission]',
+  // 배치 — 우리 King이 선 칸 · 그 King이 움직일 수 있는 칸 (2026-12-16 — 자리 바꾸기 걸음을 걷고 원하는 칸에 세워 본다)
+  kingCell: '.sqb-cell[data-team="ours"][data-piece="King"]',
+  rangeCells: '.sqb-cell.range',
   // 배치 판 아래 안내 3 · 4줄 — 가상의 상대(알파벳) · 우리 군량고 (2026-11-13 기획자: 판에 표시하며 말로 넘어간다)
   enemyCells: '.sqb-cell[data-team="enemy"]',
   ourDepot: '.sqb-cell[data-depot="ours"]',
   deploySave: '[data-action="deploySave"]',
-  // 수비군 설정 미션(2026-11-13) — 부대 현황의 [수비군 설정] · 수비군 설정의 첫 기물 행동 단추 · [저장]
-  garrisonDoor: '[data-action="garrisonPolicy"]',
-  stanceBtn: '.gpl-body [data-action="stance"]',
+  // 수성군 방침(2026-11-13, 12-16) — 방침 물음의 [확인] · 기물마다 이끄는 행동(`stanceChoice`가 고른다) · 다음 판 꺾쇠 · [저장]
+  policyOk: '[data-modal="policyAsk"] [data-action="policyOpen"]',
+  stance: '',
+  policyNext: '[data-action="policyTurnNext"]',
   savePolicy: '[data-action="savePolicy"]',
   // 튜토리얼 목록
   basic1: '[data-tutorial="basic-1"]',
-  // S급 판은 [S급 장수 튜토리얼] 갈래 뒤에 있다(2026-11-11) — 갈래 단추를 가리킨다
-  sTutorial: '[data-action="tutTab"][data-tab="s"]',
+  // 목록의 한 줄 — 마친 판 · 다음 판(선택자는 마디가 `select`로 싣는다), 기본 ↔ S급 꺾쇠
+  tutorialRow: '',
+  tutorialTurn: '.tut-list [data-action="nextPage"]:not([disabled]), .tut-list [data-action="prevPage"]:not([disabled])',
   // 부대 관리 · 출정 · 결과 · 장수 일람
-  squadNew: '[data-slot="atk-3v3"]',
-  pickMode: '[data-field="pickMode"]',
+  attackDoor: '.sql-go[data-role="attack"]',
+  defenseDoor: '.sql-go[data-role="defense"]',
+  marchDoor: '[data-action="march"]',
+  nearFoe: '[data-action="openFoe"][data-slot="0"]',
+  foeGo: '[data-action="foeReady"], [data-action="declare"]',
   rewards: '[data-field="rewards"]',
   // 레벨업 대상 — 이름이 초록 네온으로 깜빡인다(2026-11-27 기획자 — 깃발 · 섬광을 걷었다)
   levelSeal: '.ofc-row[data-levelup="1"] .c-nm-text',
@@ -70,6 +80,7 @@ export const SPOT_SELECTOR = {
   marketHot: '.city-hot[data-place="market"]',
   boardHot: '.city-hot[data-place="ranking"]',
   // 장터 홈의 배너 셋 (2026-11-24 — 옛 [상품 구매] 판이 홈으로 올라왔다)
+  goldDoor: '[data-action="openGold"]',
   mercDoor: '[data-action="openMerc"]',
   goodsDoor: '[data-action="openGoods"]',
   itemsDoor: '[data-action="openItems"]',
@@ -79,6 +90,8 @@ export const SPOT_SELECTOR = {
   built: '',
   // 첫 판 점검으로 채운 빈자리 (2026-11-14) — 도시 관리의 조건 칸 · 대자보의 방어 기록 · 공성전 · 장터 안 · 산 너머 건물의 첫 단추
   upgradeNeeds: '[data-field="conds"]',
+  palaceRow: '.cty-bld[data-building="palace"] [data-action="viewBuilding"]',
+  peekClose: '[data-action="closeBuilding"]',
   cityRow: '[data-action="openCity"]',
   autoMatch: '[data-action="autoMatch"]',
   pullDoor: '[data-action="pull-one"]',
@@ -90,14 +103,14 @@ export const SPOT_SELECTOR = {
   assignDoor: '[data-action="assign"]',
   // 장터 Lv2 · 보관함 · 장수 일람 · 장수 상세 (2026-11-14 둘째 지정)
   giveItem: '[data-action="giveItem"]',
-  officerRow: '.ofc-rows .ofc-row',
-  cardTitle: '.ofcard .ofcard-title',
+  // 맨 위 한 줄만
+  officerRow: '.ofc-rows > .ofc-row:first-child',
   cardStats: '.ofcard .ofcard-bar-abl',
   cardLevel: '.ofcard .ofcard-bar-lv',
-  cardTactics: '.ofcard .ofcard-bar-tactics',
-  cardSkill: '.ofcard .ofcard-skillbanner',
+  cardSkill: '.ofcard .ofcard-skillbanner, .ofcard .ofcard-noskill',
   cardLevels: '.ofcard [data-action="levels"]',
-} as const;
+  cardClose: '.ofcard [data-action="closeCard"]',
+} as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
 
 export interface GuideLine {
@@ -105,21 +118,49 @@ export interface GuideLine {
   spot?: GuideSpot;
   /** 계정에 따라 달라지는 자리 — 있으면 `SPOT_SELECTOR[spot]` 대신 이것으로 고른다(산 너머의 지은 건물) */
   select?: string;
+  /** 가리킨 자리를 덮어도 비켜 서지 않는다 — 두루마리가 제자리(안내하는 사람의 머리 위)에 선다 (2026-12-16 기획자) */
+  home?: boolean;
 }
+
+/** 대본을 고르는 사정 — 화면이 안내를 세우는 순간에 정해 들고 있는다(`useGuide`) */
+export interface GuideLineOpts {
+  /** 둘러보는 중(`tourActive`) — 「다음은 이것을 누르소서」 마디를 잇는다 */
+  tour?: boolean;
+  /** 지난 설명 다시 듣기 — 그 자리에서만 뜻이 있는 이끄는 마디를 뺀다 */
+  replay?: boolean;
+  /** 상대가 사람이다 — 단추가 [전투]가 아니라 [선전포고]다(`sortie.foe`) */
+  war?: boolean;
+}
+
+/** 기물마다 이끄는 행동 — 기획자가 정한 본보기 (2026-12-16). 화면(`GarrisonPolicyScreen`)이 같은 표로 초록 표지를 단다 */
+export const GARRISON_LEAD: Record<PieceType, DefenseStance> = {
+  King: 'hold', Rock: 'occupy', Queen: 'advance', Bishop: 'advance', Knight: 'occupy', Pawn: 'assassinate',
+};
+const stanceLine = (piece: PieceType, text: string): GuideLine =>
+  ({ text, spot: 'stance', select: `.gpl-body [data-action="stance"][data-choice="${GARRISON_LEAD[piece]}"]` });
+const tutorialRow = (n: number, text: string): GuideLine =>
+  ({ text, spot: 'tutorialRow', select: `[data-tutorial="${BASICS_TAB[n]}"]` });
 
 const honorOf = (honor: GuideHonor): string => t(`guide.honor.${honor}` as StringKey);
 
 /** 안내 하나의 마디들 — 계정 값(호칭 · 도시 이름 · 레벨 상한)을 넣어 지금 언어로 만든다 */
-export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
+export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineOpts = {}): GuideLine[] {
   const honor = honorOf(guideHonor(profile));
+  /** 이끄는 마디 — 다시 듣기에는 빠진다. `tour`는 둘러보는 중에만 */
+  const go = (...lines: GuideLine[]): GuideLine[] => (opts.replay ? [] : lines);
+  const tour = (...lines: GuideLine[]): GuideLine[] => (opts.tour && !opts.replay ? lines : []);
+  const toBack: GuideLine = { text: t('guide.nav.back'), spot: 'backBtn' };
+  const toCity: GuideLine = { text: t('guide.nav.city'), spot: 'homeBtn' };
   switch (id) {
     case 'main.intro':
       return [
         { text: t('guide.main.intro.1', { honor }) },
         { text: t('guide.main.intro.2', { city: profile.cityName }) },
-        { text: t('guide.main.intro.3'), spot: 'info' },
+        { text: t('guide.main.intro.3'), spot: 'mail' },
+        { text: t('guide.main.intro.4'), spot: 'info' },
+        { text: t('guide.main.intro.5'), spot: 'settings' },
         // 둘러보기의 첫 곳 — 가벼운 곳(궁궐 · 장터 · 대자보)부터, 병영은 마지막 (2026-10-23 기획자)
-        { text: t('guide.main.intro.4'), spot: 'palace' },
+        ...tour({ text: t('guide.main.intro.6'), spot: 'palace' }),
       ];
     // 헌제가 들어온 뒤 메인에 처음 올 때 — 궁궐이 황궁이 되고 도시 상한이 하나 오른다 (GDD §5.5)
     case 'emperor':
@@ -187,21 +228,37 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
       return [{ text: t('guide.tour.board'), spot: 'boardHot' }];
     case 'tour.barracks':
       return [{ text: t('guide.tour.barracks'), spot: 'barracks' }];
+    // 장터 (2026-12-16) — 금화 충전 → 용병 시장 → 도시 물자 → 전투 아이템. 홈으로 돌아올 때마다 다음 문을 가리킨다
     case 'market.intro':
-      return [
-        { text: t('guide.market.intro.1'), spot: 'mercDoor' },
-        { text: t('guide.market.intro.2'), spot: 'goodsDoor' },
-      ];
+      return [{ text: t('guide.market.intro.1') }, ...tour({ text: t('guide.market.intro.2'), spot: 'goldDoor' })];
+    case 'market.gold':
+      return [{ text: t('guide.market.gold.1') }, ...tour(toBack)];
+    case 'market.toMerc':
+      return [{ text: t('guide.market.toMerc.1'), spot: 'mercDoor' }];
+    case 'market.toGoods':
+      return [{ text: t('guide.market.toGoods.1'), spot: 'goodsDoor', home: true }];
+    case 'market.goods':
+      return [{ text: t('guide.market.goods.1') }, ...tour(toBack)];
+    case 'market.toItems':
+      return [{ text: t('guide.market.toItems.1'), spot: 'itemsDoor', home: true }];
     case 'board.intro':
-      return [
-        { text: t('guide.board.intro.1'), spot: 'rankingDoor' },
-        { text: t('guide.board.intro.2'), spot: 'collectionDoor' },
-      ];
+      return [{ text: t('guide.board.intro.1') }, ...tour({ text: t('guide.board.intro.2'), spot: 'collectionDoor' })];
+    case 'collection.intro':
+      return [{ text: t('guide.collection.intro.1') }, { text: t('guide.collection.intro.2') }, ...tour(toBack)];
+    case 'board.toRanking':
+      return [{ text: t('guide.board.toRanking.1'), spot: 'rankingDoor' }];
+    case 'ranking.intro':
+      return [{ text: t('guide.ranking.intro.1') }, ...tour(toCity)];
     case 'board.collection':
       return [
         { text: t('guide.board.collection.1', { honor }), spot: 'collectionDoor' },
         { text: t('guide.board.collection.2') },
       ];
+    // 첫 승리 선물 (2026-12-16) — 첫 마디 뒤에 화면이 서버에서 받아 축하 판을 띄우고, 그 판이 걷히면 둘째 마디
+    case 'city.gift':
+      return [{ text: t('guide.city.gift.1', { honor, n: FIRST_WIN_GIFT_MATERIALS }) }];
+    case 'city.giftGo':
+      return [{ text: t('guide.city.giftGo.1'), spot: 'palace' }];
     case 'city.ready':
       return [
         { text: t('guide.city.ready.1', { honor }) },
@@ -236,48 +293,51 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
     // ── 1차 묶음 — 첫 판과 첫 레벨업까지 (2026-10-22 기획자) ──
     case 'barracks.intro':
       return [
-        { text: t('guide.barracks.intro.1') },
-        { text: t('guide.barracks.intro.2'), spot: 'tutorialDoor' },
+        { text: t('guide.barracks.intro.1', { honor }) },
+        { text: t('guide.barracks.intro.2'), spot: 'prepareDoor' },
+        ...go({ text: t('guide.barracks.intro.3'), spot: 'tutorialDoor' }),
       ];
     case 'barracks.sortieOpen':
       return [
-        { text: t('guide.barracks.sortieOpen.1', { honor }), spot: 'sortieDoor' },
-        { text: t('guide.barracks.sortieOpen.2') },
-        { text: t('guide.barracks.sortieOpen.3'), spot: 'grain' },
-        { text: t('guide.barracks.sortieOpen.4'), spot: 'squadsDoor' },
+        { text: t('guide.barracks.sortieOpen.1'), spot: 'tutorialNext' },
+        { text: t('guide.barracks.sortieOpen.2'), spot: 'tutorialNext' },
+        { text: t('guide.barracks.sortieOpen.3'), spot: 'tutorialDoor' },
+        ...go({ text: t('guide.barracks.sortieOpen.4'), spot: 'prepareDoor' }),
       ];
+    case 'barracks.prepare':
+      return [{ text: t('guide.barracks.prepare.1'), spot: 'prepareDoor' }];
     case 'tutorial.list':
       return [
         { text: t('guide.tutorial.list.1'), spot: 'basic1' },
-        { text: t('guide.tutorial.list.2'), spot: 'sTutorial' },
+        { text: t('guide.tutorial.list.2') },
+        ...go({ text: t('guide.tutorial.list.3'), spot: 'homeBtn' }),
       ];
+    // 판을 마치고 목록에 왔다 — 마친 판 정리 · 다음 판 소개 (2026-12-16 시나리오 2)
+    case 'tutorial.recap1':
+    case 'tutorial.recap2':
+    case 'tutorial.recap3':
+    case 'tutorial.recap4': {
+      const n = Number(id.slice(-1));
+      return [tutorialRow(n - 1, t(`guide.${id}.1`)), tutorialRow(n, t(`guide.${id}.2`))];
+    }
+    case 'tutorial.allDone':
+      return [{ text: t('guide.tutorial.allDone.1') }, { text: t('guide.tutorial.allDone.2'), spot: 'backBtn' }];
+    case 'tutorial.pages':
+      return [{ text: t('guide.tutorial.pages.1'), spot: 'tutorialTurn' }, { text: t('guide.tutorial.pages.2') }];
     case 'squads.intro':
       return [
-        { text: t('guide.squads.intro.1'), spot: 'squadNew' },
+        { text: t('guide.squads.intro.1') },
         { text: t('guide.squads.intro.2') },
-        { text: t('guide.squads.intro.3') },
-        // 수비군 (2026-10-27, GDD §8.8) — 3v3 · 5v5 부대가 하나씩 있어야 출정이 열린다
-        { text: t('guide.squads.intro.4') },
-        // 첫 편성으로 이끈다 (2026-11-13 기획자) — [새 편성]은 3인팀이 생길 때까지 빛난다
-        { text: t('guide.squads.intro.5'), spot: 'squadNew' },
+        ...go({ text: t('guide.squads.intro.3'), spot: 'attackDoor' }),
       ];
-    // 첫 편성 (2026-11-13 기획자) — 병영의 무관이 한 걸음씩. 걸음은 meta `pendingGuide`가 화면 사정(`ctx`)으로 고른다
-    case 'squadNew.intro':
-      return [
-        { text: t('guide.squadNew.intro.1') },
-        { text: t('guide.squadNew.intro.2') },
-        { text: t('guide.squadNew.intro.3'), spot: 'squadName' },
-      ];
-    case 'squadNew.mode':
-      return [
-        { text: t('guide.squadNew.mode.1'), spot: 'mode3' },
-        { text: t('guide.squadNew.mode.2'), spot: 'nameNext' },
-      ];
+    // 첫 편성 (2026-11-13, 12-16 기획자) — 병영의 무관이 한 걸음씩. 걸음은 meta `pendingGuide`가 화면 사정(`ctx`)으로 고른다
     case 'squadEdit.king':
       return [
         { text: t('guide.squadEdit.king.1') },
         { text: t('guide.squadEdit.king.2'), spot: 'pick0' },
       ];
+    case 'officerPick.intro':
+      return [{ text: t('guide.officerPick.intro.1'), spot: 'pickRow' }];
     case 'squadEdit.rock':
       return [{ text: t('guide.squadEdit.rock.1'), spot: 'pick1' }];
     case 'squadEdit.queen':
@@ -286,59 +346,63 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
         { text: t('guide.squadEdit.queen.2'), spot: 'pick2' },
       ];
     case 'squadEdit.deploy':
-      return [{ text: t('guide.squadEdit.deploy.1'), spot: 'toDeploy' }];
-    // 배치 (2026-11-13 기획자) — 판 아래 작은 글씨 넷을 무관이 말한다. 1 · 2줄은 해 보게 하고(바꾸기 · 두 번 누르기), 3 · 4줄은 판에 가리키며 넘어간다.
-    // 바꾸기 · 두 번 누르기 동안 판은 남군 쪽을 크게 본다(`SquadDeployScreen`의 `zoom`) — 끝 마디에서 판 전체로 돌아와 위쪽 상대를 가리킨다
-    case 'squadDeploy.swap':
-      return [
-        { text: t('guide.squadDeploy.swap.1') },
-        { text: t('guide.squadDeploy.swap.2'), spot: 'missionCell' },
-      ];
+      return [{ text: t('guide.squadEdit.deploy.1'), spot: 'pick3' }, { text: t('guide.squadEdit.deploy.2'), spot: 'toDeploy' }];
+    case 'squadEdit.saveAsk':
+      return [{ text: t('guide.squadEdit.saveAsk.1'), spot: 'saveOk' }];
+    // 배치 — 장수를 누르고 설 칸을 누른다. King을 한 번 세워 보면 판 전체로 물러나 적의 자리 · 군량고를 가리킨다(`SquadDeployScreen`의 `whole`)
+    case 'squadDeploy.intro':
+      return [{ text: t('guide.squadDeploy.intro.1') }, { text: t('guide.squadDeploy.intro.2'), spot: 'kingCell' }];
     case 'squadDeploy.pick':
-      return [{ text: t('guide.squadDeploy.pick.1'), spot: 'missionCell' }];
-    case 'squadDeploy.range':
-      return [
-        { text: t('guide.squadDeploy.range.1') },
-        { text: t('guide.squadDeploy.range.2'), spot: 'missionCell' },
-      ];
+      return [{ text: t('guide.squadDeploy.pick.1'), spot: 'kingCell' }];
     case 'squadDeploy.done':
       return [
-        { text: t('guide.squadDeploy.done.range') },
-        { text: t('guide.squadDeploy.done.enemy'), spot: 'enemyCells' },
-        { text: t('guide.squadDeploy.done.supply'), spot: 'ourDepot' },
-        { text: t('guide.squadDeploy.done.1'), spot: 'deploySave' },
+        { text: t('guide.squadDeploy.done.1'), spot: 'rangeCells' },
+        { text: t('guide.squadDeploy.done.2'), spot: 'enemyCells' },
+        { text: t('guide.squadDeploy.done.3'), spot: 'ourDepot' },
+        { text: t('guide.squadDeploy.done.4'), spot: 'deploySave' },
       ];
-    // 첫 3인팀 직후 — 수비군 설정 미션으로 (2026-11-13 기획자). 「5인팀은 직접」은 미션의 끝(`garrison.done`)으로 옮겼다
-    case 'squadView.garrison':
+    case 'squads.defense':
+      return [{ text: t('guide.squads.defense.1'), spot: 'defenseDoor' }];
+    case 'squadEdit.garrison':
       return [
-        { text: t('guide.squadView.garrison.1') },
-        { text: t('guide.squadView.garrison.2'), spot: 'garrisonDoor' },
+        { text: t('guide.squadEdit.garrison.1', { honor }) },
+        { text: t('guide.squadEdit.garrison.2'), spot: 'pick0' },
+        { text: t('guide.squadEdit.garrison.3'), spot: 'toDeploy' },
       ];
+    case 'squadDeploy.garrison':
+      return [
+        { text: t('guide.squadDeploy.garrison.1') },
+        { text: t('guide.squadDeploy.garrison.2') },
+        { text: t('guide.squadDeploy.garrison.3'), spot: 'deploySave' },
+      ];
+    case 'garrison.ask':
+      return [{ text: t('guide.garrison.ask.1'), spot: 'policyOk', home: true }];
     case 'garrison.intro':
-      return [
-        { text: t('guide.garrison.intro.1') },
-        { text: t('guide.garrison.intro.2'), spot: 'stanceBtn' },
-      ];
+      return [{ text: t('guide.garrison.intro.1') }, stanceLine('King', t('guide.garrison.intro.2'))];
+    case 'garrison.rock': return [stanceLine('Rock', t('guide.garrison.rock.1'))];
+    case 'garrison.queen': return [stanceLine('Queen', t('guide.garrison.queen.1'))];
+    case 'garrison.bishop': return [stanceLine('Bishop', t('guide.garrison.bishop.1'))];
+    case 'garrison.knight': return [stanceLine('Knight', t('guide.garrison.knight.1'))];
+    case 'garrison.pawn': return [stanceLine('Pawn', t('guide.garrison.pawn.1'))];
     case 'garrison.save':
       return [
-        { text: t('guide.garrison.save.1') },
-        { text: t('guide.garrison.save.2'), spot: 'savePolicy' },
+        { text: t('guide.garrison.save.1'), spot: 'policyNext' },
+        ...go({ text: t('guide.garrison.save.2'), spot: 'savePolicy' }),
       ];
-    case 'garrison.done':
-      return [{ text: t('guide.garrison.done.1') }];
+    case 'squads.march':
+      return [{ text: t('guide.squads.march.1'), spot: 'marchDoor' }];
 
     // ── 첫 판 점검으로 채운 빈자리 (2026-11-14) ──
     case 'city.intro':
       return [
-        // 먼저 이곳이 무엇을 하는 곳인지 — 증축 · 새 건물 · 건물 올리기 (2026-11-23 기획자 — 첫 말이 「장수가 모자랍니다」였다)
-        { text: t('guide.city.intro.0', { honor, n: UPGRADE_PICKS }) },
+        { text: t('guide.city.intro.0'), spot: 'upgradeDoor' },
         { text: t('guide.city.intro.1'), spot: 'upgradeNeeds' },
-        { text: t('guide.city.intro.2') },
+        ...go({ text: t('guide.city.intro.2'), spot: 'palaceRow' }),
       ];
-    case 'barracks.sortieReady':
-      return [{ text: t('guide.barracks.sortieReady.1', { honor }), spot: 'sortieDoor' }];
-    case 'barracks.sTutorial':
-      return [{ text: t('guide.barracks.sTutorial.1', { honor }), spot: 'tutorialDoor' }];
+    case 'city.building':
+      return [{ text: t('guide.city.building.1') }, ...go({ text: t('guide.city.building.2'), spot: 'peekClose' })];
+    case 'city.home':
+      return [{ text: t('guide.city.home.1'), spot: 'homeBtn' }];
     case 'siege.intro':
       return [
         { text: t('guide.siege.intro.1'), spot: 'cityRow' },
@@ -354,7 +418,8 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
     case 'market.merc':
       return [
         { text: t('guide.market.merc.1'), spot: 'pullDoor' },
-        { text: t('guide.market.merc.2'), spot: 'surplusDoor' },
+        { text: t('guide.market.merc.2') },
+        ...tour(toBack),
       ];
     case 'market.storage':
       return [
@@ -365,40 +430,33 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
     case 'officers.intro':
       return [
         { text: t('guide.officers.intro.1') },
-        { text: t('guide.officers.intro.2'), spot: 'officerRow' },
+        ...go({ text: t('guide.officers.intro.2'), spot: 'officerRow' }),
       ];
+    case 'officers.back':
+      return [{ text: t('guide.officers.back.1'), spot: 'backBtn' }];
+    case 'palace.toCity':
+      return [{ text: t('guide.palace.toCity.1'), spot: 'cityDoor' }];
     case 'officer.card':
       return [
-        { text: t('guide.officer.card.title'), spot: 'cardTitle' },
-        { text: t('guide.officer.card.stats'), spot: 'cardStats' },
-        { text: t('guide.officer.card.level'), spot: 'cardLevel' },
-        { text: t('guide.officer.card.tactics'), spot: 'cardTactics' },
-        { text: t('guide.officer.card.skill'), spot: 'cardSkill' },
-        { text: t('guide.officer.card.levels'), spot: 'cardLevels' },
+        { text: t('guide.officer.card.1'), spot: 'cardStats' },
+        { text: t('guide.officer.card.2'), spot: 'cardStats' },
+        { text: t('guide.officer.card.3'), spot: 'cardLevel' },
+        { text: t('guide.officer.card.4'), spot: 'cardSkill' },
+        { text: t('guide.officer.card.5'), spot: 'cardLevels' },
+        ...go({ text: t('guide.officer.card.6'), spot: 'cardClose' }),
       ];
     case 'market.items':
-      return [
-        { text: t('guide.market.items.1'), spot: 'storageDoor' },
-        { text: t('guide.market.items.2') },
-      ];
+      return [{ text: t('guide.market.items.1') }, { text: t('guide.market.items.2') }, ...tour(toCity)];
     case 'sortie.intro':
-      return [
-        { text: t('guide.sortie.intro.1'), spot: 'pickMode' },
-        // 시간은 대본에 적지 않는다 — 판을 재는 클라 · 서버가 같이 읽는 `timing.ts`에서
-        { text: t('guide.sortie.intro.2', { scout: SCOUT_MS / 1000, control: CONTROL_MS / 1000 }) },
-      ];
+      return [{ text: t('guide.sortie.intro.1') }, { text: t('guide.sortie.intro.2'), spot: 'nearFoe' }];
+    case 'sortie.foe':
+      return [{ text: t('guide.sortie.foe.1') }, { text: t(opts.war ? 'guide.sortie.foe.war' : 'guide.sortie.foe.2'), spot: 'foeGo' }];
     case 'result.first':
-      return [
-        { text: t('guide.result.first.1', { honor }), spot: 'rewards' },
-        { text: t('guide.result.first.2') },
-      ];
+      return [{ text: t('guide.result.first.1', { honor }), spot: 'rewards' }];
+    case 'result.home':
+      return [{ text: t('guide.result.home.1'), spot: 'homeBtn' }];
     case 'palace.intro':
-      return [
-        { text: t('guide.palace.intro.1'), spot: 'officersDoor' },
-        { text: t('guide.palace.intro.2', { lv: officerLevelCap(profile) }), spot: 'cityDoor' },
-        // 장수 일람부터 열어 보게 한다 — [장수 일람]은 상세를 한 번 열어 볼 때까지 금빛이다(2026-11-14 기획자)
-        { text: t('guide.palace.intro.3'), spot: 'officersDoor' },
-      ];
+      return [{ text: t('guide.palace.intro.1') }, ...tour({ text: t('guide.palace.intro.2'), spot: 'officersDoor' })];
     case 'officer.levelup':
       return [
         { text: t('guide.officer.levelup.1'), spot: 'levelSeal' },
@@ -413,10 +471,15 @@ export function guideLines(id: GuideId, profile: PlayerProfile): GuideLine[] {
  */
 export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
   'officers.intro': '#frame .ofcard', 'officer.levelup': '#frame .ofcard', 'officer.injury': '#frame .ofcard',
+  'officers.back': '#frame .ofcard',
+  // 결과 두루마리의 마지막 장이 펴지면 (2026-12-16)
+  'result.home': '#frame .brs-frame[data-last="0"]',
 };
 
 /** **팝업 위에 서는 안내** — 그 팝업 안을 가리키는 안내(장수 상세). 평소의 내관은 팝업 아래다(`style.css`의 `.stw`) */
-export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>(['officer.card']);
+export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
+  'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
+]);
 
 /** [사용 안내] 목록의 제목 */
 /**

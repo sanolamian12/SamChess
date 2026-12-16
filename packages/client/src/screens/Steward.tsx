@@ -204,6 +204,8 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
   // **조금씩 다시 고른다** — 화면이 서버 값을 받아 늦게 그리는 줄(장수 일람의 도장 등)은 말풍선보다 늦게 선다
   const spot = phase === 'in' ? lines[idx]?.spot : undefined;
   const select = phase === 'in' ? (lines[idx]?.select ?? (spot ? SPOT_SELECTOR[spot] : '')) : '';
+  /** 가리킨 자리를 덮어도 제자리에 선다 (2026-12-16 기획자) */
+  const stay = lines[idx]?.home === true;
   const bubbleRef = useRef<HTMLDivElement>(null);
   /** 말풍선의 바닥 높이(px, 프레임 아래에서) — 가리킨 자리가 말풍선 밑에 깔리면 비켜 선다. `null`이면 제자리(CSS) */
   const [bubbleBottom, setBubbleBottom] = useState<number | null>(null);
@@ -230,7 +232,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
       if (!select) return;
       const found = frame.querySelectorAll(select);
       found.forEach((el) => el.setAttribute('data-guide-glow', ''));
-      setBubbleBottom(dodge(frame, bubbleRef.current, found[0] ?? null));
+      setBubbleBottom(stay ? null : dodge(frame, bubbleRef.current, found[0] ?? null));
     };
     mark();
     const timer = window.setInterval(mark, 400);
@@ -239,7 +241,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
       delete frame.dataset.guideSpot;
       frame.querySelectorAll('[data-guide-glow]').forEach((el) => el.removeAttribute('data-guide-glow'));
     };
-  }, [spot, select, say, phase]);
+  }, [spot, select, stay, say, phase]);
 
   useEffect(() => {
     if (!leaving) return;

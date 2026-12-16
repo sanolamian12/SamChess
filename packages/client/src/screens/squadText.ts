@@ -10,7 +10,7 @@ import { slotOf } from '@samchess/meta';
 import type { SquadRole } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
 
-/** 「공격대」 · 「수비대」 */
+/** 「공격대」 · 「수성군」 (2026-12-16 기획자 — 부대 이름을 화면 어디서나 하나로) */
 export const roleText = (role: SquadRole): string =>
   t(role === 'attack' ? 'squad.role.attack' : 'squad.role.defense');
 

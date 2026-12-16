@@ -10,14 +10,13 @@
  * 계정 상태(튜토리얼 완료 · 장수 · 자재 · 레벨 · 건물 · 카드)는 서버 쪽에서 심는다. 검사는 화면 글자가 아니라 `data-*`로 건다.
  * **⑩ 첫 결과는 판을 끝까지 두지 않아 여기서 못 본다**(회귀만).
  *
- * 2026-12-11 부대 통합 맞춤 — 병영은 [출진 준비](튜토리얼 전엔 잠김 · 그 까닭을 무관이 먼저 한 마디) → 부대 관리 → [출진하기] → 출정 지도.
- * 안내 글이 가리키는데 화면에 없는 자리는 `DEAD_SPOTS`(⚠로 찍고 지나간다) — 안내 글은 UI가 끝난 뒤 다른 세션이 다시 쓴다.
+ * 2026-12-16 안내 총점검 — 둘러보기 · 튜토리얼 · 부대 · 첫 출정 · 첫 승리 선물은 `guide_tour_ux.ts`(`npm run look:guide`)로 옮겼다. 여기는 그 뒤다.
  */
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 import { COLLECTIONS, OFFICERS } from '@samchess/data';
-import { SORTIE_TUTORIALS, guideShelves } from '@samchess/meta';
+import { GUIDE_IDS, SORTIE_TUTORIALS, guideShelves } from '@samchess/meta';
 import type { GuideId } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -34,11 +33,10 @@ const SHOTS = process.env['SHOTS'] ?? tmpdir();
 function fail(m: string): never { throw new Error(m); }
 const ok = (m: string): void => console.log(`  ✓ ${m}`);
 const warn = (m: string): void => console.log(`  ⚠ ${m}`);
-/**
- * 안내 글이 가리키는데 지금 화면에 없는 자리(`guideScript.ts`의 `SPOT_SELECTOR` 이름) — 알고 지나간다. 안내 글은 UI가 끝난 뒤
- * 다른 세션이 다시 쓴다(2026-12-11). 그 자리가 다시 생기면 이 목록에서 뺀다 — 빛을 다시 본다
- */
-const DEAD_SPOTS = new Set(['squadNew', 'pickMode', 'sTutorial']);
+/** 안내 글이 가리키는데 지금 화면에 없는 자리(`guideScript.ts`의 `SPOT_SELECTOR` 이름) — 알고 지나간다. 2026-12-16 총점검으로 비었다 */
+const DEAD_SPOTS = new Set<string>();
+/** 시나리오 1 ~ 3 뒤에 서는 안내 — 이 도구가 보는 것 */
+const LATER = new Set<GuideId>(['city.ready', 'city.lv2', 'city.lv3', 'palace.grow', 'officer.levelup', 'town.open', 'town.enter', 'building.academy', 'building.farm', 'board.collection', 'emperor']);
 const deadSeen = new Set<string>();
 
 const email = `guide-ux-${randomUUID()}@samchess.test`;
@@ -164,6 +162,15 @@ const toMain = async (): Promise<void> => {
   }
   await page.waitForSelector('.scr-main', { timeout: 5_000 });
 };
+/** 마을 건물에서 [도시로] → 산 너머 — 건물에 들어가는 연출이 도는 동안의 누름은 버려지므로 갈 때까지 누른다 */
+const toTown = async (): Promise<void> => {
+  for (let i = 0; i < 5 && !(await page.$('.city-hots[data-view="ext"]')); i++) {
+    await page.click('[data-action="home"]', { force: true });
+    await page.waitForSelector('.city-hots[data-view="ext"], .city-hots[data-view="core"]', { timeout: 4_000 }).catch(() => undefined);
+    if (await page.$('.city-hots[data-view="core"]')) { await page.click('.city-gate', { force: true }); await page.waitForTimeout(2_500); }
+  }
+  await page.waitForSelector('.city-hots[data-view="ext"]', { timeout: 5_000 });
+};
 const hot = async (place: string, wait: string): Promise<void> => {
   await page.click(`.city-hot[data-place="${place}"]`, { force: true }); // 배경과 함께 흔들려(드리프트) 멈추지 않는다
   await page.waitForSelector(wait);
@@ -190,7 +197,7 @@ try {
   await page.click('[data-action="openingEnter"]', { timeout: 40_000 });
   await page.waitForSelector('#frame:not([data-arrive]) .scr-main', { timeout: 10_000 });
 
-  console.log('▶ [가] 둘러보기 — 인사 → 궁궐 → 장터 → 대자보 → 병영');
+  console.log('▶ 인사 — 내관의 그림 · 목소리 · 자리 (둘러보기 · 튜토리얼 · 부대 · 첫 출정은 guide_tour_ux.ts가 끝까지 걷는다)');
   await waitIn();
   if (!(await stewardSrc())?.endsWith('steward-1.png')) fail(`Lv1인데 내관 그림이 ${await stewardSrc()}`);
   if (await lastVoice() !== '1.KR') fail(`Lv1 내관이 「주공」(1.KR)이 아니라 ${voices.join(',')}로 불렀다`);
@@ -200,64 +207,16 @@ try {
   const intro = await guide('intro', 'main.intro');
   if (intro[intro.length - 1] !== 'palace') fail(`인사의 끝이 궁궐을 가리키지 않는다 — ${intro.join(',')}`);
   if (await tourTarget() !== 'palace') fail(`인사 뒤 가리킴 아이콘이 궁궐이 아니라 ${await tourTarget()}`);
-  await shot('tour-palace');
-  ok('가리킴 아이콘 — 궁궐');
   await page.reload({ waitUntil: 'networkidle' });
   await reenter(page);
   await page.waitForTimeout(2_000);
   if (await page.$('.stw[data-guide]')) fail('새로고침했더니 인사가 다시 나왔다');
   ok('본 것이 서버에 남고, 새로고침해도 다시 안 나온다');
-
-  await hot('palace', '[data-action="officers"]');
-  await guide('palace', 'palace.intro');
-  await toMain();
-  await guide('tour-market', 'tour.market');
-  if (await tourTarget() !== 'market') fail(`가리킴 아이콘이 장터가 아니라 ${await tourTarget()}`);
-  await page.click('.city-hot[data-place="market"]', { force: true });
-  await page.waitForSelector('[data-action="openMerc"]');
-  await guide('market', 'market.intro');
-  await toMain();
-  await guide('tour-board', 'tour.board');
-  if (await tourTarget() !== 'board') fail(`가리킴 아이콘이 대자보가 아니라 ${await tourTarget()}`);
-  await hot('ranking', '[data-action="collection"]');
-  await guide('board', 'board.intro');
-  await toMain();
-  await guide('tour-barracks', 'tour.barracks');
-  if (await tourTarget() !== 'barracks') fail(`가리킴 아이콘이 병영이 아니라 ${await tourTarget()}`);
-  await shot('tour-barracks');
-
-  console.log('▶ [나] 병영 — 병영 · 튜토리얼 목록 → 출정 열림 · 부대 관리 · 출정');
-  // [출진 준비](`prepare`)는 출정 튜토리얼을 다 끝낼 때까지 잠겨 있다(2026-12-01) — 부대 관리는 그 뒤에 본다
-  await hot('barracks', '[data-action="prepare"]');
-  // 첫 안내(barracks.intro — 튜토리얼부터)가 서는 동안 무관은 「출정 불가」(`Say` sortieBlocked)를 겹쳐 말하지 않는다 — 같은 뜻이라
-  // 예전에는 그 말이 먼저 서서 안내를 막았다(2026-12-11). 안내를 들은 뒤에 까닭이 선다
-  await guide('barracks', 'barracks.intro', { art: 'guide-army-1.png', voice: 'army-1.KR' });
-  await page.waitForSelector('.stw[data-say="sortieBlocked"][data-say-code="tutorial.required"][data-phase="in"]', { timeout: 10_000 })
-    .catch(() => fail('안내를 들은 뒤에도 잠긴 [출진 준비]의 까닭(sortieBlocked)이 안 선다'));
-  await page.click('.stw[data-say="sortieBlocked"] [data-action="guideNext"]', { force: true });
-  ok('병영 — 첫 안내가 먼저, 잠긴 [출진 준비]의 까닭(sortieBlocked · tutorial.required)은 안내 뒤에 선다');
-  if (!await page.$('[data-action="prepare"][disabled]')) fail('튜토리얼 전인데 [출진 준비]가 열려 있다');
-  await page.click('[data-action="tutorial"]:not([data-tutorial])');
-  await page.waitForSelector('[data-tutorial="basic-1"]');
-  await guide('tutorials', 'tutorial.list');
-  await toMain();
-  if (await tourTarget() !== null) fail(`둘러보기를 다 돌았는데 가리킴 아이콘이 ${await tourTarget()}에 남았다`);
-  ok('둘러보기를 다 돌면 가리킴 아이콘이 사라진다');
-  // 출정 튜토리얼을 끝냈다 · 공격대 · 수성군을 하나씩(3명씩) — 수비군이 서야 출정이 열린다. 서버 소유라 서버 쪽에서 적는다
-  await patch((p) => ({ ...withGarrisons(p), tutorial: { done: [...SORTIE_TUTORIALS] } }));
-  await hot('barracks', '[data-action="prepare"]:not([disabled])');
-  await guide('barracks-open', 'barracks.sortieOpen');
-  // 수비군까지 서 있어 「출정 준비가 끝났다」가 이어 설 수 있다 — 서면 듣는다
-  const ready = await page.waitForSelector('.stw[data-guide][data-phase="in"]', { timeout: 3_000 }).then(() => true).catch(() => false);
-  if (ready) await guide('barracks-ready', 'barracks.sortieReady');
-  await page.click('[data-action="prepare"]');
-  await page.waitForSelector('[data-screen="squads"]');
-  await guide('squads', 'squads.intro');
-  if (await page.$('[data-guide-cue]')) fail('공격대가 이미 섰는데 부대 관리에 표지가 섰다');
-  await page.click('[data-action="march"]');
-  await page.waitForSelector('[data-screen="sortie"]');
-  await guide('sortie', 'sortie.intro');
-  await toMain();
+  // 여기부터는 시나리오 1 ~ 3을 마친 계정이다 — 그 뒤에 서는 안내(`LATER`)만 안 본 것으로 남긴다
+  await patch((p) => ({
+    ...withGarrisons(p), tutorial: { done: [...SORTIE_TUTORIALS] }, firstWinGiftAt: Date.now(),
+    guide: { seen: GUIDE_IDS.filter((id) => !LATER.has(id)) },
+  } as PlayerProfile));
 
   console.log('▶ [다] 도시 키우기 — 증축할 채비 → Lv2 → 궁궐 → 장수 레벨업');
   // 증축 조건을 채운다 — 장수 20명 더 · 자재 · 전투 승리(Lv2부터 승리 1이 든다)
@@ -275,13 +234,6 @@ try {
   await patch((p) => ({ ...p, cards: { ...p.cards, ...Object.fromEntries(Object.keys(p.roster).map((id) => [id, 99])) } }));
   await hot('palace', '[data-action="officers"]');
   await page.click('[data-action="officers"]');
-  // 장수 일람의 첫 안내(2026-11-14) — 「장수를 하나 눌러 보소서」 → 상세의 파트마다(팝업 위에 선다) → 닫으면 레벨업
-  await guide('officers', 'officers.intro');
-  await page.click('.ofc-rows .ofc-row');
-  await page.waitForSelector('.ofcard');
-  await guide('officer-card', 'officer.card');
-  await page.click('.ofcard [data-action="closeCard"]');
-  await page.waitForSelector('.ofcard', { state: 'detached' });
   await guide('officers', 'officer.levelup');
   await toMain();
 
@@ -296,15 +248,17 @@ try {
   const enter = await guide('town-enter', 'town.enter');
   if (enter[0] !== 'built') fail(`산 너머 첫 마디가 지은 건물을 가리키지 않는다 — ${enter.join(',')}`);
   await page.click('.city-hot[data-place="farm"]', { force: true });
+  await page.waitForSelector('.city-hots', { state: 'detached', timeout: 15_000 });   // 들어가는 연출이 끝날 때까지
   await page.waitForTimeout(2_000);
   if (await page.$('.stw[data-guide]')) fail('안 지은 농지에 들어갔는데 안내가 섰다');
-  await page.click('[data-action="home"]');
-  await page.waitForSelector('.city-hots[data-view="ext"]');
-  await page.click('.city-hot[data-place="academy"]', { force: true });
+  await toTown();
+  for (let i = 0; i < 5 && await page.$('.city-hots'); i++) {
+    await page.click('.city-hot[data-place="academy"]', { force: true }).catch(() => undefined);
+    await page.waitForSelector('.city-hots', { state: 'detached', timeout: 6_000 }).catch(() => undefined);
+  }
   await guide('academy', 'building.academy', { art: 'guide-school.png', voice: '1.KR' });   // 학사는 그림만 — 목소리는 내관
   ok('안 지은 건물에서는 안 나오고, 지은 건물에 처음 들어가면 나온다');
-  await page.click('[data-action="home"]');
-  await page.waitForSelector('.city-hots[data-view="ext"]');
+  await toTown();
   await page.click('.city-gate', { force: true });
   await page.waitForSelector('.city-hots[data-view="core"]');
 
@@ -397,8 +351,8 @@ try {
   const moving = xs.filter((s) => s.x > 0);
   if (!(moving.length > 2 && moving[0]!.x > moving[moving.length - 1]!.x && moving[0]!.o < 1)) fail(`들어오는 연출이 안 보인다 — ${JSON.stringify(xs)}`);
   await waitIn();
-  if (Number(await page.getAttribute('.stw[data-guide]', 'data-guide-lines')) !== intro.length) fail('다시 듣기가 인사 전체가 아니다');
-  for (let i = 0; i < intro.length; i++) { await page.click('.stw[data-guide] [data-action="guideNext"]', { force: true }); await page.waitForTimeout(120); }
+  if (Number(await page.getAttribute('.stw[data-guide]', 'data-guide-lines')) !== intro.length - 1) fail('다시 듣기는 인사에서 이끄는 마디(궁궐로) 하나만 빠져야 한다');
+  for (let i = 0; i < intro.length - 1; i++) { await page.click('.stw[data-guide] [data-action="guideNext"]', { force: true }); await page.waitForTimeout(120); }
   const outs: number[] = [];
   for (let i = 0; i < 4; i++) {
     outs.push(await page.evaluate(() => Math.round(document.querySelector('.stw[data-guide] .stw-man')?.getBoundingClientRect().x ?? -1)));
@@ -419,7 +373,7 @@ try {
   await page.waitForSelector(`${R} [data-guide-group="market"].on`, { timeout: 3_000 })
     .catch(() => fail('장터에서 열었는데 장터 칸이 펼쳐져 있지 않다'));
   const marketItems = await attrs(`${R} [data-guide]`, 'guide');
-  if (marketItems.join(',') !== 'market.intro') fail(`장터 칸의 안내가 ${marketItems.join(',')}`);
+  if (marketItems[0] !== 'market.intro' || marketItems.some((id) => !id.startsWith('market.'))) fail(`장터 칸의 안내가 ${marketItems.join(',')}`);
   const rope = await page.$eval(`${R} .gdr-row`, (e) => getComputedStyle(e).borderImageSource);
   if (!rope.includes('frame-gold-1')) fail(`칸 테두리가 금빛 밧줄이 아니다 — ${rope}`);
   await shot('replay-market');

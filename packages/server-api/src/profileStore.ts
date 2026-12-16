@@ -17,7 +17,7 @@ import {
   ACADEMY_RESEARCH_MS, applyAckResearch, applyCancelResearch, applyResetAcademy, applyStartResearch,
   collectResearch,
   addCard, applyBuyMaterials, applyCityUpgrade, applyHeal, applyInjuries,
-  applyBuyGrain, applyBuyMarketItem, applyBuyRaidWire, applyCure, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
+  applyBuyGrain, applyBuyMarketItem, applyBuyRaidWire, applyCure, applyFirstWinGift, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
   applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyResetForge, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
   fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
   settleCarried, syncAiBattle, syncCity, syncRaid, completeTutorial as completeTutorialRules,
@@ -485,6 +485,8 @@ export type AccountAction =
   | { kind: 'cure'; officer: OfficerId }
   /** 철조망 하나 사기 (2026-12-14) — 금화 1, 재고(`raidWire`)가 서버 소유다 */
   | { kind: 'buyWire' }
+  /** 첫 승리 선물 (2026-12-16) — 건축 자재 +5, 계정마다 한 번(`firstWinGiftAt`) */
+  | { kind: 'firstWinGift' }
   /** 개발용 — 라우트가 `SAMCHESS_DEV_GRANTS=1`일 때만 부른다. 값의 범위도 라우트가 본다.
       `injure`는 병원 시험용 강제 부상(2026-09-18) — 전투의 퇴각과 같은 `applyInjuries()`를 서버 시계로 */
   | {
@@ -519,6 +521,7 @@ async function accountAction(uid: string, action: AccountAction): Promise<CityAc
       }
       else if (action.kind === 'cure') next = applyCure(profile, action.officer, now);
       else if (action.kind === 'buyWire') next = applyBuyRaidWire(profile);
+      else if (action.kind === 'firstWinGift') next = applyFirstWinGift(profile, now);
       else if (action.kind === 'buyItem') {
         const can = canBuyMarketItem(profile, action.item, now);
         // 규칙이 거부한 말을 그대로 올린다 — 서버가 이유를 다시 짓지 않는다

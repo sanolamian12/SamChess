@@ -31,9 +31,10 @@
  */
 
 import { PlaceBar } from './PlaceBar.tsx';
+import { useGuide } from './useGuide.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
-  LADDER_SET, attackSquadOf, squadGrainCost, ladderOf, ladderShown, rewardTier, rosterPower,
+  LADDER_SET, attackSquadOf, squadGrainCost, ladderOf, ladderShown, pendingGuide, rewardTier, rosterPower,
   sumTally, toRosterEntries, winPoints,
 } from '@samchess/meta';
 import type {
@@ -99,13 +100,15 @@ const PIN_ICON: Record<LadderKind, { live: GameIconName; beaten: GameIconName }>
   siege: { live: 'bld-palace', beaten: 'out-wipe-badge' },
 };
 
-export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onReady, onWar }: {
+export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange, onReady, onWar }: {
   profile: PlayerProfile;
   onBack: () => void;
   /** 머리 판의 공격대 줄 — 병영 메인과 같이 그 칸의 편집으로 */
   onEditSquad: (role: SquadRole) => void;
   /** 서버가 쓴 계정(AI 상대가 열렸다) — `PUT`으로 되올리지 않는다 */
   onProfile: (p: PlayerProfile) => void;
+  /** 사람이 바꾼 계정 — 안내의 「들었다」. 서버로 올린다 */
+  onChange: (p: PlayerProfile) => void;
   /** 서버가 시작을 굳혔다(공성전 · AI 상대) — 참가비가 빠진 계정 · 상대 · 굳힌 판 · 나가는 부대 */
   onReady: (spent: PlayerProfile, opponent: MatchOpponent, ai: AiBattleState, squad: Squad) => void;
   /** 선전포고가 수락돼 대전 방에 붙었다 — 야전 */
@@ -241,6 +244,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onReady,
           onGone={() => { setFoe(null); setNonce((n) => n + 1); }}
           onDeclared={(w) => { setFoe(null); setWar(w); }}
           onReady={onReady}
+          onChange={onChange}
         />
       )}
 
@@ -338,14 +342,17 @@ function MapBody({ got, rows, empty, mine, layout }: {
  * 4. 보상 — 승리 · 패배 두 줄(이 상대가 센가 약한가로 보상표의 줄을 고른다). 「약한 상대」 경고 · 예상 승률은 뺐다
  * 5. 사람 야전은 [선전포고], 공성전 · AI 상대는 [전투](오른쪽에 참가비) · [닫기]
  */
-function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, onReady }: {
+function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, onReady, onChange }: {
   profile: PlayerProfile; foe: Foe; squad: Squad; myPower: number;
   onClose: () => void;
   /** 그 상대가 사라졌다(수비군을 지웠다 · 방금 접속했다) — 목록을 다시 받는다 */
   onGone: () => void;
   onDeclared: (w: WarView) => void;
   onReady: (spent: PlayerProfile, opponent: MatchOpponent, ai: AiBattleState, squad: Squad) => void;
+  onChange: (p: PlayerProfile) => void;
 }): React.JSX.Element {
+  // 처음 연 상대 — 무엇을 견줄지와 [전투] · [선전포고] (2026-12-16 기획자)
+  const guide = useGuide(profile, onChange, pendingGuide(profile, 'sortieFoe'), 'foe', { war: foe.kind === 'field' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const alive = useRef(true);
@@ -408,6 +415,7 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
   };
 
   return (
+    <>
     <div className="modal-back" data-modal="foe" data-kind={foe.kind} data-board={board} onClick={busy ? undefined : onClose}>
       <div className="srt-peek-wrap" onClick={(e) => e.stopPropagation()}>
         <FoeCard
@@ -437,5 +445,8 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
         </FoeCard>
       </div>
     </div>
+    {/* 가리개 밖에 — 포털이어도 누름은 부모로 올라가, 말풍선을 누르면 팝업이 닫힌다 */}
+    {guide.node}
+    </>
   );
 }

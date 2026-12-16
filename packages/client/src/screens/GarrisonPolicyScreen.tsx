@@ -28,9 +28,9 @@ import type { CSSProperties } from 'react';
 import { combatantById, officerById, skillById, tacticById } from '@samchess/data';
 import {
   acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen,
-  tacticsOf, tacticsTabOpen, garrisonMissionPending, isGarrison, pendingGuide, upgradeTactics,
+  tacticsOf, tacticsTabOpen, GARRISON_STEPS, garrisonMissionPending, isGarrison, pendingGuide, upgradeTactics,
 } from '@samchess/meta';
-import { guidesEnabled } from './guideScript.ts';
+import { GARRISON_LEAD, guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import { PIECE_TYPES, SKILL_SP_MAX, deployCells, skillSpCost } from '@samchess/meta';
 import type { PlayerProfile, Squad, SquadCell, SquadPolicyDraft } from '@samchess/meta';
@@ -120,15 +120,19 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   const anyDirty = TABS.some((k) => dirty[k] !== 'clean');
 
   /*
-   * 수비군 설정 미션 (2026-11-13 기획자) — 3인팀 수비군의 방침을 아직 저장하지 않았으면 무관이 「첫 기물의 행동을 바꿔 보라」 →
-   * 「[저장]」 → 「준비 끝 · 5인팀은 직접」으로 이끈다. 표지는 첫 기물의 행동 단추 → [저장]. 고르는 판이 떠 있는 동안 말은 미룬다
+   * 첫 방침 (2026-11-13, 12-16 기획자) — 방침을 아직 저장하지 않았으면 무관이 **수성군에 있는 기물을 하나씩** 짚으며 행동을 이끈다
+   * (`GARRISON_STEPS` · `GARRISON_LEAD`). 하나를 정하면 다음 기물의 카드로 저절로 넘어가고, 다 정하면 [저장]. 고르는 판이 떠 있는 동안 말은 미룬다
    */
   const [guidesOn] = useState(guidesEnabled);
   const missionSquad = isGarrison(profile, squad);
-  const mission = guidesOn && missionSquad && garrisonMissionPending(profile);
+  // 들어온 순간의 값을 든다 — 끝 마디를 들으면 「열려 있나」가 닫히는데, [저장]의 초록 빛은 누를 때까지 남아야 한다
+  const [mission] = useState(() => guidesOn && missionSquad && garrisonMissionPending(profile));
+  /** 행동을 정한 기물 — 이끄는 것과 다른 행동을 눌러도 정한 것이다 */
+  const [decided, setDecided] = useState<ReadonlySet<PieceType>>(() => new Set());
+  const leadPiece = mission ? GARRISON_STEPS.find((g) => !decided.has(g.piece) && squad.picks.some((x) => x.piece === g.piece))?.piece ?? null : null;
   const guide = useGuide(
     profile, onChange,
-    picker !== null ? null : pendingGuide(profile, 'garrison', { squad: missionSquad, dirty: anyDirty, saved }),
+    picker !== null || !mission ? null : pendingGuide(profile, 'garrison', { piece: leadPiece }),
     `garrison-${squad.id}`,
   );
   const touch = (k: Tab, how: 'edit' | 'reset' = 'edit'): void => { setDirty((d) => ({ ...d, [k]: how })); setSaved(false); };
@@ -163,6 +167,13 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   const [whoIdx, setWhoIdx] = useState(0);
   const who = roster[Math.min(whoIdx, roster.length - 1)]!;
   const canUse = (o: OfficerId, id: TacticId): boolean => officerPolicyTactics(profile, o).includes(id);
+  // 다음에 정할 기물의 카드로 — 방금 고른 행동의 설명을 읽을 틈을 두고 넘긴다
+  useEffect(() => {
+    if (leadPiece === null) return;
+    const k = roster.findIndex((x) => x.piece === leadPiece);
+    const id = window.setTimeout(() => { setWhoIdx(k); setTab('stance'); setTacIdx(null); }, decided.size === 0 ? 0 : 700);
+    return () => window.clearTimeout(id);
+  }, [leadPiece]);
   const pickWho = (k: number): void => { setWhoIdx(k); setTacIdx(null); };
   const turn = (d: -1 | 1): void => goTab(TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]!);
 
@@ -369,7 +380,6 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   const skill = skillOf(who.officer);
   // ── 행동 판 ──
   const st = stances[who.piece] ?? (who.piece === 'King' ? 'hold' : 'advance');
-  const firstOther = stancesFor(who.piece).find((c) => c !== st);
   const stanceRouted = ROUTE_STANCES.includes(st);
   const route: PolicyRoute = routes[who.piece] ?? 'C';
   const setRoute = (r: PolicyRoute): void => { setRoutes({ ...routes, [who.piece]: r }); touch('stance'); };
@@ -501,8 +511,8 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
                     return (
                       <button key={c} className="gpl-st" data-action="stance" data-choice={c} data-on={c === st ? '1' : '0'} disabled={!ok}
                         aria-pressed={c === st} aria-label={t(`gp.stance.${c}`)} title={t(`gp.stance.${c}`)}
-                        data-guide-cue={mission && !anyDirty && !saved && whoIdx === 0 && c === firstOther ? '' : undefined}
-                        onClick={() => { setStances({ ...stances, [who.piece]: c }); touch('stance'); }}>
+                        data-guide-cue={leadPiece === who.piece && c === GARRISON_LEAD[who.piece] ? '' : undefined}
+                        onClick={() => { setStances({ ...stances, [who.piece]: c }); touch('stance'); setDecided((d) => new Set(d).add(who.piece)); }}>
                         <img src={gameIconUrl(STANCE_ICON[c])} alt="" draggable={false} />
                       </button>
                     );
@@ -633,7 +643,7 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
 
         {/* 바닥 명령 판 — 공용 `CmdPanel`(단추 둘 = 병영 · 궁궐과 같은 크기, 2026-12-03 기획자). 「저장했다」 줄은 걷었다(2026-11-19 기획자) */}
         <CmdPanel className="sqd-acts gpl-acts">
-          <button className="btn primary wide" data-action="savePolicy" data-guide-cue={mission && anyDirty ? '' : undefined} disabled={!anyDirty && !onSaved} onClick={save}>
+          <button className="btn primary wide" data-action="savePolicy" data-guide-cue={mission && leadPiece === null && !saved ? '' : undefined} disabled={!anyDirty && !onSaved} onClick={save}>
             <span className="lbl">{t('gp.save')}</span>
           </button>
           <button className="btn wide" data-action="backBottom" onClick={() => tryLeave()}>
