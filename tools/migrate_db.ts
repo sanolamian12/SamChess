@@ -7,11 +7,12 @@
  * 다시 돌려도 안전하다.
  *
  * 그 뒤 **표의 전투력을 지금 계수로 다시 잰다** (2026-11-11, `remeasureDefensePower`) — 계수를 다시 재도 수비군이 그대로인
- * 계정은 줄이 안 바뀌어 옛 값이 남는다. 그래서 `SQUAD_POWER_MODEL`을 고쳤으면 개발 · 운영 모두 이 명령을 돌린다.
+ * 계정은 줄이 안 바뀌어 옛 값이 남는다. 야전 목록의 공격대 전투력(`attack_power`, 2026-12-17)도 같은 까닭으로 함께 맞춘다. 그래서 `SQUAD_POWER_MODEL`을 고쳤으면 개발 · 운영 모두 이 명령을 돌린다.
  */
 import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import { migrateProfile } from '@samchess/meta';
+import { refreshAttackPower } from '../packages/server-api/src/attackPower.ts';
 import { remeasureDefensePower, syncDefenses } from '../packages/server-api/src/defenses.ts';
 
 const connectionString = process.env['SUPABASE_DB_URL'];
@@ -46,4 +47,6 @@ const rows = (await pool.query<{ n: string }>('select count(*) as n from defense
 console.log(`✓ 수비군 줄 — 줄이 없던 계정 ${missing.length}개를 훑어 ${filled}개 맞춤 · 표에 ${rows}줄`);
 const power = await remeasureDefensePower(pool);
 console.log(`✓ 수비군 전투력 — ${power.scanned}줄을 지금 계수로 재어 ${power.fixed}줄 고침`);
+const attack = await refreshAttackPower(pool);
+console.log(`✓ 공격대 전투력 — 계정 ${attack.scanned}개를 재어 ${attack.fixed}줄 맞춤`);
 await pool.end();

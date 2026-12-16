@@ -8,6 +8,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import { withCheckout } from './checkout.ts';
+import { syncAttackPower } from './attackPower.ts';
 import { syncDefenses } from './defenses.ts';
 import { logAbandonedSiege } from './siege.ts';
 import { recordReject, writeDeleteLine, writeLedger } from './ledger.ts';
@@ -122,6 +123,8 @@ async function transact<T>(
       );
       // 수비군 스냅샷 — 같은 트랜잭션에서(2026-10-27, `defenses.ts`). 바뀐 것이 없으면 쓰지 않는다
       await syncDefenses(client, uid, migrated, next);
+      // 공격대 전투력 — 야전 목록이 고르는 차례(2026-12-17, `attackPower.ts`)
+      await syncAttackPower(client, uid, migrated, next);
       // 방치로 끝난 공성전의 방어 기록 — 60분 정산은 **읽기**가 일으키므로 여기서 본다(`siege.ts`)
       await logAbandonedSiege(client, uid, migrated, next);
       // 변화 장부 — 정산(sync)과 요청이 한 일(action)을 갈라 적는다(2026-11-12, `ledger.ts`)
@@ -171,6 +174,7 @@ export async function saveProfileTrusted(uid: string, profile: PlayerProfile): P
       );
       // 읽지 않고 덮어쓰므로 전과 비교할 것이 없다 — 수비군 줄도 통째로 맞춘다(시험 계정이 공성전 목록에 서게)
       await syncDefenses(client, uid, null, profile, { force: true });
+      await syncAttackPower(client, uid, null, profile, { force: true });
       await client.query('commit');
       return profile;
     } catch (e) {

@@ -429,3 +429,19 @@ create table if not exists roster_milestones (
 );
 
 alter table roster_milestones enable row level security;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 공격대 전투력 (2026-12-17, `src/attackPower.ts`)
+-- ─────────────────────────────────────────────────────────────────────
+--
+-- **계정마다 한 줄 — 숫자 하나.** 야전 목록(`GET /war/targets`)이 접속자 중 전투력이 가까운 사람을 고르는 데 쓴다. 그전에는 접속자 전원의
+-- `profiles.data`를 읽어 매번 다시 셌다. 계정을 쓰는 트랜잭션이 함께 맞추고(`profileStore.ts`), 공격대가 성립하지 않으면 줄이 없다.
+-- 화면에 보이는 값은 이것이 아니라 계정에서 그 순간 다시 낸 것이다 — 여기는 **고르는 차례**만 정한다.
+-- 도시를 지우면(`profiles`) 함께 지워진다. 이 표 전의 계정 · 전투력 계수가 바뀐 뒤는 `npm run db:migrate`가 채운다.
+
+create table if not exists attack_power (
+  uid uuid primary key references profiles(uid) on delete cascade,
+  power integer not null
+);
+
+alter table attack_power enable row level security;

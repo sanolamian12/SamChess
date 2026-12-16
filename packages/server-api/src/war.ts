@@ -14,7 +14,7 @@
  */
 import type { PoolClient } from 'pg';
 import {
-  PRESENCE_ONLINE_MS, WAR_ANSWER_MS, WAR_JOIN_MS, declareGate, fieldTargets, isPresent, isWarOpen, migrateProfile, viewWar,
+  FIELD_LIST_LIMIT, PRESENCE_ONLINE_MS, WAR_ANSWER_MS, WAR_JOIN_MS, declareGate, fieldTargets, isPresent, isWarOpen, migrateProfile, viewWar,
   warAnswerGate, warAttackView, warCooldownSec, warEnlist, warStatusAt,
 } from '@samchess/meta';
 import type {
@@ -22,6 +22,7 @@ import type {
 } from '@samchess/meta';
 import type { RosterEntry, UnitId, Vec2 } from '@samchess/rules';
 import { withCheckout } from './checkout.ts';
+import { takeNearest } from './attackPower.ts';
 import { pool } from './db.ts';
 import { getProfile } from './profileStore.ts';
 
@@ -149,7 +150,9 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
 /**
  * **야전 목록** (2026-12-01) — 접속 중 · 전투 중 아님 · 열린 선전포고 없음 · 내가 아닌 사람 중 내 공격대 전투력에 가까운 다섯
  * (`fieldTargets`). 내가 최근에 건 사람은 흐리게(`cooldownSec`). [새로 고침]은 이것을 다시 부른다.
- * 후보는 접속 중인 사람 전부를 읽는다 — 동시 접속이 수백을 넘으면 전투력을 표에 미리 적어 두는 쪽으로 바꾼다.
+ *
+ * **접속자 전원의 계정을 읽지 않는다** (2026-12-17) — `attack_power` 표로 가까운 차례를 세우고, 앞에서부터 `FIELD_STEP`명만 읽어
+ * 다섯이 차면 멈춘다(모자랄 때만 더 — 끊는 수는 없다. 가까운 사람이 다 군량 부족이어도 더 먼 사람이 보여야 한다). 전투력 · 명단 · 응전할 수 있는가는 읽은 계정에서 지금 낸다(표는 차례만 정한다).
  */
 export async function listFieldTargetsAction(uid: string): Promise<WarAction<{ myPower: number | null; rows: FieldTarget[] }>> {
   const nowMs = Date.now();
@@ -157,14 +160,27 @@ export async function listFieldTargetsAction(uid: string): Promise<WarAction<{ m
   if (!me) return fail(404, 'war.noProfile', 'no profile');
   const mine = warAttackView(me);
   if (!mine) return { ok: true, myPower: null, rows: [] };
-  const since = new Date(nowMs - PRESENCE_ONLINE_MS);
-  const r = await pool.query<{ uid: string; data: unknown }>(
-    `select p.uid, p.data from presence s join profiles p on p.uid = s.uid
-      where s.last_seen_at > $1 and not s.busy and s.uid <> $2`, [since, uid]);
-  if (r.rows.length === 0) return { ok: true, myPower: mine.power, rows: [] };
-  const uids = r.rows.map((x) => x.uid);
+  return { ok: true, myPower: mine.power, rows: await nearestTargets(pool, uid, mine.power, nowMs) };
+}
+
+/** 처음에 계정을 읽는 수 — 다섯을 채우는 데 대개 이 한 번이면 된다. 모자라면 두 배씩 더 읽는다(`takeNearest`) */
+const FIELD_STEP = 15;
+
+/** 목록의 줄들 — 확인 도구가 같은 길을 지나도록 연결을 인자로 받는다 */
+export async function nearestTargets(q: PoolClient | typeof pool, uid: string, myPower: number, nowMs: number): Promise<FieldTarget[]> {
+  const near = await q.query<{ uid: string }>(
+    `select s.uid from presence s join attack_power a on a.uid = s.uid
+      where s.last_seen_at > $1 and not s.busy and s.uid <> $2
+      order by abs(a.power - $3::int), s.uid`, [new Date(nowMs - PRESENCE_ONLINE_MS), uid, myPower]);
+  const cands = await takeNearest(near.rows.map((r) => r.uid), FIELD_LIST_LIMIT, FIELD_STEP, (uids) => readyCandidates(q, uid, uids, nowMs));
+  return fieldTargets(myPower, cands, nowMs);
+}
+
+/** 이 사람들 중 지금 선전포고를 받을 수 있는 사람 — `uids`의 차례는 안 지킨다(세우는 것은 `fieldTargets`) */
+async function readyCandidates(q: PoolClient | typeof pool, uid: string, uids: readonly string[], nowMs: number): Promise<FieldCandidate[]> {
+  const r = await q.query<{ uid: string; data: unknown }>('select uid, data from profiles where uid = any($1)', [uids]);
   // 열린 선전포고가 있는 사람(누구에게 걸었든 받았든)은 빠진다 — 이미 다른 판을 기다리는 중이다
-  const open = await pool.query<WarRow>(
+  const open = await q.query<WarRow>(
     `select * from wars where (attacker = any($1) or defender = any($1)) and status in ('sent', 'delivered', 'accepted')
       and created_at > $2`, [uids, new Date(nowMs - WAR_ANSWER_MS - WAR_JOIN_MS)]);
   const engaged = new Set<string>();
@@ -172,16 +188,15 @@ export async function listFieldTargetsAction(uid: string): Promise<WarAction<{ m
     if (isWarOpen(warStatusAt(w, nowMs))) { engaged.add(w.attacker.uid); engaged.add(w.defender.uid); }
   }
   // 내가 이 사람들에게 건 마지막 선전포고 — 쿨다운
-  const mineRows = await pool.query<WarRow>(
+  const mineRows = await q.query<WarRow>(
     `select distinct on (defender) * from wars where attacker = $1 and defender = any($2) order by defender, created_at desc`, [uid, uids]);
   const last = new Map(mineRows.rows.map((w) => [w.defender, toRecord(w)]));
-  const cands: FieldCandidate[] = r.rows
+  return r.rows
     .filter((x) => !engaged.has(x.uid))
     .map((x) => ({ uid: x.uid, profile: migrateProfile(x.data), lastWar: last.get(x.uid) ?? null }))
     .filter((c): c is FieldCandidate => c.profile !== null)
     // 지금 응전할 수 없는 사람(AI 대전이 남음 · 도적떼와 싸우는 중 · 군량 부족 …)은 띄우지 않는다(2026-12-08 기획자)
     .filter((c) => { const v = warAttackView(c.profile); return v !== null && warAnswerGate(c.profile, v.entries.length, v.entries.map((e) => e.officer)).ok; });
-  return { ok: true, myPower: mine.power, rows: fieldTargets(mine.power, cands, nowMs) };
 }
 
 /** 선전포고를 건다 — 보내는 것은 「누구에게」뿐이다. 내 공격대로 선다 */
