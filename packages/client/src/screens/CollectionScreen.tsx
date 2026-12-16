@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { COLLECTIONS, equipmentById, marketItemById, officerById } from '@samchess/data';
 import type { CollectionData, CollectionSlotData } from '@samchess/data';
 import {
-  collectionRows, collectionStatus, collectionSummary, filledSlots, slotCounts, slotState, sortCollections,
+  collectionRows, collectionStatus, collectionSummary, filledSlots, guideCue, pendingGuide, slotCounts, slotState, sortCollections,
 } from '@samchess/meta';
 import type { CollectionRow, PlayerProfile, SlotBlock } from '@samchess/meta';
 import { Say } from './Steward.tsx';
@@ -36,6 +36,7 @@ import { PageArrow } from './PageArrow.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { BlinkGlow, equipBlink, itemBlink, officerBlink } from './BlinkGlow.tsx';
 import type { BlinkTone } from './BlinkGlow.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 import { RankingBackPanel } from './RankingCommon.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -134,6 +135,21 @@ export function CollectionScreen({ profile, onBack, onChange }: {
     const i = rows.findIndex((r) => r.ready > 0);
     if (i >= 0) setPage(Math.floor(i / PAGE_SIZE));
   }, []);
+  /*
+   * 안내 (2026-12-17 기획자) — 첫 등록 · 첫 완성. 목록과 상세가 다른 말을 하므로 이 화면이 직접 세운다(그전에는 앱). 상세의 말은 그 컬렉션을
+   * 지금 등록(완성)할 수 있을 때만이고, 완성 이야기를 할 차례면 완성할 수 있는 줄의 쪽으로 데려간다
+   */
+  const opened = openId ? allRows.find((r) => r.collection.id === openId) : undefined;
+  const can = opened && opened.status !== 'done' && opened.ready > 0;
+  const guideAt = openId ? 'collectionCard' as const : 'collection' as const;
+  const pending = pendingGuide(profile, guideAt, { canRegister: !!can, canComplete: !!can && opened.missing === 0 });
+  const guide = useGuide(profile, onChange, pending, `${guideAt}-${openId ?? ''}`);
+  useCue(guideCue(profile, guideAt));
+  useEffect(() => {
+    if (pending !== 'collection.complete') return;
+    const i = allRows.findIndex((r) => r.status !== 'done' && r.ready > 0 && r.missing === 0);
+    if (i >= 0) { setFilter('all'); setPage(Math.floor(i / PAGE_SIZE)); }
+  }, [pending]);
   // 판 높이는 쪽을 넘겨도 그대로 — 가장 긴 쪽에 맞춘다(`useSteadyPage`, 2026-11-13 기획자)
   const listRef = useRef<HTMLElement>(null);
   const shown = useSteadyPage(listRef, page, pageCount, [allRows.map((r) => r.collection.id).join()]);
@@ -205,6 +221,7 @@ export function CollectionScreen({ profile, onBack, onChange }: {
           onClose={() => setOpenId(null)}
         />
       )}
+      {guide.node}
     </ScreenChrome>
   );
 }

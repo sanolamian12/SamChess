@@ -69,13 +69,18 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
   }, [hurt]);
   useEffect(() => { setHealError(null); setManaging(false); setPicking(false); }, [officer]);
 
+  // 지닌 것 · 들 수 있는 장수인가 — 첫 전투 아이템의 길이 본다(2026-12-17)
+  const heldId = heldFor(held?.profile ?? profile, officer) ?? '';
+  const duty = officerDuty(held?.profile ?? profile, officer);
+  const guideAt = !guide || !row || managing ? null : picking ? 'heldPick' as const : 'officerCard' as const;
+  const guideCtx = { emperor: row?.grade === 'E', canHold: duty !== 'defense' && duty !== 'guard', held: heldId !== '' };
   // 장수 상세를 처음 열었다 — 파트마다 한 마디(2026-11-14 기획자). 레벨/스킬 관리 · 아이템 고르기를 연 동안은 미룬다
   const cardGuide = useGuide(
     profile, onChange,
-    guide && row && !managing && !picking ? pendingGuide(profile, 'officerCard') : null,
-    `card-${officer}`,
+    guideAt && pendingGuide(profile, guideAt, guideCtx),
+    `${guideAt ?? 'card'}-${officer}`,
   );
-  useCue(guide && !managing && !picking ? guideCue(profile, 'officerCard') : null);
+  useCue(guideAt && guideCue(profile, guideAt, guideCtx));
 
   if (!row || !inst) return null;
 
@@ -112,9 +117,8 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
   // 지닌 것(병기 · 장터 아이템)은 [아이템] 단추가 보여 준다 — 왼쪽 둥근 금테 배지에 그림, 가운데 이름. 빈손이면 회수 그림 + 「아이템 지급」
   // (2026-11-23 기획자). 예전의 능력치 밑 「낀 병기」 줄은 걷었다 — 장터 아이템은 안 보였고, 그 줄만큼 장수 열전이 줄었다.
   // 부대 편집(초안)에서는 초안을 얹은 계정으로 낸다(저장하면 이렇게 된다는 값)
-  const heldId = heldFor(held?.profile ?? profile, officer) ?? '';
   // 수성군은 아이템을 안 든다 — 수성군 장수는 [아이템]이 꺼진다(2026-12-05 기획자). 부대 편집에서는 초안대로(그 부대에 넣으면 꺼진다)
-  const garrison = officerDuty(held?.profile ?? profile, officer) === 'defense';
+  const garrison = duty === 'defense';
   const itemsLook: ItemsLook = {
     disabled: garrison,
     held: heldId,

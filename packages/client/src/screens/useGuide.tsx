@@ -16,7 +16,12 @@ import { Steward } from './Steward.tsx';
 import { SPOT_SELECTOR, guideLines, guidesEnabled } from './guideScript.ts';
 
 /** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
-const NOT_SAME_VISIT: Partial<Record<GuideId, GuideId>> = { 'barracks.prepare': 'barracks.sortieOpen' };
+const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete'];
+const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
+  'barracks.prepare': ['barracks.sortieOpen'],
+  // 메인 — 「궁궐로 가시지요」 바로 뒤에 다른 곳으로 이끄는 말을 잇지 않는다. 다음에 메인에 왔을 때 선다 (2026-12-17)
+  'main.injury': LED, 'main.items': LED, 'main.register': LED, 'main.complete': LED, 'city.gift': LED, 'city.giftGo': LED, 'city.ready': LED, 'town.open': LED,
+};
 
 /**
  * 다음에 누를 곳을 초록으로 — 그 일을 할 때까지 남는다. 요소는 `SPOT_SELECTOR`로 조금씩 다시 고른다(늦게 그리는 줄 · 접히는 판).
@@ -55,7 +60,7 @@ export function useGuide(
   /** 이번 방문에 들은 것 */
   const heardHere = useRef(new Set<GuideId>());
   const after = pending ? NOT_SAME_VISIT[pending] : undefined;
-  const want = on && !(after && heardHere.current.has(after)) ? pending : null;
+  const want = on && !after?.some((id) => heardHere.current.has(id)) ? pending : null;
   useEffect(() => { setGuide(null); heardHere.current.clear(); }, [resetKey]);
   useEffect(() => {
     if (!guide && want) setGuide({ id: want, replay: false, tour: tourActive(profile) });

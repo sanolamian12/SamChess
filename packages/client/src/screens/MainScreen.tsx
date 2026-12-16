@@ -63,7 +63,7 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { FIRST_WIN_GIFT_MATERIALS, buildingLevel, firstWinGiftReady, growthCue, guideSeen, hasEmperor, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
+import { FIRST_WIN_GIFT_MATERIALS, buildingLevel, firstWinGiftReady, growthCue, guideQuest, guideSeen, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
@@ -379,8 +379,9 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   const [guidesOn] = useState(guidesEnabled);
   const tourStop = guidesOn && at === 'core' ? nextTourStop(profile) : null;
   // 둘러보기가 끝났으면 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 궁궐 자리를 가리킨다(그 일을 할 때까지)
-  const growth = guidesOn && at === 'core' && !tourStop ? growthCue(profile) : null;
-  const tourHot = tourStop ? TOUR_HOT[tourStop] : growth ? 'palace' : null;
+  // 도중에 만난 일(황제 · 아이템 · 컬렉션)의 길이 있으면 그쪽이 먼저다 — 가리킬 건물은 규칙이 하나로 정한다(`mainLead`, 2026-12-17)
+  const lead = guidesOn && at === 'core' && !tourStop ? mainLead(profile) : null;
+  const tourHot = tourStop ? TOUR_HOT[tourStop] : lead ? TOUR_HOT[lead] : null;
   // 둘러보는 동안은 **이끄는 건물 하나만** 눌린다 — 나머지는 어둡게 (2026-12-16 기획자). 인사를 듣기 전에도 궁궐이다
   const tourOnly = guidesOn && at === 'core' && tourActive(profile) ? TOUR_HOT[tourStop ?? 'palace'] : null;
   const targetArtOk = useTargetArt();
@@ -495,7 +496,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
           })}
           {/* 둘러보기의 다음 곳 — 그 자리의 이름표 위에 가리킴 아이콘이 들썩인다(다녀오면 사라진다). 눌리지 않는 표지다 */}
           {tourHot && hotspots.filter((h) => h.key === tourHot).map((h) => (
-            <g key="tour" className="guide-target" data-guide-target={tourStop ?? `growth-${growth}`} pointerEvents="none">
+            <g key="tour" className="guide-target" data-guide-target={tourStop ?? (guideQuest(profile) ? `quest-${guideQuest(profile)}` : `growth-${growthCue(profile)}`)} pointerEvents="none">
               {targetArtOk ? (
                 // 그림은 세로로 긴 노리개(약 1:4)를 정사각 칸에 세운 것이다 — 130칸이면 폭이 30남짓, 술 끝이 이름 바로 위에 온다
                 <image href="ui/guide-target.png" x={h.label.x - 65} y={h.label.y - 178} width={130} height={130} />

@@ -95,7 +95,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, guardsOf, heldItemOf, gradeTally, guideSeen, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
+  canLevelUp, guardsOf, heldItemOf, gradeTally, guideQuest, guideSeen, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
 } from '@samchess/meta';
 import { itemImage, itemName } from './itemText.ts';
 import type { OfficerRow, PlayerProfile } from '@samchess/meta';
@@ -366,7 +366,10 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
       // 화면에 없다(2026-11-14 점검 — S급이 첫 쪽을 다 채웠다). 고르기 팝업(`equipPick`)은 그대로 첫 쪽
       const lead = !openOfficer && !equipPick && !chrome && guidesEnabled() && !guideSeen(profile, 'officer.levelup')
         ? rows.findIndex((r) => canLevelUp(profile, r.officer).ok) : -1;
-      const i = openOfficer ? rows.findIndex((r) => r.officer === openOfficer) : lead;
+      // 황제를 막 모셨으면 황제가 있는 쪽부터 — 안내가 그 줄을 가리킨다 (2026-12-17 기획자)
+      const throne = !openOfficer && !equipPick && !chrome && guidesEnabled() && guideQuest(profile) === 'emperor'
+        ? rows.findIndex((r) => r.grade === 'E') : -1;
+      const i = openOfficer ? rows.findIndex((r) => r.officer === openOfficer) : throne >= 0 ? throne : lead;
       if (i >= 0) setPage(Math.floor(i / pageSize));
       return;
     }
@@ -516,6 +519,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
                 data-officer={ghost ? undefined : r.officer}
                 data-grade={r.grade}
                 data-levelup={r.canLevelUp ? '1' : '0'}
+                data-duty={equipPick ? undefined : officerDuty(profile, r.officer) ?? 'none'}
                 data-action={direct || growth || assign ? 'directPick' : undefined}
                 data-blocked={blocked ? '1' : undefined}
                 title={blocked ?? undefined}

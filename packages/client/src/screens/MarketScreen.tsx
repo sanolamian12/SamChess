@@ -97,6 +97,8 @@ export function MarketScreen({ profile, onBack, onChange }: {
   const { busy, note, setNote, run } = useServerCall(onChange);
   /** 방금 받은 금화 — 「구매 완료」 축하 화면을 띄운다(금화 구매만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
   const [bought, setBought] = useState<number | null>(null);
+  /** 이번 방문에 전투 아이템을 샀다 — 첫 구매면 내관이 보관함으로 이끈다 */
+  const [itemBought, setItemBought] = useState(false);
   const go = (v: View): void => { setNote(null); setView(v); };
   const up = (): void => go(view === 'home' ? 'home' : PARENT[view]);
   /**
@@ -105,10 +107,11 @@ export function MarketScreen({ profile, onBack, onChange }: {
    */
   const subGuide = useGuide(
     profile, onChange,
-    busy || bought !== null ? null : pendingGuide(profile, GUIDE_OF[view]),
+    // 보관함은 판 안의 층(장수 고르기 · 확인)마다 다른 말이라 `ItemStorage`가 직접 세운다 (2026-12-17)
+    busy || bought !== null || view === 'storage' ? null : pendingGuide(profile, GUIDE_OF[view], { bought: itemBought }),
     `market-${view}`,
   );
-  useCue(guideCue(profile, GUIDE_OF[view]));
+  useCue(view === 'storage' ? null : guideCue(profile, GUIDE_OF[view]));
 
   /** 팝업이 뜰 자리 — 화면(`.scr`) 그 자체(`market/parts.tsx`의 `Layer` 참조) */
   const [layer, setLayer] = useState<HTMLElement | null>(null);
@@ -192,7 +195,7 @@ export function MarketScreen({ profile, onBack, onChange }: {
 
         {subGuide.node}
         {view === 'merc' && <MercView profile={profile} onChange={onChange} run={run} busy={busy} onBack={up} />}
-        {view === 'items' && <ItemShop profile={profile} busy={busy} run={run} onStorage={() => go('storage')} onBack={up} />}
+        {view === 'items' && <ItemShop profile={profile} busy={busy} run={run} onStorage={() => go('storage')} onBought={() => setItemBought(true)} onBack={up} />}
         {view === 'storage' && <ItemStorage profile={profile} onChange={onChange} onBack={up} />}
         {view === 'goods' && (
           <GoodsView

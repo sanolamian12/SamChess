@@ -45,7 +45,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import {
   SQUAD_MIN, buildingLevel, defenseRate, grainCap, grainCost, squadGrainCost, hasEmperor,
-  growthCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally, tourActive,
+  growthCue, guideCue, guideSeen, poolCap, poolUsed, sortieTutorialsDone, squadAt, squadPower, squadStateAt, sumTally, tourActive,
   tutorialList, tutorialReady,
 } from '@samchess/meta';
 import type { DefenseSummary, PlayerProfile, SquadRole, TutorialId } from '@samchess/meta';
@@ -125,7 +125,7 @@ export function PlaceScreen({ profile, place, onBack, onChange, onPrepare, onTut
               <span className="lbl">{t('palace.officers')}</span>
             </button>
             {/* 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 [도시 관리]가 빛난다 */}
-            <button className="btn wide" data-action="city" data-guide-cue={growthOn && growthCue(profile) ? '' : undefined} onClick={onCity}>
+            <button className="btn wide" data-action="city" data-guide-cue={growthOn && growthCue(profile) && !guideCue(profile, 'palace') ? '' : undefined} onClick={onCity}>
               <span className="lbl">{t('palace.city')}</span>
             </button>
           </CmdPanel>

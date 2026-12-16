@@ -130,7 +130,7 @@ function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContex
     case 'place': return screen.place === 'barracks' || screen.place === 'palace' ? { screen: screen.place, key: screen.place } : null;
     // 장터는 화면 안의 쪽(금화 · 용병 · 물자 · 아이템)마다 다른 말이라 `MarketScreen`이 직접 세운다 (2026-12-16)
     case 'board': return { screen: 'board', key: 'board' };
-    case 'collection': return { screen: 'collection', key: 'collection' };
+    // 컬렉션은 목록 · 상세마다 다른 말이라 `CollectionScreen`이 직접 세운다 (2026-12-17)
     case 'ranking': return { screen: 'ranking', key: 'ranking' };
     // 산 너머 건물 — 지은 것에 처음 들어갈 때만(강제 입장 없음, 2026-10-23 기획자)
     case 'building': return { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };

@@ -15,7 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
-import { COLLECTIONS, OFFICERS } from '@samchess/data';
+import { OFFICERS } from '@samchess/data';
 import { GUIDE_IDS, SORTIE_TUTORIALS, guideShelves } from '@samchess/meta';
 import type { GuideId } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
@@ -36,7 +36,7 @@ const warn = (m: string): void => console.log(`  ⚠ ${m}`);
 /** 안내 글이 가리키는데 지금 화면에 없는 자리(`guideScript.ts`의 `SPOT_SELECTOR` 이름) — 알고 지나간다. 2026-12-16 총점검으로 비었다 */
 const DEAD_SPOTS = new Set<string>();
 /** 시나리오 1 ~ 3 뒤에 서는 안내 — 이 도구가 보는 것 */
-const LATER = new Set<GuideId>(['city.ready', 'city.lv2', 'city.lv3', 'palace.grow', 'officer.levelup', 'town.open', 'town.enter', 'building.academy', 'building.farm', 'board.collection', 'emperor']);
+const LATER = new Set<GuideId>(['city.ready', 'city.lv2', 'city.lv3', 'palace.grow', 'officer.levelup', 'town.open', 'town.enter', 'building.academy', 'building.farm', 'emperor']);
 const deadSeen = new Set<string>();
 
 const email = `guide-ux-${randomUUID()}@samchess.test`;
@@ -262,13 +262,7 @@ try {
   await page.click('.city-gate', { force: true });
   await page.waitForSelector('.city-hots[data-view="core"]');
 
-  console.log('▶ 대자보 — 컬렉션을 채울 수 있게 됐을 때');
-  const cardSlot = COLLECTIONS.flatMap((c) => c.slots).find((s) => s.kind === 'card')!;
-  await patch((p) => ({ ...p, cards: { ...p.cards, [cardSlot.id]: 3 } }));
-  await hot('ranking', '[data-action="collection"]');
-  await guide('board-collection', 'board.collection');
-  await toMain();
-
+  // 대자보 · 컬렉션의 안내는 `guide_optional_ux.ts`가 처음부터 끝까지 걷는다 (2026-12-17)
   console.log('▶ 진급 · 황제 등극 · 밀어서 건너뛰기');
   await patch((p) => ({ ...p, cityLevel: 3 }));
   await waitIn();
@@ -281,9 +275,9 @@ try {
   });
   await waitIn();
   if (await page.getAttribute('.stw[data-guide]', 'data-guide') !== 'emperor') fail(`헌제를 들였는데 ${await page.getAttribute('.stw[data-guide]', 'data-guide')}`);
-  // 군주가 황제가 되는 것이 아니라 황제를 모신다(2026-10-23) — 호칭 · 목소리는 도시 레벨 그대로(Lv3 → 장군)
+  // 군주가 황제가 되는 것이 아니라 황제를 모신다(2026-10-23) — 목소리는 도시 레벨 그대로(Lv3 → 장군). 첫 마디는 2026-12-17에 새로 썼다
   const first = (await page.textContent('[data-field="guideText"]')) ?? '';
-  if (!first.includes('장군') || !first.includes('모시게') || first.includes('폐하')) fail(`황제를 모신 첫 마디가 이상하다 — 「${first}」`);
+  if (!first.includes('황궁') || first.includes('폐하')) fail(`황제를 모신 첫 마디가 이상하다 — 「${first}」`);
   if (await lastVoice() !== '2.KR') fail(`헌제를 모신 계정의 내관이 ${voices.slice(-2).join(',')}로 불렀다 — 도시 레벨(2.KR)이어야 한다`);
   const drag = async (dist: number): Promise<void> => {
     const b = (await (await page.$('.stw[data-guide] .stw-man'))!.boundingBox())!;
@@ -373,7 +367,7 @@ try {
   await page.waitForSelector(`${R} [data-guide-group="market"].on`, { timeout: 3_000 })
     .catch(() => fail('장터에서 열었는데 장터 칸이 펼쳐져 있지 않다'));
   const marketItems = await attrs(`${R} [data-guide]`, 'guide');
-  if (marketItems[0] !== 'market.intro' || marketItems.some((id) => !id.startsWith('market.'))) fail(`장터 칸의 안내가 ${marketItems.join(',')}`);
+  if (marketItems[0] !== 'market.intro' || marketItems.some((id) => !/^(market|storage)\./.test(id))) fail(`장터 칸의 안내가 ${marketItems.join(',')}`);
   const rope = await page.$eval(`${R} .gdr-row`, (e) => getComputedStyle(e).borderImageSource);
   if (!rope.includes('frame-gold-1')) fail(`칸 테두리가 금빛 밧줄이 아니다 — ${rope}`);
   await shot('replay-market');

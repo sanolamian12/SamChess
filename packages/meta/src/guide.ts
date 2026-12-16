@@ -43,8 +43,15 @@
  * 첫 판 점검으로 채운 빈자리 (2026-11-14, `history/2026-11-14_내관안내_빈자리점검.md`) — 처음 만나는 화면 · 사건
  * 도시 관리 — 조건이 아직       city.intro          무엇을 하는 곳(증축 · 새 건물 · 건물 올리기) · 장수는 용병 시장 · 전투 보상, 자재는 도시 물자 · 승리
  * 공성전 도시 목록              siege.intro         도시를 고르면 수비군과 · ⚠ 약한 상대 · 접속 중이면 선전포고 · 자동 매칭
- * 장수 일람 — 처음 다친 장수     officer.injury      무 · 지 · 통 −10 · 한 시간 · 병원
  * 장터 — 용병 시장 · 전투 아이템  market.merc · market.items   카드 뽑기 · 카드 정리 / 보관함에서 장수에게 · 들고 나가면 사라진다
+ *
+ * **도중에 만날 수 있는 일 다섯** (2026-12-17 기획자 — 시나리오 4 앞의 옵셔널 시나리오). 둘러보기가 끝난 뒤에만, 저마다 한 번
+ * 첫 부상        main.injury                                        메인 — 증상 · 낫는 길 셋
+ * 황제 옹립      merc.emperor → emperor → palace · officers · card.emperor   용병 시장 → 메인 → 궁궐 → 장수 일람 → 황제 상세
+ * 첫 컬렉션 등록  merc.register → main.register → board.collection → collection.register · cardRegister · registerEnd
+ * 첫 컬렉션 완성  merc.complete → main.complete → board.complete → collection.complete · cardComplete · completeEnd
+ * 첫 전투 아이템  market.bought → storage.* → main.items → officers.items → card.items → held.* → items.end
+ * 뒤의 넷은 화면을 옮겨 다니는 길이라 지금 이끄는 것이 하나뿐이다 — `guideQuest()`.
  * ```
  *
  * - **본 것만 저장한다** — `PlayerProfile.guide`. 보상이 없고 건너뛰어 얻는 것도 없어 **클라이언트 소유**다
@@ -58,7 +65,7 @@
 
 import { buildingLevel, canUpgradeCity, hasEmperor } from './city.ts';
 import { firstWinGiftReady } from './firstWinGift.ts';
-import { collectionRows } from './collection.ts';
+import { collectionOf, collectionRows } from './collection.ts';
 import { allOfficersMilestone, fanOfficerEligible } from './milestone.ts';
 import { canLevelUp } from './profile.ts';
 import { garrisonOf } from './garrison.ts';
@@ -119,11 +126,9 @@ export const GUIDE_IDS = [
   // 첫 판 점검으로 채운 빈자리 (2026-11-14) — 처음 만나는 화면 · 사건
   'city.intro',
   'siege.intro',
-  'officer.injury',
   'market.merc',
   'market.items',
   // 증축 조건 · 장수 일람 (2026-11-14 둘째 지정 — 「장터 Lv2」(`market.open`)는 2026-11-28에 없어졌다. 아이템을 Lv1부터 판다)
-  'market.storage',
   'officers.intro',
   'officer.card',
   // 시나리오 1 ~ 3 (2026-12-16 기획자) — 머리말의 세 줄기. 걸음(`GUIDE_STEPS`)은 지난 설명 목록에 안 남는다
@@ -135,6 +140,13 @@ export const GUIDE_IDS = [
   'officerPick.intro', 'squadEdit.saveAsk', 'squadDeploy.intro', 'squads.defense', 'squadEdit.garrison', 'squadDeploy.garrison',
   'garrison.ask', 'garrison.rock', 'garrison.queen', 'garrison.bishop', 'garrison.knight', 'garrison.pawn', 'squads.march',
   'sortie.foe', 'result.home', 'city.gift', 'city.giftGo',
+  // 도중에 만날 수 있는 일 다섯 (2026-12-17 기획자) — 머리말의 표
+  'main.injury',
+  'merc.emperor', 'palace.emperor', 'officers.emperor', 'card.emperor',
+  'merc.register', 'main.register', 'collection.register', 'collection.cardRegister', 'collection.registerEnd',
+  'merc.complete', 'main.complete', 'board.complete', 'collection.complete', 'collection.cardComplete', 'collection.completeEnd',
+  'market.bought', 'storage.item', 'storage.pick', 'storage.given', 'storage.revoked',
+  'main.items', 'officers.items', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -147,6 +159,10 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'tutorial.recap1', 'tutorial.recap2', 'tutorial.recap3', 'tutorial.recap4', 'tutorial.allDone', 'barracks.prepare',
   'officerPick.intro', 'squadEdit.saveAsk', 'squads.defense', 'garrison.ask', 'garrison.rock', 'garrison.queen', 'garrison.bishop',
   'garrison.knight', 'garrison.pawn', 'squads.march', 'result.home', 'city.gift', 'city.giftGo',
+  'merc.emperor', 'palace.emperor', 'officers.emperor',
+  'merc.register', 'main.register', 'board.collection', 'collection.registerEnd',
+  'merc.complete', 'main.complete', 'board.complete', 'collection.complete', 'collection.cardComplete', 'collection.completeEnd',
+  'market.bought', 'storage.pick', 'storage.revoked', 'main.items', 'officers.items', 'card.items', 'card.itemHeld',
 ]);
 
 /**
@@ -155,7 +171,7 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
 export const GUIDE_SCREENS = [
   'main', 'palace', 'market', 'board', 'barracks', 'tutorial', 'squads', 'squadEdit', 'officerPick', 'squadSaveAsk', 'squadDeploy', 'policyAsk', 'garrison', 'sortie', 'sortieFoe', 'siege', 'result',
   'officers', 'city', 'cityPeek', 'building', 'marketGold', 'marketMerc', 'marketGoods', 'marketItems', 'marketStorage', 'officerCard',
-  'collection', 'ranking',
+  'collection', 'ranking', 'storagePick', 'heldPick', 'collectionCard',
 ] as const;
 export type GuideScreen = typeof GUIDE_SCREENS[number];
 
@@ -181,8 +197,8 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'squadDeploy.intro': 'squadDeploy', 'squadDeploy.pick': 'squadDeploy', 'squadDeploy.done': 'squadDeploy', 'squadDeploy.garrison': 'squadDeploy',
   'garrison.intro': 'garrison', 'garrison.save': 'garrison',
   'city.intro': 'city', 'siege.intro': 'siege',
-  'officer.injury': 'officers', 'market.merc': 'marketMerc', 'market.items': 'marketItems',
-  'market.storage': 'marketStorage', 'officers.intro': 'officers', 'officer.card': 'officerCard',
+  'market.merc': 'marketMerc', 'market.items': 'marketItems',
+  'officers.intro': 'officers', 'officer.card': 'officerCard',
   'officers.back': 'officers', 'palace.toCity': 'palace', 'city.building': 'cityPeek', 'city.home': 'city',
   'market.gold': 'marketGold', 'market.toMerc': 'market', 'market.toGoods': 'market', 'market.goods': 'marketGoods', 'market.toItems': 'market',
   'collection.intro': 'collection', 'board.toRanking': 'board', 'ranking.intro': 'ranking',
@@ -192,6 +208,15 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'garrison.ask': 'policyAsk', 'garrison.rock': 'garrison', 'garrison.queen': 'garrison', 'garrison.bishop': 'garrison',
   'garrison.knight': 'garrison', 'garrison.pawn': 'garrison', 'squads.march': 'squads',
   'sortie.foe': 'sortieFoe', 'result.home': 'result', 'city.gift': 'main', 'city.giftGo': 'main',
+  'main.injury': 'main',
+  'merc.emperor': 'marketMerc', 'palace.emperor': 'palace', 'officers.emperor': 'officers', 'card.emperor': 'officerCard',
+  'merc.register': 'marketMerc', 'main.register': 'main',
+  'collection.register': 'collection', 'collection.cardRegister': 'collectionCard', 'collection.registerEnd': 'collection',
+  'merc.complete': 'marketMerc', 'main.complete': 'main', 'board.complete': 'board',
+  'collection.complete': 'collection', 'collection.cardComplete': 'collectionCard', 'collection.completeEnd': 'collection',
+  'market.bought': 'marketItems', 'storage.item': 'marketStorage', 'storage.pick': 'storagePick', 'storage.given': 'marketStorage', 'storage.revoked': 'marketStorage',
+  'main.items': 'main', 'officers.items': 'officers', 'card.items': 'officerCard', 'held.pick': 'heldPick', 'card.itemHeld': 'officerCard',
+  'held.revoke': 'heldPick', 'items.end': 'officerCard',
 };
 
 /**
@@ -234,22 +259,110 @@ export function nextTourStop(profile: PlayerProfile): TourStop | null {
   return TOUR_STOPS.find((stop) => TOUR_GUIDES[stop].some((id) => !guideSeen(profile, id))) ?? null;
 }
 
+// ── 도중에 만날 수 있는 일 — 화면을 옮겨 다니는 길 넷 (2026-12-17 기획자) ─────────
+
+/**
+ * **지금 이끄는 길 하나** — 화면마다 따로 정하면 메인은 궁궐을, 장터는 대자보를 가리키는 일이 생긴다. 넷 다 저장하지 않고
+ * 들은 안내와 계정에서 낸다. 차례는 황제 → 아이템(이미 걷는 중인 길) → 컬렉션이다. 둘러보는 동안은 건물이 잠겨 있어 기다린다.
+ */
+export type GuideQuest = 'emperor' | 'items' | 'register' | 'complete';
+
+export function guideQuest(profile: PlayerProfile): GuideQuest | null {
+  if (tourActive(profile)) return null;
+  if (hasEmperor(profile) && !guideSeen(profile, 'card.emperor')) return 'emperor';
+  // 장수 쪽에서 들리는 법 — 보관함에서 지급 · 회수를 해 본 뒤에
+  if (guideSeen(profile, 'storage.revoked') && !guideSeen(profile, 'items.end') && marketOwnedCount(profile) > 0) return 'items';
+  const clx = collectionQuest(profile);
+  // 첫 증축의 길(선물 → 궁궐)이 열려 있으면 그것이 먼저다 — 용병 시장에서 이미 「메인으로 가시지요」를 들었을 때만 컬렉션이 앞선다
+  return clx && firstGrowthOpen(profile) && (guideSeen(profile, 'city.gift') || !guideSeen(profile, `merc.${clx}`)) ? null : clx;
+}
+
+/** 첫 증축의 길이 열려 있나 — 자재만 모자라(첫 승리 선물) 곧 열리는 것까지 */
+const firstGrowthOpen = (profile: PlayerProfile): boolean =>
+  profile.cityLevel === 1 && (growthCue(profile) !== null || firstWinGiftReady(profile));
+
+/**
+ * 컬렉션의 길 — **처음 한 번씩**이다. 스스로 이미 등록(완성)해 본 계정에는 안 나온다. 한 컬렉션이 둘 다 되면 등록이 먼저이고,
+ * 상세의 말까지 들었으면 목록의 끝 마디(`collection.registerEnd`)만 남아 다른 화면은 이끌지 않는다.
+ */
+function collectionQuest(profile: PlayerProfile): 'register' | 'complete' | null {
+  if (tourActive(profile)) return null;
+  const prog = collectionOf(profile);
+  const regDone = guideSeen(profile, 'collection.registerEnd');
+  if (!regDone && guideSeen(profile, 'collection.cardRegister')) return null;
+  const wantReg = !regDone && Object.values(prog.slots).every((s) => s.length === 0);
+  const wantDone = !guideSeen(profile, 'collection.cardComplete') && Object.keys(prog.completedAt).length === 0;
+  if (!wantReg && !wantDone) return null;
+  const ready = collectionRows(profile).filter((r) => r.status !== 'done' && r.ready > 0);
+  if (wantReg && ready.length > 0) return 'register';
+  return wantDone && ready.some((r) => r.missing === 0) ? 'complete' : null;
+}
+
+/** 용병 시장에서 「메인 화면으로 가시지요」라고 할 일 — 첫 증축의 선물을 이미 들었으면 컬렉션은 나중이다 */
+function mercQuest(profile: PlayerProfile): 'emperor' | 'register' | 'complete' | null {
+  if (tourActive(profile)) return null;
+  if (hasEmperor(profile) && !guideSeen(profile, 'emperor')) return 'emperor';
+  const clx = collectionQuest(profile);
+  if (!clx || guideSeen(profile, `main.${clx}`)) return null;
+  return firstGrowthOpen(profile) && guideSeen(profile, 'city.gift') ? null : clx;
+}
+
+/** **보관함에서 들리고 거두는 법을 배우는 중인가** — 화면이 확인 판의 단추를 밝히고, 「지급했습니다」 말을 거른다 */
+export const itemLesson = (profile: PlayerProfile): boolean =>
+  !tourActive(profile) && marketOwnedCount(profile) > 0 && !guideSeen(profile, 'storage.revoked');
+
+/** 메인에서 가리킬 건물 — 길이 있으면 그 건물, 없으면 첫 증축의 길(궁궐) */
+export function mainLead(profile: PlayerProfile): 'palace' | 'board' | null {
+  const quest = guideQuest(profile);
+  if (quest) return quest === 'register' || quest === 'complete' ? 'board' : 'palace';
+  return growthCue(profile) ? 'palace' : null;
+}
+
 /**
  * **지금 화면에서 다음에 누를 곳** — 말이 끝난 뒤에도 그 일을 할 때까지 초록으로 남는 표지 (2026-12-16 기획자). 계정에서 내므로
  * 나갔다 다시 들어와도 남은 걸음이 빛난다. 이름 → 요소는 화면(`guideScript.ts`의 `SPOT_SELECTOR`)이 안다.
  */
 export type GuideCue =
   | 'officersDoor' | 'cityDoor' | 'homeBtn' | 'backBtn' | 'officerRow' | 'palaceRow' | 'cardClose' | 'peekClose'
-  | 'goldDoor' | 'mercDoor' | 'goodsDoor' | 'itemsDoor' | 'collectionDoor' | 'rankingDoor' | 'tutorialDoor' | 'prepareDoor';
+  | 'goldDoor' | 'mercDoor' | 'goodsDoor' | 'itemsDoor' | 'collectionDoor' | 'rankingDoor' | 'tutorialDoor' | 'prepareDoor'
+  // 도중에 만날 수 있는 일 (2026-12-17)
+  | 'emperorRow' | 'freeRow' | 'storageDoor' | 'storeItem' | 'storeHeld' | 'pickFree' | 'askOk' | 'cardItems' | 'heldCell' | 'heldRevoke' | 'heldDone';
 
-export function guideCue(profile: PlayerProfile, screen: GuideScreen): GuideCue | null {
+/** 길 넷의 다음 누를 곳 — 컬렉션 목록의 줄은 안 단다(그 줄은 이미 노랑 · 초록으로 빛나고, 그 색을 방금 설명했다) */
+function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext): GuideCue | null {
+  const heard = (id: GuideId): boolean => guideSeen(profile, id);
+  const quest = guideQuest(profile);
+  switch (screen) {
+    case 'marketMerc': { const q = mercQuest(profile); return q && heard(`merc.${q}`) ? 'homeBtn' : null; }
+    case 'marketItems': return itemLesson(profile) && heard('market.bought') && !heard('storage.item') && !heard('storage.given') ? 'storageDoor' : null;
+    case 'marketStorage':
+      if (!itemLesson(profile)) return quest === 'items' && !heard('main.items') ? 'homeBtn' : null;
+      return carriedAny(profile) ? (heard('storage.given') ? 'storeHeld' : null) : heard('storage.item') ? 'storeItem' : null;
+    case 'storagePick': return itemLesson(profile) && heard('storage.pick') ? 'pickFree' : null;
+    case 'palace': return quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' ? 'officersDoor' : null;
+    case 'officers': return quest === 'emperor' ? (heard('officers.emperor') ? 'emperorRow' : null)
+      : quest === 'items' && heard('officers.items') ? 'freeRow' : null;
+    case 'officerCard': return quest === 'items' && ctx.canHold && heard('card.items') && !heard('held.revoke') ? 'cardItems' : null;
+    case 'heldPick':
+      if (quest !== 'items') return null;
+      if (ctx.held) return heard('held.revoke') ? 'heldRevoke' : heard('held.pick') && !heard('card.itemHeld') ? 'heldDone' : null;
+      return heard('held.revoke') ? 'heldDone' : heard('held.pick') ? 'heldCell' : null;
+    case 'board': return collectionQuest(profile) ? 'collectionDoor' : null;
+    default: return null;
+  }
+}
+
+/** 전투 아이템을 들려 보낸 장수가 있나 */
+const carriedAny = (profile: PlayerProfile): boolean => Object.values(profile.marketCarry ?? {}).some(Boolean);
+
+export function guideCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext = {}): GuideCue | null {
   const heard = (id: GuideId): boolean => guideSeen(profile, id);
   // 다섯 판을 마쳤다 — 목록에서는 [뒤로 가기], 병영에서는 부대가 다 설 때까지 [출진 준비]
   if (screen === 'tutorial') return heard('tutorial.allDone') && !heard('barracks.sortieOpen') ? 'backBtn' : null;
   if (screen === 'barracks' && heard('barracks.sortieOpen')) {
     return attackSquadOf(profile) === null || garrisonOf(profile) === null ? 'prepareDoor' : null;
   }
-  if (!tourActive(profile)) return null;
+  if (!tourActive(profile)) return questCue(profile, screen, ctx);
   switch (screen) {
     case 'palace':
       if (!heard('palace.intro')) return null;
@@ -333,6 +446,17 @@ export interface GuideContext {
   placing?: boolean;
   placed?: boolean;
   piece?: PieceType | null;
+  /**
+   * 도중에 만날 수 있는 일 (2026-12-17). `bought` — 이번 방문에 전투 아이템을 샀다(전투 아이템 판). `emperor` — 연 상세가 황제다 ·
+   * `canHold` — 아이템을 들 수 있는 장수다(수성군 · 농지 보초병이 아니다) · `held` — 그 장수가 들고 있다(장수 상세 · 아이템 설정).
+   * `canRegister` · `canComplete` — 연 컬렉션을 지금 등록 · 완성할 수 있다(컬렉션 상세)
+   */
+  bought?: boolean;
+  emperor?: boolean;
+  canHold?: boolean;
+  held?: boolean;
+  canRegister?: boolean;
+  canComplete?: boolean;
 }
 
 /** 방침을 정하는 차례 — 수성군에 있는 기물만 이 차례로 한 걸음씩 (2026-12-16 기획자) */
@@ -340,6 +464,11 @@ export const GARRISON_STEPS: readonly { piece: PieceType; id: GuideId }[] = [
   { piece: 'King', id: 'garrison.intro' }, { piece: 'Rock', id: 'garrison.rock' }, { piece: 'Queen', id: 'garrison.queen' },
   { piece: 'Bishop', id: 'garrison.bishop' }, { piece: 'Knight', id: 'garrison.knight' }, { piece: 'Pawn', id: 'garrison.pawn' },
 ];
+
+const mercStep = (profile: PlayerProfile): GuideId | null => {
+  const quest = mercQuest(profile);
+  return quest ? once(profile, `merc.${quest}`) : null;
+};
 
 /** 이 화면에서 아직 안 본 것 하나 */
 const once = (profile: PlayerProfile, id: GuideId): GuideId | null => (guideSeen(profile, id) ? null : id);
@@ -364,12 +493,33 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     // 장터 안 — 장터 홈의 소개를 들은 뒤에만(같은 화면에서 둘이 겹쳐 서지 않게)
     case 'marketGold': return guideSeen(profile, 'market.intro') ? once(profile, 'market.gold') : null;
     case 'marketGoods': return guideSeen(profile, 'market.intro') ? once(profile, 'market.goods') : null;
-    case 'marketMerc': return guideSeen(profile, 'market.intro') ? once(profile, 'market.merc') : null;
-    case 'marketItems': return guideSeen(profile, 'market.intro') ? once(profile, 'market.items') : null;
-    // 보관함 — 가리킬 [장수 선택]이 있어야 하니 아이템을 하나라도 가진 뒤에(2026-11-14 — 빈 보관함에서 말하면 가리킬 단추가 없다)
-    case 'marketStorage': return guideSeen(profile, 'market.intro') && marketOwnedCount(profile) > 0 ? once(profile, 'market.storage') : null;
+    case 'marketMerc': return guideSeen(profile, 'market.intro') ? once(profile, 'market.merc') ?? mercStep(profile) : null;
+    case 'marketItems': {
+      if (!guideSeen(profile, 'market.intro')) return null;
+      if (!guideSeen(profile, 'market.items')) return 'market.items';
+      return ctx.bought && itemLesson(profile) && !guideSeen(profile, 'storage.item') && !guideSeen(profile, 'storage.given') ? once(profile, 'market.bought') : null;
+    }
+    // 보관함 (2026-12-17 기획자) — 아이템을 눌러 장수에게 → 얼굴이 붙었다 · 다시 눌러 거두기 → 이번에는 궁궐에서. 빈 보관함에서는 말하지 않는다
+    case 'marketStorage':
+      if (!guideSeen(profile, 'market.intro') || !itemLesson(profile)) return null;
+      return carriedAny(profile) ? once(profile, 'storage.given') : guideSeen(profile, 'storage.given') ? 'storage.revoked' : once(profile, 'storage.item');
+    case 'storagePick': return itemLesson(profile) ? once(profile, 'storage.pick') : null;
     // 장수 상세 패널 — 처음 열었을 때 파트마다 (2026-11-14 기획자). 장수 일람의 첫 안내(`officers.intro`)가 「장수를 눌러 보소서」로 이끈다
-    case 'officerCard': return once(profile, 'officer.card');
+    case 'officerCard': {
+      if (!guideSeen(profile, 'officer.card')) return 'officer.card';
+      const quest = guideQuest(profile);
+      if (quest === 'emperor') return ctx.emperor ? 'card.emperor' : null;
+      if (quest !== 'items') return null;
+      // 들려 보고 거둬 봤으면 끝 마디 — 거두지 않고 닫았어도
+      if (guideSeen(profile, 'held.revoke')) return 'items.end';
+      if (!ctx.canHold) return null;
+      return once(profile, 'card.items') ?? (ctx.held && guideSeen(profile, 'held.pick') ? once(profile, 'card.itemHeld') : null);
+    }
+    // 아이템 설정 판 — 빈손이면 고르는 법, 들고 있으면(들려 보고 다시 열었거나 이미 들고 있던 장수) 거두는 법
+    case 'heldPick':
+      if (guideQuest(profile) !== 'items') return null;
+      if (!ctx.held) return guideSeen(profile, 'held.revoke') ? null : once(profile, 'held.pick');
+      return guideSeen(profile, 'card.itemHeld') || !guideSeen(profile, 'held.pick') ? once(profile, 'held.revoke') : null;
     // 목록 — 처음엔 다섯 판 소개, 판을 마치고 올 때마다 마친 판 정리 + 다음 판 (2026-12-16 기획자). 밀린 것은 마지막 것만
     case 'tutorial': {
       const n = basicsDone(profile);
@@ -385,14 +535,27 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       return next === 'market.merc' ? once(profile, 'market.toMerc') : next === 'market.goods' ? once(profile, 'market.toGoods')
         : next === 'market.items' ? once(profile, 'market.toItems') : null;
     }
-    case 'collection': return once(profile, 'collection.intro');
+    case 'collection': {
+      if (!guideSeen(profile, 'collection.intro')) return 'collection.intro';
+      if (tourActive(profile)) return null;
+      if (guideSeen(profile, 'collection.cardRegister') && !guideSeen(profile, 'collection.registerEnd')) return 'collection.registerEnd';
+      if (guideSeen(profile, 'collection.cardComplete') && !guideSeen(profile, 'collection.completeEnd')) return 'collection.completeEnd';
+      const quest = collectionQuest(profile);
+      return quest ? once(profile, `collection.${quest}`) : null;
+    }
+    // 상세 — 그 일을 지금 할 수 있는 컬렉션을 열었을 때만
+    case 'collectionCard': {
+      const quest = collectionQuest(profile);
+      return quest === 'register' && ctx.canRegister ? once(profile, 'collection.cardRegister')
+        : quest === 'complete' && ctx.canComplete ? once(profile, 'collection.cardComplete') : null;
+    }
     case 'ranking': return once(profile, 'ranking.intro');
     case 'board': {
       if (!guideSeen(profile, 'board.intro')) return 'board.intro';
       if (tourActive(profile)) return guideSeen(profile, 'collection.intro') && !guideSeen(profile, 'ranking.intro') ? once(profile, 'board.toRanking') : null;
-      // 컬렉션은 도시 Lv1부터 열려 있다 — 지금 가진 것으로 빈칸 하나라도 채울 수 있게 됐을 때 다시 말한다
-      if (guideSeen(profile, 'board.collection')) return null;
-      return collectionRows(profile).some((r) => r.ready > 0) ? 'board.collection' : null;
+      // 컬렉션은 도시 Lv1부터 열려 있다 — 가진 것으로 처음 등록(완성)할 수 있게 됐을 때 그리로 이끈다
+      const quest = collectionQuest(profile);
+      return quest === 'register' ? once(profile, 'board.collection') : quest === 'complete' ? once(profile, 'board.complete') : null;
     }
     case 'building': {
       const b = ctx.building;
@@ -415,6 +578,10 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'palace.intro')) return 'palace.intro';
       // 둘러보기 — 장수 상세를 보고 왔으면 도시 관리로 (2026-12-16)
       if (tourActive(profile)) return guideSeen(profile, 'officer.card') && !guideSeen(profile, 'city.intro') ? once(profile, 'palace.toCity') : null;
+      // 황제 · 아이템의 길이 장수 일람을 가리키는 동안은 [도시 관리] 이야기를 안 섞는다
+      const quest = guideQuest(profile);
+      if (quest === 'emperor') return once(profile, 'palace.emperor');
+      if (quest === 'items') return null;
       // 첫 증축의 길 (2026-11-13) — 증축할 채비가 됐으면 [도시 관리]를 누르라고 한 번
       if (growthCue(profile) === 'upgrade') return once(profile, 'palace.upgrade');
       // 도시 Lv2부터 — 건축 · 증축 · 장수 레벨업. Lv1에서는 셋 다 못 한다
@@ -459,11 +626,10 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       // 「하나 눌러 보소서」를 하는 동안은 다른 말을 잇지 않는다 — 이어 서면 사람이 장수를 누르는 순간 상세가 그 내관을 덮는다(2026-11-14)
       if (!guideSeen(profile, 'officer.card')) return null;
       if (tourActive(profile)) return once(profile, 'officers.back');
+      const quest = guideQuest(profile);
+      if (quest === 'emperor' || quest === 'items') return once(profile, `officers.${quest}`);
       const ready = Object.keys(profile.roster).some((id) => canLevelUp(profile, id as Parameters<typeof canLevelUp>[1]).ok);
-      if (ready && !guideSeen(profile, 'officer.levelup')) return 'officer.levelup';
-      // 처음 다친 장수 — 시계가 없어 「지금 다쳐 있나」가 아니라 「다친 적이 있는 줄이 남아 있나」로 본다(`injuredAt`) (2026-11-14)
-      const hurt = Object.values(profile.roster).some((o) => o.injuredAt !== undefined);
-      return hurt ? once(profile, 'officer.injury') : null;
+      return ready ? once(profile, 'officer.levelup') : null;
     }
   }
 }
@@ -481,7 +647,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
 function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boolean): GuideId | null {
   if (view === 'ext') return guideSeen(profile, 'town.enter') ? null : 'town.enter';
   if (!guideSeen(profile, 'main.intro')) return 'main.intro';
-  if (hasEmperor(profile) && !guideSeen(profile, 'emperor')) return 'emperor';
+  // 둘러보는 동안은 건물이 잠겨 궁궐로 이끌 수 없다 — 끝난 뒤에 (2026-12-17)
+  if (hasEmperor(profile) && !tourActive(profile) && !guideSeen(profile, 'emperor')) return 'emperor';
   // 260명을 거느림 — **순번을 받은 뒤에만**(서버가 적는다). 둘 중 하나만 나온다
   if (allOfficersMilestone(profile)?.seat !== undefined && !guideSeen(profile, 'roster.all') && !guideSeen(profile, 'roster.late')) {
     return fanOfficerEligible(profile) ? 'roster.all' : 'roster.late';
@@ -491,6 +658,10 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   // 둘러보기 — 다음 곳을 한 마디로(처음 한 번). 궁궐은 인사의 마지막 마디가 이미 가리켰다
   const stop = nextTourStop(profile);
   if (stop && stop !== 'palace' && !guideSeen(profile, `tour.${stop}`)) return `tour.${stop}`;
+  // 첫 부상 (2026-12-17 기획자) — 다치고 처음 메인에 왔을 때. 나으면 자국(`injuredAt`)이 지워지므로 「지금 다친 장수가 있나」와 같다
+  if (Object.values(profile.roster).some((o) => o.injuredAt !== undefined) && !guideSeen(profile, 'main.injury')) return 'main.injury';
+  const quest = guideQuest(profile);
+  if (quest && quest !== 'emperor' && !guideSeen(profile, `main.${quest}`)) return `main.${quest}`;
   // 첫 승리 선물 (2026-12-16 기획자) — 자재 말고는 첫 증축 조건을 다 채웠다. 첫 마디를 들으면 화면이 서버에서 받고(`firstWinGift.ts`),
   // 축하 판이 걷히면 둘째 마디가 궁궐을 가리킨다
   if (firstWinGiftReady(profile)) return once(profile, 'city.gift');
@@ -583,8 +754,8 @@ export const guideHonor = (profile: PlayerProfile): GuideHonor => stewardTier(pr
 export const GUIDE_CHAPTERS = ['main', 'palace', 'barracks', 'market', 'board', 'academy', 'farm', 'hospital', 'forge'] as const;
 export type GuideChapter = typeof GUIDE_CHAPTERS[number];
 
-/** 메인 화면의 2단 — 9종(2026-11-12에 「천하의 장수」를 더했다). 진급은 도시 레벨 안내 다섯을 셋으로 가른다(Lv2·3 / Lv5·7 / Lv9) */
-export const GUIDE_MAIN_TOPICS = ['intro', 'tour', 'ready', 'rank1', 'rank2', 'rank3', 'town', 'emperor', 'roster'] as const;
+/** 메인 화면의 2단 — 10종(2026-11-12에 「천하의 장수」, 2026-12-17에 「부상」을 더했다). 진급은 도시 레벨 안내 다섯을 셋으로 가른다(Lv2·3 / Lv5·7 / Lv9) */
+export const GUIDE_MAIN_TOPICS = ['intro', 'tour', 'ready', 'rank1', 'rank2', 'rank3', 'town', 'emperor', 'roster', 'injury'] as const;
 export type GuideMainTopic = typeof GUIDE_MAIN_TOPICS[number];
 
 export type GuidePlace = { chapter: 'main'; topic: GuideMainTopic } | { chapter: Exclude<GuideChapter, 'main'> };
@@ -626,10 +797,9 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'squadEdit.king': { chapter: 'barracks' }, 'squadEdit.rock': { chapter: 'barracks' }, 'squadEdit.queen': { chapter: 'barracks' },
   'squadEdit.deploy': { chapter: 'barracks' }, 'squadDeploy.pick': { chapter: 'barracks' }, 'squadDeploy.done': { chapter: 'barracks' },
   'garrison.intro': { chapter: 'barracks' }, 'garrison.save': { chapter: 'barracks' },
-  'city.intro': { chapter: 'palace' }, 'officer.injury': { chapter: 'palace' },
+  'city.intro': { chapter: 'palace' },
   'siege.intro': { chapter: 'barracks' },
   'market.merc': { chapter: 'market' }, 'market.items': { chapter: 'market' },
-  'market.storage': { chapter: 'market' },
   'officers.intro': { chapter: 'palace' }, 'officer.card': { chapter: 'palace' },
   'city.gift': { chapter: 'main', topic: 'ready' },
   'city.giftGo': { chapter: 'main', topic: 'ready' },
@@ -646,6 +816,18 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'garrison.queen': { chapter: 'barracks' }, 'garrison.bishop': { chapter: 'barracks' }, 'garrison.knight': { chapter: 'barracks' },
   'garrison.pawn': { chapter: 'barracks' }, 'squads.march': { chapter: 'barracks' }, 'sortie.foe': { chapter: 'barracks' },
   'result.home': { chapter: 'barracks' },
+  'main.injury': { chapter: 'main', topic: 'injury' },
+  // 메인의 이끄는 걸음 셋은 지난 설명에 안 오른다(`GUIDE_STEPS`) — 갈래는 둘러보기로 둔다
+  'main.register': { chapter: 'main', topic: 'tour' }, 'main.complete': { chapter: 'main', topic: 'tour' }, 'main.items': { chapter: 'main', topic: 'tour' },
+  'merc.emperor': { chapter: 'market' }, 'merc.register': { chapter: 'market' }, 'merc.complete': { chapter: 'market' },
+  'palace.emperor': { chapter: 'palace' }, 'officers.emperor': { chapter: 'palace' }, 'card.emperor': { chapter: 'palace' },
+  'board.complete': { chapter: 'board' },
+  'collection.register': { chapter: 'board' }, 'collection.cardRegister': { chapter: 'board' }, 'collection.registerEnd': { chapter: 'board' },
+  'collection.complete': { chapter: 'board' }, 'collection.cardComplete': { chapter: 'board' }, 'collection.completeEnd': { chapter: 'board' },
+  'market.bought': { chapter: 'market' }, 'storage.item': { chapter: 'market' }, 'storage.pick': { chapter: 'market' },
+  'storage.given': { chapter: 'market' }, 'storage.revoked': { chapter: 'market' },
+  'officers.items': { chapter: 'palace' }, 'card.items': { chapter: 'palace' }, 'held.pick': { chapter: 'palace' },
+  'card.itemHeld': { chapter: 'palace' }, 'held.revoke': { chapter: 'palace' }, 'items.end': { chapter: 'palace' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

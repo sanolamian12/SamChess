@@ -56,6 +56,8 @@ export const cityLevel = (level: number) =>
 
 /** 데이터가 아는 가장 높은 도시 레벨(황궁 포함). 화면이 `10`을 적지 않게 */
 export const MAX_CITY_LEVEL: number = CITY_LEVELS[CITY_LEVELS.length - 1]!.level;
+/** 황제 없이 갈 수 있는 끝 — `maxCityLevel()`과 같은 데이터에서 (2026-12-17, 황제 안내가 말한다) */
+export const MAX_CITY_LEVEL_NO_EMPEROR: number = Math.max(...CITY_LEVELS.filter((c) => !c.requiresEmperor).map((c) => c.level));
 
 // ── 황제 · 황궁 (GDD §5.5) ─────────────────────────────────────
 

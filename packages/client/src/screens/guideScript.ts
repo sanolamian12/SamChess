@@ -11,13 +11,22 @@
  */
 
 import {
-  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, HEAL_MS, MAX_CITY_LEVEL, allOfficersMilestone, buildingLevel, guideHonor,
+  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, guideHonor,
   officerLevelCap,
 } from '@samchess/meta';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
+import { OFFICERS, skillById } from '@samchess/data';
 import type { DefenseStance, PieceType } from '@samchess/rules';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
+
+/** 나란한 것들 가운데 맨 앞 하나 — 줄 · 카드가 여럿일 때 「이것을 누르라」는 하나만 빛난다 */
+const first = (sel: string): string => `${sel}:not(${sel} ~ ${sel})`;
+
+/** 헌제 — E급은 한 명뿐이다. 고유기술의 SP를 안내가 말한다(숫자는 데이터에서) */
+const EMPEROR = OFFICERS.find((o) => o.grade === 'E')!;
+export const EMPEROR_ID = EMPEROR.id;
+const EMPEROR_SP = (EMPEROR.uniqueSkill && skillById.get(EMPEROR.uniqueSkill)?.spCost) || 0;
 
 /** 마디 동안 반짝이는 자리 → 그 요소를 고르는 선택자(프레임 안) */
 export const SPOT_SELECTOR = {
@@ -96,13 +105,11 @@ export const SPOT_SELECTOR = {
   autoMatch: '[data-action="autoMatch"]',
   pullDoor: '[data-action="pull-one"]',
   surplusDoor: '[data-action="surplus-A"]',
-  storageDoor: '[data-action="openStorage"]',
   guardsDoor: '.scr-building-farm [data-field="guardList"]',
   researchDoor: '[data-action="openResearch"]',
   craftDoor: '[data-action="craft"]',
   assignDoor: '[data-action="assign"]',
   // 장터 Lv2 · 보관함 · 장수 일람 · 장수 상세 (2026-11-14 둘째 지정)
-  giveItem: '[data-action="giveItem"]',
   // 맨 위 한 줄만
   officerRow: '.ofc-rows > .ofc-row:first-child',
   cardStats: '.ofcard .ofcard-bar-abl',
@@ -110,6 +117,26 @@ export const SPOT_SELECTOR = {
   cardSkill: '.ofcard .ofcard-skillbanner, .ofcard .ofcard-noskill',
   cardLevels: '.ofcard [data-action="levels"]',
   cardClose: '.ofcard [data-action="closeCard"]',
+  // 도중에 만날 수 있는 일 (2026-12-17) — 궁궐 현황판의 황제 · 황제의 줄 · 컬렉션 · 전투 아이템
+  emperorMark: '.plc-cell[data-field="emperor"]',
+  emperorRow: `.ofc-rows > .ofc-row[data-officer="${EMPEROR_ID}"]`,
+  clxSides: '.clx-side-arrow',
+  clxReady: first('.clx-row[data-beckon]'),
+  clxComplete: first('.clx-row[data-beckon="complete"]'),
+  clxSlots: '.clx-reg',
+  clxEffect: '.clx-sec[data-field="effect"]',
+  storageDoor: '[data-action="openStorage"]',
+  storeItem: first('.mkt-store-card[data-action="giveItem"]'),
+  storeHeld: first('.mkt-store-card[data-action="revokeItem"]'),
+  askOk: '[data-modal="giveItem"] [data-action="confirmOk"], [data-modal="revokeItem"] [data-action="confirmOk"]',
+  storeFace: '.mkt-store-grid .mkt-store-face',
+  pickFree: first('.ofc-row[data-action="directPick"]:not([data-blocked])'),
+  // 수성군 · 농지 보초병은 [아이템]이 꺼진다 — 들 수 있는 맨 위 장수
+  freeRow: first('.ofc-row[data-duty]:not([data-duty="defense"]):not([data-duty="guard"])'),
+  cardItems: '.ofcard [data-action="heldOpen"]',
+  heldCell: first('.sqh-cell[data-assigned="0"]'),
+  heldRevoke: '[data-action="heldRevoke"]',
+  heldDone: '[data-action="heldSavedOk"], [data-action="heldClose"]',
 } as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
 
@@ -162,13 +189,81 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         // 둘러보기의 첫 곳 — 가벼운 곳(궁궐 · 장터 · 대자보)부터, 병영은 마지막 (2026-10-23 기획자)
         ...tour({ text: t('guide.main.intro.6'), spot: 'palace' }),
       ];
-    // 헌제가 들어온 뒤 메인에 처음 올 때 — 궁궐이 황궁이 되고 도시 상한이 하나 오른다 (GDD §5.5)
+    // 황제 옹립 (2026-12-17 기획자) — 용병 시장 → 메인(궁궐이 황궁으로) → 궁궐의 표지 → 장수 일람 → 황제 상세 (GDD §5.5)
+    case 'merc.emperor':
+      return [{ text: t('guide.merc.emperor.1'), spot: 'homeBtn' }];
     case 'emperor':
       return [
-        { text: t('guide.emperor.1', { honor }) },
-        { text: t('guide.emperor.2'), spot: 'palace' },
-        { text: t('guide.emperor.3', { lv: MAX_CITY_LEVEL }), spot: 'palace' },
+        { text: t('guide.emperor.1'), spot: 'palace' },
+        { text: t('guide.emperor.2', { cap: MAX_CITY_LEVEL_NO_EMPEROR, lv: MAX_CITY_LEVEL }) },
+        { text: t('guide.emperor.3'), spot: 'palace' },
       ];
+    case 'palace.emperor':
+      return [{ text: t('guide.palace.emperor.1'), spot: 'emperorMark' }, { text: t('guide.palace.emperor.2'), spot: 'officersDoor' }];
+    case 'officers.emperor':
+      return [{ text: t('guide.officers.emperor.1'), spot: 'emperorRow' }];
+    case 'card.emperor':
+      return [{ text: t('guide.card.emperor.1'), spot: 'cardStats' }, { text: t('guide.card.emperor.2', { sp: EMPEROR_SP }), spot: 'cardSkill' }];
+    // 첫 부상 — 전투에서 다친 장수가 생기고 처음 메인에 왔을 때 (2026-12-17 기획자)
+    case 'main.injury':
+      return [
+        { text: t('guide.main.injury.1', { honor }) },
+        { text: t('guide.main.injury.2'), ...(opts.replay ? {} : { spot: 'marketHot' as const }) },
+        { text: t('guide.main.injury.3') },
+      ];
+    // 첫 컬렉션 등록 · 완성 (2026-12-17 기획자) — 상세에서는 누르라고 하지 않는다. 등록은 되돌릴 수 없어 스스로 정한다
+    case 'merc.register':
+      return [{ text: t('guide.merc.register.1'), spot: 'homeBtn' }];
+    case 'main.register':
+      return [{ text: t('guide.main.register.1'), spot: 'boardHot' }];
+    case 'board.collection':
+    case 'board.complete':
+      return [{ text: t('guide.board.collection.1'), spot: 'collectionDoor' }];
+    case 'collection.register':
+      return [
+        { text: t('guide.collection.register.1') },
+        { text: t('guide.collection.register.2'), spot: 'clxSides' },
+        ...go({ text: t('guide.collection.register.3'), spot: 'clxReady' }),
+      ];
+    case 'collection.cardRegister':
+      return [{ text: t('guide.collection.cardRegister.1') }, { text: t('guide.collection.cardRegister.2'), spot: 'clxEffect' }];
+    case 'collection.registerEnd':
+      return [1, 2, 3].map((i) => ({ text: t(`guide.collection.registerEnd.${i}` as StringKey) }));
+    case 'merc.complete':
+      return [{ text: t('guide.merc.complete.1'), spot: 'homeBtn' }];
+    case 'main.complete':
+      return [{ text: t('guide.main.complete.1'), spot: 'boardHot' }];
+    case 'collection.complete':
+      return [{ text: t('guide.collection.complete.1'), spot: 'clxComplete' }];
+    case 'collection.cardComplete':
+      return [{ text: t('guide.collection.cardComplete.1', { honor }), spot: 'clxEffect' }];
+    case 'collection.completeEnd':
+      return [1, 2, 3].map((i) => ({ text: t(`guide.collection.completeEnd.${i}` as StringKey) }));
+    // 첫 전투 아이템 (2026-12-17 기획자) — 보관함에서 들리고 거둬 본 뒤, 같은 일을 궁궐의 장수 상세에서
+    case 'market.bought':
+      return [{ text: t('guide.market.bought.1'), spot: 'storageDoor' }];
+    case 'storage.item':
+      return [{ text: t('guide.storage.item.1') }, ...go({ text: t('guide.storage.item.2'), spot: 'storeItem' })];
+    case 'storage.pick':
+      return [{ text: t('guide.storage.pick.1'), spot: 'pickFree' }];
+    case 'storage.given':
+      return [{ text: t('guide.storage.given.1'), spot: 'storeFace' }, { text: t('guide.storage.given.2'), spot: 'storeHeld' }];
+    case 'storage.revoked':
+      return [{ text: t('guide.storage.revoked.1') }, toCity];
+    case 'main.items':
+      return [{ text: t('guide.main.items.1'), spot: 'palace' }];
+    case 'officers.items':
+      return [{ text: t('guide.officers.items.1'), spot: 'freeRow' }];
+    case 'card.items':
+      return [{ text: t('guide.card.items.1'), spot: 'cardItems' }];
+    case 'held.pick':
+      return [{ text: t('guide.held.pick.1'), spot: 'heldCell' }, { text: t('guide.held.pick.2'), spot: 'heldDone' }];
+    case 'card.itemHeld':
+      return [{ text: t('guide.card.itemHeld.1'), spot: 'cardItems' }, { text: t('guide.card.itemHeld.2'), spot: 'cardItems' }];
+    case 'held.revoke':
+      return [{ text: t('guide.held.revoke.1'), spot: 'heldRevoke' }];
+    case 'items.end':
+      return [{ text: t('guide.items.end.1') }, { text: t('guide.items.end.2') }];
     // 원래 장수 260명을 모두 거느림 — 앞선 100명은 팬 장수 신청 안내, 그 뒤는 축하만 (2026-11-12, meta `milestone.ts`).
     // 신청은 게임 밖(공식 홈페이지)이다 — 운영자가 관리자 화면에서 도시 이름으로 순번 · 시각을 확인한다
     case 'roster.all':
@@ -249,11 +344,6 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t('guide.board.toRanking.1'), spot: 'rankingDoor' }];
     case 'ranking.intro':
       return [{ text: t('guide.ranking.intro.1') }, ...tour(toCity)];
-    case 'board.collection':
-      return [
-        { text: t('guide.board.collection.1', { honor }), spot: 'collectionDoor' },
-        { text: t('guide.board.collection.2') },
-      ];
     // 첫 승리 선물 (2026-12-16) — 첫 마디 뒤에 화면이 서버에서 받아 축하 판을 띄우고, 그 판이 걷히면 둘째 마디
     case 'city.gift':
       return [{ text: t('guide.city.gift.1', { honor, n: FIRST_WIN_GIFT_MATERIALS }) }];
@@ -410,22 +500,11 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         { text: t('guide.siege.intro.3') },
         { text: t('guide.siege.intro.4'), spot: 'autoMatch' },
       ];
-    case 'officer.injury':
-      return [
-        { text: t('guide.officer.injury.1') },
-        { text: t('guide.officer.injury.2', { n: HEAL_MS / 60_000 }) },
-      ];
     case 'market.merc':
       return [
         { text: t('guide.market.merc.1'), spot: 'pullDoor' },
         { text: t('guide.market.merc.2') },
         ...tour(toBack),
-      ];
-    case 'market.storage':
-      return [
-        { text: t('guide.market.storage.1') },
-        { text: t('guide.market.storage.2'), spot: 'giveItem' },
-        { text: t('guide.market.storage.3') },
       ];
     case 'officers.intro':
       return [
@@ -470,8 +549,14 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
  * 상세가 열렸는지 모르는데, 상세 위로 들어오면 단추가 상세 밑에 깔려 넘길 수 없었다(상세의 안내 `officer.card`도 그 뒤에 막혔다)
  */
 export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
-  'officers.intro': '#frame .ofcard', 'officer.levelup': '#frame .ofcard', 'officer.injury': '#frame .ofcard',
+  'officers.intro': '#frame .ofcard', 'officer.levelup': '#frame .ofcard',
+  'officers.emperor': '#frame .ofcard', 'officers.items': '#frame .ofcard',
   'officers.back': '#frame .ofcard',
+  // 모집 · 구매의 축하 무대가 걷힌 뒤에 — `data-modal`은 무대가 다 열린 뒤에야 붙어, 걸어오는 동안 어둠 밑에 섰다 (2026-12-17)
+  'merc.emperor': '#frame .cel-back',
+  'merc.register': '#frame .cel-back',
+  'merc.complete': '#frame .cel-back',
+  'market.bought': '#frame .cel-back',
   // 결과 두루마리의 마지막 장이 펴지면 (2026-12-16)
   'result.home': '#frame .brs-frame[data-last="0"]',
 };
@@ -479,6 +564,7 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
 /** **팝업 위에 서는 안내** — 그 팝업 안을 가리키는 안내(장수 상세). 평소의 내관은 팝업 아래다(`style.css`의 `.stw`) */
 export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
   'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
+  'card.emperor', 'collection.cardRegister', 'collection.cardComplete', 'storage.pick', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
 ]);
 
 /** [사용 안내] 목록의 제목 */
@@ -526,7 +612,7 @@ export const GUIDE_STROKE: Record<Exclude<GuideChapter, 'main'> | GuideMainTopic
   palace: 8, barracks: 2, market: 1, board: 4, academy: 6, farm: 5, hospital: 3, forge: 7,
   intro: 5, tour: 1, ready: 2, rank1: 3, rank2: 7, rank3: 6, town: 4, emperor: 8,
   // 색이 여덟뿐이라 「천하의 장수」는 황제와 같은 색이다 — 둘 다 메인의 큰 소식이다
-  roster: 8,
+  roster: 8, injury: 3,
 };
 export const guideStrokeUrl = (key: keyof typeof GUIDE_STROKE): string => `ui/era-stroke-b-${GUIDE_STROKE[key]}.png`;
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BASIC_TUTORIALS, SORTIE_TUTORIALS, GUIDE_IDS, canUpgradeCity, nextTourStop, GUIDE_SCREEN_OF, GUIDE_SCREENS, SERVER_OWNED_FIELDS, applyTutorialDone, cardsToLevelUp, createProfile, guardServerOwned, guideHonor, guideSeen, hasEmperor, markGuideSeen,
-  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyFirstWinGift, firstWinGiftReady, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, pendingGuide, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
+  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyFirstWinGift, firstWinGiftReady, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
 } from '../src/index.ts';
 import type { GuideId, GuideScreen, PlayerProfile } from '../src/index.ts';
 import { COLLECTIONS, MARKET_ITEMS, OFFICERS } from '@samchess/data';
@@ -232,11 +232,11 @@ describe('저장', () => {
 });
 
 describe('지난 설명의 3단 분류 (2026-10-23)', () => {
-  it('메인 2단 아홉 칸에 저마다 안내가 있다 — 빈 색이 없다', () => {
+  it('메인 2단 열 칸에 저마다 안내가 있다 — 빈 색이 없다', () => {
     for (const topic of GUIDE_MAIN_TOPICS) {
       assert.ok(GUIDE_IDS.some((id) => { const p = GUIDE_PLACE[id]; return p.chapter === 'main' && p.topic === topic; }), topic);
     }
-    assert.equal(GUIDE_MAIN_TOPICS.length, 9);
+    assert.equal(GUIDE_MAIN_TOPICS.length, 10);
   });
 
   it('1단은 안내가 서는 화면과 맞는다 — 메인 화면의 안내만 2단을 갖는다', () => {
@@ -437,17 +437,19 @@ describe('처음 만나는 화면 · 사건 — 2026-11-14 점검', () => {
     assert.equal(pendingGuide(ready, 'city'), 'city.upgrade');
   });
 
-  it('장수 일람 — 레벨업이 먼저, 그다음 처음 다친 장수', () => {
+  it('첫 부상은 메인에서 한 번 — 장수 일람은 레벨업만 말한다 (2026-12-17)', () => {
     const p = fresh();
     const id = Object.keys(p.roster)[0]!;
     const hurt = { ...p, roster: { ...p.roster, [id]: { ...p.roster[id as keyof typeof p.roster]!, injuredAt: 1 } } } as PlayerProfile;
     assert.equal(pendingGuide(p, 'officers'), 'officers.intro', '처음 들어오면 장수를 눌러 보라');
     const toured = (x: PlayerProfile): PlayerProfile => seen(x, ...TOURED);
     assert.equal(pendingGuide(toured(p), 'officers'), null);
-    assert.equal(pendingGuide(toured(hurt), 'officers'), 'officer.injury');
+    assert.equal(pendingGuide(toured(hurt), 'officers'), null);
+    assert.equal(pendingGuide(toured(hurt), 'main', { view: 'core' }), 'main.injury');
+    assert.equal(pendingGuide(seen(toured(hurt), 'main.injury'), 'main', { view: 'core' }), null);
     const both = at({ ...hurt, cards: { ...hurt.cards, [id]: cardsToLevelUp(1) } } as PlayerProfile, 2);
     assert.equal(pendingGuide(toured(both), 'officers'), 'officer.levelup');
-    assert.equal(pendingGuide(seen(toured(both), 'officer.levelup'), 'officers'), 'officer.injury');
+    assert.equal(pendingGuide(seen(toured(both), 'officer.levelup'), 'officers'), null);
   });
 
   it('공성전 · 장터 안 — 처음 한 번, 장터 안은 장터 소개를 들은 뒤에만', () => {
@@ -502,7 +504,7 @@ describe('2026-11-14 둘째 지정', () => {
     assert.equal(pendingGuide(lv2, 'market'), null);
     assert.equal(pendingGuide(m, 'marketStorage'), null, '빈 보관함에서는 가리킬 단추가 없다');
     const owned = { ...m, marketOwned: { [MARKET_ITEMS[0]!.id]: 1 } } as PlayerProfile;
-    assert.equal(pendingGuide(owned, 'marketStorage'), 'market.storage');
+    assert.equal(pendingGuide(owned, 'marketStorage'), 'storage.item');
   });
 
   it('장수 일람 → 상세 — 상세를 한 번 열어 봤으면 일람의 첫 안내는 건너뛴다', () => {
@@ -514,6 +516,152 @@ describe('2026-11-14 둘째 지정', () => {
     // 「하나 눌러 보소서」 뒤 상세를 열기 전에는 다른 말(부상 등)을 잇지 않는다
     const hurt = seen({ ...fresh(), roster: Object.fromEntries(Object.entries(fresh().roster).map(([k, v]) => [k, { ...v, injuredAt: 1 }])) } as PlayerProfile, 'officers.intro');
     assert.equal(pendingGuide(hurt, 'officers'), null);
-    assert.equal(pendingGuide(seen(hurt, ...TOURED), 'officers'), 'officer.injury');
+  });
+});
+
+/**
+ * 도중에 만날 수 있는 일 다섯 (2026-12-17 기획자) — 첫 증축 전에 닿을 수 있는 다섯 갈래를 **처음부터 끝까지** 걷는다.
+ * 걸음마다 「이 화면에서 이 말」과 「다음에 누를 곳」을 함께 본다 — 한쪽만 어긋나면 말은 하는데 빛나는 곳이 없다.
+ */
+describe('도중에 만날 수 있는 일 (2026-12-17)', () => {
+  const toured = (): PlayerProfile => seen(fresh(), ...TOURED);
+  const pend = (p: PlayerProfile, screen: GuideScreen, ctx = {}) => pendingGuide(p, screen, { view: 'core', ...ctx });
+  const withOfficer = (p: PlayerProfile, id: string): PlayerProfile =>
+    ({ ...p, roster: { ...p.roster, [id]: { ...Object.values(p.roster)[0]!, officer: id } } }) as PlayerProfile;
+  /** 그 컬렉션의 칸을 앞에서부터 `n`개 채울 수 있게 — 카드 칸만 있는 컬렉션 */
+  const cardOnly = COLLECTIONS.find((c) => c.slots.length > 1 && c.slots.every((s) => s.kind === 'card' && OFFICERS.find((o) => o.id === s.id)?.grade !== 'E'))!;
+  const stock = (p: PlayerProfile, n: number): PlayerProfile =>
+    cardOnly.slots.slice(0, n).reduce((q, s) => ({ ...withOfficer(q, s.id), cards: { ...q.cards, [s.id]: 3 } }) as PlayerProfile, p);
+
+  it('황제 — 용병 시장 → 메인 → 궁궐 → 장수 일람 → 상세, 가리킴도 궁궐로', () => {
+    let p = withOfficer(toured(), 'heon-je');
+    assert.equal(guideQuest(p), 'emperor');
+    assert.equal(pend(p, 'marketMerc'), 'merc.emperor');
+    p = seen(p, 'merc.emperor');
+    assert.equal(guideCue(p, 'marketMerc'), 'homeBtn');
+    assert.equal(mainLead(p), 'palace');
+    assert.equal(pend(p, 'main'), 'emperor');
+    p = seen(p, 'emperor');
+    assert.equal(guideCue(p, 'marketMerc'), null, '메인에서 들었으면 장터가 다시 안 이끈다');
+    assert.equal(pend(p, 'palace'), 'palace.emperor');
+    p = seen(p, 'palace.emperor');
+    assert.equal(guideCue(p, 'palace'), 'officersDoor');
+    assert.equal(pend(p, 'officers'), 'officers.emperor');
+    p = seen(p, 'officers.emperor');
+    assert.equal(guideCue(p, 'officers'), 'emperorRow');
+    assert.equal(pend(p, 'officerCard', { emperor: false }), null, '다른 장수를 열면 말하지 않는다');
+    assert.equal(pend(p, 'officerCard', { emperor: true }), 'card.emperor');
+    p = seen(p, 'card.emperor');
+    assert.equal(guideQuest(p), null);
+    assert.equal(guideCue(p, 'officers'), null);
+  });
+
+  it('첫 등록 — 상세에서는 설명만, 등록하든 안 하든 끝 마디가 한 번', () => {
+    let p = stock(toured(), 1);
+    assert.equal(guideQuest(p), 'register');
+    assert.equal(pend(p, 'marketMerc'), 'merc.register');
+    p = seen(p, 'merc.register');
+    assert.equal(guideCue(p, 'marketMerc'), 'homeBtn');
+    assert.equal(mainLead(p), 'board');
+    assert.equal(pend(p, 'main'), 'main.register');
+    p = seen(p, 'main.register');
+    assert.equal(guideCue(p, 'board'), 'collectionDoor');
+    p = seen(p, 'board.collection');
+    assert.equal(pend(p, 'collection'), 'collection.register');
+    p = seen(p, 'collection.register');
+    assert.equal(pend(p, 'collectionCard', { canRegister: false }), null);
+    assert.equal(pend(p, 'collectionCard', { canRegister: true }), 'collection.cardRegister');
+    p = seen(p, 'collection.cardRegister');
+    assert.equal(mainLead(p), null, '설명을 들었으면 메인이 다시 대자보로 안 부른다');
+    const registered = applyRegisterSlot(p, cardOnly.id, 0, 1_000);
+    for (const q of [p, registered]) assert.equal(pend(q, 'collection'), 'collection.registerEnd');
+    for (const q of [p, registered]) assert.equal(pend(seen(q, 'collection.registerEnd'), 'collection'), null);
+    assert.equal(pend(seen(stock(p, 1), 'collection.registerEnd'), 'marketMerc'), null, '다시는 알리지 않는다');
+  });
+
+  it('첫 완성 — 완성할 수 있는 컬렉션이 생기면, 이미 완성해 본 계정에는 안 나온다', () => {
+    const all = stock(seen(toured(), 'collection.cardRegister', 'collection.registerEnd'), cardOnly.slots.length);
+    assert.equal(guideQuest(all), 'complete');
+    let p = all;
+    for (const [screen, id, ctx] of [['marketMerc', 'merc.complete', {}], ['main', 'main.complete', {}], ['board', 'board.complete', {}],
+      ['collection', 'collection.complete', {}], ['collectionCard', 'collection.cardComplete', { canComplete: true }],
+      ['collection', 'collection.completeEnd', {}]] as const) {
+      assert.equal(pend(p, screen, ctx), id);
+      p = seen(p, id);
+    }
+    assert.equal(pend(p, 'collection'), null);
+    const done = cardOnly.slots.reduce((q, _s, i) => applyRegisterSlot(q, cardOnly.id, i, 1_000), all);
+    assert.equal(guideQuest(done) === 'complete', false);
+  });
+
+  it('첫 전투 아이템 — 보관함에서 들리고 거두고, 궁궐의 장수 상세에서 한 번 더', () => {
+    const item = MARKET_ITEMS[0]!.id;
+    let p = { ...toured(), marketOwned: { [item]: 1 } } as PlayerProfile;
+    const who = Object.keys(p.roster)[0]! as keyof typeof p.roster;
+    assert.equal(pend(p, 'marketItems'), null, '이번 방문에 산 것이 아니면 판매대에서는 조용하다');
+    assert.equal(pend(p, 'marketItems', { bought: true }), 'market.bought');
+    p = seen(p, 'market.bought');
+    assert.equal(guideCue(p, 'marketItems'), 'storageDoor');
+    assert.equal(pend(p, 'marketStorage'), 'storage.item');
+    p = seen(p, 'storage.item');
+    assert.equal(guideCue(p, 'marketItems'), null);
+    assert.equal(guideCue(p, 'marketStorage'), 'storeItem');
+    assert.equal(pend(p, 'storagePick'), 'storage.pick');
+    p = carryItem(seen(p, 'storage.pick'), who, item);
+    assert.equal(pend(p, 'marketStorage'), 'storage.given');
+    p = seen(p, 'storage.given');
+    assert.equal(guideCue(p, 'marketStorage'), 'storeHeld');
+    p = uncarryItem(p, who);
+    assert.equal(itemLesson(p), true);
+    assert.equal(pend(p, 'marketStorage'), 'storage.revoked');
+    p = seen(p, 'storage.revoked');
+    assert.equal(itemLesson(p), false);
+    assert.equal(guideCue(p, 'marketStorage'), 'homeBtn');
+    assert.equal(guideQuest(p), 'items');
+    assert.equal(mainLead(p), 'palace');
+    assert.equal(pend(p, 'main'), 'main.items');
+    p = seen(p, 'main.items');
+    assert.equal(guideCue(p, 'palace'), 'officersDoor');
+    assert.equal(pend(p, 'officers'), 'officers.items');
+    p = seen(p, 'officers.items');
+    assert.equal(pend(p, 'officerCard', { canHold: false }), null, '수성군 장수는 아이템을 못 든다');
+    assert.equal(pend(p, 'officerCard', { canHold: true }), 'card.items');
+    p = seen(p, 'card.items');
+    assert.equal(guideCue(p, 'officerCard', { canHold: true }), 'cardItems');
+    assert.equal(pend(p, 'heldPick', { held: false }), 'held.pick');
+    p = seen(p, 'held.pick');
+    assert.equal(guideCue(p, 'heldPick', { held: false }), 'heldCell');
+    assert.equal(guideCue(p, 'heldPick', { held: true }), 'heldDone');
+    assert.equal(pend(p, 'officerCard', { canHold: true, held: true }), 'card.itemHeld');
+    p = seen(p, 'card.itemHeld');
+    assert.equal(pend(p, 'heldPick', { held: true }), 'held.revoke');
+    p = seen(p, 'held.revoke');
+    assert.equal(guideCue(p, 'heldPick', { held: true }), 'heldRevoke');
+    assert.equal(guideCue(p, 'heldPick', { held: false }), 'heldDone');
+    assert.equal(pend(p, 'officerCard', { canHold: true }), 'items.end');
+    p = seen(p, 'items.end');
+    assert.equal(guideQuest(p), null);
+    assert.equal(guideCue(p, 'palace'), null);
+  });
+
+  it('둘러보는 동안에는 어느 것도 안 나온다 — 건물이 잠겨 있어 이끌 수 없다', () => {
+    const p = stock(withOfficer(seen(fresh(), 'main.intro', 'market.intro', 'market.merc'), 'heon-je'), 1);
+    assert.equal(guideQuest(p), null);
+    assert.equal(pend(p, 'marketMerc'), null);
+    assert.notEqual(pend(p, 'main'), 'emperor');
+  });
+
+  it('첫 승리 선물 · 증축의 길이 열려 있으면 컬렉션은 기다린다 — 용병 시장에서 이미 들었으면 그쪽이 먼저', () => {
+    // 첫 승리까지 온 계정 — 장수 · 승리는 찼고 자재만 하나 모자라다
+    const won = (m: number): PlayerProfile => OFFICERS.filter((o) => o.grade !== 'E').slice(0, 20)
+      .reduce((q, o) => (q.roster[o.id as keyof typeof q.roster] ? q : withOfficer(q, o.id)), { ...stock(toured(), 1), battleWins: 1, materials: m } as PlayerProfile);
+    let m = 0;
+    while (!canUpgradeCity(won(m)).ok && m < 99) m++;
+    const p = won(m - 1);
+    assert.equal(firstWinGiftReady(p), true);
+    assert.equal(guideQuest(p), null);
+    assert.equal(pend(p, 'main'), 'city.gift');
+    assert.equal(guideQuest(seen(p, 'merc.register')), 'register');
+    assert.equal(guideQuest(seen(p, 'merc.register', 'city.gift')), null);
   });
 });

@@ -30,8 +30,8 @@ import { ITEMS, itemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canBuyMarketBasket, canCarryItem, carryItem,
-  marketCapacity, marketOwnedCount, marketUnits, officerDuty, shelfOf, uncarryItem,
+  canBuyMarketBasket, canCarryItem, carryItem, guideCue, itemLesson,
+  marketCapacity, marketOwnedCount, marketUnits, officerDuty, pendingGuide, shelfOf, uncarryItem,
 } from '@samchess/meta';
 import type { MarketBasket, MarketUnit, PlayerProfile } from '@samchess/meta';
 import { Say } from '../Steward.tsx';
@@ -50,6 +50,7 @@ import { Celebrate } from '../Celebrate.tsx';
 import { BlinkGlow, equipBlink, itemBlink } from '../BlinkGlow.tsx';
 import type { ServerCall } from './parts.tsx';
 import { GameIcon } from '../GameIcon.tsx';
+import { useCue, useGuide } from '../useGuide.tsx';
 
 /** 한 쪽에 세 품목 (2026-11-27 기획자 — 도시 물자의 긴 칸 꼴) */
 const PAGE = 3;
@@ -160,11 +161,13 @@ function ItemCard({ item, locked, busy, onClick, measure }: {
   );
 }
 
-export function ItemShop({ profile, busy, run, onStorage, onBack }: {
+export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
   profile: PlayerProfile;
   busy: boolean;
   run: ServerCall;
   onStorage: () => void;
+  /** 하나 샀다 — 첫 구매의 안내(`market.bought`)가 기다린다 */
+  onBought: () => void;
   onBack: () => void;
 }): React.JSX.Element {
   const [page, setPage] = useState(0);
@@ -210,6 +213,7 @@ export function ItemShop({ profile, busy, run, onStorage, onBack }: {
     run(() => buyMarketItemsOnServer(order), () => {
       setAsking(null);
       setBought(item);
+      onBought();
     });
   };
   const askCan = asking ? canBuyMarketBasket(profile, one(asking), now) : null;
@@ -479,6 +483,16 @@ export function ItemStorage({ profile, onChange, onBack }: {
   ], String(measureItems.length));
   const pickedItem = picked ? itemById.get(picked) : undefined;
 
+  /*
+   * 첫 전투 아이템의 길 (2026-12-17 기획자) — 아이템을 누르고 → 장수를 고르고 → 얼굴이 붙은 것을 보고 → 다시 눌러 거둔다. 층마다 말이 다르고,
+   * 확인 판에서는 말없이 [확인]만 초록으로
+   */
+  const lesson = itemLesson(profile);
+  const asking = giveTo !== null || revoking !== null;
+  const layer = asking ? 'ask' : picked ? 'storagePick' : 'marketStorage';
+  const guide = useGuide(profile, onChange, layer === 'ask' ? null : pendingGuide(profile, layer), `storage-${layer}`);
+  useCue(layer === 'ask' ? (lesson ? 'askOk' : null) : guideCue(profile, layer));
+
   /** 실제로 준다 — 들고 있던 것은 갈아 끼우면 저절로 보관함으로 */
   const give = (officer: OfficerId): void => {
     if (!picked) return;
@@ -486,7 +500,8 @@ export function ItemStorage({ profile, onChange, onBack }: {
     if (!can.ok) { setNote(reasonText(can)); setPicked(null); setGiveTo(null); return; }
     // 누른 카드의 구매 시각을 꼬리표로 — 같은 아이템이 여럿이어도 그 카드에 배지가 붙는다(`marketCarryAt`)
     onChange(carryItem(profile, officer, picked, pickedAt ?? undefined));
-    setNote(t('market.storage.given', { officer: pickOfficerNameById(officer, officer), item: itemName(pickedItem!) }));
+    // 배우는 동안은 안내가 같은 것을 더 자세히 말한다
+    if (!lesson) setNote(t('market.storage.given', { officer: pickOfficerNameById(officer, officer), item: itemName(pickedItem!) }));
     setGiveTo(null);
     setPicked(null);
   };
@@ -594,6 +609,7 @@ export function ItemStorage({ profile, onChange, onBack }: {
         <RevokeModal officer={revoking} item={revokingItem}
           onConfirm={() => { onChange(uncarryItem(profile, revoking)); setRevoking(null); }} onClose={() => setRevoking(null)} />
       )}
+      {guide.node}
     </>
   );
 }
