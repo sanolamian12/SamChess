@@ -58,8 +58,8 @@ export function processHealth(service: ServiceId): ProcessHealth {
     memory: { rss: m.rss, heapUsed: m.heapUsed, heapTotal: m.heapTotal },
     eventLoop: lastMinute ?? fold(),
     traffic: trafficWindow(traffic, now),
-    // `max`는 pg 풀의 기본값(10) — 따로 안 정했다. 기다리는 요청(`waiting`)이 늘면 풀이 모자란 것이다
-    db: { max: (pool.options as { max?: number }).max ?? 10, total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
+    // `max`는 `SAMCHESS_DB_POOL`(`dbOptions.ts`). 기다리는 요청(`waiting`)이 늘면 풀이 모자란 것이다
+    db: { max: pool.options.max, total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
   };
 }
 

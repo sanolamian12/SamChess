@@ -9,10 +9,12 @@
  * 하는 일 셋:
  * - 꺼낸 직후 리스너를 단다 — 실패 자체는 진행 중인 쿼리의 reject로 이미 오므로 **적어 두기만** 한다
  * - 돌려주기 전에 뗀다 — 연결은 풀에서 다시 쓰이므로 안 떼면 리스너가 쌓인다
- * - 끊긴 연결은 **버린다**(`release(err)`) — 그대로 돌려주면 다음 요청이 죽은 연결을 받는다
+ * - 끊긴 연결 · 답이 안 온 연결은 **버린다**(`release(err)`) — 그대로 돌려주면 다음 요청이 죽은 연결을 받는다
  *
  * `db.ts`와 따로 둔 까닭: 그 파일은 import하는 순간 환경 변수를 요구해서 회귀가 부를 수 없다.
  */
+
+import { isStuck } from './dbOptions.ts';
 
 /** `pg`의 `PoolClient`에서 여기가 쓰는 부분 — 회귀가 가짜 연결을 넣을 수 있게 좁혀 둔다 */
 export interface CheckedOut {
@@ -33,6 +35,10 @@ export async function withCheckout<C extends CheckedOut, T>(
   client.on('error', onError);
   try {
     return await fn(client);
+  } catch (e) {
+    // 답이 안 온 연결도 버린다(2026-12-17) — 앞 질의를 아직 붙들고 있다
+    if (isStuck(e)) broken ??= e as Error;
+    throw e;
   } finally {
     client.off('error', onError);
     client.release(broken);

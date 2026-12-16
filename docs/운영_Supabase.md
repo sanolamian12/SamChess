@@ -35,6 +35,7 @@
 | `INTERNAL_API_SECRET` | **새로 만든다**, 32자 이상(`openssl rand -hex 32`) — 짧으면 게임 API가 안 뜬다 |
 | `SAMCHESS_DEV_GRANTS` | **비운다** — `1`이면 게임 API가 안 뜬다 |
 | `SAMCHESS_WEB_ORIGIN` | 게임 화면의 배포 주소 — 없으면 게임 API가 안 뜬다(비우면 CORS가 모든 곳에 열린다) |
+| `SAMCHESS_DB_POOL` | 프로세스마다 DB 연결 수(비우면 10). **게임 API + 관리자 API ≤ Supabase의 Pool Size**(Micro ~ Medium 15 · Large 20, Database Settings → Connection pooling) — 시작은 게임 10 · 관리자 4. 관리자 「시스템」에 「대기」가 자주 보일 때만 요금제 · Pool Size와 **함께** 올린다 |
 | `SERVER_API_URL` | 운영 게임 API의 주소(대전 서버가 부른다) |
 | `SAMCHESS_ADMIN_ORIGIN` · `SAMCHESS_ADMIN_HOST` | 관리자 화면의 주소 · 관리자 API를 밖에 열지(기본 127.0.0.1) — 관리자 화면을 어디에 둘지 정할 때 함께 |
 | 관리자 화면 `VITE_ADMIN_API_URL` | 운영 관리자 API의 주소 |

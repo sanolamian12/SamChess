@@ -13,6 +13,7 @@
 import type { FastifyInstance } from 'fastify';
 import { ACCOUNT_BANNED } from '@samchess/meta';
 import { pool } from './db.ts';
+import { isDbBusy } from './dbOptions.ts';
 
 export interface BanInfo {
   /** ISO */
@@ -45,10 +46,15 @@ export class AccountBannedError extends Error {
 
 /**
  * `AccountBannedError` → `403 { error: 'account_banned', until, reason }`.
+ * DB가 바빠 못 한 것은 503(2026-12-17) — 500은 우리 코드의 오류로 남겨 관리자 「시스템」에서 갈라 보인다.
  * 다른 오류는 그대로 다시 보내 Fastify 기본 처리기에 맡긴다.
  */
 export function registerBanReply(app: FastifyInstance): void {
-  app.setErrorHandler(async (err, _req, reply) => {
+  app.setErrorHandler(async (err, req, reply) => {
+    if (isDbBusy(err)) {
+      req.log.warn({ reason: err instanceof Error ? err.message : String(err) }, 'DB가 바쁘다 — 503');
+      return reply.code(503).header('retry-after', '2').send({ error: 'busy' });
+    }
     if (!(err instanceof AccountBannedError)) return reply.send(err);
     const ban = err.uid ? await readBan(err.uid) : null;
     return reply.code(403).send({ error: ACCOUNT_BANNED, until: ban?.until ?? null, reason: ban?.reason ?? null });

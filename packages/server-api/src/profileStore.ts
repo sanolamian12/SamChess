@@ -8,6 +8,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
 import { withCheckout } from './checkout.ts';
+import { BEGIN } from './dbOptions.ts';
 import { syncAttackPower } from './attackPower.ts';
 import { syncDefenses } from './defenses.ts';
 import { logAbandonedSiege } from './siege.ts';
@@ -105,7 +106,7 @@ async function transact<T>(
   opts: ReadOpts & { onWrite?: OnWrite },
 ): Promise<T> {
   try {
-    await client.query('begin');
+    await client.query(BEGIN);
     const r = await client.query<{ data: unknown }>('select data from profiles where uid = $1 for update', [uid]);
     const row = r.rows[0];
     const migrated = row ? migrateProfile(row.data) : null;
@@ -166,7 +167,7 @@ const isCityNameClash = (e: unknown): boolean =>
 export async function saveProfileTrusted(uid: string, profile: PlayerProfile): Promise<PlayerProfile> {
   return withCheckout(() => pool.connect(), '계정 덮어쓰기', async (client) => {
     try {
-      await client.query('begin');
+      await client.query(BEGIN);
       await client.query(
         `insert into profiles (uid, data, updated_at) values ($1, $2, now())
          on conflict (uid) do update set data = excluded.data, updated_at = now()`,
@@ -571,7 +572,7 @@ export async function deleteProfile(uid: string): Promise<void> {
   // 지운 줄(장부 `delete`)과 지우기가 **한 트랜잭션** — 줄이 있으면 도시가 지워졌고, 지워졌으면 줄이 있다(2026-11-13)
   await withCheckout(() => pool.connect(), '도시 삭제', async (client) => {
     try {
-      await client.query('begin');
+      await client.query(BEGIN);
       const row = (await client.query<{ data: unknown }>('select data from profiles where uid = $1 for update', [uid])).rows[0];
       if (row) await writeDeleteLine(client, uid, migrateProfile(row.data), row.data);
       await client.query('delete from defenses where uid = $1', [uid]);

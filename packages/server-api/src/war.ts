@@ -24,6 +24,7 @@ import type { RosterEntry, UnitId, Vec2 } from '@samchess/rules';
 import { withCheckout } from './checkout.ts';
 import { takeNearest } from './attackPower.ts';
 import { pool } from './db.ts';
+import { BEGIN } from './dbOptions.ts';
 import { getProfile } from './profileStore.ts';
 
 export type WarAction<T> =
@@ -57,7 +58,7 @@ const fail = (status: 400 | 404 | 409, code: string, reason: string, params?: Re
 /** 한 트랜잭션 — 잠근 두 사람의 열린 선전포고를 보고 쓰는 동안 남이 끼지 못한다 */
 async function inTx<T>(uids: readonly string[], fn: (tx: PoolClient) => Promise<T>): Promise<T> {
   return withCheckout(() => pool.connect(), '선전포고 트랜잭션', async (tx) => {
-    await tx.query('begin');
+    await tx.query(BEGIN);
     try {
       for (const u of [...new Set(uids)].sort()) await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`war:${u}`]);
       const out = await fn(tx);

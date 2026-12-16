@@ -7,11 +7,12 @@
  * 쓰임에 맞고, 이 서버가 하는 일이 정확히 그거다.
  */
 import { Pool } from 'pg';
+import { poolOptions } from './dbOptions.ts';
 
 const connectionString = process.env['SUPABASE_DB_URL'];
 if (!connectionString) throw new Error('SUPABASE_DB_URL이 없다 — .env를 확인할 것');
 
-export const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+export const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false }, ...poolOptions(process.env) });
 
 /*
  * ★ 쉬고 있던 연결이 DB 쪽에서 끊기면 `pg`는 풀에 `error` 이벤트를 낸다 — **받는 리스너가 없으면
