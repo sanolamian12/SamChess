@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { INTERNAL_SECRET_MIN, samchessEnv } from './environment.ts';
+import { readJwks } from './jwt.ts';
 import { KEEP_DAYS, SCAN_EVERY_MS } from './anomaly.ts';
 import type { InfraCheck, InfraGroup } from './admin/types.ts';
 
@@ -122,6 +123,14 @@ export async function runInfraChecks(env: Env, pool: Pool): Promise<InfraCheck[]
     }
     add('auth', 'confirmMail', 'info', `확인 메일 ${a.mailer_autoconfirm ? '꺼짐(가입하면 바로 로그인)' : '켜짐(메일함 확인 뒤 로그인)'}`, '개발과 운영이 같아야 한다');
   }
+
+  // ── 토큰 서명 키 — 없으면 게임 API가 요청마다 Supabase에 묻는다(`auth.ts`, 2026-12-17) ──
+  const jwks = await fetch(`${SUPABASE_URL}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(10_000) })
+    .then(async (r) => readJwks(await r.json())).catch((e: Error) => e);
+  if (jwks instanceof Error) add('auth', 'signingKey', 'warn', '토큰 서명 키를 못 읽었다', jwks.message);
+  else if (jwks.size === 0) {
+    add('auth', 'signingKey', 'warn', '토큰 서명 키(ES256)가 없다 — 게임 API가 요청마다 Supabase에 묻느라 느리다', 'Project Settings → JWT Keys에서 ECC(P-256) 키로 바꾼다');
+  } else add('auth', 'signingKey', 'ok', `토큰 서명 키 — ES256 ${jwks.size}개, 게임 API가 직접 확인한다`);
 
   // ── 서비스 키 ──
   const k = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?per_page=1`, {

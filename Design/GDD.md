@@ -3010,8 +3010,8 @@ HP: 10, MP: 5, AT: 2-4           MP: 5,   +0  → 5
 **계정 API — `profiles` 한 행, `GET/PUT /profile`뿐이다** (2026-08-20 · H3a)
 
 인증은 Supabase Auth(이메일). `packages/server-api`(Fastify)가 **Colyseus와 완전히
-분리된 프로세스**로 서고, 액세스 토큰을 매 요청 `${SUPABASE_URL}/auth/v1/user`에
-그대로 물어 검증한다(로컬 JWKS 검증은 트래픽이 커지면 그때). `profiles` 테이블은
+분리된 프로세스**로 서고, 액세스 토큰은 공개 키로 직접 확인하고 정지 ·
+끝난 세션은 매 요청 DB에서 본다(2026-12-17 — 그전에는 매번 Supabase에 물었다, `auth.ts`). `profiles` 테이블은
 `uid`(→ `auth.users(id)` FK, cascade) 하나에 `PlayerProfile` 전체를 JSONB로 담은 행이다
 — 이력(`matches[]`)을 별도 테이블로 떼는 것은 행 크기가 실제로 문제가 될 때로 미뤘다.
 

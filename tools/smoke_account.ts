@@ -7,8 +7,8 @@
  * 왜 진짜 Supabase를 쓰나
  * ────────────────────────────────────────────────────────────────
  *
- * `auth.ts`의 토큰 검증은 Supabase의 `/auth/v1/user`를 그대로 호출한다 — 가짜
- * 토큰으로는 이 경로 자체가 시험되지 않는다. `smoke:online`이 진짜 소켓을 지나야
+ * `auth.ts`는 토큰을 Supabase의 공개 키로 확인하고 정지 · 끝난 세션을 `auth.*` 표에서 본다(2026-12-17) —
+ * 가짜 토큰으로는 이 경로 자체가 시험되지 않는다. `smoke:online`이 진짜 소켓을 지나야
  * Colyseus 버전 짝을 잡는 것과 같은 이유로, 여기서도 진짜 Auth Admin API로 테스트
  * 계정을 만들고 진짜 로그인으로 액세스 토큰을 받는다.
  *
@@ -101,6 +101,14 @@ ok(`계정 API — ${address}`);
 
 const auth = { Authorization: `Bearer ${token}` };
 
+// 게임 API가 요청마다 Supabase에 묻지 않는지 센다 (2026-12-17) — 서버가 이 프로세스 안에서 돌아 `fetch`를 감싸면 다 보인다
+let askedSupabase = 0;
+const plainFetch = globalThis.fetch;
+globalThis.fetch = (input, init) => {
+  if (String(input instanceof Request ? input.url : input).endsWith('/auth/v1/user')) askedSupabase++;
+  return plainFetch(input, init);
+};
+
 try {
   // ── 4. 아직 프로필이 없다 ────────────────────────────────────
   const missRes = await fetch(`${address}/profile`, { headers: auth });
@@ -167,6 +175,46 @@ try {
   assert.equal(noAuthRes.status, 401);
   ok('토큰 없이는 401');
 
+  // ── 8a. 로그인 확인 — 위조 · 정지 · 로그아웃 (2026-12-17, 서버가 직접 확인한다) ──
+  const status = async (t: string): Promise<{ status: number; body: Record<string, unknown> }> => {
+    const r = await fetch(`${address}/profile`, { headers: { Authorization: `Bearer ${t}` } });
+    return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+  };
+  const guest = await makeUser();
+  try {
+    assert.equal((await status(guest.token)).status, 404, '도시 없는 새 계정 — 로그인은 된다');
+    // 내 토큰의 sub만 남의 uid로 바꾼다 — 서명을 안 보면 남의 도시가 열린다
+    const [h, p, sig] = guest.token.split('.') as [string, string, string];
+    const claims = JSON.parse(Buffer.from(p, 'base64url').toString()) as Record<string, unknown>;
+    const forged = `${h}.${Buffer.from(JSON.stringify({ ...claims, sub: uid })).toString('base64url')}.${sig}`;
+    assert.equal((await status(forged)).status, 401, '위조한 토큰으로 남의 도시가 열렸다');
+    ok('내용을 바꾼 토큰(남의 uid)은 401');
+
+    const setBan = (duration: string): Promise<Response> => fetch(`${SUPABASE_URL}/auth/v1/admin/users/${guest.uid}`, {
+      method: 'PUT',
+      headers: { apikey: SUPABASE_SECRET_KEY, Authorization: `Bearer ${SUPABASE_SECRET_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ban_duration: duration }),
+    });
+    assert.equal((await setBan('24h')).status, 200);
+    const banned = await status(guest.token);
+    assert.deepEqual([banned.status, banned.body['error']], [403, 'account_banned'], '정지 전에 받은 토큰이 그대로 통과했다');
+    assert.equal((await setBan('none')).status, 200);
+    assert.equal((await status(guest.token)).status, 404, '정지를 풀었는데 안 들어가진다');
+    ok('정지 · 해제가 이미 받은 토큰에도 다음 요청부터 바로 선다');
+
+    const out = await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST', headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${guest.token}` },
+    });
+    assert.equal(out.status, 204);
+    assert.equal((await status(guest.token)).status, 401, '끝난 세션의 토큰이 통과했다');
+    ok('로그아웃으로 끝난 세션의 토큰은 만료 전이라도 401');
+  } finally {
+    await deleteUser(guest.uid);
+  }
+  assert.equal((await status(guest.token)).status, 401, '지운 계정의 토큰이 통과했다');
+  assert.equal(askedSupabase, 0, `요청마다 Supabase에 묻고 있다 — ${askedSupabase}번`);
+  ok('지운 계정의 토큰도 401 · 여기까지 Supabase에 물은 횟수 0');
+
   // ── 8b. 도시 이름은 계정 사이에 고유하다 (2026-09-19) ──────────────
   // DB의 고유 인덱스(`profiles_city_name_key`)가 거절하고 서버가 409로 돌린다.
   // **대소문자·앞뒤 공백만 다른 이름도 같은 이름이다** — 그걸 재려고 일부러 섞는다
@@ -219,4 +267,4 @@ try {
   await pool.end();
 }
 
-console.log('\n계정 API 스모크 통과 — 로그인 · 저장 · 왕복 동일성 · upsert · 인증 · cascade');
+console.log('\n계정 API 스모크 통과 — 로그인 · 저장 · 왕복 동일성 · upsert · 인증(위조 · 정지 · 로그아웃) · cascade');
