@@ -707,6 +707,8 @@ export function validate(state: BattleState, side: Side, intent: Intent): Valida
       if (turn.acted) return no('행동을 마친 뒤에는 이동할 수 없다');
       return legalMovesFor(state, unit.id).some((p) => samePos(p, intent.to)) ? ok : no('갈 수 없는 칸이다');
     }
+    case 'undoMove':
+      return turn.undo ? ok : no('되돌릴 이동이 없다');
     case 'attack': {
       if (turn.acted) return no('이미 행동했다');
       if (unit.control?.mode === 'moveOnly') return no('조종당하는 중 — 이동만 가능하다');
@@ -867,10 +869,9 @@ export function apply(state: BattleState, side: Side, intent: Intent): { state: 
        * `charges`가 없고, `consumeCharge`가 그런 상태는 건드리지 않는다.
        */
       const free = findStatus(unit, 'freeMove');
-      if (free?.charges !== undefined
-        && !maskMovesFor(s, unit.id).some((p) => samePos(p, intent.to))) {
-        consumeCharge(unit, free, events);
-      }
+      const spent = free?.charges !== undefined
+        && !maskMovesFor(s, unit.id).some((p) => samePos(p, intent.to));
+      if (spent) consumeCharge(unit, free!, events);
 
       unit.pos = { ...intent.to };
       s.activeTurn!.moved = true;
@@ -878,6 +879,18 @@ export function apply(state: BattleState, side: Side, intent: Intent): { state: 
       // 군량고 탈취 — 위치가 바뀌는 자리는 여기 하나다(넉백 · 순간이동 효과가 없다)
       checkSupplyTaken(s, unit, events);
       crossWire(s, unit, from, events);
+      // 자리 말고 아무것도 안 바뀌었을 때만 되돌릴 수 있다 (`TurnProgress.undo`)
+      if (!spent && events.length === 1 && s.activeTurn) s.activeTurn.undo = { ...from };
+      break;
+    }
+
+    case 'undoMove': {
+      const unit = s.units[s.activeUnit!]!;
+      const from = unit.pos;
+      unit.pos = { ...s.activeTurn!.undo! };
+      s.activeTurn!.moved = false;
+      delete s.activeTurn!.undo;
+      events.push({ e: 'moved', unit: unit.id, from, to: unit.pos, undo: true });
       break;
     }
 
@@ -997,6 +1010,7 @@ export function apply(state: BattleState, side: Side, intent: Intent): { state: 
       if (!aim.ok) throw new Error(`아이템 대상이 잘못됐다: ${aim.reason}`);
 
       unit.itemUsed = true;
+      delete s.activeTurn!.undo;   // 무언가 했으면 이동은 못 되돌린다
       events.push({ e: 'itemUsed', unit: unit.id, item: item.id, ...aimedAt(aim.ctx) });
       actingAs(unit, as, () => applyEffects(s, aim.ctx, effects, `item:${item.id}`, events));
       // 차례를 끝내지 않는다(위 `validate`의 주석) — 쓴 장수가 아이템의 반격에 쓰러졌으면 그 차례는 끝이다

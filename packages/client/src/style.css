@@ -347,6 +347,36 @@ img.no-art { visibility: hidden; }
   display: flex; align-items: center; gap: .15rem; pointer-events: auto;
 }
 #wheel[hidden] { display: none; }
+/* 꼬마가 「적이 없군.」이라 말하는 동안 0.5초에 걸쳐 흐려졌다가, 말풍선이 다 사라지면 0.5초에 걸쳐 돌아온다 (2026-12-16 기획자) */
+#wheel { transition: opacity .5s; }
+#wheel[data-faded] { opacity: 0; pointer-events: none; }
+#wheel[data-faded] * { pointer-events: none; }
+/*
+ * 말풍선 「적이 없군.」 (2026-12-16 기획자) — 지금 차례 꼬마의 오른쪽 위. 그림은 설전 말풍선 4(`duel/bubble-tie.png`, 꼬리가 오른쪽 아래)를
+ * 좌우로 뒤집어 꼬리가 꼬마를 가리키게 하고 글자는 뒤집지 않는다. 자리는 씬이 매 프레임 적는다. 시간은 `BattleScene`의 `NO_FOE_MS`와 같다
+ */
+#nofoe {
+  position: absolute; z-index: 25; pointer-events: none; width: 8.6rem; aspect-ratio: 283 / 159;
+  display: flex; align-items: center; justify-content: center; padding: 0 .9rem 1rem; box-sizing: border-box;
+  font-family: var(--serif); font-size: 1.1rem; font-weight: 700; line-height: 1.15; text-align: center; word-break: keep-all; overflow-wrap: anywhere; color: #2b1d10;
+  transform-origin: 8% 96%; animation: nofoe-in .35s ease-out, nofoe-out .4s 1.35s ease-in forwards;
+}
+#nofoe[hidden] { display: none; }
+#nofoe::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(duel/bubble-tie.png) center / 100% 100% no-repeat; transform: scaleX(-1); filter: drop-shadow(0 .15rem .25rem #0008); }
+#nofoe[data-left] { transform-origin: 92% 96%; }
+#nofoe[data-left]::before { transform: none; }
+@keyframes nofoe-in {
+  0% { transform: scale(.2) rotate(0); } 35% { transform: scale(1.12) rotate(-7deg); } 55% { transform: scale(1) rotate(6deg); }
+  75% { transform: scale(1) rotate(-4deg); } 100% { transform: none; }
+}
+@keyframes nofoe-out { to { opacity: 0; } }
+/* 고르는 중의 안내 글 — 카운트 「N초 전」(`#prepcount`)과 같은 꼴, 크기는 절반. 자리(지도 높이의 3/4)는 씬이 적는다 (2026-12-16 기획자) */
+#aimtip {
+  position: absolute; z-index: 21; left: 0; right: 0; translate: 0 -50%; pointer-events: none;
+  text-align: center; white-space: nowrap; font-family: var(--serif); font-weight: 700; line-height: 1; letter-spacing: .04em;
+  font-size: calc(var(--board, 400px) * .06); color: #fff4d6; text-shadow: 0 0 .08em #000, 0 .04em .08em #000, 0 0 .35em #000a;
+}
+#aimtip[hidden] { display: none; }
 /* 튜토리얼이 명령 하나에 고정했다 — 꺾쇠를 감춘다(자리는 그대로 두어 기호가 장수 밑 한가운데에 남는다, 2026-12-03 기획자) */
 #wheel[data-fixed] .cw-arrow { visibility: hidden; }
 /* 금테 원 (2차, 2026-12-02 기획자) — 금빛 고리 두 겹(밝은 바깥 · 짙은 안쪽 선) 안에 짙은 바탕 */
@@ -361,6 +391,10 @@ img.no-art { visibility: hidden; }
 }
 .cw-sym .cw-ic, .cw-sym .gic { display: block; width: 100%; height: 100%; background: center / contain no-repeat; }
 .cw-sym .gic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cw-sym .cw-ic[data-ring] img { width: 100%; height: 100%; object-fit: contain; display: block; }   
+/* [되돌리기]의 되감기 그림은 짙은 밤색이라 짙은 원 위에서 안 보인다 — 조준 두루마리의 취소(`.cx-disc`)와 같은 밝은 종이 원에 얹는다 */
+.cw-sym:has(.cw-ic[data-ring]), .cx-disc { --disc-face: radial-gradient(circle at 50% 35%, #fff3cf, #e7c987 70%, #c79a4c); }
+.cw-sym:has(.cw-ic[data-ring]) { background: var(--disc-face) padding-box, linear-gradient(150deg, #fff1b8, #e0b24a 30%, #8f6216 55%, #f5d576 75%, #a8741e) border-box; }
 .cw-sym.off { cursor: default; box-shadow: 0 .15rem .45rem #000b, inset 0 0 0 .08rem #5a3c0e; filter: saturate(.45) brightness(.85); }
 .cw-sym.off > * { filter: grayscale(1) brightness(.6); }
 /* 광택 — 3초에 한 번, 비스듬한 빛 띠가 왼쪽에서 오른쪽으로 스친다 */
@@ -553,7 +587,10 @@ img.no-art { visibility: hidden; }
   border-image: url(ui/plate-settings.png) 20% 7% fill; background: transparent;
   color: #f3e8c8; text-shadow: 0 1px 2px #000c; letter-spacing: .1em; font-size: .9rem; text-align: center;
 }
-.gi-ask-q { font-size: .9rem; line-height: 1.55; text-align: center; word-break: keep-all; white-space: pre-line; color: #f3e8c8; }
+/* 높이는 열 언어 가운데 가장 긴 글(세 줄 — 서 · 포 · 이)에 맞춰 같게 둔다 (2026-12-16 기획자) */
+.gi-ask-q {
+  min-height: calc(.9rem * 1.55 * 3); display: flex; align-items: center; justify-content: center;
+  font-size: .9rem; line-height: 1.55; text-align: center; word-break: keep-all; white-space: pre-line; color: #f3e8c8; }
 .gi-ask-acts { --cx-btn-h: 2rem; display: flex; flex-direction: column; gap: .3rem; }
 .gi-ask-acts button {
   box-sizing: border-box; height: var(--cx-btn-h); padding: 0 .2rem; cursor: pointer; white-space: nowrap;
@@ -614,36 +651,28 @@ img.no-art { visibility: hidden; }
 #log .log-line.skill { color: #7a4a0c; }
 @keyframes log-in { from { opacity: 0; transform: translateY(.4rem); } }
 
-/* 전체 기록 — [...]로 펼친다. **펼친 두루마리**(`scroll.png` 500×360, 2026-10-09) 위에 먹으로 쓴 글. 그림 비율 그대로 판 가운데에 —
-   늘리면 축이 눌린다. 글은 종이 부분(양쪽 축 안쪽 · 위아래 테 안쪽)에만 쓴다: 축이 그림 폭의 ≈18%씩, 종이 위아래 끝이 ≈12% */
+/* 전투 기록 — [...]로 펼친다. **펼친 두루마리**(`scroll.png` 500×360, 2026-10-09) 위에 먹으로 쓴 글. 그림 비율 그대로 판 가운데에 —
+   늘리면 축이 눌린다. 글은 종이 부분(양쪽 축 안쪽 · 위아래 테 안쪽)에만 쓴다: 축이 그림 폭의 ≈18%씩, 종이 위아래 끝이 ≈12%.
+   한 쪽에 일곱 줄, 두루마리 위아래 가운데의 쌍꺾쇠로 넘긴다 · 체크는 종이 오른쪽 위에 걸친다 (2026-12-16 기획자) */
 #history {
   position: absolute; z-index: 40; left: 50%; top: 50%; translate: -50% -50%;
-  width: 96%; aspect-ratio: 500 / 360;
+  width: 96%; aspect-ratio: 500 / 360; box-sizing: border-box;
   display: flex; flex-direction: column;
-  padding: 10% 19% 10.5%;
+  padding: 10.5% 18.5% 10.5%;
   background: url(ui/scroll.png) center / 100% 100% no-repeat;
   filter: drop-shadow(0 .5rem 1.2rem #000b);
   color: #2b1d10;
 }
 #history.hidden { display: none; }
-.hist-head {
-  flex: none; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 .1rem .3rem; border-bottom: 1px solid #6b4f2e66; font-size: .9rem; letter-spacing: .06em;
-}
-.hist-close {
-  width: 1.4rem; height: 1.4rem; line-height: 1; cursor: pointer; font: inherit; font-size: 1.1rem;
-  padding: 0; border: 0; background: transparent; color: #5a3d1e;
-}
-.hist-close:hover { color: #a1301f; }
-.hist-body {
-  flex: 1; min-height: 0; overflow: hidden; padding: .35rem .1rem 0; display: flex; flex-direction: column; gap: .2rem;
-  scrollbar-width: thin; scrollbar-color: #8a6a45 transparent;
-  /* 위아래 끝은 종이에 스며들듯 흐리게 — 줄이 칸 끝에서 칼로 자른 듯 끊기지 않게 */
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 .6rem, #000 calc(100% - .6rem), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 .6rem, #000 calc(100% - .6rem), transparent);
-  padding-bottom: .4rem;
-}
-.hist-line { font-size: .9rem; line-height: 1.4; color: #3a2a18; }
+.hist-head { flex: none; padding: 0 0 .2rem; border-bottom: 1px solid #6b4f2e66; font-size: 1rem; font-weight: 700; letter-spacing: .06em; text-align: center; }
+#history .hist-check { top: 4%; right: 9%; width: 2.6rem; height: 2.6rem; }
+#history .page-arrow-row[data-dir="prev"] { top: -1.1rem; }
+#history .page-arrow-row[data-dir="next"] { bottom: -1.1rem; }
+.hist-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* 한 쪽 — 일곱 줄 자리를 똑같이 나눈다. 접히는 긴 글은 두 자리를 차지한다(`systemLog.ts`의 `paginate`) */
+.hist-sheet { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); }
+.hist-line { display: flex; align-items: center; min-width: 0; min-height: 0; }
+.hist-line { font-size: .9rem; line-height: 1.12; color: #3a2a18; }
 .hist-line.good { color: #1f5c39; }
 .hist-line.bad { color: #9a2a1e; }
 .hist-line.skill { color: #7a4a0c; font-weight: 700; }
@@ -1184,18 +1213,20 @@ img.no-art { visibility: hidden; }
   animation: askpop-in .18s ease-out;
 }
 #askpop[data-pos="bottom"] { top: auto; bottom: 1%; }
-/* 책략 조준 — 지도 바로 밑(검은 여백이 시작되는 자리)에서 아래 칸 장수 카드를 덮는다 · 폭은 화면의 80% (2026-12-11 기획자) */
+/* 조준(책략 · 아이템 · 고유기술 · 대결 상대) — 지도 바로 밑(검은 여백이 시작되는 자리)에서 아래 칸 장수 카드를 덮는다 · 폭은 화면의 80%
+   (2026-12-11 기획자). 가죽 판은 걷고 두루마리만 남긴다 (2026-12-16 기획자) */
 #askpop[data-pos="under"] { top: var(--ask-under, 60%); bottom: auto; }
-#askpop:has(#ctx-flow[data-aim="tactic"]) { width: calc(var(--board, 400px) * .8); }
+#askpop[data-bare] {
+  width: calc(var(--board, 400px) * .8); max-height: none; overflow: visible;
+  background: none; border: 0; border-image: none; padding-top: .5rem;
+}
 /* 판 위 팝업에서는 목록이 제 높이만큼 선다 — 옛 맥락 판은 칸 높이가 정해져 있어 목록이 남는 자리를 채웠다 */
 #askpop #ctx-flow { flex: 0 1 auto; }
 #askpop .cx-list { flex: 0 1 auto; }
 #askpop.hidden { display: none; }
 /* 책략 목록은 8칸(두 열 × 네 줄)을 늘 미리 깔아 상한(44%)에 걸리면 넷째 줄 · [취소]가 잘린다 — 제 높이대로 선다 (2026-12-06 기획자) */
 #askpop:has(.cx-list-tactics) { max-height: none; }
-/* 이동 미리보기 걸음이 도는 동안은 감춘다 — 도착하면 그때 떠오른다 (5차, 2026-12-03 기획자, `BattleScene`이 단다) */
-#askpop[data-walking] { display: none; }
-/* 전투 확인창 — **한 꼴** (5차, 2026-12-03 기획자): 이동 · 공격 · 책략 · 고유기술 · 아이템 · 명상 · 대기 · 대결 신청이 전부
+/* 전투 확인창 — **한 꼴** (5차, 2026-12-03 기획자): 공격 · 책략 · 고유기술 · 아이템 · 명상 · 대기 · 대결 신청이 전부
    판 가운데의 같은 정사각이고, [취소] · [확인]은 바닥에 같은 크기(높이 2.2rem · 글자 1rem = [Auto 켬]과 같다).
    한 변은 내용이 가장 많은 확인창(대결 신청 · 「고육지책」이 겨눈 공격 · 아이템 설명)이 열 언어에서 넘치지 않는 값으로 고정했다.
    위 · 아래 자리(`data-pos`)는 이 꼴에서 안 쓴다. 고르는 목록 · 조준 안내는 위의 넓은 꼴 그대로 */
@@ -1204,7 +1235,8 @@ img.no-art { visibility: hidden; }
   top: 50%; bottom: auto; transform: translate(-50%, -50%);
   width: var(--cf-side); height: var(--cf-side); max-height: none; box-sizing: border-box;
 }
-#askpop[data-confirm] #ctx-flow { flex: 1; padding: .7rem .6rem .6rem; }
+/* 글 · 단추의 양옆 여백은 책략 목록의 [취소]와 같은 .7rem (2026-12-16 기획자) */
+#frame.battle:not([data-stage="prep"]) #askpop[data-confirm] #ctx-flow { flex: 1; padding: .7rem .7rem .6rem; }
 #askpop[data-confirm] .cx-q { text-align: center; font-size: 1rem; }
 #askpop[data-confirm] .cx-buttons { margin-top: auto; }
 /* 물음 글은 판 위 테에 붙이지 않는다 — 한 줄만큼 띄운다 (5차, 2026-12-03 기획자). 이동 · 공격 · 책략 · 아이템 모두 */
@@ -1221,14 +1253,22 @@ img.no-art { visibility: hidden; }
 }
 #askpop[data-confirm] .cx-rate .gic img { height: 2.1rem; }
 #askpop[data-confirm] .cx-rate .v { font-size: 1.05rem; }
-/* 책략 · 아이템 확인창의 그림 한 줄 — 책략은 엠블럼 + 「(확률%)」, 아이템은 그림만 (2026-12-03 기획자) */
-#askpop[data-confirm] .cx-pick { display: flex; justify-content: center; align-items: center; gap: .5rem; margin-top: .9rem; }
-#askpop[data-confirm] .cx-pick .ic { position: relative; display: inline-flex; }
-#askpop[data-confirm] .cx-pick .ic img { height: 3rem; width: auto; filter: drop-shadow(0 1px 2px #000); }
-#askpop[data-confirm] .cx-pick[data-kind="item"] img { height: 3.4rem; width: auto; filter: drop-shadow(0 1px 2px #000); }
-#askpop[data-confirm] .cx-pick .v { font-size: 1.15rem; font-weight: 700; color: #f2e6c8; text-shadow: 0 1px 2px #000; }
-#askpop[data-confirm] .cx-pick[data-level="high"] .v { color: #8fd7a8; }
-#askpop[data-confirm] .cx-pick[data-level="low"] .v { color: #f0a8a6; }
+/* 책략 · 아이템 확인창 — [그림] 「누구에게 / 사용합니다.」 두 줄, 반 줄 띄고 「성공률 X%」 (2026-12-16 기획자) */
+#askpop[data-confirm] .cx-pick { display: flex; justify-content: center; align-items: center; gap: .6rem; }
+#askpop[data-confirm] .cx-pick .ic { position: relative; flex: none; width: 3.4rem; height: 3.4rem; }
+#askpop[data-confirm] .cx-pick .ic > img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 1px 2px #000); }
+#askpop[data-confirm] .cx-pick .ic > .um { position: absolute; left: -10%; bottom: -4%; width: 44%; height: 44%; margin: 0; }
+#askpop[data-confirm] .cx-pick .cx-to { min-width: 0; }
+#askpop[data-confirm] .cx-pick .cx-q { text-align: left; }
+#askpop[data-confirm] .cx-chance { margin-top: .7rem; text-align: center; font-size: 1.15rem; font-weight: 700; color: #f2e6c8; text-shadow: 0 1px 2px #000; }
+#askpop[data-confirm] .cx-chance[data-level="high"] { color: #8fd7a8; }
+#askpop[data-confirm] .cx-chance[data-level="low"] { color: #f0a8a6; }
+/* 명상 — [MP 그림] + n */
+#askpop[data-confirm] .cx-gain { display: flex; justify-content: center; align-items: center; gap: .35rem; font-size: 1.5rem; font-weight: 700; color: #9cc6f0; text-shadow: 0 1px 2px #000; }
+#askpop[data-confirm] .cx-gain .gic img { height: 2.3rem; width: auto; }
+/* 고유기술 · 고육지책 — 글과 단추 사이에 라벨(등급 프레임) */
+#askpop[data-confirm] .cx-skill { align-self: center; width: 100%; margin-top: .5rem; }
+#askpop[data-confirm] .cx-skill img { display: block; height: auto; aspect-ratio: 720 / 137; object-fit: cover; border-radius: .15rem; }
 #askpop[data-confirm] :is(.cx-sub, .cx-text, .cx-spend, .cx-duel-first) { text-align: center; }
 #frame.battle:not([data-stage="prep"]) #askpop[data-confirm] #ctx-flow { --cx-btn-h: 2.2rem; }
 #frame.battle:not([data-stage="prep"]) #askpop[data-confirm] #ctx-flow .cx-buttons button { font-size: 1rem; }
@@ -1280,12 +1320,6 @@ img.no-art { visibility: hidden; }
 .cx-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-row .cost { flex: none; font-size: .9rem; color: #7fb3e8; }
 .cx-row .desc { flex: 2; min-width: 0; font-size: .9rem; color: #9aa1ab; }
-/* 아이템 한 줄 — 왼쪽 그림 · 오른쪽 이름(밝게) 위 효과(회색), 글자 크기는 같다 (2026-10-09) */
-.cx-row.cx-item { align-items: center; gap: .55rem; padding: .35rem .5rem; }
-.cx-item-art { flex: none; width: 2.6rem; height: 2.6rem; object-fit: contain; filter: drop-shadow(0 1px 2px #000a); }
-.cx-item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; font-size: .9rem; line-height: 1.35; }
-.cx-row.cx-item .nm { flex: none; font-size: inherit; font-weight: 700; color: #f4ecd8; white-space: normal; }
-.cx-row.cx-item .desc { flex: none; font-size: inherit; color: #a9a093; }
 /* 책략은 두 열 — 8종이 4줄에 든다. 이름이 짧고(두세 글자) 비용이 붙어 한 칸이 반 폭이면 넉넉하다 */
 .cx-list-tactics { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; align-content: start; }
 .cx-list-tactics .cx-row { min-width: 0; padding: .16rem .45rem; }
@@ -1530,26 +1564,47 @@ img.no-art { visibility: hidden; }
   padding-block: .6rem; margin-block: -.6rem;
 }
 #askpop:has(.cx-list-tactics) { width: auto; }
-#askpop:has(#ctx-flow[data-aim="tactic"]) { max-height: none; }
 #frame.battle:not([data-stage="prep"]) #askpop #ctx-flow:has(> .cx-list-tactics) { padding-inline: 0; }
 #frame.battle:not([data-stage="prep"]) #askpop #ctx-flow:has(> .cx-list-tactics) > :not(.cx-list-tactics) { margin-inline: .7rem; }
+#frame.battle:not([data-stage="prep"]) #askpop #ctx-flow:has(> .cx-list-tactics) > .cx-cap { padding: .4rem 0 .15rem; text-align: center; letter-spacing: .02em; }   /* 위 여백 · 가운데 (2026-12-16 기획자) */
 /* 눌러 고른 두루마리에 남던 초록 포커스 테 — 안 보이게 */
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-row:focus,
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-row:focus-visible { outline: none; }
 /* 판 위 팝업(확인창 밖)의 [취소] — 1.3배(높이 1.8 → 2.34rem · 글자 .9 → 1.17rem) */
 #frame.battle:not([data-stage="prep"]) #askpop:not([data-confirm]) #ctx-flow { --cx-btn-h: 2.34rem; }
 #frame.battle:not([data-stage="prep"]) #askpop:not([data-confirm]) #ctx-flow .cx-buttons button { font-size: 1.17rem; }
-/* 책략 시전 판 — 첫 줄 「대상을 선택해주세요」(.8배 — .936rem) + 오른쪽 [X], 그 밑에 책략 설명 두루마리(`.tac-modal` 꼴).
-   크기는 열 언어 · 책략 31종 가운데 가장 긴 설명이 드는 높이로 고정한다(`--tac-desc-h`) — 팝업 폭을 화면의 80%로 넓힌 뒤 다시 잼:
-   영어 「회복」 8.0rem(휴대폰 · PC 같음, 2026-12-11. 그 전 폭 .66배에서는 이탈리아어 「증폭」 9.21rem) */
-#ctx-flow[data-aim="tactic"] .cx-aim-head { display: flex; align-items: center; gap: .4rem; }
-#frame.battle:not([data-stage="prep"]) #ctx-flow[data-aim="tactic"] .cx-aim-head .cx-q { flex: 1 1 auto; min-width: 0; font-size: .936rem; text-align: left; }
-#ctx-flow[data-aim="tactic"] .cx-x { flex: none; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; background: none; cursor: pointer; }
-#ctx-flow[data-aim="tactic"] .cx-x img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 1px 2px #000a); }
-#ctx-flow[data-aim="tactic"] .cx-x:hover img { filter: brightness(1.2) drop-shadow(0 1px 2px #000a); }
-#ctx-flow[data-aim="tactic"] .tac-modal.cx-tac-desc {
-  width: auto; max-height: none; flex: none; height: var(--tac-desc-h, 8.1rem); box-sizing: border-box; padding: .35rem .5rem; justify-content: center;
+/* 조준의 두루마리 — [그림] [비용] · 효과문 · 발동 조건 (2026-12-16 기획자 — 가죽 판 · 첫 줄 글 · X를 걷었다).
+   높이는 아홉 언어의 책략 전부가 드는 값으로 같고, 몽골어의 회복 · 대회복과 더 긴 고유기술만 한 줄 늘어난다 */
+#frame.battle:not([data-stage="prep"]) #ctx-flow[data-aim] { position: relative; padding: 0; overflow: visible; }
+#ctx-flow[data-aim] .tac-modal.cx-tac-desc {
+  width: auto; max-height: none; flex: none; min-height: 9.3rem; box-sizing: border-box; padding: .35rem .5rem .55rem; justify-content: center;
 }
+#ctx-flow[data-aim="duel"] .tac-modal.cx-tac-desc, #ctx-flow[data-aim="debate"] .tac-modal.cx-tac-desc { min-height: 4.6rem; }
+#ctx-flow[data-aim] .cx-tac-desc .lv-tactic-head { gap: .5rem; padding-right: 1.4rem; box-sizing: border-box; }
+#ctx-flow[data-aim] .cx-tac-desc .ic { position: relative; flex: none; width: 2.3rem; height: 2.3rem; }
+#ctx-flow[data-aim] .cx-tac-desc .ic > img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 1px 1px #0007); }
+#ctx-flow[data-aim] .cx-tac-desc .ic > .um { position: absolute; left: -10%; bottom: -4%; width: 46%; height: 46%; margin: 0; }
+#ctx-flow[data-aim] .cx-tac-desc .lv-tactic-head > .gic img { width: 2.3rem; height: 2.3rem; object-fit: contain; }
+#ctx-flow[data-aim] .cx-cost { display: inline-flex; align-items: center; gap: .2rem; font-size: 1.25rem; font-weight: 700; color: #1f4f86; }
+#ctx-flow[data-aim="unique"] .cx-cost { color: #7a4a0c; }
+#ctx-flow[data-aim="duel"] .cx-cost, #ctx-flow[data-aim="debate"] .cx-cost { color: #2c2013; }
+#ctx-flow[data-aim] .cx-cost img { width: 1.6rem; height: 1.6rem; object-fit: contain; display: block; }
+#ctx-flow[data-aim] .cx-tac-desc :is(.lv-tactic-text:empty) { display: none; }
+/* 취소 — 명령 돌림판과 같은 금테 원 + 되감기. 5초마다 광택이 스친다 */
+.cx-disc {
+  position: absolute; z-index: 1; right: -.15rem; top: -.9rem; overflow: hidden; width: 2.7rem; height: 2.7rem; padding: .38rem; box-sizing: border-box; cursor: pointer;
+  border-radius: 50%; border: .18rem solid transparent;
+  background: var(--disc-face) padding-box, linear-gradient(150deg, #fff1b8, #e0b24a 30%, #8f6216 55%, #f5d576 75%, #a8741e) border-box;
+  box-shadow: 0 .15rem .45rem #000b, 0 0 .5rem #f3cf7a66, inset 0 0 0 .08rem #5a3c0e;
+}
+.cx-disc img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cx-disc::after {
+  content: ''; position: absolute; inset: -20%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, #fff9 50%, transparent 62%);
+  transform: translateX(-110%); animation: sqe-gloss 5s ease-in-out infinite;
+}
+.cx-disc:hover { filter: brightness(1.15); }
+@media (prefers-reduced-motion: reduce) { .cx-disc::after { animation: none; display: none; } }
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-row .cost { font-size: 1.17rem; }
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-slot,
 #frame.battle:not([data-stage="prep"]) #ctx-flow .cx-list-tactics .cx-slot:hover { cursor: default; filter: grayscale(1); }
@@ -10585,7 +10640,7 @@ button.gpl-tac-slot { cursor: pointer; }
 /* 받는 팝업 · 답 기다림 (2026-11-07 기획자 — 그림 입힘). 이미 있는 그림만 쓴다:
    판은 환경설정 팝업의 목판(`panel-settings`, 15% 16%), 위에 맥락 판 물음의 라벨 그림(`duel/label-{kind}.jpg`) — 가장자리를 흐려 목판에 녹인다,
    제목 · 승패 칸은 합 화면의 어두운 명판(`plate-wide`), 양쪽 장수는 합 화면의 진영 판(`.dl-side` 그대로),
-   [거절]은 붉은 목판(`btn-forcedcancel`) · [수락]은 옥색 목판(`btn-primary`) — 두루마리 단추 틀 `12% 11%` */
+   [거절]은 붉은 목판(`btn-forcedcancel`) 하나 — [수락]은 걷었다(2026-12-16, 10초가 지나면 저절로 받는다) — 두루마리 단추 틀 `12% 11%` */
 .dl-offer {
   width: 90%; max-height: 94%; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: .45rem;
   background: transparent; border-style: solid; border-color: transparent; border-width: 2.4rem 1.6rem;
@@ -10604,12 +10659,17 @@ button.gpl-tac-slot { cursor: pointer; }
   align-self: stretch; margin-top: -1.1rem; position: relative;
   background: transparent; border-style: solid; border-color: transparent; border-width: .5rem 1.3rem;
   border-image: url(ui/plate-wide.png) 20% 15% fill; padding: .05rem .4rem;
+  min-height: calc(2 * 1.15rem * 1.25 + 1.1rem); line-height: 1.25; box-sizing: border-box; display: flex; align-items: center; justify-content: center;   /* 두 줄이 되는 언어와 높이를 같게 */
   font-size: 1.15rem; letter-spacing: .03em; color: #f6e2a8; text-shadow: 0 1px 2px #000c;
 }
 .dl-offer .dl-sides { gap: .4rem; }
 .dl-offer .dl-side { padding: .3rem .25rem .4rem; }
 .dl-offer .dl-portrait { width: 5rem; height: 6.25rem; }
-.dl-offer .dl-name { font-size: .98rem; }
+.dl-offer .dl-name { font-size: .98rem; max-width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 이름 밑 한 줄 — [전의|정신력 값] [무력|지력 값] (2026-12-16 기획자 — 막대 · 북을 걷었다) */
+.dl-of-stats { display: flex; align-items: center; justify-content: center; gap: .25rem; white-space: nowrap; font-size: 1.05rem; color: #f3e8c8; text-shadow: 0 1px 2px #000c; }
+.dl-of-stats :is(.gic img, .dl-stat-icon) { width: 1.3rem; height: 1.3rem; object-fit: contain; display: block; }
+.dl-of-stats .dl-stat-icon { margin-left: .4rem; }
 .dl-of-line { display: flex; align-items: center; justify-content: center; gap: .3rem; font-size: .9rem; color: #e6d6b2; text-align: center; }
 .dl-of-line .gic img { width: 1.1rem; height: 1.1rem; }
 /* 승 · 패 · 결판 없음 — 어두운 명판 위 세 칸 */
@@ -10625,11 +10685,10 @@ button.gpl-tac-slot { cursor: pointer; }
 .dl-odd-lose .dl-odd-v { color: #ff8a73; }
 .dl-title { font-size: 1.1rem; font-weight: 700; text-align: center; }
 .dl-note { font-size: .9rem; color: #cbb98f; text-align: center; }
-.dl-refuse-note { color: #ffb19c; }
 .dl-timer { font-size: 1.35rem; font-weight: 700; color: #ffcf6a; text-shadow: 0 0 .4rem #000; }
-/* 건 쪽 — 단추 줄 자리를 같은 높이로 차지하는 「상대방이 결정중입니다.」 (2026-11-07 기획자). 높이 = 단추 최소 높이 + 위아래 테 */
+/* 건 쪽 — 단추 줄 자리를 같은 높이로 차지하는 「상대방이 결정중입니다.」 (2026-11-07 기획자). 높이 = 단추 높이 */
 .dl-deciding {
-  align-self: stretch; min-height: calc(2.6rem + .6rem); margin-top: .1rem;
+  align-self: stretch; box-sizing: border-box; height: 2.6rem; margin-top: .1rem;
   display: flex; align-items: center; justify-content: center;
   font-size: 1rem; font-weight: 700; color: #e6d6b2; text-shadow: 0 1px 2px #000c;
   animation: dl-deciding 1.6s ease-in-out infinite;
@@ -10910,30 +10969,29 @@ button.gpl-tac-slot { cursor: pointer; }
 #ctx-flow .cx-duel-side .cx-duel-stat { width: 1.1rem; height: 1.1rem; object-fit: contain; }
 #ctx-flow .cx-duel-side .cx-duel-who { min-width: 3.2em; }
 #ctx-flow .cx-duel-side b { margin-right: .35rem; }
-/* 대결 신청 확인창 — 화면 가로 60% × 세로 60% (2026-12-14 기획자). 세로 화면 판은 1:2라 세로 60%는 --board × 1.2 — 판(#board) 밖으로
-   위아래가 넘쳐 위 칸 · 아래 칸을 덮는다(#board는 넘침을 안 자른다). 위: 라벨 그림 · 물음, 가운데: [건 쪽 꼬마] [아이콘] [받는 쪽 꼬마] */
+/* 대결 신청 확인창 — 순서 · 고유기술 팝업과 같은 나무 판 + 명패, 화면 가로 60% × 세로 40% (2026-12-16 기획자. 12-14에는 60% × 60%) */
 #askpop[data-confirm]:has(#ctx-flow[data-kind="challenge"]) {
-  width: calc(var(--board, 400px) * .6); height: calc(var(--board, 400px) * 1.2);
-  container-type: size;
+  width: calc(var(--board, 400px) * .6); height: calc(var(--frame-h, 852px) * .4);
+  container-type: size; overflow: visible;
+  background-color: #2a1f17; background-clip: padding-box;
+  border-width: 1.4rem 1.05rem 1.15rem;
+  border-image: url(ui/panel-battle-order.png) 125 66 68 66 fill / 4.6rem 2.45rem 2.5rem;
 }
 :root[data-orient="landscape"] #askpop[data-confirm]:has(#ctx-flow[data-kind="challenge"]) {
   width: calc(var(--board, 400px) * .8); height: calc(var(--board, 400px) * .6);
 }
-#ctx-flow[data-kind="challenge"] > :first-child { margin-top: 0; }
-#ctx-flow[data-kind="challenge"] .cx-duel-banner {
-  flex: none; align-self: center; width: 92cqw; aspect-ratio: 3 / 1; max-height: 22cqh;
-  background: center / contain no-repeat;
-}
-#askpop[data-confirm] #ctx-flow[data-kind="challenge"] .cx-q { font-size: 1.25rem; font-weight: 700; margin-top: .4rem; }
+#frame.battle:not([data-stage="prep"]) #askpop[data-confirm] #ctx-flow[data-kind="challenge"] { overflow: visible; padding: .7rem .1rem .1rem; gap: .2rem; }
+#askpop[data-confirm] #ctx-flow[data-kind="challenge"] > :first-child { margin-top: 0; }
+#ctx-flow .cx-duel-plate { top: -.7rem; }
+#ctx-flow[data-kind="challenge"] .cx-duel-banner { flex: none; align-self: center; width: 92cqw; }
+#ctx-flow[data-kind="challenge"] .cx-duel-banner img { display: block; height: auto; aspect-ratio: 720 / 137; object-fit: cover; border-radius: .15rem; }
+#frame.battle:not([data-stage="prep"]) #askpop[data-confirm] #ctx-flow[data-kind="challenge"] .cx-q { font-size: 1.1rem; line-height: 1.2; }
 /* 두 칸 — 아이콘은 두 꼬마 사이 한가운데에 떠 있다(칸을 차지하면 꼬마 밑의 한 줄이 좁아져 넘친다) */
 #ctx-flow .cx-duel-stage {
-  position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center; margin: .4rem 0;
+  position: relative; flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
 }
-#ctx-flow .cx-duel-stage .cx-duel-side { flex-direction: column; gap: .5rem; min-width: 0; font-size: 1rem; }
-#ctx-flow .cx-duel-fig { position: relative; display: flex; justify-content: center; align-items: flex-end; width: 100%; height: min(30cqh, 42cqw); }
-#ctx-flow .cx-duel-side.me .cx-duel-fig { justify-content: flex-start; }
-#ctx-flow .cx-duel-side.foe .cx-duel-fig { justify-content: flex-end; }
+#ctx-flow .cx-duel-stage .cx-duel-side { flex-direction: column; justify-content: center; gap: .1rem; min-width: 0; min-height: 0; font-size: 1rem; }
+#ctx-flow .cx-duel-fig { position: relative; flex: 0 1 42cqw; min-height: 0; display: flex; justify-content: center; align-items: flex-end; width: 100%; }
 #ctx-flow .cx-duel-chibi-box { display: block; height: 100%; aspect-ratio: 1; max-width: 100%; }
 #ctx-flow .cx-duel-chibi {
   display: block; width: 100%; height: 100%; background-repeat: no-repeat; background-position: 0 0;
@@ -10942,20 +11000,19 @@ button.gpl-tac-slot { cursor: pointer; }
 /* 받는 쪽은 건 쪽을 마주본다 — 꼬마 그림은 전부 오른쪽을 보므로 감싼 칸을 뒤집는다(꼬마 자신의 transform은 크기 보정이 쓴다) */
 #ctx-flow .cx-duel-side.foe .cx-duel-chibi-box { transform: scaleX(-1); }
 #ctx-flow .cx-duel-fig .cx-duel-who { align-self: center; font-weight: 700; text-align: center; }
-/* 선공 — 꼬마 오른쪽 아래의 북 */
-#ctx-flow .cx-duel-fig .cx-duel-drum { position: absolute; right: 0; bottom: 0; }
-#ctx-flow .cx-duel-fig .cx-duel-drum img { width: 12cqw; height: 12cqw; filter: drop-shadow(0 1px 2px #000); }
+/* 선공 — 능력치 오른쪽의 북 */
 #ctx-flow .cx-duel-stage .cx-duel-line { display: flex; align-items: center; justify-content: center; gap: .25rem; white-space: nowrap; }
 #ctx-flow .cx-duel-stage .cx-duel-line .cx-duel-stat,
 #ctx-flow .cx-duel-stage .cx-duel-line .gic img { width: 1.3rem; height: 1.3rem; object-fit: contain; }
 #ctx-flow .cx-duel-stage .cx-duel-line b { font-size: 1.1rem; margin-right: .3rem; }
-#ctx-flow .cx-duel-stage .cx-duel-line b:last-child { margin-right: 0; }
+#ctx-flow .cx-duel-stage .cx-duel-line b { margin-right: 0; }
+#ctx-flow .cx-duel-stage .cx-duel-line .cx-duel-drum img { width: 1.5rem; height: 1.5rem; }
 /* 가운데 아이콘 — 붉은 네온이 1초에 한 번 차오르고 빠진다(도적단 VS와 같은 빛) */
 #ctx-flow .cx-duel-vs {
-  position: absolute; left: 50%; top: calc(50% - .9rem); transform: translate(-50%, -50%); z-index: 1;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
   display: flex; animation: raid-vs-neon 1s ease-in-out infinite;
 }
-#ctx-flow .cx-duel-vs .gic img { width: 20cqw; height: 20cqw; }
+#ctx-flow .cx-duel-vs .gic img { width: 17cqw; height: 17cqw; }
 @media (prefers-reduced-motion: reduce) { #ctx-flow .cx-duel-vs { animation: none; } }
 
 /* ── 튜토리얼 — 다음에 누를 곳을 초록으로 깜빡인다 (2026-11-11 기획자, 기본 튜토리얼부터. 2026-11-29 금빛 → 초록 — 누르라고 이끄는 빛) ──

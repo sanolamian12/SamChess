@@ -152,6 +152,7 @@ export function describeEvents(state: BattleState, events: readonly BattleEvent[
     const ev = events[i]!;
     switch (ev.e) {
       case 'moved':
+        if (ev.undo) { push(t('log.undone', { who: subj(name(ev.unit)) })); break; }
         push(t('log.moved', {
           who: subj(name(ev.unit)), from: cellName(ev.from), to: cellName(ev.to),
         }));

@@ -50,6 +50,8 @@ const MAX_LINE_MS = 1000;
 const MIN_LINE_MS = 450;
 /** 한 줄이 떠 있는 시간 (98쪽 「잠깐 표시」 — 옛 말풍선이 걷히던 시간과 같다) */
 const LINE_HOLD_MS = 4000;
+/** 전투 기록 한 쪽의 줄 수 (2026-12-16 기획자) — 접혀서 두 줄이 된 글은 두 줄로 센다 */
+const HISTORY_PAGE = 7;
 /** 동시에 떠 있는 줄의 상한 (98쪽) */
 export const LOG_MAX_LINES = 3;
 
@@ -90,8 +92,11 @@ export class SystemLog {
     historyRoot.classList.add('hidden');
 
     historyRoot.addEventListener('click', (e) => {
-      const action = (e.target as HTMLElement).dataset.action;
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+      const action = btn?.dataset.action;
       if (action === 'closeHistory') this.toggleHistory(false);
+      else if (action === 'historyPrev') this.turnPage(-1);
+      else if (action === 'historyNext') this.turnPage(1);
     });
   }
 
@@ -171,41 +176,128 @@ export class SystemLog {
     while (this.shown.length > LOG_MAX_LINES) this.shown.shift()!.el.remove();
   }
 
-  /** [...]가 부른다. */
+  /** 지금 펼친 쪽 · 펼친 순간의 기록 — 펼쳐 둔 사이 새 줄이 와도 쪽이 밀리지 않는다 */
+  private page = 0;
+  private opened: readonly { line: LogLine; rows: number }[][] = [[]];
+
+  /**
+   * [...]가 부른다 — 두루마리 한 장에 **일곱 줄**, 위아래 가운데의 쌍꺾쇠로 넘긴다(2026-12-16 기획자). 처음엔 마지막 쪽(최근 것).
+   * 오른쪽 위의 체크가 닫는다.
+   */
   toggleHistory(force?: boolean): void {
     const open = force ?? this.historyRoot.classList.contains('hidden');
     this.historyRoot.classList.toggle('hidden', !open);
     if (!open) return;
-
-    const head = document.createElement('div');
-    head.className = 'hist-head';
-    const title = document.createElement('span');
-    title.textContent = t('hist.title', { n: this.history.length });
+    const title = document.createElement('div');
+    title.className = 'hist-head';
+    title.textContent = t('hist.title');
     const close = document.createElement('button');
-    close.className = 'hist-close';
-    close.textContent = '×';
+    close.className = 'pop-check hist-check';
     close.dataset.action = 'closeHistory';
-    head.append(title, close);
-
+    close.setAttribute('aria-label', t('skill.close'));
+    close.append(picture('icons/confirm.png'));
     const body = document.createElement('div');
     body.className = 'hist-body';
-    for (const line of this.history) {
-      const el = document.createElement('div');
-      el.className = `hist-line ${line.tone}`;
-      el.textContent = line.text;
-      body.appendChild(el);
-    }
-    if (this.history.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'hist-line plain';
-      empty.textContent = t('hist.empty');
-      body.appendChild(empty);
-    }
+    this.historyRoot.replaceChildren(title, body, arrow('prev'), arrow('next'), close);
+    this.opened = this.paginate(body);
+    this.page = this.pages - 1;
+    body.replaceChildren(this.sheet());
+    this.syncArrows();
+  }
 
-    this.historyRoot.replaceChildren(head, body);
-    body.scrollTop = body.scrollHeight;   // 최근 것이 보이게
+  private get pages(): number { return this.opened.length; }
+
+  /** 일곱 줄씩 나눈다 — 긴 글이 접히는 언어에서도 안 넘치게, 글마다 실제로 몇 줄인지 종이 위에서 재어 담는다 */
+  private paginate(body: HTMLElement): { line: LogLine; rows: number }[][] {
+    const all: LogLine[] = this.history.length > 0 ? this.history : [{ text: t('hist.empty'), tone: 'plain' } as LogLine];
+    const probe = document.createElement('div');
+    probe.append(...all.map((line) => row(line)));
+    body.replaceChildren(probe);
+    const high = [...probe.children].map((el) => (el.firstElementChild as HTMLElement).offsetHeight);
+    const one = Math.max(1, Math.min(...high));
+    const pages: { line: LogLine; rows: number }[][] = [[]];
+    let used = 0;
+    all.forEach((line, i) => {
+      const rows = Math.min(HISTORY_PAGE, Math.max(1, Math.round(high[i]! / one)));
+      if (used + rows > HISTORY_PAGE) { pages.push([]); used = 0; }
+      pages[pages.length - 1]!.push({ line, rows });
+      used += rows;
+    });
+    return pages;
+  }
+
+  /** 한 쪽 */
+  private sheet(): HTMLElement {
+    const sheet = document.createElement('div');
+    sheet.className = 'hist-sheet';
+    for (const { line, rows } of this.opened[this.page] ?? []) {
+      const el = row(line);
+      if (rows > 1) el.style.gridRow = `span ${rows}`;
+      sheet.append(el);
+    }
+    return sheet;
+  }
+
+  private syncArrows(): void {
+    this.historyRoot.dataset.page = `${this.page + 1}/${this.pages}`;
+    for (const b of this.historyRoot.querySelectorAll<HTMLButtonElement>('.page-arrow')) {
+      b.disabled = b.dataset.dir === 'prev' ? this.page <= 0 : this.page >= this.pages - 1;
+      b.parentElement!.hidden = this.pages <= 1;
+    }
+  }
+
+  /** 쪽을 넘긴다 — 장수 일람과 같은 움직임(`screens/navFx.ts`의 쪽 넘김): 새 쪽이 붙어 오며 지금 쪽을 한 장째 민다 */
+  private turnPage(dir: 1 | -1): void {
+    const next = this.page + dir;
+    const body = this.historyRoot.querySelector<HTMLElement>('.hist-body');
+    if (!body || next < 0 || next >= this.pages) return;
+    this.page = next;
+    const was = [...body.children] as HTMLElement[];
+    for (const old of was.slice(0, -1)) old.remove();   // 빠르게 두 번 — 나가던 쪽은 걷는다
+    const old = was[was.length - 1];
+    const sheet = this.sheet();
+    body.append(sheet);
+    this.syncArrows();
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    if (!old || still) { old?.remove(); return; }
+    const o = { duration: 560, easing: 'cubic-bezier(.65,0,.3,1)', fill: 'both' } as const;
+    const h = body.clientHeight;
+    sheet.animate([{ transform: `translateY(${dir * h}px)` }, { transform: 'none' }], o);
+    old.animate([{ transform: 'none' }, { transform: `translateY(${-dir * h}px)` }], o).onfinish = () => old.remove();
   }
 
   /** 스모크 테스트용 — 화면에 실제로 나간 줄 */
   get lines(): readonly LogLine[] { return this.history; }
+}
+
+/** 기록 한 줄 */
+function row(line: LogLine): HTMLElement {
+  const el = document.createElement('div');
+  el.className = `hist-line ${line.tone}`;
+  const words = document.createElement('span');
+  words.textContent = line.text;
+  el.append(words);
+  return el;
+}
+
+/** 위아래 가운데의 쌍꺾쇠 — 공용 쪽 넘김(`screens/PageArrow.tsx`)과 같은 클래스 · 같은 그림 */
+function arrow(dir: 'prev' | 'next'): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'page-arrow-row';
+  row.dataset.dir = dir;
+  const b = document.createElement('button');
+  b.className = 'page-arrow';
+  b.dataset.dir = dir;
+  b.dataset.action = dir === 'prev' ? 'historyPrev' : 'historyNext';
+  b.append(picture('ui/turn/chevron.png'));
+  row.append(b);
+  return row;
+}
+
+function picture(src: string): HTMLImageElement {
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.draggable = false;
+  return img;
 }

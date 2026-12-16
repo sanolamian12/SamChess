@@ -6,8 +6,9 @@
  *     〈  [ 명령 심볼 ]  〉      ← 〉 = 다음 · 〈 = 이전 (돌아간다)
  * ```
  *
- * - **순서**: [고유기술] [일기토/설전] 이동 · 공격 · 책략 · 아이템 · 명상 · 대기. 앞 둘은 **쓸 수 있을 때만** 맨 앞에 선다.
- *   나머지 여섯은 늘 서고, 지금 못 쓰는 것은 흐리게 선다(눌러도 아무 일 없다).
+ * - **순서**: [고유기술] [일기토/설전] 이동 · 공격 · 책략 · 아이템 · 명상 · 대기 · 되돌리기. 앞 둘은 **쓸 수 있을 때만** 맨 앞에 선다.
+ *   나머지 일곱은 늘 서고, 지금 못 쓰는 것은 흐리게 선다(눌러도 아무 일 없다).
+ * - **[되돌리기]**(2026-12-16 기획자 — 이동 확정 창을 갈음)는 이동 직후에만 켜지고, **먼저 보여 주는 명령으로는 안 뽑힌다**.
  * - **처음 보여 줄 명령** (차례가 오거나 · 이동 · 행동으로 차례의 걸음이 바뀔 때마다 다시 고른다):
  *   고유기술 → 일기토/설전 → (공격 범위 안에 적) 공격 → (실제로 걸 수 있는 책략) 책략 → 이동 → 켜진 첫 명령.
  *   책략은 **8방향(둘레 한 칸) 안의 적 · 아군에게 실제로 걸 수 있는 책략이 있을 때만**이다(2026-12-02 기획자) — 엔진이 낸 후보
@@ -31,19 +32,19 @@ import { gameIconEl } from './gameIcon.ts';
 
 export type WheelItem = 'unique' | 'duel' | 'debate' | Command;
 
-/** 늘 서는 여섯 — 이 순서로 돈다 (2026-12-02 기획자) */
-const BASE: readonly Command[] = ['move', 'attack', 'castTactic', 'useItem', 'meditate', 'endTurn'];
+/** 늘 서는 일곱 — 이 순서로 돈다 (2026-12-02 기획자 · [되돌리기]는 2026-12-16) */
+const BASE: readonly Command[] = ['move', 'attack', 'castTactic', 'useItem', 'meditate', 'endTurn', 'undoMove'];
 
 const LABEL: Record<WheelItem, Parameters<typeof t>[0]> = {
   unique: 'sk.title', duel: 'duel.kind.duel', debate: 'duel.kind.debate',
   move: 'cmd.move', attack: 'cmd.attack', castTactic: 'cmd.castTactic', useItem: 'cmd.useItem',
-  meditate: 'cmd.meditate', endTurn: 'cmd.endTurn',
+  meditate: 'cmd.meditate', endTurn: 'cmd.endTurn', undoMove: 'cmd.undoMove',
 };
 
 export interface CommandWheelHooks {
   /** 흐름이 바뀌었다 — 판의 하이라이트를 다시 칠한다 */
   redraw(): void;
-  /** 의도를 낸다(고유기술을 조준 없이 곧장 쏠 때). `null`이면 다시 칠하기만 */
+  /** 의도를 낸다(고유기술을 조준 없이 곧장 쏠 때 · [되돌리기]). `null`이면 다시 칠하기만 */
   submit(intent: Intent | null): void;
 }
 
@@ -84,11 +85,14 @@ export class CommandWheel {
     // 튜토리얼 안내 창이 떠 있다(켠 명령이 하나도 없는 잠금) — 누를 것이 없으니 돌림판도 안 선다
     const lim = this.flow.limit;
     // 단계가 끝나 다음 안내를 기다리는 틈(`spent`)에도 안 선다 — 이동을 마친 순간 지난 잠금으로 번쩍였다(관우 판)
-    const c = phase === 'awaitingInput' && !busy && state.activeUnit && this.flow.step.k === 'menu' && !(lim && lim.allow.size === 0)
+    // 「적이 없군.」이라 말하는 동안(`none`)은 자리에 선 채 흐려졌다가 돌아온다 — 누를 수는 없다 (2026-12-16 기획자, CSS `data-faded`)
+    const step = this.flow.step.k;
+    const c = phase === 'awaitingInput' && !busy && state.activeUnit && (step === 'menu' || step === 'none') && !(lim && lim.allow.size === 0)
       && !this.flow.spent(state)
       ? this.flow.commands(state, side) : null;
     this.root.hidden = !c;
     if (!c) return;
+    this.root.toggleAttribute('data-faded', step === 'none');
     // 튜토리얼 안내가 명령 하나만 켰으면 그 명령에 고정한다 — 꺾쇠를 감춘다(2026-12-03 기획자, 「공격 매뉴로 고정」)
     this.root.toggleAttribute('data-fixed', !!lim && lim.allow.size === 1);
 
@@ -101,10 +105,12 @@ export class CommandWheel {
 
     // 튜토리얼 잠금이 바뀌어도(안내를 닫았다 · 다음 단계) 첫 명령을 다시 고른다 — 안 그러면 안내 창이 떠 있던 동안 고른
     // 흐린 [대기]에 멈춰, 대본이 켠 명령을 사람이 돌려 찾아야 했다(2026-12-03)
-    const key = `${state.activeUnit}|${state.time}|${JSON.stringify(state.activeTurn)}|${lim ? [...lim.allow].join(',') : '-'}`;
+    // 켠 명령으로 할 것이 없어 [대기]가 비상구로 열렸으면 거기 선다 — 고정된 돌림판은 꺾쇠가 없어 사람이 돌릴 수 없다
+    const escape = this.flow.escaping(state, side);
+    const key = `${state.activeUnit}|${state.time}|${JSON.stringify(state.activeTurn)}|${lim ? [...lim.allow].join(',') : '-'}|${escape}`;
     if (key !== this.turnKey || !this.chosen || !items.includes(this.chosen)) {
       this.turnKey = key;
-      this.chosen = c.unique ? 'unique' : c.duel ? 'duel' : c.debate ? 'debate'
+      this.chosen = escape ? 'endTurn' : c.unique ? 'unique' : c.duel ? 'duel' : c.debate ? 'debate'
         : c.attack ? 'attack' : this.tacticNearby(state, side, c) ? 'castTactic' : c.move ? 'move'
           : BASE.find((k) => this.enabled(k)) ?? 'endTurn';
     }
@@ -123,7 +129,9 @@ export class CommandWheel {
       : item === 'duel' ? gameIconEl('cmd-duel', name)
         : item === 'debate' ? gameIconEl('cmd-debate', name)
           : Object.assign(document.createElement('span'), { className: 'cw-ic' });
-    if (ic.className === 'cw-ic') ic.style.backgroundImage = `url(ui/cmd/${item}.png)`;
+    // [되돌리기]만 나무 원반 그림이 없다 — 금테 원 안에 되감기 그림을 얹는다(CSS `.cw-ic[data-ring]`)
+    if (item === 'undoMove') { ic.dataset.ring = ''; ic.append(Object.assign(document.createElement('img'), { src: 'icons/mark/mk-replay.png', alt: '' })); }
+    else if (ic.className === 'cw-ic') ic.style.backgroundImage = `url(ui/cmd/${item}.png)`;
     this.sym.replaceChildren(ic);
   }
 
@@ -182,7 +190,7 @@ export class CommandWheel {
 
   /** 〈 · 〉 — 심볼만 돌린다. 범위는 가운데를 눌러야 깔린다(4차) */
   private turn(dir: 1 | -1): void {
-    if (this.root.hidden || this.items.length === 0 || this.root.hasAttribute('data-fixed')) return;
+    if (this.root.hidden || this.items.length === 0 || this.root.hasAttribute('data-fixed') || this.root.hasAttribute('data-faded')) return;
     const i = this.items.indexOf(this.shown());
     this.chosen = this.items[(i + dir + this.items.length) % this.items.length]!;
     this.on.redraw();
@@ -193,11 +201,14 @@ export class CommandWheel {
   private select(): void {
     const item = this.shown();
     const state = this.state;
-    if (!state || !this.enabled(item)) return;
+    if (!state || this.root.hasAttribute('data-faded') || !this.enabled(item)) return;
     this.flow.toMenu();
     if (item === 'unique') { this.on.submit(this.flow.useUnique(state, this.side)); return; }
     if (item === 'duel' || item === 'debate') this.flow.startChallenge(state, this.side, item);
-    else this.flow.press(item, state, this.side);
+    else {
+      const intent = this.flow.press(item, state, this.side);
+      if (intent) { this.on.submit(intent); return; }
+    }
     this.on.redraw();
   }
 

@@ -300,7 +300,8 @@ await defender.waitForSelector('#duel[data-view="offer"]', { timeout: 10_000 }).
 await defender.waitForTimeout(600);
 await shot(defender, `09-duel-offer-${dn}`);
 await shot(challenger!, `09-duel-wait-${cn}`);
-await defender.click('#duel button[data-action="accept"]');
+// 받는 팝업에는 [거절]만 있다 — 10초를 기다리면 저절로 받는다 (2026-12-16)
+await defender.waitForSelector('#duel[data-view="round"]', { timeout: 20_000 });
 await Promise.all([challenger!, defender].map((p) => p.waitForSelector('#duel[data-view="round"]', { timeout: 10_000 })))
   .catch(() => fail('수락했는데 합 화면이 안 열린다 — 방이 대결을 안 민다'));
 await challenger!.click('#duel .dl-pick:not([disabled]) >> nth=0');

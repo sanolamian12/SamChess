@@ -623,16 +623,19 @@ test('방향 — 공격은 대상 쪽, 맞는 쪽은 맞는 순간 때린 쪽을
   assert.equal(dir.facingOf('P2-King'), -1);
 });
 
-test('방향 — 이동 미리보기는 걷는 동안 도착지 쪽을 보고, [취소]면 기억한 쪽으로 돌아온다', () => {
+test('내가 고른 이동(walkHere) — 줌아웃 없이 비추던 자리에서 곧장 걷는다 · 네 칸을 넘으면 판 전체로 (2026-12-16)', () => {
+  const near: BattleEvent = { e: 'moved', unit: 'P1-Rock', from: { x: 6, y: 5 }, to: { x: 3, y: 5 } };
   const dir = new PoseDirector();
-  dir.preview('P1-Rock', { x: 6, y: 5 }, { x: 3, y: 5 });
-  assert.equal(dir.facingOf('P1-Rock'), -1);
-  dir.clearPreview();
-  assert.equal(dir.facingOf('P1-Rock'), 1);
-  // [확정]이면 다시 걷지 않고 돌아선 쪽을 이어받는다
-  dir.preview('P1-Rock', { x: 6, y: 5 }, { x: 3, y: 5 });
-  dir.plan([{ e: 'moved', unit: 'P1-Rock', from: { x: 6, y: 5 }, to: { x: 3, y: 5 } }], placedState(), { intro: false });
-  assert.equal(dir.facingOf('P1-Rock'), -1);
+  assert.equal(dir.plan([near], placedState(), { intro: false, walkHere: true }), 900, '세 칸 × 0.3초 — 앞의 줌아웃 0.6초가 없다');
+  assert.equal(dir.facingOf('P1-Rock'), -1, '첫걸음부터 왼쪽');
+  const far: BattleEvent = { e: 'moved', unit: 'P1-Rock', from: { x: 9, y: 5 }, to: { x: 2, y: 5 } };
+  assert.equal(new PoseDirector().plan([far], placedState(), { intro: false, walkHere: true }), 600 + 2100, '확대한 화면 밖까지 가면 판 전체로 물러난 뒤 걷는다');
+});
+
+test('[되돌리기] — 걷지 않고 순간 돌아간다 (2026-12-16 기획자)', () => {
+  const dir = new PoseDirector();
+  assert.equal(dir.plan([{ e: 'moved', unit: 'P1-Rock', from: { x: 3, y: 5 }, to: { x: 6, y: 5 }, undo: true }], placedState(), { intro: false, walkHere: true }), 0);
+  assert.equal(dir.cellOf('P1-Rock'), null, '자리를 붙들지 않는다 — 상태가 이미 출발 칸이다');
 });
 
 test('군량고 탈취 — 걸어 들어간 뒤 카메라가 그 군량고로 가서 머물고, 그때 소리 큐가 난다', () => {

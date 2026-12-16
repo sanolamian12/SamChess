@@ -12,8 +12,8 @@
  * 확인하는 것: 안내 창이 뜬다 · 창이 떠 있는 동안 명령 칸이 전부 꺼진다 · 닫으면 켠 명령만 켜진다 · 이동 칸이 하나뿐이다 ·
  * 마지막 판의 끝맺음 창이 뜬다. 찍은 그림은 OS 임시 폴더에 남는다. 검사는 화면 글자가 아니라 `data-*`로 건다.
  *
- * **금빛 깜빡임** (2026-11-11, 기본 튜토리얼만) — 명령 하나만 켠 단계에서 이 도구가 누르는 단추 · 줄 · 칸 · 장수가 **바로 그
- * 깜빡이던 것**인지 본다(깜빡이는 단추는 언제나 하나). S급 판에서는 아무것도 안 깜빡여야 한다. 처음 깜빡인 꼴마다 한 장씩 찍는다.
+ * **초록 깜빡임** (2026-11-11 기본 튜토리얼부터 · S급도 2026-12-03 기획자) — 명령 하나만 켠 단계에서 이 도구가 누르는 단추 · 줄 · 칸 · 장수가 **바로 그
+ * 깜빡이던 것**인지 본다(깜빡이는 단추는 언제나 하나). 처음 깜빡인 꼴마다 한 장씩 찍는다.
  */
 
 import { mkdirSync } from 'node:fs';
@@ -74,19 +74,42 @@ const clickCell = async (c: { x: number; y: number }): Promise<void> => {
     return board && !!at && at.x === x && at.y === y && document.querySelectorAll('.tut-hint').length === 0;
   }, [c.x, c.y]));
   await page.waitForTimeout(80);
-  const at = await page.evaluate(([px, py]) => {
+  const where = () => page.evaluate(([px, py]) => {
     const scene = (window as any).__battle.scene;
     const cam = scene.cameras.main;
     const rect = (scene.game.canvas as HTMLCanvasElement).getBoundingClientRect();
     const v = cam.worldView;
-    return { x: rect.left + ((px! * 96 + 48 - v.x) / v.width) * rect.width, y: rect.top + ((py! * 120 + 60 - v.y) / v.height) * rect.height };
+    const x = rect.left + ((px! * 96 + 48 - v.x) / v.width) * rect.width;
+    const y = rect.top + ((py! * 120 + 60 - v.y) / v.height) * rect.height;
+    const on = document.elementFromPoint(x, y) as HTMLElement | null;
+    return { x, y, under: !on ? '화면 밖' : on.tagName === 'CANVAS' ? null : `#${on.closest('[id]')?.id ?? '?'}` };
   }, [c.x, c.y]);
+  let at = await where();
+  const covered = at.under;
+  if (covered) {
+    // 칸이 미니맵 · 포커싱 단추 밑에 깔렸다 — 그대로 누르면 그 단추가 눌린다. 사람처럼 미니맵에서 그 칸을 눌러 화면을 옮긴다
+    // (판을 끌면 그 눌림이 [이동] · [공격]을 물린다). 어느 판의 어느 칸이 그런지는 끝에 적는다
+    coveredCells.push(`${c.x},${c.y} ← ${covered}`);
+    const mini = await page.evaluate(([x, y]) => {
+      const r = document.querySelector('#minimap svg')!.getBoundingClientRect();
+      const b = (window as any).__battle.scene.currentState.boardSize as { x: number; y: number };
+      return { x: r.left + ((x! + 0.5) / b.x) * r.width, y: r.top + ((y! + 0.5) / b.y) * r.height };
+    }, [c.x, c.y]);
+    await page.mouse.click(mini.x, mini.y);
+    await page.waitForTimeout(300);
+    at = await where();
+    if (at.under) await page.screenshot({ path: join(OUT, 'stuck.png') });
+    if (at.under) throw new Error(`칸 ${c.x},${c.y}이 미니맵으로 옮겨도 ${at.under}에 덮여 있다`);
+  }
   await page.mouse.click(at.x, at.y);
   await page.waitForTimeout(150);
+  // 미니맵을 누르면 자동 포커싱이 꺼진다 — 다시 켜 둔다(끈 채면 뒤의 카메라 검사가 엉뚱한 것을 본다)
+  if (covered && await page.$('#focus .focus-toggle[data-state="manual"]')) { await page.click('#focus .focus-toggle'); await settle(); }
 };
+/** 판 위의 것(미니맵 · 포커싱 단추)에 가운데가 덮여 있던 칸 — `run()`이 판마다 비운다 */
+const coveredCells: string[] = [];
 
 // ── 금빛 깜빡임 (2026-11-11) — `run()`이 판마다 비운다 ──
-let glowOn = false;
 let glowId = '';
 const glowMisses: string[] = [];
 const glowKinds = new Set<string>();
@@ -98,14 +121,12 @@ const expectGlow = async (what: string, probe: () => Promise<boolean>): Promise<
     const h = (window as any).__battle?.scene?.debugTutorialHint;
     return { n: document.querySelectorAll('.tut-hint').length, board: !!h?.board, at: h?.hint?.at ?? null };
   });
-  if (!glowOn) {
-    const l = await lit();
-    if (l.n > 0 || l.board) glowMisses.push(`${what} — 이 판은 안 깜빡여야 한다`);
-    return;
-  }
   if (!(await singleStep())) return;
+  // 고를 칸 · 장수가 여럿이면 깜빡이지 않는 것이 규칙이다(`CommandFlow.hint` — 여포 판의 붙어 선 적 셋)
+  const many = await page.evaluate(() => ((window as any).__battle?.scene?.debugChoosableCells?.() ?? []).length > 1);
   for (let i = 0; i < 12; i++) {
     const l = await lit();
+    if (many && what.startsWith('칸 ') && l.n === 0 && !l.board && l.at === null) return;
     if (l.n <= 1 && await probe()) {
       if (l.at && !glowKinds.has(l.at)) { glowKinds.add(l.at); await page.screenshot({ path: join(OUT, `${glowId}-glow-${l.at}.png`) }); }
       return;
@@ -126,6 +147,7 @@ const press = async (sel: string): Promise<void> => {
       ctx: document.querySelector<HTMLElement>('#ctx-flow')?.dataset.view ?? null,
       cells: (window as any).__battle?.scene?.debugChoosableCells?.() ?? null,
       phase: (window as any).__battle?.scene?.debugPlayback?.phase ?? null,
+      wheel: document.getElementById('wheel')?.hidden ? null : document.querySelector<HTMLElement>('#wheel .cw-sym')?.dataset.item ?? null,
     }));
     throw new Error(`${sel}를 못 눌렀다 — ${JSON.stringify(view)} (그림 ${join(OUT, 'stuck.png')})`, { cause: e });
   }
@@ -141,8 +163,43 @@ const awaiting = (p: Page) => p.evaluate(() => {
 const guideKey = (): Promise<string | null> =>
   page.evaluate(() => document.querySelector<HTMLElement>('[data-modal="tutorialGuide"]')?.dataset.key ?? null);
 
-const enabledCmds = (): Promise<string[]> => page.evaluate(() =>
-  [...document.querySelectorAll<HTMLButtonElement>('#cmd button[data-action]')].filter((b) => !b.disabled).map((b) => b.dataset.action!));
+// ── 명령 돌림판(`#wheel`, `ui/commandWheel.ts`) — 장수 밑 한 칸. 명령은 전부 여기서 들어간다 (전투 화면 개편 2) ──
+/** 지금 서 있는 명령 · 켜짐 · 안내가 하나로 고정했는가(꺾쇠가 없다). 숨어 있으면 `null` */
+const wheelNow = (): Promise<{ item: string; on: boolean; fixed: boolean } | null> => page.evaluate(() => {
+  const root = document.getElementById('wheel');
+  const sym = root?.querySelector<HTMLElement>('.cw-sym');
+  return !root || root.hidden || !sym ? null : { item: sym.dataset.item ?? '', on: !sym.classList.contains('off'), fixed: root.hasAttribute('data-fixed') };
+});
+const wheelNext = async (): Promise<void> => {
+  await page.click('#wheel .cw-next', { timeout: 8000 });
+  await page.waitForTimeout(30);
+};
+
+/** 지금 누를 수 있는 명령 — 한 바퀴 돌려 켜진 것을 모은다(돌리기만으로는 아무것도 안 들어간다). 돌림판이 숨었으면 없다 */
+const enabledCmds = async (): Promise<string[]> => {
+  const first = await wheelNow();
+  if (!first) return [];
+  const on = first.on ? [first.item] : [];
+  if (first.fixed) return on;   // 꺾쇠가 없다 — 사람도 이 하나밖에 못 누른다
+  for (let i = 0; i < 12; i++) {
+    await wheelNext();
+    const w = await wheelNow();
+    if (!w || w.item === first.item) break;
+    if (w.on) on.push(w.item);
+  }
+  return on;
+};
+
+/** 명령에 들어간다 — 그 심볼까지 돌린 뒤 가운데를 누른다 */
+const pressCmd = async (item: string): Promise<void> => {
+  await settle();
+  for (let i = 0; i < 12; i++) {
+    const w = await wheelNow();
+    if (!w || w.item === item || w.fixed) break;
+    await wheelNext();
+  }
+  await press(`#wheel .cw-sym[data-item="${item}"]:not(.off)`);
+};
 
 async function run(id: string): Promise<void> {
   console.log(`\n── ${id} ──`);
@@ -150,14 +207,16 @@ async function run(id: string): Promise<void> {
   const seenKeys: string[] = [];
   let shots = 0;
   let lockedWhileGuide = true;
-  glowOn = id.startsWith('basic');
   glowId = id;
   glowMisses.length = 0;
+  coveredCells.length = 0;
   glowKinds.clear();
   let actions = 0;
+  let stuckSince: number | null = null;
   let finaleShots = 0;
   let moveShots = 0;
   let healShots = 0;
+  let uniqueShots = 0;
   const t0 = Date.now();
   const deadline = Date.now() + 900_000;   // 긴 판(곽가 · 가후 · 마초)은 연출을 다 보며 누르면 몇 분이 든다
 
@@ -211,6 +270,12 @@ async function run(id: string): Promise<void> {
           const why = await page.evaluate(() =>
             document.querySelector('[data-screen="tutorialResult"] .brs-beat:not([data-wait]) [data-field="tutorial"]')?.getAttribute('data-outcome') ?? '');
           check(why === 'objective', `${id} — 사유는 「임무 완료」 (${why})`);
+          if (!id.startsWith('basic') && await page.$('[data-screen="tutorialResult"] [data-already="1"]')) {
+            // 데모의 새 계정에 그 S급 장수가 없으면 보상 없이 승리 장면만 선다(`TutorialDemo`의 `fresh`) — 마침 있으면 아래 보상 장까지 본다
+            const back = await page.waitForSelector('[data-screen="tutorialResult"] [data-action="tutorials"]', { timeout: 10_000 }).then(() => true, () => false);
+            check(back, `${id} — [튜토리얼 목록으로]가 선다`);
+            break;
+          }
           // 장을 넘긴다 — 캐릭터 보상(장수 모집 결과와 같은 무대)이 먼저, 닫으면 「보상」 장이 한꺼번에 찍힌다(2026-11-27)
           await page.click('[data-screen="tutorialResult"] [data-action="next"]');
           const reveal = await page.waitForSelector('.brs-gacha [data-modal="rewardCards"]', { timeout: 8_000 }).then(() => true, () => false);
@@ -294,25 +359,31 @@ async function run(id: string): Promise<void> {
     // 안내 층이 아직 단계를 안 열었다 — 다음 살핌을 기다린다
     if (limit && limit.allow.length === 0) { await page.waitForTimeout(150); continue; }
     const allow = limit?.allow ?? ['move', 'attack', 'endTurn'];
-    const on = await enabledCmds();
+    // 명령에 들어가 있으면(이동 뒤 저절로 열린 [공격] · [대기] — `autoWait`) 돌림판은 숨는다. 명령 선택인데 물음도 돌림판도
+    // 없으면 아직 안 선 틈이다 — 기다리되, 오래 안 서면 사람이 누를 것이 없는 판이다(먹통)
+    const step = await page.evaluate(() => (window as any).__battle.scene.debugFlowStep as string);
+    const bitterAsk = await page.evaluate(() => document.querySelector<HTMLElement>('#ctx-flow')?.dataset.kind === 'bitter');
+    if (step === 'menu' && !bitterAsk && !(await wheelNow())) {
+      stuckSince ??= Date.now();
+      if (Date.now() - stuckSince > 20_000) { check(false, `${id} — 내 차례인데 20초 동안 명령 돌림판이 안 선다`); break; }
+      continue;
+    }
+    stuckSince = null;
+    const on = step === 'menu' && !bitterAsk ? await enabledCmds() : [];
     // [대기]는 잠금의 비상구라 켠 명령 밖이어도 켜질 수 있다(할 것이 없을 때만 — `CommandFlow.commands`)
     if (limit) check(on.every((c) => allow.includes(c) || c === 'endTurn'), `${id} — 켜진 명령 [${on.join(' ')}]이 안내가 켠 [${allow.join(' ')}] 안이다`);
     actions++;
-    // 대본 밖 차례에 「고유기술을 쓰시겠습니까?」가 떴다(아군의 다른 고유기술 — 조운 「간뇌도지」 등) — 대본이 시키지 않았으면 [미사용]
-    const asking = await page.evaluate(() => document.querySelector<HTMLElement>('#ctx-flow')?.dataset.view === 'ask');
-    // 주유 「고육지책」의 차례 물음 — 안내가 정한 답(없으면 「아니오」)
-    const bitterAsk = await page.evaluate(() => document.querySelector<HTMLElement>('#ctx-flow')?.dataset.kind === 'bitter');
-    if (asking && bitterAsk) { await press(`#ctx-flow button[data-action="${limit?.bitter === 'yes' ? 'bitterYes' : 'bitterNo'}"]`); continue; }
-    if (asking && !allow.some((a) => a === 'unique' || a === 'duel' || a === 'debate')) { await press('#ctx-flow button[data-action="skipUnique"]'); continue; }
+    // 주유 「고육지책」의 차례 물음 — 안내가 정한 답(없으면 「아니오」). 고유기술 · 대결은 물음 없이 돌림판의 맨 앞 칸이다
+    if (bitterAsk) { await press(`#ctx-flow button[data-action="${limit?.bitter === 'yes' ? 'bitterYes' : 'bitterNo'}"]`); continue; }
     // 긴 판(곽가 · 가후 — 대본 뒤 자유 차례가 스무 번 넘게 온다)도 끝까지 간다
     if (actions > 150) break;
 
     const scene = (fn: string) => page.evaluate((f) => (window as any).__battle.scene[f](), fn);
     const duelKind = allow.find((a) => a === 'duel' || a === 'debate');
     if (duelKind) {
-      // 일기토 · 설전 판 (2026-11-12) — 물음의 [일기토/설전 신청] → 확인창 → 대결 층이 끝까지. 패는 대결 층이 미리 골라 둔다
+      // 일기토 · 설전 판 (2026-11-12) — 돌림판의 [일기토/설전] → 확인창 → 대결 층이 끝까지. 패는 대결 층이 미리 골라 둔다
       await page.screenshot({ path: join(OUT, `${id}-ask.png`) });
-      await press(`#ctx-flow button[data-action="challenge-${duelKind}"]`);
+      await pressCmd(duelKind);
       await page.screenshot({ path: join(OUT, `${id}-confirm.png`) });
       await press('#ctx-flow button[data-action="commit"]');
       let duelShots = 0;
@@ -353,17 +424,31 @@ async function run(id: string): Promise<void> {
       continue;
     }
     if (allow.includes('move') && limit?.moveTo) {
-      await press('#cmd button[data-action="move"]');
+      await pressCmd('move');
       // 갈 수 있는 칸 전부는 옅게, 정한 칸만 진하게(2026-10-24) — 판마다 첫 [이동]을 한 장 찍는다
       if (moveShots++ === 0) { await settle(); await page.screenshot({ path: join(OUT, `${id}-move-hint.png`) }); }
       const cells = await scene('debugChoosableCells') as { x: number; y: number }[];
       check(cells.length === 1 && cells[0]!.x === limit.moveTo.x && cells[0]!.y === limit.moveTo.y, `${id} — 이동 칸은 정해 둔 한 칸 (${limit.moveTo.x},${limit.moveTo.y})`);
-      await clickCell(limit.moveTo);
+      await clickCell(limit.moveTo);   // 묻지 않고 곧장 간다 (2026-12-16 기획자)
+    } else if (allow.includes('undoMove')) {
+      // 잘못 간 이동 — 돌림판 끝의 [되돌리기] (기본 1 Rock)
+      const at = await page.evaluate(() => { const s = (window as any).__battle.scene.currentState; return { ...s.activeTurn.undo }; });
+      await page.screenshot({ path: join(OUT, `${id}-undo.png`) });
+      await pressCmd('undoMove');
+      const back = await page.waitForFunction((to) => {
+        const s = (window as any).__battle.scene.currentState;
+        const p = s.units[s.activeUnit]?.pos;
+        return p && p.x === to.x && p.y === to.y && !s.activeTurn.moved;
+      }, at, { timeout: 5_000 }).then(() => true, () => false);
+      check(back, `${id} — [되돌리기]를 누르면 이동 전 칸(${at.x},${at.y})으로 돌아간다`);
+    } else if (on.includes('endTurn') && !allow.includes('endTurn')) {
+      // 비상구 — 안내가 켠 명령으로 더 할 것이 없다(탕약을 쓴 뒤 · 칠 적이 안 닿는다). 돌림판이 [대기]에 서 있어야 사람도 누른다
+      await pressCmd('endTurn');
       await press('#ctx-flow button[data-action="commit"]');
     } else if (allow.includes('castTactic') || allow.includes('useItem')) {
       const tactic = allow.includes('castTactic');
-      await press(`#cmd button[data-action="${tactic ? 'castTactic' : 'useItem'}"]`);
-      await press(tactic ? '#ctx-flow .cx-row[data-tactic]' : '#ctx-flow .cx-row[data-item]');
+      await pressCmd(tactic ? 'castTactic' : 'useItem');
+      if (tactic) await press('#ctx-flow .cx-row[data-tactic]:not([disabled])');   // 아이템은 목록 없이 곧장 조준이다
       if (limit?.target) {
         const pos = await page.evaluate((u) => (window as any).__battle.scene.currentState.units[u].pos, limit.target);
         await clickCell(pos);
@@ -392,11 +477,11 @@ async function run(id: string): Promise<void> {
       }
     } else if (allow.includes('unique')) {
       const skillGlints = await page.evaluate(() => (window as any).__battle.scene.debugHealGlints.length as number);
-      await page.waitForSelector('#ctx-flow button[data-action="useUnique"]', { timeout: 5000 });
-      await press('#ctx-flow button[data-action="useUnique"]');
+      await pressCmd('unique');
       // 대상을 고르는 고유기술(영웅론) — 안내가 정한 그 장수를 누르면 확인창(누구에게 무엇을)이 선다 → [확인]
       if (limit?.target) {
         const pos = await page.evaluate((u) => (window as any).__battle.scene.currentState.units[u].pos, limit.target);
+        if (uniqueShots++ === 0) { await settle(); await page.screenshot({ path: join(OUT, `${id}-unique-aim.png`) }); }
         await clickCell(pos);
         const panel = await page.evaluate(() => {
           const el = document.querySelector<HTMLElement>('#ctx-flow');
@@ -430,7 +515,7 @@ async function run(id: string): Promise<void> {
         check(fired?.kind === 'green', `${id} — 고유기술로 회복한 장수 위에 초록 반짝임이 돈다 (${fired ? `${fired.unit} · ${fired.ms}ms` : '없음'})`);
         await page.screenshot({ path: join(OUT, `${id}-unique-heal.png`) });
       }
-    } else if (allow.includes('attack') && (on.includes('attack') || on.includes('move'))) {
+    } else if (allow.includes('attack') && (step === 'attack' || on.includes('attack') || on.includes('move'))) {
       // **회귀의 손과 같은 판단** — 화면의 판을 그대로 가져와 엔진으로 「어디로 가서 누구를 칠지」를 고른다(가장 약한 적,
       // 대본이 정한 장수가 있으면 그 장수). 예전에는 판에서 처음 보이는 적에게 다가가다 정한 대상을 못 쳐 졌다
       const st = await page.evaluate(() => JSON.parse(JSON.stringify((window as any).__battle.scene.currentState))) as BattleState;
@@ -447,25 +532,24 @@ async function run(id: string): Promise<void> {
         const dist = (p: { x: number; y: number }): number => Math.min(...foes.map((f) => Math.abs(f.pos.x - p.x) + Math.abs(f.pos.y - p.y)));
         const step = tile ?? [...legalMovesFor(st, me)].sort((a, b) => dist(a) - dist(b))[0];
         if (step && (tile || dist(step) < dist(st.units[me]!.pos))) {
-          await press('#cmd button[data-action="move"]');
+          await pressCmd('move');
           await clickCell(step);
-          await press('#ctx-flow button[data-action="commit"]');
           continue;   // 다음 살핌에서 친다(못 닿으면 비상구 [대기])
         }
       }
       if (target) {
-        // 이동한 뒤 칠 적이 닿으면 화면이 [공격]을 미리 누른다(2026-10-28) — 다시 누르면 명령 선택으로 물러난다
-        if (!(await page.$('#cmd button[data-action="attack"].on'))) await press('#cmd button[data-action="attack"]');
+        // 이동한 뒤 칠 적이 닿으면 화면이 [공격]에 미리 들어가 있다(2026-10-28)
+        if (step !== 'attack') await pressCmd('attack');
         await clickCell(st.units[target]!.pos);
         await press('#ctx-flow button[data-action="commit"]');
       } else {
         // 칠 것이 없다 — [대기](잠금의 비상구가 켜 준다)
-        if (!(await page.$('#ctx-flow button[data-action="commit"]'))) await press('#cmd button[data-action="endTurn"]');
+        if (!(await page.$('#ctx-flow button[data-action="commit"]'))) await pressCmd('endTurn');
         await press('#ctx-flow button[data-action="commit"]');
       }
-    } else if (on.includes('endTurn')) {
+    } else if (step === 'confirm' || on.includes('endTurn')) {
       // 이동한 뒤 할 것이 없으면 화면이 [대기]를 미리 띄운다 — 확인창이 이미 서 있을 수 있다
-      if (!(await page.$('#ctx-flow button[data-action="commit"]'))) await press('#cmd button[data-action="endTurn"]');
+      if (!(await page.$('#ctx-flow button[data-action="commit"]'))) await pressCmd('endTurn');
       await press('#ctx-flow button[data-action="commit"]');
     } else {
       await page.waitForTimeout(200);
@@ -495,19 +579,20 @@ async function run(id: string): Promise<void> {
   }
   check(veiled.length === 0, `${id} — 내 차례에 감춰진 배지 · 링이 없다${veiled.length ? ` (${veiled.slice(0, 4).join(', ')})` : ''}`);
   check(lockedWhileGuide, `${id} — 안내 창이 떠 있는 동안 명령 칸이 전부 꺼져 있다`);
-  check(glowMisses.length === 0, `${id} — ${glowOn ? '명령 하나만 켠 단계에서 누른 것은 전부 금빛으로 깜빡이던 것이다' : '아무것도 안 깜빡인다'}${glowMisses.length ? ` (${glowMisses.slice(0, 3).join(' | ')})` : ''}`);
-  if (glowOn) {
+  check(glowMisses.length === 0, `${id} — 명령 하나만 켠 단계에서 누른 것은 전부 초록으로 깜빡이던 것이다${glowMisses.length ? ` (${glowMisses.slice(0, 3).join(' | ')})` : ''}`);
+  if (id.startsWith('basic')) {
     // 기본 3의 이동 · 공격은 스스로 해 보는 차례뿐이라(켠 명령 셋) 칸 · 장수는 안 깜빡인다
-    // 일기토 · 설전 판은 이동이 없다(붙어 선 채 건다) — 칸 대신 물음의 [신청]이 깜빡인다
+    // 일기토 · 설전 판은 이동이 없다(붙어 선 채 건다) — 칸 대신 돌림판의 [일기토/설전]이 깜빡인다
     const want = id === 'basic-3' ? ['command', 'unique', 'commit']
       : id === 'basic-duel' || id === 'basic-debate' ? ['challenge', 'commit']
-      : ['command', 'cell', 'unit', 'commit', ...(id === 'basic-2' ? ['tactic', 'item'] : [])];
+      : ['command', 'cell', 'unit', 'commit', ...(id === 'basic-2' ? ['tactic'] : [])];
     check(want.every((k) => glowKinds.has(k)), `${id} — 깜빡인 꼴 [${[...glowKinds].join(' ')}]에 [${want.join(' ')}]이 다 있다`);
   }
   // 차례 목소리는 그 차례의 안내가 닫힌 뒤에(2026-11-10 기획자, 제갈량 판 — 주유가 말하는 동안 제갈량의 목소리가 들렸다)
   const voiced = await page.evaluate(() => ((window as any).__battle?.scene?.debugVoiced ?? []) as { officer: string; underGuide: boolean }[]);
   const loud = voiced.filter((v) => v.underGuide);
   check(loud.length === 0, `${id} — 차례 목소리가 안내 창 아래에서 나지 않는다 (${voiced.length}번 중 ${loud.length}번${loud.length ? `: ${loud.map((v) => v.officer).join(', ')}` : ''})`);
+  if (coveredCells.length) console.log(`  · 덮여 있던 칸 — 미니맵으로 화면을 옮겨 눌렀다: ${coveredCells.join(' | ')}`);
   console.log(`  안내 ${seenKeys.length}장: ${seenKeys.join(' → ')}`);
 }
 

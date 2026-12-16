@@ -13,8 +13,8 @@ import { DUEL_COUNT_MS, DUEL_FIRST_COUNT_MS, apply, banditOfficerId, controlling
 import type { TutorialId } from './tutorial.ts';
 import { S_STAGES } from './tutorialSBattles.ts';
 
-/** 안내가 켜 두는 명령 — 명령 판 여섯 칸 + 차례 맨 앞 물음의 고유기술 · 일기토 · 설전 */
-export type GuideCommand = 'move' | 'attack' | 'meditate' | 'castTactic' | 'useItem' | 'endTurn' | 'unique' | 'duel' | 'debate';
+/** 안내가 켜 두는 명령 — 명령 돌림판 일곱(끝이 이동 직후의 [되돌리기]) + 차례 맨 앞 물음의 고유기술 · 일기토 · 설전 */
+export type GuideCommand = 'move' | 'attack' | 'meditate' | 'castTactic' | 'useItem' | 'endTurn' | 'undoMove' | 'unique' | 'duel' | 'debate';
 
 /**
  * 차례 안의 한 단계 — 안내를 띄우고(닫으면) **켜 둔 명령만** 누를 수 있다(2026-10-22 기획자: 튜토리얼 중에는
@@ -36,10 +36,10 @@ export interface GuidePhase {
   /** 고육지책의 물음(「아군을 쳐서 적군을 속이시겠습니까?」)에 누를 수 있는 답 하나 — `yes` 짝을 친다 · `no` 적을 친다 (2026-11-10, 주유 판) */
   readonly bitter?: 'yes' | 'no';
   /**
-   * 이 단계가 끝나는 때 — `moved`는 이동을 마치는 순간, `skill`은 고유기술을 쓰는 순간(쓴 뒤에도 그 차례에 이동 · 공격이 남는다).
+   * 이 단계가 끝나는 때 — `moved`는 이동을 마치는 순간, `undone`은 이동을 되돌린 순간, `skill`은 고유기술을 쓰는 순간(쓴 뒤에도 그 차례에 이동 · 공격이 남는다).
    * 없으면 차례가 끝날 때까지 간다.
    */
-  readonly until?: 'moved' | 'skill';
+  readonly until?: 'moved' | 'undone' | 'skill';
 }
 
 /**
@@ -328,10 +328,11 @@ const config = (id: string, rosters: BattleConfig['rosters'], setup: NonNullable
  * 9 × 9 판, 조운 하나 vs **HP 1 도적** 하나. 적은 「한 번 이동하면 공격 범위에 들어오는」 칸에 선다 —
  * 이동 → 공격 두 걸음이 꼭 필요하다(제자리에서는 안 닿는다는 것을 회귀가 확인한다).
  */
-const PIECE_LESSONS: readonly { piece: PieceType; from: Vec2; to: Vec2; enemy: Vec2 }[] = [
+/** `slip` — 일부러 잘못 가 보는 칸. 있으면 [되돌리기]로 돌아와 다시 간다 (2026-12-16 기획자 — 길게 가는 기물은 칸을 잘못 고르기 쉽다) */
+const PIECE_LESSONS: readonly { piece: PieceType; from: Vec2; to: Vec2; enemy: Vec2; slip?: Vec2 }[] = [
   { piece: 'King', from: { x: 4, y: 6 }, to: { x: 4, y: 5 }, enemy: { x: 4, y: 4 } },
   // Rock — 십자로 멀리 가서 대각으로 친다
-  { piece: 'Rock', from: { x: 4, y: 7 }, to: { x: 4, y: 3 }, enemy: { x: 5, y: 2 } },
+  { piece: 'Rock', from: { x: 4, y: 7 }, to: { x: 4, y: 3 }, enemy: { x: 5, y: 2 }, slip: { x: 1, y: 7 } },
   // Bishop — 대각으로 멀리 가서 십자로 친다
   { piece: 'Bishop', from: { x: 2, y: 7 }, to: { x: 5, y: 4 }, enemy: { x: 5, y: 3 } },
   // Knight — 앞으로 둘 + 옆으로 하나를 뛰어넘는다
@@ -345,7 +346,7 @@ const PIECE_LESSONS: readonly { piece: PieceType; from: Vec2; to: Vec2; enemy: V
 /** 덧붙일 규칙 한 장이 있는 기물 — King(쓰러지면 진다) · Rock(막힌다) · Knight(뛰어넘는다) · Pawn(마름모 두 칸) */
 const PIECE_RULES: readonly PieceType[] = ['King', 'Rock', 'Knight', 'Pawn'];
 
-const basic1 = (): TutorialStage[] => PIECE_LESSONS.map(({ piece, from, to, enemy }, i) => ({
+const basic1 = (): TutorialStage[] => PIECE_LESSONS.map(({ piece, from, to, enemy, slip }, i) => ({
   lesson: `basic-1.${piece}`,
   enemy: 'idle',
   guide: [{
@@ -356,10 +357,15 @@ const basic1 = (): TutorialStage[] => PIECE_LESSONS.map(({ piece, from, to, enem
       {
         lines: [
           ...(i === 0 ? ['tut.b1.welcome', 'tut.b1.welcome2', 'tut.b1.board', 'tut.b1.board2'] : []),
-          `tut.b1.${piece}.move`, ...(PIECE_RULES.includes(piece) ? [`tut.b1.${piece}.rule`] : []), 'tut.go.move',
+          `tut.b1.${piece}.move`, ...(PIECE_RULES.includes(piece) ? [`tut.b1.${piece}.rule`] : []),
+          ...(slip ? [`tut.b1.${piece}.wrong`] : []), 'tut.go.move',
         ],
-        allow: ['move'], moveTo: to, until: 'moved',
+        allow: ['move'], moveTo: slip ?? to, until: 'moved',
       },
+      ...(slip ? [
+        { lines: [`tut.b1.${piece}.undo`], allow: ['undoMove'], until: 'undone' },
+        { lines: [`tut.b1.${piece}.again`], allow: ['move'], moveTo: to, until: 'moved' },
+      ] as const : []),
       { lines: [`tut.b1.${piece}.attack`], allow: ['attack'] },
     ],
   }],
@@ -387,11 +393,12 @@ const SON_UNIT = U('P1-Knight');
 const basic2 = (): TutorialStage[] => [{
   lesson: 'basic-2',
   enemy: 'idle',
+  // 마지막 적은 왼쪽 위에 선다 — 오른쪽 위(열 6 ~ 8 · 행 0 ~ 3)는 미니맵과 포커싱 단추가 덮는다(2026-12-16 기획자, 좌우로 뒤집었다)
   // 이동 칸은 엔진으로 훑어 고른 것이다 — 회귀가 이 대본 그대로 두어 이기는지 본다
   guide: [
     { unit: GA_HU_UNIT, phases: [{ lines: ['tut.b2.welcome', 'tut.b2.welcome2', 'tut.b2.tactic', 'tut.b2.tactic2'], allow: ['castTactic'], target: SON_UNIT }] },
     { unit: SON_UNIT, phases: [
-      { lines: ['tut.go.move'], allow: ['move'], moveTo: { x: 3, y: 4 }, until: 'moved' },
+      { lines: ['tut.go.move'], allow: ['move'], moveTo: { x: 5, y: 4 }, until: 'moved' },
       { lines: ['tut.b2.son.attack'], allow: ['attack'] },
     ] },
     { unit: GA_HU_UNIT, phases: [
@@ -404,7 +411,7 @@ const basic2 = (): TutorialStage[] => [{
     ] },
     { unit: GA_HU_UNIT, phases: [{ lines: ['tut.b2.again'], allow: ['castTactic'], target: SON_UNIT }] },
     { unit: SON_UNIT, phases: [
-      { lines: ['tut.b2.finish', 'tut.go.move'], allow: ['move'], moveTo: { x: 6, y: 3 }, until: 'moved' },
+      { lines: ['tut.b2.finish', 'tut.go.move'], allow: ['move'], moveTo: { x: 2, y: 3 }, until: 'moved' },
       { lines: [], allow: ['attack'] },
     ] },
   ],
@@ -417,7 +424,7 @@ const basic2 = (): TutorialStage[] => [{
     P2: [bandit('Queen'), bandit('Rock')],
   }, {
     board: { x: 9, y: 9 },
-    positions: { P1: [{ x: 2, y: 7 }, { x: 4, y: 6 }], P2: [{ x: 3, y: 3 }, { x: 6, y: 2 }] },
+    positions: { P1: [{ x: 6, y: 7 }, { x: 4, y: 6 }], P2: [{ x: 5, y: 3 }, { x: 2, y: 2 }] },
     overrides: { P1: [{ wt: 0 }, { wt: 60, hp: 4 }], P2: [{ hp: 4 }, { hp: 4 }] },
   }),
 }];

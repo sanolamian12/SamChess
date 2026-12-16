@@ -54,12 +54,15 @@ const unitAt = (s: BattleState, p: Vec2): UnitId | null =>
 /** 깜빡이는 곳을 누른다 — 화면의 단추 · 판 클릭이 부르는 흐름의 함수 그대로. 의도가 나오면 돌려준다 */
 function press(flow: CommandFlow, s: BattleState, h: Hint): Intent | null {
   switch (h.at) {
-    case 'command': flow.press(h.cmd, s, ME); return null;
+    case 'command': return flow.press(h.cmd, s, ME);
     case 'unique': return flow.useUnique(s, ME);
     case 'bitter': flow.answerBitter(h.yes); return null;
     case 'tactic': flow.pickTactic(s, ME, h.id); return null;
-    case 'item': flow.pickItem(s, ME); return null;
-    case 'cell': assert.ok(flow.pickCell(s, ME, h.cell, unitAt(s, h.cell)).handled, `칸 ${h.cell.x},${h.cell.y}이 안 눌린다`); return null;
+    case 'cell': {
+      const pick = flow.pickCell(s, ME, h.cell, unitAt(s, h.cell));
+      assert.ok(pick.handled, `칸 ${h.cell.x},${h.cell.y}이 안 눌린다`);
+      return pick.intent ?? null;   // 이동은 묻지 않고 곧장 간다 (2026-12-16)
+    }
     case 'unit': assert.ok(flow.pickCell(s, ME, s.units[h.unit]!.pos, h.unit).handled, `${h.unit}이 안 눌린다`); return null;
     case 'commit': return flow.commit();
   }
@@ -68,6 +71,7 @@ function press(flow: CommandFlow, s: BattleState, h: Hint): Intent | null {
 function phaseDone(s: BattleState, phase: GuidePhase, key: string): boolean {
   if (s.phase === 'finished' || turnKey(s) !== key) return true;
   if (phase.until === 'moved') return !!s.activeTurn?.moved;
+  if (phase.until === 'undone') return !s.activeTurn?.moved;
   if (phase.until === 'skill') return !!s.activeTurn?.usedUniqueSkill;
   return false;
 }
@@ -137,16 +141,42 @@ describe('기본 튜토리얼 — 깜빡이는 곳만 눌러도 이긴다', () =
     }
   }
 
-  it('기본 1 — [이동] → 칸 → [확정] → 적 → [확인] 순서로 가리킨다', () => {
+  it('기본 1 — [이동] → 칸 → [공격] → 적 → [확인] 순서로 가리킨다', () => {
     const { pressed } = followGlow(tutorialStages('basic-1')[0]!);
     // 튜토리얼 안내 중에는 이동 뒤 [공격]을 미리 열지 않는다(2026-12-03 기획자) — 돌림판의 [공격]을 가리키고, 누르면 적을 가리킨다
-    assert.deepEqual(pressed, ['command', 'cell', 'commit', 'command', 'unit', 'commit']);
+    assert.deepEqual(pressed, ['command', 'cell', 'command', 'unit', 'commit']);
   });
 
-  it('기본 2 — 책략 줄 · 아이템 줄도 가리킨다', () => {
+  it('기본 1 Rock — 엉뚱한 칸으로 갔다가 [되돌리기]를 누르고 다시 간다 (2026-12-16 기획자)', () => {
+    const { pressed } = followGlow(tutorialStages('basic-1').find((st) => st.lesson === 'basic-1.Rock')!);
+    assert.deepEqual(pressed, ['command', 'cell', 'command', 'command', 'cell', 'command', 'unit', 'commit']);
+  });
+
+  it('기본 2 — 책략 줄을 가리키고, 아이템은 목록 없이 곧장 장수를 가리킨다', () => {
     const { pressed } = followGlow(tutorialStages('basic-2')[0]!);
     assert.ok(pressed.includes('tactic'));
-    assert.ok(pressed.includes('item'));
+    assert.ok(!(pressed as string[]).includes('item'), '걷은 아이템 목록을 가리켰다');
+  });
+
+  it('기본 2 — 탕약을 쓴 뒤 [아이템]만 켠 잠금에서 비상구 [대기]가 열린다(돌림판이 거기 선다)', () => {
+    const stage = tutorialStages('basic-2')[0]!;
+    const flow = new CommandFlow();
+    const turnOf = stage.guide.findIndex((g) => g.phases.some((p) => p.allow.includes('useItem')));
+    let s = untilHuman(createBattle(stage.config), stage);
+    for (let turn = 0; turn < turnOf; turn++) s = untilHuman(act(s, { t: 'endTurn' }), stage);
+    flow.sync(s);
+    flow.setLimit({ allow: new Set(['useItem']) });
+    assert.equal(flow.escaping(s, ME), false, '아직 탕약을 안 썼는데 비상구가 열렸다');
+    const ally = Object.values(s.units).find((u) => u.alive && u.side === ME && u.id !== s.activeUnit)!;
+    const me = s.units[s.activeUnit!]!;
+    me.pos = { x: ally.pos.x, y: ally.pos.y + 1 };
+    s = act(s, { t: 'useItem', target: ally.id });
+    assert.equal(s.phase, 'control', '아이템은 차례를 끝내지 않는다');
+    flow.sync(s);
+    assert.equal(flow.escaping(s, ME), true);
+    assert.deepEqual(flow.hint(s, ME), { at: 'command', cmd: 'endTurn' });
+    flow.setLimit({ allow: new Set() });
+    assert.equal(flow.escaping(s, ME), false, '안내 창이 떠 있는 동안에는 비상구도 없다');
   });
 
   it('기본 3 — 고유기술 물음의 [사용]을 가리킨다', () => {

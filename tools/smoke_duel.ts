@@ -138,10 +138,14 @@ try {
   await page.waitForSelector('#duel[data-view="offer"]', { timeout: 20_000 });
   ok(/\d/.test(await page.$eval('#duel .dl-timer', (el) => el.textContent ?? '')), '받는 팝업에 남은 초');
   await shot('offer');
-  await page.click('#duel button[data-action="accept"]');
-  await page.waitForSelector('#duel[data-view="round"]', { timeout: 5_000 });
-  ok(true, '[수락]하면 합 화면');
-  ok(!(await page.$('#duel .dl-side.me .dl-auto')), '내가 받았으니 내 쪽에 「AI 대리」가 없다');
+  ok((await page.$$eval('#duel .dl-offer button', (bs) => bs.map((b) => (b as HTMLElement).dataset.action).join())) === 'refuse', '단추는 [거절] 하나 (2026-12-16 기획자)');
+  // 거절하지 않으면 10초 뒤 저절로 받아 대리(AI)로 시작하고, 내가 패를 내는 순간 대리가 풀린다
+  await page.waitForSelector('#duel[data-view="round"]', { timeout: 15_000 });
+  ok(true, '거절하지 않으면 합 화면');
+  ok(!!(await page.$('#duel .dl-side.me .dl-auto')), '〃 내 쪽에 「AI 대리」');
+  await page.click('#duel .dl-pick:not([disabled]) >> nth=0', { timeout: 10_000 });
+  await page.waitForFunction(() => !document.querySelector('#duel .dl-side.me .dl-auto'), null, { timeout: 5_000 });
+  ok(true, '패를 내는 순간 대리가 풀린다');
   await page.waitForSelector('#duel button[data-action="flee"]:not([disabled])', { timeout: 6_000 });
   await page.click('#duel button[data-action="flee"]');
   await page.waitForSelector('#duel .dl-end', { timeout: 5_000 });

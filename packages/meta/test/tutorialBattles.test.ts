@@ -22,7 +22,9 @@ describe('기본 1 — 기물 여섯', () => {
       assert.deepEqual(st.config.setup!.board, { x: 9, y: 9 });
       assert.equal(st.config.rosters.P1[0]!.officer, 'jo-un');
       assert.equal(st.enemy, 'idle');
-      assert.deepEqual(st.guide[0]!.phases.map((p) => p.allow), [['move'], ['attack']], '이동 → 공격 두 걸음');
+      // Rock만 일부러 엉뚱한 칸으로 갔다가 되돌아온다 (2026-12-16 기획자)
+      assert.deepEqual(st.guide[0]!.phases.map((p) => p.allow),
+        st.lesson === 'basic-1.Rock' ? [['move'], ['undoMove'], ['move'], ['attack']] : [['move'], ['attack']], '이동 → 공격');
     }
   });
 

@@ -1,7 +1,7 @@
 /**
  * 결과 화면 눈 확인 — 로그인 · 전투 없이 결과 두루마리만 (2026-11-26).
  *
- *   ?result=win                사람 대전 승리(적 King 격퇴 · 군량 +2 · 재료 +1 · 캐릭터 2명)
+ *   ?result=win                사람 대전 승리(적 King 격퇴 · 군량 +2 · 재료 +1 · 캐릭터 1명)
  *   ?result=win&why=wipeOut    사유만 바꿔 — wipeOut · supplyTaken · kingDown · surrender
  *   ?result=siege              공성전 승리(적 전멸 · 캐릭터 1명)
  *   ?result=lose · draw        패배 · 무승부(캐릭터 1명)
@@ -37,7 +37,7 @@ export function ResultDemo({ params }: { params: URLSearchParams }): React.JSX.E
   const again = (): void => setRound((r) => r + 1);
   const n = Math.min(5, Math.max(3, Number(params.get('n') ?? 3) || 3));
 
-  const two: BattleRewards = { grain: 2, materials: 1, cards: [{ officer: O('gan-ong'), grade: 'B' }, { officer: O('go-sun'), grade: 'C' }] };
+  const field: BattleRewards = { grain: 2, materials: 1, cards: [{ officer: O('gan-ong'), grade: 'B' }] };
   const one: BattleRewards = { grain: 1, materials: 0, cards: [{ officer: O('gyeong-mu'), grade: 'D' }] };
   const record: BattleOutcome = {
     result: 'win', opponent: 'field', at: 0, power: { mine: 600, theirs: 600 },
@@ -63,7 +63,7 @@ export function ResultDemo({ params }: { params: URLSearchParams }): React.JSX.E
     const why = params.get('why') ?? (kind === 'siege' ? 'wipeOut' : result === 'win' ? 'kingDown' : result === 'draw' ? 'draw' : 'kingDown');
     body = (
       <ResultScreen key={round} profile={profile} size={n} result={result} outcome={t(`battle.outcome.${why}` as StringKey)} outcomeKind={why}
-        rewards={result === 'win' && kind !== 'siege' ? two : one} record={{ ...record, result }} voided={null} onHome={again} />
+        rewards={result === 'win' && kind !== 'siege' ? field : one} record={{ ...record, result }} voided={null} onHome={again} />
     );
   }
   return <div id="frame" className="meta" ref={frameRef}>{body}</div>;

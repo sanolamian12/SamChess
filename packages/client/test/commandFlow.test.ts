@@ -6,7 +6,7 @@
  *
  * 고정하는 것:
  * - **[이동]을 눌러야 이동 범위가 깔린다** — 차례가 오면 흐름은 `menu`이고 판 클릭은 아무것도 안 한다
- * - **이동만 확인창이 없다** — 공격 · 책략 · 명상 · 대기는 전부 확인창을 지나고, 대상 없는 책략도 그렇다
+ * - **이동만 확인창이 없다**(2026-12-16 다시 — 잘못 갔으면 돌림판 끝의 [되돌리기]) — 공격 · 책략 · 명상 · 대기는 전부 확인창을 지나고, 대상 없는 책략도 그렇다
  * - [공격]은 대상이 없어도 열린다 · [취소]는 한 단계 뒤로 · 고유기술 조준의 취소는 물음으로
  * - 흐름이 내는 의도는 **언제나 `validate()`를 통과한다** — 눌렀는데 거부당하는 일이 없다
  */
@@ -14,7 +14,7 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import {
-  DUEL_CHALLENGER_PIECE, aimingSpec, advanceTime, castCandidates, castEffects, commandsFor, createBattle, legalMovesFor,
+  DUEL_CHALLENGER_PIECE, aimingSpec, advanceTime, apply, castCandidates, castEffects, commandsFor, createBattle, legalMovesFor,
   validate,
 } from '@samchess/rules';
 import type { BattleState, DuelKind, Intent, OfficerId, PieceType, RosterEntry, Side, TacticId, UnitId } from '@samchess/rules';
@@ -80,33 +80,28 @@ test('차례가 오면 명령 선택이다 — 이동 범위는 [이동]을 눌�
   assert.equal(f.activeCommand, 'move');
   const pick = f.pickCell(s, 'P1', to, null);
   assert.equal(pick.handled, true);
-  // 2026-10-09 — 칸을 누르면 장수가 미리 걸어가 서고 「이동을 확정하시겠습니까?」를 묻는다. 엔진에는 아직 안 간다
-  assert.equal(pick.intent, undefined, '칸을 눌러도 아직 의도가 안 나간다');
-  assert.deepEqual(f.pendingMove, to, '씬이 장수를 미리 세울 칸');
-  assert.equal(f.boardMode, 'move', '확정을 기다리는 동안 다른 칸을 누르면 도착지를 바꾼다');
-  assert.equal(f.activeCommand, 'move');
-  const intent = f.commit();
-  assert.deepEqual(intent, { t: 'move', to }, '[확정]이 이동을 낸다');
-  ok(s, 'P1', intent ?? undefined);
+  assert.deepEqual(pick.intent, { t: 'move', to }, '칸을 누르면 묻지 않고 곧장 간다 (2026-12-16 기획자)');
+  ok(s, 'P1', pick.intent);
   assert.equal(f.step.k, 'menu', '이동한 뒤에는 명령 선택으로 돌아온다');
-  assert.equal(f.pendingMove, null);
 });
 
-test('이동 확정의 [취소]는 위치 선택으로 — 미리 세운 장수는 출발점으로 돌아간다', () => {
+test('[되돌리기] — 이동 직후에만 켜지고, 누르면 확인 없이 곧장 의도가 나간다 (2026-12-16 기획자)', () => {
   const s = control(fresh(3), unitOf(fresh(3), 'P1', 'King'));
   const f = new CommandFlow();
   f.sync(s);
-  f.press('move', s, 'P1');
-  const [a, b] = legalMovesFor(s, s.activeUnit!);
-  f.pickCell(s, 'P1', a!, null);
-  f.cancel();
-  assert.equal(f.step.k, 'move', '한 단계 뒤로 — 다시 칸을 고른다');
-  assert.equal(f.pendingMove, null, '미리보기가 걷힌다');
-  if (b) {
-    f.pickCell(s, 'P1', a!, null);
-    f.pickCell(s, 'P1', b, null);
-    assert.deepEqual(f.pendingMove, b, '확정을 기다리는 중에 다른 칸을 누르면 도착지가 바뀐다');
-  }
+  assert.equal(f.enabled(s, 'P1').undoMove, false, '이동 전에는 꺼져 있다');
+  assert.equal(f.press('undoMove', s, 'P1'), null);
+  const home = { ...s.units[s.activeUnit!]!.pos };
+  const moved = apply(s, 'P1', { t: 'move', to: legalMovesFor(s, s.activeUnit!)[0]! }).state;
+  f.sync(moved);
+  assert.equal(f.enabled(moved, 'P1').undoMove, true);
+  const intent = f.press('undoMove', moved, 'P1');
+  assert.deepEqual(intent, { t: 'undoMove' });
+  const back = apply(moved, 'P1', intent!).state;
+  f.sync(back);
+  assert.deepEqual(back.units[back.activeUnit!]!.pos, home);
+  assert.equal(f.enabled(back, 'P1').undoMove, false);
+  assert.equal(f.enabled(back, 'P1').move, true, '다시 움직일 수 있다');
 });
 
 test('이동 중 후보가 아닌 칸(장수가 선 칸)은 살펴보기로 넘긴다 · [취소]는 명령 선택으로', () => {
@@ -148,6 +143,7 @@ test('[공격]은 대상이 없어도 열린다 — 사거리만 보이고 의�
   assert.equal(f.enabled(s, 'P1').attack, true);
   f.press('attack', s, 'P1');
   assert.equal(f.boardMode, 'attack');
+  assert.deepEqual(f.step, { k: 'none', side: 'enemy', range: 'attack' }, '꼬마가 「적이 없군.」이라 말하는 걸음 (2026-12-16 기획자)');
 });
 
 test('공격 → 대상 → 확인창 → [확인]이 엔진이 받는 의도다 · [취소]는 대상 선택으로', () => {
@@ -501,25 +497,22 @@ function tangYak(rockAt: { x: number; y: number }, held = 'tang-yak'): BattleSta
 /*
  * 탕약은 **자기 자신도 대상**이라(엔진의 `allyOne` — 거리 0) 후보가 비는 일이 드물다. 「없다」는 폭약(8방향 내 적 1명)으로 잰다.
  */
-test('폭약 — 둘레에 적이 없어도 [아이템]은 열리고, 조준은 [공격]처럼 「범위 안에 적이 없습니다」', () => {
+test('폭약 — 둘레에 적이 없어도 [아이템]은 열리고, 누르면 꼬마가 「적이 없군.」이라 말한다 (2026-12-16 기획자)', () => {
   const s = tangYak({ x: 15, y: 15 }, 'pok-yak');
   const f = new CommandFlow();
   f.sync(s);
   assert.equal(commandsFor(s, 'P1')!.useItem, false, '엔진으로는 지금 쓸 수 없다');
   assert.equal(f.enabled(s, 'P1').useItem, true, '그래도 연다 — 「없다」를 들으러');
   f.press('useItem', s, 'P1');
-  f.pickItem(s, 'P1');
-  assert.equal(f.step.k, 'aim');
+  assert.deepEqual(f.step, { k: 'none', side: 'enemy', range: 1 });
   assert.equal(f.aimRadius, 1, '둘레 1칸 — 카메라가 판 전체로 물러나지 않는다');
-  assert.deepEqual(f.step.k === 'aim' ? [f.step.targets.length, f.step.side] : [], [0, 'enemy']);
 });
 
 test('탕약 — 옆에 다친 아군이 있으면 골라서 확인창 → 엔진이 받는 의도', () => {
   const s = tangYak({ x: 11, y: 10 });
   const f = new CommandFlow();
   f.sync(s);
-  f.press('useItem', s, 'P1');
-  f.pickItem(s, 'P1');
+  f.press('useItem', s, 'P1');   // 목록 없이 곧장 조준 — 들고 가는 아이템은 하나뿐이다 (2026-12-16 기획자)
   const rock = unitOf(s, 'P1', 'Rock');
   assert.ok(f.step.k === 'aim' && f.step.targets.includes(rock));
   assert.equal(f.pickUnit(rock).handled, true);
@@ -533,7 +526,6 @@ test('탕약 — 자기 칸을 눌러도 조준된다(자신 포함, 2026-10-15 
   const f = new CommandFlow();
   f.sync(s);
   f.press('useItem', s, 'P1');
-  f.pickItem(s, 'P1');
   assert.ok(f.step.k === 'aim' && f.step.targets.includes(king), '후보에 자신이 있다');
   assert.equal(f.pickCell(s, 'P1', s.units[king]!.pos, king).handled, true, '판에서 자기 칸을 누른다');
   const intent = f.commit();
@@ -570,8 +562,9 @@ test('튜토리얼 잠금 — 켠 명령만 켜지고, 이동 칸은 정해 둔 
   flow.press('move', s, TUTORIAL_HUMAN_SIDE);
   const other = legalMovesFor(s, me).find((p) => p.x !== step.moveTo!.x || p.y !== step.moveTo!.y)!;
   assert.equal(flow.pickCell(s, TUTORIAL_HUMAN_SIDE, other, null).handled, false);
-  assert.equal(flow.pickCell(s, TUTORIAL_HUMAN_SIDE, step.moveTo!, null).handled, true);
-  ok(s, TUTORIAL_HUMAN_SIDE, flow.commit());
+  const pick = flow.pickCell(s, TUTORIAL_HUMAN_SIDE, step.moveTo!, null);
+  assert.equal(pick.handled, true);
+  ok(s, TUTORIAL_HUMAN_SIDE, pick.intent);
 
   // 대본이 끝나면 잠금을 푼다 — 엔진의 이동 칸 그대로
   flow.setLimit(null);

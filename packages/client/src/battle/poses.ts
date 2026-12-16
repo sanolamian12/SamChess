@@ -23,7 +23,7 @@ import { VISUAL_EFFECTS, tacticById } from '@samchess/data';
 import type { BattleEvent, BattleState, Side, StatusId, UnitId, Vec2 } from '@samchess/rules';
 import { BURN_REASON, ROUT_REASON } from '@samchess/meta';
 import { ringsOfKind } from './visualEffect.ts';
-import { CameraTrack, EMPTY_TRACK, SCALE_FIT, SCALE_FOCUS, type CameraCue } from './camera.ts';
+import { CameraTrack, EMPTY_TRACK, FOCUS_CELLS, SCALE_FIT, SCALE_FOCUS, type CameraCue } from './camera.ts';
 
 // 시트의 칸 번호 · 칸 크기는 `animSheet.ts`에 있다 — 메뉴 화면(`OfficerActionArt`)도 같은 표를 읽게 Phaser 없는 파일로 뗐다(2026-11-16)
 export { ANIM, FRAME_COUNT, FRAME_H, FRAME_ORIGIN_Y, FRAME_SIZE, FRAME_W, POSE } from './animSheet.ts';
@@ -335,6 +335,11 @@ export interface PlanFrom {
    */
   intro?: boolean;
   /**
+   * 내 차례에 내가 고른 이동 — 판 전체로 안 물러나고 **비추던 자리 그대로** 곧장 걷는다 (2026-12-16). 확대한 화면 밖까지 가는
+   * 이동만 판 전체로 본다
+   */
+  walkHere?: boolean;
+  /**
    * 차례를 받으면 카메라가 먼저 가서 비추는 진영 — 내 진영, 자동 포커스가 켜져 있을 때만(2026-11-20 기획자). 평상 동작은 카메라가
    * 닿은 뒤에 한다 — 예전엔 판 전체에서 평상 동작을 다 하고 나서야 카메라가 다가가 동작이 안 보였다. 상대 진영은 안 비춘다 —
    * 비췄다 판 전체로 물러났다 다음 행동에서 다시 다가가 출렁인다.
@@ -386,12 +391,6 @@ export class PoseDirector {
   private soundCursor = 0;
   private hide: HideCue[] = [];
   private reveal: RevealCue[] = [];
-  /**
-   * **이동 미리보기** (2026-10-09) — 내가 칸을 누르면 장수가 그 칸까지 걸어가 서고 「이동을 확정하시겠습니까?」를 묻는다.
-   * 엔진에는 아직 아무것도 안 보냈다 — [취소]면 이것만 지우면 출발점으로 돌아간다. [확정]으로 온 `moved`는
-   * 이미 걸어간 길이라 다시 걷지 않는다(`plan()`의 `moved`).
-   */
-  private pv: { unit: UnitId; fromX: number; to: Vec2; path: Vec2[]; t: number } | null = null;
   private timing: EventTiming = { start: [], effect: [] };
 
   /** 연출이 도는 중인가. 도는 동안은 입력도 시간도 멈춘다. */
@@ -402,16 +401,6 @@ export class PoseDirector {
     for (const c of this.reveal) if (this.t < c.at + REVEAL_FLASH_MS) return true;
     return false;
   }
-
-  /** 장수를 `to`까지 미리 걸려 세운다 — 계획(`plan`)과 따로 돈다 */
-  preview(unit: UnitId, from: Vec2, to: Vec2): void {
-    this.pv = { unit, fromX: from.x, to: { ...to }, path: pathCells(from, to), t: 0 };
-  }
-
-  clearPreview(): void { this.pv = null; }
-
-  /** 미리보기 장수가 아직 걷는 중인가 — 씬이 그동안 매 프레임 다시 그린다 */
-  get previewWalking(): boolean { return this.pv !== null && this.pv.t < this.pv.path.length * STEP_MS; }
 
   /** 이번 계획에서 이벤트마다 화면에 일어나는 시각 (`EventTiming`) */
   get eventTiming(): EventTiming { return this.timing; }
@@ -595,14 +584,18 @@ export class PoseDirector {
       const ev = events[i]!;
       switch (ev.e) {
         case 'moved': {
-          // 미리보기로 이미 걸어가 서 있다 — 확정한 것을 다시 걷지 않는다
-          if (this.pv?.unit === ev.unit && this.pv.to.x === ev.to.x && this.pv.to.y === ev.to.y) {
-            actStart = cursor;
-            face(ev.unit, cursor, ev.from.x, ev.to.x);   // 미리보기가 돌려세운 쪽을 이어받는다
-            break;
+          // [되돌리기] — 걷지 않고 순간 돌아간다(2026-12-16 기획자). 자리는 상태가 이미 출발 칸이라 할 일이 없다
+          if (ev.undo) { actStart = cursor; break; }
+          // 내 차례에 내가 고른 이동은 **비추던 자리 그대로** 곧장 걷는다(2026-12-16 — 이동 확정 창이 있을 때의 미리보기 걸음과 같다).
+          // 카메라는 도착한 뒤에 그 칸으로 간다(`BattleScene.wantedCue`의 5). 확대한 화면 밖까지 가는 이동(감녕 · 여포)만 판 전체
+          if (from.walkHere && Math.max(Math.abs(ev.from.x - ev.to.x), Math.abs(ev.from.y - ev.to.y)) <= FOCUS_CELLS / 2) {
+            const cue: CameraCue = { from: cursor, scale: SCALE_FOCUS, cell: { ...ev.from }, cells: FOCUS_CELLS };
+            cues.push(cue);
+            lastCue = cue;
+          } else {
+            introduce(ev.unit, ev.from); // 먼저 그 장수(출발점)를 비추고 1초
+            look(SCALE_FIT);            // 이동은 판 전체 — 어디서 어디로 갔는지가 보여야 한다
           }
-          introduce(ev.unit, ev.from); // 먼저 그 장수(출발점)를 비추고 1초
-          look(SCALE_FIT);            // 이동은 판 전체 — 어디서 어디로 갔는지가 보여야 한다
           // 발소리는 **줌아웃이 끝나고 실제로 걷기 시작하는 시각**에 튼다 — 이벤트가
           // 도착한 즉시 틀면 카메라가 아직 도착하지 않았는데 소리만 먼저 난다.
           soundCues.push({ at: cursor, k: 'moveStart', ev });
@@ -909,7 +902,6 @@ export class PoseDirector {
     this.timing = { start: evStart, effect: evEffect };
     // 맞는 쪽의 돌아섬(`hitAt`)이 다음 행동의 것보다 늦을 수도 있다 — 시각순으로 둔다(`facingOf`는 마지막 것을 고른다)
     this.turns = turnCues.sort((a, b) => a.at - b.at);
-    this.pv = null;
     this.t = 0;
     // HP 큐만 있고 자세가 없는 경우가 있다 — 도트 정산이 그렇다. 그때도 게이지가
     // 제때 움직이도록 그 시각까지는 계획이 살아 있어야 한다.
@@ -943,16 +935,13 @@ export class PoseDirector {
 
   update(deltaMs: number): void {
     if (this.tracks.size > 0) this.t += deltaMs;
-    if (this.pv) this.pv.t += deltaMs;
   }
 
   /**
-   * 지금 바라보는 쪽 (`Facing`, **판 방향** — 화면 방향은 `screenDir`가 낸다). 미리보기로 걷는 장수는 도착지 쪽, 그 밖은 이번 계획에서 이미 지난
+   * 지금 바라보는 쪽 (`Facing`, **판 방향** — 화면 방향은 `screenDir`가 낸다). 이번 계획에서 이미 지난
    * 마지막 돌아섬 — 없으면 기억해 둔 쪽.
    */
   facingOf(unit: UnitId): Facing {
-    const pv = this.pv;
-    if (pv?.unit === unit && pv.to.x !== pv.fromX) return pv.to.x > pv.fromX ? 1 : -1;
     let dir = this.facing.get(unit) ?? this.restFacing;
     for (const c of this.turns) {
       if (c.at > this.t) break;
@@ -969,9 +958,6 @@ export class PoseDirector {
 
   /** 지금 보여줄 칸. 덮는 구간이 없으면 평상이다 — 구간 사이의 빈틈도 평상이다. */
   frameOf(unit: UnitId): number {
-    if (this.pv?.unit === unit) {
-      return this.previewWalking ? ANIM.walk[Math.floor(this.pv.t / WALK_FRAME_MS) % ANIM.walk.length]! : POSE.idle;
-    }
     const tr = this.tracks.get(unit);
     if (!tr) return POSE.idle;
     for (const seg of tr.segs) if (this.t >= seg.from && this.t < seg.until) return segFrame(seg, this.t - seg.from);
@@ -983,10 +969,6 @@ export class PoseDirector {
    * **부드럽게 보간하지 않는다.** 한 칸에 STEP_MS 씩 머물다 다음 칸으로 뛴다.
    */
   cellOf(unit: UnitId): Vec2 | null {
-    if (this.pv?.unit === unit) {
-      const i = Math.min(this.pv.path.length - 1, Math.floor(this.pv.t / STEP_MS));
-      return this.pv.path[i] ?? this.pv.to;
-    }
     const tr = this.tracks.get(unit);
     if (!tr) return null;
     // 연출이 시작되기 전에는 **붙들어 둔 자리**(이동의 출발점)를 보여준다.
@@ -1026,7 +1008,6 @@ export class PoseDirector {
     this.reveal = [];
     this.timing = { start: [], effect: [] };
     this.settleFacing();      // 연출은 버려도 돌아선 쪽은 결과로 남긴다
-    this.pv = null;
     this.t = 0;
   }
 }

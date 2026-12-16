@@ -5,7 +5,7 @@
  *
  * | 걸음 | 뜨는 것 (`data-view`) |
  * |---|---|
- * | 내가 신청받았다(`answering`) | 라벨 그림 · 명판 제목 · 양쪽 판(합 화면의 것) · 예보(`offerForecast`) · 남은 초 · [거절] [수락] (`offer`) |
+ * | 내가 신청받았다(`answering`) | 라벨 그림 · 명판 제목 · 양쪽 판(합 화면의 것) · 예보(`offerForecast`) · 남은 초 · [거절 (상대방이 승리)] — 가만두면 수락 (`offer`) |
  * | 내가 걸고 답을 기다린다 | 「…의 답을 기다립니다」 (`wait`) |
  * | 합 | 배경 · 양쪽 초상 · [북] 이름 [무력|지력] 값 · [전의|정신력] 게이지 · 「제 n 합」 · 3 · 2 · 1 · 패 셋 · [도망] (`round`) |
  * | 공개 · 끝 | 두 패가 가운데서 부딪힌다(섬광 · 금빛 먹물) · 결과 한 줄 → 끝이면 승패 · 보상 한 줄 (`round` + `data-reveal`) |
@@ -277,18 +277,16 @@ export class DuelLayer {
       const banner = el('div', 'dl-of-banner');
       banner.style.backgroundImage = `url(duel/label-${d.kind}.jpg)`;
       const sides = el('div', 'dl-sides');
-      sides.append(this.sideCard(state, defender, d, 'me', true), this.sideCard(state, challenger, d, 'foe', false));
+      sides.append(offerCard(state, defender, d.kind, 'me'), offerCard(state, challenger, d.kind, 'foe'));
       box.append(banner,
         text('div', 'dl-title', t('duel.offer.title', { who, j: josaOf(who, '이가'), kind: kindName, o: josaOf(kindName, '을를') })),
         sides, ...offerForecast(state, defender, challenger.id, d.kind),
-        text('div', 'dl-note dl-refuse-note', t('duel.offer.refuseNote', { who })));
+        text('div', 'dl-note', t('duel.offer.autoAccept')));
       this.timerEl = text('div', 'dl-timer', '');
-      box.append(this.timerEl, text('div', 'dl-note', t('duel.offer.timeout')));
+      box.append(this.timerEl);
+      // 단추는 [거절] 하나 — 10초 안에 거절하지 않으면 받은 것이고 대리(AI)로 시작한다. 사람이 패를 내는 순간 대리는 풀린다 (2026-12-16 기획자)
       const row = el('div', 'dl-buttons');
-      row.append(
-        btn('refuse', t('duel.offer.refuse'), () => this.on.answer(false), busy),
-        btn('accept', t('duel.offer.accept'), () => this.on.answer(true), busy, 'go'),
-      );
+      row.append(btn('refuse', t('duel.offer.refuse'), () => this.on.answer(false), busy));
       box.append(row);
       this.root.replaceChildren(box);
       return;
@@ -299,9 +297,10 @@ export class DuelLayer {
       const banner = el('div', 'dl-of-banner');
       banner.style.backgroundImage = `url(duel/label-${d.kind}.jpg)`;
       const sides = el('div', 'dl-sides');
-      sides.append(this.sideCard(state, challenger, d, 'me', true), this.sideCard(state, defender, d, 'foe', false));
+      sides.append(offerCard(state, challenger, d.kind, 'me'), offerCard(state, defender, d.kind, 'foe'));
+      // 승패 밑의 빈 줄은 받는 팝업의 「거절하지 않으면 …」 자리 — 두 팝업의 높이가 같다 (2026-12-16 기획자)
       box.append(banner, text('div', 'dl-title', t('duel.offer.wait', { who: whoOf(state, defender.id) })),
-        sides, ...offerForecast(state, challenger, defender.id, d.kind));
+        sides, ...offerForecast(state, challenger, defender.id, d.kind), text('div', 'dl-note', '\u00a0'));
       this.timerEl = text('div', 'dl-timer', '');
       box.append(this.timerEl, text('div', 'dl-deciding', t('duel.offer.deciding')));
       this.root.replaceChildren(box);
@@ -716,7 +715,7 @@ function bubble(cls: string, kind: 'hit' | 'turn' | 'end' | 'tie', value: string
 
 /**
  * 받는 팝업의 예보 — 누가 공격권을 쥐고 시작하나 · 승 · 패 · 결판 없음 세 칸(「몇 번 맞으면 0」 줄은 2026-11-07 기획자가 뺐다). 숫자는 엔진(`duelForecast`)이 낸다.
- * 세 칸의 이름은 `duel.confirm.odds`(「승 · 패 · 결판 없음」)를 가운뎃점으로 갈라 쓴다 — 열 언어 모두 `·` · `・`로 잇는다. 안 갈리면 한 줄로.
+ * 세 칸의 이름은 `duel.confirm.odds`(「승 · 패 · 무」)를 가운뎃점으로 갈라 쓴다 — 열 언어 모두 `·` · `・`로 잇는다. 안 갈리면 한 줄로.
  */
 function offerForecast(state: BattleState, me: UnitState, foeId: UnitId, kind: DuelKind): HTMLElement[] {
   const f = duelForecast(state, me.id, foeId, kind);
@@ -746,6 +745,25 @@ function offerForecast(state: BattleState, me: UnitState, foeId: UnitId, kind: D
     odds.append(text('span', 'dl-odd-k', t('duel.confirm.odds')), text('b', 'dl-odd-v', vals.map(([, v]) => pct(v)).join(' · ')));
   }
   return [holder, odds];
+}
+
+/**
+ * 받는 · 기다리는 팝업의 한쪽 (2026-12-16 기획자) — 초상 · 이름 · [전의|정신력 값] [무력|지력 값].
+ * 합 화면의 카드(`sideCard`)와 달리 게이지 막대 · 북이 없다 — 긴 이름(다국어)이 한 줄을 다 쓰고, 누가 공격권을 쥐는지는 아랫줄이 말한다
+ */
+function offerCard(state: BattleState, u: UnitState, kind: DuelKind, cls: 'me' | 'foe'): HTMLElement {
+  const card = el('div', `dl-side ${cls}`);
+  card.dataset.unit = u.id;
+  card.dataset.side = u.side;
+  const stat = document.createElement('img');
+  stat.className = 'dl-stat-icon';
+  stat.src = `icons/stat-${kind === 'duel' ? 'might' : 'intellect'}.png`;
+  stat.alt = stat.title = t(`duel.stat.${kind}`);
+  const line = el('div', 'dl-of-stats');
+  line.append(gameIconEl(kind === 'duel' ? 'stat-morale' : 'stat-mental', t(`duel.gauge.${kind}`)), text('b', '', String(gaugeOf(u, kind))),
+    stat, text('b', '', String(statOf(u, kind))));
+  card.append(portrait(u), text('div', 'dl-name', whoOf(state, u.id)), line);
+  return card;
 }
 
 function portrait(u: UnitState): HTMLElement {

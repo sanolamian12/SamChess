@@ -68,6 +68,8 @@ export function BattleStage(): React.JSX.Element {
         <div id="log" />      {/* 시스템 메시지 — 판 왼쪽 위 3줄 + [...] (pptx 98쪽, `ui/systemLog.ts`) */}
         <div id="ctx-prep" /> {/* 배치 · 정찰 — 판 한가운데 단추 하나 + 양옆 파란 꺾쇠: [준비완료|전투 시작] · [책략 확인] · [순서 보기] · [고유기술 보기] (`ui/deployPanel.ts`) */}
         <div id="prepcount" /> {/* 판 가운데 카운트 「N초 전」 — 단추와 지도 바닥 사이 (`ui/deployPanel.ts`) */}
+        <div id="nofoe" hidden /> {/* 말풍선 「적이 없군.」 — 지금 차례 꼬마의 오른쪽 위 (2026-12-16 기획자, `BattleScene.placeNoFoe`) */}
+        <div id="aimtip" hidden /> {/* 「대상을 선택해주세요」 — 지도 높이의 3/4 (2026-12-16 기획자, `BattleScene.placeAimTip`) */}
         <div id="askpop">     {/* 물음 팝업 — 묻는 것 · 고르는 것 · 확인창 (전투 화면 개편 2 · 4단계, `ui/contextPanel.ts`) */}
           <div id="ctx-flow" />
         </div>

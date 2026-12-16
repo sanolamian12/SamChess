@@ -150,6 +150,8 @@ export function canCast(
  */
 export interface Commands {
   move: boolean;
+  /** 방금 한 이동을 되돌릴 수 있다 (`TurnProgress.undo`) */
+  undoMove: boolean;
   attack: boolean;
   /**
    * [공격]을 **눌러 열 수 있다** — 칠 대상이 없어도 사거리를 보고 「대상이 없다」를 듣는다
@@ -193,6 +195,7 @@ export function commandsFor(state: BattleState, side: Side): Commands | null {
 
   return {
     move: legalMovesFor(state, unit.id).some((to) => can({ t: 'move', to })),
+    undoMove: can({ t: 'undoMove' }),
     attack: legalTargetsFor(state, unit.id).some((id) => can({ t: 'attack', targets: [id] })),
     attackOpen: !state.activeTurn?.acted && unit.control?.mode !== 'moveOnly',
     meditate: can({ t: 'meditate' }),

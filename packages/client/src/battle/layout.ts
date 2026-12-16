@@ -148,6 +148,9 @@ export const COLOR = {
   attackHint: 0xc0524f,
   /** 책략 조준 — 대상 후보 */
   aimHint: 0x9b6bd0,
+  /** 조준 후보 꼬마의 네온 — 적 붉은 · 아군 초록 (2026-12-16 기획자) */
+  neonFoe: 0xff2a1a,
+  neonAlly: 0x2fe05a,
   /** 튜토리얼 「다음에 누를 곳」 깜빡임 — 초록 (2026-11-29 기획자, 그전 금빛. 누르라고 이끄는 빛은 초록 · `style.css`의 `.tut-hint`와 같은 색) */
   tutGlow: 0x3ddc6a,
   /** 배지 — 버프(파랑) · 디버프(빨강) · 고유기술(금) */

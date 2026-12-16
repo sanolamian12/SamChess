@@ -764,6 +764,11 @@ export interface TurnProgress {
    * 셋 중 하나만이다. 대결 뒤에도 차례는 이어지지만(R17) 고유기술은 못 쓴다.
    */
   challenged?: true;
+  /**
+   * 이동을 되돌리면 돌아갈 칸 (2026-12-16 기획자 — 이동 확정을 묻지 않는 대신). **이동이 자리 말고 아무것도 안 바꿨고 그 뒤로 아무것도
+   * 안 했을 때만** 있다 — 철조망을 밟았거나 · 한 번뿐인 자유이동을 썼거나 · 군량고에 들어갔으면 되돌릴 수 없다.
+   */
+  undo?: Vec2;
 }
 
 /** 일기토(가위바위보 · 무력) · 설전(1 ~ 3 숫자 · 지력) */
@@ -988,6 +993,8 @@ export type Intent =
   | { t: 'deploy'; placements: { unit: UnitId; pos: Vec2 }[] }
   | { t: 'ready' }
   | { t: 'move'; to: Vec2 }
+  /** 방금 한 이동을 되돌린다 — 이동 전의 차례로 돌아가 다시 움직일 수 있다 (`TurnProgress.undo`) */
+  | { t: 'undoMove' }
   | { t: 'attack'; targets: UnitId[] }
   | { t: 'castTactic'; tactic: TacticId; target?: Vec2 | UnitId }
   | { t: 'meditate' }
@@ -1040,8 +1047,8 @@ export type BattleEvent =
    * 화면이 「(2/3)」를 이 값에서 읽는다 — 세는 곳이 둘이면 언젠가 어긋난다.
    */
   | { e: 'turnSkipped'; by: Side; count: number }
-  /** `pushed` — 개산대부에 밀려났다(제 걸음이 아니다) */
-  | { e: 'moved'; unit: UnitId; from: Vec2; to: Vec2; pushed?: true }
+  /** `pushed` — 개산대부에 밀려났다(제 걸음이 아니다) · `undo` — 이동을 되돌렸다 */
+  | { e: 'moved'; unit: UnitId; from: Vec2; to: Vec2; pushed?: true; undo?: true }
   /**
    * 병기의 베리어가 데미지를 받아냈다. `to`가 남은 베리어다 —
    * 화면이 회색 막대를 이 값으로 그린다. **`hpChanged`와 따로 온다**:

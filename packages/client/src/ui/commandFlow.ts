@@ -10,16 +10,17 @@
  *        │        ─일기토 · 설전→ (상대 고르기) → [확인] → 제출   ← GDD §3.11 — 붙은 적이 둘 이상일 때만 고른다
  *        │미사용
  *        ▼
- *  [명령 선택] ─이동→ [위치 선택] ─칸→ [확정] → 제출         (2026-10-09 — 칸을 누르면 장수가 미리 걸어가 서고 묻는다)
- *             ─공격→ [대상 선택] ─적→ [확인] → 제출
+ *  [명령 선택] ─이동→ [위치 선택] ─칸→ 제출                  (2026-12-16 — 묻지 않는다. 잘못 갔으면 [되돌리기])
+ *             ─공격→ [대상 선택] ─적→ [확인] → 제출          (칠 적이 없으면 「적이 없군.」 — `none`)
  *             ─책략→ [목록] → (조준) → [확인] → 제출
- *             ─아이템→ [목록 한 줄] → (조준) → [확인] → 제출
+ *             ─아이템→ (조준) → [확인] → 제출                (2026-12-16 — 목록을 걷었다, 한 장수에 하나뿐이다)
  *             ─명상 / 대기→ [확인] → 제출
+ *             ─되돌리기→ 제출                                (이동 직후에만)
  * ```
  *
  * 2026-10-06 기획자 확정(`docs/전투UI개편/설계.md` §3 「4단계 확정 일곱」):
  * **[이동]을 눌러야 이동 범위가 깔린다** · **[공격]은 대상이 없어도 열린다** · **대상 없는 책략·아이템도
- * 확인창을 거친다** · 아이템도 **목록 한 줄**을 거친다 · [취소]는 **한 단계 뒤로**(고유기술 조준의 취소는 물음으로).
+ * 확인창을 거친다** · [취소]는 **한 단계 뒤로**(고유기술 조준의 취소는 물음으로).
  *
  * **켜짐 · 후보 · 숫자는 전부 엔진이 낸다** — `commandsFor` · `castCandidates` · `aimingSpec`.
  * 화면이 「누가 대상이 될 수 있나」를 스스로 판단하면 서버와 조용히 어긋난다. 그래서 판에 칠해진 칸은
@@ -35,8 +36,8 @@ import {
 } from '@samchess/rules';
 import type { BattleState, CastKind, Commands, DuelKind, Intent, Side, TacticId, UnitId, Vec2 } from '@samchess/rules';
 
-/** 명령 판의 여섯 칸 (pptx 94쪽 — 이동 · 공격 / 명상 · 책략 / 아이템 · 대기) */
-export const COMMANDS = ['move', 'attack', 'meditate', 'castTactic', 'useItem', 'endTurn'] as const;
+/** 명령 일곱 칸 (pptx 94쪽의 여섯 + [되돌리기] — 2026-12-16 기획자, 이동 확정을 묻는 대신) */
+export const COMMANDS = ['move', 'attack', 'meditate', 'castTactic', 'useItem', 'endTurn', 'undoMove'] as const;
 export type Command = typeof COMMANDS[number];
 
 /** 판 클릭이 무엇으로 해석되는지 — 씬이 하이라이트 · 카메라를 고르는 데 쓴다 */
@@ -62,8 +63,6 @@ export interface Aim {
 
 /** 확인창에 올라간 것 */
 export type Confirm =
-  /** 이동 — 칸을 누르면 장수가 미리 걸어가 서고(씬의 미리보기) 확정을 묻는다. [취소]면 출발점으로 (2026-10-09) */
-  | { k: 'move'; to: Vec2 }
   | { k: 'attack'; target: UnitId }
   /** 책략 · 아이템 · **대상을 고르는 고유기술**(2026-10-24 기획자 — 「누구에게 무엇을 시전합니다」를 묻는다) */
   | { k: 'cast'; kind: CastKind; tactic?: TacticId | undefined; target?: Vec2 | UnitId | undefined }
@@ -79,7 +78,13 @@ export type Step =
   | { k: 'menu' }
   | { k: 'move' }
   | { k: 'attack' }
-  | { k: 'list'; kind: 'tactic' | 'item' }
+  /** 책략 목록 — 아이템은 장수마다 하나뿐이라 목록 없이 곧장 조준 · 확인으로 간다 (2026-12-16 기획자) */
+  | { k: 'list'; kind: 'tactic' }
+  /**
+   * 범위 안에 겨눌 장수가 없다 — 꼬마가 「적이 없군.」이라 말하는 동안(1.7초쯤)만 서고 씬이 `toMenu()`로 물린다 (2026-12-16 기획자 —
+   * 「공격 범위 안에 적이 없습니다」 창을 갈음). 그동안 닿는 범위는 그대로 칠해 둔다(`range`)
+   */
+  | { k: 'none'; side: 'ally' | 'enemy'; range: 'attack' | number }
   | Aim
   | ChallengeAim
   /** `back`은 [취소]가 돌아갈 자리이자, 확인창이 떠 있는 동안 판 클릭이 해석되는 자리다 */
@@ -107,7 +112,7 @@ export interface CommandLimit {
    * 이 단계가 끝나는 때(튜토리얼 `GuidePhase.until`) — 닿으면 다음 안내가 뜰 때까지 **아무것도 안 띄운다**(`spent`).
    * 안내 층은 0.12초마다 살피므로, 그 틈에 지난 단계의 잠금으로 돌림판이 번쩍였다(2026-12-03 기획자, 관우 판)
    */
-  readonly until?: 'moved' | 'skill' | undefined;
+  readonly until?: 'moved' | 'undone' | 'skill' | undefined;
 }
 
 /**
@@ -120,7 +125,6 @@ export type Hint =
   | { at: 'challenge'; kind: DuelKind }
   | { at: 'bitter'; yes: boolean }
   | { at: 'tactic'; id: TacticId }
-  | { at: 'item' }
   | { at: 'cell'; cell: Vec2 }
   | { at: 'unit'; unit: UnitId }
   | { at: 'commit' };
@@ -161,7 +165,8 @@ export class CommandFlow {
   /** 튜토리얼 단계가 끝났다(이동을 마쳤다 · 고유기술을 썼다) — 다음 안내가 잠금을 갈 때까지 명령을 띄우지 않는다 */
   spent(state: BattleState): boolean {
     const u = this.limitNow?.until;
-    return (u === 'moved' && !!state.activeTurn?.moved) || (u === 'skill' && !!state.activeTurn?.usedUniqueSkill);
+    return (u === 'moved' && !!state.activeTurn?.moved) || (u === 'undone' && state.activeTurn?.moved === false)
+      || (u === 'skill' && !!state.activeTurn?.usedUniqueSkill);
   }
 
   /**
@@ -237,6 +242,7 @@ export class CommandFlow {
     const masked = {
       ...c,
       move: c.move && on('move'),
+      undoMove: c.undoMove && on('undoMove'),
       // 칠 장수를 정했으면 「칠 수 있다」도 그 장수 기준 — 안 닿으면 비상구([대기])가 열린다
       attack: c.attack && on('attack')
         && (!lim.target || (!!state.activeUnit && this.attackTargets(state, state.activeUnit).includes(lim.target))),
@@ -257,10 +263,19 @@ export class CommandFlow {
     // 켠 것이 하나도 없는 잠금(안내 창이 떠 있다)은 그대로 둔다 — 그때는 정말로 아무것도 못 누른다
     if (lim.allow.size > 0
       && !masked.move && !masked.attack && !masked.meditate && !masked.castTactic && !masked.useItem && !masked.unique
-      && !masked.duel && !masked.debate) {
+      && !masked.duel && !masked.debate && !masked.undoMove) {
       masked.endTurn = c.endTurn;
     }
     return masked;
+  }
+
+  /**
+   * 잠금의 비상구([대기])가 열렸는가 — 안내가 켠 명령 가운데 지금 할 수 있는 것이 없다(`commands`). 돌림판이 [대기]에 선다 (2026-12-15).
+   * 아이템은 차례를 끝내지 않아(2026-11-28), 기본 튜토리얼 2에서 탕약을 쓴 뒤 돌림판이 꺼진 [아이템]에 고정된 채 꺾쇠도 없어 판이 먹통이었다
+   */
+  escaping(state: BattleState, side: Side | null): boolean {
+    const lim = this.limitNow;
+    return !!lim && !lim.allow.has('endTurn') && this.commands(state, side)?.endTurn === true;
   }
 
   /** 고육지책의 짝 — 살아 있으면 그 id */
@@ -341,6 +356,7 @@ export class CommandFlow {
       castTactic: c?.castTactic ?? false,
       useItem: c?.useItemOpen ?? false,
       endTurn: c?.endTurn ?? false,
+      undoMove: c?.undoMove ?? false,
     };
   }
 
@@ -377,7 +393,6 @@ export class CommandFlow {
       }
       case 'list': {
         const c = this.commands(state, side);
-        if (s.kind === 'item') return c?.useItemOpen ? { at: 'item' } : null;
         const usable = state.units[active]!.tactics.filter((id) => c?.tactics[id]);
         return usable.length === 1 ? { at: 'tactic', id: usable[0]! } : null;
       }
@@ -386,7 +401,7 @@ export class CommandFlow {
         const t = s.targets[0]!;
         return typeof t === 'string' ? { at: 'unit', unit: t } : { at: 'cell', cell: t };
       }
-      case 'challenge': return null;
+      case 'challenge': case 'none': return null;
       case 'confirm': return { at: 'commit' };
     }
   }
@@ -397,9 +412,11 @@ export class CommandFlow {
     switch (s.k) {
       case 'move': return 'move';
       case 'attack': return 'attack';
-      case 'list': return s.kind === 'tactic' ? 'castTactic' : 'useItem';
+      case 'list': return 'castTactic';
+      case 'none': return s.range === 'attack' ? 'attack' : 'useItem';
       case 'aim': return s.kind === 'tactic' ? 'castTactic' : s.kind === 'item' ? 'useItem' : null;
-      case 'confirm': return s.c.k === 'meditate' ? 'meditate' : s.c.k === 'endTurn' ? 'endTurn' : null;
+      case 'confirm': return s.c.k === 'meditate' ? 'meditate' : s.c.k === 'endTurn' ? 'endTurn'
+        : s.c.k === 'cast' && s.c.kind === 'item' ? 'useItem' : null;
       default: return null;
     }
   }
@@ -407,6 +424,7 @@ export class CommandFlow {
   /** 판 클릭이 해석되는 자리. 확인창이 떠 있으면 그 뒤의 자리(다른 대상을 누르면 바꿔 고른다) */
   get boardMode(): BoardMode {
     const s = this.stepNow.k === 'confirm' ? this.stepNow.back : this.stepNow;
+    if (s.k === 'none') return s.range === 'attack' ? 'attack' : 'aim';
     return s.k === 'move' ? 'move' : s.k === 'attack' ? 'attack' : s.k === 'aim' || s.k === 'challenge' ? 'aim' : 'idle';
   }
 
@@ -428,14 +446,20 @@ export class CommandFlow {
     });
   }
 
-  /** 확정을 기다리는 이동의 도착 칸 — 씬이 장수를 거기 미리 세운다 */
-  get pendingMove(): Vec2 | null {
-    return this.stepNow.k === 'confirm' && this.stepNow.c.k === 'move' ? this.stepNow.c.to : null;
+  /** 일기토 · 설전의 상대를 고르는 중인가 — 상대는 언제나 이웃 칸이라 카메라가 판 전체로 물러나지 않는다 (2026-12-16 기획자) */
+  get choosingFoe(): boolean { return this.stepNow.k === 'challenge'; }
+
+  /** 장수를 고르는 중이면 그 후보들 — 씬이 적은 붉은 · 아군은 초록 네온을 씌운다 (2026-12-16 기획자) */
+  get aimUnits(): UnitId[] {
+    const s = this.stepNow;
+    if (s.k === 'challenge') return s.targets;
+    return s.k === 'aim' ? s.targets.filter((t): t is UnitId => typeof t === 'string') : [];
   }
 
   /** 지금 조준이 둘레 몇 칸 안으로 묶였는가 — 있으면 카메라가 판 전체로 물러나지 않는다 */
   get aimRadius(): number | null {
     const s = this.stepNow.k === 'confirm' ? this.stepNow.back : this.stepNow;
+    if (s.k === 'none') return typeof s.range === 'number' ? s.range : null;
     return s.k === 'aim' && s.radius !== undefined ? s.radius : null;
   }
 
@@ -449,18 +473,26 @@ export class CommandFlow {
 
   // ── 누름 ─────────────────────────────────────────────────────
 
-  /** 명령 칸을 눌렀다. 눌려 있는 칸을 다시 누르면 명령 선택으로 돌아간다 */
-  press(cmd: Command, state: BattleState, side: Side | null): void {
-    if (!this.enabled(state, side)[cmd]) return;
-    if (this.activeCommand === cmd) { this.go(MENU); return; }
+  /** 명령 칸을 눌렀다. 눌려 있는 칸을 다시 누르면 명령 선택으로 돌아간다. 묻지 않고 내는 것([되돌리기])은 의도를 돌려준다 */
+  press(cmd: Command, state: BattleState, side: Side | null): Intent | null {
+    if (!side || !this.enabled(state, side)[cmd]) return null;
+    if (this.activeCommand === cmd) { this.go(MENU); return null; }
     switch (cmd) {
-      case 'move': this.go({ k: 'move' }); return;
-      case 'attack': this.go({ k: 'attack' }); return;
-      case 'castTactic': this.go({ k: 'list', kind: 'tactic' }); return;
-      case 'useItem': this.go({ k: 'list', kind: 'item' }); return;
-      case 'meditate': this.go({ k: 'confirm', c: { k: 'meditate' }, back: MENU }); return;
-      case 'endTurn': this.go({ k: 'confirm', c: { k: 'endTurn' }, back: MENU }); return;
+      case 'move': this.go({ k: 'move' }); break;
+      case 'attack':
+        this.go(this.attackTargets(state, state.activeUnit!).length > 0 ? { k: 'attack' } : { k: 'none', side: 'enemy', range: 'attack' });
+        break;
+      case 'castTactic': this.go({ k: 'list', kind: 'tactic' }); break;
+      case 'useItem': this.begin(state, side, 'item'); break;
+      case 'meditate': this.go({ k: 'confirm', c: { k: 'meditate' }, back: MENU }); break;
+      case 'endTurn': this.go({ k: 'confirm', c: { k: 'endTurn' }, back: MENU }); break;
+      case 'undoMove':
+        // 이동 전으로 돌아간다 — 다시 움직이면 그때 또 미리 눌러 준다(`autoWait`)
+        this.autoWaited = false;
+        this.go(MENU);
+        return { t: 'undoMove' };
     }
+    return null;
   }
 
   /** 목록에서 책략 하나를 골랐다 */
@@ -468,13 +500,6 @@ export class CommandFlow {
     if (!side || this.stepNow.k !== 'list') return;
     if (!this.commands(state, side)?.tactics[tactic]) return;
     this.begin(state, side, 'tactic', tactic);
-  }
-
-  /** 목록에서 아이템(한 줄)을 골랐다 */
-  pickItem(state: BattleState, side: Side | null): void {
-    if (!side || this.stepNow.k !== 'list') return;
-    if (!this.commands(state, side)?.useItemOpen) return;
-    this.begin(state, side, 'item');
   }
 
   /** 고유기술 [사용]. 조준이 없으면 바로 쏜다 — [사용]이 곧 확인이다(한 행동에 확인창 둘은 성가시다) */
@@ -520,8 +545,8 @@ export class CommandFlow {
     const s = this.stepNow;
     switch (s.k) {
       case 'confirm': this.go(s.back); return;
-      case 'aim': this.go(s.kind === 'unique' ? MENU : { k: 'list', kind: s.kind }); return;
-      // 상대 고르기를 무르면 물음으로 — 고유기술 조준과 같다
+      case 'aim': this.go(s.kind === 'tactic' ? { k: 'list', kind: 'tactic' } : MENU); return;
+      // 상대 고르기를 무르면 물음으로 — 고유기술 · 아이템 조준과 같다
       default: this.go(MENU);
     }
   }
@@ -532,7 +557,6 @@ export class CommandFlow {
     const c = this.stepNow.c;
     this.go(MENU);
     switch (c.k) {
-      case 'move': return { t: 'move', to: c.to };
       case 'attack': return { t: 'attack', targets: [c.target] };
       case 'cast':
         // 고유기술을 쐈다 — 이번 차례에는 다시 묻지 않는다
@@ -559,8 +583,9 @@ export class CommandFlow {
     if (s.k === 'move') {
       const to = this.moveCells(state, active).find((m) => m.x === cell.x && m.y === cell.y);
       if (!unitId && to && validate(state, side, { t: 'move', to }).ok) {
-        this.go({ k: 'confirm', c: { k: 'move', to: { ...to } }, back: s });
-        return HANDLED;
+        // 묻지 않고 곧장 간다 (2026-12-16 기획자 — 「한 번 더 묻는 걸음을 귀찮아한다」). 잘못 갔으면 [되돌리기]
+        this.go(MENU);
+        return { handled: true, intent: { t: 'move', to: { ...to } } };
       }
       return UNHANDLED;
     }
@@ -625,14 +650,17 @@ export class CommandFlow {
     };
   }
 
-  /** 목록에서 고른 뒤 — 조준이 필요하면 조준, 아니면 곧장 확인창(확정 2) */
+  /** 책략 · 아이템을 골랐다 — 조준이 필요하면 조준, 아니면 곧장 확인창(확정 2). 둘레 안에 겨눌 장수가 없으면 「없군.」 */
   private begin(state: BattleState, side: Side, kind: 'tactic' | 'item', tactic?: TacticId): void {
     if (kind === 'item' && !usableItemOf(state.units[state.activeUnit!]!)) return;
     const aim = this.aimFor(state, side, kind, tactic);
     // 대상 없이 열어도 되는 것은 둘레가 정해진 조준뿐이다 — 나머지는 엔진이 통과시켜야 한다
     if (kind === 'item' && !this.commands(state, side)?.useItem && aim?.radius === undefined) return;
-    const list: Step = { k: 'list', kind };
-    this.go(aim ?? { k: 'confirm', c: { k: 'cast', kind, tactic }, back: list });
+    if (aim && aim.radius !== undefined && aim.targets.length === 0) {
+      this.go({ k: 'none', side: aim.side ?? 'enemy', range: aim.radius });
+      return;
+    }
+    this.go(aim ?? { k: 'confirm', c: { k: 'cast', kind, tactic }, back: kind === 'tactic' ? { k: 'list', kind } : MENU });
   }
 }
 

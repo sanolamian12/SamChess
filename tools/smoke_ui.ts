@@ -181,16 +181,16 @@ const wheelList = async (): Promise<string[]> => {
   }
   return out;
 };
-/** 엔진이 낸 돌림판 — [고유기술] [일기토] [설전](쓸 수 있을 때만 맨 앞) + 여섯. 켜짐은 `commandsFor`(공격 · 아이템은 「열 수 있는가」) */
-const WHEEL_SIX = ['move', 'attack', 'castTactic', 'useItem', 'meditate', 'endTurn'] as const;
+/** 엔진이 낸 돌림판 — [고유기술] [일기토] [설전](쓸 수 있을 때만 맨 앞) + 일곱(끝은 이동 직후의 [되돌리기]). 켜짐은 `commandsFor`(공격 · 아이템은 「열 수 있는가」) */
+const WHEEL_BASE = ['move', 'attack', 'castTactic', 'useItem', 'meditate', 'endTurn', 'undoMove'] as const;
 const engineWheel = (st: any): string[] => {
   const c = commandsFor(st, 'P1');
   if (!c) return [];
   const on: Record<string, boolean> = {
     unique: c.unique, duel: c.duel, debate: c.debate,
-    move: c.move, attack: c.attackOpen, castTactic: c.castTactic, useItem: c.useItemOpen, meditate: c.meditate, endTurn: c.endTurn,
+    move: c.move, attack: c.attackOpen, castTactic: c.castTactic, useItem: c.useItemOpen, meditate: c.meditate, endTurn: c.endTurn, undoMove: c.undoMove,
   };
-  return [...(['unique', 'duel', 'debate'] as const).filter((k) => c[k]), ...WHEEL_SIX].map((k) => `${k}${on[k] ? '+' : '-'}`);
+  return [...(['unique', 'duel', 'debate'] as const).filter((k) => c[k]), ...WHEEL_BASE].map((k) => `${k}${on[k] ? '+' : '-'}`);
 };
 /** 돌림판은 돈다 — 처음 명령이 어디든 같은 고리인가 */
 const sameRing = (a: string[], b: string[]): boolean =>
@@ -448,39 +448,27 @@ const screen = await toScreen(dest.x, dest.y);
 
 const before = snap.pos!;
 await page.mouse.click(screen.x, screen.y);
-// 칸을 누르면 장수가 미리 걸어가 서고 「이동을 확정하시겠습니까?」 [취소][확정] (2026-10-09) — 엔진에는 아직 안 갔다
+// 칸을 누르면 묻지 않고 곧장 간다 — 잘못 갔으면 돌림판 끝의 [되돌리기] (2026-12-16 기획자)
+const afterMove = async (): Promise<void> => {
+  await settle();
+  await page.waitForFunction(() => {
+    const pb = (window as any).__battle.scene.debugPlayback;
+    return pb.phase === 'awaitingInput' && !pb.busy && pb.state.activeTurn?.moved;
+  }, null, { timeout: 10_000 }).catch(() => fail('칸을 눌렀는데 장수가 안 움직였다'));
+};
 {
-  const previewAt = () => page.evaluate((id) => (window as any).__battle.scene.debugPoseCell(id), snap.activeUnit);
-  await page.waitForFunction(() => (document.getElementById('ctx-flow') as HTMLElement)?.dataset.kind === 'move', null, { timeout: 5000 })
-    .catch(() => {});
-  let ask = (await probe())!;
-  if (ask.ctx.view !== 'confirm' || ask.ctx.kind !== 'move' || !ask.ctx.popup) fail(`칸을 눌렀는데 이동 확정을 묻지 않는다 (${ask.ctx.view}/${ask.ctx.kind})`);
-  if (ask.pos?.x !== before.x || ask.pos?.y !== before.y) fail('확정 전인데 엔진의 자리가 벌써 바뀌었다');
-  // 두 층 — 위 [취소] · 맨 아래 [확정], 폭 전체 (2026-10-09). 확인창은 전부 한 꼴(5차, 2026-12-03)
-  const moveStack = await page.evaluate(() => {
-    const box = (a: string) => (document.querySelector(`#ctx-flow button[data-action="${a}"]`) as HTMLElement).getBoundingClientRect();
-    const row = (document.querySelector('#ctx-flow .cx-buttons') as HTMLElement).getBoundingClientRect();
-    const ok = box('commit'), no = box('cancel');
-    return { okBelow: no.bottom <= ok.top + 1, full: Math.min(ok.width, no.width) >= row.width - 2, sameH: Math.abs(ok.height - no.height) < 1 };
-  });
-  if (!moveStack.okBelow || !moveStack.full || !moveStack.sameH) fail(`이동 확정 단추가 두 층 · 같은 크기가 아니다: ${JSON.stringify(moveStack)}`);
-  await page.waitForFunction(([id, x, y]) => {
-    const c = (window as any).__battle.scene.debugPoseCell(id);
-    return c && c.x === x && c.y === y;
-  }, [snap.activeUnit, dest.x, dest.y] as const, { timeout: 5000 }).catch(() => {});
-  const shown = await previewAt();
-  if (shown?.x !== dest.x || shown?.y !== dest.y) fail(`미리보기 장수가 도착 칸에 서 있지 않다 (${JSON.stringify(shown)})`);
-  // [취소] → 곧바로 출발점으로, 다시 위치 선택
-  await pressCtx('cancel');
-  ask = (await probe())!;
-  if (ask.flow !== 'move') fail(`이동 확정 [취소] 뒤 위치 선택으로 돌아가지 않았다 (${ask.flow})`);
-  if ((await previewAt()) !== null) fail('[취소]했는데 장수가 출발점으로 돌아오지 않았다');
-  // [취소]하면 카메라가 출발 칸으로 붙는다(5차) — 옛 화면의 좌표를 쓰지 않고 다시 잰다
+  await afterMove();
+  if (await page.$('#ctx-flow[data-kind="move"]')) fail('이동을 확정하겠느냐고 아직 묻는다');
+  await backToMenu();   // 칠 적이 닿으면 [공격]이 미리 열려 있다
+  const ring = await wheelList();
+  if (!ring.includes('undoMove+')) fail(`이동했는데 [되돌리기]가 꺼져 있다: [${ring.join(' ')}]`);
+  await pressCmd('undoMove');
+  await settle();
+  const home = (await probe())!;
+  if (home.pos?.x !== before.x || home.pos?.y !== before.y || home.moved) fail(`[되돌리기]를 눌렀는데 출발점이 아니다 (${JSON.stringify(home.pos)})`);
+  await pressCmd('move');
   await clickCell(dest);
-  await page.waitForFunction(() => (document.getElementById('ctx-flow') as HTMLElement)?.dataset.kind === 'move', null, { timeout: 5000 })
-    .catch(() => {});
-  await pressCtx('commit');
-  console.log(`✓ 이동 칸 → 미리 걸어가 서고 「이동을 확정…」 · [취소] → 출발점 · 다시 → [확정]`);
+  console.log('✓ 이동 칸 → 묻지 않고 곧장 이동 · [되돌리기] → 출발점 · 다시 이동');
 }
 // 고정 시간으로 기다리지 않는다 — 연출 시간표가 바뀌면(2026-08-13에 +0.3초) 조용히
 // 어긋난다. `settle()`은 자세·대화·카메라가 모두 멎기를 기다린다.
@@ -494,7 +482,7 @@ const after = (await probe())!;
 if (after?.pos?.x !== dest.x || after.pos.y !== dest.y) {
   fail(`클릭이 이동으로 이어지지 않았다: (${before.x},${before.y}) → 기대 (${dest.x},${dest.y}), 실제 (${after?.pos?.x},${after?.pos?.y})`);
 }
-console.log(`✓ 클릭 → [확정] → 이동 — (${before.x},${before.y}) → (${dest.x},${dest.y})`);
+console.log(`✓ 클릭 → 이동 — (${before.x},${before.y}) → (${dest.x},${dest.y})`);
 if (!after.moved) fail('activeTurn.moved가 서지 않았다');
 
 /*
@@ -818,7 +806,10 @@ const checkInfoBar = async (where: string): Promise<string> => {
   }));
   if (!hist.open) fail('[...]를 눌러도 전투 기록이 열리지 않는다');
   if (hist.surrender) fail('전투 기록에 「항복」이 남아 있다 — 게임 정보로 옮겼다');
-  await page.click('#history .hist-close');
+  if (hist.lines > 7) fail(`전투 기록 한 쪽이 일곱 줄을 넘는다 (${hist.lines})`);
+  const pages = await page.$eval('#history', (e) => (e as HTMLElement).dataset.page ?? '');
+  if (!/^(\d+)\/\1$/.test(pages)) fail(`전투 기록이 마지막 쪽에서 안 열린다 (${pages})`);
+  await page.click('#history .hist-check');
   await page.waitForTimeout(150);
   if (await page.evaluate(() => !document.getElementById('history')?.classList.contains('hidden'))) {
     fail('전투 기록이 닫히지 않는다');
@@ -1002,8 +993,8 @@ mineSnap = (await probe())!;
 /*
  * [공격]을 눌러야 공격 범위가 뜬다 (2026-08-12 확정) — **대상이 없어도 열린다** (2026-10-06 확정 1).
  *
- * 누르기 전에는 칠할 것이 없고, 누르면 사거리와 대상만 남는다. 대상이 없으면 맥락 판이 「없다」를 말하고
- * [취소] 하나다. 대상을 고르면 **확인창**(95쪽 — 데미지 · 치명타)이 뜬다. 숫자는 엔진의 `forecastAttack()`이다.
+ * 누르기 전에는 칠할 것이 없고, 누르면 사거리와 대상만 남는다. 대상이 없으면 꼬마가 「적이 없군.」이라 말하고
+ * 명령 선택으로 돌아온다(2026-12-16). 대상을 고르면 **확인창**(95쪽 — 데미지 · 치명타)이 뜬다. 숫자는 엔진의 `forecastAttack()`이다.
  */
 {
   const before = await page.evaluate(() =>
@@ -1026,15 +1017,17 @@ mineSnap = (await probe())!;
   // 공격 대상은 언제나 가까운 칸이라 확대한 채로도 다 보인다
   const camIn = (await probe())!;
   if (camIn.camera.scale <= 1) fail('「공격」을 눌렀더니 화면이 판 전체로 물러났다');
-  if (camIn.wheel.shown) fail('[공격]에 들어갔는데 돌림판이 남아 있다 — 명령 안에서는 숨는다');
+  if (armed.cells.length > 0 && camIn.wheel.shown) fail('[공격]에 들어갔는데 돌림판이 남아 있다 — 명령 안에서는 숨는다');
   console.log(`✓ 「공격」 중에도 포커스 유지 (${camIn.camera.scale * 100}%) · 돌림판 숨음`);
 
   if (armed.cells.length === 0) {
-    // 대상이 없을 때만 물음 팝업이 「공격 범위 안에 적이 없습니다」 + [취소]를 말한다(4단계 — 대상이 있으면 팝업 없이 판에서 고른다)
-    if (camIn.ctx.view !== 'attack' || camIn.ctx.kind !== 'none' || !camIn.ctx.popup) fail(`적이 없는데 물음 팝업이 「공격할 대상이 없다」를 말하지 않는다 (${camIn.ctx.view}/${camIn.ctx.kind})`);
-    await pressCtx('cancel');
-    if ((await probe())!.flow !== 'menu') fail('[취소]를 눌러도 명령 선택으로 돌아오지 않는다');
-    console.log('✓ 공격 범위에 적이 없음 → 물음 팝업 「없습니다」 + [취소] → 명령 선택');
+    // 대상이 없으면 꼬마가 「적이 없군.」이라 말하고(말풍선 1.75초 · 그동안 돌림판은 흐려진다) 명령 선택으로 돌아온다 (2026-12-16 기획자)
+    if (camIn.flow !== 'none' || camIn.ctx.popup) fail(`적이 없는데 말풍선 걸음이 아니다 (${camIn.flow} · 팝업 ${camIn.ctx.popup})`);
+    const said = await page.$eval('#nofoe', (e) => ({ hidden: (e as HTMLElement).hidden, text: e.textContent ?? '', faded: document.getElementById('wheel')!.hasAttribute('data-faded') }));
+    if (said.hidden || !said.text || !said.faded) fail(`「적이 없군.」 말풍선이 안 뜬다 (${JSON.stringify(said)})`);
+    await page.waitForFunction(() => (window as any).__battle.scene.debugFlowStep === 'menu' && (document.getElementById('nofoe') as HTMLElement).hidden, null, { timeout: 5_000 })
+      .catch(() => fail('말풍선이 걷혀도 명령 선택으로 돌아오지 않는다'));
+    console.log('✓ 공격 범위에 적이 없음 → 꼬마가 「적이 없군.」 → 명령 선택');
   } else {
     if (camIn.ctx.popup) fail(`공격 대상이 있는데 물음 팝업이 떠 있다 (${camIn.ctx.view}) — 판에서 고른다`);
     await checkAttackConfirm(armed.cells);
@@ -1764,21 +1757,23 @@ const aim = await page.evaluate(() => {
     marks: (window as any).__battle.scene.debugMarkCommands() as number,
     view: p.dataset.view ?? '', aimKind: p.dataset.aim ?? '',
     descTactic: d?.dataset.tactic ?? '',
-    mp: d?.querySelector('.lv-tactic-mp')?.textContent ?? '',
+    mp: d?.querySelector('.cx-cost')?.textContent?.trim() ?? '',
     text: d?.querySelector('.lv-tactic-text')?.textContent ?? '',
-    x: !!p.querySelector('.cx-x[data-action="cancel"]'),
+    x: !!p.querySelector('.cx-disc[data-action="cancel"]'),
+    tip: (document.getElementById('aimtip') as HTMLElement).hidden ? '' : document.getElementById('aimtip')!.textContent ?? '',
   };
 });
-// 「대상을 선택해주세요」 + [X], 그 밑에 책략 설명 두루마리(이름 (MP) · 효과문 · 발동 조건) — 2026-12-06
+// 판 위에 「대상을 선택해주세요」, 지도 밑에 두루마리 하나([그림][MP n] · 효과문 · 발동 조건) + 오른쪽 위 되감기 — 2026-12-16
 if (aim.view !== 'aim' || aim.aimKind !== 'tactic') fail(`조준 중인데 물음 팝업이 책략 조준이 아니다 (${aim.view}/${aim.aimKind})`);
 if (aim.descTactic !== usable!.id) fail(`조준 중 설명 두루마리가 고른 책략이 아니다 (${aim.descTactic} vs ${usable!.id})`);
-if (!/^\(MP: \d+\)$/.test(aim.mp) || aim.text.length < 4) fail(`조준 중 설명에 MP · 효과문이 없다: "${aim.mp}" "${aim.text}"`);
-if (!aim.x) fail('책략 조준 판에 [X](취소)가 없다');
+if (!/^\d+$/.test(aim.mp) || aim.text.length < 4) fail(`조준 중 설명에 MP · 효과문이 없다: "${aim.mp}" "${aim.text}"`);
+if (!aim.x) fail('조준 두루마리에 취소(되감기)가 없다');
+if (!aim.tip) fail('판 위에 「대상을 선택해주세요」가 없다');
 if (aim.cells.length === 0) fail(`「${usable!.id}」 조준 후보가 하나도 칠해지지 않았다`);
 // 조준 후보는 **유닛이 서 있는 칸**이다. 칸을 채우기만 하면 초상화(depth 10)가 그대로 덮어
 // 화면에서는 아무것도 안 보인다. 유닛 위층(depth 15)에 테두리를 그렸는지 확인한다.
 if (aim.marks === 0) fail('조준 후보가 유닛 위에 표시되지 않는다 — 초상화에 가려 보이지 않는다');
-console.log(`✓ [3] 조준 — 후보 ${aim.cells.length}칸(유닛 위 표시 확인), 설명 두루마리 ${aim.mp} + [X]`);
+console.log(`✓ [3] 조준 — 후보 ${aim.cells.length}칸(유닛 위 표시 확인), 설명 두루마리 MP ${aim.mp} + 취소 · 판 위 「${aim.tip}」`);
 
 /*
  * 대상은 판에서 고르거나 **순서 트랙의 말**로 고른다(2026-10-06 기획자 확정 — 옛 카드 줄 · 순서 판의 줄이 하던 일,
@@ -1813,7 +1808,7 @@ if (picked!.covered) console.log(`· 조준 후보 ${picked!.total}칸 중 ${pic
 await page.waitForTimeout(300);
 
 /*
- * 시전 확인창 — 「책략을 사용합니다」 + 엠블럼 「(확률%)」 + [취소][확인] (94쪽 · 2026-12-03).
+ * 시전 확인창 — 엠블럼 + 「OO에게 / 사용합니다.」 + 「성공률 X%」 + [취소][확인] (2026-12-16).
  * 확률은 엔진의 `illusionChance()`가 낸 값이라 화면이 따로 계산하지 않는다.
  */
 {
@@ -1823,7 +1818,7 @@ await page.waitForTimeout(300);
       view: p.dataset.view ?? '', kind: p.dataset.kind ?? '',
       title: p.querySelector('.cx-q')?.textContent ?? '',
       text: p.querySelector('.cx-text, .cx-tac-desc')?.textContent ?? '',
-      rate: p.querySelector('.cx-pick[data-kind="tactic"] .v')?.textContent ?? '',
+      rate: (p.querySelector('.cx-chance') as HTMLElement | null)?.dataset.rate ?? '',
       emblem: !!p.querySelector('.cx-pick[data-kind="tactic"] .ic img'),
       buttons: [...p.querySelectorAll('.cx-buttons button')].map((b) => (b as HTMLElement).dataset.action ?? ''),
       popup: !document.getElementById('askpop')!.classList.contains('hidden'),
@@ -1833,9 +1828,9 @@ await page.waitForTimeout(300);
   if (!box.popup) fail('시전 확인창이 떴는데 물음 팝업이 숨어 있다');
   // 설명은 조준 단계에서 보였다 — 확인창은 성공 확률만(2026-10-16, 설명까지 두니 칸 안에서 스크롤이 생겼다)
   if (box.text) fail(`확인창에 효과 설명이 남아 있다: "${box.text}"`);
-  if (!/^\(\d+%\)$/.test(box.rate)) fail(`환술인데 성공 확률이 없다: "${box.rate}"`);
+  if (!/^\d+$/.test(box.rate)) fail(`환술인데 성공 확률이 없다: "${box.rate}"`);
   const want = illusionChance(await page.evaluate(() => (window as any).__battle.scene.debugPlayback.state), caster as any, usable!.id as any, targetId as any);
-  if (want === null || box.rate !== `(${want}%)`) fail(`확인창 확률 ${box.rate} ≠ 엔진 illusionChance ${want}%`);
+  if (want === null || box.rate !== String(want)) fail(`확인창 확률 ${box.rate} ≠ 엔진 illusionChance ${want}%`);
   if (!box.emblem) fail('확인창에 책략 엠블럼이 없다');
   if (!box.buttons.includes('commit') || !box.buttons.includes('cancel')) {
     fail(`[취소][확인]이 아니다: [${box.buttons.join(' ')}]`);
@@ -1845,7 +1840,7 @@ await page.waitForTimeout(300);
   if (cam.cell?.x !== target.x || cam.cell?.y !== target.y) {
     fail(`확인창 중 카메라가 대상을 안 비춘다 — ${JSON.stringify(cam.cell)} vs (${target.x},${target.y})`);
   }
-  console.log(`✓ [3] 확인창 — 「${box.title}」 성공 확률 ${box.rate}, 대상 포커스`);
+  console.log(`✓ [3] 확인창 — 「${box.title}」 성공률 ${box.rate}%, 대상 포커스`);
 
   // [취소]는 아무것도 쏘지 않고 조준으로 돌아간다
   await pressCtx('cancel');
@@ -1960,11 +1955,11 @@ console.log(`✓ [3] 시전 → MP ${mpBefore}→${shot.mp}, 판 위의 상태�
       await pressCmd('meditate');
       const box = await page.evaluate(() => ({
         kind: (document.getElementById('ctx-flow') as HTMLElement).dataset.kind ?? '',
-        text: document.querySelector('#ctx-flow .cx-q')?.textContent ?? '',
+        text: document.querySelector('#ctx-flow .cx-gain')?.textContent ?? '',
       }));
       const gain = meditateGain(st, st.activeUnit);
       if (box.kind !== 'meditate' || !box.text.includes(String(gain))) {
-        fail(`명상 확인창이 「MP를 ${gain} 회복합니다」가 아니다: ${JSON.stringify(box)}`);
+        fail(`명상 확인창에 「MP + ${gain}」이 없다: ${JSON.stringify(box)}`);
       }
       await pressCtx('cancel');
       if ((await probe())!.flow !== 'menu') fail('명상 확인창 [취소]가 명령 선택으로 돌아가지 않는다');
@@ -2539,10 +2534,7 @@ await page.goto(`${BASE}/?demo=1&seed=3&mode=3v3&side=P1&supply=1`, { waitUntil:
   const before = start.depots.find((d) => d.side === 'P2')!;
   if (before.color === winColor) fail('탈취 전인데 북군 군량고 받침이 벌써 남군 색이다');
   await pressCmd('move');
-  await clickCell(depot);
-  await page.waitForFunction(() => (document.getElementById('ctx-flow') as HTMLElement)?.dataset.kind === 'move', null, { timeout: 5000 })
-    .catch(() => fail('군량고 칸을 눌렀는데 이동 확정을 묻지 않는다'));
-  // 표본은 [확정] 직전부터 — 판이 끝나 결과로 넘길 때(`debugFinishedAt`)까지
+  // 표본은 칸을 누르기 직전부터 — 판이 끝나 결과로 넘길 때(`debugFinishedAt`)까지
   await page.evaluate(() => {
     const w = window as any;
     const sc = w.__battle.scene;
@@ -2551,14 +2543,14 @@ await page.goto(`${BASE}/?demo=1&seed=3&mode=3v3&side=P1&supply=1`, { waitUntil:
       const v = sc.cameras.main.worldView;
       const d = sc.debugSupplyDepots().find((x: any) => x.side === 'P2');
       const b = sc.debugPlayback.state.boardSize;
-      // 판 전체를 비추는 배율 — 「크게」의 잣대(이동 미리보기가 이미 도착 칸을 가까이 비춰서, [확정] 직전 배율은 잣대가 못 된다)
+      // 판 전체를 비추는 배율 — 「크게」의 잣대(이동 칸을 고르는 동안 이미 장수를 가까이 비추고 있어 누르기 직전 배율은 잣대가 못 된다)
       const fit = Math.min(sc.scale.width / (b.x * 96), sc.scale.height / (b.y * 120));
       w.__supply.push({ t: performance.now(), cx: (v.x + v.width / 2) / 96 - 0.5, zoom: sc.cameras.main.zoom, fit, color: d.color, alpha: d.alpha, scale: d.scale, fin: sc.debugFinishedAt });
       if (sc.debugFinishedAt === null && w.__supply.length < 1200) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
-  await pressCtx('commit');
+  await clickCell(depot);
   await page.waitForFunction(() => (window as any).__battle.scene.debugFinishedAt !== null, null, { timeout: 15_000 })
     .catch(() => fail('군량고에 들어갔는데 판이 결과로 넘어가지 않는다'));
   const end = await page.evaluate(() => {
@@ -2610,39 +2602,27 @@ const spNow = (): Promise<number> => page.evaluate(() =>
   (window as any).__battle.scene.debugPlayback.state.sp.P1 as number);
 const spBefore = await spNow();
 
-// ① [아이템] → 목록 한 줄(94쪽 목업 · 확정 3) — 무엇을 들었는지 **누르기 전에** 보인다
+// ① [아이템] → 곧장 확인창 (2026-12-16 기획자 — 들고 가는 것은 하나뿐이고 무엇인지는 장수 카드에 보인다). 쓰면 사라지니 되돌릴 자리는 있어야 한다
 await pressCmd('useItem');
-const itemRow = await page.evaluate(() => {
-  const r = document.querySelector('#ctx-flow .cx-row[data-item]') as HTMLButtonElement | null;
-  return r ? { id: r.dataset.item ?? '', text: r.textContent ?? '', on: !r.disabled,
-    rows: document.querySelectorAll('#ctx-flow .cx-row').length } : null;
-});
-if (!itemRow) fail('[아이템]을 눌렀는데 맥락 판에 아이템 줄이 없다');
-if (itemRow!.rows !== 1 || itemRow!.id !== 'yeong-gi' || !itemRow!.text.includes('영기') || !itemRow!.on) {
-  fail(`아이템 목록이 한 줄짜리 영기가 아니다: ${JSON.stringify(itemRow)}`);
-}
-// ② 줄을 누르면 확인창 — 쓰면 사라지는 것이라 되돌릴 자리가 있어야 한다
-await page.click('#ctx-flow .cx-row[data-item]');
 await page.waitForTimeout(150);
 {
-  // 확인창은 「아이템을 사용합니다」 + 아이템 그림 하나 (2026-12-03 기획자 — 설명은 목록에서 이미 보였다)
+  // 확인창은 아이템 그림 + 「사용합니다.」 + 「성공률 100%」 (2026-12-16 기획자)
   const box = await page.evaluate(() => {
     const p = document.getElementById('ctx-flow') as HTMLElement;
     return { view: p.dataset.view ?? '', kind: p.dataset.kind ?? '',
       art: (p.querySelector('.cx-pick[data-kind="item"] img') as HTMLImageElement | null)?.getAttribute('src') ?? '' };
   });
-  if (box.view !== 'confirm' || box.kind !== 'item') fail(`아이템 줄을 눌렀는데 확인창이 안 뜬다 (${box.view}/${box.kind})`);
+  if (box.view !== 'confirm' || box.kind !== 'item') fail(`[아이템]을 눌렀는데 확인창이 안 뜬다 (${box.view}/${box.kind})`);
   if (box.art !== 'market-items/yeong-gi.png') fail(`아이템 확인창의 그림이 영기가 아니다: "${box.art}"`);
 }
-if (!itemRow!.text.includes('진영 SP +3')) fail(`아이템 줄에 효과(진영 SP +3)가 없다 — "${itemRow!.text}"`);
 
-// ③ [취소] — 아직 안 썼다. 한 단계 뒤(목록)로 돌아온다
+// ② [취소] — 아직 안 썼다. 명령 선택으로 돌아온다
 await pressCtx('cancel');
-if ((await probe())!.flow !== 'list') fail('아이템 확인창 [취소]가 목록으로 돌아가지 않는다');
+if ((await probe())!.flow !== 'menu') fail('아이템 확인창 [취소]가 명령 선택으로 돌아가지 않는다');
 if (await spNow() !== spBefore) fail('취소했는데 아이템이 쓰였다');
 
-// ④ 다시 눌러 [확인] — 이번에는 실제로 돈다
-await page.click('#ctx-flow .cx-row[data-item]');
+// ③ 다시 눌러 [확인] — 이번에는 실제로 돈다
+await pressCmd('useItem');
 await page.waitForTimeout(150);
 await pressCtx('commit');
 await page.waitForFunction(

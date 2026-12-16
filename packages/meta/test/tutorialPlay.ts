@@ -53,6 +53,7 @@ function enabled(s: BattleState, cmd: GuideCommand): boolean {
     case 'castTactic': return c.castTactic;
     case 'useItem': return c.useItemOpen;
     case 'endTurn': return c.endTurn;
+    case 'undoMove': return c.undoMove;
     case 'unique': return c.unique;
     case 'duel': return c.duel;
     case 'debate': return c.debate;
@@ -136,6 +137,7 @@ function playPhase(s: BattleState, phase: GuidePhase, hand: Hand): BattleState {
     assert.ok(legalMovesFor(s, me).some((p) => p.x === phase.moveTo!.x && p.y === phase.moveTo!.y), '정해 둔 칸으로 갈 수 있다');
     return act(s, { t: 'move', to: phase.moveTo });
   }
+  if (phase.allow.includes('undoMove')) return act(s, { t: 'undoMove' });
   if (phase.allow.includes('castTactic')) {
     return act(s, { t: 'castTactic', tactic: phase.tactic ?? s.units[me]!.tactics[0]!, ...(phase.target ? { target: phase.target } : {}) });
   }

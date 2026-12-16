@@ -71,6 +71,11 @@ import { armyName } from '../i18n/engineLabel.ts';
 
 /** 판 전체를 보는 큐. 「100% 확대 비율」의 기본 상태다 (pptx 28쪽) */
 const FIT_CUE: CameraCue = { from: 0, scale: SCALE_FIT, cell: null };
+/** 말풍선 「적이 없군.」이 떠 있는 시간 — 튀며 뜨기 0.35초 · 1초 · 흐려지기 0.4초(CSS `nofoe`와 같은 값) */
+const NO_FOE_MS = 1750;
+/** 조준 후보의 네온 — 번지는 폭(그림 px) · 가장 셀 때의 세기 */
+const NEON_PAD = 14;
+const NEON_STRENGTH = 7;
 /** 자동 포커싱의 평상 자리 — 그 칸을 가운데에 두고 가로 · 세로 8칸 (전투 화면 개편 2 · 4차, 2026-12-02 기획자) */
 const near = (cell: { x: number; y: number }): CameraCue => ({ from: 0, scale: SCALE_FOCUS, cell, cells: FOCUS_CELLS });
 /**
@@ -488,23 +493,13 @@ export class BattleScene extends Phaser.Scene {
     }, (ms) => this.playback.hold(ms));
     // 묻는 것 · 고르는 것은 판 위 팝업(`#askpop`), 장수 카드는 아래 칸(`#ctx-card`) — 전투 화면 개편 2 · 4단계
     this.ctx = new ContextPanel(document.getElementById('ctx-flow')!, this.tip, this.flow, {
-      cancel: () => {
-        const undoMove = this.flow.pendingMove !== null;
-        this.flow.cancel();
-        // 이동 물음의 [취소] — 장수가 출발 칸으로 순간 돌아가고 카메라도 같이 그 자리로 붙는다(5차 · 2026-12-03 기획자)
-        if (undoMove) {
-          this.syncMovePreview();
-          if (!this.manual) this.rig.snap(this.viewOfCue(this.wantedCue()));
-        }
-        redraw();
-      },
+      cancel: () => { this.flow.cancel(); redraw(); },
       commit: () => submit(this.flow.commit()),
       useUnique: () => submit(this.flow.useUnique(this.state, side)),
       skipUnique: () => { this.flow.skipUnique(); redraw(); },
       answerBitter: (yes) => { this.flow.answerBitter(yes); redraw(); },
       startChallenge: (kind) => { this.flow.startChallenge(this.state, side, kind); redraw(); },
       pickTactic: (id) => { this.flow.pickTactic(this.state, side, id as TacticId); redraw(); },
-      pickItem: () => { this.flow.pickItem(this.state, side); redraw(); },
     }, document.getElementById('ctx-card')!, document.getElementById('askpop')!);
     this.topEl = document.getElementById('top')!;
     this.order = new OrderPanel(document.getElementById('order')!, side, {
@@ -601,6 +596,12 @@ export class BattleScene extends Phaser.Scene {
     const x = (view.container.x - v.x) * cam.zoom;
     const y = (view.container.y + CELL_H / 2 - v.y) * cam.zoom;
     if (x < 0 || x > cam.width || y < 0 || y > cam.height) return null;
+    return this.toBoard(x, y);
+  }
+
+  /** 카메라 화면 픽셀 → `#board` 안쪽(테두리 안) 픽셀 */
+  private toBoard(x: number, y: number): { x: number; y: number } {
+    const cam = this.cameras.main;
     // `#wheel`은 `#board`의 안쪽(테두리 안)을 기준으로 선다 — 판의 투명 테두리(나무 띠 자리)만큼 뺀다
     const canvas = this.game.canvas.getBoundingClientRect();
     const board = document.getElementById('board')!;
@@ -690,14 +691,11 @@ export class BattleScene extends Phaser.Scene {
     // 연출 중에는 자세·좌표가 매 프레임 바뀐다. **끝난 프레임에도 한 번 더** 그린다 —
     // 마지막 자세를 평상으로 되돌리고 퇴각한 유닛을 치우는 것이 그 프레임이다.
     // 링이 둘 이상인 장수가 있으면 페이드가 매 프레임 불투명도를 바꾸므로 매 프레임 그린다
-    // 미리보기 걸음이 끝난 프레임에도 한 번 더 — 마지막 자세를 평상으로 되돌린다
-    const walking = this.poses.previewWalking;
-    if (this.poses.busy || this.posing || this.ringsSwapping || walking || this.walked
+    if (this.poses.busy || this.posing || this.ringsSwapping
       || (this.animatedRingKeys.size > 0 && Math.floor(this.ringClockMs / RING_FRAME_MS) !== framed)) {
       this.syncUnits();
     }
     this.posing = this.poses.busy;
-    this.walked = walking;
     // 제어권 획득은 **상태 변경이 아니라 시간 경과**로 일어난다(displayTime이 목표에 닿는 순간).
     // 그래서 onChange만으로는 하이라이트를 다시 그릴 계기가 없다.
     if (this.playback.phase !== this.lastPhase) {
@@ -747,14 +745,11 @@ export class BattleScene extends Phaser.Scene {
     this.refreshStatus();
     // 카메라는 마지막에 — 이 프레임의 선택·연출 상태를 다 반영한 뒤에 목표를 정한다
     this.syncCamera(delta);
-    // 이동 확인 물음은 미리보기 걸음이 도착하고 **카메라가 도착 칸을 다시 가운데로 잡은 뒤에** 한 번 뜬다
-    // (5차 · 2026-12-03 기획자 — 처음엔 걸음만 기다려, 카메라는 [확정]을 누른 뒤에야 옮겨 갔다). 자동 포커싱일 때만 카메라를 기다린다.
-    // 감췄다 푸는 순간 팝업의 떠오르는 애니메이션이 그때 돈다(`#askpop[data-walking]` → `display: none`). 카메라가 목표를 정한 뒤에 재야
-    // 걸음이 끝난 프레임에 옛 목표(출발 칸)로 「닿았다」고 읽어 한 프레임 번쩍이지 않는다
-    const askHeld = this.poses.previewWalking || (this.flow.pendingMove !== null && !this.manual && !this.rig.near);
-    if (askHeld !== this.askHeld) { this.askHeld = askHeld; document.getElementById('askpop')?.toggleAttribute('data-walking', askHeld); }
     // 명령 돌림판은 카메라가 옮긴 뒤 — 장수 칸의 아래 끝을 화면 자리로
     this.wheel.place(this.wheelAnchor());
+    this.placeNoFoe(delta);
+    this.placeAimTip();
+    this.syncAimNeon();
     this.drawMiniMap();
     // 링의 숨쉬기는 **이 프레임의 맨 끝**이다 (2026-10-09 기획자 지적) — 앞에서 얹으면 뒤따르는 다시 그리기
     // (`syncRing`이 바탕 불투명도 · 크기로 되돌린다)가 덮어, 흐려지던 링이 그 프레임만 원래 색으로 튀었다
@@ -1037,7 +1032,8 @@ export class BattleScene extends Phaser.Scene {
     //    · 유닛을 조준하는 책략·고유기술 — 판 반대편의 대상도 누를 수 있게 판 전체를 비춘다.
     //      순서 판의 줄을 눌러도 대상이 된다(2026-10-06 기획자 확정 — 옛 카드 줄이 하던 일).
     //      둘레가 정해진 조준(「8방향 내 아군 1명」)은 [공격]처럼 확대한 채 고른다 — 대상이 이웃 칸이라 다 보인다 (2026-10-09)
-    if (this.actionMode === 'aim' && this.flow.aimRadius === null) return FIT_CUE;
+    //      일기토 · 설전의 상대도 언제나 붙어 있다 — 거는 장수를 가운데 둔 채 고른다 (2026-12-16 기획자)
+    if (this.actionMode === 'aim' && this.flow.aimRadius === null && !this.flow.choosingFoe) return FIT_CUE;
     //    · 판 어디로든 가는 [이동] — 감녕 「백기겁위영」 · 여포 「인중여포 마중적토」(`freeMove`). 평소 이동은 8칸 확대 그대로 (5차, 2026-12-03 기획자)
     if (this.actionMode === 'move' && this.state.activeUnit
       && this.state.units[this.state.activeUnit]!.statuses.some((st) => st.status === 'freeMove')) return FIT_CUE;
@@ -1063,10 +1059,6 @@ export class BattleScene extends Phaser.Scene {
     //    그 0.1~0.2초 동안 아래 6(판 전체)로 떨어져 카메라가 물러났다 다시 다가갔다.
     if (this.state.activeUnit && (this.playback.phase === 'awaitingInput' || this.myControl())) {
       const unit = this.state.units[this.state.activeUnit];
-      // 이동을 확정하기 전(미리보기) — 장수가 도착 칸까지 다 걸은 뒤에 카메라가 그 칸을 가운데로 잡는다. 걷는 동안은 출발 칸에 머문다
-      // (5차 · 2026-12-03 기획자 — 엔진의 자리는 [확정]까지 출발 칸이라 카메라가 확정 뒤에야 옮겨 갔다)
-      const preview = this.flow.pendingMove;
-      if (unit?.alive && preview && !this.poses.previewWalking) return near(preview);
       if (unit?.alive) return near(unit.pos);
     }
     // 6. 그 밖 — 상대 차례는 그 장수를 가로 · 세로 8칸으로(4차, 2026-12-02 기획자). 아무 차례도 없이 시간이 흐를 때만 판 전체
@@ -1754,7 +1746,8 @@ export class BattleScene extends Phaser.Scene {
       }
       // [이동] · [공격] 중에 범위 밖을 누르면 명령 선택으로 물린다 — 그동안 돌림판이 숨고 물음 팝업도 없어 물릴 자리가 판뿐이다
       // (전투 화면 개편 2 · 4차, 2026-12-02). 누른 것이 장수면 아래에서 그 장수 팝업도 그대로 뜬다
-      if (this.flow.step.k === 'move' || this.flow.step.k === 'attack') { this.flow.toMenu(); this.drawHints(); }
+      // 말풍선(「적이 없군.」)이 떠 있는 동안 누르면 그것도 곧장 걷는다
+      if (this.flow.step.k === 'move' || this.flow.step.k === 'attack' || this.flow.step.k === 'none') { this.flow.toMenu(); this.drawHints(); }
       // 지금 차례인 내 장수를 눌렀다 — 장수 팝업은 안 띄운다(아래 장수 칸에 이미 그 장수가 떠 있다). 대신 발밑 돌림판이 [대기]를 보여 준다
       // (2026-12-14 기획자). 누르는 것은 여전히 돌림판 가운데다
       if (clicked?.id === state.activeUnit) {
@@ -1912,7 +1905,15 @@ export class BattleScene extends Phaser.Scene {
         }
         paint(around, COLOR.aimHint, 0.14, 1);
       }
-      paint(this.flow.aimCells(state), COLOR.aimHint, 0.3);
+      // 장수를 겨누면 적은 붉은 · 아군은 초록 — 꼬마의 네온(`syncAimNeon`)과 같은 색 (2026-12-16 기획자). 칸을 겨누면 보라 그대로
+      const view = this.playback.viewSide;
+      const units = this.flow.aimUnits.flatMap((id) => (state.units[id] ? [state.units[id]!] : []));
+      if (units.length > 0) {
+        paint(units.filter((u) => u.side !== view).map((u) => u.pos), COLOR.attackHint);
+        paint(units.filter((u) => u.side === view).map((u) => u.pos), COLOR.moveHint);
+      } else {
+        paint(this.flow.aimCells(state), COLOR.aimHint, 0.3);
+      }
       return;
     }
     if (this.actionMode === 'attack') {
@@ -2012,8 +2013,8 @@ export class BattleScene extends Phaser.Scene {
     return ys.some((y) => y < 0.45) ? 'bottom' : 'top';
   }
 
-  /** 지도 아래 끝이 판(`#board`) 안에서 몇 px인가 — 지도가 판보다 납작하면 그 밑은 검은 여백이다. 못 재면 `null` */
-  private mapBottom(): number | null {
+  /** 지도의 **보이는** 위 · 아래 끝이 판(`#board`) 안에서 몇 px인가 — 지도가 판보다 납작하면 그 위아래는 검은 여백이다. 못 재면 `null` */
+  private mapSpan(): { top: number; bottom: number } | null {
     const canvas = this.game.canvas as HTMLCanvasElement | undefined;
     const app = canvas?.parentElement?.closest('#board') as HTMLElement | null | undefined;
     if (!canvas || !app) return null;
@@ -2021,10 +2022,96 @@ export class BattleScene extends Phaser.Scene {
     if (v.height <= 0) return null;
     const rc = canvas.getBoundingClientRect();
     const rb = app.getBoundingClientRect();
-    const y = rc.top + ((this.board.h - v.y) / v.height) * rc.height;
+    const at = (wy: number): number => rc.top + ((wy - v.y) / v.height) * rc.height;
     // 판 테두리(투명 · 나무 띠) 안쪽이 팝업의 기준 상자다
-    return Math.min(y, rc.bottom) - (rb.top + app.clientTop);
+    const origin = rb.top + app.clientTop;
+    return { top: Math.max(at(0), rc.top) - origin, bottom: Math.min(at(this.board.h), rc.bottom) - origin };
   }
+
+  // ── 말풍선 「적이 없군.」 · 「대상을 선택해주세요」 · 후보의 네온 (2026-12-16 기획자) ──
+
+  /** 말풍선이 뜬 뒤 흐른 시간 — 안 떠 있으면 −1 */
+  private noFoeMs = -1;
+
+  /**
+   * 범위 안에 겨눌 장수가 없으면 지금 차례 꼬마가 말한다 — 오른쪽 위에 튀며 떴다가 1초 뒤 흐려진다(CSS `nofoe`).
+   * 다 사라지면 명령 선택으로 물리고, 그동안 흐려져 있던 돌림판이 돌아온다(`#wheel[data-faded]`).
+   */
+  private placeNoFoe(delta: number): void {
+    const el = document.getElementById('nofoe');
+    if (!el) return;
+    const step = this.flow.step;
+    const view = step.k === 'none' && this.state.activeUnit ? this.views.get(this.state.activeUnit) : undefined;
+    if (step.k !== 'none' || !view) {
+      if (!el.hidden) el.hidden = true;
+      this.noFoeMs = -1;
+      return;
+    }
+    if (this.noFoeMs < 0) {
+      this.noFoeMs = 0;
+      const words = document.createElement('span');
+      words.textContent = t(step.side === 'enemy' ? 'cx.none.enemy' : 'cx.none.ally');
+      el.replaceChildren(words);
+      el.hidden = false;
+    } else {
+      this.noFoeMs += delta;
+      if (this.noFoeMs >= NO_FOE_MS) { this.flow.toMenu(); el.hidden = true; this.noFoeMs = -1; return; }
+    }
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const board = document.getElementById('board')!;
+    // 꼬마의 머리 옆. 오른쪽에 자리가 없으면 왼쪽 위로 — 꼬리는 언제나 꼬마를 가리킨다
+    const right = this.toBoard((view.container.x + CELL_W * 0.22 - v.x) * cam.zoom, (view.container.y - CELL_H * 0.3 - v.y) * cam.zoom);
+    const left = this.toBoard((view.container.x - CELL_W * 0.22 - v.x) * cam.zoom, (view.container.y - CELL_H * 0.3 - v.y) * cam.zoom);
+    const flip = right.x + el.offsetWidth > board.clientWidth;
+    el.toggleAttribute('data-left', flip);
+    el.style.left = `${(flip ? left.x - el.offsetWidth : right.x).toFixed(1)}px`;
+    el.style.top = `${(right.y - el.offsetHeight).toFixed(1)}px`;
+  }
+
+  /** 고르는 중이면 판 위에 「대상을 선택해주세요」 · 「칸을 선택해주세요」 — 지도 높이의 3/4 자리(카운트 「N초 전」과 같은 꼴, 크기는 절반) */
+  private placeAimTip(): void {
+    const el = document.getElementById('aimtip');
+    if (!el) return;
+    const step = this.flow.step;
+    const on = this.playback.phase === 'awaitingInput' && !this.playback.busy && (step.k === 'aim' || step.k === 'challenge');
+    const span = on ? this.mapSpan() : null;
+    if (el.hidden !== !span) el.hidden = !span;
+    if (!span) return;
+    const words = t(step.k === 'aim' && step.tiles ? 'cx.aim.tile' : 'cx.aim.unit');
+    if (el.textContent !== words) el.textContent = words;
+    el.style.top = `${(span.top + (span.bottom - span.top) * 0.75).toFixed(1)}px`;
+  }
+
+  /** 네온을 두른 꼬마들 — 조준이 끝나면 벗긴다 */
+  private neon = new Map<UnitId, Phaser.FX.Glow>();
+
+  /** 고를 수 있는 장수의 꼬마에 네온 — 적은 붉은, 아군은 초록. 1초에 한 번 차올랐다 빠진다. WebGL이 아니면 칸 색만 남는다 */
+  private syncAimNeon(): void {
+    const live = this.playback.phase === 'awaitingInput' && !this.playback.busy;
+    const want = new Set(live ? this.flow.aimUnits : []);
+    for (const [id, fx] of this.neon) {
+      if (want.has(id)) continue;
+      this.views.get(id)?.portrait.preFX?.remove(fx);
+      this.neon.delete(id);
+    }
+    if (want.size === 0) return;
+    const wave = 0.5 - 0.5 * Math.cos((this.time.now / 1000) * Math.PI * 2);
+    for (const id of want) {
+      let fx = this.neon.get(id);
+      if (!fx) {
+        const pre = this.views.get(id)?.portrait.preFX;
+        if (!pre) continue;
+        pre.setPadding(NEON_PAD);
+        fx = pre.addGlow(this.state.units[id]?.side === this.playback.viewSide ? COLOR.neonAlly : COLOR.neonFoe, 0, 0, false, 0.1, NEON_PAD);
+        this.neon.set(id, fx);
+      }
+      fx.outerStrength = wave * NEON_STRENGTH;
+    }
+  }
+
+  /** 테스트 하네스 — 지금 네온을 두른 장수 */
+  get debugNeon(): UnitId[] { return [...this.neon.keys()]; }
 
   private popupSide(): PopupSide {
     // 배치 화면의 고유기술 패널에서 연 팝업은 판 한가운데 (100쪽 4) — 판의 장수를 가리킬 일이 없다
@@ -2040,10 +2127,6 @@ export class BattleScene extends Phaser.Scene {
     return at > 0.5 ? 'left' : 'right';
   }
 
-  /**
-   * 이동 미리보기 (2026-10-09) — 확정을 기다리는 이동(`flow.pendingMove`)이 있으면 장수를 그 칸까지 걸려 세우고,
-   * 없어지면([취소] · 다른 명령) 곧바로 출발점으로 되돌린다. 엔진에는 [확정]을 눌러야 간다.
-   */
   /**
    * 미뤄 둔 「차례 받음」(`controlGranted`) — 차례를 넘기는 통은 시계를 다음 차례 시각으로 한 번에 뛰게 하는데, 받은 자리에서 연출을
    * 짜면 카메라 · 평상 동작이 먼저 돌고(그동안 시계가 멈춰) 순서 트랙이 그 뒤에 달렸다. 순서를 **트랙 경주 → 결승선 판독(축 0.5일) →
@@ -2072,25 +2155,6 @@ export class BattleScene extends Phaser.Scene {
     this.pendingGrant = null;
     const unit = events[0]?.e === 'controlGranted' ? this.state.units[events[0].unit] : undefined;
     this.planEvents(this.state, events, this.manual ? null : unit?.side ?? null);
-  }
-
-  private previewKey = '';
-  private walked = false;
-  /** 이동 확인 물음을 감추고 있다 — 미리보기 걸음 중 · 카메라가 도착 칸으로 가는 중 */
-  private askHeld = false;
-  private syncMovePreview(): void {
-    const to = this.flow.pendingMove;
-    const active = this.state.activeUnit;
-    const key = to && active ? `${active}:${to.x},${to.y}` : '';
-    if (key === this.previewKey) return;
-    this.previewKey = key;
-    if (to && active) {
-      this.poses.preview(active, this.state.units[active]!.pos, to);
-      playSfx('battle_moving');
-    } else {
-      this.poses.clearPreview();
-    }
-    this.syncUnits();
   }
 
   /** 배치 · 정찰의 아래 칸 카드 — 판에서 누른 장수, 안 눌렀으면 내(관전이면 보는 쪽) 첫 장수 */
@@ -2138,13 +2202,12 @@ export class BattleScene extends Phaser.Scene {
     // 이동한 뒤 할 것이 없으면 [대기]를 미리 누른다 — 연출(걸음)이 끝나고 내 입력을 기다릴 때만
     if (this.playback.phase === 'awaitingInput' && !this.playback.busy) this.flow.autoWait(this.state, side);
     if (this.flow.version !== this.flowDrawn) { this.flowDrawn = this.flow.version; this.drawHints(); }
-    this.syncMovePreview();
     // 차례 연출이 아직 미뤄져 있으면(`pendingGrant`) 돌림판도 기다린다 — 재생기는 이미 내 입력을 기다리지만 카메라 · 평상 동작이
     // 다음 프레임에야 짜여, 돌림판이 한 프레임 번쩍 떴다가 연출 동안 숨었다 (2026-12-14)
     this.wheel.refresh(this.state, side, this.playback.phase, this.playback.busy || this.pendingGrant !== null);
     this.ctx.refresh(this.state, side, this.playback.phase, this.playback.busy, this.aimedAt,
       this.striker ?? this.state.activeUnit ?? this.actor, deploy ? this.prepCard() : null);
-    this.ctx.place(this.askSide(), this.mapBottom());
+    this.ctx.place(this.askSide(), this.mapSpan()?.bottom ?? null);
     this.duel.refresh(this.state, side, this.playback.phase, this.playback.remainingMs, this.playback.busy);
     this.prep.refresh(this.state, this.playback.phase, this.collectionFx.active, deploy ? this.playback.remainingSec : null, this.playback.begun);
     // 판 가운데 단추는 동점 주사위(판 한가운데, 배치가 열릴 때 한 번)가 도는 동안 비켜 선다 — 둘이 겹쳐 읽히지 않았다.
@@ -2398,6 +2461,10 @@ export class BattleScene extends Phaser.Scene {
       this.pendingGrant = null;
     }
     if (planned.length > 0) this.planEvents(state, planned, this.manual ? null : this.playback.humanSide);
+    // 내 [되돌리기] — 장수가 출발 칸으로 순간 돌아가고 카메라도 같이 그 자리로 붙는다(2026-12-03 이동 물음의 [취소]와 같다)
+    if (!this.manual && events.some((ev) => ev.e === 'moved' && ev.undo && state.units[ev.unit]?.side === this.playback.humanSide)) {
+      this.rig.snap(this.viewOfCue(this.wantedCue()));
+    }
     if (this.views.size > 0) this.syncUnits();
   }
 
@@ -2416,7 +2483,7 @@ export class BattleScene extends Phaser.Scene {
       // 다음 유닛의 행동이 겹친다 — 대화창의 「크리티컬!」을 읽을 겨를도 없다.
       // 카메라가 이미 보고 있는 자리는 다시 「간다」고 기다리지 않는다(내 차례의 장수 — 2026-10-09)
       const poseMs = this.poses.plan(events, state, {
-        camera: this.cueNow, intro: this.playback.phase !== 'awaitingInput',
+        camera: this.cueNow, intro: this.playback.phase !== 'awaitingInput', walkHere: this.playback.phase === 'awaitingInput',
         focusTurn,
       });
       // 첫 줄은 동작이 시작될 때, 효과 줄은 배지가 붙을 때 (2026-10-09) — 카메라가 시전자에게 가기도 전에
@@ -2653,7 +2720,6 @@ function hintElement(h: Hint): Element | null {
     case 'challenge': return q(`#wheel .cw-sym[data-item="${h.kind}"]`);
     case 'bitter': return q(`#ctx-flow [data-action="${h.yes ? 'bitterYes' : 'bitterNo'}"]`);
     case 'tactic': return q(`#ctx-flow [data-tactic="${h.id}"]`);
-    case 'item': return q('#ctx-flow [data-item]');
     case 'commit': return q('#ctx-flow [data-action="commit"]');
     case 'cell': case 'unit': return null;
   }

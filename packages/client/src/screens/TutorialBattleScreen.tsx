@@ -358,8 +358,9 @@ export function TutorialBattleScreen({ id, onDone, onExit, save = completeTutori
         return;
       }
       const step = stage.guide[turn]?.phases[phase];
-      // 단계가 끝나는 때 — 이동을 마쳤다 · 고유기술을 썼다(쓴 뒤에도 그 차례에 이동 · 공격이 남는다)
+      // 단계가 끝나는 때 — 이동을 마쳤다 · 되돌렸다 · 고유기술을 썼다(쓴 뒤에도 그 차례에 이동 · 공격이 남는다)
       if ((step?.until === 'moved' && state.activeTurn?.moved)
+        || (step?.until === 'undone' && state.activeTurn && !state.activeTurn.moved)
         || (step?.until === 'skill' && state.activeTurn?.usedUniqueSkill)) { phase++; enter(scene); }
     }, WATCH_MS);
 
