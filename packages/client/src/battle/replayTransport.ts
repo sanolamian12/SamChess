@@ -1,8 +1,7 @@
 /**
  * 방어 기록의 리플레이 (2026-10-28, GDD §8.8 단계 5) — **기록을 같은 엔진으로 다시 두는 판정 주체.**
  *
- * ⚠ **지금 화면에서 부르는 자리가 없다** — 대자보의 [방어 기록 보기] 목록 · 리플레이 화면을 2026-11-20에 걷었다(기획자).
- * 판정 주체와 회귀(`test/replayTransport.test.ts`)는 남겨 둔다 — 서버의 기록 · `GET /defense/:id/replay`도 그대로라 다시 붙일 자리다.
+ * 부르는 자리는 방어 기록 팝업의 눈 단추(`DefenseModal` → `DefenseReplayScreen`)다 — 2026-11-20에 걷은 화면을 2026-12-17에 되살렸다(기획자).
  *
  * 기록에는 시드 · 두 명단 · 두 배치 · **공격자(남군)의 수**만 있다. 북군(수비군)은 그때도 AI(`takeTurn`)였고 엔진이 결정적이라
  * 같은 수를 넣으면 같은 판이 나온다 — 서버의 재생 검증(`replayLocalMatch`)과 같은 걸음을, 이번에는 **연출을 붙여** 한 걸음씩 민다.
@@ -25,7 +24,8 @@ import type { BattleTransport } from './transport.ts';
 /** 방어 기록 한 판 — 서버의 `defense_log.replay` + 시드 · 모드 */
 export interface DefenseReplay {
   seed: number;
-  mode: BattleMode;
+  /** 옛 판(3대3 · 5대5가 있던 때)의 시험만 준다 — 지금 기록에는 없다(명단이 인원을 정한다) */
+  mode?: BattleMode;
   entries: Record<Side, RosterEntry[]>;
   deploy: Record<Side, { unit: UnitId; pos: Vec2 }[] | null>;
   intents: Intent[];
@@ -61,7 +61,7 @@ export class ReplayTransport implements BattleTransport {
     this.intents = rec.intents;
     // 판의 이름은 서버가 그 공성전을 연 이름과 같다(`meta`의 `aiBattleState`)
     this.initial = openReplay({
-      matchId: `siege-${rec.seed}`, mode: rec.mode, seed: rec.seed, humanSide: ATTACKER,
+      matchId: `siege-${rec.seed}`, ...(rec.mode ? { mode: rec.mode } : {}), seed: rec.seed, humanSide: ATTACKER,
       rosters: rec.entries, deploy: rec.deploy.P1, aiDeploy: rec.deploy.P2,
       ...(rec.scenario ? { scenario: rec.scenario } : {}), ...(rec.policy ? { aiPolicy: rec.policy } : {}),
     });

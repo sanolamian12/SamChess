@@ -69,7 +69,8 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, onLogou
         {artOverlay}
       </div>
 
-      <header className="scr-head">
+      {/* 단추가 서는 화면은 두 줄 — 맨 윗줄은 단추만, 이름은 그 아랫줄 (2026-12-17 기획자) */}
+      <header className="scr-head" data-rows={headTools ? '2' : undefined}>
         <h1 className="brand">{t('game.title')}</h1>
         {headTools && <div className="head-tools">{headTools}</div>}
         <button className="gear" data-action="settings" aria-label={t('settings.title')} onClick={() => setSettings(true)}>

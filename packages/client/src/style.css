@@ -2472,6 +2472,9 @@ button.lv-tactic-row {
   font-size: 1.05rem; font-weight: 700; letter-spacing: .04em;
   text-shadow: 0 .1rem .3rem #000c;
 }
+/* 단추가 서는 화면은 두 줄 (2026-12-17 기획자) — 맨 윗줄은 단추만(오른쪽), 게임 이름은 그 아랫줄. 전투 머리 줄(`#bhead`) · 첫 화면은 한 줄 그대로 */
+.scr-head[data-rows="2"] { flex-wrap: wrap; row-gap: 0; padding-top: .35rem; }
+.scr-head[data-rows="2"] .brand { order: 3; flex: 1 0 100%; line-height: 1.25; }
 /* `icons/settings.png`(목판 톱니바퀴)는 이미 제 테두리를 가진 완성 그림이라
    예전의 반투명 검은 원 배경을 얹지 않는다 — 얹으면 원 안에 원이 겹쳐 보인다.
    에셋이 없어 `GearIcon`(인라인 SVG, `currentColor` 선)으로 물러났을 때는
@@ -3930,7 +3933,7 @@ button.lv-tactic-row {
 .mkt-merc-shop .mkt-pack-price { font-size: 1.04rem; }
 /* 줄 머리 — 「장수 모집」 · 「장수 레벨업 카드」 + 작은 설명 (2026-11-25 기획자) */
 .mkt-merc-head { text-align: left; margin: .1rem 0 .35rem .2rem; }
-.mkt-packs + .mkt-merc-head { margin-top: .7rem; }
+.mkt-packs + .mkt-merc-head { margin-top: .45rem; }
 .mkt-merc-head h3 { margin: 0; font-size: 1.15rem; font-weight: 800; color: #3a2210; letter-spacing: .04em; }
 .mkt-merc-head p { margin: .1rem 0 0; font-size: .9rem; color: #5a3d22; }
 /* 그림 칸 — 1명은 하나, 3명은 V자, 5명은 W자. 뒷줄(`data-top`)은 조금 위 · 조금 작게, 앞줄이 위에 겹친다.
@@ -4046,15 +4049,15 @@ button.mkt-pack.mkt-good[data-locked] { filter: grayscale(1) drop-shadow(0 2px 3
 .place-panel.mkt-items { position: relative; --items-pad: .85rem; padding-left: var(--items-pad); padding-right: var(--items-pad); }
 /* 카드 자리는 언제나 세 칸 높이(`--row-h`는 열 언어 × 모든 아이템 가운데 가장 높은 카드, `useAllLangLayout`) */
 .mkt-item-cards {
-  display: flex; flex-direction: column; gap: .5rem;
-  min-height: calc(3 * var(--row-h, 6rem) + 2 * .5rem);
+  display: flex; flex-direction: column; gap: .35rem;
+  min-height: calc(3 * var(--row-h, 6rem) + 2 * .35rem);
 }
 /* 카드 — 그림(두 줄 높이) | 이름 · 가격 띠 / 효과(그림 오른쪽 종이 폭 전부) */
 button.mkt-pack.mkt-item-card {
   display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto;
   grid-template-areas: "art nm pr" "art fx fx"; grid-template-rows: auto auto;
   align-content: center; align-items: center; column-gap: .6rem; row-gap: .2rem; text-align: left;
-  min-height: var(--row-h, auto); padding: .6rem .7rem .65rem .75rem;
+  min-height: var(--row-h, auto); padding: .42rem .7rem .46rem .75rem;
 }
 .mkt-item-card > .c-art { grid-area: art; align-self: center; }
 .mkt-item-card > .mkt-item-nm { grid-area: nm; }
@@ -9422,7 +9425,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* ── 도적단 퇴치 화면 (2026-12-10 기획자) — 위 대치 판(`.raid-vs`) · 가운데 「전투 방식」 판 · 바닥 명령 판 ─────────────
    판은 농지의 장부 판(`.scr-building-farm .place-panel`) 그대로다. 가운데 판은 양옆 파란 겹 꺾쇠로 방식을 돌리고,
    두 방식의 몸을 한 칸에 겹쳐 깔아 판 높이는 늘 긴 쪽이다. 연출이 시작되면 가운데 판이 흐려지고 결말 목판이 그 자리에 뜬다 */
-.scr-raid-prep .place-body.rdp-body { margin-top: 0; padding-top: .3rem; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .5rem; }
+.scr-raid-prep .place-body.rdp-body { margin-top: 0; padding-top: .3rem; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .35rem; }
 .scr-raid-prep .rdp-body > .rdp-cmd { margin-top: auto; flex: none; }
 /* 위 · 가운데 판의 폭은 제목 바 · 바닥 명령 판과 같다 — 화면 몸통의 옆 여백(.8rem)만 (2026-12-14 기획자, 옛 .75rem 안쪽 들임 걷음) */
 .rdp-top { flex: none; margin: 0; }
@@ -9436,7 +9439,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 높이는 내용이 정한다 — 두 방식의 몸통이 한 칸에 겹쳐(`.rdp-mode-stack`) 방식을 넘겨도 판이 안 출렁인다. 바닥은 열 언어 중 가장 긴 판(몽골어 · 스페인어, 최소사양에서 352px)에 맞춘 `min-height: 23.3rem` — 남는 자리는 말풍선 위아래로 나눈다. 옛 `min-height: 23.5rem`은
    말풍선을 판 바닥으로 밀어 판을 키웠고, 그만큼 바닥 명령 판이 화면 밖으로 밀려 다른 화면과 바닥 간격이 달랐다 (2026-12-13 기획자)
    2026-12-14 — 위 · 가운데 판을 넓히며(옆 들임 걷음) 22.9rem: 최소사양에서 바닥 명령 판이 농지와 같은 자리(바닥 15px)에 선다 */
-.scr-raid-prep .place-panel.rdp-mode { position: relative; margin: 0; padding: .3rem .9rem .5rem; color: #2a1d10; min-height: 22.9rem; display: flex; flex-direction: column; }
+.scr-raid-prep .place-panel.rdp-mode { position: relative; margin: 0; padding: .3rem .9rem .5rem; color: #2a1d10; min-height: 22.5rem; display: flex; flex-direction: column; }
 .rdp-mode-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin: 0 0 .35rem; }
 .rdp-mode-ttl { font-size: 1.05rem; font-weight: 800; color: #5a4128; white-space: nowrap; }
 .rdp-mode-now { display: grid; justify-items: end; font-size: 1.05rem; font-weight: 800; color: #8a1c10; text-align: right; word-break: keep-all; }
@@ -9575,7 +9578,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .scr-collection .place-panel.clx-list {
   border: none; border-image: none;
   background: url(ui/panel-board-paper.png) center / 100% 100% no-repeat;
-  padding: 12.6% 5% 2.3% 8%;   /* 아래는 얇게 — 제목부터 넷째 카드까지 밑으로 내려 넷째 카드 바닥이 종이 끝과 살짝만 떨어진다 (2026-12-09 기획자) */
+  padding: 11% 5% 2.3% 8%;   /* 아래는 얇게 — 제목부터 넷째 카드까지 밑으로 내려 넷째 카드 바닥이 종이 끝과 살짝만 떨어진다 (2026-12-09 기획자) */
 }
 /* 쪽 넘김 — 종이 가운데 위아래 꺾쇠(`PageArrow`, 2026-12-09 기획자). 종이엔 테가 없어 꺾쇠를 종이 위아래 여백 안에 앉힌다(`--page-arrow-bar` 음수) */
 .scr-collection .place-panel.clx-list { position: relative; --page-arrow-bar: -1.9rem; }
@@ -9588,7 +9591,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .clx-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto;
   align-items: center; gap: .1rem .5rem;
-  width: 100%; padding: .3rem .45rem .32rem; text-align: left;
+  width: 100%; padding: .16rem .45rem .18rem; text-align: left;
   background: transparent; border: none; border-radius: .25rem; cursor: pointer;
   color: #221407; position: relative; font: inherit;
 }
@@ -9941,6 +9944,34 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   border-image: url(ui/panel-detail-bamboo.png) 11% 11% 12% fill stretch;
   filter: drop-shadow(0 .4rem .8rem #000a);
 }
+/* ── 방어 기록 팝업 (2026-12-17 기획자, `DefenseModal.tsx`) — 우편함과 같은 종이 ─────────────────────── */
+.modal.mail-modal.dfs-modal { width: min(24rem, 97%); position: relative; --page-arrow-bar: 3.6rem; }
+.dfs-modal .dfs-sum { margin: 0; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 .35rem; font-size: 1rem; font-weight: 700; color: #3a2210; }
+.dfs-modal .dfs-sum .gic img { width: 1.7rem; height: 1.7rem; }
+.dfs-list { display: flex; flex-direction: column; min-height: calc(5 * 3.5rem); }
+.dfs-row { box-sizing: border-box; height: 3.5rem; flex: none; position: relative; display: flex; flex-direction: column; justify-content: center; gap: .15rem; padding: .1rem 2.9rem .1rem .55rem; border-bottom: 1px dashed #a8885a99; color: #2c2013; }
+.dfs-head, .dfs-sub { margin: 0; display: flex; align-items: center; gap: .45rem; min-width: 0; white-space: nowrap; }
+.dfs-tag { flex: none; padding: .05rem .4rem; border-radius: .2rem; font-size: .9rem; font-weight: 700; line-height: 1.35; color: #fff7e2; background: #a3362a; }
+.dfs-tag[data-held="1"] { background: #2f6b46; }
+.dfs-tag[data-held="draw"] { background: #6b5536; }
+.dfs-city { min-width: 0; font-size: 1.05rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
+.dfs-sub { font-size: .9rem; color: #5a3d22; }
+.dfs-pw { display: inline-flex; align-items: center; gap: .15rem; font-weight: 700; }
+.dfs-pw .gic img { width: 1.35rem; height: 1.35rem; }
+/* 안 본 판 — 우편의 안 읽은 줄과 같은 붉은 점 */
+.dfs-row[data-seen="0"]::before { content: ''; position: absolute; left: .08rem; top: .75rem; width: .34rem; height: .34rem; border-radius: 50%; background: #b8322a; }
+.dfs-view { position: absolute; right: .1rem; top: 50%; translate: 0 -50%; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.dfs-view .gic, .dfs-view .gic img { display: block; width: 100%; height: 100%; }
+.dfs-row[data-replayable="0"] .dfs-view { filter: grayscale(1); opacity: .5; }
+/* 다시 보기 — 관전이라 [나가기]가 없다. 그 자리(머리 줄, 기어 왼쪽)에 같은 문 그림으로 [목록으로]가 서고, 끝나면 판 가운데에 한 줄과 함께 크게 선다 */
+#frame.battle:has(.dfr-bar) #bexit { display: none; }
+#frame.battle:has(.dfr-bar) #bhead .gear { margin-left: auto; }
+.dfr-bar { position: absolute; z-index: 40; font-family: var(--serif); text-align: center; }
+.dfr-bar[data-end=""] { top: 0; right: 3.45rem; height: var(--bhead-h); display: flex; align-items: center; }
+.dfr-bar:not([data-end=""]) { left: 8%; right: 8%; top: 46%; translate: 0 -50%; display: flex; flex-direction: column; align-items: center; gap: .7rem; padding: 1rem 1rem .9rem; background: #1a120ce6; border: 2px solid #b08a4a; border-radius: .3rem; box-shadow: 0 .4rem 1rem #000a; }
+.dfr-end { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; color: #f4ecd8; word-break: keep-all; }
+.dfr-bar .btn.primary { margin: 0; min-width: 12rem; min-height: 3rem; font-size: 1.17rem; font-weight: 700; white-space: nowrap; border: solid transparent; border-width: 0 1.2rem; border-image: url(ui/btn-primary.png) 0 11% fill; background: none; color: #f4ecd8; }
+
 /* 우편함 · 우편 한 통 · 지난 설명은 화면(`.scr`) 밖 — `App`의 `HeadToolsLayer`가 띄운다(2026-10-23) — 이라 `.scr`의 글꼴을 못 물려받는다. 메인 안에서 뜨던 때와 같은 글꼴로 */
 .modal.mail-modal, .mail-detail-back, .modal.gdr-modal { font-family: var(--serif); }
 .mail-modal .modal-ttl { margin: 0 0 .1rem; color: #3a2210; }
@@ -10120,6 +10151,9 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere;
   animation: stw-text-in .28s ease-out both;
 }
+/* 사람 키보다 낮게 비켜 섰다 — 글이 사람 뒤로 들어가지 않게 왼쪽에서 접는다 */
+.stw-bubble[data-low] { padding-right: 20cqw; }
+.stw-bubble[data-low] > .stw-next { right: 17cqw; }
 .stw-next {
   position: absolute; right: -3.4cqw; bottom: -2.6cqw; width: 8.4cqw; height: 8.4cqw;
   padding: 0; border: 0; background: none; cursor: pointer;

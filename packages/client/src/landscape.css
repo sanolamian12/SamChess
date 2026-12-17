@@ -78,7 +78,8 @@
   column-gap: .6rem;
   overflow: hidden;
 }
-:root[data-orient="landscape"] .scr-bg > .scr-head { grid-column: 1 / -1; grid-row: 1; }
+:root[data-orient="landscape"] .scr-bg > .scr-head { grid-column: 1 / -1; grid-row: 1; flex-wrap: nowrap; }   /* 가로는 폭이 남고 높이가 모자라 한 줄 그대로 */
+:root[data-orient="landscape"] .scr-head[data-rows="2"] .brand { order: 0; flex: none; }
 
 /* 3-1. 장면 화면 — 현황 판이 화면 바로 밑에 있는 것(궁궐 · 병영 · 장터 · 건물 넷) */
 :root[data-orient="landscape"] .scr-bg:has(> .place-panel) > .place-bar { grid-column: 1; grid-row: 2; }

@@ -72,6 +72,11 @@ const TAP_SLOP = 6;
 
 /** 제자리 말풍선의 바닥 — 프레임 폭에 대한 비율(`style.css`의 `.stw-bubble { bottom: 45cqw }`와 같은 값) */
 const BUBBLE_BOTTOM = 0.45;
+/**
+ * 비켜 선 바닥이 이보다 낮으면 말풍선이 사람 몸과 겹친다 — 글과 ✔를 사람 왼쪽으로 물린다(`data-low`, 2026-12-17).
+ * 긴 팝업(방어 기록) 밑에 서자 사람이 제 말의 끝을 몸으로 가렸다
+ */
+const LOW_BOTTOM = 0.35;
 /** 비켜 설 때 가리킨 자리와 띄우는 틈(px) */
 const DODGE_GAP = 10;
 
@@ -266,6 +271,13 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
   const [dx, setDx] = useState(0);
   const [snapBack, setSnapBack] = useState(false);
   const frameWidth = (): number => document.getElementById('frame')?.clientWidth ?? 400;
+  /** 낮게 서서 글을 접었더니(더 길어져) 그 자리에 안 들어갔다 — 이 마디에서는 다시 접지 않는다(오르내림이 끝없이 되풀이되지 않게) */
+  const lowWas = useRef(-1);
+  const lowOff = useRef(-1);
+  const lowNow = bubbleBottom !== null && bubbleBottom < frameWidth() * LOW_BOTTOM;
+  if (lowNow) lowWas.current = idx;
+  else if (lowWas.current === idx) lowOff.current = idx;
+  const low = lowNow && lowOff.current !== idx;
   const skip = (): void => {
     if (!read.current) { read.current = true; onRead?.(); }
     setPhase('out');
@@ -320,6 +332,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
           className="stw-bubble"
           ref={bubbleRef}
           data-dodge={bubbleBottom !== null ? '' : undefined}
+          data-low={low ? '' : undefined}
           style={bubbleBottom !== null ? { bottom: bubbleBottom } : undefined}
           onClick={next}
         >

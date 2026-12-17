@@ -2,7 +2,8 @@
  * 머리 줄의 우편함 · 사용 안내 — **기어 옆에 늘 떠 있다** (2026-10-23 기획자 지정 — 그 전에는 메인 화면에만 있었다)
  *
  * ```
- *  만인의 삼국지                 [우편] [안내] [기어]
+ *                    [방어 기록] [우편] [안내] [기어]   ← 맨 윗줄은 단추만 (2026-12-17 기획자)
+ *  만인의 삼국지
  * ```
  *
  * 어느 화면이든 머리 줄은 `ScreenChrome` 하나가 그린다. 그래서 두 단추도 거기에 선다 — 화면마다 따로 달면 하나가 빠진다.
@@ -13,11 +14,15 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { guideHonor, guideShelves, stewardTier } from '@samchess/meta';
-import type { GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
+import { garrisonOf, guideHonor, guideShelves, stewardTier } from '@samchess/meta';
+import type { DefenseReplayData, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
+import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
 import type { MailView } from '../meta/mail.ts';
+import { fetchDefense, markDefenseSeen } from '../meta/defense.ts';
+import type { DefenseBook } from '../meta/defense.ts';
 import { t } from '../i18n/index.ts';
+import { DefenseModal } from './DefenseModal.tsx';
 import { MailModal } from './MailModal.tsx';
 import { GuideReplay, Steward } from './Steward.tsx';
 import { guideLines, guideTitle } from './guideScript.ts';
@@ -26,15 +31,19 @@ import { guideLines, guideTitle } from './guideScript.ts';
 export const HeadToolsContext = createContext<React.ReactNode>(null);
 export const useHeadTools = (): React.ReactNode => useContext(HeadToolsContext);
 
-export function HeadToolsLayer({ profile, onChange, on, refreshKey, chapter, children }: {
+export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, chapter, onReplay, children }: {
   profile: PlayerProfile | null;
   onChange: (next: PlayerProfile) => void;
   /** 이 화면에 단추를 세우나 — 계정이 있고 전투 · 매칭 · 결과가 아닐 때 */
   on: boolean;
+  /** 방어 기록 단추를 세우나 — 저장하기 전의 편성을 쥔 화면에서는 안 세운다(다시 보기로 넘어가면 고치던 것이 사라진다) */
+  defenseOn: boolean;
   /** 바뀌면 우편을 다시 읽어 온다 — 메인으로 돌아올 때(예전에 메인이 들어올 때마다 읽던 것과 같은 때) */
   refreshKey: string;
   /** 지금 화면이 「지난 설명」의 어느 1단인가 — 열면 그 칸이 펼쳐져 있다 */
   chapter: GuideChapter | null;
+  /** 방어 기록의 한 판을 다시 본다 — 전투 무대로 */
+  onReplay: (data: DefenseReplayData, names: Record<Side, string>) => void;
   children: React.ReactNode;
 }): React.JSX.Element {
   const signedIn = profile !== null;
@@ -54,8 +63,48 @@ export function HeadToolsLayer({ profile, onChange, on, refreshKey, chapter, chi
   useEffect(() => { if (!on) { setMailOpen(false); setReplayOpen(false); } }, [on]);
   const unread = mails?.filter((m) => !m.read).length ?? 0;
 
+  /**
+   * 방어 기록 (2026-12-17 기획자) — 수성군을 세운 뒤부터 우편함 왼쪽에 성문 단추가 선다(비웠어도 기록이 있으면 남는다).
+   * 목록은 메인으로 돌아올 때와 열 때 읽고, 안 본 판이 있으면 붉은 점. 열면 서버에 「다 봤다」를 적는다 — 이번에 연 동안은 줄의 점이 남는다
+   */
+  const [defense, setDefense] = useState<DefenseBook | 'failed' | null>(null);
+  const [defenseOpen, setDefenseOpen] = useState(false);
+  const [defensePage, setDefensePage] = useState(0);
+  const [defenseRead, setDefenseRead] = useState(false);
+  /** 다시 보기로 넘어갔다 — 돌아오면 보던 쪽 그대로 팝업을 다시 편다 */
+  const [defenseBack, setDefenseBack] = useState(false);
+  const garrisoned = profile !== null && garrisonOf(profile) !== null;
+  useEffect(() => {
+    if (!signedIn) { setDefense(null); setDefenseOpen(false); return; }
+    if (!garrisoned || refreshKey !== 'main') return;
+    let alive = true;
+    void fetchDefense().then((d) => { if (alive && d) { setDefense(d); setDefenseRead(false); } });
+    return () => { alive = false; };
+  }, [signedIn, garrisoned, refreshKey]);
+  const toolsOn = on && defenseOn;
+  useEffect(() => {
+    if (!toolsOn) setDefenseOpen(false);
+    else if (defenseBack) { setDefenseBack(false); setDefenseOpen(true); }
+  }, [toolsOn]);
+  const openDefense = (): void => {
+    setDefensePage(0);
+    setDefenseOpen(true);
+    void fetchDefense().then((d) => {
+      setDefense((cur) => d ?? cur ?? 'failed');
+      if (d) { setDefenseRead(true); void markDefenseSeen(); }
+    });
+  };
+  const book = defense === 'failed' ? null : defense;
+  const defenseUnseen = defenseRead ? 0 : book?.rows.filter((r) => !r.seen).length ?? 0;
+
   const tools = on && profile ? (
     <>
+      {defenseOn && (garrisoned || (book?.summary.total ?? 0) > 0) && (
+        <button className="head-tool" data-action="defense" data-unread={defenseUnseen} aria-label={t('defense.title')} title={t('defense.title')} onClick={openDefense}>
+          <img src="icons/policy/stance-hold.png" alt="" />
+          {defenseUnseen > 0 && <span className="head-dot" aria-hidden="true" />}
+        </button>
+      )}
       <button className="head-tool" data-action="mail" data-unread={unread} aria-label={t('mail.open')} onClick={() => setMailOpen(true)}>
         <img src="icons/mail.png" alt="" />
         {unread > 0 && <span className="head-dot" aria-hidden="true" />}
@@ -79,6 +128,13 @@ export function HeadToolsLayer({ profile, onChange, on, refreshKey, chapter, chi
           titleOf={guideTitle}
           onPick={(id) => { setReplayOpen(false); setReplayId(id); }}
           onClose={() => setReplayOpen(false)}
+        />
+      )}
+      {profile && defenseOpen && (
+        <DefenseModal
+          book={defense} level={profile.cityLevel} page={defensePage} onPage={setDefensePage}
+          onReplay={(data, row) => { setDefenseBack(true); setDefenseOpen(false); onReplay(data, { P1: row.attackerCity, P2: row.defenderSquad }); }}
+          onClose={() => setDefenseOpen(false)}
         />
       )}
       {profile && mailOpen && (

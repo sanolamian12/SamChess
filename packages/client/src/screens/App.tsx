@@ -36,9 +36,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RECONNECT_GRACE_MS } from '@samchess/rules';
-import type { OfficerId } from '@samchess/rules';
+import type { OfficerId, Side } from '@samchess/rules';
 import type {
-  AiBattleState, BattleOutcome, BattleResult, BattleRewards, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView,
+  AiBattleState, BattleOutcome, BattleResult, BattleRewards, DefenseReplayData, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView,
 } from '@samchess/meta';
 import {
   PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
@@ -49,6 +49,7 @@ import { ScreenGuide } from './useGuide.tsx';
 import { setSayLevel, setSayVisit } from './Steward.tsx';
 import { setRankingVisit } from '../meta/ranking.ts';
 import { HeadToolsLayer } from './HeadTools.tsx';
+import { DefenseReplayScreen } from './DefenseReplayScreen.tsx';
 import { HomeContext } from './PlaceBar.tsx';
 import { officerById } from '@samchess/data';
 import { bgmReady, playBgm, primeBgm, trackForRaid, trackForResult, trackForScreen } from '../audio/bgm.ts';
@@ -210,6 +211,8 @@ export type Screen =
   /** 튜토리얼 승리 — 승리 두루마리 + 첫 클리어 보상(다시 한 판이면 `null`, 2026-11-11) */
   | { name: 'tutorialResult'; id: TutorialId; rewards: BattleRewards | null }
   /** 도적떼 방어전 (GDD §5.11) — 판은 서버가 굳혀 둔 `raid.battle`로 만든다 */
+  /** 방어 기록 다시 보기 — 전투 무대를 쓰는 관전. 정산 없이 보던 화면으로 돌아간다 (2026-12-17) */
+  | { name: 'defenseReplay'; data: DefenseReplayData; names: Record<Side, string>; back: Screen }
   | { name: 'raidBattle' }
   /** 도적단 퇴치 — 농지의 [도적단 퇴치]. 방식(직접 · AI 자동)을 고르고 싸우거나 항복한다 (2026-12-10 기획자) */
   | { name: 'raidPrep' }
@@ -234,6 +237,7 @@ function sayVisitOf(screen: Screen): string {
     case 'raidPrep': return 'farm';
     case 'raidBattle': case 'raidResult': return 'raid';
     case 'main': return 'main';
+    case 'defenseReplay': return sayVisitOf(screen.back);
     case 'title': case 'newgame': return screen.name;
   }
 }
@@ -273,9 +277,11 @@ const writeSeen = (spawnedAt: number): void => {
 
 /** 알림이 뜨면 안 되는 화면 — 판 안 · 매칭 중 · 계정이 서기 전 */
 /** 선전포고를 받지 않는 화면 — 판 · 튜토리얼 · 대기열 검색(핑의 `busy`, GDD §8.8 단계 4) */
-const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'raidBattle', 'tutorialBattle'];
+const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
 
-const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'raidBattle', 'tutorialBattle'];
+const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
+/** 머리 줄의 방어 기록을 안 세우는 화면 — 저장하기 전의 편성 · 방침을 화면이 쥐고 있다 */
+const DEFENSE_OFF: readonly Screen['name'][] = ['squadEdit', 'garrisonPolicy'];
 /** 머리 줄의 우편함 · 사용 안내를 안 세우는 화면 — 알림을 안 띄우는 곳에 결과 셋(대전 · 도적떼 · 튜토리얼)을 더한다(보상 연출을 가리지 않게) */
 const TOOLS_OFF: readonly Screen['name'][] = [...NO_ALERT, 'result', 'raidResult', 'tutorialResult'];
 
@@ -883,7 +889,7 @@ export function App(): React.JSX.Element {
     <div
       id="frame"
       ref={frameRef}
-      className={screen.name === 'battle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' ? 'battle' : 'meta'}
+      className={screen.name === 'battle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' || screen.name === 'defenseReplay' ? 'battle' : 'meta'}
       data-arrive={arrive ? '' : undefined}
       data-sky={sky ? '' : undefined}
       data-intro={intro ? '' : undefined}
@@ -892,7 +898,8 @@ export function App(): React.JSX.Element {
     >
       {/* 머리 줄의 우편함 · 사용 안내 — 기어 옆에 늘 떠 있다(2026-10-23 기획자). 목록 · 팝업 · 다시 듣기는 여기 한 벌이고,
           단추는 `ScreenChrome`이 문맥으로 받아 세운다(`HeadTools.tsx`). 전투 · 매칭 · 결과에서는 안 선다 */}
-      <HeadToolsLayer profile={profile} onChange={setProfile} on={!!profile && !TOOLS_OFF.includes(screen.name)} refreshKey={screen.name === 'main' ? 'main' : 'away'} chapter={guideChapterOf(screen)}>
+      <HeadToolsLayer profile={profile} onChange={setProfile} on={!!profile && !TOOLS_OFF.includes(screen.name)} refreshKey={screen.name === 'main' ? 'main' : 'away'} chapter={guideChapterOf(screen)}
+        defenseOn={!DEFENSE_OFF.includes(screen.name)} onReplay={(data, names) => setScreen((cur) => ({ name: 'defenseReplay', data, names, back: cur }))}>
       {/* 화면 머리의 [도시로] — 어느 화면이든 메인으로(`PlaceBar.tsx`) */}
       <HomeContext.Provider value={goHome}>
       {screen.name === 'title' ? (
@@ -1102,6 +1109,8 @@ export function App(): React.JSX.Element {
         />
       ) : screen.name === 'tutorialResult' ? (
         <TutorialResultScreen id={screen.id} rewards={screen.rewards} onBack={() => setScreen({ name: 'tutorials' })} />
+      ) : screen.name === 'defenseReplay' ? (
+        <DefenseReplayScreen key={screen.data.id} data={screen.data} names={screen.names} onBack={() => setScreen(screen.back)} />
       ) : screen.name === 'raidBattle' ? (
         <RaidBattleScreen
           profile={profile}
