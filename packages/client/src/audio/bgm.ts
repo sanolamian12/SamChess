@@ -14,6 +14,7 @@
  * | `createCity` | 도시 이름 짓기 · 가입 오프닝 — 새 계정이 하늘에서 흰 전환으로 넘어오는 순간부터 (2026-10-20) |
  * | `siege` | 공성전 판 전체(배치 · 정찰 포함) · 방어 기록 리플레이 (2026-11-11) |
  * | `raid` | 도적떼 방어전 판 전체 (2026-11-11) |
+ * | `credits` | 크레딧(`screens/credits/`) — 되풀이하지 않는다 (2026-12-17) |
  * | `tutorial` | 기본 튜토리얼 1 · 2 · 3 판 (2026-11-11) |
  * | `tutorialS` | S급 튜토리얼 판 (2026-11-11) |
  *
@@ -194,7 +195,8 @@ function audioOf(track: BgmTrack): HTMLAudioElement {
     // 받는 중이던 것은 그만둔다 — 같은 곡을 두 번 받지 않게
     priming.get(track)?.stop.abort();
     el = new Audio(primed.get(track) ?? `bgm/${track}.mp3`);
-    el.loop = true;
+    // 크레딧은 한 번만 — 곡이 끝나면 화면도 닫힌다(`screens/credits/`)
+    el.loop = track !== 'credits';
     el.preload = 'auto';
     el.volume = 0;
     players.set(track, el);
@@ -289,6 +291,18 @@ export function holdBgm(on: boolean): void {
     () => { blocked = null; if (held) { el.pause(); return; } fade(el, level(), undefined, HOLD_FADE_MS); },
     () => { blocked = current; },
   );
+}
+
+/** 지금 곡이 실제로 흐르고 있으면 그 자리(초) — 막혔거나 · 실리는 중이거나 · 끝났으면 `null`. 크레딧이 시계로 쓴다 */
+export function bgmPlayhead(): { at: number } | null {
+  const el = current ? players.get(current) : undefined;
+  if (!el || el.paused || el.ended || el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
+  return { at: el.currentTime };
+}
+
+/** 지금 곡을 이 자리(초)로 — 확인용(`?credits=300`) */
+export function seekBgm(at: number): void {
+  if (current) audioOf(current).currentTime = at;
 }
 
 /** 지금 틀고 있는 곡. 스모크가 읽는다. */

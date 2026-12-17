@@ -24,7 +24,6 @@
   "title.confirmEmail": "Se envió un correo de confirmación a {email} — revise su bandeja antes de entrar.",
   "title.language": "Idioma (Language)",
   "title.credits": "Créditos",
-  "title.creditsSoon": "La pantalla de créditos está en preparación.",
   "title.loginTitle": "Entrar",
   "title.reset": "Restablecer contraseña",
   "title.resetSent": "Se envió un correo para restablecer la contraseña a {email} — revise su bandeja.",

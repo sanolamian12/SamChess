@@ -5773,7 +5773,6 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
    글자색은 붉은 판 위에서 읽히는 밝은 미색이다 — 참나무(`#2c2013`)를 그대로 쓰면
    글자가 사라진다(대장간이 이미 밟은 자리). */
 .modal.mod-plank .btn[data-action="languageClose"],
-.modal.mod-plank .btn[data-action="creditsClose"],
 .modal.mod-plank .btn[data-action="loginCancel"] {
   background: transparent; background-size: 100% 100%;
   border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;

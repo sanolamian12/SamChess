@@ -24,7 +24,6 @@
   "title.confirmEmail": "确认邮件已发送至 {email} — 请检查邮箱后再进入。",
   "title.language": "语言 (Language)",
   "title.credits": "制作名单",
-  "title.creditsSoon": "制作名单页面正在准备中。",
   "title.loginTitle": "进 入",
   "title.reset": "重设密码",
   "title.resetSent": "重设密码的邮件已发送至 {email} — 请检查邮箱。",

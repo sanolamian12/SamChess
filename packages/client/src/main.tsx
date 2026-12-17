@@ -17,10 +17,12 @@
  *   ?demo=1&deploy=1&late=1            상대가 내 [준비완료] 2.5초 뒤에 준비 — 배치 대기(waiting) 확인
  *   ?demo=1&siege=1&mode=3v3&level=1   수성전 연습 — 나는 남군(공격), 북군은 기본 방침 AI, 전투력을 맞춘 명단 · [적 방침] 팝업 (level 1 · 2)
  *   ?loading=market                    서버 왕복 로딩 장면만 로그인 없이 — `screens/LoadingDemo.tsx` (누르면 끝 연출)
+ *   ?credits=290&lang=en               크레딧만 로그인 없이 — 290초부터 (`screens/credits/CreditsDemo.tsx`)
  *   ?result=win                        결과 두루마리만 로그인 없이 — `screens/ResultDemo.tsx`(win · siege · lose · draw · raid · raidLost · tutorial)
  *   ?demo=1&supply=1                   남군 장수가 적 군량고 앞에서 먼저 움직인다 — 탈취 장면 확인 (`2`면 북군 AI가 들어간다)
  */
 
+import { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './screens/App.tsx';
 import { DemoBattle } from './screens/DemoBattle.tsx';
@@ -33,6 +35,7 @@ import './landscape.css';
 import { applyOrientation, readOrientation } from './screens/orientation.ts';
 
 const params = new URLSearchParams(location.search);
+const CreditsDemo = lazy(() => import('./screens/credits/CreditsDemo.tsx').then((m) => ({ default: m.CreditsDemo })));
 // 방향은 첫 그리기 전에 단다 — 프레임이 세로로 한 번 섰다가 가로로 튀지 않게 (`?orient=landscape`)
 applyOrientation(readOrientation());
 // `?tutorial=basic-1` — 튜토리얼 판을 로그인 없이 (`TutorialDemo`, G3)
@@ -47,5 +50,6 @@ createRoot(document.getElementById('root')!).render(
     : params.has('tutorial') ? <TutorialDemo params={params} />
     : params.has('result') ? <ResultDemo params={params} />
     : params.has('loading') ? <LoadingDemo params={params} />
+    : params.has('credits') ? <Suspense fallback={null}><CreditsDemo params={params} /></Suspense>
     : <App />,
 );

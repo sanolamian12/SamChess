@@ -50,6 +50,7 @@ npm install
 npm run extract      # docs/*.xlsx → packages/data/generated/*.json (검증 실패 시 exit 1)
 npm run backgrounds  # assets/Backgrounds/ → 화면 배경 + 입장 하늘 3장
 npm run opening      # assets/opening/ → 가입 오프닝 그림 7장
+npm run credits      # assets/credits/ → 크레딧 그림 40장(뜨는 차례는 도구의 ORDER) · 눈 확인은 npm run look:credits
 npm run typecheck    # tsc --build
 npm test             # node --test
 npm run server       # 대전 서버 (ws://localhost:2567). 꺼져 있어도 AI 대전은 돈다

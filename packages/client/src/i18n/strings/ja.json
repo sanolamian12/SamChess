@@ -24,7 +24,6 @@
   "title.confirmEmail": "{email} 宛に確認メールを送信しました — 受信箱を確認してから入場してください。",
   "title.language": "言語 (Language)",
   "title.credits": "クレジット",
-  "title.creditsSoon": "クレジット画面は準備中です。",
   "title.loginTitle": "入 場",
   "title.reset": "パスワード再設定",
   "title.resetSent": "{email} 宛にパスワード再設定メールを送信しました — 受信箱を確認してください。",

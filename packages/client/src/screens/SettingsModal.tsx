@@ -114,9 +114,11 @@ function useSteadyBoxes(): React.RefObject<HTMLDivElement | null> {
   return ref;
 }
 
-export function SettingsModal({ signedIn, onClose, onLogout }: {
+export function SettingsModal({ signedIn, onClose, onCredits, onLogout }: {
   signedIn: string | null;
   onClose: () => void;
+  /** [크레딧 보기] — 이 팝업을 접고 크레딧을 덮는다 (2026-12-17). 전투 화면은 안 넘긴다(단추가 없다) */
+  onCredits?: (() => void) | undefined;
   /** [로그아웃] — 메인에서 연 설정에만 있다(2026-11-18 기획자 — 메인 바닥의 단추를 옮겨 왔다). 확인 팝업은 메인이 띄운다 */
   onLogout?: (() => void) | undefined;
 }): React.JSX.Element {
@@ -225,6 +227,7 @@ export function SettingsModal({ signedIn, onClose, onLogout }: {
           </div>
         </div>
 
+        {onCredits && <button className="btn wide" data-action="creditsOpen" onClick={onCredits}>{t('title.credits')}</button>}
         {/* **`data-action`으로 건다** — 스모크가 `.btn.ghost`로 잡고 있다가 단추
             모양이 바뀌자 조용히 못 찾았다(「검사는 글자가 아니라 `data-*`로 건다」) */}
         <button className="btn primary wide" data-action="settingsClose" onClick={onClose}>{t('settings.close')}</button>

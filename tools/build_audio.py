@@ -15,7 +15,7 @@
 | `배경곡_5_전투종료.mp3` | `public/bgm/result.mp3` | 전투 종료 후 보상 화면 — 승리 |
 | `배경곡_전투_비김.mp3` | `public/bgm/resultDraw.mp3` | 〃 — 무승부 |
 | `배경곡_전투_패배.mp3` | `public/bgm/resultLose.mp3` | 〃 — 패배 |
-| `배경곡_6_크레딧.mp3` | `public/bgm/credits.mp3` | **아직 화면이 없다** — 굽기만 해 둔다 |
+| `배경곡_6_크레딧.mp3` | `public/bgm/credits.mp3` | 크레딧 — 한 번만 흐른다 (2026-12-17) |
 | `CreateCity.mp3` | `public/bgm/createCity.mp3` | 도시 이름 짓기 · 가입 오프닝 (2026-10-20) |
 | `배경곡_일기토.mp3` · `배경곡_설전.mp3` | `public/bgm/duel.mp3` · `debate.mp3` | 일기토 · 설전 (2026-11-05) |
 | `공성전.mp3` | `public/bgm/siege.mp3` | 공성전 판 전체 · 방어 기록 리플레이 (2026-11-11) |

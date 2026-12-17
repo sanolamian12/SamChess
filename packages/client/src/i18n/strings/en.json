@@ -24,7 +24,6 @@
   "title.confirmEmail": "A confirmation email was sent to {email} — check your inbox before entering.",
   "title.language": "Language (언어)",
   "title.credits": "Credits",
-  "title.creditsSoon": "The credits screen is still being written.",
   "title.loginTitle": "Enter",
   "title.reset": "Reset Password",
   "title.resetSent": "A password reset email was sent to {email} — check your inbox.",
