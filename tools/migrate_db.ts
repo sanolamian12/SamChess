@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import { migrateProfile } from '@samchess/meta';
 import { refreshAttackPower } from '../packages/server-api/src/attackPower.ts';
+import { dbConnection } from '../packages/server-api/src/dbOptions.ts';
 import { remeasureDefensePower, syncDefenses } from '../packages/server-api/src/defenses.ts';
 
 const connectionString = process.env['SUPABASE_DB_URL'];
@@ -20,7 +21,7 @@ if (!connectionString) throw new Error('SUPABASE_DB_URL이 없다 — .env를 �
 
 const sql = readFileSync(new URL('../packages/server-api/sql/schema.sql', import.meta.url), 'utf8');
 
-const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+const pool = new Pool(dbConnection(connectionString));
 await pool.query(sql);
 console.log('✓ 스키마 적용 완료');
 

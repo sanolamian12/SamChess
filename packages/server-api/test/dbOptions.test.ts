@@ -1,17 +1,28 @@
 /** DB 풀의 값 · 기다림의 끝 (2026-12-17, `src/dbOptions.ts` · `src/checkout.ts`) — 진짜 `pg`의 풀로 잰다(DB에는 안 닿는다). */
 import assert from 'node:assert/strict';
+import { X509Certificate } from 'node:crypto';
 import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import test from 'node:test';
 import { Pool } from 'pg';
 import { withCheckout } from '../src/checkout.ts';
-import { DB_POOL_DEFAULT, isDbBusy, isStuck, poolOptions } from '../src/dbOptions.ts';
+import { DB_POOL_DEFAULT, dbConnection, isDbBusy, isStuck, poolOptions } from '../src/dbOptions.ts';
 
 test('비우면 기본, 적으면 그 수, 틀리면 뜨지 않는다', () => {
   assert.equal(poolOptions({}).max, DB_POOL_DEFAULT);
   assert.equal(poolOptions({ SAMCHESS_DB_POOL: '' }).max, DB_POOL_DEFAULT);
   assert.equal(poolOptions({ SAMCHESS_DB_POOL: '24' }).max, 24);
   for (const v of ['0', '-1', '2.5', '많이', '1000']) assert.throws(() => poolOptions({ SAMCHESS_DB_POOL: v }), /SAMCHESS_DB_POOL/, v);
+});
+
+test('DB의 인증서를 확인한다 — 루트가 실려 있고, 주소로 끌 수 없다', () => {
+  const { ssl } = dbConnection('postgresql://u:p@db.example:6543/postgres');
+  assert.ok(ssl && typeof ssl === 'object' && ssl.rejectUnauthorized === true);
+  const ca = new X509Certificate(ssl.ca as string);
+  assert.ok(ca.ca && ca.checkIssued(ca), '루트 인증서');
+  for (const q of ['sslmode=no-verify', 'sslmode=disable', 'ssl=0']) {
+    assert.throws(() => dbConnection(`postgresql://u:p@db.example:6543/postgres?${q}`), /인증서/, q);
+  }
 });
 
 test('기다림마다 끝이 있다 — 0(영원히)이 아니다', () => {

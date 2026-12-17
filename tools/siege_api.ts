@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { SORTIE_TUTORIALS, attackSquadOf, createProfile } from '@samchess/meta';
+import { dbConnection } from '../packages/server-api/src/dbOptions.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { withGarrisons } from '../packages/meta/test/fixtures.ts';
 
@@ -20,7 +21,7 @@ const API = 'http://localhost:8787';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;
-const pool = new Pool({ connectionString: process.env['SUPABASE_DB_URL'], ssl: { rejectUnauthorized: false } });
+const pool = new Pool(dbConnection(process.env['SUPABASE_DB_URL']!));
 
 function fail(m: string): never { throw new Error(`✗ ${m}`); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);

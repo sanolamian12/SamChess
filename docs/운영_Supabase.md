@@ -31,7 +31,7 @@
 | `SUPABASE_URL` · `VITE_SUPABASE_URL` | 운영 프로젝트의 주소(둘이 같아야 한다 — `db:check`가 본다) |
 | `SUPABASE_ANON_KEY` · `VITE_SUPABASE_ANON_KEY` | 운영 프로젝트의 publishable 키 |
 | `SUPABASE_SECRET_KEY` | 운영 프로젝트의 secret 키 — **서버에만** |
-| `SUPABASE_DB_URL` | 운영 프로젝트의 **Transaction Pooler**(`…pooler.supabase.com:6543`) — Direct는 IPv6 전용이라 막힌다(CLAUDE.md) |
+| `SUPABASE_DB_URL` | 운영 프로젝트의 **Transaction Pooler**(`…pooler.supabase.com:6543`) — Direct는 IPv6 전용이라 막힌다(CLAUDE.md). 뒤에 `?sslmode=…`를 붙이지 않는다 — 서버 · 도구가 DB의 인증서를 직접 확인한다(루트 인증서 `server-api/certs/`, 2031-04까지) |
 | `INTERNAL_API_SECRET` | **새로 만든다**, 32자 이상(`openssl rand -hex 32`) — 짧으면 게임 API가 안 뜬다 |
 | `SAMCHESS_DEV_GRANTS` | **비운다** — `1`이면 게임 API가 안 뜬다 |
 | `SAMCHESS_WEB_ORIGIN` | 게임 화면의 배포 주소 — 없으면 게임 API가 안 뜬다(비우면 CORS가 모든 곳에 열린다) |

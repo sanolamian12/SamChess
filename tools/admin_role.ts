@@ -18,13 +18,14 @@
  */
 import { Pool } from 'pg';
 import { ADMIN_ROLES, isAdminRole } from '@samchess/meta';
+import { dbConnection } from '../packages/server-api/src/dbOptions.ts';
 
 const SUPABASE_URL = process.env['SUPABASE_URL'];
 const SECRET = process.env['SUPABASE_SECRET_KEY'];
 const DB = process.env['SUPABASE_DB_URL'];
 if (!SUPABASE_URL || !SECRET || !DB) throw new Error('SUPABASE_URL/SUPABASE_SECRET_KEY/SUPABASE_DB_URL이 없다 — .env를 확인할 것');
 
-const pool = new Pool({ connectionString: DB, ssl: { rejectUnauthorized: false } });
+const pool = new Pool(dbConnection(DB));
 const args = process.argv.slice(2);
 const adminHeaders = { apikey: SECRET, Authorization: `Bearer ${SECRET}` };
 

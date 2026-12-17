@@ -9,6 +9,7 @@
  * DB 쪽 제한은 **연결 설정으로 걸리지 않는다** — 풀러(6543)가 시작 매개변수를 조용히 버린다(실측: 1.5초를 걸고 4초짜리가 그대로 돌았다).
  * 그래서 트랜잭션을 여는 문장에 함께 싣는다(`BEGIN`, 왕복이 안 는다).
  */
+import { readFileSync } from 'node:fs';
 import type { PoolConfig } from 'pg';
 
 type Env = Record<string, string | undefined>;
@@ -20,6 +21,23 @@ export const DB_POOL_DEFAULT = 10;
 const TX_STATEMENT_S = 15;
 /** 트랜잭션을 연 채 이만큼 말이 없으면 DB가 되감는다 — 서버가 도중에 사라져도 계정 행 잠금이 안 남는다 */
 const TX_IDLE_S = 15;
+
+/**
+ * Supabase의 루트 인증서(공개 파일, 2031-04-26까지) — 대시보드 Database Settings → SSL Configuration이 주는 것과 같다.
+ * 개발 · 운영 프로젝트가 같은 것을 쓴다. Supabase가 바꾸면 **모든 DB 연결이 멈추므로** 그 전에 이 파일을 갈아 끼운다.
+ */
+const ROOT_CA = new URL('../certs/supabase-root-2021.crt', import.meta.url);
+
+/**
+ * DB에 붙는 값 — **붙는 자리는 전부 이것을 지난다**(서버 · 도구). 암호화만 하고 상대를 안 보면 가운데 선 누군가가 DB인 척할 수 있다 —
+ * 서버가 Supabase와 다른 회사에 서면 공개 인터넷을 지난다. 인증서 · 주소가 안 맞으면 비밀번호를 보내기 전에 끊는다.
+ */
+export function dbConnection(url: string): PoolConfig {
+  // 주소에 붙은 sslmode는 아래 ssl을 조용히 이긴다(pg) — `no-verify` 하나로 확인이 꺼진다
+  const bad = [...new URL(url).searchParams.keys()].filter((k) => k.startsWith('ssl'));
+  if (bad.length) throw new Error(`SUPABASE_DB_URL에 ${bad.join(', ')}를 붙이지 않는다 — 인증서 확인이 꺼질 수 있다`);
+  return { connectionString: url, ssl: { ca: readFileSync(ROOT_CA, 'utf8'), rejectUnauthorized: true } };
+}
 
 export function poolOptions(env: Env): PoolConfig {
   const raw = env['SAMCHESS_DB_POOL'];

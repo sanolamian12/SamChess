@@ -8,11 +8,12 @@
  * 여기는 찍기만 한다: ✓ 됨 · ✗ 고칠 것 · ! 볼 것 · · 사실. `✗`가 하나라도 있으면 종료 코드 1.
  */
 import { Pool } from 'pg';
+import { dbConnection } from '../packages/server-api/src/dbOptions.ts';
 import { runInfraChecks } from '../packages/server-api/src/infraCheck.ts';
 
 const url = process.env['SUPABASE_DB_URL'];
 if (!url) throw new Error('SUPABASE_DB_URL이 없다 — 읽은 env 파일을 확인할 것');
-const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: false } });
+const pool = new Pool(dbConnection(url));
 
 const MARK = { ok: '✓', fail: '✗', warn: '!', info: '·' } as const;
 let checks;
