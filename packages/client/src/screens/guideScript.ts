@@ -137,9 +137,9 @@ export const SPOT_SELECTOR = {
   heldCell: first('.sqh-cell[data-assigned="0"]'),
   heldRevoke: '[data-action="heldRevoke"]',
   heldDone: '[data-action="heldSavedOk"], [data-action="heldClose"]',
-  // 더 찾은 여섯 (2026-12-17) — 머리 줄의 성문 단추 · 방어 기록의 줄과 눈 단추 · 병영 머리 판과 도시 물자의 군량 · 선전포고 판 · 궁궐의 인원
+  // 더 찾은 여섯 (2026-12-17) — 머리 줄의 방패 단추 · 수성 기록의 결말 그림과 눈 단추 · 병영 머리 판과 도시 물자의 군량 · 선전포고 판 · 궁궐의 인원
   defenseBtn: '.head-tool[data-action="defense"]',
-  defenseRow: first('.dfs-row'),
+  defenseOut: '.dfs-out',
   // 다시 볼 수 없는 판에는 눈 단추가 없다 — 눈이 있는 맨 윗줄의 것
   defenseView: '.dfs-row:has(.dfs-view):not(.dfs-row:has(.dfs-view) ~ .dfs-row) .dfs-view',
   barGrain: '.bar-grain',
@@ -172,6 +172,8 @@ export interface GuideLineOpts {
   war?: boolean;
   /** 자리를 비운 사이의 공격 — 안 본 것의 수와 그중 막은 수(`main.defense`) */
   attacks?: { total: number; held: number };
+  /** 첫 쪽의 눈 단추 — `none`이면 눈을 말하는 장을 빼고, `some`이면 눈이 없는 까닭을 한 장 더한다(`defense.list`) */
+  eyes?: 'all' | 'some' | 'none';
 }
 
 /** 기물마다 이끄는 행동 — 기획자가 정한 본보기 (2026-12-16). 화면(`GarrisonPolicyScreen`)이 같은 표로 초록 표지를 단다 */
@@ -309,8 +311,9 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
     }
     case 'defense.list':
       return [
-        { text: t('guide.defense.list.1'), ...(opts.replay ? {} : { spot: 'defenseRow' as const }) },
-        { text: t('guide.defense.list.2'), ...(opts.replay ? {} : { spot: 'defenseView' as const }) },
+        { text: t('guide.defense.list.1'), ...(opts.replay ? {} : { spot: 'defenseOut' as const }) },
+        ...(opts.eyes === 'none' ? [] : [{ text: t('guide.defense.list.2'), ...(opts.replay ? {} : { spot: 'defenseView' as const }) }]),
+        ...(opts.eyes === 'some' || opts.replay ? [{ text: t('guide.defense.list.2old') }] : []),
         { text: t('guide.defense.list.3') },
         { text: t('guide.defense.list.4', { honor }) },
       ];

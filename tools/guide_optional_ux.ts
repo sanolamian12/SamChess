@@ -328,7 +328,7 @@ const RUNS: Record<string, () => Promise<void>> = {
       await pool.query(
         `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at)
          values ($1,$2,5,$3,'settled',$4,812,'수성군','{}',$6, now() - make_interval(hours => $5), null)`,
-        [uid, ['낙양', '건업'][i], winner, 840 - i * 30, 1 + i * 5, i === 0 ? 'old' : REPLAY_VERSION]);   // 첫 줄은 다시 볼 수 없는 판 — 눈 단추는 둘째 줄의 것을 가리킨다
+        [uid, ['낙양', '건업'][i], winner, 840 - i * 30, 1 + i * 5, i === 0 || process.env['NO_EYE'] ? 'old' : REPLAY_VERSION]);   // 첫 줄은 다시 볼 수 없는 판 — 눈 단추는 둘째 줄의 것을 가리킨다. `NO_EYE=1`이면 둘 다 못 보고, 눈을 말하는 장이 빠진다
     }
     await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20 })));
     await drain(6_000);
@@ -337,7 +337,7 @@ const RUNS: Record<string, () => Promise<void>> = {
     await drain(5_000);
     told('main.defense', 'defense.list');
     await click('[data-action="defenseClose"]');
-    if (await page.$('[data-action="defense"][data-guide-cue]')) problems.push('다 들었는데 성문 단추가 아직 빛난다');
+    if (await page.$('[data-action="defense"][data-guide-cue]')) problems.push('다 들었는데 방패 단추가 아직 빛난다');
   },
   async war() {
     foe ??= await signUp(`guide-opt-foe-${randomUUID()}@samchess.test`);

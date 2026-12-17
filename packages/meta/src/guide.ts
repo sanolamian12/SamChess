@@ -308,7 +308,7 @@ export function grainShort(profile: PlayerProfile): boolean {
   return atk !== null && profile.grain < squadGrainCost(profile, atk.picks.map((p) => p.officer));
 }
 
-/** 머리 줄의 성문 단추로 이끄는 중 — 「자리를 비운 사이」를 들었고 방어 기록을 아직 안 열어 봤다 */
+/** 머리 줄의 방패 단추로 이끄는 중 — 「자리를 비운 사이」를 들었고 방어 기록을 아직 안 열어 봤다 */
 export const defenseLead = (profile: PlayerProfile): boolean =>
   guideSeen(profile, 'main.defense') && !guideSeen(profile, 'defense.list');
 

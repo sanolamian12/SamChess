@@ -14,8 +14,8 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { defenseHeld, garrisonOf, guideHonor, guideShelves, markGuideSeen, pendingGuide, stewardTier } from '@samchess/meta';
-import type { DefenseReplayData, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, defenseHeld, garrisonOf, guideHonor, guideShelves, markGuideSeen, pendingGuide, stewardTier } from '@samchess/meta';
+import type { DefenseReplayData, DefenseRow, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
 import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
 import type { MailView } from '../meta/mail.ts';
@@ -38,8 +38,10 @@ const DefenseNewsContext = createContext<DefenseNews>({ total: 0, held: 0, open:
 export const useDefenseNews = (): DefenseNews => useContext(DefenseNewsContext);
 
 /** 방어 기록을 처음 열었을 때의 안내 — 팝업 위에 선다 (2026-12-17 기획자) */
-function DefenseGuide({ profile, onChange, rows }: { profile: PlayerProfile; onChange: (next: PlayerProfile) => void; rows: number }): React.JSX.Element | null {
-  return useGuide(profile, onChange, pendingGuide(profile, 'defense', { attacks: rows }), 'defense').node;
+function DefenseGuide({ profile, onChange, rows }: { profile: PlayerProfile; onChange: (next: PlayerProfile) => void; rows: readonly DefenseRow[] }): React.JSX.Element | null {
+  const seen = rows.slice(0, DEFENSE_PAGE_SIZE);
+  const eyes = seen.every((r) => r.replayable) ? 'all' : seen.some((r) => r.replayable) ? 'some' : 'none';
+  return useGuide(profile, onChange, pendingGuide(profile, 'defense', { attacks: rows.length }), 'defense', { eyes }).node;
 }
 
 export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, chapter, onReplay, children }: {
@@ -138,7 +140,7 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
   return (
     <HeadToolsContext.Provider value={tools}>
       <DefenseNewsContext.Provider value={news}>{children}</DefenseNewsContext.Provider>
-      {profile && defenseOpen && <DefenseGuide profile={profile} onChange={onChange} rows={book?.rows.length ?? 0} />}
+      {profile && defenseOpen && <DefenseGuide profile={profile} onChange={onChange} rows={book?.rows ?? []} />}
       {profile && replayOpen && (
         <GuideReplay
           // 3단 분류(2026-10-23 기획자) — 메인 화면 · 건물 → (메인만) 여덟 갈래 → 안내. 들은 것만, 대본 차례로

@@ -58,7 +58,7 @@ export function useGuide(
   onChange: (next: PlayerProfile) => void,
   pending: GuideId | null,
   resetKey: string,
-  opts: Pick<GuideLineOpts, 'war' | 'attacks'> = {},
+  opts: Pick<GuideLineOpts, 'war' | 'attacks' | 'eyes'> = {},
   /** 이 화면의 팝업이 떠 있다 — 서 있던 말을 거두고 기다린다(들은 기록은 남는다) */
   hold = false,
 ): { node: React.JSX.Element | null; replay: (id: GuideId) => void; /** 지금 서 있나 */ active: boolean } {

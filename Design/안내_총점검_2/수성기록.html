@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안내 점검 — 수성 기록</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--new:#1f6f5c;--edit:#9a5b00;--keep:#77736a;--warn:#fff4d6}
+*{box-sizing:border-box}html{scroll-padding-top:4.2rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:#23211d;color:#fff;display:flex;gap:.6rem;align-items:center;padding:.6rem 1.2rem;flex-wrap:wrap}
+.top b{margin-right:auto}.top button{background:#3b3832;color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+.top button[aria-pressed=true]{background:#fff;color:#23211d}.top .copy{background:#1f8a70;font-weight:700}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.6rem;padding:1.2rem}
+nav{position:sticky;top:4.4rem;align-self:start;max-height:calc(100vh - 5.4rem);overflow:auto;font-size:.86rem}
+nav summary{font-weight:700;padding:.3rem 0;cursor:pointer}nav a{display:flex;gap:.5rem;color:inherit;text-decoration:none;padding:.12rem .3rem;border-radius:4px}
+nav a:hover{background:#e6e1d6}nav i{font-style:normal;color:var(--sub);min-width:3.2rem}nav a.ok i::after{content:" ✓";color:var(--new)}nav a.fix i::after{content:" ✎";color:#b3261e}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem}h2{font-size:1.45rem;margin:3rem 0 .2rem;border-top:3px solid var(--ink);padding-top:.8rem}h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:1.1rem}
+h3{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--sub)}h4{margin:0;font-size:1.08rem}.card[data-new] .id::after{content:" 바뀜";color:#b3261e;font-size:.82rem}.lead{margin:.2rem 0;max-width:46rem}
+.card,.dec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 .9rem}
+.card header{display:flex;gap:.6rem;align-items:baseline}.id{font-weight:700;color:var(--sub)}
+.st{margin-left:auto;font-size:.82rem;font-weight:700;border:1.5px solid;border-radius:99px;padding:0 .6rem;white-space:nowrap}.st.new{color:var(--new)}.st.edit{color:var(--edit)}.st.keep{color:var(--keep)}
+.meta{margin:.15rem 0 .6rem;color:var(--sub);font-size:.92rem}.meta b{color:var(--ink)}
+.strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.9rem}
+.fr{width:15.5rem}.pic{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#111;cursor:zoom-in}.pic img{display:block;width:100%;aspect-ratio:393/852}
+.pic.none{aspect-ratio:393/852;background:#eceae4;color:var(--sub);display:grid;place-items:center;padding:1rem;text-align:center;font-size:.86rem;cursor:default}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#fdfcfa;resize:vertical;field-sizing:content}
+.fr textarea{margin-top:.4rem;font-size:.92rem;line-height:1.5}textarea.dirty{border-color:#b3261e;background:#fff6f5}
+.fr.chg{background:var(--warn);outline:5px solid var(--warn);border-radius:6px}.was,.why{font-size:.84rem;margin:.3rem 0 0;line-height:1.5}.was{color:var(--sub);white-space:pre-line}.was b{margin-right:.4rem}.why{color:var(--edit)}
+.next{margin:.7rem 0 .4rem;font-weight:600}.next:not(:empty)::before{content:"다음 → ";color:var(--sub)}
+.card details{font-size:.92rem}.card summary{cursor:pointer;color:var(--sub)}.card details li{white-space:pre-line;margin:.3rem 0}.nonow{color:var(--sub);font-size:.92rem;margin:0}
+.note{background:#f4f2ec;border-radius:6px;padding:.5rem .7rem;margin:.6rem 0 0;font-size:.92rem;max-width:52rem}
+.judge{display:flex;gap:.5rem;margin-top:.8rem;align-items:flex-start}.judge button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.35rem .9rem;cursor:pointer;white-space:nowrap}
+.judge button[aria-pressed=true][data-v=ok]{background:var(--new);color:#fff}.judge button[aria-pressed=true][data-v=fix]{background:#b3261e;color:#fff}
+.decs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem}.dec{margin:0}.dec p{margin:.3rem 0 .5rem;font-size:.94rem}.dec label{display:flex;gap:.5rem;align-items:baseline;padding:.2rem 0;cursor:pointer}.dec em{font-style:normal;font-size:.78rem;font-weight:700;color:var(--new)}.dec small{color:var(--sub)}.dec textarea{margin-top:.4rem}
+[hidden]{display:none!important}
+#zoom{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;gap:1rem;z-index:9}#zoom img{max-height:96vh;max-width:80vw}#zoom button{font-size:2rem;background:none;border:0;color:#fff;cursor:pointer;padding:1rem}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:.8rem}nav{display:none}.decs{grid-template-columns:1fr}.fr{width:calc(50% - .45rem)}.judge{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><b>안내 총점검 <span id="prog"></span></b>
+<button data-f="all" aria-pressed="true">전부</button><button data-f="keep">게임에 넣음</button><button data-f="todo">아직 안 본 것</button><button data-f="fix">고칠 것</button>
+<button class="copy" id="copy">피드백 복사</button></div>
+<div class="wrap"><nav><a href="#top"><i></i>정해 주실 것 2가지</a><details open><summary>수성 기록</summary><a href="#c8-1"><i>8-1</i>자리를 비운 사이</a><a href="#c8-2"><i>8-2</i>수성 기록 보는 법</a></details></nav><main id="top">
+<h1>안내 점검 — 수성 기록</h1><p class="lead">새 디자인의 실제 게임 화면입니다. 그림을 누르면 크게 보이고, 그림 아래 글은 바로 고쳐 쓰실 수 있습니다. 다 보신 뒤 위의 [피드백 복사]를 눌러 대화창에 붙여 주세요.</p><h2>정해 주실 것</h2><ul class="decs"><li class="dec" data-d="1"><h4>1. 첫째 장의 글</h4><p>「군사가 칼을 든 그림은 막아 낸 싸움, 부러진 무기 그림은 뚫린 싸움입니다.」 — 8-2의 첫 그림 아래에서 바로 고치실 수 있습니다.</p><textarea data-m="정함 1" rows="1" placeholder="좋다 / 다른 글" aria-label="정할 것 1 메모"></textarea><small>관련: 8-2</small></li><li class="dec" data-d="2" style="grid-column:1/-1"><h4>2. 첫째 장에서 무엇을 비출까요?</h4><p><b>다를 추천합니다.</b> 글이 그림 둘을 말하므로 둘 다 빛나야 맞습니다. 지금 게임에는 다로 넣어 두었습니다.</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/def-opt-vA.jpg"><img src="shots/def-opt-vA.jpg" alt="가. 첫 줄 전체" style="aspect-ratio:auto;height:auto"></button><p style="margin:.4rem 0 0"><b>가. 첫 줄 전체</b></p></li><li class="fr"><button class="pic" data-zoom="shots/def-opt-vB.jpg"><img src="shots/def-opt-vB.jpg" alt="나. 첫 줄의 결말 그림만" style="aspect-ratio:auto;height:auto"></button><p style="margin:.4rem 0 0"><b>나. 첫 줄의 결말 그림만</b></p></li><li class="fr"><button class="pic" data-zoom="shots/def-opt-vC.jpg"><img src="shots/def-opt-vC.jpg" alt="다. 결말 그림 모두" style="aspect-ratio:auto;height:auto"></button><p style="margin:.4rem 0 0"><b>다. 결말 그림 모두</b></p></li></ul><textarea data-m="정함 2" rows="1" placeholder="가 / 나 / 다" aria-label="정할 것 2 메모"></textarea><small>관련: 8-2</small></li></ul>
+<section id="s8"><h2>수성 기록<small>새 화면에 맞춘 안내</small></h2><p class="lead">자리를 비운 사이 처음 공격받았을 때 한 번만 나옵니다.</p><h3>메인 화면</h3><article class="card" id="c8-1" data-s="keep"><header><span class="id">8-1</span><h4>자리를 비운 사이</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 자리를 비운 사이 공격받은 뒤 처음 메인 화면에 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/def-8-1-1.jpg"><img loading="lazy" src="shots/def-8-1-1.jpg" alt="8-1 1번째 장"></button><textarea data-k="8-1#1" data-o="주공, 자리를 비우신 사이
+다른 도시가 우리 성을
+2번 공격했습니다." rows="3" aria-label="8-1 1번째 말풍선 글">주공, 자리를 비우신 사이
+다른 도시가 우리 성을
+2번 공격했습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/def-8-1-2.jpg"><img loading="lazy" src="shots/def-8-1-2.jpg" alt="8-1 2번째 장"></button><textarea data-k="8-1#2" data-o="수성군이 1번 막아 냈습니다.
+성이 뚫려도 빼앗기는 것은 없으니
+안심하소서." rows="3" aria-label="8-1 2번째 말풍선 글">수성군이 1번 막아 냈습니다.
+성이 뚫려도 빼앗기는 것은 없으니
+안심하소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/def-8-1-3.jpg"><img loading="lazy" src="shots/def-8-1-3.jpg" alt="8-1 3번째 장"></button><textarea data-k="8-1#3" data-o="이 방패 그림을 누르시면
+누가 언제 공격했는지
+보실 수 있습니다." rows="3" aria-label="8-1 3번째 말풍선 글">이 방패 그림을 누르시면
+누가 언제 공격했는지
+보실 수 있습니다.</textarea></li></ul><p class="next">[방패]를 누른다</p><p class="note">둘째 장의 첫 줄은 결과에 따라 바뀝니다 — 모두 막았으면 「수성군이 모두 막아 냈습니다.」, 하나도 못 막았으면 「아쉽게도 막아 내지 못했습니다.」 셋째 장은 「성문 그림」을 「방패 그림」으로 고쳤습니다.</p><div class="judge" data-j="8-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="8-1" rows="1" placeholder="메모" aria-label="8-1 메모"></textarea></div></article><h3>수성 기록</h3><article class="card" id="c8-2" data-s="keep"><header><span class="id">8-2</span><h4>수성 기록 보는 법</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서 수성 기록을 처음 열었을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/def-8-2-1.jpg"><img loading="lazy" src="shots/def-8-2-1.jpg" alt="8-2 1번째 장"></button><textarea data-k="8-2#1" data-o="군사가 칼을 든 그림은 막아 낸 싸움,
+부러진 무기 그림은 뚫린 싸움입니다." rows="2" aria-label="8-2 1번째 말풍선 글">군사가 칼을 든 그림은 막아 낸 싸움,
+부러진 무기 그림은 뚫린 싸움입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/def-8-2-2.jpg"><img loading="lazy" src="shots/def-8-2-2.jpg" alt="8-2 2번째 장"></button><textarea data-k="8-2#2" data-o="이 눈 그림을 누르시면
+그 싸움을 처음부터
+다시 보실 수 있습니다." rows="3" aria-label="8-2 2번째 말풍선 글">이 눈 그림을 누르시면
+그 싸움을 처음부터
+다시 보실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/def-8-2-3.jpg"><img loading="lazy" src="shots/def-8-2-3.jpg" alt="8-2 3번째 장"></button><textarea data-k="8-2#3" data-o="눈이 없는 것은 오래되어
+다시 보실 수 없는 싸움입니다." rows="2" aria-label="8-2 3번째 말풍선 글">눈이 없는 것은 오래되어
+다시 보실 수 없는 싸움입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/def-8-2-4.jpg"><img loading="lazy" src="shots/def-8-2-4.jpg" alt="8-2 4번째 장"></button><textarea data-k="8-2#4" data-o="더 굳게 지키려면
+병영의 수성군에서 장수와 배치,
+수비 방침을 바꾸소서." rows="3" aria-label="8-2 4번째 말풍선 글">더 굳게 지키려면
+병영의 수성군에서 장수와 배치,
+수비 방침을 바꾸소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/def-8-2-5.jpg"><img loading="lazy" src="shots/def-8-2-5.jpg" alt="8-2 5번째 장"></button><textarea data-k="8-2#5" data-o="주공께서 접속해 계신 동안에는
+아무도 우리 성을 치지 못합니다." rows="2" aria-label="8-2 5번째 말풍선 글">주공께서 접속해 계신 동안에는
+아무도 우리 성을 치지 못합니다.</textarea></li></ul><p class="next">뜻대로 한다</p><p class="note">셋째 장(새로 넣음)은 눈이 있는 줄과 없는 줄이 섞여 보일 때만 나옵니다. 눈이 하나도 없으면 둘째 · 셋째 장을 모두 건너뜁니다.</p><div class="judge" data-j="8-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="8-2" rows="1" placeholder="메모" aria-label="8-2 메모"></textarea></div></article></section></main></div>
+<div id="zoom" hidden><button data-z="-1" aria-label="앞 그림">‹</button><img alt=""><button data-z="1" aria-label="다음 그림">›</button></div>
+<script>
+const KEY='samchess-guide-board-defense-2',$=(s,r=document)=>[...r.querySelectorAll(s)];
+let st={j:{},t:{},m:{},d:{}};try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let filter='all';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}paint()};
+function paint(){
+  $('.judge').forEach(j=>{const v=st.j[j.dataset.j];$('button',j).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+    const a=document.querySelector(`nav a[href="#${j.closest('.card').id}"]`);if(a)a.className=v||''});
+  document.getElementById('prog').textContent=`${Object.keys(st.j).length} / 2`;
+  $('.card').forEach(c=>{const v=st.j[c.querySelector('.judge').dataset.j];c.hidden=!(filter==='all'||filter===c.dataset.s||(filter==='todo'&&!v)||(filter==='fix'&&v==='fix')||(filter==='chg'&&c.dataset.new))});
+  $('h3').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.matches('.card')){if(!n.hidden)any=true;n=n.nextElementSibling}h.hidden=!any});
+  $('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+$('textarea[data-k]').forEach(t=>{if(t.dataset.k in st.t)t.value=st.t[t.dataset.k];const mark=()=>t.classList.toggle('dirty',t.value!==t.dataset.o);mark();
+  t.oninput=()=>{if(t.value===t.dataset.o)delete st.t[t.dataset.k];else st.t[t.dataset.k]=t.value;mark();save()}});
+$('textarea[data-m]').forEach(t=>{t.value=st.m[t.dataset.m]||'';t.oninput=()=>{if(t.value.trim())st.m[t.dataset.m]=t.value;else delete st.m[t.dataset.m];save()}});
+const pics=()=>$('[data-zoom]').filter(b=>b.offsetParent),z=document.getElementById('zoom');let zi=0;
+const show=i=>{const p=pics();zi=(i+p.length)%p.length;z.querySelector('img').src=p[zi].dataset.zoom;z.hidden=false};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');
+  if(b?.dataset.zoom)return show(pics().indexOf(b));
+  if(b?.dataset.z)return show(zi+Number(b.dataset.z));
+  if(ev.target.closest('#zoom')){z.hidden=true;return}
+  if(b?.dataset.f){filter=b.dataset.f;return paint()}
+  if(b?.dataset.v){const k=b.parentElement.dataset.j;if(st.j[k]===b.dataset.v)delete st.j[k];else st.j[k]=b.dataset.v;return save()}
+});
+document.addEventListener('keydown',ev=>{if(z.hidden)return;if(ev.key==='Escape')z.hidden=true;if(ev.key==='ArrowLeft')show(zi-1);if(ev.key==='ArrowRight')show(zi+1)});
+function report(){
+  const o=['[수성 기록 안내 피드백]'];
+  $('.dec').forEach(d=>{const n=d.dataset.d,m=st.m['정함 '+n];if(m)o.push(`정해진 것 ${n} ${d.querySelector('h4').textContent.replace(/^\d+\. /,'')}: ${m}`)});
+  const ok=[];
+  $('.card').forEach(c=>{const k=c.querySelector('.judge').dataset.j,v=st.j[k],m=st.m[k],ed=$('textarea[data-k]',c).filter(t=>t.value!==t.dataset.o);
+    if(v==='ok'&&!m&&!ed.length)return ok.push(k);if(!v&&!m&&!ed.length)return;
+    o.push(`\n${k} ${c.querySelector('h4').textContent} — ${v==='ok'?'좋다':v==='fix'?'고칠 것':'판정 없음'}`);if(m)o.push('  메모: '+m);
+    ed.forEach(t=>o.push(`  ${t.dataset.k.split('#')[1]}장 → ${t.value.trim()?t.value.replace(/\n/g,' / '):'(지운다)'}`))});
+  if(ok.length)o.push('\n좋다: '+ok.join(', '));return o.join('\n');
+}
+document.getElementById('copy').onclick=async ev=>{const t=report();let done=true;try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();done=document.execCommand('copy');a.remove()}
+  ev.target.textContent=done?'복사했습니다':'복사하지 못했습니다';setTimeout(()=>ev.target.textContent='피드백 복사',1800)};
+paint();
+</script></body></html>
