@@ -34,7 +34,7 @@ export function CollectionDone({ collection: c, onClose }: {
       art={(
         <span className="clc-frame" data-field="collectionFrame" data-grade={grade}>
           <i className="clc-halo" />
-          <img className="clc-art" src={`collections/${c.id}.jpg`} alt="" />
+          <img className="clc-art" src={`collections/${c.id}.jpg`} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />
           <i className="clc-border" />
         </span>
       )}

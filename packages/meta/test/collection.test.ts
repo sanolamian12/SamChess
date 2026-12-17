@@ -33,8 +33,8 @@ function base(over: Partial<PlayerProfile> = {}): PlayerProfile {
 const inst = (id: string) => ({ [id]: { officer: id as OfficerId, level: 1, growth: [] } }) as unknown as PlayerProfile['roster'];
 
 describe('데이터 — 추출기가 지킨 규칙이 실제로 실렸다', () => {
-  it('116개(2026-12-10 「쫓지 말라 할 때 쫓아라」를 지웠다) · 칸은 5개까지 · 카드 → 병기 → 아이템 순 · 같은 장수 칸은 하나', () => {
-    assert.equal(COLLECTIONS.length, 116);
+  it('120개(2026-12-10 「쫓지 말라 할 때 쫓아라」를 지우고, 2026-12-17 생김새로 만든 열전 넷을 더했다) · 칸은 5개까지 · 카드 → 병기 → 아이템 순 · 같은 장수 칸은 하나', () => {
+    assert.equal(COLLECTIONS.length, 120);
     for (const c of COLLECTIONS) {
       assert.ok(c.slots.length <= 5, `${c.title} — 칸 ${c.slots.length}`);
       const order = c.slots.map((s) => ['card', 'weapon', 'item'].indexOf(s.kind));
@@ -42,6 +42,19 @@ describe('데이터 — 추출기가 지킨 규칙이 실제로 실렸다', () =
       const cards = c.slots.filter((s) => s.kind === 'card').map((s) => s.id);
       assert.equal(new Set(cards).size, cards.length, c.title);
     }
+  });
+});
+
+describe('헌제의 열전 넷 (2026-12-17) — 능력치는 조건 없이 붙고, 군량은 헌제가 설 때만 준다', () => {
+  const of = (title: string) => COLLECTIONS.find((c) => c.title === title)!;
+  it('무력 · 통솔 · 지력 +50', () => {
+    const picked = ['빛나는 네 사람', '풍성한 다섯 사람', '범인은 이 안에 있다'].map((t) => of(t).effect);
+    assert.deepEqual(picked, ['might', 'leadership', 'intellect'].map((stat) => ({ kind: 'stat', who: ['heon-je'], stat, value: 50 })));
+  });
+  it('선녀들과 나무꾼들 — 헌제가 있는 부대만 출전 군량 −1', () => {
+    const p = base({ collection: { slots: {}, completedAt: { [of('선녀들과 나무꾼들').id]: T } } });
+    assert.equal(grainFeeCut(p, ['heon-je', 'yu-bi', 'gwan-u']), 1);
+    assert.equal(grainFeeCut(p, ['jang-bi', 'yu-bi', 'gwan-u']), 0);
   });
 });
 

@@ -3598,6 +3598,119 @@ COLLECTION_EDITS: dict[int, dict] = {
 }
 
 
+# ── 엑셀에 없는 컬렉션 (2026-12-17 기획자) ─────────────────────────────
+# 장수의 생김새로 만든 「열전」 넷. 번호는 엑셀의 마지막(117) 뒤로 잇는다 — 앞에 끼우면 손질표의 번호가 어긋난다.
+# 엑셀 세 시트(「컬렉션」 · 「한글 제목」 · 「다국어」)와 「칸」의 줄을 여기서 만들어 뒤에 붙이므로 **검사는 엑셀 줄과 똑같이 받는다.**
+#   title — 타이틀이자 화면 제목(그림 파일 이름 · id의 열쇠) / members — 칸(「종류 이름」, 종류를 빼면 카드)
+#   fx — 손질표와 같은 꼴 / i18n — {언어: (제목, 설명, 상세)} / hans — 간체 화면의 한자 제목
+COLLECTION_ADD: dict[int, dict] = {
+    118: {
+        "era": "⑧ 열전", "title": "빛나는 네 사람", "hanja": "光頭四傑", "hans": "光头四杰",
+        "members": ["정욱", "양앙", "장위", "채훈"], "fx": ("능력치", ["헌제"], "무력", 50, {}),
+        "desc": "밤길에 등불이 필요 없는 네 사람.",
+        "lore": "투구를 쓰면 미끄러지고, 벗으면 적이 눈을 뜨지 못한다. 폐하께서 그 빛을 등지고 서시니, 적이 눈을 감은 사이에 한 대 때리실 수 있게 되었다.",
+        "i18n": {
+            "en": ("Four Shining Heads", "Four men who need no lantern at night.",
+                   "Helmets slide right off them; without helmets, the enemy cannot keep his eyes open. With that glow behind him, His Majesty can land a punch while the enemy squints."),
+            "ja": ("輝ける四人", "夜道に灯りのいらない四人。",
+                   "兜をかぶれば滑り落ち、脱げば敵は目を開けていられない。陛下はその輝きを背に立ち、敵が目をつぶった隙に一発お見舞いできるようになった。"),
+            "zh_Hant": ("閃亮四人組", "走夜路不必提燈的四個人。",
+                        "戴上頭盔會滑落，摘下頭盔，敵人便睜不開眼。陛下背對那道光芒而立，趁敵人閉眼，終於能揍上一拳。"),
+            "zh_Hans": ("闪亮四人组", "走夜路不必提灯的四个人。",
+                        "戴上头盔会滑落，摘下头盔，敌人便睁不开眼。陛下背对那道光芒而立，趁敌人闭眼，终于能揍上一拳。"),
+            "pt_BR": ("Os Quatro Reluzentes", "Quatro homens que dispensam lanterna à noite.",
+                      "De elmo, ele escorrega; sem elmo, o inimigo não consegue abrir os olhos. Com esse brilho às costas, Sua Majestade acerta um soco enquanto o inimigo pisca."),
+            "pt_PT": ("Os Quatro Reluzentes", "Quatro homens que dispensam lanterna à noite.",
+                      "Com elmo, ele escorrega; sem elmo, o inimigo não consegue abrir os olhos. Com esse brilho atrás de si, Sua Majestade acerta um murro enquanto o inimigo pestaneja."),
+            "it": ("I quattro splendenti", "Quattro uomini che di notte non hanno bisogno di lanterna.",
+                   "Se mettono l'elmo, scivola via; se lo tolgono, il nemico non riesce a tenere gli occhi aperti. Con quel bagliore alle spalle, Sua Maestà può sferrare un pugno mentre il nemico li strizza."),
+            "es_419": ("Los cuatro relucientes", "Cuatro hombres que no necesitan farol de noche.",
+                       "Si se ponen el casco, se les resbala; si se lo quitan, el enemigo no puede abrir los ojos. Con ese brillo a la espalda, Su Majestad logra dar un golpe mientras el enemigo parpadea."),
+            "mn": ("Гялалзсан дөрвөн толгой", "Шөнийн замд дэнлүү хэрэггүй дөрвөн хүн.",
+                   "Дуулга өмсвөл гулсаад унана, тайлбал дайсан нүдээ нээж чадахгүй. Эзэн хаан тэр гэрлийг ардаа авч зогсоод, дайсныг нүдээ анисан хооронд нэг сайн цохидог болжээ."),
+        },
+    },
+    119: {
+        "era": "⑧ 열전", "title": "풍성한 다섯 사람", "hanja": "美髮五傑", "hans": "美发五杰",
+        "members": ["주유", "문추", "채중", "학맹", "마충"], "fx": ("능력치", ["헌제"], "통솔", 50, {}),
+        "desc": "헤어스타일이 시대를 앞서간 다섯 사람.",
+        "lore": "시대 유행에 구애받지 않고 본인만의 스타일을 개척해 온 사람들. 폐하도 이들을 본받아 더 민첩하게 움직인다.",
+        "i18n": {
+            "en": ("Five Magnificent Manes", "Five men whose hairstyles were ahead of their time.",
+                   "They ignored the fashions of the age and blazed a trail in style all their own. Following their example, His Majesty now moves with a livelier step."),
+            "ja": ("豊かなる五人", "髪型が時代を先取りしていた五人。",
+                   "時代の流行にとらわれず、自分だけのスタイルを切り開いてきた者たち。陛下も彼らを見習い、いっそう身軽に動かれる。"),
+            "zh_Hant": ("秀髮五人組", "髮型走在時代前面的五個人。",
+                        "他們不受潮流拘束，開創了只屬於自己的風格。陛下也以他們為榜樣，行動更加敏捷。"),
+            "zh_Hans": ("秀发五人组", "发型走在时代前面的五个人。",
+                        "他们不受潮流拘束，开创了只属于自己的风格。陛下也以他们为榜样，行动更加敏捷。"),
+            "pt_BR": ("Os Cinco Cabeludos", "Cinco homens com penteados à frente do seu tempo.",
+                      "Sem ligar para a moda da época, cada um abriu caminho com um estilo só seu. Seguindo o exemplo deles, Sua Majestade se move com mais agilidade."),
+            "pt_PT": ("Os Cinco Cabeludos", "Cinco homens com penteados à frente do seu tempo.",
+                      "Sem ligar às modas da época, cada um abriu caminho com um estilo só seu. Seguindo-lhes o exemplo, Sua Majestade move-se com mais agilidade."),
+            "it": ("Le cinque chiome", "Cinque uomini dalle acconciature in anticipo sui tempi.",
+                   "Incuranti delle mode dell'epoca, si sono creati uno stile tutto loro. Seguendo il loro esempio, Sua Maestà si muove con maggiore agilità."),
+            "es_419": ("Los cinco melenudos", "Cinco hombres con peinados adelantados a su época.",
+                       "Sin dejarse llevar por la moda, cada uno se abrió camino con un estilo propio. Siguiendo su ejemplo, Su Majestad se mueve con más agilidad."),
+            "mn": ("Өтгөн үстэй таван эр", "Үсний засалт нь цагаасаа түрүүлсэн таван хүн.",
+                   "Цаг үеийн загварт баригдалгүй, зөвхөн өөрийн гэсэн хэв маягийг бий болгосон хүмүүс. Эзэн хаан ч тэднээс үлгэр авч, улам шаламгай хөдөлдөг болов."),
+        },
+    },
+    120: {
+        "era": "⑧ 열전", "title": "범인은 이 안에 있다", "hanja": "犯人就在其中", "hans": "犯人就在其中",
+        "members": ["저수", "조하", "고순", "한섬", "유선"], "fx": ("능력치", ["헌제"], "지력", 50, {}),
+        "desc": "의문의 사건 현장에 있던 다섯 사람.",
+        "lore": "폐하께서 즐겨 보는 추리 만화의 한 장면을 신하들이 그대로 재현 중이다. 폐하의 총명함이 발달한다.",
+        "i18n": {
+            "en": ("The Culprit Is Among Us", "Five people at the scene of a mysterious case.",
+                   "His Majesty's subjects are acting out a scene from his favorite detective comic, down to the last detail. His Majesty's wits grow sharper."),
+            "ja": ("犯人はこの中にいる", "謎の事件の現場に居合わせた五人。",
+                   "陛下が愛読する推理漫画の一場面を、臣下たちがそのまま再現している最中である。陛下の聡明さに磨きがかかる。"),
+            "zh_Hant": ("犯人就在我們之中", "身在神祕案件現場的五個人。",
+                        "臣子們正在原樣重現陛下愛看的推理漫畫中的一幕。陛下的頭腦越來越聰明。"),
+            "zh_Hans": ("犯人就在我们之中", "身在神秘案件现场的五个人。",
+                        "臣子们正在原样重现陛下爱看的推理漫画中的一幕。陛下的头脑越来越聪明。"),
+            "pt_BR": ("O Culpado Está Entre Nós", "Cinco pessoas na cena de um caso misterioso.",
+                      "Os súditos encenam, tal e qual, uma cena do quadrinho de detetive favorito de Sua Majestade. A perspicácia de Sua Majestade se aguça."),
+            "pt_PT": ("O Culpado Está Entre Nós", "Cinco pessoas no local de um caso misterioso.",
+                      "Os súbditos encenam, tal e qual, uma cena da banda desenhada policial preferida de Sua Majestade. A perspicácia de Sua Majestade apura-se."),
+            "it": ("Il colpevole è tra noi", "Cinque persone sulla scena di un caso misterioso.",
+                   "I sudditi stanno ricreando alla lettera una scena del fumetto poliziesco preferito di Sua Maestà. L'ingegno di Sua Maestà si affina."),
+            "es_419": ("El culpable está entre nosotros", "Cinco personas en la escena de un caso misterioso.",
+                       "Los súbditos recrean, tal cual, una escena de la historieta de detectives favorita de Su Majestad. El ingenio de Su Majestad se agudiza."),
+            "mn": ("Гэмтэн энд байна", "Учир битүүлэг хэргийн газарт байсан таван хүн.",
+                   "Эзэн хааны дуртай мөрдөгчийн зурагт номын нэг хэсгийг түшмэд нь яг хэвээр нь тоглож байна. Эзэн хааны ухаан улам хурцалдана."),
+        },
+    },
+    121: {
+        "era": "⑧ 열전", "title": "선녀들과 나무꾼들", "hanja": "仙女樵夫", "hans": "仙女樵夫",
+        "members": ["이명", "축융", "맹숙", "요화", "서황"], "fx": ("참가비", 1, {"with": ["헌제"]}),
+        "desc": "그런데 서로 짝이 안 맞다.",
+        "lore": "어떻게 하면 모두 사이좋게 잘 지낼 수 있을까. 폐하께서 기지를 발휘한다.",
+        "i18n": {
+            "en": ("Fairies and Woodcutters", "Only, the numbers don't pair up.",
+                   "How can they all get along happily? His Majesty puts his quick wit to work."),
+            "ja": ("天女と木こり", "ところが、組み合わせの数が合わない。",
+                   "どうすればみんな仲良く暮らせるだろうか。陛下が機転を利かせる。"),
+            "zh_Hant": ("仙女們與樵夫們", "可是，人數湊不成對。",
+                        "怎樣才能讓大家和睦相處呢？陛下發揮了他的機智。"),
+            "zh_Hans": ("仙女们与樵夫们", "可是，人数凑不成对。",
+                        "怎样才能让大家和睦相处呢？陛下发挥了他的机智。"),
+            "pt_BR": ("Fadas e Lenhadores", "Só que a conta dos pares não fecha.",
+                      "Como fazer para que todos convivam em harmonia? Sua Majestade recorre à sua esperteza."),
+            "pt_PT": ("Fadas e Lenhadores", "Só que as contas dos pares não batem certo.",
+                      "Como fazer para que todos convivam em harmonia? Sua Majestade recorre ao seu engenho."),
+            "it": ("Le fate e i taglialegna", "Peccato che le coppie non tornino.",
+                   "Come si può far andare tutti d'amore e d'accordo? Sua Maestà ricorre al suo ingegno."),
+            "es_419": ("Las hadas y los leñadores", "Pero las parejas no cuadran.",
+                       "¿Cómo lograr que todos se lleven bien? Su Majestad recurre a su ingenio."),
+            "mn": ("Дагинас ба модчид", "Гэвч хос хосоороо таарахгүй байна.",
+                   "Яавал бүгд эвтэй сайхан байж чадах вэ? Эзэн хаан авхаалж самбаагаа гаргана."),
+        },
+    },
+}
+
+
 def _edit_slot(spec: str) -> tuple[str, str]:
     """「병기 두무」 → (병기, 두무) · 「헌제」 → (카드, 헌제)"""
     kind, _, name = spec.partition(" ")
@@ -3713,6 +3826,9 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
                 fail(f"[컬렉션] 손질표 {r_no}번: 빼려는 칸 「{d}」이 없다")
         for a in e.get("add", []):
             slot_body.append([str(r_no), "", *_edit_slot(a), "1"])
+    for a_no, a in COLLECTION_ADD.items():
+        for m_spec in a["members"]:
+            slot_body.append([str(a_no), "", *_edit_slot(m_spec), "1"])
     slot_body.sort(key=lambda r: int(float(r[0])))
     for row in slot_body:
         no, _k, raw_kind, name, raw_n = (row + [""] * 5)[:5]
@@ -3756,6 +3872,14 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
         fail(f"[컬렉션] 「컬렉션」 시트의 머리글이 다르다: {rows[0] if rows else '빈 시트'}")
         return []
     H = {h: i for i, h in enumerate(COLLECTION_HEADERS)}
+    xlsx_last = max(int(float(r[0])) for r in rows[1:] if r and r[0])
+    if list(COLLECTION_ADD) != list(range(xlsx_last + 1, xlsx_last + 1 + len(COLLECTION_ADD))):
+        fail(f"[컬렉션] 추가표의 번호 {list(COLLECTION_ADD)}가 엑셀의 마지막 {xlsx_last}번 뒤로 이어지지 않는다")
+        return []
+    for a_no, a in COLLECTION_ADD.items():
+        cells = {"#": str(a_no), "장": a["era"], "타이틀": a["title"], "한자": a["hanja"],
+                 "설명": a["desc"], "상세 설명": a["lore"], **_edit_cells(a["fx"])}
+        rows.append([cells.get(h, "") for h in COLLECTION_HEADERS])
 
     # ── 한글 제목 — 화면에 거는 제목 (2026-10-14 기획자 지정) ──
     # 「타이틀」(한자어)은 그대로 열쇠다 — id · 그림 파일 이름 · 검색이 그것을 본다. 목록 · 두루마리는 뜻을 푼
@@ -3772,6 +3896,8 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
                 continue
             d_no, d_title, d_text = (row + ["", "", ""])[:3]
             display_of[int(float(d_no))] = (d_title, d_text.strip())
+    for a_no, a in COLLECTION_ADD.items():
+        display_of[a_no] = (a["title"], a["title"])
 
     # ── 다국어 — 제목 · 설명 · 상세 설명의 다른 아홉 언어 (2026-10-14) ──
     # 장비 해설과 같은 방식이다: 열은 **이름으로** 찾고(`제목_en` …), 비어 있어도 실패가 아니다(화면이 한국어로 물러난다).
@@ -3804,6 +3930,13 @@ def extract_collections(officers: list[dict], skills: list[dict], equipment: lis
             if got != was:
                 fail(f"[컬렉션] 다국어 줄이기: {no}번 {field} {lang}의 원문이 다르다 — 번역이 바뀌었으면 이 정정이 아직 필요한지 본다")
             i18n_of[no][field][lang] = now
+    for a_no, a in COLLECTION_ADD.items():
+        if sorted(a["i18n"]) != sorted(EQUIP_LORE_LANGS):
+            fail(f"[컬렉션] 추가표 {a_no}번: 아홉 언어가 다 있지 않다 — {sorted(a['i18n'])}")
+        i18n_of[a_no] = {"_title": {"ko": a["title"]}, "hanjaI18n": {"zh_Hans": a["hans"]}}
+        for lang, texts in a["i18n"].items():
+            for field, text in zip(COLLECTION_I18N_FIELDS, texts, strict=True):
+                i18n_of[a_no].setdefault(field, {})[lang] = text
 
     def ids_of(cell: str, where: str) -> list[str]:
         out_ids = []

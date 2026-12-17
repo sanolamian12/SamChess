@@ -8994,5 +8994,324 @@
     "hanjaI18n": {
       "zh_Hans": "荆州刘表"
     }
+  },
+  {
+    "id": "bit-na-neun-ne-sa-ram",
+    "no": 117,
+    "era": 8,
+    "eraLabel": "열전",
+    "title": "빛나는 네 사람",
+    "displayTitle": "빛나는 네 사람",
+    "hanja": "光頭四傑",
+    "desc": "밤길에 등불이 필요 없는 네 사람.",
+    "lore": "투구를 쓰면 미끄러지고, 벗으면 적이 눈을 뜨지 못한다. 폐하께서 그 빛을 등지고 서시니, 적이 눈을 감은 사이에 한 대 때리실 수 있게 되었다.",
+    "slots": [
+      {
+        "kind": "card",
+        "id": "jeong-uk"
+      },
+      {
+        "kind": "card",
+        "id": "yang-ang"
+      },
+      {
+        "kind": "card",
+        "id": "jang-wi"
+      },
+      {
+        "kind": "card",
+        "id": "chae-hun"
+      }
+    ],
+    "cost": 12,
+    "tier": "common",
+    "points": 50,
+    "effect": {
+      "kind": "stat",
+      "who": [
+        "heon-je"
+      ],
+      "stat": "might",
+      "value": 50
+    },
+    "effectText": "헌제 무력+50",
+    "hanjaI18n": {
+      "zh_Hans": "光头四杰"
+    },
+    "displayTitleI18n": {
+      "en": "Four Shining Heads",
+      "ja": "輝ける四人",
+      "zh_Hant": "閃亮四人組",
+      "zh_Hans": "闪亮四人组",
+      "pt_BR": "Os Quatro Reluzentes",
+      "pt_PT": "Os Quatro Reluzentes",
+      "it": "I quattro splendenti",
+      "es_419": "Los cuatro relucientes",
+      "mn": "Гялалзсан дөрвөн толгой"
+    },
+    "descI18n": {
+      "en": "Four men who need no lantern at night.",
+      "ja": "夜道に灯りのいらない四人。",
+      "zh_Hant": "走夜路不必提燈的四個人。",
+      "zh_Hans": "走夜路不必提灯的四个人。",
+      "pt_BR": "Quatro homens que dispensam lanterna à noite.",
+      "pt_PT": "Quatro homens que dispensam lanterna à noite.",
+      "it": "Quattro uomini che di notte non hanno bisogno di lanterna.",
+      "es_419": "Cuatro hombres que no necesitan farol de noche.",
+      "mn": "Шөнийн замд дэнлүү хэрэггүй дөрвөн хүн."
+    },
+    "loreI18n": {
+      "en": "Helmets slide right off them; without helmets, the enemy cannot keep his eyes open. With that glow behind him, His Majesty can land a punch while the enemy squints.",
+      "ja": "兜をかぶれば滑り落ち、脱げば敵は目を開けていられない。陛下はその輝きを背に立ち、敵が目をつぶった隙に一発お見舞いできるようになった。",
+      "zh_Hant": "戴上頭盔會滑落，摘下頭盔，敵人便睜不開眼。陛下背對那道光芒而立，趁敵人閉眼，終於能揍上一拳。",
+      "zh_Hans": "戴上头盔会滑落，摘下头盔，敌人便睁不开眼。陛下背对那道光芒而立，趁敌人闭眼，终于能揍上一拳。",
+      "pt_BR": "De elmo, ele escorrega; sem elmo, o inimigo não consegue abrir os olhos. Com esse brilho às costas, Sua Majestade acerta um soco enquanto o inimigo pisca.",
+      "pt_PT": "Com elmo, ele escorrega; sem elmo, o inimigo não consegue abrir os olhos. Com esse brilho atrás de si, Sua Majestade acerta um murro enquanto o inimigo pestaneja.",
+      "it": "Se mettono l'elmo, scivola via; se lo tolgono, il nemico non riesce a tenere gli occhi aperti. Con quel bagliore alle spalle, Sua Maestà può sferrare un pugno mentre il nemico li strizza.",
+      "es_419": "Si se ponen el casco, se les resbala; si se lo quitan, el enemigo no puede abrir los ojos. Con ese brillo a la espalda, Su Majestad logra dar un golpe mientras el enemigo parpadea.",
+      "mn": "Дуулга өмсвөл гулсаад унана, тайлбал дайсан нүдээ нээж чадахгүй. Эзэн хаан тэр гэрлийг ардаа авч зогсоод, дайсныг нүдээ анисан хооронд нэг сайн цохидог болжээ."
+    }
+  },
+  {
+    "id": "pung-seong-han-da-seot-sa-ram",
+    "no": 118,
+    "era": 8,
+    "eraLabel": "열전",
+    "title": "풍성한 다섯 사람",
+    "displayTitle": "풍성한 다섯 사람",
+    "hanja": "美髮五傑",
+    "desc": "헤어스타일이 시대를 앞서간 다섯 사람.",
+    "lore": "시대 유행에 구애받지 않고 본인만의 스타일을 개척해 온 사람들. 폐하도 이들을 본받아 더 민첩하게 움직인다.",
+    "slots": [
+      {
+        "kind": "card",
+        "id": "ju-yu"
+      },
+      {
+        "kind": "card",
+        "id": "mun-chu"
+      },
+      {
+        "kind": "card",
+        "id": "chae-jung"
+      },
+      {
+        "kind": "card",
+        "id": "hak-maeng"
+      },
+      {
+        "kind": "card",
+        "id": "ma-chung"
+      }
+    ],
+    "cost": 22,
+    "tier": "rare",
+    "points": 100,
+    "effect": {
+      "kind": "stat",
+      "who": [
+        "heon-je"
+      ],
+      "stat": "leadership",
+      "value": 50
+    },
+    "effectText": "헌제 통솔+50",
+    "hanjaI18n": {
+      "zh_Hans": "美发五杰"
+    },
+    "displayTitleI18n": {
+      "en": "Five Magnificent Manes",
+      "ja": "豊かなる五人",
+      "zh_Hant": "秀髮五人組",
+      "zh_Hans": "秀发五人组",
+      "pt_BR": "Os Cinco Cabeludos",
+      "pt_PT": "Os Cinco Cabeludos",
+      "it": "Le cinque chiome",
+      "es_419": "Los cinco melenudos",
+      "mn": "Өтгөн үстэй таван эр"
+    },
+    "descI18n": {
+      "en": "Five men whose hairstyles were ahead of their time.",
+      "ja": "髪型が時代を先取りしていた五人。",
+      "zh_Hant": "髮型走在時代前面的五個人。",
+      "zh_Hans": "发型走在时代前面的五个人。",
+      "pt_BR": "Cinco homens com penteados à frente do seu tempo.",
+      "pt_PT": "Cinco homens com penteados à frente do seu tempo.",
+      "it": "Cinque uomini dalle acconciature in anticipo sui tempi.",
+      "es_419": "Cinco hombres con peinados adelantados a su época.",
+      "mn": "Үсний засалт нь цагаасаа түрүүлсэн таван хүн."
+    },
+    "loreI18n": {
+      "en": "They ignored the fashions of the age and blazed a trail in style all their own. Following their example, His Majesty now moves with a livelier step.",
+      "ja": "時代の流行にとらわれず、自分だけのスタイルを切り開いてきた者たち。陛下も彼らを見習い、いっそう身軽に動かれる。",
+      "zh_Hant": "他們不受潮流拘束，開創了只屬於自己的風格。陛下也以他們為榜樣，行動更加敏捷。",
+      "zh_Hans": "他们不受潮流拘束，开创了只属于自己的风格。陛下也以他们为榜样，行动更加敏捷。",
+      "pt_BR": "Sem ligar para a moda da época, cada um abriu caminho com um estilo só seu. Seguindo o exemplo deles, Sua Majestade se move com mais agilidade.",
+      "pt_PT": "Sem ligar às modas da época, cada um abriu caminho com um estilo só seu. Seguindo-lhes o exemplo, Sua Majestade move-se com mais agilidade.",
+      "it": "Incuranti delle mode dell'epoca, si sono creati uno stile tutto loro. Seguendo il loro esempio, Sua Maestà si muove con maggiore agilità.",
+      "es_419": "Sin dejarse llevar por la moda, cada uno se abrió camino con un estilo propio. Siguiendo su ejemplo, Su Majestad se mueve con más agilidad.",
+      "mn": "Цаг үеийн загварт баригдалгүй, зөвхөн өөрийн гэсэн хэв маягийг бий болгосон хүмүүс. Эзэн хаан ч тэднээс үлгэр авч, улам шаламгай хөдөлдөг болов."
+    }
+  },
+  {
+    "id": "beom-in-eun-i-an-e-it-da",
+    "no": 119,
+    "era": 8,
+    "eraLabel": "열전",
+    "title": "범인은 이 안에 있다",
+    "displayTitle": "범인은 이 안에 있다",
+    "hanja": "犯人就在其中",
+    "desc": "의문의 사건 현장에 있던 다섯 사람.",
+    "lore": "폐하께서 즐겨 보는 추리 만화의 한 장면을 신하들이 그대로 재현 중이다. 폐하의 총명함이 발달한다.",
+    "slots": [
+      {
+        "kind": "card",
+        "id": "jeo-su"
+      },
+      {
+        "kind": "card",
+        "id": "jo-ha"
+      },
+      {
+        "kind": "card",
+        "id": "go-sun"
+      },
+      {
+        "kind": "card",
+        "id": "han-seom"
+      },
+      {
+        "kind": "card",
+        "id": "yu-seon"
+      }
+    ],
+    "cost": 14,
+    "tier": "common",
+    "points": 50,
+    "effect": {
+      "kind": "stat",
+      "who": [
+        "heon-je"
+      ],
+      "stat": "intellect",
+      "value": 50
+    },
+    "effectText": "헌제 지력+50",
+    "hanjaI18n": {
+      "zh_Hans": "犯人就在其中"
+    },
+    "displayTitleI18n": {
+      "en": "The Culprit Is Among Us",
+      "ja": "犯人はこの中にいる",
+      "zh_Hant": "犯人就在我們之中",
+      "zh_Hans": "犯人就在我们之中",
+      "pt_BR": "O Culpado Está Entre Nós",
+      "pt_PT": "O Culpado Está Entre Nós",
+      "it": "Il colpevole è tra noi",
+      "es_419": "El culpable está entre nosotros",
+      "mn": "Гэмтэн энд байна"
+    },
+    "descI18n": {
+      "en": "Five people at the scene of a mysterious case.",
+      "ja": "謎の事件の現場に居合わせた五人。",
+      "zh_Hant": "身在神祕案件現場的五個人。",
+      "zh_Hans": "身在神秘案件现场的五个人。",
+      "pt_BR": "Cinco pessoas na cena de um caso misterioso.",
+      "pt_PT": "Cinco pessoas no local de um caso misterioso.",
+      "it": "Cinque persone sulla scena di un caso misterioso.",
+      "es_419": "Cinco personas en la escena de un caso misterioso.",
+      "mn": "Учир битүүлэг хэргийн газарт байсан таван хүн."
+    },
+    "loreI18n": {
+      "en": "His Majesty's subjects are acting out a scene from his favorite detective comic, down to the last detail. His Majesty's wits grow sharper.",
+      "ja": "陛下が愛読する推理漫画の一場面を、臣下たちがそのまま再現している最中である。陛下の聡明さに磨きがかかる。",
+      "zh_Hant": "臣子們正在原樣重現陛下愛看的推理漫畫中的一幕。陛下的頭腦越來越聰明。",
+      "zh_Hans": "臣子们正在原样重现陛下爱看的推理漫画中的一幕。陛下的头脑越来越聪明。",
+      "pt_BR": "Os súditos encenam, tal e qual, uma cena do quadrinho de detetive favorito de Sua Majestade. A perspicácia de Sua Majestade se aguça.",
+      "pt_PT": "Os súbditos encenam, tal e qual, uma cena da banda desenhada policial preferida de Sua Majestade. A perspicácia de Sua Majestade apura-se.",
+      "it": "I sudditi stanno ricreando alla lettera una scena del fumetto poliziesco preferito di Sua Maestà. L'ingegno di Sua Maestà si affina.",
+      "es_419": "Los súbditos recrean, tal cual, una escena de la historieta de detectives favorita de Su Majestad. El ingenio de Su Majestad se agudiza.",
+      "mn": "Эзэн хааны дуртай мөрдөгчийн зурагт номын нэг хэсгийг түшмэд нь яг хэвээр нь тоглож байна. Эзэн хааны ухаан улам хурцалдана."
+    }
+  },
+  {
+    "id": "seon-nyeo-deul-gwa-na-mu-kkun-deul",
+    "no": 120,
+    "era": 8,
+    "eraLabel": "열전",
+    "title": "선녀들과 나무꾼들",
+    "displayTitle": "선녀들과 나무꾼들",
+    "hanja": "仙女樵夫",
+    "desc": "그런데 서로 짝이 안 맞다.",
+    "lore": "어떻게 하면 모두 사이좋게 잘 지낼 수 있을까. 폐하께서 기지를 발휘한다.",
+    "slots": [
+      {
+        "kind": "card",
+        "id": "i-myeong"
+      },
+      {
+        "kind": "card",
+        "id": "chuk-yung"
+      },
+      {
+        "kind": "card",
+        "id": "maeng-suk"
+      },
+      {
+        "kind": "card",
+        "id": "yo-hwa"
+      },
+      {
+        "kind": "card",
+        "id": "seo-hwang"
+      }
+    ],
+    "cost": 22,
+    "tier": "rare",
+    "points": 100,
+    "effect": {
+      "kind": "grainFee",
+      "value": 1,
+      "with": [
+        "heon-je"
+      ]
+    },
+    "effectText": "헌제 함께 참전 시 출전 군량 −1",
+    "hanjaI18n": {
+      "zh_Hans": "仙女樵夫"
+    },
+    "displayTitleI18n": {
+      "en": "Fairies and Woodcutters",
+      "ja": "天女と木こり",
+      "zh_Hant": "仙女們與樵夫們",
+      "zh_Hans": "仙女们与樵夫们",
+      "pt_BR": "Fadas e Lenhadores",
+      "pt_PT": "Fadas e Lenhadores",
+      "it": "Le fate e i taglialegna",
+      "es_419": "Las hadas y los leñadores",
+      "mn": "Дагинас ба модчид"
+    },
+    "descI18n": {
+      "en": "Only, the numbers don't pair up.",
+      "ja": "ところが、組み合わせの数が合わない。",
+      "zh_Hant": "可是，人數湊不成對。",
+      "zh_Hans": "可是，人数凑不成对。",
+      "pt_BR": "Só que a conta dos pares não fecha.",
+      "pt_PT": "Só que as contas dos pares não batem certo.",
+      "it": "Peccato che le coppie non tornino.",
+      "es_419": "Pero las parejas no cuadran.",
+      "mn": "Гэвч хос хосоороо таарахгүй байна."
+    },
+    "loreI18n": {
+      "en": "How can they all get along happily? His Majesty puts his quick wit to work.",
+      "ja": "どうすればみんな仲良く暮らせるだろうか。陛下が機転を利かせる。",
+      "zh_Hant": "怎樣才能讓大家和睦相處呢？陛下發揮了他的機智。",
+      "zh_Hans": "怎样才能让大家和睦相处呢？陛下发挥了他的机智。",
+      "pt_BR": "Como fazer para que todos convivam em harmonia? Sua Majestade recorre à sua esperteza.",
+      "pt_PT": "Como fazer para que todos convivam em harmonia? Sua Majestade recorre ao seu engenho.",
+      "it": "Come si può far andare tutti d'amore e d'accordo? Sua Maestà ricorre al suo ingegno.",
+      "es_419": "¿Cómo lograr que todos se lleven bien? Su Majestad recurre a su ingenio.",
+      "mn": "Яавал бүгд эвтэй сайхан байж чадах вэ? Эзэн хаан авхаалж самбаагаа гаргана."
+    }
   }
 ]
