@@ -85,9 +85,12 @@ export const raidResponseMs = (profile: PlayerProfile, raid: RaidState): number 
 export const raidLootPct = (profile: PlayerProfile, raid: RaidState): number =>
   Math.max(0, RAID_LOOT_PCT - cityBonus(profile, 'raidLoot', raid.spawnedAt));
 
-/** 자동 항복 시각 */
+/** 첫 도적떼가 기다리는 중인가 — 마감이 없고 출정을 안 막는다(`RaidState.first`, 2026-12-17 기획자) */
+export const firstRaidWaiting = (raid: RaidState | undefined): boolean => raid?.first === true && raid.status === 'pending';
+
+/** 자동 항복 시각 — 첫 도적떼는 기다린다(`Infinity`) */
 export const raidDeadline = (profile: PlayerProfile, raid: RaidState): number =>
-  raid.spawnedAt + raidResponseMs(profile, raid);
+  firstRaidWaiting(raid) ? Infinity : raid.spawnedAt + raidResponseMs(profile, raid);
 
 /**
  * 손대지 않으면 서버가 항복으로 정산하는 시각 — 출몰(대기)이면 응전 마감(`raidDeadline`), 싸우는 중이면 시작 + 60분.
@@ -95,6 +98,7 @@ export const raidDeadline = (profile: PlayerProfile, raid: RaidState): number =>
  */
 export function raidAutoSurrenderAt(profile: PlayerProfile): number | null {
   const raid = profile.raid;
+  if (firstRaidWaiting(raid)) return null;
   if (raid?.status === 'pending') return raidDeadline(profile, raid);
   if (raid?.status === 'fighting' && raid.battle) return raid.battle.startedAt + RAID_ABANDON_MS;
   return null;
@@ -129,7 +133,7 @@ export function raidLoot(profile: PlayerProfile, raid: RaidState, grainNow: numb
 
 /** 도적떼가 출정을 막는가 — 막으면 병영 [출정하기]·AI 참가비·온라인 대기열이 거절한다 */
 export function raidBlocksSortie(profile: PlayerProfile): MetaResult {
-  if (!raidActive(profile.raid)) return { ok: true };
+  if (!raidActive(profile.raid) || firstRaidWaiting(profile.raid)) return { ok: true };
   return no('도적떼가 농지를 노리고 있습니다 — 농지 전투를 먼저 치르셔야 합니다', 'raid.blocksSortie');
 }
 
@@ -301,13 +305,44 @@ export function syncRaid(profile: PlayerProfile, nowMs: number, opts: { spawn: b
   const autoAt = raidAutoSurrenderAt(next);
   if (raid && autoAt !== null && now >= autoAt) next = surrender(next, raid, autoAt);
 
-  if (opts.spawn && !raidActive(next.raid) && next.raid?.day !== raidDay(now) && guardSlots(next) > 0) {
+  // 첫 도적떼는 며칠 뒤에 물리칠 수도 있다 — 끝낸 그날은 또 안 온다(하루 한 번, 2026-12-17)
+  const settledToday = next.raid?.first === true && next.raid.settledAt !== undefined && raidDay(next.raid.settledAt) === raidDay(now);
+  if (opts.spawn && !raidActive(next.raid) && !settledToday && next.raid?.day !== raidDay(now) && guardSlots(next) > 0) {
     next = {
       ...next,
       raid: { day: raidDay(now), bandits: guardSlots(next), spawnedAt: now, grainAtSpawn: next.grain, status: 'pending' },
     };
   }
   return next;
+}
+
+/**
+ * **첫 도적떼** (2026-12-17 기획자) — 농지를 처음 세운 증축에서 서버가 부른다. 도적떼를 한 번이라도 만난 계정은 그대로다.
+ * 그날의 도적떼를 대신하고(`day`), 끝나기 전에는 새로 안 온다
+ */
+export function spawnFirstRaid(profile: PlayerProfile, nowMs: number): PlayerProfile {
+  if (profile.raid || raidWinsOf(profile) > 0 || guardSlots(profile) === 0) return profile;
+  const now = Math.floor(nowMs);
+  return {
+    ...profile,
+    raid: { day: raidDay(now), bandits: guardSlots(profile), spawnedAt: now, grainAtSpawn: profile.grain, status: 'pending', first: true },
+  };
+}
+
+/**
+ * 첫 도적떼에 세우라고 권할 장수 — 부대 · 농지에 안 선 성한 장수 가운데 도적단보다 센 가장 센 한 명. 없으면 부대에 선 장수까지 본다.
+ * 아무도 못 이기면 가장 센 장수
+ */
+export function guardAdvice(profile: PlayerProfile): { officer: OfficerId; power: number; foe: number } | null {
+  const raid = profile.raid;
+  if (!raid) return null;
+  const foe = unitSumPower(banditRoster(raid.bandits));
+  const all = (Object.keys(profile.roster) as OfficerId[])
+    .filter((id) => profile.roster[id]!.injuredAt === undefined)
+    .map((officer) => ({ officer, free: officerDuty(profile, officer) === null, foe, power: unitSumPower(toRosterEntries(profile, [{ piece: 'King', officer }])) }))
+    .sort((a, b) => b.power - a.power || a.officer.localeCompare(b.officer));
+  const best = all.find((x) => x.free && x.power > foe) ?? all[0];
+  return best ? { officer: best.officer, power: best.power, foe } : null;
 }
 
 /**

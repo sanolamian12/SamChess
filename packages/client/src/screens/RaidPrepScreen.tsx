@@ -24,7 +24,7 @@
 
 import { useEffect, useState } from 'react';
 import { NPC_OFFICERS } from '@samchess/data';
-import { guardsOf, raidAutoForecast, raidLoot, raidRemainingMs, raidWinReward, raidWireOf } from '@samchess/meta';
+import { firstRaidWaiting, guardsOf, guideSeen, pendingGuide, raidAutoForecast, raidLoot, raidRemainingMs, raidWinReward, raidWireOf } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { t, tParts } from '../i18n/index.ts';
@@ -43,6 +43,8 @@ import type { FightPlan } from './raidFight.ts';
 import { CLASH_SFX, LootBig, VsBoard, usePreloadSheets } from './RaidAlert.tsx';
 import { RewardLines } from './FoeCard.tsx';
 import { GameIcon } from './GameIcon.tsx';
+import { guidesEnabled } from './guideScript.ts';
+import { useGuide } from './useGuide.tsx';
 
 export type RaidMode = 'direct' | 'auto';
 const MODES: readonly RaidMode[] = ['direct', 'auto'];
@@ -57,8 +59,10 @@ const REDRAW_MS = 1_000;
  */
 type Run = { plan: FightPlan; won: boolean; mode: RaidMode; left: string | null; loss: number };
 
-export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect, onAuto, onSurrender }: {
+export function RaidPrepScreen({ profile, onChange, busy, error, onBack, onHome, onDirect, onAuto, onSurrender }: {
   profile: PlayerProfile;
+  /** 안내를 들었다고 적는다 */
+  onChange: (next: PlayerProfile) => void;
   /** 서버 요청이 가는 중 — 두 번 누르지 못하게 */
   busy: boolean;
   /** 서버 거절 · 실패 — 농부가 말한다 */
@@ -96,7 +100,9 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
   const pending = raid?.status === 'pending';
   // 끊긴 판은 직접 전투로만 — 이미 판이 서 있다
   const resuming = raid?.status === 'fighting';
-  const shownMode: RaidMode = resuming ? 'direct' : mode;
+  // 첫 도적떼는 AI 자동으로만 치르고 시간도 안 잰다 — 우선 이겨 본다 (2026-12-17 기획자)
+  const first = firstRaidWaiting(raid);
+  const shownMode: RaidMode = resuming ? 'direct' : first ? 'auto' : mode;
   const f = raid ? raidAutoForecast(profile) : null;
   const wireStock = raidWireOf(profile);
   const wireOn = wire && wireStock > 0;
@@ -112,7 +118,7 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
     setMode(MODES[(i + d + MODES.length) % MODES.length]!);
   };
 
-  const left = pending && raid ? formatCountdown(raidRemainingMs(profile, raid, now)) : null;
+  const left = pending && raid && !first ? formatCountdown(raidRemainingMs(profile, raid, now)) : null;
   const fight = (): void => {
     if (!raid || run) return;
     if (resuming) { onDirect({ wire: false }); return; }
@@ -137,6 +143,15 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
       if (ok) setRun({ ...frozen, won: false, plan });
     });
   };
+  // 첫 도적떼를 치르고 [확인] — 결말 판을 걷고 전투 방식 판을 [직접 전투]로 펴 놓은 채 도적단 이야기를 한다. 다 들으면 농지로 (2026-12-17 기획자)
+  const [talk, setTalk] = useState(false);
+  const guide = useGuide(profile, onChange, talk ? pendingGuide(profile, 'raidPrep', { fought: true }) : null, 'raidPrep-after');
+  const told = talk && !guide.active && guideSeen(profile, 'raid.after');
+  useEffect(() => { if (told) onBack(); }, [told]);
+  const ok = (): void => {
+    if (guidesEnabled() && pendingGuide(profile, 'raidPrep', { fought: true })) setTalk(true);
+    else onBack();
+  };
   const ms = useFightClock(run);
   const tl = run ? timingOf(run.plan) : null;
 
@@ -152,10 +167,10 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
                 fight={run ? { plan: run.plan, t: ms } : undefined} />
             </div>
             <div className="rdp-stage" data-fight={run ? '1' : '0'}>
-              <ModePanel profile={profile} mode={run?.mode ?? shownMode} locked={resuming || Boolean(run)} onTurn={turn}
+              <ModePanel profile={profile} mode={talk ? mode : run?.mode ?? shownMode} locked={!talk && (resuming || first || Boolean(run))} onTurn={turn}
                 wire={resuming ? null : { on: wireOn, stock: wireStock, toggle: toggleWire }}
-                loss={run?.loss ?? loss} win={run ? run.won : f?.win ?? false} left={run ? run.left : left} fading={Boolean(run)} />
-              {run && tl && (
+                loss={run?.loss ?? loss} win={run ? run.won : f?.win ?? false} left={run ? run.left : left} fading={Boolean(run) && !talk} />
+              {run && tl && !talk && (
                 <div className="rdp-result" data-field="result" data-win={run.won ? '1' : '0'}
                   data-shown={ms >= tl.verdictMs ? '1' : '0'} data-done={ms >= tl.doneMs ? '1' : '0'}>
                   {/* 결말 판 — 알림과 같은 목판. 큰 글씨 → 지킨 군량 / 빼앗긴 군량 → [확인](농지로) */}
@@ -167,7 +182,7 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
                         : <LootBig loot={raid.loot ?? run.loss} />)}
                     </div>
                     <div className="frg-confirm-acts raid-acts rdp-result-acts" data-shown={ms >= tl.doneMs ? '1' : '0'}>
-                      <button className="btn wide raid-btn-fight" data-action="raidOk" disabled={ms < tl.doneMs} onClick={onBack}>
+                      <button className="btn wide raid-btn-fight" data-action="raidOk" disabled={ms < tl.doneMs} onClick={ok}>
                         <span className="lbl">{t('raid.ok')}</span>
                       </button>
                     </div>
@@ -209,6 +224,7 @@ export function RaidPrepScreen({ profile, busy, error, onBack, onHome, onDirect,
           </div>
         </div>
       )}
+      {guide.node}
     </ScreenChrome>
   );
 }

@@ -71,7 +71,8 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     let alive = true;
     void loadMail().then((m) => { if (alive) setMails(m); });
     return () => { alive = false; };
-  }, [signedIn, refreshKey]);
+  // 안내의 선물을 막 보냈으면 그 우편이 목록에 있게 (2026-12-17)
+  }, [signedIn, refreshKey, profile?.guideGifts?.firstWin?.mail, profile?.guideGifts?.levelUp?.mail]);
   // 단추가 사라지는 화면으로 옮기면 떠 있던 팝업도 접는다
   useEffect(() => { if (!on) { setMailOpen(false); setReplayOpen(false); } }, [on]);
   const unread = mails?.filter((m) => !m.read).length ?? 0;

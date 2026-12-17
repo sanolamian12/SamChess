@@ -33,6 +33,7 @@ import { claimMailOnServer, readMailOnServer } from '../meta/mail.ts';
 import type { MailView } from '../meta/mail.ts';
 import { currentLang, t } from '../i18n/index.ts';
 import { pickEquipName, pickMarketItemName, pickOfficerNameById } from '../i18n/story.ts';
+import { guidesEnabled } from './guideScript.ts';
 import { formatMade } from './itemText.ts';
 import { Pager } from './PagerButton.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
@@ -141,6 +142,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
       return;
     }
     onMail(r.mail);
+    if (mail.id === gift) setTaken(true);
     if (r.profile) onProfile(r.profile);
   };
 
@@ -151,6 +153,12 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
     if (loss > 0) setAskLoss(loss);
     else void claim(mail);
   };
+
+  // 안내의 선물 우편 — 그 줄 → [받기] → 닫기를 초록으로 이끈다 (2026-12-17 기획자)
+  const [guidesOn] = useState(guidesEnabled);
+  const [taken, setTaken] = useState(false);
+  const gift = guidesOn ? (['firstWin', 'levelUp'] as const).map((k) => profile.guideGifts?.[k]).find((g) => g && !g.claimed)?.mail ?? null : null;
+  const cueOf = (on: boolean): { 'data-guide-cue'?: '' } => (on ? { 'data-guide-cue': '' } : {});
 
   const close = (): void => { setOpenId(null); setAskLoss(null); setError(null); };
 
@@ -173,6 +181,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
                     <button
                       className="mail-row"
                       data-mail={m.id}
+                      {...cueOf(m.id === gift && !open)}
                       data-read={m.read ? '1' : '0'}
                       data-struck={struck ? '1' : '0'}
                       data-gift={m.rewards.length > 0 && !m.claimed ? '1' : '0'}
@@ -191,7 +200,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
           )}
         </div>
 
-        <button className="btn primary wide" data-action="mailClose" onClick={onClose}>{t('settings.close')}</button>
+        <button className="btn primary wide" data-action="mailClose" {...cueOf(taken && !open)} onClick={onClose}>{t('settings.close')}</button>
       </div>
       {/* 우편 한 통 — 대자보 종이. 바깥(어두운 바탕)이나 [목록으로]를 누르면 목록으로.
           ★ 판(`.mail-modal`) **밖**에 둔다 — 판의 `filter: drop-shadow`가 안쪽 절대 위치의 기준이 되어, 안에 두면 가리개가 판만 덮었다 */}
@@ -225,6 +234,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
                     <button
                       className="btn primary mail-claim"
                       data-action="mailClaim"
+                      {...cueOf(open.id === gift)}
                       disabled={open.claimed || busy}
                       onClick={() => onClaim(open)}
                     >{open.claimed
@@ -235,7 +245,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
                 </div>
               )}
             </div>
-            <button className="btn wide mail-back" data-action="mailBack" onClick={close}>{t('mail.back')}</button>
+            <button className="btn wide mail-back" data-action="mailBack" {...cueOf(taken && open.claimed)} onClick={close}>{t('mail.back')}</button>
           </div>
         </div>
       )}

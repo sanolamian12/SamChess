@@ -95,7 +95,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, guardsOf, heldItemOf, gradeTally, guideQuest, guideSeen, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
+  canLevelUp, guardsOf, heldItemOf, gradeTally, guideQuest, guideSeen, lessonOfficer, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
 } from '@samchess/meta';
 import { itemImage, itemName } from './itemText.ts';
 import type { OfficerRow, PlayerProfile } from '@samchess/meta';
@@ -226,6 +226,8 @@ interface PickMode {
    * 줄을 누르면 바로 고르고(`direct`처럼 — 확인은 부르는 쪽이 묻는다), 목록 맨 아래 [선택하기] 자리에 [뒤로 가기]가 선다
    */
   growth?: boolean;
+  /** 이 장수가 있는 쪽부터 연다 — 농지의 첫 보초병(안내가 그 줄을 가리킨다, 2026-12-17) */
+  lead?: OfficerId | null;
 }
 
 /**
@@ -369,7 +371,11 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
       // 황제를 막 모셨으면 황제가 있는 쪽부터 — 안내가 그 줄을 가리킨다 (2026-12-17 기획자)
       const throne = !openOfficer && !equipPick && !chrome && guidesEnabled() && guideQuest(profile) === 'emperor'
         ? rows.findIndex((r) => r.grade === 'E') : -1;
-      const i = openOfficer ? rows.findIndex((r) => r.officer === openOfficer) : throne >= 0 ? throne : lead;
+      // 첫 강화의 장수 · 첫 보초병으로 권할 장수 — 안내가 그 줄을 가리킨다 (2026-12-17 기획자)
+      const aim = openOfficer ?? (!guidesEnabled() ? null
+        : !equipPick && !chrome && guideQuest(profile) === 'level' ? lessonOfficer(profile)
+          : equipPick?.lead ?? null);
+      const i = aim ? rows.findIndex((r) => r.officer === aim) : throne >= 0 ? throne : lead;
       if (i >= 0) setPage(Math.floor(i / pageSize));
       return;
     }
@@ -706,7 +712,7 @@ export function OfficerListScreen({ profile, onBack, onChange, openOfficer }: {
  * 좁혀진 규칙 예순 몇 줄이라(style.css), 값을 대장간 쪽으로 옮겨 적는 대신
  * 팝업 뿌리에 같은 이름을 준다. 두 번째로 같은 값을 눈대중으로 잡지 않는다.
  */
-export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, healthStats, reserve, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty, dutyDraft }: {
+export function OfficerPickModal({ profile, onChange, title, onPick, blocked, only, health, healthStats, reserve, direct, cardPick, cardPickInLevels, cardAction, growth, onClose, pageSize, className, arrows, selectGlow, duty, dutyDraft, lead }: {
   profile: PlayerProfile;
   onChange: (p: PlayerProfile) => void;
   /** 판 안 첫 줄의 제목 — 대장간은 「지급할 장수 선택」, 부대는 [부대 메달][기물] 「장수를 선택해주세요」 */
@@ -740,6 +746,8 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
   cardAction?: (officer: OfficerId) => CardAction | null;
   /** `PickMode.growth` — 카드 수 · HP · MP · AT 열, 줄을 누르면 고르고 [뒤로 가기]는 판 안에 */
   growth?: boolean;
+  /** `PickMode.lead` — 이 장수가 있는 쪽부터 */
+  lead?: OfficerId | null;
   onClose: () => void;
   /** 한 쪽의 줄 수 — 없으면 여덟(`PICK_PAGE_SIZE`). 장터 아이템 지급은 여섯이다(2026-09-24 지정) */
   pageSize?: number;
@@ -761,7 +769,7 @@ export function OfficerPickModal({ profile, onChange, title, onPick, blocked, on
         <OfficerListPanel
           profile={profile}
           onChange={onChange}
-          equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(healthStats ? { healthStats } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}) }}
+          equipPick={{ onPick, ...(blocked ? { blocked } : {}), ...(only ? { only } : {}), ...(health ? { health } : {}), ...(healthStats ? { healthStats } : {}), ...(direct ? { direct } : {}), ...(cardPick ? { cardPick } : {}), ...(cardPickInLevels ? { cardPickInLevels } : {}), ...(cardAction ? { cardAction } : {}), ...(growth ? { growth } : {}), ...(selectGlow ? { selectGlow } : {}), ...(lead ? { lead } : {}) }}
           chrome={{ title, onClose, ...(pageSize ? { pageSize } : {}), ...(arrows ? { arrows } : {}), ...(duty ? { duty } : {}), ...(dutyDraft ? { dutyDraft } : {}), ...(reserve ? { reserve } : {}) }}
         />
         {/* [뒤로 가기] — 오른쪽 위 [X]와 **같은 일**을 하는 둘째 문이다

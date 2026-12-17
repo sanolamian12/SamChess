@@ -63,12 +63,11 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { FIRST_WIN_GIFT_MATERIALS, buildingLevel, firstWinGiftReady, growthCue, guideCue, guideQuest, guideSeen, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
+import { buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
-import { claimFirstWinGiftOnServer } from '../meta/city.ts';
-import { Celebrate } from './Celebrate.tsx';
+import { sendGuideGiftOnServer } from '../meta/city.ts';
 import { currentSession, signOut } from '../meta/auth.ts';
 import { currentBand, extBackdrop, mainBackdrop } from './backdrop.ts';
 import { buildingDescText } from './buildingText.ts';
@@ -366,6 +365,9 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   const extended = hasExtendedCity(profile);
   // 산 너머에 있었는데 마지막 건물이 사라지면(되접기·초기화) 빈 들판에 갇힌다
   const at: CityView = view === 'ext' && extended ? 'ext' : 'core';
+  // [마을로]는 첫 강화를 마친 뒤에 보인다 (2026-12-17 기획자). 선물을 못 보냈으면(서버가 안 닿는다) 감추지 않는다 — 길이 막힌다
+  const [giftFailed, setGiftFailed] = useState(false);
+  const held = guidesEnabled() && !giftFailed && townHeld(profile);
 
   const hotspots = at === 'ext'
     ? extHotspots(profile, onBuilding)
@@ -385,31 +387,33 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   // 둘러보기가 끝났으면 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 궁궐 자리를 가리킨다(그 일을 할 때까지)
   // 도중에 만난 일(황제 · 아이템 · 컬렉션)의 길이 있으면 그쪽이 먼저다 — 가리킬 건물은 규칙이 하나로 정한다(`mainLead`, 2026-12-17)
   const lead = guidesOn && at === 'core' && !tourStop ? mainLead(profile) : null;
-  const tourHot = tourStop ? TOUR_HOT[tourStop] : lead ? TOUR_HOT[lead] : null;
+  const mainCue = guideCue(profile, 'main', { view: at });
+  const tourHot = guidesOn && mainCue === 'farmHot' ? 'farm' : tourStop ? TOUR_HOT[tourStop] : lead ? TOUR_HOT[lead] : null;
   // 둘러보는 동안은 **이끄는 건물 하나만** 눌린다 — 나머지는 어둡게 (2026-12-16 기획자). 인사를 듣기 전에도 궁궐이다
   const tourOnly = guidesOn && at === 'core' && tourActive(profile) ? TOUR_HOT[tourStop ?? 'palace'] : null;
   const targetArtOk = useTargetArt();
-  /*
-   * 첫 승리 선물 (2026-12-16 기획자) — 내관의 첫 마디(`city.gift`)가 물러나면 서버에서 받아 축하 판을 띄우고, 그 판이 걷히면
-   * 둘째 마디(`city.giftGo`)가 궁궐을 가리킨다. 못 닿았으면 다음에 메인에 왔을 때 다시 받는다(서버가 한 번만 준다)
-   */
-  const [gift, setGift] = useState<'idle' | 'claiming' | 'show'>('idle');
-  const giftTried = useRef(false);
   const news = useDefenseNews();
   const guide = useGuide(
     profile, onChange,
-    gift === 'idle' ? pendingGuide(profile, 'main', { view: at, extended, lost, attacks: news.total }) : null,
+    pendingGuide(profile, 'main', { view: at, extended: extended && !held, lost, attacks: news.total }),
     at, { attacks: news }, news.open,
   );
-  useCue(guideCue(profile, 'main'));
-  const giftDue = guidesOn && at === 'core' && !guide.active && guideSeen(profile, 'city.gift') && firstWinGiftReady(profile);
+  useCue(mainCue);
+  /*
+   * 안내의 선물 (2026-12-17 기획자) — 첫 증축의 자재 · 첫 강화의 S급 카드. 메인에 오면 서버에 보내 달라고 하고, 우편으로 온다
+   * (`meta/guideGift.ts`). 그 뒤의 말(`city.gift` · `level.gift`)이 우편함을 가리킨다. 못 닿았으면 다음에 메인에 왔을 때 다시
+   */
+  const giftTried = useRef<string | null>(null);
+  const latest = useRef(profile);
+  latest.current = profile;
+  const giftDue = guidesOn && at === 'core' && !tourStop ? guideGiftDue(profile, Date.now())?.kind ?? null : null;
   useEffect(() => {
-    if (!giftDue || giftTried.current) return;
-    giftTried.current = true;
-    setGift('claiming');
-    claimFirstWinGiftOnServer()
-      .then((next) => { if (next) { onChange(next); setGift('show'); } else setGift('idle'); })
-      .catch((e: unknown) => { console.warn('[city] 첫 승리 선물을 못 받았다', e); setGift('idle'); });
+    if (!giftDue || giftTried.current === giftDue) return;
+    giftTried.current = giftDue;
+    sendGuideGiftOnServer()
+      // 다녀오는 사이에 들은 안내는 지금 것을 지킨다 — 응답의 계정은 보낸 순간의 것이라 같은 축하가 두 번 섰다
+      .then((next) => { if (next) onChange({ ...next, ...(latest.current.guide ? { guide: latest.current.guide } : {}) }); else setGiftFailed(true); })
+      .catch((e: unknown) => { console.warn('[main] 안내의 선물을 못 보냈다', e); setGiftFailed(true); });
   }, [giftDue]);
 
   return (
@@ -512,7 +516,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
           })}
           {/* 둘러보기의 다음 곳 — 그 자리의 이름표 위에 가리킴 아이콘이 들썩인다(다녀오면 사라진다). 눌리지 않는 표지다 */}
           {tourHot && hotspots.filter((h) => h.key === tourHot).map((h) => (
-            <g key="tour" className="guide-target" data-guide-target={tourStop ?? (guideQuest(profile) ? `quest-${guideQuest(profile)}` : `growth-${growthCue(profile)}`)} pointerEvents="none">
+            <g key="tour" className="guide-target" data-guide-target={mainCue === 'farmHot' ? 'raid-farm' : tourStop ?? (guideQuest(profile) ? `quest-${guideQuest(profile)}` : `growth-${growthCue(profile)}`)} pointerEvents="none">
               {targetArtOk ? (
                 // 그림은 세로로 긴 노리개(약 1:4)를 정사각 칸에 세운 것이다 — 130칸이면 폭이 30남짓, 술 끝이 이름 바로 위에 온다
                 <image href="ui/guide-target.png" x={h.label.x - 65} y={h.label.y - 178} width={130} height={130} />
@@ -529,7 +533,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             **추가 건물을 하나라도 지어야 보인다.** 산 너머에서는 같은 자리가
             돌아오는 문이 된다 — 자리를 옮기면 「어디로 돌아가지」가 남는다.
           */}
-          {(extended || at === 'ext') && (
+          {((extended && !held) || at === 'ext') && (
             <g
               className="city-gate"
               role="button"
@@ -686,18 +690,6 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
         </div>
       )}
       {guide.node}
-      {gift === 'show' && (
-        <Celebrate modal="firstWinGift" okAction="firstWinGiftOk" tier="small" className="itm-done" tone="gold"
-          title={t('city.firstWin.title')}
-          art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
-          badge={<img className="itm-cel-good" src="market/materials.png" alt="" />}
-          onClose={() => setGift('idle')}>
-          <p className="lvd-row itm-done-row" data-field="firstWinGift">
-            <img className="itm-done-medal" src="market/materials.png" alt="" />
-            <span>{t('city.firstWin.body', { n: FIRST_WIN_GIFT_MATERIALS })}</span>
-          </p>
-        </Celebrate>
-      )}
     </ScreenChrome>
   );
 }

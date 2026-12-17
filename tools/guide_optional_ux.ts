@@ -1,6 +1,6 @@
 /**
  * 도중에 만날 수 있는 일 열하나 (2026-12-17 기획자) — 첫 부상 · 황제 옹립 · 첫 컬렉션 등록 · 첫 완성 · 첫 전투 아이템 ·
- * 첫 패배(defeat) · 군량(grain) · 자리를 비운 사이(defense) · 선전포고(war) · 같은 장수(dup) · 가득 찬 궁궐(full)을 **초록 표지만 따라** 걷는다
+ * 첫 증축 → 첫 강화 → 마을과 첫 도적떼(growth — 시나리오 4 ~ 6) · 첫 패배(defeat) · 군량(grain) · 자리를 비운 사이(defense) · 선전포고(war) · 같은 장수(dup) · 가득 찬 궁궐(full)을 **초록 표지만 따라** 걷는다
  *
  *   SHOTS=<dir> BASE=http://localhost:5173 UI_LANG=ko ONLY=emperor,items node --experimental-strip-types --env-file=.env tools/guide_optional_ux.ts
  *
@@ -37,7 +37,8 @@ function fail(m: string): never { throw new Error(m); }
 
 /** 이 도구가 보는 안내 — 나머지는 전부 들은 것으로 심는다 */
 const MINE = new Set<GuideId>(GUIDE_IDS.filter((id) =>
-  /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end|main\.(defeat|defense|full)|grain\.|goods\.|defense\.|war\.|palace\.full|city\.full)/.test(id)));
+  /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end|main\.(defeat|defense|full)|grain\.|goods\.|defense\.|war\.|palace\.full|city\.full)/.test(id)
+  || /^(result\.gift|city\.(gift|giftGo|upgrade|upgraded|lv2)|palace\.(upgrade|level)|upgrade\.pick|level\.gift|main\.level|officers\.level|card\.level|card\.leveled|levelUp\.pick|town\.|raid\.|building\.farm)/.test(id)));
 
 const email = `guide-opt-${randomUUID()}@samchess.test`;
 const password = randomUUID();
@@ -97,8 +98,8 @@ async function drain(wait = 2_500): Promise<void> {
       if (r.spot && r.lit === 0) problems.push(`${at}: ${r.spot}가 화면에 없다`);
       if (r.hidden) problems.push(`${at}: ${r.spot}가 다른 것에 가려 있다`);
       if (r.over) problems.push(`${at}: 말풍선이 다른 것에 가려 있다`);
-      // 첫 부상은 가리킨 건물을 덮어도 제자리다(기획자)
-      if (r.covered && id !== 'main.injury') problems.push(`${at}: 말풍선이 ${r.spot}를 덮는다`);
+      // 첫 부상의 건물 · 강화 판의 새 책략은 덮어도 제자리다(기획자)
+      if (r.covered && id !== 'main.injury' && at !== 'levelUp.pick 2/3') problems.push(`${at}: 말풍선이 ${r.spot}를 덮는다`);
       if (r.out) problems.push(`${at}: 말풍선이 넘친다`);
       console.log(`   「${at}」 ${r.text.replace(/\n/g, ' / ')}${r.spot ? ` → ${r.spot}` : ''}`);
       await page.click('.stw[data-guide] [data-action="guideNext"]', { force: true });
@@ -110,25 +111,28 @@ async function drain(wait = 2_500): Promise<void> {
 /** 지금 초록으로 부르는 곳을 누른다 */
 async function follow(want?: string): Promise<void> {
   await page.waitForSelector('[data-guide-cue], [data-guide-target]', { timeout: 10_000 }).catch(() => undefined);
-  const pick = await page.evaluate(() => {
+  const look = (): Promise<{ name: string; n: number; main: boolean } | null> => page.evaluate(() => {
     document.querySelectorAll('[data-tour-click]').forEach((e) => e.removeAttribute('data-tour-click'));
     const target = document.querySelector<SVGElement>('[data-guide-target]');
-    if (document.querySelector('.scr-main') && target) return { name: `건물 ${target.getAttribute('data-guide-target')}`, n: 1, main: true };
+    if (document.querySelector('.scr-main') && !document.querySelector('.modal-back') && target) return { name: `건물 ${target.getAttribute('data-guide-target')}`, n: 1, main: true };
     const top = [...document.querySelectorAll<HTMLElement>('[data-guide-cue]')].filter((e) => {
       const r = e.getBoundingClientRect();
       if (r.width === 0 || (e as HTMLButtonElement).disabled) return false;
       const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      return !!at && (e.contains(at) || at.contains(e));
+      return !!at && (e.contains(at) || at.contains(e) || !!e.closest('.city-gate'));
     });
     top[0]?.setAttribute('data-tour-click', '');
     return top[0] ? { name: top[0].dataset['action'] ?? top[0].className, n: top.length, main: false } : null;
   });
+  // 서버를 다녀오는 동안 표지는 있어도 단추가 막혀 있을 수 있다
+  let pick = await look();
+  for (let i = 0; i < 12 && !pick; i++) { await page.waitForTimeout(700); pick = await look(); }
   if (!pick) { await shot('stuck'); fail(`다음에 누를 초록 표지가 없다 (마지막 안내 ${heard.at(-1)}${want ? `, 바란 것 ${want}` : ''})`); }
   if (pick.n > 1) problems.push(`초록 표지가 ${pick.n}개다 — ${pick.name}`);
   if (want && !pick.name.includes(want)) problems.push(`초록 표지가 ${want}가 아니라 ${pick.name}`);
   console.log(`▷ ${pick.name}`);
   if (pick.main) {
-    const place = /emperor|items|growth|palace|full/.test(pick.name) ? 'palace' : 'ranking';
+    const place = /raid-farm/.test(pick.name) ? 'farm' : /emperor|items|growth|palace|full|level/.test(pick.name) ? 'palace' : 'ranking';
     await page.click(`.city-hot[data-place="${place}"]`, { force: true });
     await page.waitForSelector('.scr-main', { state: 'detached', timeout: 10_000 });
   } else await page.click('[data-tour-click]', { force: true });
@@ -183,7 +187,76 @@ const recruit = async (f: (p: PlayerProfile) => PlayerProfile): Promise<void> =>
 };
 const cardOnly = COLLECTIONS.find((c) => c.slots.length > 1 && c.slots.every((s) => s.kind === 'card' && OFFICERS.find((o) => o.id === s.id)?.grade !== 'E'))!;
 
+const stage = async (): Promise<void> => {
+  // 축하 무대 — 걷힐 때까지 눌러 넘긴다
+  await page.waitForSelector('.cel-back', { timeout: 20_000 });
+  await page.waitForTimeout(2_500);
+  await shot('stage');
+  if (await page.$('.stw[data-guide][data-phase="in"]')) problems.push('축하가 걷히기 전에 안내가 섰다');
+  for (let i = 0; i < 30 && (await page.$('.cel-back')); i++) {
+    await page.evaluate(() => (document.querySelector<HTMLElement>('.cel-back .btn.primary') ?? document.querySelector<HTMLElement>('.cel-back[data-phase="show"] .cel-hit') ?? document.querySelector<HTMLElement>('.cel-back'))?.click());
+    await page.waitForTimeout(800);
+  }
+};
+
 const RUNS: Record<string, () => Promise<void>> = {
+  // 시나리오 4 ~ 6 (2026-12-17) — 첫 승리 뒤의 메인에서 첫 도적떼까지
+  async growth() {
+    const more = OFFICERS.filter((o) => ['B', 'C', 'D'].includes(o.grade)).slice(0, 12).map((o) => o.id);
+    // 높은 레벨의 말을 들은 것으로 심으면 Lv2의 말도 함께 들은 것이 된다 — 그것만 되돌린다
+    await enter((p) => ({ ...own(p, more, 0), battleWins: 9, materials: 0, guide: { seen: p.guide!.seen.filter((id) => !/^city\.lv/.test(id)) } }) as PlayerProfile);
+    await drain(12_000);
+    const mail = async (): Promise<void> => { for (let i = 0; i < 6 && (i === 0 || (await page.$('[data-modal="mail"]'))); i++) { await follow(); await shot('mail'); } };
+    await mail();
+    await drain(5_000);
+    if (await page.$('[data-action="toTown"], .city-gate')) problems.push('첫 강화 전에 [마을로]가 있다');
+    await follow('growth'); await drain(5_000);
+    await follow(); await drain(5_000);
+    await follow(); await drain(5_000);
+    await shot('picked');
+    await follow('upgradeConfirm');
+    await stage();
+    await drain(8_000);
+    await follow('home'); await drain(12_000);
+    await mail();
+    await drain(5_000);
+    await follow('level'); await drain(5_000);
+    await follow('officers'); await drain(5_000);
+    await follow(); await drain(5_000);
+    await shot('card-need');
+    await follow('levels'); await drain(5_000);
+    await click('.lvp-modal [data-stat]');
+    await shot('levelup-stat');
+    for (const sel of ['.lvp-modal [data-action="stepNext"]', '.lvu-sec[data-sec="tactic"] button']) if (await page.$(sel)) await click(sel);
+    await shot('levelup-ready');
+    await click('.lvp-modal [data-action="confirm"]');
+    await stage();
+    await drain(8_000);
+    if (await page.$('.lvp-modal')) { await shot('levelup-after'); await click('[data-action="closeLevelUp"]'); }
+    await follow(); await drain(3_000);
+    await follow('home'); await drain(6_000);
+    await shot('town-open');
+    await follow(); await page.waitForTimeout(6_000); await drain(6_000);
+    await follow('raid-farm'); await drain(6_000);
+    await follow('openGuards'); await drain(5_000);
+    await follow('pickGuard'); await drain(5_000);
+    await follow(); await page.waitForTimeout(800); await shot('guard-card');
+    await page.locator('.ofcard [data-action="cardPick"], .ofcard [data-action="cardAct"], .ofcard .btn.primary').last().click();
+    await drain(5_000);
+    await follow('guardsBack'); await drain(5_000);
+    await follow('raidOpen'); await drain(5_000);
+    await follow('raidPrepFight');
+    await page.waitForSelector('[data-action="raidOk"]:not([disabled])', { timeout: 60_000 });
+    await shot('raid-won');
+    await click('[data-action="raidOk"]');
+    await drain(8_000);
+    await page.waitForSelector('.scr-building-farm:not(.scr-raid-prep)', { timeout: 8_000 });
+    await shot('after');
+    told('city.gift', 'city.giftGo', 'palace.upgrade', 'city.upgrade', 'upgrade.pick', 'city.upgraded', 'city.lv2', 'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level', 'levelUp.pick', 'card.leveled',
+      'town.open', 'town.enter', 'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.go', 'raid.auto', 'raid.after');
+    const end = (await getProfile(uid))!;
+    if (end.raid?.status !== 'won' || end.cityLevel !== 2) fail(`서버에 안 남았다 — ${JSON.stringify(end.raid)} · Lv${end.cityLevel}`);
+  },
   async injury() {
     await enter((p) => ({ ...p, roster: Object.fromEntries(Object.entries(p.roster).map(([k, v], i) => [k, i === 0 ? { ...v, injuredAt: Date.now() - 1_000, wounds: { overkill: true } } : v])) }) as PlayerProfile);
     await drain(5_000);

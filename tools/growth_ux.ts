@@ -33,7 +33,7 @@ try {
   const extra = OFFICERS.filter((o) => !p.roster[o.id as keyof typeof p.roster]).slice(0, 20);
   p = {
     // 자재는 한 번 증축할 만큼만(10) — 넉넉하면 Lv2에 닿자마자 다음 증축 조건도 차서 표지가 다시 선다(2026-11-23 — 건설 기회가 막던 자리)
-    ...p, materials: 10, battleWins: 99, firstWinGiftAt: Date.now(), grainAt: Date.now(),   // 누적 승리도 증축 조건이다(2026-11-14)
+    ...p, materials: 10, battleWins: 99, guideGifts: { firstWin: { at: Date.now(), mail: 0, claimed: true } }, grainAt: Date.now(),   // 누적 승리도 증축 조건이다(2026-11-14)
     roster: { ...p.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...Object.values(p.roster)[0]!, officer: o.id }])) },
   } as PlayerProfile;
   const toured: GuideId[] = GUIDE_IDS.filter((id) => !['city.ready', 'palace.upgrade', 'city.upgrade'].includes(id));
@@ -102,8 +102,8 @@ try {
     rows: document.querySelectorAll('[data-modal="upgrade"] [data-action="pickBuilding"]').length,
   }));
   if (ask.what !== '2' || ask.rows !== 7) fail(`증축 팝업이 다르다 — ${JSON.stringify(ask)}`);
-  if (await page.$('[data-action="upgradeConfirm"][data-guide-cue]')) fail('아직 안 골랐는데 [증축한다]가 빛난다');
-  for (const id of ['market', 'farm', 'forge']) await page.click(`[data-modal="upgrade"] [data-action="pickBuilding"][data-building="${id}"]`);
+  // 첫 증축의 셋은 처음부터 골라져 있고 눌러도 안 빠진다(2026-12-17)
+  for (const id of ['academy', 'farm', 'forge']) await page.click(`[data-modal="upgrade"] [data-action="pickBuilding"][data-building="${id}"]`);
   if (!await page.$('[data-action="upgradeConfirm"][data-guide-cue]:not(:disabled)')) fail('셋을 골랐는데 [증축한다]가 안 빛난다');
   await shot('5-upgrade-ask');
   ok(`도시 관리 — city.upgrade · [도시 증축]이 빛나고, 팝업은 「${ask.what}」 + 일곱 줄 · 셋을 고르니 [증축한다]가 빛난다`);
@@ -121,7 +121,7 @@ try {
     };
   });
   if (doneBox.text !== '도시 Lv2' || !doneBox.inside) fail(`완료 팝업이 다르다 — ${JSON.stringify(doneBox)}`);
-  if (doneBox.built.join(',') !== 'market:2,farm:1,forge:1') fail(`완료 팝업의 함께 오른 건물이 다르다 — ${doneBox.built.join(' ')}`);
+  if (doneBox.built.join(',') !== 'academy:1,farm:1,forge:1') fail(`완료 팝업의 함께 오른 건물이 다르다 — ${doneBox.built.join(' ')}`);
   await shot('5b-upgrade-done');
   await page.click('[data-action="doneOk"]');
   await page.waitForSelector('.cel-back[data-leaving]', { state: 'detached', timeout: 5_000 });   // 축하 화면의 닫힘 연출(.36초)이 끝날 때까지

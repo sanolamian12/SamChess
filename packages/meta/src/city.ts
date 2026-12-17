@@ -170,17 +170,25 @@ export function upgradePickCount(profile: PlayerProfile): number {
  */
 export const PALACE_FORCED_LEVELS: readonly number[] = [3, 5, 7, 9];
 
+/**
+ * **첫 증축(Lv2)의 셋은 정해져 있다** (2026-12-17 기획자) — 농지 · 대장간 · 태학. 그 뒤의 안내(마을 · 첫 도적단 · 대장간 · 태학)가
+ * 이 셋이 서 있다는 데 기댄다.
+ */
+export const FIRST_UPGRADE_PICKS: readonly BuildingId[] = ['academy', 'farm', 'forge'] as BuildingId[];
+
 /** 이번 증축에서 반드시 고르는 건물 — 화면은 처음부터 골라 두고 못 빼게, 서버는 `checkUpgradePicks`로 본다 */
 export function forcedUpgradePicks(profile: PlayerProfile): BuildingId[] {
   const to = profile.cityLevel + 1;
-  if (upgradePickCount(profile) === 0 || !PALACE_FORCED_LEVELS.includes(to)) return [];
+  if (upgradePickCount(profile) === 0) return [];
+  if (to === 2) return FIRST_UPGRADE_PICKS.filter((id) => buildingLevel(profile, id) < (buildingById.get(id)?.maxLevel ?? 0));
+  if (!PALACE_FORCED_LEVELS.includes(to)) return [];
   const palace = buildingById.get('palace' as BuildingId);
   return palace && buildingLevel(profile, palace.id) < palace.maxLevel ? [palace.id] : [];
 }
 
 /**
  * 증축 때 고른 건물이 맞는가 — 수가 `upgradePickCount()`와 같고, 서로 다르고, 전부 최대 레벨이 아니다.
- * 홀수 레벨로 오르는 증축은 궁궐이 들어 있어야 한다(`forcedUpgradePicks`).
+ * 첫 증축은 셋이 정해져 있고, 홀수 레벨로 오르는 증축은 궁궐이 들어 있어야 한다(`forcedUpgradePicks`).
  * **왜 안 되는지 글자로 말한다**(화면이 막지만 서버도 같은 함수로 본다).
  */
 export function checkUpgradePicks(profile: PlayerProfile, picks: readonly string[]): MetaResult {

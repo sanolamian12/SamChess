@@ -340,7 +340,7 @@ export interface ItemsLook {
  */
 const HELD_BADGE: 'square' | 'round' = 'round';
 
-export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, levelsEligible, levelsNote, equip, injury, action }: {
+export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, levelsEligible, levelsNeed, levelsNote, equip, injury, action }: {
   row: OfficerRankRow; onClose: () => void;
   /** 있으면 카드 맨 아래, [뒤로 가기] 밑에 그 자리의 한 수 (2026-11-16 기획자, 농지 보초병) —
       고르는 팝업에서는 옥색 [선택하기], 세운 보초병 · 부대원에서는 붉은 [해제하기] */
@@ -360,6 +360,8 @@ export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, l
       `OfficerRankRow`가 그 판정에 필요한 카드 보유량을 모르는 것도 위
       `levelsCards`와 같은 이유다. 거짓이면 [강화]가 꺼진다. */
   levelsEligible?: boolean;
+  /** 다음 레벨에 드는 카드 수 — [강화] 왼쪽 카드 그림 위에(최대 레벨이면 `null`, 2026-12-17 기획자) */
+  levelsNeed?: number | null;
   /** `OfficerCard`로 그대로 넘긴다 — 뜻은 그쪽 주석 참조 */
   equip?: EquipmentData;
   /** 부상이면 — 뜻은 `CardInjury` 참조 */
@@ -392,6 +394,7 @@ export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, l
           {...(injury ? { injury } : {})}
           {...(action ? { action } : {})}
           levelsEligible={levelsEligible ?? false}
+          levelsNeed={levelsNeed ?? null}
           onOpenSkill={() => setSkillOpen(true)}
           onOpenTactic={setTacticOpen}
           onOpenLore={() => setLoreOpen(true)}
@@ -452,11 +455,11 @@ export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, l
  * "Lv 9 | HP 40 | ..."처럼 보여도, 이후 항목마다 다른 자리·꾸밈을 넣으려면
  * (아이콘, 강조색 등) 미리 나눠 둔 쪽이 CSS만으로 끝난다.
  */
-function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligible, levelsNote, equip, injury, action, onOpenSkill, onOpenTactic, onOpenLore }: {
+function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligible, levelsNeed, levelsNote, equip, injury, action, onOpenSkill, onOpenTactic, onOpenLore }: {
   row: OfficerRankRow; onClose: () => void;
   /** `OfficerCardModal`의 같은 이름 */
   action?: CardAction;
-  onLevels?: () => void; onItems?: () => void; itemsLook?: ItemsLook; levelsEligible?: boolean; levelsNote?: string | null;
+  onLevels?: () => void; onItems?: () => void; itemsLook?: ItemsLook; levelsEligible?: boolean; levelsNeed?: number | null; levelsNote?: string | null;
   /** 이 장수가 낀 병기 — **caller가 넘긴다**(`levelsCards`와 같은 이유). 카드는
       `OfficerRankRow`만 받아 프로필을 모르고, 랭킹의 다른 계정 장수는 애초에
       알 수 없는 값이라 그쪽은 안 넘긴다 — 그러면 이 줄째로 사라진다. */
@@ -668,6 +671,8 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
           <button className="btn wide ofcard-mid ofcard-enhance ofcard-held" data-action="levels" disabled={!levelsEligible} onClick={onLevels}>
             <span className="ofcard-held-badge" data-field="enhanceBadge" data-shape="round">
               <span className="ofcard-held-in"><img src="market/market_card.png" alt={t('officers.col.cards')} /></span>
+              {/* 다음 레벨로 가는 데 드는 카드 수 — 카드 그림 위에 (2026-12-17 기획자). 최대 레벨이면 없다 */}
+              {levelsNeed != null && <b className="ofcard-need" data-field="cardsNeed">{levelsNeed}</b>}
             </span>
             <span className="lbl">{t('officer.levels')}</span>
           </button>

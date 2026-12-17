@@ -5,7 +5,7 @@
  * 초 단위로 센다 — 10분짜리 마감이라 병원처럼 분 단위로 올리면 「1분」이 1분 넘게 선다.
  */
 
-import { raidRemainingMs } from '@samchess/meta';
+import { firstRaidWaiting, raidRemainingMs } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
 
@@ -30,6 +30,8 @@ export function raidStateText(profile: PlayerProfile, nowMs: number): { tone: Ra
   if (!raid) return { tone: 'none', text: t('farm.raid.none') };
   switch (raid.status) {
     case 'pending': {
+      // 첫 도적떼는 시간을 안 잰다 (2026-12-17 기획자)
+      if (firstRaidWaiting(raid)) return { tone: 'alert', text: t('farm.raid.waiting') };
       const [m = '0', s = '00'] = formatCountdown(raidRemainingMs(profile, raid, nowMs)).split(':');
       // 화면은 「출현 ((모래시계) 09:05)」로 그린다 — `time`을 따로 실어 모래시계를 끼울 자리를 준다 (2026-11-20 기획자)
       const time = `${m.padStart(2, '0')}:${s}`;
@@ -48,7 +50,7 @@ export function raidStatusText(profile: PlayerProfile, nowMs: number): string {
   const raid = profile.raid;
   if (!raid) return t('raid.today.none');
   switch (raid.status) {
-    case 'pending': return t('raid.status.pending', { n: raid.bandits, time: formatCountdown(raidRemainingMs(profile, raid, nowMs)) });
+    case 'pending': return firstRaidWaiting(raid) ? t('farm.raid.waiting') : t('raid.status.pending', { n: raid.bandits, time: formatCountdown(raidRemainingMs(profile, raid, nowMs)) });
     case 'fighting': return t('raid.status.fighting', { n: raid.bandits });
     case 'won': return t('raid.status.won', { n: raid.bandits });
     case 'lost': return t('raid.status.lost', { loot: raid.loot ?? 0 });

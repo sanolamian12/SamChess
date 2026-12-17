@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안내 점검 — 시나리오 4 ~ 6</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--new:#1f6f5c;--edit:#9a5b00;--keep:#77736a;--warn:#fff4d6}
+*{box-sizing:border-box}html{scroll-padding-top:4.2rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:#23211d;color:#fff;display:flex;gap:.6rem;align-items:center;padding:.6rem 1.2rem;flex-wrap:wrap}
+.top b{margin-right:auto}.top button{background:#3b3832;color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+.top button[aria-pressed=true]{background:#fff;color:#23211d}.top .copy{background:#1f8a70;font-weight:700}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.6rem;padding:1.2rem}
+nav{position:sticky;top:4.4rem;align-self:start;max-height:calc(100vh - 5.4rem);overflow:auto;font-size:.86rem}
+nav summary{font-weight:700;padding:.3rem 0;cursor:pointer}nav a{display:flex;gap:.5rem;color:inherit;text-decoration:none;padding:.12rem .3rem;border-radius:4px}
+nav a:hover{background:#e6e1d6}nav i{font-style:normal;color:var(--sub);min-width:3.2rem}nav a.ok i::after{content:" ✓";color:var(--new)}nav a.fix i::after{content:" ✎";color:#b3261e}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem}h2{font-size:1.45rem;margin:3rem 0 .2rem;border-top:3px solid var(--ink);padding-top:.8rem}h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:1.1rem}
+h3{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--sub)}h4{margin:0;font-size:1.08rem}.card[data-new] .id::after{content:" 바뀜";color:#b3261e;font-size:.82rem}.lead{margin:.2rem 0;max-width:46rem}
+.card,.dec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 .9rem}
+.card header{display:flex;gap:.6rem;align-items:baseline}.id{font-weight:700;color:var(--sub)}
+.st{margin-left:auto;font-size:.82rem;font-weight:700;border:1.5px solid;border-radius:99px;padding:0 .6rem;white-space:nowrap}.st.new{color:var(--new)}.st.edit{color:var(--edit)}.st.keep{color:var(--keep)}
+.meta{margin:.15rem 0 .6rem;color:var(--sub);font-size:.92rem}.meta b{color:var(--ink)}
+.strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.9rem}
+.fr{width:15.5rem}.pic{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#111;cursor:zoom-in}.pic img{display:block;width:100%;aspect-ratio:393/852}
+.pic.none{aspect-ratio:393/852;background:#eceae4;color:var(--sub);display:grid;place-items:center;padding:1rem;text-align:center;font-size:.86rem;cursor:default}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#fdfcfa;resize:vertical;field-sizing:content}
+.fr textarea{margin-top:.4rem;font-size:.92rem;line-height:1.5}textarea.dirty{border-color:#b3261e;background:#fff6f5}
+.fr.chg{background:var(--warn);outline:5px solid var(--warn);border-radius:6px}.was,.why{font-size:.84rem;margin:.3rem 0 0;line-height:1.5}.was{color:var(--sub);white-space:pre-line}.was b{margin-right:.4rem}.why{color:var(--edit)}
+.next{margin:.7rem 0 .4rem;font-weight:600}.next:not(:empty)::before{content:"다음 → ";color:var(--sub)}
+.card details{font-size:.92rem}.card summary{cursor:pointer;color:var(--sub)}.card details li{white-space:pre-line;margin:.3rem 0}.nonow{color:var(--sub);font-size:.92rem;margin:0}
+.note{background:#f4f2ec;border-radius:6px;padding:.5rem .7rem;margin:.6rem 0 0;font-size:.92rem;max-width:52rem}
+.judge{display:flex;gap:.5rem;margin-top:.8rem;align-items:flex-start}.judge button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.35rem .9rem;cursor:pointer;white-space:nowrap}
+.judge button[aria-pressed=true][data-v=ok]{background:var(--new);color:#fff}.judge button[aria-pressed=true][data-v=fix]{background:#b3261e;color:#fff}
+.decs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem}.dec{margin:0}.dec p{margin:.3rem 0 .5rem;font-size:.94rem}.dec label{display:flex;gap:.5rem;align-items:baseline;padding:.2rem 0;cursor:pointer}.dec em{font-style:normal;font-size:.78rem;font-weight:700;color:var(--new)}.dec small{color:var(--sub)}.dec textarea{margin-top:.4rem}
+[hidden]{display:none!important}
+#zoom{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;gap:1rem;z-index:9}#zoom img{max-height:96vh;max-width:80vw}#zoom button{font-size:2rem;background:none;border:0;color:#fff;cursor:pointer;padding:1rem}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:.8rem}nav{display:none}.decs{grid-template-columns:1fr}.fr{width:calc(50% - .45rem)}.judge{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><b>안내 총점검 <span id="prog"></span></b>
+<button data-f="all" aria-pressed="true">전부</button><button data-f="keep">게임에 넣음</button><button data-f="todo">아직 안 본 것</button><button data-f="fix">고칠 것</button>
+<button class="copy" id="copy">피드백 복사</button></div>
+<div class="wrap"><nav><a href="#top"><i></i>정해 주실 것 4가지</a><details open><summary>시나리오 3 끝 · 첫 승리의 선물</summary><a href="#c3-1"><i>3-1</i>메인에서 기다리는 선물</a><a href="#c3-2"><i>3-2</i>건축 자재 선물</a></details><details open><summary>시나리오 4 · 첫 증축</summary><a href="#c4-1"><i>4-1</i>다시 한번 축하</a><a href="#c4-2"><i>4-2</i>도시 관리로</a><a href="#c4-3"><i>4-3</i>증축으로</a><a href="#c4-4"><i>4-4</i>건물 일곱 소개</a><a href="#c4-5"><i>4-5</i>선물이 기다린다</a></details><details open><summary>시나리오 5 · 장수 레벨업</summary><a href="#c5-1"><i>5-1</i>도시 레벨</a><a href="#c5-2"><i>5-2</i>S급 장수 카드 선물</a><a href="#c5-3"><i>5-3</i>궁궐로</a><a href="#c5-4"><i>5-4</i>장수 일람으로</a><a href="#c5-5"><i>5-5</i>그 장수로</a><a href="#c5-6"><i>5-6</i>필요한 카드 수</a><a href="#c5-7"><i>5-7</i>전투력과 새 책략</a><a href="#c5-8"><i>5-8</i>축하와 카드 구하는 법</a></details><details open><summary>시나리오 6 · 마을로, 도적단 격파</summary><a href="#c6-1"><i>6-1</i>[마을로]가 나타난다</a><a href="#c6-2"><i>6-2</i>농지부터</a><a href="#c6-3"><i>6-3</i>도적단 출몰</a><a href="#c6-4"><i>6-4</i>빈 자리</a><a href="#c6-5"><i>6-5</i>이길 수 있는 장수</a><a href="#c6-6"><i>6-6</i>물리치러 가자</a><a href="#c6-7"><i>6-7</i>도적단 퇴치로</a><a href="#c6-8"><i>6-8</i>첫 싸움은 AI가</a><a href="#c6-9"><i>6-9</i>도적단 이야기</a></details></nav><main id="top">
+<h1>안내 점검 — 시나리오 4 ~ 6</h1><p class="lead">실제 게임 화면입니다. 그림을 누르면 크게 보이고, 그림 아래 글은 바로 고쳐 쓰실 수 있습니다. 다 보신 뒤 위의 [피드백 복사]를 눌러 대화창에 붙여 주세요.</p><h2>정해 주실 것</h2><ul class="decs"><li class="dec" data-d="1"><h4>1. 강화 전까지 [마을로] 숨기기</h4><p>말씀하신 대로 첫 강화를 마쳐야 [마을로]가 나타납니다. 그 사이에는 농지 · 대장간 · 태학에 들어갈 수 없습니다. 이대로 둘까요? <a href="#c6-1">6-1</a></p><textarea data-m="정함 1" rows="2" placeholder="이대로 / 바꿀 내용" aria-label="정할 것 1 메모"></textarea></li><li class="dec" data-d="2"><h4>2. S급 튜토리얼을 건너뛴 사람</h4><p>한 사람은 카드 2장, 안 한 사람은 바로 강화할 수 있도록 3장을 받습니다. 모두 2장으로 할까요? <a href="#c5-2">5-2</a></p><textarea data-m="정함 2" rows="2" placeholder="이대로 / 바꿀 내용" aria-label="정할 것 2 메모"></textarea></li><li class="dec" data-d="3"><h4>3. 첫 선물이 오는 때</h4><p>전투 승리뿐 아니라 거느린 장수 수까지 채워야 선물이 옵니다. 장수가 모자란 채 자재만 받으면 증축이 안 되기 때문입니다. 승리만 채우면 보낼까요? <a href="#c3-1">3-1</a></p><textarea data-m="정함 3" rows="2" placeholder="이대로 / 바꿀 내용" aria-label="정할 것 3 메모"></textarea></li><li class="dec" data-d="4"><h4>4. 첫 도적단의 기다림</h4><p>첫 도적단은 물리칠 때까지 시간제한 없이 기다리고, 그동안 출진도 막지 않습니다(보통 도적단은 막습니다). 이대로 둘까요? <a href="#c6-3">6-3</a></p><textarea data-m="정함 4" rows="2" placeholder="이대로 / 바꿀 내용" aria-label="정할 것 4 메모"></textarea></li></ul>
+<section id="s3"><h2>첫 승리의 선물<small>시나리오 3 끝</small></h2><h3>전투 결과 화면</h3><article class="card" id="c3-1" data-s="keep"><header><span class="id">3-1</span><h4>메인에서 기다리는 선물</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 첫 증축에 필요한 전투 승리를 채운 판의 결과 화면</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-3-1-1.jpg"><img loading="lazy" src="shots/b-3-1-1.jpg" alt="3-1 1번째 장"></button><textarea data-k="3-1#1" data-o="주공! 감축드립니다.
+증축에 필요한 전투 승리를
+모두 채우셨습니다." rows="3" aria-label="3-1 1번째 말풍선 글">주공! 감축드립니다.
+증축에 필요한 전투 승리를
+모두 채우셨습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-3-1-2.jpg"><img loading="lazy" src="shots/b-3-1-2.jpg" alt="3-1 2번째 장"></button><textarea data-k="3-1#2" data-o="메인 화면에 선물을 준비해 두었습니다.
+[도시로]를 눌러 돌아가시지요." rows="2" aria-label="3-1 2번째 말풍선 글">메인 화면에 선물을 준비해 두었습니다.
+[도시로]를 눌러 돌아가시지요.</textarea></li></ul><p class="next">[도시로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>증축에 필요한 전투 승리 수를 채우면, 메인 화면에서 선물이 기다리고 있다고 안내</li></ol></details><div class="judge" data-j="3-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="3-1" rows="1" placeholder="메모" aria-label="3-1 메모"></textarea></div></article><h3>메인 화면</h3><article class="card" id="c3-2" data-s="keep"><header><span class="id">3-2</span><h4>건축 자재 선물</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서 메인 화면에 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-3-2-1.jpg"><img loading="lazy" src="shots/b-3-2-1.jpg" alt="3-2 1번째 장"></button><textarea data-k="3-2#1" data-o="주공! 첫 승리를 감축드립니다.
+도시를 증축하실 건축 자재를
+우편으로 보내 드렸습니다." rows="3" aria-label="3-2 1번째 말풍선 글">주공! 첫 승리를 감축드립니다.
+도시를 증축하실 건축 자재를
+우편으로 보내 드렸습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-3-2-2.jpg"><img loading="lazy" src="shots/b-3-2-2.jpg" alt="3-2 2번째 장"></button><textarea data-k="3-2#2" data-o="위쪽의 우편함을 눌러 받으소서." rows="2" aria-label="3-2 2번째 말풍선 글">위쪽의 우편함을 눌러 받으소서.</textarea></li></ul><p class="next">우편함 → [받기] → [닫기]</p><details open><summary>주신 원문</summary><ol><li>Lv2 증축에 필요한 수량만큼 건축 자재를 우편으로 선물</li></ol></details><p class="note">지금은 10개입니다. 도시 증축에 드는 수가 바뀌면 선물도 따라 바뀝니다.</p><div class="judge" data-j="3-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="3-2" rows="1" placeholder="메모" aria-label="3-2 메모"></textarea></div></article></section><section id="s4"><h2>첫 증축<small>시나리오 4</small></h2><h3>메인 화면</h3><article class="card" id="c4-1" data-s="keep"><header><span class="id">4-1</span><h4>다시 한번 축하</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 선물을 받고 우편함을 닫았을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-4-1-1.jpg"><img loading="lazy" src="shots/b-4-1-1.jpg" alt="4-1 1번째 장"></button><textarea data-k="4-1#1" data-o="주공! 다시 한번 감축드립니다.
+이로써 도시를 증축할 채비가
+모두 갖추어졌습니다." rows="3" aria-label="4-1 1번째 말풍선 글">주공! 다시 한번 감축드립니다.
+이로써 도시를 증축할 채비가
+모두 갖추어졌습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-1-2.jpg"><img loading="lazy" src="shots/b-4-1-2.jpg" alt="4-1 2번째 장"></button><textarea data-k="4-1#2" data-o="궁궐로 드시어 [도시 관리]에서
+[증축]을 누르시면 됩니다." rows="2" aria-label="4-1 2번째 말풍선 글">궁궐로 드시어 [도시 관리]에서
+[증축]을 누르시면 됩니다.</textarea></li></ul><p class="next">[궁궐]을 누른다</p><details open><summary>주신 원문</summary><ol><li>다시 한 번 축하한다고 얘기한 다음에 궁궐 입장 &gt; 도시 관리 &gt; 증축으로 유도</li></ol></details><div class="judge" data-j="4-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="4-1" rows="1" placeholder="메모" aria-label="4-1 메모"></textarea></div></article><h3>궁궐</h3><article class="card" id="c4-2" data-s="keep"><header><span class="id">4-2</span><h4>도시 관리로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서 궁궐에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-4-2-1.jpg"><img loading="lazy" src="shots/b-4-2-1.jpg" alt="4-2 1번째 장"></button><textarea data-k="4-2#1" data-o="[도시 관리] 버튼을 눌러주세요." rows="2" aria-label="4-2 1번째 말풍선 글">[도시 관리] 버튼을 눌러주세요.</textarea></li></ul><p class="next">[도시 관리]를 누른다</p><p class="note">전부터 있던 말입니다.</p><div class="judge" data-j="4-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="4-2" rows="1" placeholder="메모" aria-label="4-2 메모"></textarea></div></article><h3>궁궐 › 도시 관리</h3><article class="card" id="c4-3" data-s="keep"><header><span class="id">4-3</span><h4>증축으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서 도시 관리에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-4-3-1.jpg"><img loading="lazy" src="shots/b-4-3-1.jpg" alt="4-3 1번째 장"></button><textarea data-k="4-3#1" data-o="이제 도시 증축을 하실 수 있습니다.
+[증축]을 누르고 함께 올릴
+건물 3곳을 고르소서." rows="3" aria-label="4-3 1번째 말풍선 글">이제 도시 증축을 하실 수 있습니다.
+[증축]을 누르고 함께 올릴
+건물 3곳을 고르소서.</textarea></li></ul><p class="next">[증축]을 누른다</p><p class="note">전부터 있던 말입니다.</p><div class="judge" data-j="4-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="4-3" rows="1" placeholder="메모" aria-label="4-3 메모"></textarea></div></article><h3>궁궐 › 도시 관리 › 증축</h3><article class="card" id="c4-4" data-s="keep"><header><span class="id">4-4</span><h4>건물 일곱 소개</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 증축 화면이 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-4-4-1.jpg"><img loading="lazy" src="shots/b-4-4-1.jpg" alt="4-4 1번째 장"></button><textarea data-k="4-4#1" data-o="궁궐은 거느리실 장수의 수를 늘립니다.
+Lv3으로 증축하실 때는 꼭 올려야 하니
+지금 안 고르셔도 됩니다." rows="3" aria-label="4-4 1번째 말풍선 글">궁궐은 거느리실 장수의 수를 늘립니다.
+Lv3으로 증축하실 때는 꼭 올려야 하니
+지금 안 고르셔도 됩니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-2.jpg"><img loading="lazy" src="shots/b-4-4-2.jpg" alt="4-4 2번째 장"></button><textarea data-k="4-4#2" data-o="병영은 쌓아 둘 수 있는
+군량을 늘립니다." rows="2" aria-label="4-4 2번째 말풍선 글">병영은 쌓아 둘 수 있는
+군량을 늘립니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-3.jpg"><img loading="lazy" src="shots/b-4-4-3.jpg" alt="4-4 3번째 장"></button><textarea data-k="4-4#3" data-o="장터는 살 수 있는 전투 아이템의
+종류를 늘립니다." rows="2" aria-label="4-4 3번째 말풍선 글">장터는 살 수 있는 전투 아이템의
+종류를 늘립니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-4.jpg"><img loading="lazy" src="shots/b-4-4-4.jpg" alt="4-4 4번째 장"></button><textarea data-k="4-4#4" data-o="장수는 레벨이 오르면 책략을 배웁니다.
+태학은 그 책략을 더 강하게
+연구하는 곳입니다." rows="3" aria-label="4-4 4번째 말풍선 글">장수는 레벨이 오르면 책략을 배웁니다.
+태학은 그 책략을 더 강하게
+연구하는 곳입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-5.jpg"><img loading="lazy" src="shots/b-4-4-5.jpg" alt="4-4 5번째 장"></button><textarea data-k="4-4#5" data-o="농지는 시간마다 차는
+군량을 늘립니다." rows="2" aria-label="4-4 5번째 말풍선 글">농지는 시간마다 차는
+군량을 늘립니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-6.jpg"><img loading="lazy" src="shots/b-4-4-6.jpg" alt="4-4 6번째 장"></button><textarea data-k="4-4#6" data-o="다만 농지가 생기면 도적떼가 옵니다.
+물리치시면 보상이 더 있습니다." rows="2" aria-label="4-4 6번째 말풍선 글">다만 농지가 생기면 도적떼가 옵니다.
+물리치시면 보상이 더 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-7.jpg"><img loading="lazy" src="shots/b-4-4-7.jpg" alt="4-4 7번째 장"></button><textarea data-k="4-4#7" data-o="싸우다 보면 장수가 다치기도 합니다.
+병원은 그 부상을 치료합니다." rows="2" aria-label="4-4 7번째 말풍선 글">싸우다 보면 장수가 다치기도 합니다.
+병원은 그 부상을 치료합니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-8.jpg"><img loading="lazy" src="shots/b-4-4-8.jpg" alt="4-4 8번째 장"></button><textarea data-k="4-4#8" data-o="대장간을 지으면 장터의 전투 아이템에
+무기와 방어구가 더해집니다." rows="2" aria-label="4-4 8번째 말풍선 글">대장간을 지으면 장터의 전투 아이템에
+무기와 방어구가 더해집니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-4-4-9.jpg"><img loading="lazy" src="shots/b-4-4-9.jpg" alt="4-4 9번째 장"></button><textarea data-k="4-4#9" data-o="처음에는 농지 · 대장간 · 태학을
+권해 드립니다. 셋을 고르고
+[증축한다]를 누르소서." rows="3" aria-label="4-4 9번째 말풍선 글">처음에는 농지 · 대장간 · 태학을
+권해 드립니다. 셋을 고르고
+[증축한다]를 누르소서.</textarea></li></ul><p class="next">셋을 고르고 [증축한다]</p><details open><summary>주신 원문</summary><ol><li>각 건물의 건축이나 증축 시 효과를 1~2개씩 소개</li><li>건물 아이콘과 이름에 1초에 한 번 초록색 네온</li><li>첫 도시 증축에서는 농지, 대장간, 태학을 고르도록 유도</li></ol></details><p class="note">다른 건물을 고르셔도 막지 않습니다.</p><div class="judge" data-j="4-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="4-4" rows="1" placeholder="메모" aria-label="4-4 메모"></textarea></div></article><h3>궁궐 › 도시 관리</h3><article class="card" id="c4-5" data-s="keep"><header><span class="id">4-5</span><h4>선물이 기다린다</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 도시 레벨업 축하가 걷혔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-4-5-1.jpg"><img loading="lazy" src="shots/b-4-5-1.jpg" alt="4-5 1번째 장"></button><textarea data-k="4-5#1" data-o="도시가 한층 커졌습니다!
+메인 화면에 선물이 기다리고 있으니
+[도시로]를 누르소서." rows="3" aria-label="4-5 1번째 말풍선 글">도시가 한층 커졌습니다!
+메인 화면에 선물이 기다리고 있으니
+[도시로]를 누르소서.</textarea></li></ul><p class="next">[도시로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>메인 화면에서 선물이 기다리고 있으니 나오라고 유도</li></ol></details><div class="judge" data-j="4-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="4-5" rows="1" placeholder="메모" aria-label="4-5 메모"></textarea></div></article></section><section id="s5"><h2>장수 레벨업<small>시나리오 5</small></h2><h3>메인 화면</h3><article class="card" id="c5-1" data-s="keep"><header><span class="id">5-1</span><h4>도시 레벨</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 증축하고 처음 메인 화면에 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-1-1.jpg"><img loading="lazy" src="shots/b-5-1-1.jpg" alt="5-1 1번째 장"></button><textarea data-k="5-1#1" data-o="주공! 도시 레벨이 올랐습니다.
+진심으로 감축드립니다." rows="2" aria-label="5-1 1번째 말풍선 글">주공! 도시 레벨이 올랐습니다.
+진심으로 감축드립니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-1-2.jpg"><img loading="lazy" src="shots/b-5-1-2.jpg" alt="5-1 2번째 장"></button><textarea data-k="5-1#2" data-o="도시 레벨은 메인 화면의
+이 자리에서도 보실 수 있습니다." rows="2" aria-label="5-1 2번째 말풍선 글">도시 레벨은 메인 화면의
+이 자리에서도 보실 수 있습니다.</textarea></li></ul><p class="next">이어서 5-2</p><details open><summary>주신 원문</summary><ol><li>도시 레벨이 증가한 것을 메인 화면에서도 볼 수 있음</li></ol></details><div class="judge" data-j="5-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-1" rows="1" placeholder="메모" aria-label="5-1 메모"></textarea></div></article><article class="card" id="c5-2" data-s="keep"><header><span class="id">5-2</span><h4>S급 장수 카드 선물</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-2-1.jpg"><img loading="lazy" src="shots/b-5-2-1.jpg" alt="5-2 1번째 장"></button><textarea data-k="5-2#1" data-o="증축을 축하드리는 선물이
+우편으로 도착했습니다.
+S급 장수의 카드입니다." rows="3" aria-label="5-2 1번째 말풍선 글">증축을 축하드리는 선물이
+우편으로 도착했습니다.
+S급 장수의 카드입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-2-2.jpg"><img loading="lazy" src="shots/b-5-2-2.jpg" alt="5-2 2번째 장"></button><textarea data-k="5-2#2" data-o="우편함을 눌러 받으소서." rows="2" aria-label="5-2 2번째 말풍선 글">우편함을 눌러 받으소서.</textarea></li></ul><p class="next">우편함 → [받기] → [닫기]</p><details open><summary>주신 원문</summary><ol><li>선물이 우편으로 도착했다고 하면서, 보유한 S급 장수 카드 2장을 선물</li></ol></details><p class="note">사진의 시험 계정은 S급 튜토리얼을 안 한 계정이라 3장을 받았습니다(아래 「정해 주실 것」 2번).</p><div class="judge" data-j="5-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-2" rows="1" placeholder="메모" aria-label="5-2 메모"></textarea></div></article><article class="card" id="c5-3" data-s="keep"><header><span class="id">5-3</span><h4>궁궐로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 카드를 받고 우편함을 닫았을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-3-1.jpg"><img loading="lazy" src="shots/b-5-3-1.jpg" alt="5-3 1번째 장"></button><textarea data-k="5-3#1" data-o="이제 그 장수를 강화하실 수 있습니다.
+궁궐로 드시지요." rows="2" aria-label="5-3 1번째 말풍선 글">이제 그 장수를 강화하실 수 있습니다.
+궁궐로 드시지요.</textarea></li></ul><p class="next">[궁궐]을 누른다</p><details open><summary>주신 원문</summary><ol><li>궁성 &gt; 장수 일람 &gt; 해당 장수를 선택하게 유도</li></ol></details><p class="note">「궁성」은 궁궐로 읽었습니다.</p><div class="judge" data-j="5-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-3" rows="1" placeholder="메모" aria-label="5-3 메모"></textarea></div></article><h3>궁궐</h3><article class="card" id="c5-4" data-s="keep"><header><span class="id">5-4</span><h4>장수 일람으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서 궁궐에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-4-1.jpg"><img loading="lazy" src="shots/b-5-4-1.jpg" alt="5-4 1번째 장"></button><textarea data-k="5-4#1" data-o="[장수 일람]을 누르소서." rows="2" aria-label="5-4 1번째 말풍선 글">[장수 일람]을 누르소서.</textarea></li></ul><p class="next">[장수 일람]을 누른다</p><div class="judge" data-j="5-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-4" rows="1" placeholder="메모" aria-label="5-4 메모"></textarea></div></article><h3>궁궐 › 장수 일람</h3><article class="card" id="c5-5" data-s="keep"><header><span class="id">5-5</span><h4>그 장수로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 이어서 장수 일람에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-5-1.jpg"><img loading="lazy" src="shots/b-5-5-1.jpg" alt="5-5 1번째 장"></button><textarea data-k="5-5#1" data-o="카드를 받은 장수는 관우입니다.
+눌러서 열어 주소서." rows="2" aria-label="5-5 1번째 말풍선 글">카드를 받은 장수는 관우입니다.
+눌러서 열어 주소서.</textarea></li></ul><p class="next">빛나는 줄을 누른다</p><p class="note">그 장수가 있는 쪽으로 저절로 넘어가 있습니다.</p><div class="judge" data-j="5-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-5" rows="1" placeholder="메모" aria-label="5-5 메모"></textarea></div></article><h3>궁궐 › 장수 일람 › 장수 상세</h3><article class="card" id="c5-6" data-s="keep"><header><span class="id">5-6</span><h4>필요한 카드 수</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 장수 상세가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-6-1.jpg"><img loading="lazy" src="shots/b-5-6-1.jpg" alt="5-6 1번째 장"></button><textarea data-k="5-6#1" data-o="단추 왼쪽의 숫자가 다음 레벨에
+필요한 카드 수입니다.
+지금은 3장이 필요합니다." rows="3" aria-label="5-6 1번째 말풍선 글">단추 왼쪽의 숫자가 다음 레벨에
+필요한 카드 수입니다.
+지금은 3장이 필요합니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-6-2.jpg"><img loading="lazy" src="shots/b-5-6-2.jpg" alt="5-6 2번째 장"></button><textarea data-k="5-6#2" data-o="카드가 모였으니
+[강화]를 누르소서." rows="2" aria-label="5-6 2번째 말풍선 글">카드가 모였으니
+[강화]를 누르소서.</textarea></li></ul><p class="next">[강화]를 누른다</p><details open><summary>주신 원문</summary><ol><li>[강화] 왼쪽 장수카드 위에, 다음 레벨로 가기 위해 필요한 카드 수를 아이보리 색으로</li></ol></details><div class="judge" data-j="5-6"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-6" rows="1" placeholder="메모" aria-label="5-6 메모"></textarea></div></article><h3>장수 상세 › 강화</h3><article class="card" id="c5-7" data-s="keep"><header><span class="id">5-7</span><h4>전투력과 새 책략</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 강화 화면이 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-7-1.jpg"><img loading="lazy" src="shots/b-5-7-1.jpg" alt="5-7 1번째 장"></button><textarea data-k="5-7#1" data-o="[전투력]에서는 HP · MP · AT 가운데
+올리고 싶은 것을 하나 고르소서." rows="2" aria-label="5-7 1번째 말풍선 글">[전투력]에서는 HP · MP · AT 가운데
+올리고 싶은 것을 하나 고르소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-7-2.jpg"><img loading="lazy" src="shots/b-5-7-2.jpg" alt="5-7 2번째 장"></button><textarea data-k="5-7#2" data-o="[새 책략]에서는 배울 책략을
+하나 고르소서." rows="2" aria-label="5-7 2번째 말풍선 글">[새 책략]에서는 배울 책략을
+하나 고르소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-7-3.jpg"><img loading="lazy" src="shots/b-5-7-3.jpg" alt="5-7 3번째 장"></button><textarea data-k="5-7#3" data-o="다 고르셨으면 [확정]을 누르소서." rows="2" aria-label="5-7 3번째 말풍선 글">다 고르셨으면 [확정]을 누르소서.</textarea></li></ul><p class="next">고르고 [확정]</p><details open><summary>주신 원문</summary><ol><li>전투력과 새 책략에서 각각 원하는 것을 고를 수 있다</li><li>우측 상단의 X 버튼을 체크 버튼으로 바꾸고 통통 튀게</li></ol></details><div class="judge" data-j="5-7"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-7" rows="1" placeholder="메모" aria-label="5-7 메모"></textarea></div></article><h3>궁궐 › 장수 일람 › 장수 상세</h3><article class="card" id="c5-8" data-s="keep"><header><span class="id">5-8</span><h4>축하와 카드 구하는 법</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 레벨업 축하가 걷혔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-5-8-1.jpg"><img loading="lazy" src="shots/b-5-8-1.jpg" alt="5-8 1번째 장"></button><textarea data-k="5-8#1" data-o="주공! 장수가 한 단계 강해졌습니다.
+감축드립니다." rows="2" aria-label="5-8 1번째 말풍선 글">주공! 장수가 한 단계 강해졌습니다.
+감축드립니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-8-2.jpg"><img loading="lazy" src="shots/b-5-8-2.jpg" alt="5-8 2번째 장"></button><textarea data-k="5-8#2" data-o="B급 이상 장수의 카드는
+장터에서도 구하실 수 있습니다." rows="2" aria-label="5-8 2번째 말풍선 글">B급 이상 장수의 카드는
+장터에서도 구하실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-8-3.jpg"><img loading="lazy" src="shots/b-5-8-3.jpg" alt="5-8 3번째 장"></button><textarea data-k="5-8#3" data-o="다만 누구의 카드가 나올지는
+정해져 있지 않습니다." rows="2" aria-label="5-8 3번째 말풍선 글">다만 누구의 카드가 나올지는
+정해져 있지 않습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-5-8-4.jpg"><img loading="lazy" src="shots/b-5-8-4.jpg" alt="5-8 4번째 장"></button><textarea data-k="5-8#4" data-o="이제 새로 생긴 마을을 보여 드리겠습니다.
+위의 체크를 눌러 닫고
+메인 화면으로 나오소서." rows="3" aria-label="5-8 4번째 말풍선 글">이제 새로 생긴 마을을 보여 드리겠습니다.
+위의 체크를 눌러 닫고
+메인 화면으로 나오소서.</textarea></li></ul><p class="next">체크 → [도시로]</p><details open><summary>주신 원문</summary><ol><li>장수가 레벨업했다고 축하</li><li>B급 이상은 장터에서 구매할 수 있고, 다만 랜덤으로 획득된다</li></ol></details><div class="judge" data-j="5-8"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="5-8" rows="1" placeholder="메모" aria-label="5-8 메모"></textarea></div></article></section><section id="s6"><h2>마을로, 도적단 격파<small>시나리오 6</small></h2><h3>메인 화면</h3><article class="card" id="c6-1" data-s="keep"><header><span class="id">6-1</span><h4>[마을로]가 나타난다</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 장수를 강화하고 메인 화면에 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-1-1.jpg"><img loading="lazy" src="shots/b-6-1-1.jpg" alt="6-1 1번째 장"></button><textarea data-k="6-1#1" data-o="이제부터 마을로 가서 시설을 이용하실
+수 있습니다. [마을로] 아이콘을 클릭
+해 주세요." rows="3" aria-label="6-1 1번째 말풍선 글">이제부터 마을로 가서 시설을 이용하실
+수 있습니다. [마을로] 아이콘을 클릭
+해 주세요.</textarea></li></ul><p class="next">[마을로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>마을로 버튼을 장수 레벨업이 끝난 후부터 보이게</li><li>장터보다 먼저 마을로 를 클릭해서 새로운 마을을 보게</li></ol></details><p class="note">전부터 있던 말입니다. 나타나는 때만 바꿨습니다.</p><div class="judge" data-j="6-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-1" rows="1" placeholder="메모" aria-label="6-1 메모"></textarea></div></article><h3>마을</h3><article class="card" id="c6-2" data-s="keep"><header><span class="id">6-2</span><h4>농지부터</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>내관</b> · 마을에 처음 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-2-1.jpg"><img loading="lazy" src="shots/b-6-2-1.jpg" alt="6-2 1번째 장"></button><textarea data-k="6-2#1" data-o="지금 쓰실 수 있는 곳은 태학 · 농지 · 대장간입니다.
+들어가 보시면 제가 일러 드리겠습니다." rows="2" aria-label="6-2 1번째 말풍선 글">지금 쓰실 수 있는 곳은 태학 · 농지 · 대장간입니다.
+들어가 보시면 제가 일러 드리겠습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-2-2.jpg"><img loading="lazy" src="shots/b-6-2-2.jpg" alt="6-2 2번째 장"></button><textarea data-k="6-2#2" data-o="궁성으로 돌아가려면 [궁성으로]
+아이콘을 클릭해주세요." rows="2" aria-label="6-2 2번째 말풍선 글">궁성으로 돌아가려면 [궁성으로]
+아이콘을 클릭해주세요.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-2-3.jpg"><img loading="lazy" src="shots/b-6-2-3.jpg" alt="6-2 3번째 장"></button><textarea data-k="6-2#3" data-o="먼저 농지부터 들러 보시지요." rows="2" aria-label="6-2 3번째 말풍선 글">먼저 농지부터 들러 보시지요.</textarea></li></ul><p class="next">[농지]를 누른다</p><p class="note">셋째 장만 새로 넣었습니다.</p><div class="judge" data-j="6-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-2" rows="1" placeholder="메모" aria-label="6-2 메모"></textarea></div></article><h3>마을 › 농지</h3><article class="card" id="c6-3" data-s="keep"><header><span class="id">6-3</span><h4>도적단 출몰</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 농지에 처음 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-3-1.jpg"><img loading="lazy" src="shots/b-6-3-1.jpg" alt="6-3 1번째 장"></button><textarea data-k="6-3#1" data-o="주공, 큰일 났습니다!
+도적단이 농지에 나타났습니다." rows="2" aria-label="6-3 1번째 말풍선 글">주공, 큰일 났습니다!
+도적단이 농지에 나타났습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-3-2.jpg"><img loading="lazy" src="shots/b-6-3-2.jpg" alt="6-3 2번째 장"></button><textarea data-k="6-3#2" data-o="싸우기 전에 농지를 지킬
+보초병부터 세워 두셔야 합니다.
+[보초병 배치]를 누르소서." rows="3" aria-label="6-3 2번째 말풍선 글">싸우기 전에 농지를 지킬
+보초병부터 세워 두셔야 합니다.
+[보초병 배치]를 누르소서.</textarea></li></ul><p class="next">[보초병 배치]를 누른다</p><details open><summary>주신 원문</summary><ol><li>도적단이 출몰했다고 알려주고, 이때는 카운트를 하지 마</li><li>보초병 배치를 먼저 하도록 유도</li></ol></details><p class="note">남은 시간 대신 「출현」이라고 적었습니다.</p><div class="judge" data-j="6-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-3" rows="1" placeholder="메모" aria-label="6-3 메모"></textarea></div></article><h3>농지 › 보초병 배치</h3><article class="card" id="c6-4" data-s="keep"><header><span class="id">6-4</span><h4>빈 자리</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 보초병 배치가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-4-1.jpg"><img loading="lazy" src="shots/b-6-4-1.jpg" alt="6-4 1번째 장"></button><textarea data-k="6-4#1" data-o="빈 자리를 눌러
+보초병을 고르소서." rows="2" aria-label="6-4 1번째 말풍선 글">빈 자리를 눌러
+보초병을 고르소서.</textarea></li></ul><p class="next">빈 자리를 누른다</p><div class="judge" data-j="6-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-4" rows="1" placeholder="메모" aria-label="6-4 메모"></textarea></div></article><h3>보초병 배치 › 장수 고르기</h3><article class="card" id="c6-5" data-s="keep"><header><span class="id">6-5</span><h4>이길 수 있는 장수</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 장수 고르기가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-5-1.jpg"><img loading="lazy" src="shots/b-6-5-1.jpg" alt="6-5 1번째 장"></button><textarea data-k="6-5#1" data-o="도적단의 전투력은 167입니다.
+이보다 강한 장수를 세우면
+물리치실 수 있습니다." rows="3" aria-label="6-5 1번째 말풍선 글">도적단의 전투력은 167입니다.
+이보다 강한 장수를 세우면
+물리치실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-5-2.jpg"><img loading="lazy" src="shots/b-6-5-2.jpg" alt="6-5 2번째 장"></button><textarea data-k="6-5#2" data-o="관우의 전투력은 347입니다.
+이 장수를 눌러 세워 주소서." rows="2" aria-label="6-5 2번째 말풍선 글">관우의 전투력은 347입니다.
+이 장수를 눌러 세워 주소서.</textarea></li></ul><p class="next">빛나는 줄 → [선택하기]</p><details open><summary>주신 원문</summary><ol><li>현재 도적단보다 전투력이 높은 장수를 하나 배치하게 유도</li></ol></details><p class="note">부대에 서지 않은 장수 가운데 도적단보다 강한 장수를 골라 권합니다.</p><div class="judge" data-j="6-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-5" rows="1" placeholder="메모" aria-label="6-5 메모"></textarea></div></article><h3>농지 › 보초병 배치</h3><article class="card" id="c6-6" data-s="keep"><header><span class="id">6-6</span><h4>물리치러 가자</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 이길 만한 장수를 세웠을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-6-1.jpg"><img loading="lazy" src="shots/b-6-6-1.jpg" alt="6-6 1번째 장"></button><textarea data-k="6-6#1" data-o="든든합니다! 이제 도적단을
+물리치러 가시지요.
+[뒤로 가기]를 누르소서." rows="3" aria-label="6-6 1번째 말풍선 글">든든합니다! 이제 도적단을
+물리치러 가시지요.
+[뒤로 가기]를 누르소서.</textarea></li></ul><p class="next">[뒤로 가기]를 누른다</p><p class="note">약한 장수를 세우면 이 말 대신 「이 장수로는 도적단을 이기기 어렵습니다. 더 강한 장수로 바꾸시면 좋겠습니다.」가 나옵니다.</p><div class="judge" data-j="6-6"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-6" rows="1" placeholder="메모" aria-label="6-6 메모"></textarea></div></article><h3>마을 › 농지</h3><article class="card" id="c6-7" data-s="keep"><header><span class="id">6-7</span><h4>도적단 퇴치로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 농지로 돌아왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-7-1.jpg"><img loading="lazy" src="shots/b-6-7-1.jpg" alt="6-7 1번째 장"></button><textarea data-k="6-7#1" data-o="[도적단 퇴치]를 누르소서." rows="2" aria-label="6-7 1번째 말풍선 글">[도적단 퇴치]를 누르소서.</textarea></li></ul><p class="next">[도적단 퇴치]를 누른다</p><div class="judge" data-j="6-7"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-7" rows="1" placeholder="메모" aria-label="6-7 메모"></textarea></div></article><h3>농지 › 도적단 퇴치</h3><article class="card" id="c6-8" data-s="keep"><header><span class="id">6-8</span><h4>첫 싸움은 AI가</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 도적단 퇴치가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-8-1.jpg"><img loading="lazy" src="shots/b-6-8-1.jpg" alt="6-8 1번째 장"></button><textarea data-k="6-8#1" data-o="첫 싸움은 AI가 대신 치릅니다.
+전투력이 높은 쪽이 이깁니다." rows="2" aria-label="6-8 1번째 말풍선 글">첫 싸움은 AI가 대신 치릅니다.
+전투력이 높은 쪽이 이깁니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-8-2.jpg"><img loading="lazy" src="shots/b-6-8-2.jpg" alt="6-8 2번째 장"></button><textarea data-k="6-8#2" data-o="[전투]를 누르소서." rows="2" aria-label="6-8 2번째 말풍선 글">[전투]를 누르소서.</textarea></li></ul><p class="next">[전투]를 누른다</p><details open><summary>주신 원문</summary><ol><li>첫 전투는 AI 전투로 진행</li></ol></details><div class="judge" data-j="6-8"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-8" rows="1" placeholder="메모" aria-label="6-8 메모"></textarea></div></article><h3>마을 › 농지</h3><article class="card" id="c6-9" data-s="keep"><header><span class="id">6-9</span><h4>도적단 이야기</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>농부</b> · 전투를 마치고 농지로 돌아왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/b-6-9-1.jpg"><img loading="lazy" src="shots/b-6-9-1.jpg" alt="6-9 1번째 장"></button><textarea data-k="6-9#1" data-o="주공, 수고하셨습니다!
+도적단에 대해 일러 드리겠습니다." rows="2" aria-label="6-9 1번째 말풍선 글">주공, 수고하셨습니다!
+도적단에 대해 일러 드리겠습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-9-2.jpg"><img loading="lazy" src="shots/b-6-9-2.jpg" alt="6-9 2번째 장"></button><textarea data-k="6-9#2" data-o="도적단은 하루에 한 번 옵니다.
+농지 레벨만큼의 수로 몰려옵니다." rows="2" aria-label="6-9 2번째 말풍선 글">도적단은 하루에 한 번 옵니다.
+농지 레벨만큼의 수로 몰려옵니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-9-3.jpg"><img loading="lazy" src="shots/b-6-9-3.jpg" alt="6-9 3번째 장"></button><textarea data-k="6-9#3" data-o="AI 자동 대신 직접 전투로 이기시면
+장수 카드를 보상으로 받으십니다." rows="2" aria-label="6-9 3번째 말풍선 글">AI 자동 대신 직접 전투로 이기시면
+장수 카드를 보상으로 받으십니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/b-6-9-4.jpg"><img loading="lazy" src="shots/b-6-9-4.jpg" alt="6-9 4번째 장"></button><textarea data-k="6-9#4" data-o="철조망을 설치하면 직접 전투가
+유리해집니다. 장터의 [도시 물자]에서
+사실 수 있습니다." rows="3" aria-label="6-9 4번째 말풍선 글">철조망을 설치하면 직접 전투가
+유리해집니다. 장터의 [도시 물자]에서
+사실 수 있습니다.</textarea></li></ul><p class="next">뜻대로 한다</p><details open><summary>주신 원문</summary><ol><li>하루에 한 번 온다는 것, 농지 레벨 수만큼 온다는 것</li><li>직접 전투를 하면 보상으로 장수 카드를 받는다는 것</li><li>철조망 설치가 가능하고 장터에서 살 수 있다는 것</li></ol></details><div class="judge" data-j="6-9"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="6-9" rows="1" placeholder="메모" aria-label="6-9 메모"></textarea></div></article></section></main></div>
+<div id="zoom" hidden><button data-z="-1" aria-label="앞 그림">‹</button><img alt=""><button data-z="1" aria-label="다음 그림">›</button></div>
+<script>
+const KEY='samchess-guide-board-456',$=(s,r=document)=>[...r.querySelectorAll(s)];
+let st={j:{},t:{},m:{},d:{}};try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let filter='all';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}paint()};
+function paint(){
+  $('.judge').forEach(j=>{const v=st.j[j.dataset.j];$('button',j).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+    const a=document.querySelector(`nav a[href="#${j.closest('.card').id}"]`);if(a)a.className=v||''});
+  document.getElementById('prog').textContent=`${Object.keys(st.j).length} / 24`;
+  $('.card').forEach(c=>{const v=st.j[c.querySelector('.judge').dataset.j];c.hidden=!(filter==='all'||filter===c.dataset.s||(filter==='todo'&&!v)||(filter==='fix'&&v==='fix')||(filter==='chg'&&c.dataset.new))});
+  $('h3').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.matches('.card')){if(!n.hidden)any=true;n=n.nextElementSibling}h.hidden=!any});
+  $('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+$('textarea[data-k]').forEach(t=>{if(t.dataset.k in st.t)t.value=st.t[t.dataset.k];const mark=()=>t.classList.toggle('dirty',t.value!==t.dataset.o);mark();
+  t.oninput=()=>{if(t.value===t.dataset.o)delete st.t[t.dataset.k];else st.t[t.dataset.k]=t.value;mark();save()}});
+$('textarea[data-m]').forEach(t=>{t.value=st.m[t.dataset.m]||'';t.oninput=()=>{if(t.value.trim())st.m[t.dataset.m]=t.value;else delete st.m[t.dataset.m];save()}});
+const pics=()=>$('[data-zoom]').filter(b=>b.offsetParent),z=document.getElementById('zoom');let zi=0;
+const show=i=>{const p=pics();zi=(i+p.length)%p.length;z.querySelector('img').src=p[zi].dataset.zoom;z.hidden=false};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');
+  if(b?.dataset.zoom)return show(pics().indexOf(b));
+  if(b?.dataset.z)return show(zi+Number(b.dataset.z));
+  if(ev.target.closest('#zoom')){z.hidden=true;return}
+  if(b?.dataset.f){filter=b.dataset.f;return paint()}
+  if(b?.dataset.v){const k=b.parentElement.dataset.j;if(st.j[k]===b.dataset.v)delete st.j[k];else st.j[k]=b.dataset.v;return save()}
+});
+document.addEventListener('keydown',ev=>{if(z.hidden)return;if(ev.key==='Escape')z.hidden=true;if(ev.key==='ArrowLeft')show(zi-1);if(ev.key==='ArrowRight')show(zi+1)});
+function report(){
+  const o=['[시나리오 4 ~ 6 피드백]'];
+  $('.dec').forEach(d=>{const n=d.dataset.d,m=st.m['정함 '+n];if(m)o.push(`정해진 것 ${n} ${d.querySelector('h4').textContent.replace(/^\d+\. /,'')}: ${m}`)});
+  const ok=[];
+  $('.card').forEach(c=>{const k=c.querySelector('.judge').dataset.j,v=st.j[k],m=st.m[k],ed=$('textarea[data-k]',c).filter(t=>t.value!==t.dataset.o);
+    if(v==='ok'&&!m&&!ed.length)return ok.push(k);if(!v&&!m&&!ed.length)return;
+    o.push(`\n${k} ${c.querySelector('h4').textContent} — ${v==='ok'?'좋다':v==='fix'?'고칠 것':'판정 없음'}`);if(m)o.push('  메모: '+m);
+    ed.forEach(t=>o.push(`  ${t.dataset.k.split('#')[1]}장 → ${t.value.trim()?t.value.replace(/\n/g,' / '):'(지운다)'}`))});
+  if(ok.length)o.push('\n좋다: '+ok.join(', '));return o.join('\n');
+}
+document.getElementById('copy').onclick=async ev=>{const t=report();let done=true;try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();done=document.execCommand('copy');a.remove()}
+  ev.target.textContent=done?'복사했습니다':'복사하지 못했습니다';setTimeout(()=>ev.target.textContent='피드백 복사',1800)};
+paint();
+</script></body></html>

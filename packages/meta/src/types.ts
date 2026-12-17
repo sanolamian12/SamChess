@@ -227,8 +227,8 @@ export interface PlayerProfile {
    * 정산(`applyBattleResult`)만 늘린다. **없으면 전적의 승리 합**으로 읽는다(`battleWinsOf`) — 이 값이 생기기 전의 계정
    */
   battleWins?: number;
-  /** 첫 승리 선물(건축 자재 +5)을 받은 시각 — 있으면 받았다. **서버 소유다** (2026-12-16, `firstWinGift.ts`) */
-  firstWinGiftAt?: number;
+  /** 안내가 우편으로 보낸 선물 — 첫 승리의 자재 · 첫 강화의 S급 카드. **서버 소유다** (2026-12-17, `guideGift.ts`) */
+  guideGifts?: Partial<Record<GuideGiftKind, GuideGift>>;
   /** 대전 이력. **최근 것이 뒤**이고 `seq` 오름차순이다 */
   matches: MatchRow[];
   /** 다음 줄 번호. 오래된 줄을 덜어 내도 **줄지 않는다** */
@@ -460,6 +460,10 @@ export interface ForgeState {
 /** 도적떼의 걸음. 앞의 둘이 「살아 있는」 상태다 (`raidActive()`) */
 export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'surrendered';
 
+export type GuideGiftKind = 'firstWin' | 'levelUp';
+/** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
+export interface GuideGift { at: number; mail: number; claimed?: true; officer?: OfficerId; level?: number }
+
 export interface RaidState {
   /** KST 날짜 `YYYY-MM-DD` — 하루 한 번의 열쇠 (`raidDay()`) */
   day: string;
@@ -470,6 +474,11 @@ export interface RaidState {
   /** 약탈의 기준 군량 — 출몰 순간의 값. 그 뒤 참가비로 써 버려 약탈을 피하는 길을 막는다 */
   grainAtSpawn: number;
   status: RaidStatus;
+  /**
+   * **농지를 처음 지은 날의 도적떼** (2026-12-17 기획자) — 안내를 따라 치르는 첫 싸움이라 기다리는 동안 마감이 없고 출정도 안 막는다.
+   * 증축이 농지를 세우는 순간 서버가 만든다(`spawnFirstRaid`)
+   */
+  first?: true;
   /**
    * [지금 전투]를 누른 순간 서버가 굳힌 것 — 재생 검증이 이것으로 판을 다시 만든다.
    * `intents`는 싸우는 동안 사람이 낸 의도를 **서버가 덧붙여 둔 것**(`POST /raid/intents`) —

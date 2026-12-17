@@ -35,7 +35,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  buildingLevel, heldItemOf, grainPerHour, guardSlots, guardsOf, isHealing, isInjured, officerDuty, officerRankRows,
+  buildingLevel, firstRaidWaiting, guardAdvice, guideCue, heldItemOf, pendingGuide, grainPerHour, guardSlots, guardsOf, isHealing, isInjured, officerDuty, officerRankRows,
   raidWinsOf, raidWireOf, setGuards, toRosterEntries, unitSumPower, validateGuards,
 } from '@samchess/meta';
 import type { PlayerProfile, RosterPick } from '@samchess/meta';
@@ -49,6 +49,8 @@ import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { ItemThumb } from './EquipThumb.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
+import { cueSelect } from './guideScript.ts';
 import { OfficerPickModal } from './OfficerListScreen.tsx';
 import { DutyChangeModal } from './DutyChange.tsx';
 import { raidStateText } from './raidText.ts';
@@ -185,6 +187,12 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
   const [layoutState, setLayout] = useState<PieceType[] | null>(null);
   const layout = useMemo(() => layoutOf(guards, layoutState), [guards, layoutState]);
   const raid = profile.raid;
+  // 농부의 말 — 농지 소개 · 첫 도적떼의 걸음. 화면 안의 걸음마다 다르다 (2026-12-17 기획자)
+  const guideAt = picking ? 'guardPick' as const : guardsView ? 'farmGuards' as const : 'building' as const;
+  const guideCtx = { building: 'farm' };
+  const guide = useGuide(profile, onChange, pendingGuide(profile, guideAt, guideCtx), `farm-${guideAt}`, {}, dupe !== null || cardOf !== null || swapRow !== null);
+  const cue = dupe || cardOf || swapRow !== null ? null : guideCue(profile, guideAt, guideCtx);
+  useCue(cue, cueSelect(profile, cue));
   const raidState = raidStateText(profile, now);
 
   // 장수 카드 — 장수 일람의 「보기」와 같은 카드·같은 행(3v3·5v5 통산)
@@ -441,6 +449,7 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
           arrows
           selectGlow
           duty
+          lead={firstRaidWaiting(raid) ? guardAdvice(profile)?.officer ?? null : null}
           // 줄을 누르면 카드 — 카드의 [선택하기]가 곧 등록이다 (2026-11-16 기획자)
           cardPick
           // [선택하기]는 [강화] 자리에 — 궁궐의 장수 상세와 단추 수 · 열전 칸이 같다 (2026-11-27 기획자)
@@ -506,6 +515,7 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
           } } : {})}
         />
       )}
+      {guide.node}
     </ScreenChrome>
   );
 }

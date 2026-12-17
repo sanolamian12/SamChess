@@ -156,8 +156,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 증축이 고른 건물을 함께 올린다(2026-11-23 — 옛 `POST /city/build`가 합쳐졌다). 궁궐이 오르면 보관함의 장수가 풀로 든다
   'POST /city/upgrade': ['cityLevel', 'buildings', 'pool'],
   'POST /city/heal': [],
-  // 첫 승리 선물 — 건축 자재 +5, 계정마다 한 번(2026-12-16)
-  'POST /city/first-win-gift': ['materials'],
+  // 안내의 선물 — 우편을 보낼 뿐이다. 늘리는 것은 우편 받기(2026-12-17)
+  'POST /guide/gift': [],
   'POST /city/rename': [],
   // 대장간 연구 — 진열대를 열 뿐 보유를 늘리지 않는다(사는 것은 `/market/item`)
   'POST /forge/research': [],

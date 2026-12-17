@@ -15,6 +15,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { OFFICERS } from '@samchess/data';
 import { BASICS_TAB, canUpgradeCity, completeTutorial } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -215,6 +216,12 @@ try {
   if (heard.at(-1) !== 'sortie.foe') fail(`상대 안내가 아니라 ${heard.at(-1)}`);
   await click('[data-action="foeReady"]');
   await page.waitForFunction(() => !!(window as any).__battle?.scene?.debugPlayback, null, { timeout: 60_000 });
+  // 이 판이 첫 증축 조건을 채우는 판이 되게 — 장수 열둘 · 승리 하나를 싸우는 동안 서버에 심는다(정산의 응답에 실려 온다)
+  {
+    const p = (await getProfile(uid))!;
+    const more = OFFICERS.filter((o) => ['B', 'C', 'D'].includes(o.grade) && !(o.id in p.roster)).slice(0, 12);
+    await saveProfileTrusted(uid, { ...p, battleWins: 1, roster: { ...p.roster, ...Object.fromEntries(more.map((o) => [o.id, { officer: o.id, level: 1, growth: [] }])) } } as PlayerProfile);
+  }
   for (let i = 0; i < 60; i++) {
     const f = await page.evaluate(() => { const b = (window as any).__battle.scene.debugPlayback; if (b.phase === 'awaitingInput') b.submit({ t: 'surrender' }); return b.phase as string; }).catch(() => 'gone');
     if (f === 'finished' || f === 'gone' || await page.$('.brs-frame')) break;
@@ -222,26 +229,31 @@ try {
     await page.waitForTimeout(1_500);
   }
   await page.waitForSelector('.brs-frame', { timeout: 60_000 });
-  for (let i = 0; i < 25 && !heard.includes('result.home'); i++) {
+  for (let i = 0; i < 25 && !heard.includes('result.gift'); i++) {
     await drain(1_500);
-    if (heard.includes('result.home')) break;
+    if (heard.includes('result.gift')) break;
     await page.evaluate(() => (document.querySelector<HTMLElement>('.cel-back[data-phase="show"] .cel-hit') ?? document.querySelector<HTMLElement>('.brs-frame [data-action="next"]'))?.click());
     await page.waitForTimeout(900);
   }
-  if (!heard.includes('result.home')) fail('결과에서 [도시로]를 안 가리켰다');
+  if (!heard.includes('result.gift')) fail('결과에서 선물 이야기를 안 했다');
 
-  console.log('▶ 첫 승리 선물');
-  await patch((p) => { let q: PlayerProfile = { ...p, battleWins: 1 }; for (let m = 0; !canUpgradeCity(q).ok && m < 99; m++) q = { ...q, materials: m }; return { ...q, materials: q.materials - 1 }; });
+  if (!heard.includes('result.gift')) fail('결과에서 선물 이야기를 안 했다');
+
+  console.log('▶ 첫 승리 선물 — 우편으로 (2026-12-17). 그다음은 look:guideOptional의 growth가 걷는다');
   const before = (await getProfile(uid))!.materials;
-  await drain(5_000);
-  await page.waitForSelector('[data-modal="firstWinGift"]', { timeout: 15_000 });
-  await page.waitForTimeout(1_200);
-  await shot('first-win-gift');
-  await page.click('[data-action="firstWinGiftOk"]', { force: true });
+  await page.locator('.brs-frame button:visible').filter({ hasText: '도시로' }).first().click();   // 단추가 하나뿐이라 초록 표지가 없다
+  await drain(12_000);
+  if (heard.at(-1) !== 'city.gift') fail(`선물 안내가 아니라 ${heard.at(-1)}`);
+  await click('[data-action="mail"]');
+  await click('.mail-row[data-gift="1"]');
+  await click('[data-action="mailClaim"]');
+  await page.waitForSelector('[data-field="mailGift"][data-claimed="1"]', { timeout: 15_000 });
+  await click('[data-action="mailBack"]');
+  await click('[data-action="mailClose"]');
   await drain(5_000);
   if (heard.at(-1) !== 'city.giftGo') fail(`선물 뒤 안내가 ${heard.at(-1)}`);
   const after = (await getProfile(uid))!;
-  if (after.materials !== before + 5 || after.firstWinGiftAt === undefined) fail(`선물이 서버에 안 남았다 ${before} → ${after.materials}`);
+  if (!canUpgradeCity(after).ok || after.guideGifts?.firstWin?.claimed !== true) fail(`선물이 서버에 안 남았다 ${before} → ${after.materials}`);
   await follow();
   await drain(4_000);
   if (heard.at(-1) !== 'palace.upgrade') fail(`궁궐 안내가 ${heard.at(-1)}`);

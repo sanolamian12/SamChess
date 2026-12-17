@@ -86,7 +86,6 @@ try {
     // [도시 증축]은 도시 관리 바닥에 있다(2026-11-23). 새로 짓는 셋을 골라 「건설」 표지까지 판 안에 드는지 본다
     await page.click('[data-action="upgrade"]');
     await page.waitForSelector('[data-modal="upgrade"]');
-    for (const id of ['farm', 'hospital', 'forge']) await page.click(`[data-modal="upgrade"] [data-action="pickBuilding"][data-building="${id}"]`);
     await page.waitForTimeout(250);
     const pick = await page.evaluate(() => {
       const box = document.querySelector('[data-modal="upgrade"] .lvp-modal')!.getBoundingClientRect();

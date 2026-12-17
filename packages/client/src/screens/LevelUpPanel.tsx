@@ -179,8 +179,9 @@ export function LevelUpPanel({ profile, officer, onChange, onClose }: {
         style={modalStyle}
         onClick={(e) => e.stopPropagation()}
       >
-        <button className="ofcard-close" data-action="closeLevelUp" onClick={onClose} aria-label={t('ranking.card.close')}>
-          <img className="ofcard-close-icon" src="icons/close.png" alt="" />
+        {/* 닫기 — 장수 상세와 같은 통통 튀는 붉은 체크 (2026-12-17 기획자) */}
+        <button className="ofcard-close ofcard-close-check" data-action="closeLevelUp" onClick={onClose} aria-label={t('ranking.card.close')}>
+          <img className="ofcard-close-icon" src="icons/confirm.png" alt="" />
         </button>
 
         <h3 className="lvp-title">

@@ -13,11 +13,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { guideHonor, markGuideSeen, stewardTier, tourActive } from '@samchess/meta';
 import type { GuideCue, GuideId, PlayerProfile } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
-import { SPOT_SELECTOR, guideLines, guidesEnabled } from './guideScript.ts';
+import { SPOT_SELECTOR, cueSelect, guideLines, guidesEnabled } from './guideScript.ts';
 import type { GuideLineOpts } from './guideScript.ts';
 
 /** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
-const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete', 'main.full', 'main.defense'];
+const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete', 'main.full', 'main.defense', 'main.level'];
 const MERC: readonly GuideId[] = ['merc.emperor', 'merc.register', 'merc.complete'];
 const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
   'barracks.prepare': ['barracks.sortieOpen'],
@@ -31,16 +31,18 @@ const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
 
 /**
  * 다음에 누를 곳을 초록으로 — 그 일을 할 때까지 남는다. 요소는 `SPOT_SELECTOR`로 조금씩 다시 고른다(늦게 그리는 줄 · 접히는 판).
+ * `select` — 계정마다 갈리는 자리(`cueSelect`).
  * 화면이 스스로 단 표지(`data-guide-cue={…}`)는 건드리지 않고, 여기서 붙인 것만 걷는다.
  */
-export function useCue(cue: GuideCue | null): void {
+export function useCue(cue: GuideCue | null, select?: string): void {
   const [on] = useState(guidesEnabled);
   const want = on ? cue : null;
   useEffect(() => {
-    if (!want) return;
+    const where = want ? select ?? SPOT_SELECTOR[want] : '';
+    if (!where) return;
     const mine = new Set<Element>();
     const mark = (): void => {
-      const found = new Set(document.getElementById('frame')?.querySelectorAll(SPOT_SELECTOR[want]) ?? []);
+      const found = new Set(document.getElementById('frame')?.querySelectorAll(where) ?? []);
       for (const el of mine) if (!found.has(el)) { el.removeAttribute('data-guide-cue'); mine.delete(el); }
       for (const el of found) if (!el.hasAttribute('data-guide-cue')) { el.setAttribute('data-guide-cue', ''); mine.add(el); }
     };
@@ -50,7 +52,7 @@ export function useCue(cue: GuideCue | null): void {
       window.clearInterval(timer);
       mine.forEach((el) => el.removeAttribute('data-guide-cue'));
     };
-  }, [want]);
+  }, [want, select]);
 }
 
 export function useGuide(
@@ -107,6 +109,6 @@ export function ScreenGuide({ profile, onChange, pending, cue, screenKey }: {
   cue: GuideCue | null;
   screenKey: string;
 }): React.JSX.Element | null {
-  useCue(cue);
+  useCue(cue, cueSelect(profile, cue));
   return useGuide(profile, onChange, pending, screenKey).node;
 }

@@ -214,7 +214,7 @@ try {
   ok('본 것이 서버에 남고, 새로고침해도 다시 안 나온다');
   // 여기부터는 시나리오 1 ~ 3을 마친 계정이다 — 그 뒤에 서는 안내(`LATER`)만 안 본 것으로 남긴다
   await patch((p) => ({
-    ...withGarrisons(p), tutorial: { done: [...SORTIE_TUTORIALS] }, firstWinGiftAt: Date.now(),
+    ...withGarrisons(p), tutorial: { done: [...SORTIE_TUTORIALS] }, guideGifts: { firstWin: { at: Date.now(), mail: 0, claimed: true }, levelUp: { at: Date.now(), mail: 0, claimed: true } },
     guide: { seen: GUIDE_IDS.filter((id) => !LATER.has(id)) },
   } as PlayerProfile));
 

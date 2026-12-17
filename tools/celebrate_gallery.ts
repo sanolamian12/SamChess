@@ -105,7 +105,6 @@ try {
     await page.click('.city-hot[data-place="palace"]', { force: true });
     await page.click('[data-action="city"]');
     await page.click('[data-action="upgrade"]');
-    for (const b of ['forge', 'market', 'farm']) await page.click(`[data-modal="upgrade"] [data-action="pickBuilding"][data-building="${b}"]`);
     await page.click('[data-action="upgradeConfirm"]');
     await celebrate(lang, 'upgradeDone', 'city');
 

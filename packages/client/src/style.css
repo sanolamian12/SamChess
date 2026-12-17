@@ -6316,6 +6316,11 @@ button.sql-row:hover { background: #3a2c1e14; }
 .ofcard-held .ofcard-held-in .gic { display: grid; place-items: center; width: 100%; height: 100%; }
 .ofcard-held .ofcard-held-in img { position: relative; width: 80%; height: 80%; object-fit: contain; }
 .ofcard-held .ofcard-held-in .held-glow { inset: 0; }
+/* 다음 레벨에 드는 카드 수 — 카드 그림 위에, 칸 이름(`.ofcard-head`)과 같은 크기의 아이보리 (2026-12-17 기획자) */
+.ofcard-need {
+  position: absolute; inset: 0; display: grid; place-items: center; font-size: .9rem; font-weight: 700; line-height: 1; color: #fff6dc;
+  text-shadow: 0 0 .18rem #000, 0 0 .18rem #000, 0 .06rem .12rem #000; font-variant-numeric: tabular-nums; pointer-events: none;
+}
 /* 네모 칸(지금 쓰는 것) — 아이템 설정 화면의 `.sqh-tile` 그대로, 단추의 금빛 테 안에 들도록 1.9rem */
 .ofcard .btn.ofcard-lead .ofcard-held-badge[data-shape="square"] {
   position: absolute; left: .2rem; top: 50%; transform: translateY(-50%); width: 1.9rem; height: 1.9rem;
@@ -10270,6 +10275,13 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 /* 장수 줄은 바탕이 비어 글자 · 아이콘 둘레만 빛났다 — 줄 전체를 네온 상자로 (2026-12-17 기획자 — 「황제 라인을 파란 네온으로」) */
 .ofc-row[data-guide-cue] { border-radius: .4rem; background-color: #3ddc6a2e; box-shadow: 0 0 .6rem #3ddc6a, inset 0 0 .5rem #3ddc6a99; }
 .ofc-row[data-guide-glow] { border-radius: .4rem; background-color: #3fb6ff2e; box-shadow: 0 0 .6rem #3fb6ff, inset 0 0 .5rem #3fb6ff99; }
+/* 첫 증축의 건물 소개 — 말하는 건물의 그림과 이름이 1초에 한 번 초록으로 들어왔다 나간다 (2026-12-17 기획자) */
+.cty-up-row .ic[data-guide-glow], .cty-up-row .nm[data-guide-glow] { animation: cty-up-teach 1s ease-in-out infinite; }
+.cty-up-row:not(.on) .ic[data-guide-glow] img { filter: none; }
+@keyframes cty-up-teach {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.25) drop-shadow(0 0 .5rem #3ddc6a) drop-shadow(0 0 .2rem #3ddc6a) drop-shadow(0 0 .1rem #d9ffe2); }
+}
 @keyframes stw-cue {
   0%, 100% { filter: brightness(1.04) drop-shadow(0 0 .2rem #3ddc6a99); }
   50% { filter: brightness(1.2) drop-shadow(0 0 .55rem #3ddc6a) drop-shadow(0 0 .15rem #d9ffe2); }

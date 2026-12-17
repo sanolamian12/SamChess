@@ -135,8 +135,8 @@ export async function pullGachaOnServer(kind: import('@samchess/meta').GachaPull
   return { profile, drawn: raw.drawn as OfficerId[], fates, exhausted: raw.exhausted === true };
 }
 
-/** 첫 승리 선물 — 건축 자재 +5, 계정마다 한 번 (2026-12-16). 못 닿으면 안 받은 것이다(로컬로 물러나지 않는다) */
-export const claimFirstWinGiftOnServer = (): Promise<PlayerProfile | null> => post('/city/first-win-gift', {});
+/** 안내의 선물을 우편으로 보내 달라 (2026-12-17) — 보낼 것이 없으면 계정 그대로. 못 닿으면 안 보낸 것이다(로컬로 물러나지 않는다) */
+export const sendGuideGiftOnServer = (): Promise<PlayerProfile | null> => post('/guide/gift', {});
 /** 도시 이름을 바꾼다 — 금화와 쿨다운 시각은 서버가 정한다 */
 export const renameCityOnServer = (name: string): Promise<PlayerProfile | null> => post('/city/rename', { name });
 

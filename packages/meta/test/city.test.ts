@@ -272,17 +272,16 @@ describe('증축 (GDD §5)', () => {
     assert.equal(canUpgradeCity(p).ok, true);
     assert.equal(upgradePickCount(p), UPGRADE_PICKS);
 
-    const next = applyCityUpgrade(p, T0, ['academy', 'hospital', 'forge']);
+    const next = applyCityUpgrade(p, T0, ['academy', 'farm', 'forge']);
     assert.equal(next.cityLevel, 2);
     assert.equal(next.materials, 2, '재료를 정확히 그만큼 낸다');
     for (const b of BUILDINGS) {
-      const up = ['academy', 'hospital', 'forge'].includes(b.id) ? 1 : 0;
+      const up = ['academy', 'farm', 'forge'].includes(b.id) ? 1 : 0;
       assert.equal(buildingLevel(next, b.id), buildingLevel(p, b.id) + up, b.name);
     }
     // 고르지 않은 건물이 정하는 값은 그대로다
     assert.equal(poolCap(next), poolCap(p), '캐릭터 풀은 궁궐이 정한다');
     assert.equal(grainCap(next), grainCap(p), '군량 상한은 병영이 정한다');
-    assert.equal(grainPerHour(next), grainPerHour(p), '생산량은 농지가 정한다');
     assert.equal(next.grain, 20, '가진 군량은 그대로다');
   });
 
@@ -304,13 +303,16 @@ describe('증축 (GDD §5)', () => {
     assert.deepEqual(PALACE_FORCED_LEVELS, [3, 5, 7, 9]);
     for (let from = 1; from <= 10; from++) {
       const p = stocked(city({ cityLevel: from, materials: 999 }));
-      const want = [3, 5, 7, 9].includes(from + 1) ? ['palace'] : [];
+      const want = from === 1 ? ['academy', 'farm', 'forge'] : [3, 5, 7, 9].includes(from + 1) ? ['palace'] : [];
       assert.deepEqual(forcedUpgradePicks(p), want, `Lv${from} → ${from + 1}`);
     }
     const p = stocked(city({ cityLevel: 2, materials: 999 }));
     const code = (picks: string[]): string => { const c = checkUpgradePicks(p, picks); return c.ok ? 'ok' : c.code ?? 'none'; };
     assert.equal(code(['farm', 'academy', 'forge']), 'city.forcedPick', '궁궐을 빼면 막는다');
     assert.equal(code(['palace', 'academy', 'forge']), 'ok');
+    // 첫 증축의 셋은 정해져 있다 — 농지 · 대장간 · 태학 (2026-12-17 기획자)
+    const one = checkUpgradePicks(stocked(city({ cityLevel: 1, materials: 999 })), ['farm', 'academy', 'market']);
+    assert.equal(one.ok ? 'ok' : one.code, 'city.forcedPick');
     // 궁궐이 이미 최대면 강제가 없다
     assert.deepEqual(forcedUpgradePicks({ ...p, buildings: { ...p.buildings, palace: 5 } }), []);
     // 네 번 다 궁궐을 고르면(나머지는 아무거나) 도시 Lv9에 궁궐 Lv5 — 장수 260명이 다 앉는다
@@ -338,7 +340,7 @@ describe('증축 (GDD §5)', () => {
   it('**농지를 올리는 증축이** 옛 요율로 먼저 정산하고 넘어간다 ★', () => {
     // 정산을 안 하고 올리면 농지 없이 논 세 시간이 새 요율(2/h)로 계산된다
     const p = stocked(city({ grain: 0, materials: 999 }));
-    const next = applyCityUpgrade(p, T0 + 3 * MS_PER_HOUR, ['farm', 'academy', 'hospital']);
+    const next = applyCityUpgrade(p, T0 + 3 * MS_PER_HOUR, ['farm', 'academy', 'forge']);
     assert.equal(next.grain, 3, '농지 없던 세 시간은 3이다 (6이 아니다)');
     assert.equal(syncGrain(next, T0 + 4 * MS_PER_HOUR).grain, 5, '그 뒤 한 시간은 농지 Lv1 요율로 2다');
   });

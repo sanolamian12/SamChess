@@ -42,6 +42,7 @@ import {
 import { MATCH_LOG_CAP, OPPONENT_KINDS, emptyTally } from './records.ts';
 import { SORTIE_TUTORIALS, isTutorialId } from './tutorial.ts';
 import { readGuide } from './guide.ts';
+import { readGuideGifts } from './guideGift.ts';
 import { readMilestones } from './milestone.ts';
 import { PIECE_TYPES } from './roster.ts';
 import { SQUAD_SLOTS, slotOf } from './squads.ts';
@@ -202,7 +203,8 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   // 누적 승리 (2026-11-14) — 빠뜨리면 읽을 때마다 버려져 증축 조건이 전적의 승리 합으로 물러난다
   if (typeof raw.battleWins === 'number' && Number.isFinite(raw.battleWins)) profile.battleWins = Math.max(0, Math.floor(raw.battleWins));
   // 첫 승리 선물 (2026-12-16) — **빠뜨리면 읽을 때마다 버려져 또 받는다**
-  if (typeof raw.firstWinGiftAt === 'number' && Number.isFinite(raw.firstWinGiftAt)) profile.firstWinGiftAt = raw.firstWinGiftAt;
+  const guideGifts = readGuideGifts(raw.guideGifts, raw.firstWinGiftAt);
+  if (guideGifts) profile.guideGifts = guideGifts;
   const milestones = readMilestones(raw.milestones);
   if (milestones) profile.milestones = milestones;
   // AI 단계전(2026-12-01) — 필드가 더해질 뿐이라 버전을 안 올린다. **여기 없으면 읽을 때마다 버려져 1단계로 돌아간다**
@@ -851,6 +853,7 @@ function readRaid(raw: unknown): RaidState | undefined {
   if (raw.loot !== undefined) out.loot = Math.max(0, Math.floor(num(raw.loot, 0)));
   if (raw.settledAt !== undefined) out.settledAt = Math.max(0, Math.floor(num(raw.settledAt, 0)));
   if (raw.auto === true) out.auto = true;
+  if (raw.first === true) out.first = true;
   if (isRecord(raw.rewards)) {
     const r = raw.rewards;
     out.rewards = {

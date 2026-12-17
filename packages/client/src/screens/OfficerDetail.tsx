@@ -17,7 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
   canLevelUp, cardsToLevelUp, freeRooms, heldFor, hospitalRooms, injuryHealsAt, injuryPenaltyOf, isHealing, isInjured, nextRoomFreeAt, officerDuty, officerLevelCap,
-  officerRankRows, guideCue, pendingGuide,
+  officerRankRows, guideCue, lessonOfficer, levelLesson, pendingGuide,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
@@ -72,13 +72,15 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
   // 지닌 것 · 들 수 있는 장수인가 — 첫 전투 아이템의 길이 본다(2026-12-17)
   const heldId = heldFor(held?.profile ?? profile, officer) ?? '';
   const duty = officerDuty(held?.profile ?? profile, officer);
-  const guideAt = !guide || !row || managing ? null : picking ? 'heldPick' as const : 'officerCard' as const;
-  const guideCtx = { emperor: row?.grade === 'E', canHold: duty !== 'defense' && duty !== 'guard', held: heldId !== '' };
+  // 첫 강화의 장수다 — 강화 판도 안내한다(오른 뒤 축하 무대가 서 있는 동안은 거둔다, 2026-12-17 기획자)
+  const lesson = lessonOfficer(profile) === officer;
+  const guideAt = !guide || !row ? null : managing ? (lesson ? 'levelUp' as const : null) : picking ? 'heldPick' as const : 'officerCard' as const;
+  const guideCtx = { emperor: row?.grade === 'E', canHold: duty !== 'defense' && duty !== 'guard', held: heldId !== '', lesson };
   // 장수 상세를 처음 열었다 — 파트마다 한 마디(2026-11-14 기획자). 레벨/스킬 관리 · 아이템 고르기를 연 동안은 미룬다
   const cardGuide = useGuide(
     profile, onChange,
     guideAt && pendingGuide(profile, guideAt, guideCtx),
-    `${guideAt ?? 'card'}-${officer}`,
+    `${guideAt ?? 'card'}-${officer}`, {}, managing && levelLesson(profile) !== 'lead',
   );
   useCue(guideAt && guideCue(profile, guideAt, guideCtx));
 
@@ -143,6 +145,7 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
         itemsLook={itemsLook}
         onLevels={() => setManaging(true)}
         levelsEligible={eligible}
+        levelsNeed={need}
         levelsNote={managing ? null : levelsNote}
         {...(injury ? { injury } : {})}
         {...(action ? { action } : {})}

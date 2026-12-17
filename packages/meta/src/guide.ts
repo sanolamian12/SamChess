@@ -60,6 +60,11 @@
  * 첫 선전포고     war.call → war.inbox               어느 화면에서든 → 병영의 선전포고 판
  * 같은 장수의 카드  merc.dup                           용병 시장
  * 궁궐이 가득 찼다  merc.full → main · palace · city.full
+ *
+ * **시나리오 4 ~ 6** (2026-12-17 기획자) — 첫 증축 → 첫 강화 → 마을과 첫 도적떼. 선물 둘은 우편으로 온다(`guideGift.ts`)
+ * ④ 첫 증축    result.gift → city.gift(우편) → city.giftGo → palace.upgrade → city.upgrade → upgrade.pick(건물 일곱 소개 · 농지 · 대장간 · 태학) → city.upgraded
+ * ⑤ 첫 강화    city.lv2 → level.gift(우편) → main.level → palace.level → officers.level → card.level → levelUp.pick → card.leveled
+ * ⑥ 마을       town.open([마을로]는 ⑤가 끝나야 선다 — `townHeld`) → town.enter → raid.first → raid.guard → raid.pick → raid.ready → raid.go → raid.auto → raid.after
  * ```
  *
  * - **본 것만 저장한다** — `PlayerProfile.guide`. 보상이 없고 건너뛰어 얻는 것도 없어 **클라이언트 소유**다
@@ -72,7 +77,8 @@
  */
 
 import { buildingLevel, canUpgradeCity, hasEmperor } from './city.ts';
-import { firstWinGiftReady } from './firstWinGift.ts';
+import { guideGiftDue, guideGiftWaiting } from './guideGift.ts';
+import { firstRaidWaiting, guardsOf, raidActive, raidAutoForecast } from './raid.ts';
 import { collectionOf, collectionRows } from './collection.ts';
 import { allOfficersMilestone, fanOfficerEligible } from './milestone.ts';
 import { canLevelUp, poolSeatsFree } from './profile.ts';
@@ -82,7 +88,7 @@ import { marketOwnedCount } from './market.ts';
 import { attackSquadOf } from './squads.ts';
 import { BASICS_TAB, tutorialStatus } from './tutorial.ts';
 import { buildingById } from '@samchess/data';
-import type { PieceType } from '@samchess/rules';
+import type { OfficerId, PieceType } from '@samchess/rules';
 import type { PlayerProfile } from './types.ts';
 
 /** 도시 레벨 안내가 나오는 레벨 — pptx 115 · 116쪽 */
@@ -160,6 +166,10 @@ export const GUIDE_IDS = [
   // 더 찾은 여섯 (2026-12-17 기획자) — 머리말의 표
   'main.defeat', 'grain.short', 'goods.grain', 'main.defense', 'defense.list', 'war.call', 'war.inbox', 'merc.dup',
   'merc.full', 'main.full', 'palace.full', 'city.full',
+  // 시나리오 4 ~ 6 (2026-12-17 기획자) — 머리말의 세 줄기
+  'result.gift', 'upgrade.pick', 'city.upgraded',
+  'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level', 'levelUp.pick', 'card.leveled',
+  'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'raid.after',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -177,6 +187,8 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'merc.complete', 'main.complete', 'board.complete', 'collection.complete', 'collection.cardComplete', 'collection.completeEnd',
   'market.bought', 'storage.pick', 'storage.revoked', 'main.items', 'officers.items', 'card.items', 'card.itemHeld',
   'main.defeat', 'main.defense', 'war.call', 'merc.full', 'main.full', 'palace.full',
+  'result.gift', 'city.upgraded', 'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level',
+  'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto',
 ]);
 
 /**
@@ -188,6 +200,8 @@ export const GUIDE_SCREENS = [
   'collection', 'ranking', 'storagePick', 'heldPick', 'collectionCard',
   // 앱이 세우는 것 — 머리 줄의 방어 기록 팝업 · 선전포고의 부름과 판
   'defense', 'warCall', 'warInbox',
+  // 증축 고르기 판 · 강화 판 · 농지의 보초병 배치 · 보초병 고르기 · 도적단 퇴치 (2026-12-17)
+  'cityUpgrade', 'levelUp', 'farmGuards', 'guardPick', 'raidPrep',
 ] as const;
 export type GuideScreen = typeof GUIDE_SCREENS[number];
 
@@ -236,6 +250,11 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'main.defeat': 'main', 'grain.short': 'barracks', 'goods.grain': 'marketGoods', 'main.defense': 'main', 'defense.list': 'defense',
   'war.call': 'warCall', 'war.inbox': 'warInbox', 'merc.dup': 'marketMerc',
   'merc.full': 'marketMerc', 'main.full': 'main', 'palace.full': 'palace', 'city.full': 'city',
+  'result.gift': 'result', 'upgrade.pick': 'cityUpgrade', 'city.upgraded': 'city',
+  'level.gift': 'main', 'main.level': 'main', 'palace.level': 'palace', 'officers.level': 'officers', 'card.level': 'officerCard',
+  'levelUp.pick': 'levelUp', 'card.leveled': 'officerCard',
+  'raid.first': 'building', 'raid.guard': 'farmGuards', 'raid.pick': 'guardPick', 'raid.ready': 'farmGuards', 'raid.weak': 'farmGuards',
+  'raid.go': 'building', 'raid.auto': 'raidPrep', 'raid.after': 'building',
 };
 
 /**
@@ -284,11 +303,15 @@ export function nextTourStop(profile: PlayerProfile): TourStop | null {
  * **지금 이끄는 길 하나** — 화면마다 따로 정하면 메인은 궁궐을, 장터는 대자보를 가리키는 일이 생긴다. 넷 다 저장하지 않고
  * 들은 안내와 계정에서 낸다. 차례는 황제 → 아이템(이미 걷는 중인 길) → 컬렉션 → 궁궐의 빈자리다. 둘러보는 동안은 건물이 잠겨 있어 기다린다.
  */
-export type GuideQuest = 'emperor' | 'items' | 'register' | 'complete' | 'full';
+export type GuideQuest = 'emperor' | 'level' | 'items' | 'register' | 'complete' | 'full';
 
 export function guideQuest(profile: PlayerProfile): GuideQuest | null {
   if (tourActive(profile)) return null;
   if (hasEmperor(profile) && !guideSeen(profile, 'card.emperor')) return 'emperor';
+  // 첫 강화 — 선물이 오가는 동안에는 다른 길로 이끌지 않는다 (2026-12-17)
+  const level = levelLesson(profile);
+  if (level === 'lead') return 'level';
+  if (level === 'send' || level === 'mail') return null;
   // 장수 쪽에서 들리는 법 — 보관함에서 지급 · 회수를 해 본 뒤에
   if (guideSeen(profile, 'storage.revoked') && !guideSeen(profile, 'items.end') && marketOwnedCount(profile) > 0) return 'items';
   const clx = collectionQuest(profile);
@@ -297,6 +320,48 @@ export function guideQuest(profile: PlayerProfile): GuideQuest | null {
   // 용병 시장에서 「궁궐이 커지면 자리가 늘어난다」를 들은 뒤에만 이끈다
   return poolFull(profile) && guideSeen(profile, 'merc.full') && !guideSeen(profile, 'city.full') ? 'full' : null;
 }
+
+/**
+ * **첫 강화의 길** (2026-12-17 기획자, 시나리오 5) — 도시 Lv2에서 S급 카드 선물로 시작해 그 장수를 한 번 올리면 끝난다.
+ *
+ * | 값 | 뜻 |
+ * |---|---|
+ * | `send` | 선물을 아직 안 보냈다 — 메인에 오면 서버가 보낸다 |
+ * | `mail` | 우편에 와 있다 |
+ * | `lead` | 받았고 올릴 수 있다 — 궁궐 → 장수 일람 → 그 장수 → [강화] |
+ * | `done` | 올렸다 — 축하(`card.leveled`)만 남았다 |
+ *
+ * S급이 없거나 카드를 다른 데 써 버려 못 올리면 `null`이다 — 길이 막힌 채 마을이 잠겨 있지 않게.
+ */
+export function levelLesson(profile: PlayerProfile): 'send' | 'mail' | 'lead' | 'done' | null {
+  if (profile.cityLevel !== 2 || guideSeen(profile, 'card.leveled')) return null;
+  const gift = profile.guideGifts?.levelUp;
+  if (!gift) return guideGiftDue(profile) ? 'send' : null;
+  const officer = gift.officer as OfficerId | undefined;
+  const inst = officer ? profile.roster[officer] : undefined;
+  if (!officer || !inst) return null;
+  if (inst.level > (gift.level ?? 1)) return 'done';
+  if (!gift.claimed) return 'mail';
+  return canLevelUp(profile, officer).ok ? 'lead' : null;
+}
+
+/** 첫 강화에 카드를 받은 장수 */
+export const lessonOfficer = (profile: PlayerProfile): OfficerId | null => (profile.guideGifts?.levelUp?.officer as OfficerId | undefined) ?? null;
+
+/** **[마을로]를 아직 감추나** — 첫 강화가 끝난 뒤에 보인다 (2026-12-17 기획자, 시나리오 6). 이미 [마을로]를 배운 계정에서는 도로 감추지 않는다 */
+export const townHeld = (profile: PlayerProfile): boolean => {
+  if (guideSeen(profile, 'town.open')) return false;
+  const lesson = levelLesson(profile);
+  return lesson !== null && lesson !== 'done';
+};
+
+/** 첫 강화를 마쳤고 산 너머에 지은 것이 있는데 아직 [마을로]를 안 배웠다 — 메인으로 나오게 이끈다 */
+export const townDue = (profile: PlayerProfile): boolean =>
+  guideSeen(profile, 'card.leveled') && !guideSeen(profile, 'town.open') && GUIDE_BUILDINGS.some((b) => buildingLevel(profile, b) > 0);
+
+/** 첫 도적떼에 세운 보초병이 이긴다고 보는가 — 아무도 안 세웠으면 `null` */
+const firstGuards = (profile: PlayerProfile): 'strong' | 'weak' | null =>
+  guardsOf(profile).length === 0 ? null : raidAutoForecast(profile)?.win ? 'strong' : 'weak';
 
 /** 궁궐에 빈자리가 하나도 없고, 궁궐을 더 키울 수 있다 — 장수 모집이 모두 막힌다 */
 const poolFull = (profile: PlayerProfile): boolean =>
@@ -314,7 +379,7 @@ export const defenseLead = (profile: PlayerProfile): boolean =>
 
 /** 첫 증축의 길이 열려 있나 — 자재만 모자라(첫 승리 선물) 곧 열리는 것까지 */
 const firstGrowthOpen = (profile: PlayerProfile): boolean =>
-  profile.cityLevel === 1 && (growthCue(profile) !== null || firstWinGiftReady(profile));
+  profile.cityLevel === 1 && (growthCue(profile) !== null || guideGiftDue(profile) !== null || guideGiftWaiting(profile, 'firstWin'));
 
 /**
  * 컬렉션의 길 — **처음 한 번씩**이다. 스스로 이미 등록(완성)해 본 계정에는 안 나온다. 한 컬렉션이 둘 다 되면 등록이 먼저이고,
@@ -351,8 +416,17 @@ export function mainLead(profile: PlayerProfile): 'palace' | 'board' | null {
   if (defenseLead(profile)) return null;
   const quest = guideQuest(profile);
   if (quest) return quest === 'register' || quest === 'complete' ? 'board' : 'palace';
+  // 우편에 선물이 와 있으면 우편 단추가 먼저다 (2026-12-17)
+  if (giftInMail(profile) || townNext(profile)) return null;
   return growthCue(profile) ? 'palace' : null;
 }
+
+/** 안내의 선물이 우편에 와 있다 — 첫 증축의 자재 · 첫 강화의 카드 */
+const giftInMail = (profile: PlayerProfile): boolean =>
+  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail';
+
+/** [마을로]를 누르라고 했고 아직 안 가 봤다 */
+const townNext = (profile: PlayerProfile): boolean => guideSeen(profile, 'town.open') && !guideSeen(profile, 'town.enter');
 
 /**
  * **지금 화면에서 다음에 누를 곳** — 말이 끝난 뒤에도 그 일을 할 때까지 초록으로 남는 표지 (2026-12-16 기획자). 계정에서 내므로
@@ -363,14 +437,31 @@ export type GuideCue =
   | 'goldDoor' | 'mercDoor' | 'goodsDoor' | 'itemsDoor' | 'collectionDoor' | 'rankingDoor' | 'tutorialDoor' | 'prepareDoor'
   // 도중에 만날 수 있는 일 (2026-12-17)
   | 'emperorRow' | 'freeRow' | 'storageDoor' | 'storeItem' | 'storeHeld' | 'pickFree' | 'askOk' | 'cardItems' | 'heldCell' | 'heldRevoke' | 'heldDone'
-  | 'defenseBtn';
+  | 'defenseBtn'
+  // 시나리오 4 ~ 6 (2026-12-17)
+  | 'mail' | 'gate' | 'farmHot' | 'levelRow' | 'cardLevels' | 'guardsOpen' | 'guardSlot' | 'guardRow' | 'guardsBack' | 'raidOpen' | 'raidFight';
 
 /** 길 넷의 다음 누를 곳 — 컬렉션 목록의 줄은 안 단다(그 줄은 이미 노랑 · 초록으로 빛나고, 그 색을 방금 설명했다) */
 function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext): GuideCue | null {
   const heard = (id: GuideId): boolean => guideSeen(profile, id);
   const quest = guideQuest(profile);
   switch (screen) {
-    case 'main': return defenseLead(profile) ? 'defenseBtn' : null;
+    case 'main':
+      if (ctx.view === 'ext') return heard('town.enter') && firstRaidWaiting(profile.raid) ? 'farmHot' : null;
+      return defenseLead(profile) ? 'defenseBtn' : giftInMail(profile) ? 'mail' : townNext(profile) ? 'gate' : null;
+    // 첫 증축이 끝났다 — 메인에서 다음 선물이 기다린다 · 첫 강화를 마쳤다 — 메인에서 마을로
+    case 'city': return heard('city.upgraded') && levelLesson(profile) === 'send' ? 'homeBtn' : null;
+    case 'building': {
+      if (ctx.building !== 'farm' || !firstRaidWaiting(profile.raid) || !heard('raid.first')) return null;
+      return firstGuards(profile) === 'strong' ? 'raidOpen' : 'guardsOpen';
+    }
+    case 'farmGuards': {
+      if (!firstRaidWaiting(profile.raid)) return null;
+      const guards = firstGuards(profile);
+      return guards === 'strong' ? (heard('raid.ready') ? 'guardsBack' : null) : guards === null && heard('raid.guard') ? 'guardSlot' : null;
+    }
+    case 'guardPick': return firstRaidWaiting(profile.raid) && heard('raid.pick') ? 'guardRow' : null;
+    case 'raidPrep': return firstRaidWaiting(profile.raid) && heard('raid.auto') ? 'raidFight' : null;
     case 'marketMerc': {
       const q = mercQuest(profile);
       return (q && heard(`merc.${q}`)) || (quest === 'full' && !heard('main.full')) ? 'homeBtn' : null;
@@ -380,11 +471,17 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
       if (!itemLesson(profile)) return quest === 'items' && !heard('main.items') ? 'homeBtn' : null;
       return carriedAny(profile) ? (heard('storage.given') ? 'storeHeld' : null) : heard('storage.item') ? 'storeItem' : null;
     case 'storagePick': return itemLesson(profile) && heard('storage.pick') ? 'pickFree' : null;
-    case 'palace': return quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' ? 'officersDoor'
+    case 'palace': return quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' || quest === 'level' ? 'officersDoor'
+      : townDue(profile) ? 'homeBtn'
       : quest === 'full' && heard('palace.full') ? 'cityDoor' : null;
     case 'officers': return quest === 'emperor' ? (heard('officers.emperor') ? 'emperorRow' : null)
+      : quest === 'level' ? (heard('officers.level') ? 'levelRow' : null)
+      : townDue(profile) ? 'homeBtn'
       : quest === 'items' && heard('officers.items') ? 'freeRow' : null;
-    case 'officerCard': return quest === 'items' && ctx.canHold && heard('card.items') && !heard('held.revoke') ? 'cardItems' : null;
+    case 'officerCard':
+      if (ctx.lesson && quest === 'level') return heard('card.level') ? 'cardLevels' : null;
+      if (ctx.lesson && townDue(profile)) return 'cardClose';
+      return quest === 'items' && ctx.canHold && heard('card.items') && !heard('held.revoke') ? 'cardItems' : null;
     case 'heldPick':
       if (quest !== 'items') return null;
       if (ctx.held) return heard('held.revoke') ? 'heldRevoke' : heard('held.pick') && !heard('card.itemHeld') ? 'heldDone' : null;
@@ -459,6 +556,10 @@ export function markGuideSeen(profile: PlayerProfile, id: GuideId): PlayerProfil
   if (lv !== null) for (const l of CITY_GUIDE_LEVELS) if (l < lv) ids.push(`city.lv${l}`);
   // 첫 승리 선물의 둘째 마디가 「증축할 채비가 갖추어졌다 · 궁궐로」다 — 같은 말(`city.ready`)을 잇지 않는다
   if (id === 'city.giftGo') ids.push('city.ready');
+  if (id === 'result.gift') ids.push('result.home');
+  // 첫 강화를 따라 해 봤다 — 궁궐의 소개(증축 · 강화)와 「레벨업할 수 있다」는 같은 이야기다. 농지도 첫 도적떼로 배웠다 (2026-12-17)
+  if (id === 'card.leveled') ids.push('palace.grow', 'officer.levelup');
+  if (id === 'raid.after') ids.push('building.farm');
   const fresh = ids.filter((g) => !guideSeen(profile, g));
   if (fresh.length === 0) return profile;
   return { ...profile, guide: { seen: [...(profile.guide?.seen ?? []), ...fresh] } };
@@ -506,6 +607,10 @@ export interface GuideContext {
   lost?: boolean;
   attacks?: number;
   dup?: boolean;
+  /** 첫 강화의 장수다(`lessonOfficer`) — 장수 상세 · 강화 판 (2026-12-17) */
+  lesson?: boolean;
+  /** 첫 도적떼의 결말을 보고 [확인]을 눌렀다 — 도적단 퇴치 화면만 안다 (2026-12-17) */
+  fought?: boolean;
 }
 
 /** 방침을 정하는 차례 — 수성군에 있는 기물만 이 차례로 한 걸음씩 (2026-12-16 기획자) */
@@ -570,12 +675,27 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'officer.card')) return 'officer.card';
       const quest = guideQuest(profile);
       if (quest === 'emperor') return ctx.emperor ? 'card.emperor' : null;
+      if (ctx.lesson && levelLesson(profile) === 'done') return 'card.leveled';
+      if (quest === 'level') return ctx.lesson ? once(profile, 'card.level') : null;
       if (quest !== 'items') return null;
       // 들려 보고 거둬 봤으면 끝 마디 — 거두지 않고 닫았어도
       if (guideSeen(profile, 'held.revoke')) return 'items.end';
       if (!ctx.canHold) return null;
       return once(profile, 'card.items') ?? (ctx.held && guideSeen(profile, 'held.pick') ? once(profile, 'card.itemHeld') : null);
     }
+    case 'levelUp': return ctx.lesson && guideQuest(profile) === 'level' ? once(profile, 'levelUp.pick') : null;
+    // 증축 고르기 판 — 첫 증축에서 건물 일곱을 하나씩 소개한다 (2026-12-17 기획자)
+    case 'cityUpgrade': return profile.cityLevel === 1 ? once(profile, 'upgrade.pick') : null;
+    // 첫 도적떼 (2026-12-17 기획자) — 빈 자리를 누르라 → 이 장수가 좋다 → 나가서 싸우라
+    case 'farmGuards': {
+      if (!firstRaidWaiting(profile.raid)) return null;
+      const guards = firstGuards(profile);
+      return once(profile, guards === null ? 'raid.guard' : guards === 'strong' ? 'raid.ready' : 'raid.weak');
+    }
+    case 'guardPick': return firstRaidWaiting(profile.raid) ? once(profile, 'raid.pick') : null;
+    // 물리치고 [확인]을 누르면 그 자리에서 이어 말한다 — 전투 방식 판을 [직접 전투]로 펴 놓고 (2026-12-17 기획자)
+    case 'raidPrep': return ctx.fought ? (profile.raid?.first && !raidActive(profile.raid) ? once(profile, 'raid.after') : null)
+      : firstRaidWaiting(profile.raid) && firstGuards(profile) !== null ? once(profile, 'raid.auto') : null;
     // 아이템 설정 판 — 빈손이면 고르는 법, 들고 있으면(들려 보고 다시 열었거나 이미 들고 있던 장수) 거두는 법
     case 'heldPick':
       if (guideQuest(profile) !== 'items') return null;
@@ -621,6 +741,12 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'building': {
       const b = ctx.building;
       if (!b || !(GUIDE_BUILDINGS as readonly string[]).includes(b)) return null;
+      if (b === 'farm' && profile.raid?.first) {
+        // 첫 도적떼 — 농지 소개보다 이것이 먼저다. 물리친 뒤에 도적단이 어떤 것인지 일러 준다
+        if (!raidActive(profile.raid)) return once(profile, 'raid.after');
+        if (!firstRaidWaiting(profile.raid)) return null;
+        return once(profile, 'raid.first') ?? (firstGuards(profile) === 'strong' ? once(profile, 'raid.go') : null);
+      }
       // 안 지은 건물에 들어가면(「아직 열리지 않았다」) 안 나온다 — 강제 입장도 없다
       return buildingLevel(profile, b as GuideBuilding) > 0 ? once(profile, `building.${b as GuideBuilding}`) : null;
     }
@@ -634,7 +760,10 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'sortie': return once(profile, 'sortie.intro');
     case 'sortieFoe': return once(profile, 'sortie.foe');
     // 첫 결과 — 보상 장에서 한 마디, 이어서 마지막 장에서 [도시로]. 둘째는 첫째 바로 다음에만(옛 계정에 뒤늦게 안 나오게)
-    case 'result': return once(profile, 'result.first') ?? (profile.guide?.seen.at(-1) === 'result.first' ? 'result.home' : null);
+    // 증축에 필요한 승리를 채웠으면 「메인에서 선물이 기다린다」가 그 자리를 대신한다 (2026-12-17 기획자)
+    case 'result': return once(profile, 'result.first')
+      ?? (guideGiftDue(profile)?.kind === 'firstWin' && !guideSeen(profile, 'result.gift') ? 'result.gift' : null)
+      ?? (profile.guide?.seen.at(-1) === 'result.first' ? 'result.home' : null);
     case 'palace': {
       if (!guideSeen(profile, 'palace.intro')) return 'palace.intro';
       // 둘러보기 — 장수 상세를 보고 왔으면 도시 관리로 (2026-12-16)
@@ -643,6 +772,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       const quest = guideQuest(profile);
       if (quest === 'emperor') return once(profile, 'palace.emperor');
       if (quest === 'items') return null;
+      if (quest === 'level') return once(profile, 'palace.level');
+      if (townHeld(profile)) return null;
       if (quest === 'full') return once(profile, 'palace.full');
       // 첫 증축의 길 (2026-11-13) — 증축할 채비가 됐으면 [도시 관리]를 누르라고 한 번
       if (growthCue(profile) === 'upgrade') return once(profile, 'palace.upgrade');
@@ -654,6 +785,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'city': {
       // 둘러보기는 채비가 먼저 갖춰졌어도(우편 · 지급) 소개부터 — 안 그러면 궁궐이 안 끝나 다음 건물이 안 열린다
       if (tourActive(profile) && !guideSeen(profile, 'city.intro')) return 'city.intro';
+      // 첫 증축을 마쳤다 — 메인에서 다음 선물이 기다린다 (2026-12-17 기획자)
+      if (levelLesson(profile) === 'send') return once(profile, 'city.upgraded');
       if (guideQuest(profile) === 'full' && guideSeen(profile, 'palace.full')) return 'city.full';
       if (growthCue(profile)) return once(profile, 'city.upgrade');
       // 증축 조건을 아직 못 채웠다 — 무엇을 어디서 채우는지 (2026-11-14). 조건이 이미 찼으면 위의 길이 말한다
@@ -690,7 +823,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'officer.card')) return null;
       if (tourActive(profile)) return once(profile, 'officers.back');
       const quest = guideQuest(profile);
-      if (quest === 'emperor' || quest === 'items') return once(profile, `officers.${quest}`);
+      if (quest === 'emperor' || quest === 'items' || quest === 'level') return once(profile, `officers.${quest}`);
+      if (levelLesson(profile) !== null) return null;
       const ready = Object.keys(profile.roster).some((id) => canLevelUp(profile, id as Parameters<typeof canLevelUp>[1]).ok);
       return ready ? once(profile, 'officer.levelup') : null;
     }
@@ -721,6 +855,15 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   // 둘러보기 — 다음 곳을 한 마디로(처음 한 번). 궁궐은 인사의 마지막 마디가 이미 가리켰다
   const stop = nextTourStop(profile);
   if (stop && stop !== 'palace' && !guideSeen(profile, `tour.${stop}`)) return `tour.${stop}`;
+  // 첫 강화 — 카드가 우편으로 왔다 → 궁궐로. 끝나면 마을로 (2026-12-17 기획자)
+  const lesson = levelLesson(profile);
+  if (lesson === 'mail') return once(profile, 'level.gift');
+  // 선물을 보내는 중이다(서버 왕복) — 다른 말을 먼저 꺼내지 않는다
+  if (!tourActive(profile) && guideGiftDue(profile)) return null;
+  if (lesson === 'lead' && guideQuest(profile) === 'level' && !guideSeen(profile, 'main.level')) return 'main.level';
+  if (extended && !townHeld(profile) && !guideSeen(profile, 'town.open')) return 'town.open';
+  // 첫 승리 선물 — 우편으로 보냈다 (2026-12-17 기획자)
+  if (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) return once(profile, 'city.gift');
   // 첫 부상 (2026-12-17 기획자) — 다치고 처음 메인에 왔을 때. 나으면 자국(`injuredAt`)이 지워지므로 「지금 다친 장수가 있나」와 같다
   if (Object.values(profile.roster).some((o) => o.injuredAt !== undefined) && !guideSeen(profile, 'main.injury')) return 'main.injury';
   // 자리를 비운 사이의 공격 → 첫 패배 (2026-12-17 기획자) — 한 번에 하나, 나머지는 다음에 메인에 왔을 때(`useGuide`의 `NOT_SAME_VISIT`)
@@ -730,14 +873,11 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   }
   const quest = guideQuest(profile);
   if (quest && quest !== 'emperor' && !guideSeen(profile, `main.${quest}`)) return `main.${quest}`;
-  // 첫 승리 선물 (2026-12-16 기획자) — 자재 말고는 첫 증축 조건을 다 채웠다. 첫 마디를 들으면 화면이 서버에서 받고(`firstWinGift.ts`),
-  // 축하 판이 걷히면 둘째 마디가 궁궐을 가리킨다
-  if (firstWinGiftReady(profile)) return once(profile, 'city.gift');
-  if (profile.firstWinGiftAt !== undefined && profile.cityLevel === 1 && canUpgradeCity(profile).ok && !guideSeen(profile, 'city.giftGo')) return 'city.giftGo';
+  // 첫 승리 선물을 받았다 — 궁궐을 가리킨다
+  if (profile.guideGifts?.firstWin?.claimed && profile.cityLevel === 1 && canUpgradeCity(profile).ok && !guideSeen(profile, 'city.giftGo')) return 'city.giftGo';
   // 증축할 채비가 끝났다 — **증축마다 한 번**(2026-11-14 기획자, 10-23의 「처음 한 번」을 뒤집음). 증축하면 `applyCityUpgrade`가
   // 들은 기록에서 이것을 지운다 — 다음 레벨의 조건이 차면 다시 나온다
   if (!guideSeen(profile, 'city.ready') && canUpgradeCity(profile).ok) return 'city.ready';
-  if (extended && !guideSeen(profile, 'town.open')) return 'town.open';
   return null;
 }
 
@@ -901,6 +1041,12 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'grain.short': { chapter: 'barracks' }, 'war.call': { chapter: 'barracks' }, 'war.inbox': { chapter: 'barracks' },
   'goods.grain': { chapter: 'market' }, 'merc.dup': { chapter: 'market' }, 'merc.full': { chapter: 'market' },
   'palace.full': { chapter: 'palace' }, 'city.full': { chapter: 'palace' },
+  'result.gift': { chapter: 'barracks' }, 'upgrade.pick': { chapter: 'palace' }, 'city.upgraded': { chapter: 'palace' },
+  'level.gift': { chapter: 'main', topic: 'tour' }, 'main.level': { chapter: 'main', topic: 'tour' },
+  'palace.level': { chapter: 'palace' }, 'officers.level': { chapter: 'palace' }, 'card.level': { chapter: 'palace' },
+  'levelUp.pick': { chapter: 'palace' }, 'card.leveled': { chapter: 'palace' },
+  'raid.first': { chapter: 'farm' }, 'raid.guard': { chapter: 'farm' }, 'raid.pick': { chapter: 'farm' }, 'raid.ready': { chapter: 'farm' },
+  'raid.weak': { chapter: 'farm' }, 'raid.go': { chapter: 'farm' }, 'raid.auto': { chapter: 'farm' }, 'raid.after': { chapter: 'farm' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

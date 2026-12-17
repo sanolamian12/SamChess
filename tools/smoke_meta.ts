@@ -2292,12 +2292,13 @@ console.log(`✓ 저장 유지 — ${kept}`);
    * 올릴 건물 고르기 (2026-11-23 기획자) — 일곱 줄 · 셋을 골라야 [증축한다]가 켜진다 · 넷째는 안 골라진다.
    * 고른 셋만 한 단계 오르고 나머지는 그대로다 — 「기본값과 같은 값」이 안 되게 **궁궐은 고르지 않는다**(풀이 그대로인지 본다)
    */
-  const PICKS = ['barracks', 'farm', 'academy'] as const;
+  const PICKS = ['academy', 'farm', 'forge'] as const;   // 첫 증축은 이 셋으로 정해져 있다(2026-12-17)
   {
     const rows = await page.$$eval('[data-modal="upgrade"] [data-action="pickBuilding"]', (els) => els.length);
     if (rows !== 7) fail(`증축 팝업의 고르기 줄이 일곱이 아니다 — ${rows}`);
     const off = () => page.$eval('[data-action="upgradeConfirm"]', (b) => (b as HTMLButtonElement).disabled);
-    if (!await off()) fail('아무것도 안 골랐는데 [증축한다]가 눌린다');
+    if (await off()) fail('첫 증축의 셋이 처음부터 골라져 있지 않다');
+    // 정해진 셋은 눌러도 안 빠진다
     for (const id of PICKS) await page.click(`[data-modal="upgrade"] [data-action="pickBuilding"][data-building="${id}"]`);
     await page.click('[data-modal="upgrade"] [data-action="pickBuilding"][data-building="hospital"]');
     const head = await page.$eval('[data-field="pickHead"]', (e) => (e as HTMLElement).dataset['picked']);

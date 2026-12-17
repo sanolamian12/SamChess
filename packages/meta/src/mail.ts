@@ -31,6 +31,7 @@
 import { applyAdjustment, parseAdjustment } from './admin.ts';
 import type { Adjustment } from './admin.ts';
 import { grainCap } from './city.ts';
+import { claimGuideGift } from './guideGift.ts';
 import { ownedOfficers, poolSeatsFree } from './profile.ts';
 import type { MailboxEntry, MetaResult, PlayerProfile } from './types.ts';
 
@@ -240,5 +241,6 @@ export function claimMail(profile: PlayerProfile, mail: Mail, nowMs: number):
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : '받으실 수 없습니다', code: 'mail.cannotApply' };
   }
+  next = claimGuideGift(next, mail.id);
   return { ok: true, profile: withEntry(next, { id: mail.id, exp: mail.expiresAt, claimed: true }, nowMs), grainLost };
 }

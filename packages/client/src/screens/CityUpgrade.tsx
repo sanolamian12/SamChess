@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, upgradeCost, upgradePickCount,
+  applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, pendingGuide, upgradeCost, upgradePickCount,
 } from '@samchess/meta';
 import type { BuildingRow, PlayerProfile } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
@@ -28,6 +28,7 @@ import { BuildingPeek, nextBuilding } from './BuildingPeek.tsx';
 import { LEVEL_BADGE_MAX } from '../ui/levelBadge.ts';
 import { BuildingIcon, GameIcon } from './GameIcon.tsx';
 import { buildingNameText } from './buildingText.ts';
+import { useGuide } from './useGuide.tsx';
 import { useAllLangLayout } from './useAllLangLayout.ts';
 
 /** 방금 끝난 증축 — 오른 도시 레벨과 함께 오른 건물(서버가 준 계정에서 읽은 새 레벨) */
@@ -121,7 +122,7 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
 
       {layer(<>
         {asking && cost !== null && (
-          <UpgradeModal profile={profile} cue={cue} onClose={() => setAsking(false)} onConfirm={commit} />
+          <UpgradeModal profile={profile} cue={cue} onChange={onChange} onClose={() => setAsking(false)} onConfirm={commit} />
         )}
 
         {/* 증축이 끝났다 — 확인을 누르면 Lv가 오른 판때기가 드러난다. 팝업 뒤의 화면은 **이미 새 값**이다(`onChange`가 먼저 갔다) */}
@@ -152,14 +153,17 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
  * [보기]는 **오른 뒤의** 건물 한 장(`BuildingPeek`의 `future` — 지금 형편 줄은 뺀다). 되돌릴 수 없고 값이 나가는 한 수라 한 번 묻는다.
  * 황궁으로 오르는 증축은 고르지 않는다 — 목록 대신 「모든 건물이 최대 레벨이 된다」 한 줄.
  */
-function UpgradeModal({ profile, cue, onClose, onConfirm }: {
+function UpgradeModal({ profile, cue, onChange, onClose, onConfirm }: {
   /** 첫 증축의 길이면 [증축한다]도 빛난다(2026-11-13 기획자) */
-  profile: PlayerProfile; cue: boolean; onClose: () => void; onConfirm: (picks: BuildingId[]) => void;
+  profile: PlayerProfile; cue: boolean;
+  /** 안내를 들었다고 적는다 */
+  onChange: (next: PlayerProfile) => void;
+  onClose: () => void; onConfirm: (picks: BuildingId[]) => void;
 }): React.JSX.Element {
   const level = profile.cityLevel;
   const need = upgradePickCount(profile);
   const rows = buildingRows(profile);
-  // 홀수 레벨로 오르는 증축은 궁궐이 처음부터 골라져 있고 뺄 수 없다(2026-11-24 기획자 — `forcedUpgradePicks`)
+  // 첫 증축은 셋이, 홀수 레벨로 오르는 증축은 궁궐이 처음부터 골라져 있고 뺄 수 없다(2026-11-24 기획자 — `forcedUpgradePicks`)
   const forced = forcedUpgradePicks(profile);
   const [picks, setPicks] = useState<BuildingId[]>(forced);
   /** [보기]로 연 건물 — 오른 뒤의 한 장 */
@@ -172,8 +176,11 @@ function UpgradeModal({ profile, cue, onClose, onConfirm }: {
   const listRef = useRef<HTMLDivElement>(null);
   useAllLangLayout([{ box: listRef, rows: ':scope > .cty-up-row' }], JSON.stringify([need, rows.map((x) => [x.id, x.level])]));
   const ready = picks.length === need;
+  // 첫 증축 — 건물을 하나씩 소개한다. 올릴 셋(농지 · 대장간 · 태학)은 처음부터 골라져 있다 (2026-12-17 기획자)
+  const guide = useGuide(profile, onChange, cue ? pendingGuide(profile, 'cityUpgrade') : null, 'cityUpgrade', {}, peek !== null);
   const peeked = peek ? nextBuilding(profile, peek) : null;
   return (
+    <>
     <div className="lvp-back cty-up-back" data-modal="upgrade" onClick={onClose}>
       <div className="place-panel lvp-modal cty-up" onClick={(e) => e.stopPropagation()}>
         <h3 className="lvp-title cty-up-ttl" data-field="what" data-to={level + 1}>
@@ -221,7 +228,7 @@ function UpgradeModal({ profile, cue, onClose, onConfirm }: {
           </>
         )}
         <div className="lv-acts cty-acts">
-          <button className="btn primary wide" data-action="upgradeConfirm" data-guide-cue={cue && ready ? '' : undefined}
+          <button className="btn primary wide" data-action="upgradeConfirm" data-guide-cue={cue && ready && !guide.active ? '' : undefined}
             disabled={!ready} onClick={() => onConfirm(picks)}>
             {t('city.upgrade.ok')}
           </button>
@@ -237,6 +244,8 @@ function UpgradeModal({ profile, cue, onClose, onConfirm }: {
         </div>
       )}
     </div>
+    {guide.node}
+    </>
   );
 }
 

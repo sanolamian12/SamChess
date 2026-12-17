@@ -85,16 +85,16 @@ const DODGE_GAP = 10;
  * 깔렸다(눈 확인에서 잡았다). 덮으면 그 자리 **바로 위**로, 위에 자리가 없으면 **바로 아래**로. 안 덮으면 `null`(제자리).
  * 제자리 기준으로 재므로 이미 비켜 선 말풍선이 제자리로 돌아오려다 다시 덮는 흔들림이 없다.
  */
-function dodge(frame: HTMLElement, bubble: HTMLElement | null, target: Element | null): number | null {
-  if (!bubble || !target) return null;
+function dodge(frame: HTMLElement, bubble: HTMLElement | null, targets: Element[]): number | null {
+  if (!bubble) return null;
   const f = frame.getBoundingClientRect();
-  const r = target.getBoundingClientRect();
-  if (r.width === 0 && r.height === 0) return null;
+  const rects = targets.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
+  if (rects.length === 0) return null;
   const h = bubble.offsetHeight;
   const homeBottom = f.width * BUBBLE_BOTTOM;
   const homeTop = f.height - homeBottom - h;
-  const top = r.top - f.top;
-  const bottom = r.bottom - f.top;
+  const top = Math.min(...rects.map((r) => r.top)) - f.top;
+  const bottom = Math.max(...rects.map((r) => r.bottom)) - f.top;
   if (bottom <= homeTop || top >= f.height - homeBottom) return null;
   const head = f.width * 0.18;   // 머리 줄(제목 · 기어)은 덮지 않는다
   if (top - DODGE_GAP - h >= head) return f.height - (top - DODGE_GAP);
@@ -211,6 +211,8 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
   const select = phase === 'in' ? (lines[idx]?.select ?? (spot ? SPOT_SELECTOR[spot] : '')) : '';
   /** 가리킨 자리를 덮어도 제자리에 선다 (2026-12-16 기획자) */
   const stay = lines[idx]?.home === true;
+  /** 덮지 말아야 할 곳 — 빛나는 자리보다 넓다 */
+  const clear = phase === 'in' ? lines[idx]?.clear ?? '' : '';
   const bubbleRef = useRef<HTMLDivElement>(null);
   /** 말풍선의 바닥 높이(px, 프레임 아래에서) — 가리킨 자리가 말풍선 밑에 깔리면 비켜 선다. `null`이면 제자리(CSS) */
   const [bubbleBottom, setBubbleBottom] = useState<number | null>(null);
@@ -218,7 +220,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
     const frame = document.getElementById('frame');
     // 한 마디 안내는 가리킬 자리가 없다 — 대신 **떠 있는 팝업을 덮지 않게** 비켜 선다(팝업 위에 서므로 [닫기] 같은 단추를 가렸다, 2026-11-19 war_ux)
     const sayMode = !spot && !!say && phase === 'in';
-    if (!frame || (!spot && !sayMode)) { setBubbleBottom(null); return; }
+    if (!frame || (!spot && !sayMode && !clear)) { setBubbleBottom(null); return; }
     if (sayMode) {
       const markSay = (): void => {
         const modals = frame.querySelectorAll('.modal-back .modal, .ofcard');
@@ -231,13 +233,12 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
       const t = window.setInterval(markSay, 400);
       return () => window.clearInterval(t);
     }
-    if (!spot) return;
-    frame.dataset.guideSpot = spot;
+    if (spot) frame.dataset.guideSpot = spot;
     const mark = (): void => {
-      if (!select) return;
-      const found = frame.querySelectorAll(select);
+      if (!select && !clear) return;
+      const found = select ? [...frame.querySelectorAll(select)] : [];
       found.forEach((el) => el.setAttribute('data-guide-glow', ''));
-      setBubbleBottom(stay ? null : dodge(frame, bubbleRef.current, found[0] ?? null));
+      setBubbleBottom(stay ? null : dodge(frame, bubbleRef.current, clear ? [...frame.querySelectorAll(clear)] : spot === 'upgradeRow' ? found : found.slice(0, 1)));
     };
     mark();
     const timer = window.setInterval(mark, 400);
@@ -246,7 +247,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
       delete frame.dataset.guideSpot;
       frame.querySelectorAll('[data-guide-glow]').forEach((el) => el.removeAttribute('data-guide-glow'));
     };
-  }, [spot, select, stay, say, phase]);
+  }, [spot, select, clear, stay, say, phase]);
 
   useEffect(() => {
     if (!leaving) return;

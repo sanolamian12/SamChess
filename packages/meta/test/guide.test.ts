@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BASIC_TUTORIALS, SORTIE_TUTORIALS, GUIDE_IDS, canUpgradeCity, nextTourStop, GUIDE_SCREEN_OF, GUIDE_SCREENS, SERVER_OWNED_FIELDS, applyTutorialDone, cardsToLevelUp, createProfile, guardServerOwned, guideHonor, guideSeen, hasEmperor, markGuideSeen,
-  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyFirstWinGift, firstWinGiftReady, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, defenseLead, poolCap, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
+  BASICS_TAB, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyLevelUp, autoRaid, claimMail, firstRaidWaiting, guardAdvice, guideGiftDue, levelLesson, raidAutoSurrenderAt, raidBlocksSortie, recordGuideGift, setGuards, spawnFirstRaid, syncRaid, townHeld, MAIL_TTL_MS, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, defenseLead, poolCap, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
 } from '../src/index.ts';
-import type { GuideId, GuideScreen, PlayerProfile } from '../src/index.ts';
+import type { GuideId, GuideScreen, Mail, PlayerProfile } from '../src/index.ts';
 import { COLLECTIONS, MARKET_ITEMS, OFFICERS } from '@samchess/data';
 import { withGarrisons } from './fixtures.ts';
 
@@ -47,7 +47,8 @@ describe('띄울 차례', () => {
   });
 
   it('산 너머 건물이 생기면 [마을로] — 도시 레벨 안내 다음 차례', () => {
-    const p = seen(at(fresh(), 2), 'main.intro');
+    // 첫 강화(시나리오 5)를 마친 뒤다 — 그 전에는 [마을로]가 없다
+    const p = { ...seen(at(fresh(), 2), 'main.intro', 'card.leveled'), guideGifts: { levelUp: { at: 1, mail: 1, claimed: true } } } as PlayerProfile;
     assert.equal(pendingGuide(p, 'main', { view: 'core', extended: true }), 'city.lv2');
     assert.equal(pendingGuide(seen(p, 'city.lv2'), 'main', { view: 'core', extended: true }), 'town.open');
     assert.equal(pendingGuide(seen(p, 'city.lv2', 'town.open'), 'main', { view: 'core', extended: true }), null);
@@ -146,14 +147,18 @@ describe('동선 재설계 (2026-10-23) — 둘러보기 · 증축 · 궁궐 · 
       roster: { ...toured.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...Object.values(toured.roster)[0]!, officer: o.id }])) },
     } as PlayerProfile;
     assert.ok(canUpgradeCity(ready).ok, JSON.stringify(canUpgradeCity(ready)));
-    assert.equal(pendingGuide(ready, 'main', { view: 'core' }), 'city.ready');
-    assert.equal(pendingGuide(seen(ready, 'city.ready'), 'main', { view: 'core' }), null);
+    assert.equal(pendingGuide(ready, 'main', { view: 'core' }), null, '선물 우편을 보내는 중이다 — 축하가 먼저');
+    ready.guideGifts = { firstWin: { at: 1, mail: 1, claimed: true } };
+    assert.equal(pendingGuide(seen(ready, 'city.giftGo'), 'main', { view: 'core' }), null);
   });
 
   it('궁궐 — Lv1은 소개만, Lv2부터 건축 · 증축 · 장수 레벨업', () => {
     assert.equal(pendingGuide(fresh(), 'palace'), 'palace.intro');
     assert.equal(pendingGuide(seen(fresh(), ...TOURED), 'palace'), null);
-    assert.equal(pendingGuide(seen(at(fresh(), 2), 'palace.intro'), 'palace'), 'palace.grow');
+    // 첫 강화(시나리오 5)가 열려 있으면 그것이 먼저이고, 강화해 보면 따로 말하지 않는다
+    assert.equal(pendingGuide(seen(at(fresh(), 2), 'palace.intro'), 'palace'), null);
+    assert.equal(pendingGuide(seen(at(fresh(), 3), 'palace.intro'), 'palace'), 'palace.grow');
+    assert.equal(pendingGuide(seen(at(fresh(), 2), 'palace.intro', 'card.leveled'), 'palace'), null);
     // Lv2에 처음 궁궐에 왔으면 소개 → 새로 열린 것 차례로
     assert.equal(pendingGuide(at(fresh(), 2), 'palace'), 'palace.intro');
   });
@@ -291,7 +296,7 @@ describe('첫 증축의 길 — growthCue · palace.upgrade · city.upgrade', ()
 
   it('증축하면 표지가 꺼진다 — 건물은 증축이 함께 올렸다(2026-11-23)', () => {
     const r = readyToUpgrade();
-    const up = seen(applyCityUpgrade(r, 1_000, ['market', 'farm', 'forge']), 'city.upgrade', 'city.intro');
+    const up = seen(applyCityUpgrade(r, 1_000, ['academy', 'farm', 'forge']), 'city.upgrade', 'city.intro', 'city.upgraded');
     assert.equal(up.cityLevel, 2);
     assert.equal(up.buildings.farm, 1);
     assert.equal(growthCue(up), null);
@@ -395,29 +400,156 @@ describe('튜토리얼 목록 · 첫 결과 · 첫 승리 선물', () => {
   };
   const need = (): number => { for (let m = 0; ; m++) if (canUpgradeCity(won(m)).ok) return m; };
 
-  it('첫 승리 선물 — 자재만 모자랄 때 한 번, 받으면 곧장 증축할 수 있고 궁궐로 잇는다', () => {
-    const p = won(need() - 1);
-    assert.equal(firstWinGiftReady(p), true);
-    assert.equal(pendingGuide(p, 'main', { view: 'core' }), 'city.gift');
-    const heard = seen(p, 'city.gift');
-    assert.equal(pendingGuide(heard, 'main', { view: 'core' }), null, '받기 전에 둘째 마디가 나오면 안 된다');
-    const got = applyFirstWinGift(heard, 123);
-    assert.equal(got.materials, p.materials + FIRST_WIN_GIFT_MATERIALS);
+  /** 서버가 하는 일 — 우편을 보내고(`sendGuideGift`) 사람이 받는다(`claimMail`) */
+  const send = (p: PlayerProfile, mail: number, now: number): PlayerProfile => recordGuideGift(p, guideGiftDue(p, now)!, mail, now);
+  const take = (p: PlayerProfile, sent: PlayerProfile, id: number, now: number): PlayerProfile => {
+    const due = guideGiftDue(p, now)!;
+    const mail = { id, sentAt: now, expiresAt: now + MAIL_TTL_MS, targetUid: null, title: { ko: '선물' }, body: { ko: '선물' }, rewards: [due.reward], revokedAt: null } as Mail;
+    const r = claimMail(sent, mail, now);
+    assert.ok(r.ok);
+    return r.profile;
+  };
+  const main = (p: PlayerProfile, ctx = {}): GuideId | null => pendingGuide(p, 'main', { view: 'core', ...ctx });
+
+  it('첫 증축의 선물 — 자재 말고 조건이 다 차면 증축에 드는 자재를 통째로 우편에, 한 번만', () => {
+    const p = won(0);
+    assert.deepEqual(guideGiftDue(p)?.reward, { kind: 'materials', delta: need() });
+    assert.ok(guideGiftDue(won(need())), '자재가 이미 차 있어도 준다 — 축하 선물이다');
+    assert.equal(guideGiftDue({ ...p, battleWins: 0 }), null);
+    // 결과 화면 — 첫 보상 이야기 다음에 「메인에서 기다린다」
+    assert.equal(pendingGuide(p, 'result'), 'result.first');
+    assert.equal(pendingGuide(seen(p, 'result.first'), 'result'), 'result.gift');
+    assert.equal(pendingGuide(seen(p, 'result.first', 'result.gift'), 'result'), null);
+    // 메인 — 보내는 동안 조용하고, 보내면 우편함을 가리킨다
+    assert.equal(main(p), null);
+    const sent = send(p, 9, 100);
+    assert.equal(guideGiftDue(sent, 200), null, '두 번 안 보낸다');
+    assert.equal(main(sent), 'city.gift');
+    const heard = seen(sent, 'city.gift');
+    assert.equal(main(heard), null, '받기 전에 다음 말이 나오면 안 된다');
+    assert.equal(guideCue(heard, 'main'), 'mail');
+    assert.equal(mainLead(heard), null);
+    const got = take(p, heard, 9, 300);
     assert.equal(canUpgradeCity(got).ok, true);
-    assert.equal(pendingGuide(got, 'main', { view: 'core' }), 'city.giftGo');
-    assert.equal(pendingGuide(seen(got, 'city.giftGo'), 'main', { view: 'core' }), null, '같은 말(city.ready)을 잇지 않는다');
-    assert.throws(() => applyFirstWinGift({ ...got, materials: 0 }, 456), '두 번은 못 받는다');
-    // 되접기를 지나도 받은 것이 남는다 — 안 남으면 읽을 때마다 다시 받는다
-    assert.equal(migrateProfile(JSON.parse(JSON.stringify(got)))!.firstWinGiftAt, 123);
-    assert.ok((SERVER_OWNED_FIELDS as readonly string[]).includes('firstWinGiftAt'));
-    assert.equal(guardServerOwned({ ...got, firstWinGiftAt: undefined } as unknown as PlayerProfile, got).firstWinGiftAt, 123);
+    assert.equal(main(got), 'city.giftGo');
+    assert.equal(mainLead(got), 'palace');
+    assert.equal(main(seen(got, 'city.giftGo')), null, '같은 말(city.ready)을 잇지 않는다');
+    // 되접기를 지나도 남고, 저장(PUT)으로 못 지운다. 옛 선물(firstWinGiftAt)은 받은 것으로 읽는다
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(got)))!.guideGifts, got.guideGifts);
+    assert.deepEqual(guardServerOwned({ ...got, guideGifts: {} }, got).guideGifts, got.guideGifts);
+    const old = migrateProfile(JSON.parse(JSON.stringify({ ...p, firstWinGiftAt: 123 })))!;
+    assert.equal(guideGiftDue(old), null);
+    // 안 받고 기한이 지나면 다시
+    assert.ok(guideGiftDue(sent, 100 + MAIL_TTL_MS));
+    assert.equal(guideGiftDue(got, 100 + MAIL_TTL_MS), null);
   });
 
-  it('첫 승리 선물이 없는 때 — 이기기 전 · 자재가 이미 참 · 선물로도 모자람 · Lv2', () => {
-    assert.equal(firstWinGiftReady({ ...won(need() - 1), battleWins: 0 }), false);
-    assert.equal(firstWinGiftReady(won(need())), false);
-    assert.equal(firstWinGiftReady(won(need() - FIRST_WIN_GIFT_MATERIALS - 1)), false);
-    assert.equal(firstWinGiftReady(at(won(need() - 1), 2)), false);
+  it('첫 증축 → 첫 강화 → 마을 → 첫 도적떼 — 한 걸음씩 (시나리오 4 ~ 6)', () => {
+    let p = seen(take(won(0), send(won(0), 1, 100), 1, 200), 'city.gift', 'city.giftGo', 'palace.upgrade', 'city.upgrade');
+    assert.equal(pendingGuide(p, 'cityUpgrade'), 'upgrade.pick');
+    p = seen(p, 'upgrade.pick');
+    p = spawnFirstRaid(applyCityUpgrade(p, 1_000, ['farm', 'forge', 'academy']), 1_000);
+    assert.ok(firstRaidWaiting(p.raid));
+
+    // ⑤ 첫 강화 — 선물 우편 · [마을로]는 아직 없다
+    assert.equal(levelLesson(p), 'send');
+    assert.equal(townHeld(p), true);
+    assert.equal(pendingGuide(p, 'city'), 'city.upgraded');
+    p = seen(p, 'city.upgraded');
+    assert.equal(guideCue(p, 'city'), 'homeBtn');
+    assert.equal(main(p), 'city.lv2');
+    p = seen(p, 'city.lv2');
+    const due = guideGiftDue(p)!;
+    assert.equal(due.reward.kind, 'cards');
+    assert.equal(OFFICERS.find((o) => o.id === due.officer)!.grade, 'S');
+    // 튜토리얼의 1장이 있든 없든 3장 (2026-12-17 기획자)
+    assert.equal((due.reward as { delta: number }).delta, 3);
+    assert.equal((guideGiftDue({ ...p, cards: { ...p.cards, [due.officer!]: 1 } })!.reward as { delta: number }).delta, 3);
+    const sent = send(p, 2, 2_000);
+    assert.equal(main(sent), 'level.gift');
+    p = take(p, seen(sent, 'level.gift'), 2, 3_000);
+    assert.equal(levelLesson(p), 'lead');
+    assert.equal(main(p), 'main.level');
+    assert.equal(mainLead(p), 'palace');
+    p = seen(p, 'main.level');
+    assert.equal(pendingGuide(p, 'palace'), 'palace.level');
+    assert.equal(guideCue(p, 'palace'), 'officersDoor');
+    p = seen(p, 'palace.level');
+    assert.equal(pendingGuide(p, 'officers'), 'officers.level');
+    p = seen(p, 'officers.level');
+    assert.equal(guideCue(p, 'officers'), 'levelRow');
+    assert.equal(pendingGuide(p, 'officerCard', { lesson: false }), null);
+    assert.equal(pendingGuide(p, 'officerCard', { lesson: true }), 'card.level');
+    assert.equal(pendingGuide(p, 'levelUp', { lesson: true }), 'levelUp.pick');
+    p = seen(p, 'card.level', 'levelUp.pick');
+    assert.equal(guideCue(p, 'officerCard', { lesson: true }), 'cardLevels');
+    p = applyLevelUp(p, due.officer!, 'hp', 'support');
+    assert.equal(levelLesson(p), 'done');
+    assert.equal(pendingGuide(p, 'officerCard', { lesson: true }), 'card.leveled');
+    p = seen(p, 'card.leveled');
+    assert.equal(guideCue(p, 'officerCard', { lesson: true }), 'cardClose');
+    assert.equal(guideCue(p, 'officers'), 'homeBtn');
+
+    // ⑥ 마을 — 이제 [마을로]
+    assert.equal(townHeld(p), false);
+    assert.equal(main(p, { extended: true }), 'town.open');
+    p = seen(p, 'town.open');
+    assert.equal(guideCue(p, 'main'), 'gate');
+    assert.equal(pendingGuide(p, 'main', { view: 'ext' }), 'town.enter');
+    p = seen(p, 'town.enter');
+    assert.equal(guideCue(p, 'main', { view: 'ext' }), 'farmHot');
+    const farm = { building: 'farm' };
+    assert.equal(pendingGuide(p, 'building', farm), 'raid.first');
+    p = seen(p, 'raid.first');
+    assert.equal(guideCue(p, 'building', farm), 'guardsOpen');
+    assert.equal(pendingGuide(p, 'farmGuards', farm), 'raid.guard');
+    p = seen(p, 'raid.guard');
+    assert.equal(guideCue(p, 'farmGuards', farm), 'guardSlot');
+    assert.equal(pendingGuide(p, 'guardPick', farm), 'raid.pick');
+    const advice = guardAdvice(p)!;
+    assert.ok(advice.power > advice.foe, `${advice.power} ≤ ${advice.foe}`);
+    p = setGuards(seen(p, 'raid.pick'), [{ piece: 'King', officer: advice.officer }]);
+    assert.equal(pendingGuide(p, 'farmGuards', farm), 'raid.ready');
+    p = seen(p, 'raid.ready');
+    assert.equal(guideCue(p, 'farmGuards', farm), 'guardsBack');
+    assert.equal(pendingGuide(p, 'building', farm), 'raid.go');
+    p = seen(p, 'raid.go');
+    assert.equal(guideCue(p, 'building', farm), 'raidOpen');
+    assert.equal(pendingGuide(p, 'raidPrep'), 'raid.auto');
+    p = seen(p, 'raid.auto');
+    assert.equal(guideCue(p, 'raidPrep'), 'raidFight');
+    p = autoRaid(p, 5_000);
+    assert.equal(p.raid!.status, 'won');
+    // 결말의 [확인] 전에는 도적단 퇴치 화면이 말하지 않는다
+    assert.equal(pendingGuide(p, 'raidPrep'), null);
+    assert.equal(pendingGuide(p, 'raidPrep', { fought: true }), 'raid.after');
+    assert.equal(pendingGuide(migrateProfile(JSON.parse(JSON.stringify(p)))!, 'building', farm), 'raid.after');
+    p = seen(p, 'raid.after');
+    assert.equal(pendingGuide(p, 'building', farm), null, '농지 소개를 또 하지 않는다');
+  });
+
+  it('첫 도적떼는 기다린다 — 자동 항복이 없고 출정을 안 막고, 며칠 뒤 물리친 그날은 또 안 온다', () => {
+    const DAY = 86_400_000;
+    const p = spawnFirstRaid(applyCityUpgrade(won(need()), DAY, ['farm', 'forge', 'academy']), DAY);
+    assert.equal(raidAutoSurrenderAt(p), null);
+    assert.equal(raidBlocksSortie(p).ok, true);
+    const later = syncRaid(p, 4 * DAY, { spawn: true });
+    assert.ok(firstRaidWaiting(later.raid));
+    const done = autoRaid(setGuards(later, [{ piece: 'King', officer: guardAdvice(later)!.officer }]), 4 * DAY);
+    assert.equal(syncRaid(done, 4 * DAY + 1_000, { spawn: true }).raid!.first, true);
+    const next = syncRaid(done, 5 * DAY, { spawn: true }).raid!;
+    assert.equal(next.first, undefined);
+    assert.equal(next.status, 'pending');
+    // 이미 도적떼를 겪은 계정은 그대로
+    assert.equal(spawnFirstRaid(done, 9 * DAY), done);
+  });
+
+  it('강화할 S급이 없으면 마을을 안 감춘다 · [마을로]를 이미 배웠으면 도로 안 감춘다', () => {
+    const p = applyCityUpgrade(won(need()), 1_000, ['farm', 'forge', 'academy']);
+    assert.equal(townHeld(p), true);
+    assert.equal(townHeld(seen(p, 'town.open')), false);
+    const noS = { ...p, roster: Object.fromEntries(Object.entries(p.roster).filter(([id]) => OFFICERS.find((o) => o.id === id)!.grade !== 'S')) } as PlayerProfile;
+    assert.equal(townHeld(noS), false);
   });
 
   it('길 안내 걸음은 지난 설명에 안 남는다', () => {
@@ -448,7 +580,7 @@ describe('처음 만나는 화면 · 사건 — 2026-11-14 점검', () => {
     assert.equal(pendingGuide(toured(hurt), 'officers'), null);
     assert.equal(pendingGuide(toured(hurt), 'main', { view: 'core' }), 'main.injury');
     assert.equal(pendingGuide(seen(toured(hurt), 'main.injury'), 'main', { view: 'core' }), null);
-    const both = at({ ...hurt, cards: { ...hurt.cards, [id]: cardsToLevelUp(1) } } as PlayerProfile, 2);
+    const both = at({ ...hurt, cards: { ...hurt.cards, [id]: cardsToLevelUp(1) } } as PlayerProfile, 3);
     assert.equal(pendingGuide(toured(both), 'officers'), 'officer.levelup');
     assert.equal(pendingGuide(seen(toured(both), 'officer.levelup'), 'officers'), null);
   });
@@ -472,13 +604,14 @@ describe('2026-11-14 둘째 지정', () => {
   const toured = (p: PlayerProfile): PlayerProfile => seen(p, ...TOURED);
 
   it('「증축할 채비」는 증축마다 — 증축하면 들은 기록에서 지워지고, 다음 레벨 조건이 차면 다시 나온다', () => {
-    const lv1 = toured(stocked(fresh()));
-    assert.equal(pendingGuide(lv1, 'main', { view: 'core' }), 'city.ready');
-    const up = applyCityUpgrade(seen(lv1, 'city.ready', 'city.lv2'), 1_000, ['market', 'farm', 'forge']);
+    // 첫 증축의 말은 선물 쪽이 한다(시나리오 4) — 이 말은 두 번째 증축부터
+    const lv1 = { ...toured(stocked(fresh())), guideGifts: { firstWin: { at: 1, mail: 1, claimed: true } } } as PlayerProfile;
+    assert.equal(pendingGuide(lv1, 'main', { view: 'core' }), 'city.giftGo');
+    const up = applyCityUpgrade(seen(lv1, 'city.ready', 'city.lv2'), 1_000, ['academy', 'farm', 'forge']);
     assert.equal(guideSeen(up, 'city.ready'), false, '증축하면 다시 들을 수 있다');
     assert.equal(guideSeen(up, 'main.intro'), true, '다른 들은 기록은 그대로');
     // Lv2 — 건물은 증축이 함께 올렸다. 다음 조건이 차 있으면 곧바로 다시 말한다
-    const lv2 = up;
+    const lv2 = { ...seen(up, 'card.leveled', 'town.open'), guideGifts: { ...up.guideGifts, levelUp: { at: 1, mail: 2, claimed: true } } } as PlayerProfile;
     assert.equal(canUpgradeCity(lv2).ok, true, JSON.stringify(canUpgradeCity(lv2)));
     assert.equal(pendingGuide(lv2, 'main', { view: 'core', extended: true }), 'city.ready');
     assert.equal(growthCue(lv2), 'upgrade', 'Lv2에서도 표지가 선다');
@@ -658,8 +791,7 @@ describe('도중에 만날 수 있는 일 (2026-12-17)', () => {
       .reduce((q, o) => (q.roster[o.id as keyof typeof q.roster] ? q : withOfficer(q, o.id)), { ...stock(toured(), 1), battleWins: 1, materials: m } as PlayerProfile);
     let m = 0;
     while (!canUpgradeCity(won(m)).ok && m < 99) m++;
-    const p = won(m - 1);
-    assert.equal(firstWinGiftReady(p), true);
+    const p = recordGuideGift(won(m - 1), guideGiftDue(won(m - 1))!, 3, 100);
     assert.equal(guideQuest(p), null);
     assert.equal(pend(p, 'main'), 'city.gift');
     assert.equal(guideQuest(seen(p, 'merc.register')), 'register');

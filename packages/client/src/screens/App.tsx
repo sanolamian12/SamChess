@@ -42,7 +42,7 @@ import type {
 } from '@samchess/meta';
 import {
   PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
-  raidDeadline, buildingLevel, raidDay, raidLastCall,
+  raidDeadline, firstRaidWaiting, buildingLevel, raidDay, raidLastCall,
   raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, guideCue, pendingGuide,
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
@@ -134,7 +134,9 @@ function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContex
     // 컬렉션은 목록 · 상세마다 다른 말이라 `CollectionScreen`이 직접 세운다 (2026-12-17)
     case 'ranking': return { screen: 'ranking', key: 'ranking' };
     // 산 너머 건물 — 지은 것에 처음 들어갈 때만(강제 입장 없음, 2026-10-23 기획자)
-    case 'building': return { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };
+    // 농지는 화면 안의 걸음(현황 · 보초병 배치 · 고르기)마다 다른 말이라 `FarmScreen`이 직접 세운다 (2026-12-17)
+    case 'building': return screen.building === 'farm' ? null : { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };
+    case 'raidPrep': return { screen: 'raidPrep', key: 'raidPrep' };
     case 'tutorials': return { screen: 'tutorial', key: 'tutorial' };
     case 'squads': return { screen: 'squads', key: 'squads' };
     case 'sortie': return { screen: 'sortie', key: 'sortie' };
@@ -660,7 +662,8 @@ export function App(): React.JSX.Element {
   screenRef.current = screen.name;
   /** 부대에 넣으려는데 파수꾼이 끼어 있다 — 확인을 기다리는 저장 */
   const raid = profile?.raid;
-  const raidLive = raid?.status === 'pending' || raid?.status === 'fighting';
+  // 첫 도적떼는 시간을 안 잰다 — 메인의 남은 시간 단추도 「출몰했다」 알림도 없이 안내가 농지로 데려간다 (2026-12-17 기획자)
+  const raidLive = (raid?.status === 'pending' && !firstRaidWaiting(raid)) || raid?.status === 'fighting';
 
   useEffect(() => {
     if (!raidLive) return;
@@ -711,7 +714,7 @@ export function App(): React.JSX.Element {
     // 농지 · 도적단 퇴치 화면에서는 「농지로 가기」를 묻지 않는다 — 이미 거기 있다 (2026-12-10 기획자)
     const atFarm = screen.name === 'raidPrep' || (screen.name === 'building' && screen.building === 'farm');
     if (raid.status === 'pending') {
-      if (atFarm) return;
+      if (atFarm || firstRaidWaiting(raid)) return;
       if (profile && raidLastCall(profile, raid, raidNow) && raidAck.current.lastCall !== raid.spawnedAt) setRaidAlert('lastCall');
       else if (screen.name === 'main' && raidAck.current.first !== raid.spawnedAt) setRaidAlert('first');
       return;
@@ -984,6 +987,7 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'raidPrep' ? (
         <RaidPrepScreen
           profile={profile}
+          onChange={setProfile}
           busy={raidBusy}
           error={raidError}
           onBack={() => { setRaidError(null); setScreen({ name: 'building', building: 'farm' }); }}

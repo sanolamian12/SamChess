@@ -11,11 +11,12 @@
  */
 
 import {
-  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
+  BASICS_TAB, UPGRADE_PICKS, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
   officerLevelCap, poolCap, WAR_ANSWER_MS,
 } from '@samchess/meta';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
 import { OFFICERS, skillById } from '@samchess/data';
+import { pickOfficerNameById } from '../i18n/story.ts';
 import type { DefenseStance, PieceType } from '@samchess/rules';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
@@ -150,8 +151,33 @@ export const SPOT_SELECTOR = {
   warDecline: '[data-action="warDecline"]',
   poolMark: '.plc-cell[data-field="pool"]',
   palaceBuilding: '.cty-bld[data-building="palace"]',
+  // 시나리오 4 ~ 6 (2026-12-17) — 증축 판의 건물 줄(선택자는 마디가 싣는다) · 메인의 도시 레벨 · 강화 판의 두 절 · 농지의 첫 도적떼
+  upgradeRow: '',
+  cityLv: '.stat[data-field="cityLevel"]',
+  // 첫 강화의 장수 · 세우라고 권할 장수의 줄 — 계정마다 달라 `cueSelect`가 낸다
+  levelRow: '',
+  guardRow: '',
+  lvuStat: '.lvu-sec[data-sec="physical"]',
+  lvuTactic: '.lvu-sec[data-sec="tactic"]',
+  lvuOk: '.lvp-modal [data-action="confirm"]',
+  farmHot: '.city-hot[data-place="farm"]',
+  raidLine: '.frm-raid dt, .frm-raid dd',   // 줄 자체는 `display: contents`라 빛날 상자가 없다
+  guardsOpen: '[data-action="openGuards"]',
+  guardSlot: '[data-action="pickGuard"]',
+  guardsBack: '[data-action="guardsBack"]',
+  raidOpen: '[data-action="raidOpen"]:not([disabled])',
+  raidMode: '.rdp-mode',
+  raidWire: '.rdp-mode-body[data-on="1"] .rdp-wire',
+  raidFight: '[data-action="raidPrepFight"]',
 } as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
+
+/** 계정에 따라 갈리는 표지의 자리 — 첫 강화의 장수 줄 · 보초병으로 권할 장수 줄. 나머지는 `SPOT_SELECTOR` 그대로 */
+export function cueSelect(profile: PlayerProfile, cue: GuideCue | null): string | undefined {
+  if (cue === 'levelRow') return `.ofc-rows > .ofc-row[data-officer="${lessonOfficer(profile)}"]`;
+  if (cue === 'guardRow') return `[data-modal="officerPick"] .ofc-rows > .ofc-row[data-officer="${guardAdvice(profile)?.officer}"]`;
+  return undefined;
+}
 
 export interface GuideLine {
   text: string;
@@ -160,6 +186,8 @@ export interface GuideLine {
   select?: string;
   /** 가리킨 자리를 덮어도 비켜 서지 않는다 — 두루마리가 제자리(안내하는 사람의 머리 위)에 선다 (2026-12-16 기획자) */
   home?: boolean;
+  /** 말풍선이 덮지 말아야 할 곳(선택자) — 빛나는 자리보다 넓을 때. 마디를 넘겨도 말풍선이 한자리에 선다 (2026-12-17 기획자) */
+  clear?: string;
 }
 
 /** 대본을 고르는 사정 — 화면이 안내를 세우는 순간에 정해 들고 있는다(`useGuide`) */
@@ -184,6 +212,10 @@ const stanceLine = (piece: PieceType, text: string): GuideLine =>
   ({ text, spot: 'stance', select: `.gpl-body [data-action="stance"][data-choice="${GARRISON_LEAD[piece]}"]` });
 const tutorialRow = (n: number, text: string): GuideLine =>
   ({ text, spot: 'tutorialRow', select: `[data-tutorial="${BASICS_TAB[n]}"]` });
+
+/** 첫 증축에서 건물을 소개하는 차례 — 농지는 두 장(군량 · 도적떼) (2026-12-17 기획자) */
+const UPGRADE_TALK = ['palace', 'barracks', 'market', 'academy', 'farm', 'farm2', 'hospital', 'forge'] as const;
+const upgradeRow = (...ids: string[]): string => ids.map((b) => `.cty-up-row[data-building="${b}"] .ic, .cty-up-row[data-building="${b}"] .nm`).join(', ');
 
 const honorOf = (honor: GuideHonor): string => t(`guide.honor.${honor}` as StringKey);
 
@@ -365,8 +397,8 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
     // 건축 · 증축 · 장수 레벨업은 궁궐(`palace.grow`)이 말한다 — 메인은 「궁궐로」만 (2026-10-23)
     case 'city.lv2':
       return [
-        { text: t('guide.city.congrats', { honor }) },
-        { text: t('guide.city.lv2.palace'), spot: 'palace' },
+        { text: t('guide.city.lv2.1', { honor }) },
+        { text: t('guide.city.lv2.2'), ...(opts.replay ? {} : { spot: 'cityLv' as const }) },
       ];
     case 'city.lv3':
     case 'city.lv5':
@@ -396,6 +428,8 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         });
       }
       lines.push({ text: t('guide.town.enter.1'), spot: 'gate' });
+      // 첫 도적떼 — 농지로 이끈다 (2026-12-17 기획자)
+      if (firstRaidWaiting(profile.raid)) lines.push(...go({ text: t('guide.town.enter.farm'), spot: 'farmHot' }));
       return lines;
     }
     case 'tour.market':
@@ -425,11 +459,78 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t('guide.board.toRanking.1'), spot: 'rankingDoor' }];
     case 'ranking.intro':
       return [{ text: t('guide.ranking.intro.1') }, ...tour(toCity)];
-    // 첫 승리 선물 (2026-12-16) — 첫 마디 뒤에 화면이 서버에서 받아 축하 판을 띄우고, 그 판이 걷히면 둘째 마디
+    // ── 시나리오 4 ~ 6 — 첫 증축 · 첫 강화 · 마을과 첫 도적떼 (2026-12-17 기획자) ──
+    // 선물은 우편으로 온다 — 결과 화면 → 메인의 우편함 → 받고 나면 궁궐로
+    case 'result.gift':
+      return [{ text: t('guide.result.gift.1', { honor }) }, { text: t('guide.result.gift.2'), spot: 'homeBtn' }];
     case 'city.gift':
-      return [{ text: t('guide.city.gift.1', { honor, n: FIRST_WIN_GIFT_MATERIALS }) }];
+      return [{ text: t('guide.city.gift.1', { honor }) }, { text: t('guide.city.gift.2'), spot: 'mail' }];
     case 'city.giftGo':
-      return [{ text: t('guide.city.giftGo.1'), spot: 'palace' }];
+      return [{ text: t('guide.city.giftGo.1', { honor }) }, { text: t('guide.city.giftGo.2'), spot: 'palace' }];
+    // 건물 일곱을 하나씩 — 말하는 동안 그 줄의 그림과 이름이 1초에 한 번 초록으로 빛난다(`style.css`)
+    case 'upgrade.pick':
+      return [
+        ...UPGRADE_TALK.map((b): GuideLine => ({ text: t(`guide.upgrade.pick.${b}` as StringKey), ...(opts.replay ? {} : { spot: 'upgradeRow' as const, select: upgradeRow(b === 'farm2' ? 'farm' : b), ...(b.startsWith('farm') ? { home: true } : {}) }) })),
+        ...go({ text: t('guide.upgrade.pick.go'), spot: 'upgradeRow', select: upgradeRow('farm', 'forge', 'academy') }),
+      ];
+    case 'city.upgraded':
+      return [{ text: t('guide.city.upgraded.1'), spot: 'homeBtn' }];
+    case 'level.gift':
+      return [{ text: t('guide.level.gift.1') }, { text: t('guide.level.gift.2'), spot: 'mail' }];
+    case 'main.level':
+      return [{ text: t('guide.main.level.1'), spot: 'palace' }];
+    case 'palace.level':
+      return [{ text: t('guide.palace.level.1'), spot: 'officersDoor' }];
+    case 'officers.level': {
+      const name = pickOfficerNameById(lessonOfficer(profile) ?? '', '');
+      const select = cueSelect(profile, 'levelRow');
+      return [{ text: t('guide.officers.level.1', { name }), spot: 'levelRow', ...(select ? { select } : {}) }];
+    }
+    case 'card.level': {
+      const who = lessonOfficer(profile);
+      const level = (who && profile.roster[who]?.level) || 1;
+      return [{ text: t('guide.card.level.1', { n: cardsToLevelUp(level) ?? 0 }), spot: 'cardLevels' }, { text: t('guide.card.level.2'), spot: 'cardLevels' }];
+    }
+    case 'levelUp.pick':
+      return [
+        { text: t('guide.levelUp.pick.1'), spot: 'lvuStat' },
+        { text: t('guide.levelUp.pick.2'), spot: 'lvuTactic', home: true },
+        ...go({ text: t('guide.levelUp.pick.3'), spot: 'lvuOk' }),
+      ];
+    case 'card.leveled':
+      return [
+        { text: t('guide.card.leveled.1', { honor }) },
+        { text: t('guide.card.leveled.2') },
+        { text: t('guide.card.leveled.3') },
+        ...go({ text: t('guide.card.leveled.4'), spot: 'cardClose' }),
+      ];
+    case 'raid.first':
+      return [{ text: t('guide.raid.first.1', { honor }), spot: 'raidLine' }, { text: t('guide.raid.first.2'), spot: 'guardsOpen' }];
+    case 'raid.guard':
+      return [{ text: t('guide.raid.guard.1'), spot: 'guardSlot' }];
+    case 'raid.pick': {
+      const select = cueSelect(profile, 'guardRow');
+      return [{ text: t('guide.raid.pick.1'), spot: 'guardRow', ...(select ? { select } : {}) }];
+    }
+    case 'raid.ready':
+      return [{ text: t('guide.raid.ready.1'), spot: 'guardsBack' }];
+    case 'raid.weak':
+      return [{ text: t('guide.raid.weak.1') }];
+    case 'raid.go':
+      return [{ text: t('guide.raid.go.1'), spot: 'raidOpen' }];
+    case 'raid.auto':
+      return [{ text: t('guide.raid.auto.1'), spot: 'raidMode' }, { text: t('guide.raid.auto.2'), spot: 'raidFight' }];
+    case 'raid.after': {
+      // 도적단 퇴치 화면에서 — [직접 전투]로 펴 놓은 판을 안 덮는 한자리에서 넉 장을 말한다 (2026-12-17 기획자)
+      const clear = opts.replay ? {} : { clear: SPOT_SELECTOR.raidMode };
+      const spot = (s: 'raidMode' | 'raidWire'): Partial<GuideLine> => (opts.replay ? {} : { spot: s });
+      return [
+        { text: t('guide.raid.after.1', { honor }), ...clear },
+        { text: t('guide.raid.after.2'), ...clear },
+        { text: t('guide.raid.after.3'), ...spot('raidMode'), ...clear },
+        { text: t('guide.raid.after.4'), ...spot('raidWire'), ...clear },
+      ];
+    }
     case 'city.ready':
       return [
         { text: t('guide.city.ready.1', { honor }) },
@@ -446,7 +547,7 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
     case 'palace.upgrade':
       return [{ text: t('guide.palace.upgrade.1'), spot: 'cityDoor' }];
     case 'city.upgrade':
-      return [{ text: t('guide.city.upgrade.1', { n: UPGRADE_PICKS }), spot: 'upgradeDoor' }];
+      return [{ text: t('guide.city.upgrade.1'), spot: 'upgradeDoor' }];
     case 'building.academy':
       return [{ text: t('guide.building.academy.1'), spot: 'researchDoor' }, { text: t('guide.building.academy.2') }];
     // 농지 (2026-11-14) — 보초병 배치 판을 가리키고(2026-11-16 [보초병 관리] 걸음을 걷었다 — 판에서 바로 세운다), 보초병을 부대에 넣으면 빠진다는 것(편성에서 처음 부딪혔다)
@@ -642,6 +743,13 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
   'merc.full': '#frame .cel-back',
   // 결과 두루마리의 마지막 장이 펴지면 (2026-12-16)
   'result.home': '#frame .brs-frame[data-last="0"]',
+  'result.gift': '#frame .brs-frame[data-last="0"]',
+  // 증축의 축하 무대 · 강화의 축하 무대 · 장수 상세가 걷힌 뒤에 (2026-12-17)
+  'city.upgraded': '#frame .cel-back',
+  'card.leveled': '#frame .cel-back',
+  'officers.level': '#frame .ofcard',
+  // 우편함을 열어 둔 채 다음 말이 서지 않게
+  'level.gift': '#frame [data-modal="mail"]', 'main.level': '#frame [data-modal="mail"]', 'city.giftGo': '#frame [data-modal="mail"]',
 };
 
 /** **팝업 위에 서는 안내** — 그 팝업 안을 가리키는 안내(장수 상세). 평소의 내관은 팝업 아래다(`style.css`의 `.stw`) */
@@ -649,6 +757,7 @@ export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
   'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
   'card.emperor', 'collection.cardRegister', 'collection.cardComplete', 'storage.pick', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
   'defense.list', 'war.call', 'war.inbox',
+  'upgrade.pick', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick',
 ]);
 
 /** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */

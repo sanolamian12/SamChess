@@ -1,0 +1,94 @@
+/**
+ * **안내가 보내는 선물 둘** — 계정마다 한 번씩, 우편으로 (2026-12-17 기획자, 시나리오 4 · 5). 옛 「첫 승리 선물」(자재 +5를 메인에서 바로)을 바꿨다
+ *
+ * | 선물 | 언제 | 무엇 |
+ * |---|---|---|
+ * | `firstWin` | 도시 Lv1 · 자재 말고는 첫 증축 조건을 다 채웠다 | 첫 증축에 드는 자재 전부 |
+ * | `levelUp` | 도시 Lv2 | 거느린 S급 장수의 카드 3장 — S급 튜토리얼을 했든 안 했든 같고, 이것만으로 바로 강화할 수 있다 |
+ *
+ * - **보내는 것은 서버다**(`server-api/src/guideGift.ts`) — 우편 한 통을 넣고 여기 `recordGuideGift`로 그 번호를 계정에 적는다. 한 트랜잭션이라 두 번 안 간다.
+ * - **받는 것은 우편의 길 그대로다**(`claimMail`) — 받으면 그 줄에 `claimed`가 선다. 우편함의 기록(`mailbox`)은 30일 뒤 걷히므로 그것을 보지 않는다.
+ * - 안 받은 채 우편의 기한(30일)이 지나면 다시 보낼 수 있다.
+ *
+ * 순수 함수다. 시각은 밖에서 받는다.
+ */
+import { officerById } from '@samchess/data';
+import type { OfficerId } from '@samchess/rules';
+import { upgradeChecklist } from './city.ts';
+import { MAIL_TTL_MS } from './mail.ts';
+import type { MailReward } from './mail.ts';
+import { sTutorialId, tutorialDone } from './tutorial.ts';
+import type { GuideGift, GuideGiftKind, PlayerProfile } from './types.ts';
+
+/** S급 카드 선물의 장수 */
+export const LEVEL_GIFT_CARDS = 3;
+
+export interface GuideGiftDue { kind: GuideGiftKind; reward: MailReward; officer?: OfficerId; level?: number }
+
+/** 보냈고 아직 안 받았다 — 메인의 우편 단추가 빛난다 */
+export const guideGiftWaiting = (profile: PlayerProfile, kind: GuideGiftKind): boolean => {
+  const gift = profile.guideGifts?.[kind];
+  return gift !== undefined && !gift.claimed;
+};
+
+/** 안 보냈거나, 보냈는데 안 받은 채 기한이 지났다(`nowMs`를 줄 때만 본다) */
+const unsent = (gift: GuideGift | undefined, nowMs: number | undefined): boolean =>
+  gift === undefined || (!gift.claimed && nowMs !== undefined && nowMs - gift.at >= MAIL_TTL_MS);
+
+/**
+ * 카드를 받을 S급 — 처음 받은 한 명. 계정은 「처음 받은」을 안 적으므로 아직 Lv1인 S급 가운데 튜토리얼을 마친 장수 → 카드가 많은 장수 차례로 본다.
+ * 첫 증축 무렵에는 대개 한 명뿐이다
+ */
+function giftOfficer(profile: PlayerProfile): OfficerId | null {
+  const rank = (id: OfficerId): number => (tutorialDone(profile, sTutorialId(id)) ? 1000 : 0) + (profile.cards[id] ?? 0);
+  return (Object.keys(profile.roster) as OfficerId[])
+    .filter((id) => officerById.get(id)?.grade === 'S' && profile.roster[id]!.level === 1)
+    .sort((a, b) => rank(b) - rank(a) || a.localeCompare(b))[0] ?? null;
+}
+
+/** 지금 보낼 선물 — 없으면 `null` */
+export function guideGiftDue(profile: PlayerProfile, nowMs?: number): GuideGiftDue | null {
+  if (profile.cityLevel === 1 && unsent(profile.guideGifts?.firstWin, nowMs)) {
+    const checks = upgradeChecklist(profile)?.checks ?? [];
+    const materials = checks.find((c) => c.kind === 'materials');
+    if (!materials || !checks.every((c) => c.ok || c.kind === 'materials')) return null;
+    return { kind: 'firstWin', reward: { kind: 'materials', delta: materials.need } };
+  }
+  if (profile.cityLevel === 2 && unsent(profile.guideGifts?.levelUp, nowMs)) {
+    const officer = giftOfficer(profile);
+    if (!officer) return null;
+    return { kind: 'levelUp', reward: { kind: 'cards', officer, delta: LEVEL_GIFT_CARDS }, officer, level: 1 };
+  }
+  return null;
+}
+
+/** 보냈다고 적는다 — `mail`은 넣은 우편의 번호 */
+export function recordGuideGift(profile: PlayerProfile, due: GuideGiftDue, mail: number, nowMs: number): PlayerProfile {
+  const gift: GuideGift = { at: nowMs, mail, ...(due.officer ? { officer: due.officer, level: due.level ?? 1 } : {}) };
+  return { ...profile, guideGifts: { ...profile.guideGifts, [due.kind]: gift } };
+}
+
+/** 우편을 받았다 — 선물의 우편이면 그 줄에 적는다(`claimMail`이 부른다) */
+export function claimGuideGift(profile: PlayerProfile, mail: number): PlayerProfile {
+  const gifts = profile.guideGifts;
+  const kind = (['firstWin', 'levelUp'] as const).find((k) => gifts?.[k]?.mail === mail && !gifts[k]!.claimed);
+  return kind ? { ...profile, guideGifts: { ...gifts, [kind]: { ...gifts![kind]!, claimed: true } } } : profile;
+}
+
+/** 저장된 값을 되접는다. 옛 「첫 승리 선물을 받은 시각」은 받은 선물로 읽는다 */
+export function readGuideGifts(raw: unknown, oldFirstWinAt: unknown): PlayerProfile['guideGifts'] {
+  const out: NonNullable<PlayerProfile['guideGifts']> = {};
+  if (typeof oldFirstWinAt === 'number' && Number.isFinite(oldFirstWinAt)) out.firstWin = { at: oldFirstWinAt, mail: 0, claimed: true };
+  if (typeof raw === 'object' && raw !== null) {
+    for (const kind of ['firstWin', 'levelUp'] as const) {
+      const g = (raw as Record<string, unknown>)[kind] as Partial<GuideGift> | undefined;
+      if (typeof g !== 'object' || g === null || !Number.isFinite(g.at) || !Number.isSafeInteger(g.mail)) continue;
+      out[kind] = {
+        at: g.at!, mail: g.mail!,
+        ...(g.claimed === true ? { claimed: true as const } : {}),
+        ...(typeof g.officer === 'string' && Number.isInteger(g.level) ? { officer: g.officer, level: g.level! } : {}),
+      };
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
