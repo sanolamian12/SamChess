@@ -502,7 +502,10 @@ export const raidIntentsOf = (raid: RaidState | undefined): readonly Intent[] =>
 /** 덧붙여 둔 의도를 재생한 판 — 끊긴 자리(다음 사람 차례)에서 멈춘다. 클라이언트의 재개와 서버의 덧붙이기가 함께 쓴다 */
 export function resumeRaidState(profile: PlayerProfile, intents: readonly Intent[] = raidIntentsOf(profile.raid)):
   { ok: true; state: BattleState } | { ok: false; reason: string } {
-  const { humanSide, ...config } = raidBattleConfig(profile);
+  return resumeRaidConfig(raidBattleConfig(profile), intents);
+}
+
+function resumeRaidConfig({ humanSide, ...config }: RaidSetup['config'], intents: readonly Intent[]): ReturnType<typeof replayPrefix> {
   return replayPrefix({
     matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
     humanSide, rosters: config.rosters, deploy: null, humanIntents: intents, ...(config.wire ? { wire: true } : {}),
@@ -510,20 +513,47 @@ export function resumeRaidState(profile: PlayerProfile, intents: readonly Intent
 }
 
 /**
- * 싸우는 동안 낸 의도를 덧붙인다 — **덧붙이기만 받는다**(규칙은 `intentLog.ts`, AI 대전과 같다).
+ * 싸우는 판을 **계정 없이** 다시 돌려 볼 값 (2026-12-17) — 서버가 싸우는 동안 계정 대신 이것만 읽는다(`fight_log` 표).
+ * 명단은 계정에서 다시 만드는 값이라, 계정이 바뀌면 서버가 이것도 다시 만든다.
  */
-export function appendRaidIntents(profile: PlayerProfile, from: number, intents: readonly Intent[]):
-  { ok: true; profile: PlayerProfile } | { ok: false; reason: string; code: string; params?: ReasonParams } {
+export interface RaidSetup { startedAt: number; config: ReturnType<typeof raidBattleConfig> }
+
+/** 싸우는 중이 아니거나 판을 못 만드는 명단이면 `null` — 계정을 쓰는 길에서 부르므로 던지지 않는다 */
+export function raidSetupOf(profile: PlayerProfile): RaidSetup | null {
   const raid = profile.raid;
-  if (raid?.status !== 'fighting' || !raid.battle) return { ok: false, reason: '진행 중인 도적떼 전투가 없습니다', code: 'raid.notFighting' };
-  const r = appendIntentLog(raidIntentsOf(raid), from, intents, (next) => resumeRaidState(profile, next));
+  if (raid?.status !== 'fighting' || !raid.battle) return null;
+  try {
+    return { startedAt: raid.battle.startedAt, config: raidBattleConfig(profile) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 싸우는 동안 낸 의도를 **판 하나에** 덧붙인다 — **덧붙이기만 받는다**(규칙은 `intentLog.ts`, AI 대전과 같다).
+ * 새로 받은 것이 없으면 `intents`가 `have` 그대로다.
+ */
+export function appendToRaid(config: RaidSetup['config'], have: readonly Intent[], from: number, intents: readonly Intent[]):
+  { ok: true; intents: readonly Intent[] } | { ok: false; reason: string; code: string; params?: ReasonParams } {
+  const r = appendIntentLog(have, from, intents, (next) => resumeRaidConfig(config, next));
   if (!r.ok) {
     return r.kind === 'gap'
       ? { ok: false, reason: r.reason, code: 'raid.intentsGap', params: { have: r.have } }
       : { ok: false, reason: r.reason, code: 'raid.intentsRejected' };
   }
-  if (!r.next) return { ok: true, profile };
-  return { ok: true, profile: { ...profile, raid: { ...raid, battle: { ...raid.battle, intents: r.next } } } };
+  return { ok: true, intents: r.next ?? have };
+}
+
+/** 계정에 대고 덧붙인다 — 판은 `appendToRaid` */
+export function appendRaidIntents(profile: PlayerProfile, from: number, intents: readonly Intent[]):
+  { ok: true; profile: PlayerProfile } | { ok: false; reason: string; code: string; params?: ReasonParams } {
+  const raid = profile.raid;
+  if (raid?.status !== 'fighting' || !raid.battle) return { ok: false, reason: '진행 중인 도적떼 전투가 없습니다', code: 'raid.notFighting' };
+  const have = raidIntentsOf(raid);
+  const r = appendToRaid(raidBattleConfig(profile), have, from, intents);
+  if (!r.ok) return r;
+  if (r.intents === have) return { ok: true, profile };
+  return { ok: true, profile: { ...profile, raid: { ...raid, battle: { ...raid.battle, intents: [...r.intents] } } } };
 }
 
 /** 정산에 올라온 의도가 **덧붙여 둔 수로 시작하는가** — 처음부터 다른 수로 다시 둔 판을 막는다 */

@@ -18,11 +18,12 @@ import type { OfficerId } from '@samchess/rules';
 import type { PlayerProfile } from '../packages/meta/src/index.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { pool } from '../packages/server-api/src/db.ts';
+import { joinFights, readFights } from '../packages/server-api/src/fightLog.ts';
 import { shotDir } from './shotDir.ts';
 import { withGarrisons as fillSquads } from '../packages/meta/test/fixtures.ts';
 import { MIN_SPEC_PORTRAIT } from './minSpec.ts';
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env['SAMCHESS_WEB'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SUPABASE_SECRET_KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('raid_play');   // 안 주면 OS 임시 폴더(저장소 맨 위에 쌓이지 않게)
@@ -85,7 +86,10 @@ onFail = async () => {
 
 /** 서버 행을 **날것으로** 읽는다 — `getProfile()`은 읽으면서 되쓰므로 폴링에 쓰면 경주를 만든다 */
 const row = async (): Promise<PlayerProfile> =>
-  (await pool.query<{ data: PlayerProfile }>('select data from profiles where uid = $1', [uid])).rows[0]!.data;
+  joinFights(
+    (await pool.query<{ data: PlayerProfile }>('select data from profiles where uid = $1', [uid])).rows[0]!.data,
+    // 싸우는 동안 낸 의도는 따로 있다(2026-12-17, `fight_log`)
+    (await readFights(pool, [uid])).get(uid) ?? []) as PlayerProfile;
 
 async function until<T>(read: () => Promise<T>, good: (v: T) => boolean, label: string, ms = 15_000): Promise<T> {
   const t0 = Date.now();
@@ -422,6 +426,7 @@ try {
   // 연 판은 항복으로 정리한다 — 결과 화면을 거쳐 메인으로
   await until(row, (p) => p.aiBattle?.status === 'fighting', 'AI 판이 서버에 굳었다');
   await pool.query("update profiles set data = data - 'aiBattle' where uid = $1", [uid]);
+  await pool.query('delete from fight_log where uid = $1', [uid]);
   await page.reload({ waitUntil: 'networkidle' });
   await enterMain();
 

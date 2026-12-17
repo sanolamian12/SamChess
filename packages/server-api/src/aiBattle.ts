@@ -6,21 +6,24 @@
  *  · 상대 찾기 — AI 단계전(`/ladder/match`) · 공성전(`/siege/match`). 시드를 서버가 뽑는다(`randomInt`). 순수 AI 대전(`/battle/ai-match`)은
  *    2026-12-01에 걷었다(부대 통합 — 야전은 선전포고, AI는 단계전).
  *  · 시작(`/battle/ai-start`) — 참가비 · 휴대품을 내고 명단 · 배치를 굳힌다. 예전 `/battle/fee`의 자리다.
- *  · 싸우는 동안(`/battle/ai-intents`) — 도적떼와 같은 덧붙이기. 끊기면 이것으로 그 자리에서 이어 둔다.
+ *  · 싸우는 동안(`/battle/ai-intents`) — 도적떼와 같은 덧붙이기. 끊기면 이것으로 그 자리에서 이어 둔다. **계정을 안 읽는다** —
+ *    싸우는 판만 든 작은 표(`fight_log`)로 끝낸다(2026-12-17, `fightLog.ts`). 거기 없는 판이면 계정을 읽는 길로 간다.
  *  · 정산(`/battle/ai-result`) — 적힌 판을 재생해 맞으면 반영하고 **지운다.** 예전에는 같은 승리 기록을 다시 보내면
  *    보상이 다시 나왔다(시드 · 상대 눈금도 클라이언트 값이었다).
  *
  * 무승부도 이 정산을 지난다 — 패배와 같은 보상이라 고를 것이 없다(2026-10-27, 예전에는 택1 뒤 `/battle/draw-result`).
  *
- * 모든 쓰기는 `mutateProfile()`(행 잠금) 안에서 meta의 순수 함수로 한다. 시작 + 60분이 지난 판은 그 읽기 자체가
+ * 그 밖의 쓰기는 `mutateProfile()`(행 잠금) 안에서 meta의 순수 함수로 한다. 시작 + 60분이 지난 판은 그 읽기 자체가
  * 패배로 정산한다(`syncAiBattle`).
  */
 import { createHmac, randomInt } from 'node:crypto';
 import {
-  aiOpponentOf, appendAiIntents, matchLadder, openLadders, revealAiDuel, settleAiBattleIntents, startAiBattle,
+  aiOpponentOf, appendAiIntents, appendToAi, matchLadder, openLadders, revealAiDuel, revealInAi, settleAiBattleIntents, startAiBattle,
 } from '@samchess/meta';
 import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, SettledAi, ReasonParams } from '@samchess/meta';
 import type { Intent } from '@samchess/rules';
+import { pool } from './db.ts';
+import { appendFight } from './fightLog.ts';
 import { mutateProfile } from './profileStore.ts';
 import { logDefense } from './siege.ts';
 
@@ -78,6 +81,13 @@ export async function startAiAction(uid: string): Promise<AiAction<{ profile: Pl
 /** 싸우는 동안 낸 의도를 덧붙인다 — 저장된 길이만 돌려준다(매 수마다 오는 요청이다) */
 export async function appendAiIntentsAction(uid: string, from: number, intents: readonly Intent[]):
   Promise<AiAction<{ have: number }>> {
+  const quick = await appendFight<'ai', AiAction<{ have: number }>>(pool, uid, 'ai', Date.now(), (f) => {
+    const r = appendToAi({ ...f.setup, intents: f.intents }, from, intents);
+    if (!r.ok) return { value: rejected(r), fresh: [] };
+    const log = r.ai.intents ?? [];
+    return { value: { ok: true, have: log.length }, fresh: log.slice(f.intents.length) };
+  });
+  if (quick) return quick;
   return mutateProfile<AiAction<{ have: number }>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
     const r = appendAiIntents(profile, from, intents);
@@ -97,6 +107,12 @@ export const duelPick = (salt: string, n: number): number =>
 /** 대결의 카운트가 끝났다 — 그때까지의 수를 맡기면 서버가 패를 정해 공개를 적고 돌려준다(설계서 §3-5) */
 export async function revealAiDuelAction(uid: string, from: number, intents: readonly Intent[]):
   Promise<AiAction<{ have: number; reveal: Intent }>> {
+  const quick = await appendFight<'ai', AiAction<{ have: number; reveal: Intent }>>(pool, uid, 'ai', Date.now(), (f) => {
+    const r = revealInAi({ ...f.setup, intents: f.intents }, from, intents, duelPick);
+    if (!r.ok) return { value: rejected(r), fresh: [] };
+    return { value: { ok: true, have: r.have, reveal: r.reveal }, fresh: (r.ai.intents ?? []).slice(f.intents.length) };
+  });
+  if (quick) return quick;
   return mutateProfile<AiAction<{ have: number; reveal: Intent }>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
     const r = revealAiDuel(profile, from, intents, duelPick);

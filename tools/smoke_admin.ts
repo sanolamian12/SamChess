@@ -11,7 +11,7 @@ import './smokeAdminMfa.ts'; // 관리자 모듈보다 먼저 — 2단계 인증
 import { strict as assert } from 'node:assert';
 import { createHmac, randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
-import { MAIL_TTL_MS, academyTopics, applyAdjustment, createProfile, injuryHealsAt } from '@samchess/meta';
+import { MAIL_TTL_MS, academyTopics, applyAdjustment, createProfile } from '@samchess/meta';
 import type { AdminPlayStatus, PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -382,7 +382,7 @@ try {
   const t0 = Date.now();
   await saveProfileTrusted(target.uid, {
     ...cur,
-    roster: { ...cur.roster, [officer]: { ...cur.roster[officer]!, injuredAt: t0 - 60_000 } },
+    roster: { ...cur.roster, [officer]: { ...cur.roster[officer]!, injuredAt: t0 - 60_000, wounds: { overkill: true } } },
     academy: { done: [], research: { level: 1, tactic, startedAt: t0 - 60_000 } },
   });
   const injuredList = async () => ((await call('GET', `/admin/users/${target.uid}`, admin.token)).body['injuries'] as { officer: string }[]).map((x) => x.officer);
@@ -396,9 +396,9 @@ try {
   const healed = await call('POST', `/admin/users/${target.uid}/resolve`, admin.token, { kind: 'injury', officer, reason: '스모크 부상 정리' });
   assert.equal(healed.status, 200, JSON.stringify(healed.body));
   const healedInst = (healed.body['profile'] as PlayerProfile).roster[officer]!;
-  assert.ok(healedInst.injuredAt !== undefined, '필드는 안 지운다');
-  assert.ok(injuryHealsAt(healedInst)! <= Date.now() && injuryHealsAt(healedInst)! >= t0);
-  assert.deepEqual(await injuredList(), [], '나은 뒤에는 필드가 남아도 목록에서 빠진다');
+  // 병원에 안 들어간 부상은 저절로 안 낫는다(2026-12-14) — 옮길 시각이 없어 자국을 지운다
+  assert.ok(healedInst.injuredAt === undefined && healedInst.wounds === undefined, '부상 자국이 남았다');
+  assert.deepEqual(await injuredList(), []);
   const studied = await call('POST', `/admin/users/${target.uid}/resolve`, admin.token, { kind: 'academy', reason: '스모크 연구 정리' });
   assert.equal(studied.status, 200, JSON.stringify(studied.body));
   const stored2 = await pool.query<{ research: unknown; done: { doneAt: number }[] }>(
@@ -407,7 +407,7 @@ try {
   assert.ok(stored2.rows[0]!.done[0]!.doneAt >= t0, 'doneAt은 지금 — 시작 + 연구 시간이 아니다');
   const resolveLogs = ((await call('GET', `/admin/audit?target=${target.uid}`, admin.token)).body['rows'] as { action: string }[]).slice(0, 2);
   assert.deepEqual(resolveLogs.map((l) => l.action), ['resolve.academy', 'resolve.injury']);
-  ok('멈춘 상태 정리 — 사유 · kind 검사, 없는 도적떼는 이유와 함께 400, 부상(필드 유지) · 연구(doneAt=지금) DB까지 · 감사 로그');
+  ok('멈춘 상태 정리 — 사유 · kind 검사, 없는 도적떼는 이유와 함께 400, 부상(자국을 지운다) · 연구(doneAt=지금) DB까지 · 감사 로그');
 
   // ── 감사 로그 거르기 ──
   const auditQ = async (qs: string) => {

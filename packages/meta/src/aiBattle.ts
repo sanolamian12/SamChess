@@ -186,16 +186,25 @@ function revealsIn(have: number, from: number, intents: readonly Intent[]): bool
   return intents.slice(Math.max(0, have - from)).some((i) => i.t === 'duelReveal');
 }
 
-/** 싸우는 동안 낸 의도를 덧붙인다 — 규칙은 도적떼와 같다(`intentLog.ts`) */
+/**
+ * 싸우는 동안 낸 의도를 **판 하나에** 덧붙인다 — 규칙은 도적떼와 같다(`intentLog.ts`). 계정이 필요 없다(2026-12-17 — 서버는 싸우는
+ * 동안 계정을 읽지 않고 `fight_log` 표의 판만 읽는다). 새로 받은 것이 없으면 `ai`가 받은 그대로다.
+ */
+export function appendToAi(ai: AiBattleState, from: number, intents: readonly Intent[]): { ok: true; ai: AiBattleState } | AiFail {
+  if (revealsIn(ai.intents?.length ?? 0, from, intents)) return fail('ai.revealByServer', '대결의 공개는 서버만 적는다');
+  const r = appendIntentLog(ai.intents ?? [], from, intents, (next) => replayPrefix(replayInput(ai, next)));
+  if (!r.ok) return r.kind === 'gap' ? fail('ai.intentsGap', r.reason, { have: r.have }) : fail('ai.intentsRejected', r.reason);
+  return { ok: true, ai: r.next ? { ...ai, intents: r.next } : ai };
+}
+
+/** 계정에 대고 덧붙인다 — 판은 `appendToAi` */
 export function appendAiIntents(profile: PlayerProfile, from: number, intents: readonly Intent[]):
   { ok: true; profile: PlayerProfile } | AiFail {
   const ai = fightingAi(profile);
   if (!ai) return fail('ai.notFighting', '진행 중인 AI 대전이 없습니다');
-  if (revealsIn(ai.intents?.length ?? 0, from, intents)) return fail('ai.revealByServer', '대결의 공개는 서버만 적는다');
-  const r = appendIntentLog(ai.intents ?? [], from, intents, (next) => replayPrefix(replayInput(ai, next)));
-  if (!r.ok) return r.kind === 'gap' ? fail('ai.intentsGap', r.reason, { have: r.have }) : fail('ai.intentsRejected', r.reason);
-  if (!r.next) return { ok: true, profile };
-  return { ok: true, profile: { ...profile, aiBattle: { ...ai, intents: r.next } } };
+  const r = appendToAi(ai, from, intents);
+  if (!r.ok) return r;
+  return { ok: true, profile: r.ai === ai ? profile : { ...profile, aiBattle: r.ai } };
 }
 
 /** 손 패 · 숫자 패 — 서버가 고르는 자리 */
@@ -215,17 +224,17 @@ const DUEL_POOL: Readonly<Record<'duel' | 'debate', readonly DuelPick[]>> = {
  * `pick(salt, n)`은 서버의 비밀로 `0 .. n-1`을 고른다(meta는 난수를 안 읽는다). `salt`는 판의 시드 · 기록 위치 · 진영이라 같은 자리를
  * 다시 물어도 같은 패다.
  */
-export function revealAiDuel(
-  profile: PlayerProfile, from: number, intents: readonly Intent[], pick: (salt: string, n: number) => number,
-): { ok: true; profile: PlayerProfile; reveal: Intent; have: number } | AiFail {
-  const appended = appendAiIntents(profile, from, intents);
+export function revealInAi(
+  fight: AiBattleState, from: number, intents: readonly Intent[], pick: (salt: string, n: number) => number,
+): { ok: true; ai: AiBattleState; reveal: Intent; have: number } | AiFail {
+  const appended = appendToAi(fight, from, intents);
   if (!appended.ok) return appended;
-  const ai = fightingAi(appended.profile)!;
+  const { ai } = appended;
   const log = ai.intents ?? [];
   // 같은 요청이 다시 왔다(응답을 못 받음) — 이미 적은 공개를 그대로 돌려준다. 새로 뽑으면 기록과 화면이 갈린다
   const asked = from + intents.length;
   if (log.length === asked + 1 && log[asked]!.t === 'duelReveal') {
-    return { ok: true, profile: appended.profile, reveal: log[asked]!, have: log.length };
+    return { ok: true, ai, reveal: log[asked]!, have: log.length };
   }
   const replay = replayPrefix(replayInput(ai, log));
   if (!replay.ok) return fail('ai.intentsRejected', replay.reason);
@@ -241,7 +250,18 @@ export function revealAiDuel(
   const next = [...log, reveal];
   const check = replayPrefix(replayInput(ai, next));
   if (!check.ok) return fail('ai.intentsRejected', check.reason);
-  return { ok: true, profile: { ...appended.profile, aiBattle: { ...ai, intents: next } }, reveal, have: next.length };
+  return { ok: true, ai: { ...ai, intents: next }, reveal, have: next.length };
+}
+
+/** 계정에 대고 공개한다 — 판은 `revealInAi` */
+export function revealAiDuel(
+  profile: PlayerProfile, from: number, intents: readonly Intent[], pick: (salt: string, n: number) => number,
+): { ok: true; profile: PlayerProfile; reveal: Intent; have: number } | AiFail {
+  const ai = fightingAi(profile);
+  if (!ai) return fail('ai.notFighting', '진행 중인 AI 대전이 없습니다');
+  const r = revealInAi(ai, from, intents, pick);
+  if (!r.ok) return r;
+  return { ok: true, profile: r.ai === ai ? profile : { ...profile, aiBattle: r.ai }, reveal: r.reveal, have: r.have };
 }
 
 /** 판의 기록 — 승패 정산 · 방치 정산 · 무승부가 같은 모양을 만든다 */

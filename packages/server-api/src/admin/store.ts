@@ -9,6 +9,7 @@ import { withCheckout } from '../checkout.ts';
 import { pool } from '../db.ts';
 import type { PoolClient } from 'pg';
 import { CityNameTakenError, mutateProfile, syncAtServer } from '../profileStore.ts';
+import { isFighting, joinFights, readFights } from '../fightLog.ts';
 import { grantsOfAccount } from '../grants.ts';
 import { defenseSummary } from '../defense.ts';
 import {
@@ -134,7 +135,9 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
   const row = r.rows[0];
   if (!row) return null;
   const now = Date.now();
-  const profile = row.data ? synced(row.data, now) : null;
+  // 싸우는 중이면 낸 의도는 따로 있다(`fight_log`) — 안 붙이면 방치 정산의 전과 · 부상이 게임과 다르게 보인다
+  const fights = isFighting(row.data) ? (await readFights(pool, [uid])).get(uid) ?? [] : [];
+  const profile = row.data ? synced(joinFights(row.data, fights), now) : null;
   const snaps = await pool.query<{ squad_name: string; power: number; updated_at: Date }>(
     'select squad_name, power, updated_at from defenses where uid = $1', [uid]);
   return {

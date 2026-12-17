@@ -20,19 +20,21 @@
 
 import { randomInt } from 'node:crypto';
 import {
-  appendRaidIntents, autoRaid, canAutoRaid, canStartRaid, raidAutoForecast, consumeCarried, guardsOf, raidActive, raidBattleConfig, settleCarried,
-  settleRaid, startRaid, startsWithRaidIntents, surrenderRaid,
+  appendRaidIntents, appendToRaid, autoRaid, canAutoRaid, canStartRaid, raidAutoForecast, consumeCarried, guardsOf, raidActive, raidBattleConfig, settleCarried,
+  raidIntentsOf, settleRaid, startRaid, startsWithRaidIntents, surrenderRaid,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { BANDIT_SIDE, GUARD_SIDE, countInjuries, replayLocalMatch } from '@samchess/rules';
 import type { Intent } from '@samchess/rules';
+import { pool } from './db.ts';
+import { appendFight } from './fightLog.ts';
 import { mutateProfile } from './profileStore.ts';
 
-export type RaidActionResult =
-  | { ok: true; profile: PlayerProfile }
-  | { ok: false; status: number; reason: string; code?: string };
+type RaidFail = { ok: false; status: number; reason: string; code?: string };
+export type RaidActionResult = { ok: true; profile: PlayerProfile } | RaidFail;
+export type RaidAppendResult = { ok: true; have: number } | RaidFail;
 
-const fail = (status: number, reason: string, code?: string): RaidActionResult =>
+const fail = (status: number, reason: string, code?: string): RaidFail =>
   ({ ok: false, status, reason, ...(code ? { code } : {}) });
 
 /** [지금 전투] — 시드를 내고 그날의 도적떼를 써 버린다 */
@@ -87,15 +89,21 @@ export async function autoRaidAction(uid: string, expectWin: boolean | undefined
 /**
  * 싸우는 동안 낸 의도를 덧붙인다 — 브라우저가 꺼져도 끊긴 자리에서 이어 두기 위해서다 (2026-10-15).
  * 판정은 `appendRaidIntents()`가 한다(덧붙이기만 · 이어지는 자리만 · 재생되는 수만). 60분이 지나 이미
- * 항복으로 정산됐으면(`mutateProfile`이 먼저 민다) 409다.
+ * 항복으로 정산됐으면(`mutateProfile`이 먼저 민다) 409다. 돌려주는 것은 저장된 길이뿐 — **계정을 안 읽는다**(2026-12-17, `fightLog.ts`).
  */
-export async function appendRaidIntentsAction(uid: string, from: number, intents: readonly Intent[]): Promise<RaidActionResult> {
-  return mutateProfile<RaidActionResult>(uid, (profile) => {
+export async function appendRaidIntentsAction(uid: string, from: number, intents: readonly Intent[]): Promise<RaidAppendResult> {
+  const quick = await appendFight<'raid', RaidAppendResult>(pool, uid, 'raid', Date.now(), (f) => {
+    const r = appendToRaid(f.setup.config, f.intents, from, intents);
+    if (!r.ok) return { value: fail(409, r.reason, r.code), fresh: [] };
+    return { value: { ok: true, have: r.intents.length }, fresh: r.intents.slice(f.intents.length) };
+  });
+  if (quick) return quick;
+  return mutateProfile<RaidAppendResult>(uid, (profile) => {
     if (!profile) return { next: null, value: fail(404, 'no profile') };
     const r = appendRaidIntents(profile, from, intents);
     if (!r.ok) return { next: null, value: fail(409, r.reason, r.code) };
     // 더할 것이 없었으면(같은 요청이 다시 왔다) 쓰지 않는다
-    return { next: r.profile === profile ? null : r.profile, value: { ok: true, profile: r.profile } };
+    return { next: r.profile === profile ? null : r.profile, value: { ok: true, have: raidIntentsOf(r.profile.raid).length } };
   });
 }
 

@@ -19,7 +19,7 @@ import type { FieldTarget, WarView } from '@samchess/meta';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { withGarrisons } from '../packages/meta/test/fixtures.ts';
 
-const API = 'http://localhost:8787';
+const API = process.env['SAMCHESS_API'] ?? 'http://localhost:8787';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;

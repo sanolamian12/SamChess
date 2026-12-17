@@ -477,3 +477,23 @@ create table if not exists rank_scores (
 );
 
 alter table rank_scores enable row level security;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 싸우는 판의 기록 (2026-12-17, `src/fightLog.ts`)
+-- ─────────────────────────────────────────────────────────────────────
+--
+-- AI 대전 · 공성전(`ai`) · 도적떼(`raid`)에서 사람이 낸 의도를 싸우는 동안만 여기 쌓는다. 그전에는 `profiles.data` 안에 덧붙여
+-- 한 수마다 계정을 통째로 읽고 썼다. 판이 있는지는 계정이 정하고, 끝나면(정산 · 60분 방치) 계정을 쓰는 트랜잭션이 줄을 지운다.
+-- `setup`은 판을 다시 돌려 볼 값(명단 · 시드 · 배치), `key`는 「시드-시작 시각」 — 계정의 판과 다르면 지난 판의 줄이라 안 쓴다.
+-- 도시를 지우면(`profiles`) 함께 지워진다.
+
+create table if not exists fight_log (
+  uid uuid not null references profiles(uid) on delete cascade,
+  kind text not null check (kind in ('ai', 'raid')),
+  key text not null,
+  setup jsonb not null,
+  intents jsonb not null,
+  primary key (uid, kind)
+);
+
+alter table fight_log enable row level security;

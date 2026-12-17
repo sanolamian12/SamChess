@@ -12,6 +12,8 @@ import { BEGIN } from './dbOptions.ts';
 import { syncAttackPower } from './attackPower.ts';
 import { syncDefenses } from './defenses.ts';
 import { syncRankScore } from './rankScores.ts';
+import { isFighting, joinFights, lockFights, splitFights, writeFights } from './fightLog.ts';
+import { sameJson } from './sameJson.ts';
 import { logAbandonedSiege } from './siege.ts';
 import { recordReject, writeDeleteLine, writeLedger } from './ledger.ts';
 import { writeMarketItems } from './marketItems.ts';
@@ -110,18 +112,22 @@ async function transact<T>(
     await client.query(BEGIN);
     const r = await client.query<{ data: unknown }>('select data from profiles where uid = $1 for update', [uid]);
     const row = r.rows[0];
-    const migrated = row ? migrateProfile(row.data) : null;
+    // 싸우는 중이면 낸 의도는 `fight_log`에 있다 — 여기서 붙이고 쓸 때 다시 뗀다(2026-12-17, `fightLog.ts`)
+    const held = row && isFighting(row.data) ? await lockFights(client, uid) : [];
+    const migrated = row ? migrateProfile(joinFights(row.data, held)) : null;
     const now = Date.now();
     const current = migrated ? syncAtServer(migrated, now, opts) : null;
     const out = fn(current);
     const { value } = out;
     // 260명 달성 — 이번 쓰기로 닿았으면 순번을 받아 적는다(2026-11-12, `milestones.ts`). 같은 트랜잭션이다
     const next = out.next ? await stampMilestones(client, uid, out.next, now) : out.next;
-    if (next && (!row || JSON.stringify(next) !== JSON.stringify(row.data))) {
+    const split = next ? splitFights(next) : null;
+    // `onWrite`가 있으면 바뀐 것이 없어도 쓴다 — 관리자의 조정은 값이 그대로여도 감사 로그가 남아야 한다
+    if (next && split && (!row || opts.onWrite || !sameJson(split.data, row.data))) {
       await client.query(
         `insert into profiles (uid, data, updated_at) values ($1, $2, now())
          on conflict (uid) do update set data = excluded.data, updated_at = now()`,
-        [uid, JSON.stringify(next)],
+        [uid, JSON.stringify(split.data)],
       );
       // 수비군 스냅샷 — 같은 트랜잭션에서(2026-10-27, `defenses.ts`). 바뀐 것이 없으면 쓰지 않는다
       await syncDefenses(client, uid, migrated, next);
@@ -137,6 +143,7 @@ async function transact<T>(
       await writeMarketItems(client, uid, migrated, current, next);
       if (opts.onWrite) await opts.onWrite(client, row?.data ?? null, next);
     }
+    if (split) await writeFights(client, uid, held, split.fights);
     await client.query('commit');
     return value;
   } catch (e) {
@@ -171,11 +178,14 @@ export async function saveProfileTrusted(uid: string, profile: PlayerProfile): P
   return withCheckout(() => pool.connect(), '계정 덮어쓰기', async (client) => {
     try {
       await client.query(BEGIN);
+      const { data, fights } = splitFights(profile);
       await client.query(
         `insert into profiles (uid, data, updated_at) values ($1, $2, now())
          on conflict (uid) do update set data = excluded.data, updated_at = now()`,
-        [uid, JSON.stringify(profile)],
+        [uid, JSON.stringify(data)],
       );
+      await client.query('delete from fight_log where uid = $1', [uid]);
+      await writeFights(client, uid, [], fights);
       // 읽지 않고 덮어쓰므로 전과 비교할 것이 없다 — 수비군 줄도 통째로 맞춘다(시험 계정이 공성전 목록에 서게)
       await syncDefenses(client, uid, null, profile, { force: true });
       await syncAttackPower(client, uid, null, profile, { force: true });

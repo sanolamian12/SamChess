@@ -332,7 +332,7 @@ export function registerRoutes(app: FastifyInstance): void {
     // 매 수마다 오는 요청이라 계정을 통째로 돌려주지 않는다 — 저장된 길이만
     const r = await appendRaidIntentsAction(user.uid, b.from, b.intents);
     if (!r.ok) return sendRaid(reply, r);
-    return { have: r.profile.raid?.battle?.intents?.length ?? 0 };
+    return { have: r.have };
   });
 
   app.post('/raid/result', async (req, reply) => {

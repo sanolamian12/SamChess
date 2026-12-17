@@ -14,6 +14,7 @@
 import { aiAbandonAt, isPresent, migrateProfile, raidAutoSurrenderAt, squadLabelKo } from '@samchess/meta';
 import type { LiveRoomSummary, PlayerProfile } from '@samchess/meta';
 import { pool } from '../db.ts';
+import { joinFights, readFights } from '../fightLog.ts';
 import { isTestEmail } from './store.ts';
 import type { AdminBattlePlayer, AdminBattleSide, AdminBattlesResponse, AdminLiveBattle } from './types.ts';
 
@@ -109,7 +110,8 @@ export async function listLiveBattles(nowMs = Date.now()): Promise<AdminBattlesR
       where pr.tutorial is not null`);
   const rooms = await roomsP;
 
-  const profiles = fighting.rows.map((r) => ({ uid: r.uid, email: r.email, profile: migrateProfile(r.data) }));
+  const logs = await readFights(pool, fighting.rows.map((r) => r.uid));
+  const profiles = fighting.rows.map((r) => ({ uid: r.uid, email: r.email, profile: migrateProfile(joinFights(r.data, logs.get(r.uid) ?? [])) }));
   // 이름을 붙일 다른 계정 — 방의 두 자리 · 공성전의 수비군
   const others = new Set<string>();
   if (rooms.ok) for (const r of rooms.rooms) { others.add(r.seats.P1.uid); others.add(r.seats.P2.uid); }
