@@ -38,7 +38,7 @@ function fail(m: string): never { throw new Error(m); }
 /** 이 도구가 보는 안내 — 나머지는 전부 들은 것으로 심는다 */
 const MINE = new Set<GuideId>(GUIDE_IDS.filter((id) =>
   /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end|main\.(defeat|defense|full)|grain\.|goods\.|defense\.|war\.|palace\.full|city\.full)/.test(id)
-  || /^(result\.gift|city\.(gift|giftGo|upgrade|upgraded|lv2)|palace\.(upgrade|level)|upgrade\.pick|level\.gift|main\.level|officers\.level|card\.level|card\.leveled|levelUp\.pick|town\.|raid\.|building\.farm)/.test(id)));
+  || /^(result\.gift|city\.(gift|giftGo|upgrade|upgraded|lv2)|palace\.(upgrade|level)|upgrade\.pick|level\.gift|main\.level|officers\.level|card\.level|card\.leveled|levelUp\.pick|town\.|raid\.|wire\.|building\.farm)/.test(id)));
 
 const email = `guide-opt-${randomUUID()}@samchess.test`;
 const password = randomUUID();
@@ -252,9 +252,14 @@ const RUNS: Record<string, () => Promise<void>> = {
     await drain(8_000);
     await page.waitForSelector('.scr-building-farm:not(.scr-raid-prep)', { timeout: 8_000 });
     await shot('after');
+    // 농지를 나오면 곧바로 — 철조망 선물 · 기본값은 「사용」 · 우편함 (2026-12-17 기획자)
+    await click('[data-action="home"]');
+    await drain(8_000);
+    await mail();
     told('city.gift', 'city.giftGo', 'palace.upgrade', 'city.upgrade', 'upgrade.pick', 'city.upgraded', 'city.lv2', 'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level', 'levelUp.pick', 'card.leveled',
-      'town.open', 'town.enter', 'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.go', 'raid.auto', 'raid.after');
+      'town.open', 'town.enter', 'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.go', 'raid.auto', 'raid.after', 'wire.gift');
     const end = (await getProfile(uid))!;
+    if (end.raidWire !== 3) fail(`철조망 선물을 못 받았다 — ${end.raidWire}`);
     if (end.raid?.status !== 'won' || end.cityLevel !== 2) fail(`서버에 안 남았다 — ${JSON.stringify(end.raid)} · Lv${end.cityLevel}`);
   },
   async injury() {

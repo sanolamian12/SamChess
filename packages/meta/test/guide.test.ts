@@ -526,6 +526,27 @@ describe('튜토리얼 목록 · 첫 결과 · 첫 승리 선물', () => {
     assert.equal(pendingGuide(migrateProfile(JSON.parse(JSON.stringify(p)))!, 'building', farm), 'raid.after');
     p = seen(p, 'raid.after');
     assert.equal(pendingGuide(p, 'building', farm), null, '농지 소개를 또 하지 않는다');
+
+    // 철조망 선물 — 치른 뒤에만, 이야기를 듣는 동안 보내 두고 농지를 나오면(마을이든 성 안이든) 말한다 (2026-12-17 기획자)
+    const ext = { view: 'ext' } as const;
+    assert.equal(guideGiftDue({ ...p, raid: { ...p.raid!, status: 'pending' } }), null);
+    assert.deepEqual(guideGiftDue(p)?.reward, { kind: 'wire', delta: 3 });
+    assert.equal(levelLesson(p), null);
+    assert.equal(pendingGuide(p, 'main', ext), null, '보내는 동안은 조용하다');
+    const wired = send(p, 3, 6_000);
+    assert.equal(pendingGuide(wired, 'main', ext), 'wire.gift');
+    assert.equal(main(wired, { extended: true }), 'wire.gift');
+    const told = seen(wired, 'wire.gift');
+    assert.equal(pendingGuide(told, 'main', ext), null);
+    assert.equal(guideCue(told, 'main', ext), 'mail');
+    assert.equal(guideCue(told, 'main'), 'mail');
+    p = take(p, told, 3, 7_000);
+    assert.equal(p.raidWire, 3);
+    assert.equal(guideCue(p, 'main', ext), null);
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(p)))!.guideGifts, p.guideGifts);
+    assert.equal(guideGiftDue(p, 6_000 + MAIL_TTL_MS), null, '받았으면 다시 안 보낸다');
+    // 안 받고 기한이 지나면, 첫 도적떼의 자국이 사라졌어도 다시
+    assert.equal(guideGiftDue({ ...told, raid: undefined } as unknown as PlayerProfile, 6_000 + MAIL_TTL_MS)?.kind, 'firstRaid');
   });
 
   it('첫 도적떼는 기다린다 — 자동 항복이 없고 출정을 안 막고, 며칠 뒤 물리친 그날은 또 안 온다', () => {

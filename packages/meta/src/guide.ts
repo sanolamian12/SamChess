@@ -64,7 +64,7 @@
  * **시나리오 4 ~ 6** (2026-12-17 기획자) — 첫 증축 → 첫 강화 → 마을과 첫 도적떼. 선물 둘은 우편으로 온다(`guideGift.ts`)
  * ④ 첫 증축    result.gift → city.gift(우편) → city.giftGo → palace.upgrade → city.upgrade → upgrade.pick(건물 일곱 소개 · 농지 · 대장간 · 태학) → city.upgraded
  * ⑤ 첫 강화    city.lv2 → level.gift(우편) → main.level → palace.level → officers.level → card.level → levelUp.pick → card.leveled
- * ⑥ 마을       town.open([마을로]는 ⑤가 끝나야 선다 — `townHeld`) → town.enter → raid.first → raid.guard → raid.pick → raid.ready → raid.go → raid.auto → raid.after
+ * ⑥ 마을       town.open([마을로]는 ⑤가 끝나야 선다 — `townHeld`) → town.enter → raid.first → raid.guard → raid.pick → raid.ready → raid.go → raid.auto → raid.after → wire.gift(메인 — 철조망 우편)
  * ```
  *
  * - **본 것만 저장한다** — `PlayerProfile.guide`. 보상이 없고 건너뛰어 얻는 것도 없어 **클라이언트 소유**다
@@ -169,7 +169,7 @@ export const GUIDE_IDS = [
   // 시나리오 4 ~ 6 (2026-12-17 기획자) — 머리말의 세 줄기
   'result.gift', 'upgrade.pick', 'city.upgraded',
   'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level', 'levelUp.pick', 'card.leveled',
-  'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'raid.after',
+  'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'raid.after', 'wire.gift',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -188,7 +188,7 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'market.bought', 'storage.pick', 'storage.revoked', 'main.items', 'officers.items', 'card.items', 'card.itemHeld',
   'main.defeat', 'main.defense', 'war.call', 'merc.full', 'main.full', 'palace.full',
   'result.gift', 'city.upgraded', 'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level',
-  'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto',
+  'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'wire.gift',
 ]);
 
 /**
@@ -254,7 +254,7 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'level.gift': 'main', 'main.level': 'main', 'palace.level': 'palace', 'officers.level': 'officers', 'card.level': 'officerCard',
   'levelUp.pick': 'levelUp', 'card.leveled': 'officerCard',
   'raid.first': 'building', 'raid.guard': 'farmGuards', 'raid.pick': 'guardPick', 'raid.ready': 'farmGuards', 'raid.weak': 'farmGuards',
-  'raid.go': 'building', 'raid.auto': 'raidPrep', 'raid.after': 'building',
+  'raid.go': 'building', 'raid.auto': 'raidPrep', 'raid.after': 'building', 'wire.gift': 'main',
 };
 
 /**
@@ -336,7 +336,7 @@ export function guideQuest(profile: PlayerProfile): GuideQuest | null {
 export function levelLesson(profile: PlayerProfile): 'send' | 'mail' | 'lead' | 'done' | null {
   if (profile.cityLevel !== 2 || guideSeen(profile, 'card.leveled')) return null;
   const gift = profile.guideGifts?.levelUp;
-  if (!gift) return guideGiftDue(profile) ? 'send' : null;
+  if (!gift) return guideGiftDue(profile)?.kind === 'levelUp' ? 'send' : null;
   const officer = gift.officer as OfficerId | undefined;
   const inst = officer ? profile.roster[officer] : undefined;
   if (!officer || !inst) return null;
@@ -421,9 +421,9 @@ export function mainLead(profile: PlayerProfile): 'palace' | 'board' | null {
   return growthCue(profile) ? 'palace' : null;
 }
 
-/** 안내의 선물이 우편에 와 있다 — 첫 증축의 자재 · 첫 강화의 카드 */
+/** 안내의 선물이 우편에 와 있다 — 첫 증축의 자재 · 첫 강화의 카드 · 첫 도적떼의 철조망 */
 const giftInMail = (profile: PlayerProfile): boolean =>
-  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail';
+  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail' || guideGiftWaiting(profile, 'firstRaid');
 
 /** [마을로]를 누르라고 했고 아직 안 가 봤다 */
 const townNext = (profile: PlayerProfile): boolean => guideSeen(profile, 'town.open') && !guideSeen(profile, 'town.enter');
@@ -447,7 +447,8 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
   const quest = guideQuest(profile);
   switch (screen) {
     case 'main':
-      if (ctx.view === 'ext') return heard('town.enter') && firstRaidWaiting(profile.raid) ? 'farmHot' : null;
+      if (ctx.view === 'ext') return heard('town.enter') && firstRaidWaiting(profile.raid) ? 'farmHot'
+        : heard('wire.gift') && guideGiftWaiting(profile, 'firstRaid') ? 'mail' : null;
       return defenseLead(profile) ? 'defenseBtn' : giftInMail(profile) ? 'mail' : townNext(profile) ? 'gate' : null;
     // 첫 증축이 끝났다 — 메인에서 다음 선물이 기다린다 · 첫 강화를 마쳤다 — 메인에서 마을로
     case 'city': return heard('city.upgraded') && levelLesson(profile) === 'send' ? 'homeBtn' : null;
@@ -842,7 +843,9 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
  * - `extended` — 산 너머 건물이 하나라도 있나(`hasExtendedCity`, 화면 쪽 함수라 값으로 받는다).
  */
 function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boolean, ctx: GuideContext): GuideId | null {
-  if (view === 'ext') return guideSeen(profile, 'town.enter') ? null : 'town.enter';
+  // 첫 도적떼를 치르고 나왔다 — 철조망이 우편으로 왔다. 농지에서 나오면 대개 마을이라 두 곳 다 말한다 (2026-12-17 기획자)
+  const wire = guideGiftWaiting(profile, 'firstRaid') ? once(profile, 'wire.gift') : null;
+  if (view === 'ext') return guideSeen(profile, 'town.enter') ? wire : 'town.enter';
   if (!guideSeen(profile, 'main.intro')) return 'main.intro';
   // 둘러보는 동안은 건물이 잠겨 궁궐로 이끌 수 없다 — 끝난 뒤에 (2026-12-17)
   if (hasEmperor(profile) && !tourActive(profile) && !guideSeen(profile, 'emperor')) return 'emperor';
@@ -860,6 +863,7 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   if (lesson === 'mail') return once(profile, 'level.gift');
   // 선물을 보내는 중이다(서버 왕복) — 다른 말을 먼저 꺼내지 않는다
   if (!tourActive(profile) && guideGiftDue(profile)) return null;
+  if (wire) return wire;
   if (lesson === 'lead' && guideQuest(profile) === 'level' && !guideSeen(profile, 'main.level')) return 'main.level';
   if (extended && !townHeld(profile) && !guideSeen(profile, 'town.open')) return 'town.open';
   // 첫 승리 선물 — 우편으로 보냈다 (2026-12-17 기획자)
@@ -1047,6 +1051,7 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'levelUp.pick': { chapter: 'palace' }, 'card.leveled': { chapter: 'palace' },
   'raid.first': { chapter: 'farm' }, 'raid.guard': { chapter: 'farm' }, 'raid.pick': { chapter: 'farm' }, 'raid.ready': { chapter: 'farm' },
   'raid.weak': { chapter: 'farm' }, 'raid.go': { chapter: 'farm' }, 'raid.auto': { chapter: 'farm' }, 'raid.after': { chapter: 'farm' },
+  'wire.gift': { chapter: 'main', topic: 'tour' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

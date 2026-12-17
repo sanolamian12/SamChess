@@ -11,7 +11,7 @@
  */
 
 import {
-  BASICS_TAB, UPGRADE_PICKS, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
+  BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
   officerLevelCap, poolCap, WAR_ANSWER_MS,
 } from '@samchess/meta';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
@@ -477,6 +477,9 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t('guide.city.upgraded.1'), spot: 'homeBtn' }];
     case 'level.gift':
       return [{ text: t('guide.level.gift.1') }, { text: t('guide.level.gift.2'), spot: 'mail' }];
+    // 첫 도적떼를 치르고 농지를 나왔다 — 철조망 선물 · 처음부터 「사용」(도적단 퇴치 화면의 기본값) · 우편함
+    case 'wire.gift':
+      return [{ text: t('guide.wire.gift.1', { honor, n: WIRE_GIFT }) }, { text: t('guide.wire.gift.2') }, { text: t('guide.wire.gift.3'), spot: 'mail' }];
     case 'main.level':
       return [{ text: t('guide.main.level.1'), spot: 'palace' }];
     case 'palace.level':
@@ -750,6 +753,7 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
   'officers.level': '#frame .ofcard',
   // 우편함을 열어 둔 채 다음 말이 서지 않게
   'level.gift': '#frame [data-modal="mail"]', 'main.level': '#frame [data-modal="mail"]', 'city.giftGo': '#frame [data-modal="mail"]',
+  'wire.gift': '#frame [data-modal="mail"]',
 };
 
 /** **팝업 위에 서는 안내** — 그 팝업 안을 가리키는 안내(장수 상세). 평소의 내관은 팝업 아래다(`style.css`의 `.stw`) */

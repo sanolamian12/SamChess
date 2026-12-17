@@ -14,7 +14,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { DEFENSE_PAGE_SIZE, defenseHeld, garrisonOf, guideHonor, guideShelves, markGuideSeen, pendingGuide, stewardTier } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, defenseHeld, garrisonOf, guideHonor, guideShelves, markGuideSeen, pendingGuide, stewardTier } from '@samchess/meta';
 import type { DefenseReplayData, DefenseRow, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
 import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
@@ -72,7 +72,7 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     void loadMail().then((m) => { if (alive) setMails(m); });
     return () => { alive = false; };
   // 안내의 선물을 막 보냈으면 그 우편이 목록에 있게 (2026-12-17)
-  }, [signedIn, refreshKey, profile?.guideGifts?.firstWin?.mail, profile?.guideGifts?.levelUp?.mail]);
+  }, [signedIn, refreshKey, ...GUIDE_GIFT_KINDS.map((k) => profile?.guideGifts?.[k]?.mail)]);
   // 단추가 사라지는 화면으로 옮기면 떠 있던 팝업도 접는다
   useEffect(() => { if (!on) { setMailOpen(false); setReplayOpen(false); } }, [on]);
   const unread = mails?.filter((m) => !m.read).length ?? 0;

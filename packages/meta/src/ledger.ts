@@ -356,7 +356,7 @@ export const REJECT_WATCH: Readonly<Record<string, number>> = {
 /** 대조의 칸 — 장부 칸을 접는다: 장수 본체(`pool.X`, 카드가 풀에 들어간 한 장)는 `cards.X`, 병기 자루(`forge.X#n`)는 `forge.X` */
 export function grantKey(key: string): string | null {
   const g = groupOf(key);
-  if (g === 'gold' || g === 'grain' || g === 'materials') return g;
+  if (g === 'gold' || g === 'grain' || g === 'materials' || g === 'wire') return g;
   if (g === 'cards' || g === 'market') return key;
   if (g === 'pool') return `cards.${key.slice(5)}`;
   if (g === 'forge') return key.split('#')[0]!;
@@ -369,7 +369,7 @@ export function grantExpected(adjs: readonly Adjustment[]): Record<string, numbe
   const add = (k: string, n: number): void => { out[k] = (out[k] ?? 0) + n; if (out[k] === 0) delete out[k]; };
   for (const a of adjs) {
     switch (a.kind) {
-      case 'gold': case 'grain': case 'materials': add(a.kind, a.delta); break;
+      case 'gold': case 'grain': case 'materials': case 'wire': add(a.kind, a.delta); break;
       case 'cards': add(`cards.${a.officer}`, a.delta); break;
       case 'item': add(`market.${a.item}`, a.delta); break;
       // 병기도 보관함의 낱개다(2026-11-28)

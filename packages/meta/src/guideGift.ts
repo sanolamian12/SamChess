@@ -1,10 +1,11 @@
 /**
- * **안내가 보내는 선물 둘** — 계정마다 한 번씩, 우편으로 (2026-12-17 기획자, 시나리오 4 · 5). 옛 「첫 승리 선물」(자재 +5를 메인에서 바로)을 바꿨다
+ * **안내가 보내는 선물 셋** — 계정마다 한 번씩, 우편으로 (2026-12-17 기획자, 시나리오 4 · 5). 옛 「첫 승리 선물」(자재 +5를 메인에서 바로)을 바꿨다
  *
  * | 선물 | 언제 | 무엇 |
  * |---|---|---|
  * | `firstWin` | 도시 Lv1 · 자재 말고는 첫 증축 조건을 다 채웠다 | 첫 증축에 드는 자재 전부 |
  * | `levelUp` | 도시 Lv2 | 거느린 S급 장수의 카드 3장 — S급 튜토리얼을 했든 안 했든 같고, 이것만으로 바로 강화할 수 있다 |
+ * | `firstRaid` | 첫 도적떼(`RaidState.first`)를 치렀다 — 이겼든 졌든 | 철조망 3개 |
  *
  * - **보내는 것은 서버다**(`server-api/src/guideGift.ts`) — 우편 한 통을 넣고 여기 `recordGuideGift`로 그 번호를 계정에 적는다. 한 트랜잭션이라 두 번 안 간다.
  * - **받는 것은 우편의 길 그대로다**(`claimMail`) — 받으면 그 줄에 `claimed`가 선다. 우편함의 기록(`mailbox`)은 30일 뒤 걷히므로 그것을 보지 않는다.
@@ -22,6 +23,11 @@ import type { GuideGift, GuideGiftKind, PlayerProfile } from './types.ts';
 
 /** S급 카드 선물의 장수 */
 export const LEVEL_GIFT_CARDS = 3;
+/** 첫 도적떼 선물의 철조망 수 */
+export const WIRE_GIFT = 3;
+
+/** 선물의 이름 전부 — 화면과 되접기가 이 목록을 훑는다 */
+export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid'] as const satisfies readonly GuideGiftKind[];
 
 export interface GuideGiftDue { kind: GuideGiftKind; reward: MailReward; officer?: OfficerId; level?: number }
 
@@ -56,9 +62,12 @@ export function guideGiftDue(profile: PlayerProfile, nowMs?: number): GuideGiftD
   }
   if (profile.cityLevel === 2 && unsent(profile.guideGifts?.levelUp, nowMs)) {
     const officer = giftOfficer(profile);
-    if (!officer) return null;
-    return { kind: 'levelUp', reward: { kind: 'cards', officer, delta: LEVEL_GIFT_CARDS }, officer, level: 1 };
+    if (officer) return { kind: 'levelUp', reward: { kind: 'cards', officer, delta: LEVEL_GIFT_CARDS }, officer, level: 1 };
   }
+  // 첫 도적떼의 자국(`first`)은 다음 도적떼가 오면 사라진다 — 이미 보낸 것의 기한이 지났으면 자국 없이도 다시 보낸다
+  const wire = profile.guideGifts?.firstRaid;
+  const fought = profile.raid?.first === true && profile.raid.status !== 'pending' && profile.raid.status !== 'fighting';
+  if ((wire || fought) && unsent(wire, nowMs)) return { kind: 'firstRaid', reward: { kind: 'wire', delta: WIRE_GIFT } };
   return null;
 }
 
@@ -71,7 +80,7 @@ export function recordGuideGift(profile: PlayerProfile, due: GuideGiftDue, mail:
 /** 우편을 받았다 — 선물의 우편이면 그 줄에 적는다(`claimMail`이 부른다) */
 export function claimGuideGift(profile: PlayerProfile, mail: number): PlayerProfile {
   const gifts = profile.guideGifts;
-  const kind = (['firstWin', 'levelUp'] as const).find((k) => gifts?.[k]?.mail === mail && !gifts[k]!.claimed);
+  const kind = GUIDE_GIFT_KINDS.find((k) => gifts?.[k]?.mail === mail && !gifts[k]!.claimed);
   return kind ? { ...profile, guideGifts: { ...gifts, [kind]: { ...gifts![kind]!, claimed: true } } } : profile;
 }
 
@@ -80,7 +89,7 @@ export function readGuideGifts(raw: unknown, oldFirstWinAt: unknown): PlayerProf
   const out: NonNullable<PlayerProfile['guideGifts']> = {};
   if (typeof oldFirstWinAt === 'number' && Number.isFinite(oldFirstWinAt)) out.firstWin = { at: oldFirstWinAt, mail: 0, claimed: true };
   if (typeof raw === 'object' && raw !== null) {
-    for (const kind of ['firstWin', 'levelUp'] as const) {
+    for (const kind of GUIDE_GIFT_KINDS) {
       const g = (raw as Record<string, unknown>)[kind] as Partial<GuideGift> | undefined;
       if (typeof g !== 'object' || g === null || !Number.isFinite(g.at) || !Number.isSafeInteger(g.mail)) continue;
       out[kind] = {

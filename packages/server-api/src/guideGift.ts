@@ -47,6 +47,32 @@ const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
       zh_Hans: '为庆贺首次扩建，特送上您麾下S级武将的卡牌。请在宫殿的武将一览中强化该武将。', zh_Hant: '為慶賀首次擴建，特送上您麾下S級武將的卡牌。請在宮殿的武將一覽中強化該武將。',
     },
   },
+  firstRaid: {
+    title: {
+      ko: '농지를 지키시느라 수고하셨습니다',
+      en: 'Well done defending your farmland',
+      es_419: 'Buen trabajo defendiendo los cultivos',
+      it: 'Ottimo lavoro nel difendere i campi',
+      ja: '農地の防衛、お疲れさまでした',
+      mn: 'Талбайгаа хамгаалсанд баярлалаа',
+      pt_BR: 'Bom trabalho defendendo as lavouras',
+      pt_PT: 'Bom trabalho a defender os campos',
+      zh_Hans: '守卫农田，辛苦了',
+      zh_Hant: '守衛農田，辛苦了',
+    },
+    body: {
+      ko: '도적단과의 첫 싸움을 마치신 선물로 철조망을 보내 드립니다. 직접 전투에서 넘어오는 도적의 체력을 절반으로 깎습니다.',
+      en: 'As a gift for your first fight against the bandits, here is some barbed wire. In a manual battle, bandits who cross it lose half their HP.',
+      es_419: 'Como regalo por tu primer combate contra los bandidos, aquí tienes alambre de púas. En la batalla manual, los bandidos que lo crucen pierden la mitad de su HP.',
+      it: 'In regalo per il tuo primo scontro con i banditi, ecco del filo spinato. Nella battaglia manuale i banditi che lo superano perdono metà degli HP.',
+      ja: '盗賊団との初めての戦いのお祝いに、鉄条網をお送りします。直接戦闘で、越えてくる盗賊の体力を半分に削ります。',
+      mn: 'Дээрэмчидтэй хийсэн анхны тулааны бэлэг болгож өргөст утас илгээж байна. Гараар тулаанд утсыг давсан дээрэмчний HP хагасаар буурна.',
+      pt_BR: 'Como presente pela sua primeira luta contra os bandidos, aqui está o arame farpado. Na batalha manual, os bandidos que o atravessam perdem metade do HP.',
+      pt_PT: 'Como presente pela sua primeira luta contra os bandidos, aqui está o arame farpado. Na batalha manual, os bandidos que o atravessam perdem metade do HP.',
+      zh_Hans: '作为首次迎战盗贼的礼物，特送上铁丝网。亲自战斗时，越过铁丝网的盗贼体力减半。',
+      zh_Hant: '作為首次迎戰盜賊的禮物，特送上鐵絲網。親自戰鬥時，越過鐵絲網的盜賊體力減半。',
+    },
+  },
 };
 
 /** 지금 보낼 선물이 있으면 보낸다 — 고친 계정(없으면 그대로), 계정이 없으면 `null` */

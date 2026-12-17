@@ -10041,11 +10041,11 @@ html:is([data-lang="ja"], [data-lang^="zh"]) .dfr-end { word-break: normal; }   
 .mail-side { display: flex; flex-direction: column; gap: .3rem; }
 /* 다섯 줄이 늘 같은 높이를 차지한다 — 쪽마다 판이 들썩이지 않게 */
 .mail-list {
-  list-style: none; margin: 0; padding: 0; min-height: calc(5 * 2.35rem + 4 * .25rem);
+  list-style: none; margin: 0; padding: 0; min-height: calc(5 * 2.8rem + 4 * .25rem);
   display: flex; flex-direction: column; gap: .25rem;
 }
 .mail-row {
-  width: 100%; height: 2.35rem; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: .05rem;
+  width: 100%; height: 2.8rem; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: .05rem;
   padding: .15rem .4rem .15rem .75rem; position: relative; cursor: pointer; text-align: left;
   background: #fffaf033; border: 0; border-bottom: 1px dashed #a8885a99; border-radius: 0; color: #2c2013; font: inherit;
 }
@@ -10055,7 +10055,7 @@ html:is([data-lang="ja"], [data-lang^="zh"]) .dfr-end { word-break: normal; }   
   content: ''; position: absolute; left: .25rem; top: .55rem;
   width: .3rem; height: .3rem; border-radius: 50%; background: #b8322a;
 }
-.mail-row-ttl { width: 100%; font-size: .9rem; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row-ttl { flex: none; width: 100%; font-size: .9rem; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 먹줄 — 읽은 우편의 제목을 가로지른다. 글자 폭만큼(`.mail-row-ink`가 인라인이라 그 폭이다) 왼쪽에서 오른쪽으로 그어진다.
    처음부터 읽은 것은 그어진 채로 뜬다(전환은 처음 그릴 때 안 돈다) */
 .mail-row-ink { position: relative; }

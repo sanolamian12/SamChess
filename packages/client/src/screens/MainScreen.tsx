@@ -67,7 +67,6 @@ import { buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest,
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
-import { sendGuideGiftOnServer } from '../meta/city.ts';
 import { currentSession, signOut } from '../meta/auth.ts';
 import { currentBand, extBackdrop, mainBackdrop } from './backdrop.ts';
 import { buildingDescText } from './buildingText.ts';
@@ -79,6 +78,7 @@ import { CityPan } from './CityPan.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useDefenseNews } from './HeadTools.tsx';
 import { useCue, useGuide } from './useGuide.tsx';
+import { useGuideGift } from './useGuideGift.ts';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -365,8 +365,11 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   const extended = hasExtendedCity(profile);
   // 산 너머에 있었는데 마지막 건물이 사라지면(되접기·초기화) 빈 들판에 갇힌다
   const at: CityView = view === 'ext' && extended ? 'ext' : 'core';
+  // 안내의 선물 (2026-12-17 기획자) — 첫 증축의 자재 · 첫 강화의 S급 카드 · 첫 도적떼의 철조망. 메인에 오면 서버에 보내 달라고 하고 우편으로 온다.
+  // 그 뒤의 말(`city.gift` · `level.gift` · `wire.gift`)이 우편함을 가리킨다. 철조망만 마을에서도 보낸다
+  const due = guidesEnabled() && !nextTourStop(profile) ? guideGiftDue(profile, Date.now())?.kind ?? null : null;
+  const giftFailed = useGuideGift(profile, onChange, at === 'core' || due === 'firstRaid' ? due : null);
   // [마을로]는 첫 강화를 마친 뒤에 보인다 (2026-12-17 기획자). 선물을 못 보냈으면(서버가 안 닿는다) 감추지 않는다 — 길이 막힌다
-  const [giftFailed, setGiftFailed] = useState(false);
   const held = guidesEnabled() && !giftFailed && townHeld(profile);
 
   const hotspots = at === 'ext'
@@ -399,22 +402,6 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
     at, { attacks: news }, news.open,
   );
   useCue(mainCue);
-  /*
-   * 안내의 선물 (2026-12-17 기획자) — 첫 증축의 자재 · 첫 강화의 S급 카드. 메인에 오면 서버에 보내 달라고 하고, 우편으로 온다
-   * (`meta/guideGift.ts`). 그 뒤의 말(`city.gift` · `level.gift`)이 우편함을 가리킨다. 못 닿았으면 다음에 메인에 왔을 때 다시
-   */
-  const giftTried = useRef<string | null>(null);
-  const latest = useRef(profile);
-  latest.current = profile;
-  const giftDue = guidesOn && at === 'core' && !tourStop ? guideGiftDue(profile, Date.now())?.kind ?? null : null;
-  useEffect(() => {
-    if (!giftDue || giftTried.current === giftDue) return;
-    giftTried.current = giftDue;
-    sendGuideGiftOnServer()
-      // 다녀오는 사이에 들은 안내는 지금 것을 지킨다 — 응답의 계정은 보낸 순간의 것이라 같은 축하가 두 번 섰다
-      .then((next) => { if (next) onChange({ ...next, ...(latest.current.guide ? { guide: latest.current.guide } : {}) }); else setGiftFailed(true); })
-      .catch((e: unknown) => { console.warn('[main] 안내의 선물을 못 보냈다', e); setGiftFailed(true); });
-  }, [giftDue]);
 
   return (
     <ScreenChrome

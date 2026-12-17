@@ -155,6 +155,12 @@ describe('지급 대조 — 약속한 양과 실제로 바뀐 양 (2026-11-12)',
     assert.equal(grantStatus(e, { 'market.tang-yak': 2, grain: 100, gold: 10 }), 'mismatch', '약속에 없는 칸이 바뀌었다');
   });
 
+  it('철조망도 지급 대조에 든다 — 안내의 첫 도적떼 선물(우편) (2026-12-17)', () => {
+    const e = grantExpected([{ kind: 'wire', delta: 3 }]);
+    assert.equal(grantStatus(e, grantActual({ wire: 3 })), 'ok');
+    assert.equal(grantStatus(e, grantActual({ wire: 2 })), 'mismatch');
+  });
+
   it('병기 지급도 보관함의 낱개다 — 회수는 아이템의 음수 (2026-11-28)', () => {
     const e = grantExpected([{ kind: 'equipmentGrant', equipmentId: 'dae-gam-do', count: 2 }]);
     assert.equal(grantStatus(e, grantActual({ 'market.dae-gam-do': 2 })), 'ok');

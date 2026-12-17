@@ -24,7 +24,7 @@ import { academyOf } from './academy.ts';
 import { fightingAi, forfeitAiBattle } from './aiBattle.ts';
 import { BUILD_CITY_LEVEL, HEAL_MS, ROOM_CYCLE_MS, buildingLevel, grainCap, healMsOf, healedInstance, injuryHealsAt, isInjured, syncCity } from './city.ts';
 import { carriedCount, inPlayOf, isCarriedBattle, marketHeldCount, settleCarried } from './market.ts';
-import { raidActive, raidDay, surrenderRaid } from './raid.ts';
+import { raidActive, raidDay, raidWireOf, surrenderRaid } from './raid.ts';
 import { addCard } from './profile.ts';
 import { battleWinsOf } from './wins.ts';
 import { garrisonOf } from './garrison.ts';
@@ -34,7 +34,8 @@ import type { CarriedBattle, PlayerProfile } from './types.ts';
 import type { BattlePhase, OfficerId, Side } from '@samchess/rules';
 
 export type Adjustment =
-  | { kind: 'gold' | 'grain' | 'materials'; delta: number }
+  /** `wire`는 철조망(`PlayerProfile.raidWire`) — 안내의 첫 도적떼 선물이 우편으로 준다 (2026-12-17) */
+  | { kind: 'gold' | 'grain' | 'materials' | 'wire'; delta: number }
   | { kind: 'cards'; officer: string; delta: number }
   | { kind: 'item'; item: string; delta: number }
   /**
@@ -57,7 +58,7 @@ export const AI_BATTLES_MAX = 100;
 
 /** 한 번에 움직일 수 있는 양 — 오타 하나(0을 셋 더 친 것)가 경제를 흔들지 않게 */
 export const ADJUST_LIMITS = {
-  gold: 100_000, grain: 100_000, materials: 10_000, cards: 100, item: 99, equipment: 10,
+  gold: 100_000, grain: 100_000, materials: 10_000, cards: 100, item: 99, equipment: 10, wire: 99,
 } as const;
 
 const equipmentById = new Map(EQUIPMENT.map((e) => [e.id, e]));
@@ -132,7 +133,7 @@ export function parseAdjustment(body: unknown): Adjustment | string {
       ? v as number : null;
 
   switch (b['kind']) {
-    case 'gold': case 'grain': case 'materials': {
+    case 'gold': case 'grain': case 'materials': case 'wire': {
       const delta = int(b['delta'], ADJUST_LIMITS[b['kind']], true);
       return delta === null ? `delta는 0이 아닌 정수 · 절댓값 ${ADJUST_LIMITS[b['kind']]} 이하` : { kind: b['kind'], delta };
     }
@@ -184,6 +185,12 @@ export function applyAdjustment(profile: PlayerProfile, adj: Adjustment, nowMs: 
       const label = adj.kind === 'gold' ? '금화' : '건축 자재';
       if (next < 0) throw new Error(`${label}가 모자라다 — 지금 ${profile[adj.kind]}, 거두려는 양 ${-adj.delta}`);
       return { ...profile, [adj.kind]: next };
+    }
+    // 상한(장터의 99)은 안 본다 — 준 것이 조용히 버려지지 않게. 넘긴 동안 장터에서 더 못 살 뿐이다
+    case 'wire': {
+      const next = raidWireOf(profile) + adj.delta;
+      if (next < 0) throw new Error(`철조망이 모자라다 — 지금 ${raidWireOf(profile)}, 거두려는 양 ${-adj.delta}`);
+      return { ...profile, raidWire: next };
     }
     case 'grain': {
       const next = profile.grain + adj.delta;
@@ -472,7 +479,7 @@ export const CS_LIMITS = Object.fromEntries(
 export const CS_DAILY_LIMITS = Object.fromEntries(CS_LIMIT_KINDS.map((k) => [k, CS_LIMITS[k] * CS_DAILY_FACTOR])) as CsUsage;
 
 export const CS_LIMIT_LABELS: Record<CsLimitKind, string> = {
-  gold: '금화', grain: '군량', materials: '건축 자재', cards: '장수 카드', item: '시장 아이템', equipment: '병기',
+  gold: '금화', grain: '군량', materials: '건축 자재', cards: '장수 카드', item: '시장 아이템', equipment: '병기', wire: '철조망',
 };
 
 const zeroUsage = (): CsUsage => Object.fromEntries(CS_LIMIT_KINDS.map((k) => [k, 0])) as CsUsage;

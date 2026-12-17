@@ -24,7 +24,7 @@
 
 import { useEffect, useState } from 'react';
 import { NPC_OFFICERS } from '@samchess/data';
-import { firstRaidWaiting, guardsOf, guideSeen, pendingGuide, raidAutoForecast, raidLoot, raidRemainingMs, raidWinReward, raidWireOf } from '@samchess/meta';
+import { firstRaidWaiting, guardsOf, guideGiftDue, guideSeen, pendingGuide, raidAutoForecast, raidLoot, raidRemainingMs, raidWinReward, raidWireOf } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { t, tParts } from '../i18n/index.ts';
@@ -45,6 +45,7 @@ import { RewardLines } from './FoeCard.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
+import { useGuideGift } from './useGuideGift.ts';
 
 export type RaidMode = 'direct' | 'auto';
 const MODES: readonly RaidMode[] = ['direct', 'auto'];
@@ -146,6 +147,8 @@ export function RaidPrepScreen({ profile, onChange, busy, error, onBack, onHome,
   // 첫 도적떼를 치르고 [확인] — 결말 판을 걷고 전투 방식 판을 [직접 전투]로 펴 놓은 채 도적단 이야기를 한다. 다 들으면 농지로 (2026-12-17 기획자)
   const [talk, setTalk] = useState(false);
   const guide = useGuide(profile, onChange, talk ? pendingGuide(profile, 'raidPrep', { fought: true }) : null, 'raidPrep-after');
+  // 철조망 선물은 이야기를 듣는 동안 보내 둔다 — 농지를 나오면 문관이 바로 「우편으로 왔다」고 한다
+  useGuideGift(profile, onChange, talk ? guideGiftDue(profile, Date.now())?.kind ?? null : null);
   const told = talk && !guide.active && guideSeen(profile, 'raid.after');
   useEffect(() => { if (told) onBack(); }, [told]);
   const ok = (): void => {

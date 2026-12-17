@@ -26,7 +26,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { EQUIPMENT, marketItemById } from '@samchess/data';
-import { mailGrainLoss, mailSeatCheck, mailText } from '@samchess/meta';
+import { GUIDE_GIFT_KINDS, mailGrainLoss, mailSeatCheck, mailText } from '@samchess/meta';
 import type { MailReward, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { claimMailOnServer, readMailOnServer } from '../meta/mail.ts';
@@ -52,6 +52,7 @@ const REWARD_ICON: Partial<Record<MailReward['kind'], GameIconName>> = {
 /** 보상 칸의 그림 — 자원은 장터 그림, 아이템 · 병기는 제 그림 */
 function rewardArt(r: MailReward): string {
   if (REWARD_ICON[r.kind]) return gameIconUrl(REWARD_ICON[r.kind]!);
+  if (r.kind === 'wire') return 'market/wire.png';
   if (r.kind === 'item') return `market-items/${r.item}.png`;
   if (r.kind === 'equipmentGrant') return `blacksmith/${r.equipmentId}.png`;
   return '';
@@ -82,6 +83,7 @@ function rewardText(r: MailReward): string {
     case 'gold': return `${t('market.gold')} ${r.delta.toLocaleString()}`;
     case 'grain': return `${t('main.grain')} ${r.delta.toLocaleString()}`;
     case 'materials': return `${t('city.materials')} ${r.delta.toLocaleString()}`;
+    case 'wire': return `${t('market.goods.wire')} ×${r.delta}`;
     case 'cards': return `${pickOfficerNameById(r.officer, r.officer)} ×${r.delta}`;
     case 'item': {
       const item = marketItemById.get(r.item);
@@ -157,7 +159,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
   // 안내의 선물 우편 — 그 줄 → [받기] → 닫기를 초록으로 이끈다 (2026-12-17 기획자)
   const [guidesOn] = useState(guidesEnabled);
   const [taken, setTaken] = useState(false);
-  const gift = guidesOn ? (['firstWin', 'levelUp'] as const).map((k) => profile.guideGifts?.[k]).find((g) => g && !g.claimed)?.mail ?? null : null;
+  const gift = guidesOn ? GUIDE_GIFT_KINDS.map((k) => profile.guideGifts?.[k]).find((g) => g && !g.claimed)?.mail ?? null : null;
   const cueOf = (on: boolean): { 'data-guide-cue'?: '' } => (on ? { 'data-guide-cue': '' } : {});
 
   const close = (): void => { setOpenId(null); setAskLoss(null); setError(null); };
