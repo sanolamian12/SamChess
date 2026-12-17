@@ -12,40 +12,21 @@ import type { GuideGiftDue, GuideGiftKind, MailText, PlayerProfile } from '@samc
 import { mutateProfile } from './profileStore.ts';
 import { pool } from './db.ts';
 
+// 선물 우편은 본문 없이 보상만 보인다 — 할 말은 문관이 한다 (2026-12-17 · 18 기획자)
 const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
   firstWin: {
     title: {
       ko: '첫 승리를 축하드립니다', en: 'Congratulations on your first victory', es_419: 'Felicidades por tu primera victoria', it: 'Complimenti per la prima vittoria',
       ja: '初勝利おめでとうございます', mn: 'Анхны ялалтад баяр хүргэе', pt_BR: 'Parabéns pela primeira vitória', pt_PT: 'Parabéns pela primeira vitória', zh_Hans: '恭贺首胜', zh_Hant: '恭賀首勝',
     },
-    body: {
-      ko: '첫 승리를 축하드리며, 도시를 처음 증축하는 데 쓰실 건축 자재를 보내 드립니다.',
-      en: 'In honor of your first victory, here are the building materials for your first city upgrade.',
-      es_419: 'En honor a tu primera victoria, aquí tienes los materiales para la primera ampliación de tu ciudad.',
-      it: 'In onore della tua prima vittoria, ecco i materiali per il primo ampliamento della città.',
-      ja: '初勝利のお祝いに、都市の初めての増築に使う建築資材をお送りします。',
-      mn: 'Анхны ялалтын баярт зориулж хотоо анх удаа өргөтгөх барилгын материалыг илгээж байна.',
-      pt_BR: 'Em homenagem à sua primeira vitória, aqui estão os materiais para a primeira ampliação da cidade.',
-      pt_PT: 'Em honra da sua primeira vitória, aqui estão os materiais para a primeira ampliação da cidade.',
-      zh_Hans: '为庆贺首胜，特送上首次扩建城市所需的建筑材料。', zh_Hant: '為慶賀首勝，特送上首次擴建城市所需的建築材料。',
-    },
+    body: { ko: '' },
   },
   levelUp: {
     title: {
       ko: '도시 증축을 축하드립니다', en: 'Congratulations on your city upgrade', es_419: 'Felicidades por ampliar tu ciudad', it: "Complimenti per l'ampliamento",
       ja: '都市の増築おめでとうございます', mn: 'Хот өргөтгөсөнд баяр хүргэе', pt_BR: 'Parabéns pela ampliação da cidade', pt_PT: 'Parabéns pela ampliação da cidade', zh_Hans: '恭贺城市扩建', zh_Hant: '恭賀城市擴建',
     },
-    body: {
-      ko: '첫 증축을 축하드리며, 거느리신 S급 장수의 카드를 보내 드립니다. 궁궐의 [장수 일람]에서 그 장수를 강화해 보십시오.',
-      en: 'In honor of your first upgrade, here are cards for your S-grade officer. Strengthen them from the officer list in the palace.',
-      es_419: 'En honor a tu primera ampliación, aquí tienes cartas de tu oficial de grado S. Refuérzalo desde la lista de oficiales del palacio.',
-      it: "In onore del primo ampliamento, ecco le carte del tuo ufficiale di grado S. Potenzialo dall'elenco ufficiali del palazzo.",
-      ja: '初めての増築のお祝いに、配下のS級武将のカードをお送りします。宮殿の武将一覧で強化してみてください。',
-      mn: 'Анхны өргөтгөлийн баярт зориулж таны S зэрэглэлийн жанжны картыг илгээж байна. Ордны жанжны жагсаалтаас хүчирхэгжүүлээрэй.',
-      pt_BR: 'Em homenagem à primeira ampliação, aqui estão cartas do seu oficial de grau S. Fortaleça-o na lista de oficiais do palácio.',
-      pt_PT: 'Em honra da primeira ampliação, aqui estão cartas do seu oficial de grau S. Fortaleça-o na lista de oficiais do palácio.',
-      zh_Hans: '为庆贺首次扩建，特送上您麾下S级武将的卡牌。请在宫殿的武将一览中强化该武将。', zh_Hant: '為慶賀首次擴建，特送上您麾下S級武將的卡牌。請在宮殿的武將一覽中強化該武將。',
-    },
+    body: { ko: '' },
   },
   firstRaid: {
     title: {
@@ -60,18 +41,7 @@ const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
       zh_Hans: '守卫农田，辛苦了',
       zh_Hant: '守衛農田，辛苦了',
     },
-    body: {
-      ko: '도적단과의 첫 싸움을 마치신 선물로 철조망을 보내 드립니다. 직접 전투에서 넘어오는 도적의 체력을 절반으로 깎습니다.',
-      en: 'As a gift for your first fight against the bandits, here is some barbed wire. In a manual battle, bandits who cross it lose half their HP.',
-      es_419: 'Como regalo por tu primer combate contra los bandidos, aquí tienes alambre de púas. En la batalla manual, los bandidos que lo crucen pierden la mitad de su HP.',
-      it: 'In regalo per il tuo primo scontro con i banditi, ecco del filo spinato. Nella battaglia manuale i banditi che lo superano perdono metà degli HP.',
-      ja: '盗賊団との初めての戦いのお祝いに、鉄条網をお送りします。直接戦闘で、越えてくる盗賊の体力を半分に削ります。',
-      mn: 'Дээрэмчидтэй хийсэн анхны тулааны бэлэг болгож өргөст утас илгээж байна. Гараар тулаанд утсыг давсан дээрэмчний HP хагасаар буурна.',
-      pt_BR: 'Como presente pela sua primeira luta contra os bandidos, aqui está o arame farpado. Na batalha manual, os bandidos que o atravessam perdem metade do HP.',
-      pt_PT: 'Como presente pela sua primeira luta contra os bandidos, aqui está o arame farpado. Na batalha manual, os bandidos que o atravessam perdem metade do HP.',
-      zh_Hans: '作为首次迎战盗贼的礼物，特送上铁丝网。亲自战斗时，越过铁丝网的盗贼体力减半。',
-      zh_Hant: '作為首次迎戰盜賊的禮物，特送上鐵絲網。親自戰鬥時，越過鐵絲網的盜賊體力減半。',
-    },
+    body: { ko: '' },
   },
   firstForge: {
     title: {
@@ -86,7 +56,6 @@ const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
       zh_Hans: '恭贺首次制造成功',
       zh_Hant: '恭賀首次製造成功',
     },
-    // 보상만 보인다 — 할 말은 문관이 한다 (2026-12-17 기획자)
     body: { ko: '' },
   },
 };

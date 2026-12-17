@@ -215,9 +215,13 @@ try {
   if (await page.$('[data-field="mailBody"]')) fail('처음 열었는데 상세가 떠 있다 — 목록만이어야 한다');
   const plank = await page.$eval('[data-modal="mail"]', (e) => getComputedStyle(e).borderImageSource);
   if (!plank.includes('panel-detail-bamboo')) fail(`우편함 판이 죽간 종이가 아니다 — ${plank}`);
-  // [닫기]는 환경설정의 [닫기]와 같은 옥색 목판(2026-10-23)
-  const closeArt = await page.$eval('[data-action="mailClose"]', (e) => getComputedStyle(e).borderImageSource);
-  if (!closeArt.includes('btn-primary')) fail(`우편함 [닫기]가 옥색 목판이 아니다 — ${closeArt}`);
+  // 닫기는 종이 오른쪽 위 모서리의 통통 튀는 체크(2026-12-18) — 체크의 가운데가 판의 오른쪽 위 모서리 근처, 바닥의 [닫기]는 없다
+  const x = await box('[data-action="mailClose"]');
+  const cx = x.x + x.width / 2, cy = x.y + x.height / 2;
+  if (cx < modal.x + modal.width * 0.8 || cy > modal.y + modal.height * 0.15) fail(`닫기 체크가 오른쪽 위에 있지 않다 — ${Math.round(cx - modal.x)},${Math.round(cy - modal.y)}`);
+  const bob = await page.$eval('[data-action="mailClose"] img', (e) => getComputedStyle(e).animationName);
+  if (bob !== 'check-bob') fail(`닫기 체크가 안 튄다 — ${bob}`);
+  if (await page.$('[data-modal="mail"] > .btn')) fail('바닥의 [닫기]가 남아 있다');
   const rows = await page.$$eval('[data-modal="mail"] .mail-row', (els) => els.length);
   if (rows !== 5) fail(`한 쪽은 다섯 통이다 — ${rows}`);
   const listOver = await page.$eval('[data-modal="mail"] .mail-side', (e) => e.scrollHeight - e.clientHeight);

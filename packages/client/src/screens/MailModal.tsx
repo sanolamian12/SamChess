@@ -2,13 +2,13 @@
  * 우편함 팝업 — 메인 머리의 우편 단추(죽간 서신)를 누르면 뜬다 (2026-10-21 기획자 지정, 2026-10-23 다시 짰다)
  *
  * ```
- *   ┌ 죽간 위의 종이 ─────────┐          ┌ 대자보 종이 ─────────┐
+ *   ┌ 죽간 위의 종이 ────────✔┐          ┌ 대자보 종이 ─────────┐
  *   │       우 편 함         │   누르면   │ 제목                │
  *   │ ● 제목         날짜 ◆  │  ──────▶  │ 날짜 · ~기한까지      │
  *   │   ~~읽은 제목~~  날짜   │           │ 본문 …   ← 본문만 스크롤 │
  *   │ …                     │           │ ┌ 보상 ───────────┐ │
  *   │      ‹ 1 / 3 ›        │           │ └─────────────────┘ │
- *   │       [닫기]          │           │ [받기] 또는 [목록으로] │
+ *   │                       │           │ [받기] 또는 [목록으로] │
  *   └──────────────────────┘           └────────────────────┘
  * ```
  *
@@ -17,7 +17,8 @@
  * 읽은 우편은 제목에 **먹줄(취소선)**이 그어진다 — 막 읽은 것은 상세를 닫고 목록으로 돌아올 때 줄이 그어지는 것이 보인다
  * (상세가 떠 있는 동안은 목록이 그 밑에 가려 있어, 그때 그으면 아무도 못 본다). 목록은 다섯 통씩 쪽을 넘긴다.
  * **바닥의 단추는 하나다** (2026-12-17 기획자) — 받을 것이 남았으면 [받기], 아니면 [목록으로]. 받으면 그 자리에서 종이가 닫힌다
- * (안 받고 나가려면 종이 바깥을 누른다). 본문이 빈 우편은 보상만 보인다.
+ * (안 받고 나가려면 종이 바깥을 누른다). 본문이 빈 우편은 보상만 보인다(안내의 선물 우편은 모두 본문이 없다).
+ * **목록을 닫는 것은 종이 오른쪽 위 모서리의 통통 튀는 체크**(✔, 2026-12-18 기획자 — 장수 상세와 같은 체크)나 바깥이다.
  * 옛 두 칸 목판은 [사용 안내]의 「지난 설명」 판이 물려받았다(`Steward.tsx`의 `GuideReplay`).
  *
  * **목록은 메인 화면이 들고 있다** — 우편 단추의 「안 읽음」 점이 같은 목록을 본다. 팝업이 따로 읽어 오면 둘이 갈라진다.
@@ -169,8 +170,12 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
 
   return (
     <div className="modal-back" onClick={onClose}>
-      {/* 안쪽을 누르는 것은 닫기가 아니다 — 바깥을 눌러야 닫힌다(`SettingsModal`과 같다) */}
+      {/* 안쪽을 누르는 것은 닫기가 아니다 — 바깥이나 오른쪽 위의 체크를 눌러야 닫힌다 */}
       <div className="modal mail-modal" data-modal="mail" onClick={(e) => e.stopPropagation()}>
+        {/* 닫기 — 종이의 오른쪽 위 모서리(죽간과 만나는 자리)에 통통 튀는 붉은 체크 (2026-12-18 기획자 — 바닥의 [닫기]를 걷었다) */}
+        <button type="button" className="mail-x" data-action="mailClose" {...cueOf(taken && !open)} onClick={onClose} aria-label={t('settings.close')}>
+          <img src="icons/confirm.png" alt="" />
+        </button>
         <h2 className="modal-ttl fit" ref={titleRef}>{t('mail.title')}</h2>
 
         <div ref={sideRef} className="mail-side">
@@ -204,8 +209,6 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
             <Pager page={page} pageCount={pageCount} onPage={setPage} actionPrefix="mail" field="mailPager" />
           )}
         </div>
-
-        <button className="btn primary wide" data-action="mailClose" {...cueOf(taken && !open)} onClick={onClose}>{t('settings.close')}</button>
       </div>
       {/* 우편 한 통 — 대자보 종이. 바깥(어두운 바탕)이나 [목록으로]를 누르면 목록으로.
           ★ 판(`.mail-modal`) **밖**에 둔다 — 판의 `filter: drop-shadow`가 안쪽 절대 위치의 기준이 되어, 안에 두면 가리개가 판만 덮었다 */}
