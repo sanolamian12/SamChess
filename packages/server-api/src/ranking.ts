@@ -1,63 +1,37 @@
 /**
  * 랭킹 — 전투 · 도시화 · 컬렉션 세 분야(2026-11-20 기획자, 옛 도시 · 부대 · 장수를 바꿨다).
  *
- * - `GET /ranking/:board` — 1~10위, 또는 도시 이름 검색(그 도시의 **진짜 등수**로, 열 줄까지). 내 줄도 함께.
+ * - `GET /ranking?board=` — 1~10위, 또는 도시 이름 검색(그 도시의 **진짜 등수**로, 열 줄까지). 내 줄도 함께.
  * - `GET /ranking/mine` — 세 분야의 내 순위 · 점수(랭킹 메뉴 · 대자보의 위 판).
  * - `GET /ranking/collection` — 컬렉션 화면의 상단 「순위」 · [랭킹 보기] 팝업(2026-10-13, 그대로).
  *
- * 줄 세우기는 전부 `@samchess/meta`의 순수 함수다(`battleRankRow` · `cityRankRow` · `collectionRankRows`). 여기는 전체를
- * 모으고, 전투의 수성 성공(방어 기록 — 프로필에 없다)을 붙이고, 등수를 매겨 자른다.
+ * 점수는 계정을 쓸 때마다 `rank_scores` 표에 적혀 있다(2026-12-17, `rankScores.ts`) — 여기는 그 좁은 표를 DB가 줄 세운 것을 받아
+ * 보이는 줄만 옮긴다. 그전에는 모든 계정을 통째로 읽어 여기서 세웠고 2,000명에서 잘렸다. 수성 성공은 방어 기록에만 있어 보이는 줄만 센다.
  *
  * 이메일·uid는 응답에 안 싣는다 — 도시명이 이미 공개 식별자다.
  */
-import {
-  RANK_TOP, battleRankRow, battleRankable, cityRankRow, collectionRankRows, migrateProfile, sortBattleRows, sortCityRows,
-  syncCity, withRanks, COLLECTION_RANK_TOP,
-} from '@samchess/meta';
-import type {
-  BattleRankRow, CityRankRow, CollectionRankRow, MyRanks, PlayerProfile, RankBoard, Ranked,
-} from '@samchess/meta';
+import { COLLECTION_RANK_TOP, RANK_TOP } from '@samchess/meta';
+import type { BattleRankRow, CityRankRow, CollectionRankRow, MyRank, MyRanks, RankBoard, Ranked } from '@samchess/meta';
 import { pool } from './db.ts';
-import { heldAll } from './defense.ts';
+import { heldCounts } from './defense.ts';
 import { getProfile } from './profileStore.ts';
+import { RANK_ORDER, aheadSql, orderSql } from './rankScores.ts';
+import type { RankScore } from './rankScores.ts';
 
-/**
- * 지금 규모에서 전체 스캔이 감당되는 자리표시자다. 유저가 늘면 인덱스를 둔 SQL
- * 정렬·페이지네이션으로 바꿀 자리 — 지금은 `@samchess/meta`의 순정 함수를 그대로 재사용하는 쪽을 골랐다.
- */
-const SCAN_CAP = 2000;
-
-interface Scanned { uid: string; profile: PlayerProfile }
-
-/**
- * 전체 계정 + 나. 나는 훑기 목록이 아니라 저장소에서 따로 읽어 **갈아 끼운다** — `SCAN_CAP` 밖에 있어도 순위가 나오고,
- * 방금 쓴 내 값이 반영된다. 내 프로필이 없으면 `null`.
- */
-async function scanWithMe(uid: string): Promise<{ all: Scanned[]; me: Scanned } | null> {
-  const mine = await getProfile(uid);
-  if (!mine) return null;
-  const now = Date.now();
-  const r = await pool.query<{ uid: string; data: unknown }>('select uid, data from profiles where uid <> $1 limit $2', [uid, SCAN_CAP]);
-  const all: Scanned[] = [];
-  for (const row of r.rows) {
-    const migrated = migrateProfile(row.data);
-    if (migrated) all.push({ uid: row.uid, profile: syncCity(migrated, now) });
-  }
-  const me = { uid, profile: syncCity(mine, now) };
-  all.push(me);
-  return { all, me };
-}
-
-/** 한 분야의 줄 전부 — 등수까지 매긴 것 */
+/** 한 분야의 줄 — 등수까지 매긴 것 */
 type BoardRow = Ranked<BattleRankRow> | Ranked<CityRankRow> | CollectionRankRow;
 
-async function rankedRows(all: Scanned[], board: RankBoard): Promise<BoardRow[]> {
+type ScoreRow = RankScore & { uid: string; rank: number; hit: boolean };
+
+function boardRow(board: RankBoard, r: ScoreRow, held: ReadonlyMap<string, number>): BoardRow {
   if (board === 'battle') {
-    const held = await heldAll();
-    return withRanks(sortBattleRows(all.map((s) => battleRankRow(s.profile, held.get(s.uid) ?? 0)).filter(battleRankable)));
+    const { plays, wins, draws, losses, kills, points } = r;
+    return { cityName: r.city_name, tally: { plays, wins, draws, losses, kills, points }, held: held.get(r.uid) ?? 0, total: points, rank: r.rank };
   }
-  if (board === 'city') return withRanks(sortCityRows(all.map((s) => cityRankRow(s.profile))));
-  return collectionRankRows(all.map((s) => s.profile));
+  if (board === 'city') {
+    return { cityName: r.city_name, cityLevel: r.city_level, officers: r.officers, maturity: r.maturity, total: r.city_total, rank: r.rank };
+  }
+  return { rank: r.rank, cityName: r.city_name, points: r.clx_points, done: r.clx_done, cards: r.clx_cards, items: r.clx_items };
 }
 
 export interface RankingAnswer {
@@ -67,25 +41,44 @@ export interface RankingAnswer {
   mine: BoardRow | null;
 }
 
-/** `GET /ranking/:board` */
-export async function queryRanking(uid: string, board: RankBoard, q?: string): Promise<RankingAnswer | null> {
-  const scan = await scanWithMe(uid);
-  if (!scan) return null;
-  const rows = await rankedRows(scan.all, board);
-  const needle = q?.trim().toLowerCase();
-  const shown = needle ? rows.filter((r) => r.cityName.toLowerCase().includes(needle)) : rows;
-  return { rows: shown.slice(0, RANK_TOP), mine: rows.find((r) => r.cityName === scan.me.profile.cityName) ?? null };
+/** `GET /ranking` — 내 도시가 없으면 `null`. `getProfile`이 내 계정을 정산해 쓰므로 방금 쓴 내 값이 반영된다 */
+export async function queryRanking(uid: string, board: RankBoard, q?: string, top = RANK_TOP): Promise<RankingAnswer | null> {
+  if (!await getProfile(uid)) return null;
+  const needle = q?.trim().toLowerCase() ?? '';
+  const o = RANK_ORDER[board];
+  // 내 줄을 맨 앞에 두고 한 줄 더 받는다 — 등수가 몇이든 한 번에 온다
+  const r = await pool.query<ScoreRow>(
+    `select * from (
+       select s.*, $2 = '' or position($2 in lower(city_name)) > 0 as hit, (row_number() over (order by ${orderSql(board)}))::int as rank
+         from rank_scores s where ${o.in}) x
+      where (hit and ($2 <> '' or rank <= $3)) or uid = $1
+      order by uid = $1 desc, rank limit $3 + 1`,
+    [uid, needle, top]);
+  const found = r.rows;
+  const held = board === 'battle' ? await heldCounts(found.map((x) => x.uid)) : new Map<string, number>();
+  const mine = found.find((x) => x.uid === uid);
+  return {
+    rows: found.filter((x) => x.hit).sort((a, b) => a.rank - b.rank)
+      .slice(0, top).filter((x) => needle !== '' || x.rank <= top).map((x) => boardRow(board, x, held)),
+    mine: mine ? boardRow(board, mine, held) : null,
+  };
 }
 
 /** `GET /ranking/mine` — 세 분야의 내 순위 · 점수 */
 export async function queryMyRanks(uid: string): Promise<MyRanks | null> {
-  const scan = await scanWithMe(uid);
-  if (!scan) return null;
-  const name = scan.me.profile.cityName;
-  const find = async (board: RankBoard) => (await rankedRows(scan.all, board)).find((r) => r.cityName === name) ?? null;
-  const [battle, city, collection] = await Promise.all([find('battle'), find('city'), find('collection')]);
-  const pick = (r: BoardRow | null) => (r ? { rank: r.rank, total: 'points' in r ? r.points : r.total } : null);
-  return { battle: pick(battle), city: pick(city) ?? { rank: 0, total: 0 }, collection: pick(collection) };
+  if (!await getProfile(uid)) return null;
+  // 앞선 사람 수 + 1. 줄에 안 서는 계정은 점수가 0이라 선 계정보다 앞설 수 없지만, 승점 0점 · 1판인 계정이 있어 조건을 함께 건다
+  const rank = (b: RankBoard) => `case when me.${RANK_ORDER[b].in} then (count(*) filter (where s.${RANK_ORDER[b].in} and ${aheadSql(b, 's', 'me')}))::int + 1 end as ${b}`;
+  const r = await pool.query<RankScore & Record<RankBoard, number | null>>(
+    `select me.*, ${rank('battle')}, ${rank('city')}, ${rank('collection')}
+       from rank_scores me cross join rank_scores s where me.uid = $1 group by me.uid`, [uid]);
+  const me = r.rows[0];
+  const pick = (n: number | null | undefined, total: number): MyRank | null => (n ? { rank: n, total } : null);
+  return {
+    battle: pick(me?.battle, me?.points ?? 0),
+    city: pick(me?.city, me?.city_total ?? 0) ?? { rank: 0, total: 0 },
+    collection: pick(me?.collection, me?.clx_points ?? 0),
+  };
 }
 
 /**
@@ -95,8 +88,6 @@ export async function queryMyRanks(uid: string): Promise<MyRanks | null> {
 export async function queryCollectionRanking(
   uid: string,
 ): Promise<{ top: CollectionRankRow[]; mine: CollectionRankRow | null } | null> {
-  const scan = await scanWithMe(uid);
-  if (!scan) return null;
-  const rows = collectionRankRows(scan.all.map((s) => s.profile));
-  return { top: rows.slice(0, COLLECTION_RANK_TOP), mine: rows.find((r) => r.cityName === scan.me.profile.cityName) ?? null };
+  const out = await queryRanking(uid, 'collection', undefined, COLLECTION_RANK_TOP);
+  return out && { top: out.rows as CollectionRankRow[], mine: out.mine as CollectionRankRow | null };
 }

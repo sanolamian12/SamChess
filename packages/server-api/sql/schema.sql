@@ -445,3 +445,35 @@ create table if not exists attack_power (
 );
 
 alter table attack_power enable row level security;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 순위 점수 (2026-12-17, `src/rankScores.ts`)
+-- ─────────────────────────────────────────────────────────────────────
+--
+-- **계정마다 한 줄** — 전투 · 도시화 · 컬렉션 랭킹의 점수와 줄에 보이는 값. 랭킹(`GET /ranking`)과 공성전 도시 목록의 도시 이름 · 점수가
+-- 이것을 읽는다. 그전에는 모든 계정의 `profiles.data`를 읽어 매번 다시 셌고 2,000명에서 잘렸다. 계정을 쓰는 트랜잭션이 함께 맞춘다.
+-- 줄 세우기는 이 좁은 표를 한 번 훑어 정렬한다 — 1만 줄이 몇십 ms라 인덱스를 안 둔다(잰 값은 history/2026-12-17e).
+-- 숫자는 전부 `double precision`이다 — 소수가 섞여 들어와도 계정 쓰기가 실패하지 않는다.
+-- 이 표 전의 계정 · 점수 공식이 바뀐 뒤는 `npm run db:migrate`가 채운다.
+
+create table if not exists rank_scores (
+  uid uuid primary key references profiles(uid) on delete cascade,
+  city_name text not null,
+  points double precision not null,
+  plays double precision not null,
+  wins double precision not null,
+  draws double precision not null,
+  losses double precision not null,
+  kills double precision not null,
+  city_total double precision not null,
+  city_level double precision not null,
+  officers double precision not null,
+  maturity double precision not null,
+  clx_points double precision not null,
+  clx_done double precision not null,
+  clx_cards double precision not null,
+  clx_items double precision not null,
+  clx_at double precision not null
+);
+
+alter table rank_scores enable row level security;

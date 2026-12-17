@@ -217,20 +217,23 @@ export interface CollectionRankRow {
   items: number;
 }
 
+/** 한 계정의 순위 재료 — `lastAt`은 마지막 완성 시각(없으면 0), 같은 점수의 차례를 정한다 */
+export function collectionRankRow(profile: PlayerProfile): Omit<CollectionRankRow, 'rank'> & { lastAt: number } {
+  const s = collectionSummary(profile);
+  const at = Object.values(collectionOf(profile).completedAt);
+  const cards = Object.values(s.invested.cards).reduce((n, c) => n + c, 0);
+  return { cityName: profile.cityName, points: s.points, done: s.done, cards, items: s.invested.weapons + s.invested.items, lastAt: at.length ? Math.max(...at) : 0 };
+}
+
 /**
  * 컬렉션 순위 — 점수 큰 순 → 완성 수 많은 순 → **마지막 완성이 이른 순**(같은 점수에 먼저 닿은 쪽) → 도시 이름.
  * 도시 이름은 계정 사이에 고유해서(`profiles_city_name_key`) 순서가 끝까지 정해진다. **점수 0은 줄에 안 선다** —
  * 아무것도 완성 안 한 계정 수천이 같은 꼴찌로 서면 「몇 위」가 뜻이 없다.
- * 서버(`GET /ranking/collection`)가 전체 계정을 훑어 부르고, 화면은 그 결과를 그린다.
+ * 서버는 같은 차례를 DB에서 세운다(`server-api/src/rankScores.ts`의 `RANK_ORDER`, 2026-12-17) — 여기를 고치면 그쪽 회귀가 떨어진다.
  */
 export function collectionRankRows(profiles: readonly PlayerProfile[]): CollectionRankRow[] {
   return profiles
-    .map((p) => {
-      const s = collectionSummary(p);
-      const at = Object.values(collectionOf(p).completedAt);
-      const cards = Object.values(s.invested.cards).reduce((n, c) => n + c, 0);
-      return { cityName: p.cityName, points: s.points, done: s.done, cards, items: s.invested.weapons + s.invested.items, lastAt: at.length ? Math.max(...at) : 0 };
-    })
+    .map(collectionRankRow)
     .filter((r) => r.points > 0)
     .sort((a, b) => b.points - a.points || b.done - a.done || a.lastAt - b.lastAt
       || (a.cityName < b.cityName ? -1 : a.cityName > b.cityName ? 1 : 0))

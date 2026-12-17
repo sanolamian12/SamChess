@@ -14,7 +14,7 @@
  */
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { aiOpponentOf, cityScore, garrisonSnapshot, isPresent, matchSiege, migrateProfile, pickSiegeRows, rosterPower } from '@samchess/meta';
+import { aiOpponentOf, garrisonSnapshot, isPresent, matchSiege, migrateProfile, pickSiegeRows, rosterPower } from '@samchess/meta';
 import type { AiBattleState, BattleResult, MatchOpponent, PlayerProfile, RosterPick, SiegeListRow, SiegeTab, SiegeTarget } from '@samchess/meta';
 import { REPLAY_VERSION, baseTactic, defaultSkillRules, defaultStances, defaultTacticRules } from '@samchess/rules';
 import type { DefensePolicy, Intent, RosterEntry, UnitId, Vec2 } from '@samchess/rules';
@@ -33,37 +33,44 @@ interface DefenseJoinRow {
   city_level: number;
   snapshot: { entries: RosterEntry[]; deploy: { unit: UnitId; pos: Vec2 }[] | null; policy?: unknown };
   data: unknown;
+}
+
+interface ListRow {
+  uid: string;
+  power: number;
+  city_level: number;
+  entries: RosterEntry[];
+  city_name: string;
+  points: number;
   last_seen_at: Date | null;
   busy: boolean | null;
 }
 
-const SELECT = `
-  select d.uid, d.squad_name, d.power, d.city_level, d.snapshot, p.data, s.last_seen_at, s.busy
-    from defenses d
-    join profiles p on p.uid = d.uid
-    left join presence s on s.uid = d.uid
-    left join auth.users u on u.id = d.uid
-   where (u.banned_until is null or u.banned_until <= now())`;
+const NOT_BANNED = '(u.banned_until is null or u.banned_until <= now())';
 
 /** 도시 목록 — 내 계정이 없으면 `null` */
 export async function listSiegeTargets(uid: string, tab: SiegeTab): Promise<SiegeListRow[] | null> {
   const me = await getProfile(uid);
   if (!me) return null;
   const mine = Math.floor(me.cityLevel);
-  const r = await pool.query<DefenseJoinRow>(
-    `${SELECT} and d.uid <> $1 and ${tab === 'recommended' ? 'd.city_level = $2' : 'd.city_level > $2'}
+  // 도시 이름 · 점수는 순위 점수 표에서(2026-12-17) — 계정을 통째로 읽지 않는다
+  const r = await pool.query<ListRow>(
+    `select d.uid, d.power, d.city_level, d.snapshot->'entries' as entries, k.city_name, k.points, s.last_seen_at, s.busy
+       from defenses d
+       join rank_scores k on k.uid = d.uid
+       left join presence s on s.uid = d.uid
+       left join auth.users u on u.id = d.uid
+      where ${NOT_BANNED} and d.uid <> $1 and ${tab === 'recommended' ? 'd.city_level = $2' : 'd.city_level > $2'}
       order by d.city_level asc, d.power desc limit ${SCAN}`,
     [uid, mine],
   );
   const rows: SiegeListRow[] = [];
   const now = Date.now();
   for (const row of r.rows) {
-    const profile = migrateProfile(row.data);
-    if (!profile) continue;
     rows.push({
-      defenderId: row.uid, cityName: profile.cityName, cityLevel: row.city_level,
+      defenderId: row.uid, cityName: row.city_name, cityLevel: row.city_level,
       // 부대 이름 = 도시 이름(2026-11-14) — 표의 `squad_name`은 그 계정이 다시 써질 때까지 옛 부대 이름일 수 있다
-      squadName: profile.cityName, power: row.power, entries: row.snapshot.entries, score: cityScore(profile),
+      squadName: row.city_name, power: row.power, entries: row.entries, score: row.points,
       online: isPresent(row.last_seen_at ? row.last_seen_at.getTime() : null, now),
       busy: isPresent(row.last_seen_at ? row.last_seen_at.getTime() : null, now) && Boolean(row.busy),
     });
@@ -85,7 +92,10 @@ const defaultPolicyOf = (entries: readonly RosterEntry[]): DefensePolicy => ({
 /** 그 순간의 수비군 — 없거나(부대를 지웠다) 정지된 계정이면 `null` */
 async function readTarget(defenderId: string): Promise<SiegeTarget | null> {
   // 수비군은 계정마다 한 줄이다(2026-11-30 부대 통합)
-  const r = await pool.query<DefenseJoinRow>(`${SELECT} and d.uid = $1`, [defenderId]);
+  const r = await pool.query<DefenseJoinRow>(
+    `select d.uid, d.squad_name, d.power, d.city_level, d.snapshot, p.data
+       from defenses d join profiles p on p.uid = d.uid left join auth.users u on u.id = d.uid
+      where ${NOT_BANNED} and d.uid = $1`, [defenderId]);
   const row = r.rows[0];
   const profile = row ? migrateProfile(row.data) : null;
   if (!row || !profile) return null;

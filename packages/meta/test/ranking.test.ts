@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { OfficerId } from '@samchess/rules';
 import {
-  CITY_RANK_WEIGHTS, addSquad, applyBattleResult, attackTally, battleRankRow, battleRankable, battleScore, cityRankRow, cityScore,
+  CITY_RANK_WEIGHTS, addSquad, applyBattleResult, attackTally, battleRankRow, battleRankable, battleScore, cityRankRow,
   createProfile, levelMaturity, officerRankRows, ownedOfficers, sortBattleRows, sortCityRows, withRanks,
 } from '../src/index.ts';
 import type { BattleOutcome, PlayerProfile, RosterPick } from '../src/index.ts';
@@ -91,11 +91,6 @@ describe('전투 랭킹 — 공격대의 부대 전적', () => {
     const c = battleRankRow(winner(3, '다성'));
     const ranked = withRanks(sortBattleRows([b, a, c]));
     assert.deepEqual(ranked.map((r) => [r.cityName, r.rank]), [['다성', 1], ['가성', 2], ['나성', 3]]);
-  });
-
-  it('공성전 목록의 도시 점수(`cityScore`)는 전투 랭킹의 점수다', () => {
-    const p = winner(2);
-    assert.equal(cityScore(p), battleRankRow(p).total);
   });
 });
 

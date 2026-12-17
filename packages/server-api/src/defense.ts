@@ -54,12 +54,12 @@ export async function defenseSummary(uid: string): Promise<DefenseSummary> {
 }
 
 /**
- * 모든 계정의 수성 성공 — uid → 막은 판(2026-11-30 부대 통합 전에는 모드마다). 전투 랭킹이 부른다(2026-11-20). 「막은 판」의 셈은
+ * 그 계정들의 수성 성공 — uid → 막은 판. 전투 랭킹이 **보이는 줄만** 부른다(2026-12-17 — 그전에는 모든 계정). 「막은 판」의 셈은
  * 위 `defenseSummary`와 **같은 조건**(`winner = 'P2'`)이다 — 병영 · 관리자 · 랭킹이 같은 수를 보인다.
  */
-export async function heldAll(): Promise<Map<string, number>> {
+export async function heldCounts(uids: readonly string[]): Promise<Map<string, number>> {
   const r = await pool.query<{ uid: string; n: string }>(
-    `select defender_id as uid, count(*) as n from defense_log where winner = 'P2' group by defender_id`);
+    `select defender_id as uid, count(*) as n from defense_log where defender_id = any($1) and winner = 'P2' group by defender_id`, [uids]);
   return new Map(r.rows.map((x) => [x.uid, Number(x.n)]));
 }
 
