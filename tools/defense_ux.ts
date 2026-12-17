@@ -116,7 +116,7 @@ try {
   await page.waitForSelector('.dfs-row'); await page.waitForTimeout(700); await shot('04-list');
   check(await page.locator('.dfs-row').count() === 5, '한 쪽에 다섯');
   check(await page.locator('[data-modal="defense"]').getAttribute('data-held') === '4', '막은 판 넷(이탈 포함)');
-  const over = await page.$$eval('.dfs-row', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('.dfs-sub, .dfs-city')].some((s) => s.scrollWidth > s.clientWidth + 1)).length);
+  const over = await page.$$eval('.dfs-row', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('.dfs-city, .dfs-at, .dfs-pw')].some((s) => s.scrollWidth > s.clientWidth + 1)).length);
   check(over === 0, '줄이 안 넘친다');
   const h1 = await page.locator('[data-modal="defense"]').evaluate((e) => e.getBoundingClientRect().height);
   await page.click('[data-modal="defense"] [data-action="nextPage"]'); await page.waitForTimeout(300);

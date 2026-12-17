@@ -4,8 +4,8 @@
  * ```
  *   ╔══[ 수성 기록 ]══╗     방패 판(`ui/panel-defense-shield.png`) · 명패(`ui/plate-settings.png`)
  *   ║        ⌃         ║
- *   ║ 낙양      [막아 냄]  👁 ║  ← 네 변이 흐린 종이(`ui/paper-defense.png`) 위에 다섯 줄
- *   ║ ⚔ 843  12.17 14:02    ║     공격한 도시 · 결말 / 적의 전투력 · 끝난 시각 / 다시 보기
+ *   ║ 낙양                  ║  ← 네 변이 흐린 종이(`ui/paper-defense.png`) 위에 다섯 줄
+ *   ║ 12.17 14:02  ⚔ 843  ◎ 👁 ║     공격한 도시 · 끝난 시각 | 적의 전투력 | 결말 그림 | 다시 보기
  *    ╲       ⌄       ╱
  *      ╲___________╱
  *         [닫기]
@@ -17,8 +17,8 @@
  */
 
 import { useRef, useState } from 'react';
-import { DEFENSE_PAGE_SIZE, defenseHeld } from '@samchess/meta';
-import type { DefenseReplayData, DefenseRow } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE } from '@samchess/meta';
+import type { DefenseReplayData, DefenseResult, DefenseRow } from '@samchess/meta';
 import { fetchDefenseReplay } from '../meta/defense.ts';
 import type { DefenseBook } from '../meta/defense.ts';
 import { t } from '../i18n/index.ts';
@@ -34,6 +34,9 @@ export function formatDefenseAt(ms: number): string {
   const p = (n: number): string => String(n).padStart(2, '0');
   return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** 결말의 그림 — 막아 냄(적 이탈도 막은 것) · 뚫림 · 무승부. 글자는 그림의 이름으로만 남는다(2026-12-17 기획자) */
+const RESULT_ICON = { held: 'rec-win', abandoned: 'rec-win', fell: 'out-wipe-badge', draw: 'rec-draw' } as const satisfies Record<DefenseResult, string>;
 
 export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
   /** 서버가 읽어 준 기록 — `null`이면 읽는 중, `'failed'`면 못 닿았다 */
@@ -82,14 +85,12 @@ export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
                 ) : shown.map((row) => (
                   <div key={row.id} className="dfs-row" data-defense={row.id} data-result={row.result}
                     data-replayable={row.replayable ? '1' : '0'} data-seen={row.seen ? '1' : '0'}>
-                    <p className="dfs-head">
+                    <div className="dfs-who">
                       <b className="dfs-city">{row.attackerCity}</b>
-                      <span className="dfs-tag" data-held={row.result === 'draw' ? 'draw' : defenseHeld(row.result) ? '1' : '0'}>{t(`defense.result.${row.result}`)}</span>
-                    </p>
-                    <p className="dfs-sub">
-                      <span className="dfs-pw" data-field="attackPower"><GameIcon name="mode-attack-badge" label={t('sortie.foe.power')} />{row.attackerPower.toLocaleString()}</span>
                       <span className="dfs-at">{formatDefenseAt(row.at)}</span>
-                    </p>
+                    </div>
+                    <span className="dfs-pw" data-field="attackPower"><GameIcon name="mode-attack-badge" label={t('sortie.foe.power')} />{row.attackerPower.toLocaleString()}</span>
+                    <span className="dfs-out" title={t(`defense.result.${row.result}`)}><GameIcon name={RESULT_ICON[row.result]} label={t(`defense.result.${row.result}`)} /></span>
                     {row.replayable && (
                       <button className="dfs-view" data-action="defenseReplay" disabled={busy} aria-label={t('defense.replay')} title={t('defense.replay')}
                         onClick={() => { void replay(row); }}>

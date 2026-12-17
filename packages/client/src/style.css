@@ -9959,16 +9959,15 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .dfs-paper { position: absolute; left: 12.5%; right: 12.5%; top: 16%; height: 58%; box-sizing: border-box; padding: 1.2rem .95rem; background: url(ui/paper-defense.png) center / 100% 100% no-repeat; }
 .dfs-list { height: 100%; display: flex; flex-direction: column; }
 .dfs-none { margin: auto 0; text-align: center; font-size: 1rem; line-height: 1.5; color: #5a3d22; word-break: keep-all; }
-.dfs-row { box-sizing: border-box; height: 20%; flex: none; position: relative; display: flex; flex-direction: column; justify-content: center; gap: .2rem; padding: 0 2.85rem 0 .5rem; border-bottom: 1px dashed #a8885a99; color: #2c2013; }
+/* 한 줄 — 도시 · 시각 | 적의 전투력 | 결말 그림 | 눈. 칸 폭을 못 박아 눈이 없는 줄에서도 세로로 줄이 맞는다 */
+.dfs-row { box-sizing: border-box; height: 20%; flex: none; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 3.9rem 2.5rem; align-items: center; column-gap: .22rem; padding: 0 2.7rem 0 .5rem; border-bottom: 1px dashed #a8885a99; color: #2c2013; white-space: nowrap; }
 .dfs-row:nth-child(5) { border-bottom: 0; }
-.dfs-head, .dfs-sub { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-width: 0; white-space: nowrap; }
-.dfs-tag { flex: none; padding: .05rem .4rem; border-radius: .2rem; font-size: .9rem; font-weight: 700; line-height: 1.35; color: #fff7e2; background: #a3362a; }
-.dfs-tag[data-held="1"] { background: #2f6b46; }
-.dfs-tag[data-held="draw"] { background: #6b5536; }
-.dfs-city { min-width: 0; font-size: 1.05rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
-.dfs-sub { font-size: .9rem; color: #5a3d22; }
-.dfs-pw { display: inline-flex; align-items: center; gap: .2rem; font-size: 1rem; font-weight: 700; }
-.dfs-pw .gic img { width: 1.35rem; height: 1.35rem; }
+.dfs-who { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; }
+.dfs-city { max-width: 100%; font-size: 1.05rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
+.dfs-at { font-size: .9rem; line-height: 1.35; color: #5a3d22; }
+.dfs-pw { display: flex; align-items: center; gap: .2rem; font-size: 1rem; font-weight: 700; color: #5a3d22; }
+.dfs-pw .gic img { width: 1.4rem; height: 1.4rem; }
+.dfs-out .gic, .dfs-out .gic img { display: block; width: 2.5rem; height: 2.5rem; }
 /* 처음 보는 줄 — 왼쪽 여백의 붉은 점(줄이 밀리지 않게) */
 .dfs-row[data-seen="0"]::before { content: ''; position: absolute; left: 0; top: 1.15rem; width: .34rem; height: .34rem; border-radius: 50%; background: #b8322a; }
 .dfs-view { position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
