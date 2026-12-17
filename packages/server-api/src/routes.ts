@@ -35,6 +35,7 @@ import { claimMailAction, listMail, readMailAction } from './mail.ts';
 import type { MailActionResult } from './mail.ts';
 import { recordActive } from './activity.ts';
 import { recordReject } from './ledger.ts';
+import { warmUser } from './replayWarm.ts';
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
@@ -253,6 +254,16 @@ export function registerRoutes(app: FastifyInstance): void {
     const b = req.body as Partial<{ from: number; intents: Intent[] }>;
     if (typeof b.from !== 'number' || !Array.isArray(b.intents)) return reply.code(400).send({ error: 'invalid body' });
     return sendAi(reply, await appendAiIntentsAction(user.uid, b.from, b.intents));
+  });
+
+  /*
+   * 끊긴 판에 다시 들어간다 — 서버가 그 판을 미리 재생해 기억해 둔다(2026-12-18, `replayWarm.ts`). 화면은 「다시 진입 중」 로딩 동안
+   * 이것을 기다린다. 아무것도 쓰지 않고, 실패해도 다음 수가 처음부터 재생될 뿐이다
+   */
+  app.post('/battle/warm', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return { warmed: await warmUser(user.uid) };
   });
 
   // 일기토 · 설전의 카운트가 끝났다 — 그때까지의 수를 받고 서버가 AI 패(와 안 낸 사람 패)를 정해 공개를 적는다(GDD §3.11 R16)

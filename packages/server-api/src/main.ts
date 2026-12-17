@@ -12,6 +12,7 @@ import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
 import { startAnomalyTimer } from './anomaly.ts';
 import { attachTraffic, registerHealth } from './health.ts';
+import { installReplayMemo, warmAll } from './replayWarm.ts';
 
 // 운영(`SAMCHESS_ENV=production`)이면 개발용 지급 · 열린 CORS · 짧은 내부 비밀을 거절한다 — `environment.ts`
 assertBootable('계정 API', gameApiProblems(process.env));
@@ -51,8 +52,17 @@ attachTraffic(app);
 registerRoutes(app);
 registerHealth(app);
 
+// 재생 기억 — 싸우는 판에 수를 덧붙일 때 처음부터 다시 두지 않는다(2026-12-18 부하 시험, `replayWarm.ts`)
+const memoLimit = installReplayMemo();
+
 app.listen({ port: PORT, host: '0.0.0.0' }).then(() => {
   console.log(`✓ 계정 API — http://localhost:${PORT}`);
+  // 켜기 전에 하던 판을 미리 재생해 둔다 — 그 판의 다음 수가 처음부터 재생되지 않게. 요청은 그동안에도 돈다
+  if (memoLimit > 0) {
+    void warmAll().then(
+      (r) => console.log(`✓ 재생 기억 — 판 ${memoLimit}개까지, 진행 중인 판 ${r.warmed}/${r.fights}개 데움(${r.ms}ms)`),
+      (e: unknown) => console.warn('[replay-warm] 데우지 못했다 — 다음 수가 처음부터 재생될 뿐이다', e));
+  }
   // 이상 징후 점검 — 1시간마다(2026-11-12, `anomaly.ts`). 여러 대가 떠도 DB 잠금으로 한 번만 돈다
   startAnomalyTimer();
 });

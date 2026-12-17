@@ -134,6 +134,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /battle/ai-start': [],
   'POST /battle/ai-intents': [],
   'POST /battle/duel-reveal': [],
+  // 끊긴 판에 다시 들어가며 서버의 재생 기억을 데운다 — 읽기만 한다(2026-12-18, `replayWarm.ts`)
+  'POST /battle/warm': [],
   'POST /battle/ai-result': BATTLE,
   'POST /siege/match': [],
   'POST /ladder/match': [],

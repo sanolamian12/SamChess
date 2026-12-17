@@ -540,7 +540,8 @@ export function resumeRaidState(profile: PlayerProfile, intents: readonly Intent
   return resumeRaidConfig(raidBattleConfig(profile), intents);
 }
 
-function resumeRaidConfig({ humanSide, ...config }: RaidSetup['config'], intents: readonly Intent[]): ReturnType<typeof replayPrefix> {
+/** 판의 설정과 의도로 끊긴 자리를 — 서버가 재생 기억을 데울 때도 부른다(`replayWarm.ts`) */
+export function resumeRaidConfig({ humanSide, ...config }: RaidSetup['config'], intents: readonly Intent[]): ReturnType<typeof replayPrefix> {
   return replayPrefix({
     matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
     humanSide, rosters: config.rosters, deploy: null, humanIntents: intents, ...(config.wire ? { wire: true } : {}),

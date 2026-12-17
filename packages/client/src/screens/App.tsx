@@ -64,7 +64,8 @@ import type { BanNotice } from '../meta/ban.ts';
 import { clearOnlineResume, readOnlineResume, saveOnlineResume, touchOnlineResume } from '../meta/onlineResume.ts';
 import type { OnlineResume } from '../meta/onlineResume.ts';
 import { OnlineTransport, reconnectBattle } from '../battle/online.ts';
-import { BusyVeil } from './BusyVeil.tsx';
+import { BusyVeil, LOAD_MIN_MS } from './BusyVeil.tsx';
+import { warmFightsOnServer } from '../meta/aiBattle.ts';
 import { currentBand, introFrames, mainBackdrop, openBackdrop } from './backdrop.ts';
 import type { ExtBuildingId, IntroId, PlaceId, TimeBand } from './backdrop.ts';
 import { EnterSky } from './EnterSky.tsx';
@@ -432,6 +433,8 @@ export function App(): React.JSX.Element {
    * 60분이 지나 서버가 패배로 정산한 판은 한 번 알린다(같은 판을 두 번 알리지 않게 시드를 기기에 적는다).
    */
   const [aiAbandoned, setAiAbandoned] = useState<number | null>(null);
+  /** 끊긴 AI 대전으로 다시 가는 중 — 「다시 진입 중」 로딩(2026-12-18 기획자) */
+  const [aiRejoin, setAiRejoin] = useState(false);
 
   /**
    * 정지된 계정 (2026-10-20) — 계정 API · 로그인 · 대기열 어디서 막혔든 이 팝업 하나다(`meta/ban.ts`).
@@ -448,8 +451,18 @@ export function App(): React.JSX.Element {
     const ai = fightingAi(p);
     if (ai) {
       const squad = (ai.squadId ? p.squads.find((s) => s.id === ai.squadId) : null) ?? null;
-      setScreen({
-        name: 'battle', picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
+      /*
+       * **「다시 진입 중」 로딩 안에서 다음 수의 계산까지 끝내고 판을 띄운다** (2026-12-18 기획자). 서버를 새로 띄웠으면 그 판의 기억이
+       * 없어 다음 수 하나를 처음부터 재생한다 — 로딩이 서버에 미리 데워 달라고(`/battle/warm`) 하고 기다린다. 장면은 적어도 3초.
+       * 그전에는 로딩 없이 곧장 판으로 갔다(기획자가 본 「로딩을 안 거치고 바로 들어간다」).
+       */
+      setAiRejoin(true);
+      const shown = new Promise<void>((resolve) => { setTimeout(resolve, LOAD_MIN_MS); });
+      void Promise.all([warmFightsOnServer(), shown]).finally(() => {
+        setScreen({
+          name: 'battle', picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
+        });
+        setAiRejoin(false);
       });
       return true;
     }
@@ -1208,7 +1221,7 @@ export function App(): React.JSX.Element {
         </div>
       )}
       {/* 끊긴 온라인 대전 — 다시 붙는 중 · 못 붙었다 (2026-10-15) */}
-      <BusyVeil busy={rejoin === 'busy'} scene="rejoin" />
+      <BusyVeil busy={rejoin === 'busy' || aiRejoin} scene="rejoin" />
       {/* 받은 선전포고 — 병영이면 판, 그 밖이면 무관이 한 번 부른다(메인에는 스티커), 전투 화면에서는 아무것도 (2026-12-08 기획자) */}
       {profile && incomingWar && (
         <WarInbox

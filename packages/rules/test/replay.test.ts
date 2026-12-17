@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { advanceTime, apply, createBattle, validate } from '../src/battle.ts';
 import { takeTurn } from '../src/ai.ts';
 import { controllingSide } from '../src/state.ts';
-import { replayLocalMatch, replayPrefix } from '../src/replay.ts';
+import { replayLocalMatch, replayMemo, replayPrefix, setReplayMemo } from '../src/replay.ts';
 import type { BattleState, Intent, RosterEntry } from '../src/types.ts';
 import { R } from './fixtures.ts';
 
@@ -204,4 +204,82 @@ test('★ 아이템을 쓴 판이 그대로 재생된다 — 난수도 시계도
   if (!replay.ok) return;
   assert.deepEqual(replay.state.log, state.log);
   assert.equal(replay.state.units['P1-King' as keyof typeof replay.state.units]!.itemUsed, true);
+});
+
+/*
+ * ── 멈춘 자리의 기억 (2026-12-18 부하 시험) ──
+ * 서버는 한 수를 덧붙일 때마다 재생한다. 기억을 켜면 멈춘 자리에서 이어 두는데, **처음부터 둔 것과 한 글자도 달라선 안 된다.**
+ */
+const memoInput = (seed: number, humanIntents: readonly Intent[]) => ({
+  matchId: 'replay-test', mode: '3v3' as const, seed, humanSide: 'P1' as const, rosters: ROSTERS, deploy: null, humanIntents,
+});
+
+test('★ 기억을 켜고 한 수씩 덧붙여도 처음부터 둔 판과 같다 — 매 수 · 끝까지', () => {
+  const { humanIntents } = playReference(7);
+  const scratch = (n: number) => replayPrefix(memoInput(7, humanIntents.slice(0, n)));
+  const fromScratch = humanIntents.map((_, i) => scratch(i + 1));
+  const full = replayLocalMatch(memoInput(7, humanIntents));
+
+  const m = replayMemo(10);
+  let hits = 0;
+  setReplayMemo({ get: (k) => { const v = m.get(k); if (v) hits++; return v; }, set: (k, v) => m.set(k, v) });
+  try {
+    for (let n = 1; n <= humanIntents.length; n++) {
+      const r = replayPrefix(memoInput(7, humanIntents.slice(0, n)));
+      assert.deepEqual(r, fromScratch[n - 1], `${n}번째 수에서 갈렸다`);
+    }
+    assert.ok(hits >= humanIntents.length - 1, `이어 두지 않았다(hits ${hits})`);
+    assert.deepEqual(replayLocalMatch(memoInput(7, humanIntents)), full);
+  } finally {
+    setReplayMemo(null);
+  }
+});
+
+test('기억과 앞부분이 다르면 처음부터 둔다 — 다른 수 · 다른 시드는 기억을 안 쓴다', () => {
+  const { humanIntents } = playReference(11);
+  const m = replayMemo(10);
+  setReplayMemo(m);
+  try {
+    assert.equal(replayPrefix(memoInput(11, humanIntents.slice(0, 3))).ok, true);
+    // 앞부분이 바뀐 기록(셋째 수를 갈아 끼움) — 기억으로 이어 두면 통과해 버릴 것을 처음부터 둬 거부해야 한다
+    const forged: Intent[] = [...humanIntents.slice(0, 2), { t: 'surrender' }, ...humanIntents.slice(3, 5)];
+    setReplayMemo(null);
+    const want = replayPrefix(memoInput(11, forged));
+    setReplayMemo(m);
+    assert.deepEqual(replayPrefix(memoInput(11, forged)), want);
+    // 다른 시드는 다른 열쇠다
+    const other = replayPrefix(memoInput(12, humanIntents.slice(0, 1)));
+    setReplayMemo(null);
+    assert.deepEqual(other, replayPrefix(memoInput(12, humanIntents.slice(0, 1))));
+  } finally {
+    setReplayMemo(null);
+  }
+});
+
+test('DB가 키 순서를 바꿔 돌려줘도 같은 판으로 알아본다', () => {
+  const { humanIntents } = playReference(7);
+  const m = replayMemo(10);
+  setReplayMemo(m);
+  try {
+    replayPrefix(memoInput(7, humanIntents.slice(0, 4)));
+    let hits = 0;
+    setReplayMemo({ get: (k) => { const v = m.get(k); if (v) hits++; return v; }, set: (k, v) => m.set(k, v) });
+    const shuffled = JSON.parse(JSON.stringify(memoInput(7, humanIntents.slice(0, 5)), (_k, v: unknown) =>
+      (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v)));
+    replayPrefix(shuffled);
+    assert.equal(hits, 1);
+  } finally {
+    setReplayMemo(null);
+  }
+});
+
+test('기억은 판 limit개까지 — 가장 오래 안 쓴 것부터 버린다', () => {
+  const m = replayMemo(2);
+  const mark = { state: {} as BattleState, used: 0, steps: 0, prefix: '[]' };
+  m.set('a', mark); m.set('b', mark);
+  m.get('a');
+  m.set('c', mark);
+  assert.equal(m.size(), 2);
+  assert.equal(m.get('b'), undefined);
+  assert.ok(m.get('a') && m.get('c'));
 });

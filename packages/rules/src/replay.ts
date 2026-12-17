@@ -113,14 +113,84 @@ export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleStat
   return state;
 }
 
+/**
+ * **멈춘 자리의 기억** (2026-12-18 부하 시험) — 한 수를 덧붙일 때마다 판을 첫 수부터 다시 두면 판이 길수록 무거워진다
+ * (서버 한 대가 동시 약 400명에서 찼다). 그래서 사람 차례에서 멈춘 상태를 기억해 두고, 같은 판 · 같은 앞부분이면 거기서 이어 둔다.
+ *
+ * - **결과는 처음부터 둔 것과 같다** — 엔진이 결정적이고 상태가 시드 · `rngCursor`까지 들고 있어서다. 걸음 수(`steps`)도 이어 세어
+ *   `MAX_STEPS`의 뜻이 그대로다. `replay.test.ts`가 두 길의 결과를 견준다.
+ * - **기억은 서버만 켠다**(`setReplayMemo`) — 꺼져 있으면 지금까지와 한 글자도 다르지 않다. 기억에서 꺼낸 상태는 여러 번 돌려주므로
+ *   **부르는 쪽이 고치지 않는다**(엔진의 `apply` · `advanceTime`은 언제나 새 상태를 만든다).
+ * - 열쇠는 판을 여는 값 전부(의도 빼고)이고, 앞부분은 의도를 글자로 견준다 — 하나라도 다르면 처음부터 둔다. DB(`jsonb`)가 키 순서를
+ *   바꿔 돌려주므로 둘 다 키를 정렬해 적는다.
+ */
+export interface ReplayMark {
+  state: BattleState;
+  /** 이 상태까지 쓴 사람 의도의 수 */
+  used: number;
+  /** 이 상태까지 민 걸음 수 */
+  steps: number;
+  /** 쓴 의도들을 글자로 — 다음에 받은 기록의 앞부분이 이것과 같아야 이어 둔다 */
+  prefix: string;
+}
+
+export interface ReplayMemo {
+  get(key: string): ReplayMark | undefined;
+  set(key: string, mark: ReplayMark): void;
+}
+
+let memo: ReplayMemo | null = null;
+
+/** 기억을 켠다(서버 부팅) · 끈다(`null`) */
+export function setReplayMemo(next: ReplayMemo | null): void {
+  memo = next;
+}
+
+/**
+ * 가장 오래 안 쓴 것부터 버리는 기억 — 판 `limit`개까지. 시계를 안 읽는다(엔진에 시계를 들이지 않는다).
+ * 판 하나가 로그까지 약 0.19MB(2026-12-18 실측)라 `limit`이 곧 메모리 상한이다.
+ */
+export function replayMemo(limit: number): ReplayMemo & { size(): number; clear(): void } {
+  const map = new Map<string, ReplayMark>();
+  return {
+    get(key) {
+      const mark = map.get(key);
+      if (mark) { map.delete(key); map.set(key, mark); }
+      return mark;
+    },
+    set(key, mark) {
+      map.delete(key);
+      map.set(key, mark);
+      while (map.size > limit) map.delete(map.keys().next().value!);
+    },
+    size: () => map.size,
+    clear: () => map.clear(),
+  };
+}
+
+/** 키를 정렬해 적는다 — 같은 값이면 언제나 같은 글자 */
+function canon(v: unknown): string {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(o[k])}`).join(',')}}`;
+}
+
+const memoKey = ({ humanIntents: _, ...setup }: ReplayInput): string => canon(setup);
+const prefixOf = (intents: readonly Intent[], n: number): string => canon(intents.slice(0, n));
+
 function drive(input: ReplayInput, stopWhenOut: boolean): ReplayResult {
   const { humanSide, humanIntents } = input;
   const aiSide = other(humanSide);
 
-  let state = openReplay(input);
+  const key = memo ? memoKey(input) : null;
+  const mark = key !== null ? memo!.get(key) : undefined;
+  const resume = mark && mark.used <= humanIntents.length && mark.prefix === prefixOf(humanIntents, mark.used) ? mark : null;
 
-  let idx = 0;
-  for (let step = 0; step < MAX_STEPS; step++) {
+  let state = resume ? resume.state : openReplay(input);
+
+  let idx = resume ? resume.used : 0;
+  for (let step = resume ? resume.steps : 0; step < MAX_STEPS; step++) {
     if (state.phase === 'finished') {
       if (idx !== humanIntents.length) return { ok: false, reason: '쓰지 않은 의도가 남았다' };
       return { ok: true, state };
@@ -153,7 +223,10 @@ function drive(input: ReplayInput, stopWhenOut: boolean): ReplayResult {
     // 여기 오면 사람 차례다(배치에서 AI가 이미 준비를 마쳤거나, 제어권이 사람이다, 대결에서 사람의 수 · 판정 주체의 마감을 기다린다)
     const intent = humanIntents[idx];
     if (!intent) {
-      if (stopWhenOut) return { ok: true, state };
+      if (stopWhenOut) {
+        if (key !== null && !(resume && resume.used === idx)) memo!.set(key, { state, used: idx, steps: step, prefix: prefixOf(humanIntents, idx) });
+        return { ok: true, state };
+      }
       return { ok: false, reason: '의도가 모자라 판이 안 끝났다' };
     }
     /*

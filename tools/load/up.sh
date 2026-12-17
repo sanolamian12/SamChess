@@ -1,6 +1,7 @@
 #!/bin/bash
 # 부하 시험 환경을 Docker로 세운다 (2026-12-18). 커밋된 코드(HEAD)를 쓴다 — 개발 · 운영 DB는 안 건드린다.
 #   커밋 전의 고침으로 세우려면 LOAD_REF=$(git stash create)
+#   게임 API에 Node 깃발을 더하려면 API_FLAGS=--trace-gc (쓰레기 수거 기록은 컨테이너의 /tmp/api.log)
 #   bash tools/load/up.sh          세우기(계정 6,000개 심기까지)
 #   node tools/load/stage.mjs drive 400 120 0    동시 400명 · 120초 · 0번 계정부터
 #   node tools/load/stage.mjs war 200 120 0      사람끼리 200판
@@ -37,5 +38,5 @@ docker run -d --name lt-pg --network lt --network-alias pg --cpuset-cpus 4,6 --m
 docker run -d --name lt-auth "${A[@]}" --network-alias auth --cpuset-cpus 8 node:22-slim $N tools/load/auth_stub.ts >/dev/null
 sleep 8
 docker run --rm "${A[@]}" node:22-slim $N tools/migrate_db.ts
-docker run -d --name lt-server "${A[@]}" --network-alias server --cpuset-cpus 0,2 --memory 8g node:22-slim sh -c "$N packages/server/src/main.ts > /tmp/battle.log 2>&1 & exec $N packages/server-api/src/main.ts > /tmp/api.log 2>&1" >/dev/null
+docker run -d --name lt-server "${A[@]}" --network-alias server --cpuset-cpus 0,2 --memory 8g node:22-slim sh -c "$N packages/server/src/main.ts > /tmp/battle.log 2>&1 & exec $N ${API_FLAGS:-} packages/server-api/src/main.ts > /tmp/api.log 2>&1" >/dev/null
 docker run --rm "${A[@]}" --cpuset-cpus 8-15 node:22-slim $N tools/load/seed.ts 6000

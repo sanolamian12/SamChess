@@ -73,3 +73,11 @@ export async function settleAiBattle(humanIntents: readonly Intent[]):
   const profile = migrateProfile(body.profile);
   return profile && body.rewards ? { profile, rewards: body.rewards } : null;
 }
+
+/**
+ * 끊긴 판에 다시 들어가기 전에 — 서버가 그 판을 미리 재생해 기억해 둔다(2026-12-18, 서버의 `replayWarm.ts`). 그러면 다시 둔 첫 수도
+ * 빠르다. 「다시 진입 중」 로딩이 이것을 기다린다. 아무것도 안 쓰므로 못 닿아도 그대로 들어간다(첫 수가 조금 느릴 뿐)
+ */
+export async function warmFightsOnServer(): Promise<void> {
+  await post<{ warmed: number }>('/battle/warm', {});
+}
