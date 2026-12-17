@@ -46,6 +46,7 @@ import { GameIcon } from './GameIcon.tsx';
 import { buildingNameText } from './buildingText.ts';
 import { BuildingLevel } from './LevelBadge.tsx';
 import { useCue, useGuide } from './useGuide.tsx';
+import { cueSelect } from './guideScript.ts';
 
 type View = 'home' | 'gold' | 'merc' | 'items' | 'storage' | 'goods';
 
@@ -113,7 +114,8 @@ export function MarketScreen({ profile, onBack, onChange }: {
     busy || bought !== null || view === 'storage' ? null : pendingGuide(profile, GUIDE_OF[view], { bought: itemBought, dup }),
     `market-${view}`,
   );
-  useCue(view === 'storage' ? null : guideCue(profile, GUIDE_OF[view]));
+  const cue = view === 'storage' || bought !== null ? null : guideCue(profile, GUIDE_OF[view], { bought: itemBought });
+  useCue(cue, cueSelect(profile, cue));
 
   /** 팝업이 뜰 자리 — 화면(`.scr`) 그 자체(`market/parts.tsx`의 `Layer` 참조) */
   const [layer, setLayer] = useState<HTMLElement | null>(null);

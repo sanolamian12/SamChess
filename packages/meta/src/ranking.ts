@@ -50,6 +50,7 @@ import { officerById, tacticById } from '@samchess/data';
 import type { StoryLang } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
 import { atRange } from './officers.ts';
+import { upgradeTactics } from './academy.ts';
 import { ownedOfficers, statsOf, tacticsOf } from './profile.ts';
 import { sumTally } from './records.ts';
 import { squadAt } from './squads.ts';
@@ -196,7 +197,8 @@ export function officerRankRows(profile: PlayerProfile): OfficerRankRow[] {
     const data = officerById.get(inst.officer);
     if (!data) continue; // 데이터에 없는 장수(정정으로 id가 갈린 옛 저장분)는 버린다
     const { hp, mp } = statsOf(inst);
-    const tactics = tacticsOf(inst)
+    // 태학에서 끝낸 연구는 강화된 모습으로 — 전투에 나가는 것과 같다 (2026-12-17)
+    const tactics = upgradeTactics(profile, tacticsOf(inst))
       .map((id) => tacticById.get(id))
       .filter((x): x is NonNullable<typeof x> => !!x)
       .map((x) => ({ id: x.id, name: x.name, school: x.school, text: x.text }));

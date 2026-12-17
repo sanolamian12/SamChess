@@ -1,6 +1,6 @@
 /**
  * 도중에 만날 수 있는 일 열하나 (2026-12-17 기획자) — 첫 부상 · 황제 옹립 · 첫 컬렉션 등록 · 첫 완성 · 첫 전투 아이템 ·
- * 첫 증축 → 첫 강화 → 마을과 첫 도적떼(growth — 시나리오 4 ~ 6) · 첫 패배(defeat) · 군량(grain) · 자리를 비운 사이(defense) · 선전포고(war) · 같은 장수(dup) · 가득 찬 궁궐(full)을 **초록 표지만 따라** 걷는다
+ * 첫 증축 → 첫 강화 → 마을과 첫 도적떼(growth — 시나리오 4 ~ 6) · 대장간 → 태학 → 장터, 첫 제조, 첫 연구(village — 시나리오 7 ~ 9) · 그 책략을 익힌 장수가 없을 때(nobody) · 수성군의 방침(policy) · 첫 패배(defeat) · 군량(grain) · 자리를 비운 사이(defense) · 선전포고(war) · 같은 장수(dup) · 가득 찬 궁궐(full)을 **초록 표지만 따라** 걷는다
  *
  *   SHOTS=<dir> BASE=http://localhost:5173 UI_LANG=ko ONLY=emperor,items node --experimental-strip-types --env-file=.env tools/guide_optional_ux.ts
  *
@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { REPLAY_VERSION } from '@samchess/rules';
-import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen, poolCap } from '@samchess/meta';
+import { academyTopics, applyCityUpgrade, effectivePolicy, setSquadPolicy, upgradeDef, BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen, poolCap } from '@samchess/meta';
 import type { GuideId, PlayerProfile } from '@samchess/meta';
 import { COLLECTIONS, OFFICERS } from '@samchess/data';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -38,7 +38,8 @@ function fail(m: string): never { throw new Error(m); }
 /** 이 도구가 보는 안내 — 나머지는 전부 들은 것으로 심는다 */
 const MINE = new Set<GuideId>(GUIDE_IDS.filter((id) =>
   /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end|main\.(defeat|defense|full)|grain\.|goods\.|defense\.|war\.|palace\.full|city\.full)/.test(id)
-  || /^(result\.gift|city\.(gift|giftGo|upgrade|upgraded|lv2)|palace\.(upgrade|level)|upgrade\.pick|level\.gift|main\.level|officers\.level|card\.level|card\.leveled|levelUp\.pick|town\.|raid\.|wire\.|building\.farm)/.test(id)));
+  || /^(result\.gift|city\.(gift|giftGo|upgrade|upgraded|lv2)|palace\.(upgrade|level)|upgrade\.pick|level\.gift|main\.level|officers\.level|card\.level|card\.leveled|levelUp\.pick|town\.|raid\.|wire\.|building\.farm)/.test(id)
+  || /^(building\.(forge|academy)|forge\.|academy\.|main\.(market|craft|research)|market\.to(Reset|Forged)|craft\.|items\.forged|research\.|(officers|card)\.research|(barracks|squads|squadEdit)\.policy|garrison\.(more|tactic|skill)$)/.test(id)));
 
 const email = `guide-opt-${randomUUID()}@samchess.test`;
 const password = randomUUID();
@@ -98,8 +99,8 @@ async function drain(wait = 2_500): Promise<void> {
       if (r.spot && r.lit === 0) problems.push(`${at}: ${r.spot}가 화면에 없다`);
       if (r.hidden) problems.push(`${at}: ${r.spot}가 다른 것에 가려 있다`);
       if (r.over) problems.push(`${at}: 말풍선이 다른 것에 가려 있다`);
-      // 첫 부상의 건물 · 강화 판의 새 책략은 덮어도 제자리다(기획자)
-      if (r.covered && id !== 'main.injury' && at !== 'levelUp.pick 2/3') problems.push(`${at}: 말풍선이 ${r.spot}를 덮는다`);
+      // 첫 부상의 건물 · 장터의 문 · 강화 판의 새 책략 · 연구 초기화는 덮어도 제자리다(기획자)
+      if (r.covered && id !== 'main.injury' && !/^market\.to/.test(id) && at !== 'levelUp.pick 2/3' && at !== 'goods.reset 1/4') problems.push(`${at}: 말풍선이 ${r.spot}를 덮는다`);
       if (r.out) problems.push(`${at}: 말풍선이 넘친다`);
       console.log(`   「${at}」 ${r.text.replace(/\n/g, ' / ')}${r.spot ? ` → ${r.spot}` : ''}`);
       await page.click('.stw[data-guide] [data-action="guideNext"]', { force: true });
@@ -132,7 +133,7 @@ async function follow(want?: string): Promise<void> {
   if (want && !pick.name.includes(want)) problems.push(`초록 표지가 ${want}가 아니라 ${pick.name}`);
   console.log(`▷ ${pick.name}`);
   if (pick.main) {
-    const place = /raid-farm/.test(pick.name) ? 'farm' : /emperor|items|growth|palace|full|level/.test(pick.name) ? 'palace' : 'ranking';
+    const place = /raid-farm/.test(pick.name) ? 'farm' : /next-/.test(pick.name) ? pick.name.slice(pick.name.indexOf('next-') + 5) : /craft|quest-market/.test(pick.name) ? 'market' : /emperor|items|growth|palace|full|level|research/.test(pick.name) ? 'palace' : 'ranking';
     await page.click(`.city-hot[data-place="${place}"]`, { force: true });
     await page.waitForSelector('.scr-main', { state: 'detached', timeout: 10_000 });
   } else await page.click('[data-tour-click]', { force: true });
@@ -261,6 +262,125 @@ const RUNS: Record<string, () => Promise<void>> = {
     const end = (await getProfile(uid))!;
     if (end.raidWire !== 3) fail(`철조망 선물을 못 받았다 — ${end.raidWire}`);
     if (end.raid?.status !== 'won' || end.cityLevel !== 2) fail(`서버에 안 남았다 — ${JSON.stringify(end.raid)} · Lv${end.cityLevel}`);
+  },
+  // 시나리오 7 ~ 9 (2026-12-17) — 철조망 선물까지 받은 마을에서. 10분은 서버 계정의 시작 시각을 당겨 지나가게 한다
+  async village() {
+    const tactic = academyTopics(1)[0]!;
+    const base = upgradeDef(tactic.id)!.base!;
+    await enter((p) => {
+      const who = Object.keys(p.roster)[0]!;
+      const up = applyCityUpgrade({ ...p, battleWins: 9, materials: 999 } as PlayerProfile, Date.now(), ['farm', 'forge', 'academy']);
+      const heardIds = ['result.gift', 'city.gift', 'city.giftGo', 'palace.upgrade', 'city.upgrade', 'upgrade.pick', 'city.upgraded', 'city.lv2', 'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level', 'levelUp.pick', 'card.leveled',
+        'town.open', 'town.enter', 'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.go', 'raid.auto', 'raid.after', 'wire.gift', 'building.farm'] as GuideId[];
+      return quietRaid({ ...heardIds.reduce(markGuideSeen, up), gold: 0,
+        roster: { ...up.roster, [who]: { ...up.roster[who]!, level: 2, growth: [{ stat: 'hp', tactics: [base] }] } },
+        guideGifts: { firstWin: { at: 1, mail: 1, claimed: true }, levelUp: { at: 1, mail: 2, claimed: true }, firstRaid: { at: 1, mail: 3, claimed: true } } } as unknown as PlayerProfile);
+    });
+    const study = async (door: string, pending: string): Promise<void> => {
+      await follow(door); await drain(6_000);
+      await follow('openResearch'); await drain(5_000);
+      if (pending === 'forge') { await click('[data-action="deckNext"]'); }
+      await follow('startResearch'); await shot(`${pending}-ask`);
+      await follow('startYes'); await drain(8_000);
+      await shot(`${pending}-started`);
+      await follow('home'); await drain(6_000);
+    };
+    await follow(); await page.waitForTimeout(5_000); await drain(6_000);   // [마을로]
+    await study('next-forge', 'forge');
+    await study('next-academy', 'academy');
+    await follow(); await page.waitForTimeout(5_000); await drain(6_000);   // [궁성으로]
+    await follow('market'); await drain(6_000);
+    await follow('openGoods'); await drain(6_000);
+    await toMain(); await drain(3_000);
+    told('town.forge', 'building.forge', 'forge.room', 'forge.started', 'town.academy', 'building.academy', 'academy.room', 'academy.started',
+      'town.market', 'main.market', 'market.toReset', 'goods.reset');
+
+    // 첫 제조 · 첫 연구가 끝났다 — 대장간에서 축하, 궁성의 우편, 장터의 그 병기
+    heard = [];
+    await page.waitForTimeout(2_000);
+    await page.goto('about:blank');
+    const doneNow = (p: PlayerProfile, k: 'forge' | 'academy'): PlayerProfile => ({ ...p, [k]: { ...p[k], research: { ...p[k]!.research!, startedAt: Date.now() - 3_600_000 } } }) as PlayerProfile;
+    await saveProfileTrusted(uid, doneNow((await getProfile(uid))!, 'forge'));
+    await page.goto(`${BASE}/?guide=1`, { waitUntil: 'networkidle' });
+    await reenter(page);
+    await page.waitForTimeout(6_000);
+    await page.locator('.city-gate .city-arrow').click({ force: true }); await page.waitForTimeout(6_000);
+    await page.click('.city-hot[data-place="forge"]', { force: true });
+    await stage(); await drain(8_000);
+    await follow('home'); await page.waitForTimeout(3_000);
+    if (await page.$('[data-place="academy"]')) { await follow(); await page.waitForTimeout(5_000); }
+    await drain(8_000);
+    for (let i = 0; i < 6 && (i === 0 || (await page.$('[data-modal="mail"]'))); i++) { await follow(); await shot('mail'); }
+    await drain(6_000);
+    await follow('craft'); await drain(6_000);
+    await follow('openItems'); await drain(6_000);
+    await follow('buyItem'); await shot('buy-ask');
+    for (let i = 0; i < 20 && !(await page.$('[data-modal="bought"]')); i++) { await page.waitForTimeout(400); await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="confirmOk"]')?.click()); }
+    for (let i = 0; i < 20 && (await page.$('[data-modal="bought"]')); i++) { await page.waitForTimeout(700); await page.evaluate(() => document.querySelector<HTMLElement>('[data-modal="bought"] [data-action="boughtClose"], [data-modal="bought"] .cel-hit')?.click()); }
+    await drain(5_000);
+    told('forge.first', 'craft.gift', 'main.craft', 'market.toForged', 'items.forged', 'market.bought');
+    const weapon = (await getProfile(uid))!.forge!.done[0]!.items[0]!;
+    if (!(await getProfile(uid))!.marketOwned?.[weapon]) fail(`만든 병기를 안 샀다 — ${JSON.stringify((await getProfile(uid))!.marketOwned)}`);
+
+    heard = [];
+    await page.waitForTimeout(2_000);
+    await page.goto('about:blank');
+    await saveProfileTrusted(uid, doneNow((['storage.item', 'storage.pick', 'storage.given', 'storage.revoked', 'main.items', 'officers.items', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end'] as GuideId[]).reduce(markGuideSeen, (await getProfile(uid))!), 'academy'));
+    await page.goto(`${BASE}/?guide=1`, { waitUntil: 'networkidle' });
+    await reenter(page);
+    await page.waitForTimeout(6_000);
+    await page.locator('.city-gate .city-arrow').click({ force: true }); await page.waitForTimeout(6_000);
+    await page.click('.city-hot[data-place="academy"]', { force: true });
+    await stage(); await drain(3_000);
+    await toMain(); await drain(8_000);
+    await follow(); await page.waitForTimeout(5_000); await drain(6_000);
+    await follow('research'); await drain(6_000);
+    await follow('officers'); await drain(6_000);
+    await follow(); await drain(6_000);
+    await shot('card-research');
+    told('research.done', 'main.research', 'officers.research', 'card.research');
+  },
+  // 첫 연구가 끝났는데 그 책략을 익힌 장수가 없다 — 문관 대신 학사가 태학에서 한마디
+  async nobody() {
+    const tactic = academyTopics(1)[0]!;
+    await enter((p) => {
+      const heardIds = ['city.lv2', 'town.open', 'town.enter', 'town.forge', 'town.academy', 'town.market', 'building.farm', 'building.forge', 'building.academy', 'academy.room', 'academy.started'] as GuideId[];
+      const up = applyCityUpgrade({ ...p, battleWins: 9, materials: 999 } as PlayerProfile, Date.now(), ['farm', 'forge', 'academy']);
+      return quietRaid({ ...heardIds.reduce(markGuideSeen, up), academy: { done: [], research: { level: 1, tactic: tactic.id, startedAt: Date.now() - 3_600_000 } },
+        guideGifts: { firstWin: { at: 1, mail: 1, claimed: true }, levelUp: { at: 1, mail: 2, claimed: true }, firstRaid: { at: 1, mail: 3, claimed: true } } } as unknown as PlayerProfile);
+    });
+    await page.waitForTimeout(3_000);
+    await page.locator('.city-gate .city-arrow').click({ force: true }); await page.waitForTimeout(6_000);
+    await page.click('.city-hot[data-place="academy"]', { force: true });
+    await stage(); await drain(8_000);
+    if (!heard.includes('academy.nobody')) fail(`학사가 말하지 않았다 — ${heard.join(' · ')}`);
+    if (heard.includes('research.done')) fail('익힌 장수가 없는데 문관이 축하했다');
+  },
+  async policy() {
+    await enter((p) => {
+      const g = quietRaid(withGarrisons({ ...p, grain: 20, grainAt: Date.now() }));
+      const def = g.squads.find((s) => s.role === 'defense')!;
+      // 고유기술 장수(S · A급)를 수성군에 — 고유기술 판이 열린 말을 본다. `NO_SKILL=1`이면 안 넣고, `NO_TACTIC=1`이면 Lv2 장수를 공격대에만 둬 「넣으시면 열립니다」
+      const has = (id: string): boolean => !!OFFICERS.find((o) => o.id === id)?.uniqueSkill;
+      const atk = g.squads.find((s) => s.role === 'attack')!;
+      const from = atk.picks.find((x) => has(x.officer));
+      if (!process.env['NO_SKILL'] && from && !def.picks.some((x) => has(x.officer))) [from.officer, def.picks[0]!.officer] = [def.picks[0]!.officer, from.officer];
+      const who = (process.env['NO_TACTIC'] ? atk : def).picks[0]!.officer;
+      return setSquadPolicy({ ...g, roster: { ...g.roster, [who]: { ...g.roster[who]!, level: 2, growth: [{ stat: 'hp', tactics: [upgradeDef(academyTopics(1)[0]!.id)!.base!] }] } } } as unknown as PlayerProfile, def.id, { stances: effectivePolicy(g, def).stances });
+    });
+    await page.click('.city-hot[data-place="barracks"]', { force: true });
+    await drain(6_000);
+    await follow('prepare'); await drain(6_000);
+    await follow(); await drain(6_000);
+    await follow('saveSquad');
+    await follow('saveToDeploy'); await page.waitForTimeout(800);
+    await follow('deploySave');
+    await follow('policyOpen'); await drain(6_000);
+    await follow('policyTurnNext'); await drain(6_000);
+    await follow('policyTurnNext'); await drain(6_000);
+    await shot('policy-end');
+    if (await page.$('[data-action="policyTurnNext"][data-guide-cue]')) problems.push('다 들었는데 꺾쇠가 아직 빛난다');
+    told('barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more', 'garrison.tactic', 'garrison.skill');
   },
   async injury() {
     await enter((p) => ({ ...p, roster: Object.fromEntries(Object.entries(p.roster).map(([k, v], i) => [k, i === 0 ? { ...v, injuredAt: Date.now() - 1_000, wounds: { overkill: true } } : v])) }) as PlayerProfile);

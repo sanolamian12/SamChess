@@ -28,10 +28,10 @@ import type { CSSProperties } from 'react';
 import { combatantById, officerById, skillById, tacticById } from '@samchess/data';
 import {
   acknowledgePolicyTactics, defaultPolicy, effectivePolicy, garrisonOf, newPolicyTactics, officerPolicyTactics, setSquadPolicy, skillRuleUsable, skillsTabOpen,
-  tacticsOf, tacticsTabOpen, GARRISON_STEPS, garrisonMissionPending, isGarrison, pendingGuide, upgradeTactics,
+  tacticsOf, tacticsTabOpen, GARRISON_STEPS, garrisonMissionPending, guideCue, isGarrison, pendingGuide, upgradeTactics,
 } from '@samchess/meta';
 import { GARRISON_LEAD, guidesEnabled } from './guideScript.ts';
-import { useGuide } from './useGuide.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
 import { PIECE_TYPES, SKILL_SP_MAX, deployCells, skillSpCost } from '@samchess/meta';
 import type { PlayerProfile, Squad, SquadCell, SquadPolicyDraft } from '@samchess/meta';
 import { CHANCE_STEPS, DEFAULT_TACTIC_TABLE, MAX_TACTIC_RULES, POLICY_ROUTES, ROUTE_STANCES, SIEGE_DEFENDER, STANCE_ORDER, DEFAULT_MIN_CHANCE, MAX_TACTIC_SLOTS, TACTIC_AIMS, defaultAim, ruleAim, ruleSkillAim, skillAimsOf, stancesFor } from '@samchess/rules';
@@ -132,9 +132,11 @@ export function GarrisonPolicyScreen({ profile, squad, deploy, onBack, onHome, o
   const leadPiece = mission ? GARRISON_STEPS.find((g) => !decided.has(g.piece) && squad.picks.some((x) => x.piece === g.piece))?.piece ?? null : null;
   const guide = useGuide(
     profile, onChange,
-    picker !== null || !mission ? null : pendingGuide(profile, 'garrison', { piece: leadPiece }),
-    `garrison-${squad.id}`,
+    // 첫 방침을 마친 뒤에는 판(행동 · 책략 · 고유기술)마다 한 번 (2026-12-17 기획자)
+    picker !== null || !missionSquad ? null : pendingGuide(profile, 'garrison', mission ? { piece: leadPiece } : { tab }),
+    mission ? `garrison-${squad.id}` : `garrison-${squad.id}-${tab}`,
   );
+  useCue(picker !== null || mission || !missionSquad ? null : guideCue(profile, 'garrison', { tab }));
   const touch = (k: Tab, how: 'edit' | 'reset' = 'edit'): void => { setDirty((d) => ({ ...d, [k]: how })); setSaved(false); };
 
   const goTab = (k: Tab): void => { setTab(k); setTacIdx(null); };

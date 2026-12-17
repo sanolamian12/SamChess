@@ -95,7 +95,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canLevelUp, guardsOf, heldItemOf, gradeTally, guideQuest, guideSeen, lessonOfficer, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
+  canLevelUp, guardsOf, heldItemOf, gradeTally, guideQuest, guideSeen, lessonOfficer, researchLesson, isHealing, isInjured, officerDuty, officerRows, poolCap, poolUsed, slotOf, statsOf,
 } from '@samchess/meta';
 import { itemImage, itemName } from './itemText.ts';
 import type { OfficerRow, PlayerProfile } from '@samchess/meta';
@@ -374,6 +374,7 @@ function OfficerListPanel({ profile, onChange, equipPick, chrome, openOfficer, o
       // 첫 강화의 장수 · 첫 보초병으로 권할 장수 — 안내가 그 줄을 가리킨다 (2026-12-17 기획자)
       const aim = openOfficer ?? (!guidesEnabled() ? null
         : !equipPick && !chrome && guideQuest(profile) === 'level' ? lessonOfficer(profile)
+          : !equipPick && !chrome && guideQuest(profile) === 'research' ? researchLesson(profile)?.officer ?? null
           : equipPick?.lead ?? null);
       const i = aim ? rows.findIndex((r) => r.officer === aim) : throne >= 0 ? throne : lead;
       if (i >= 0) setPage(Math.floor(i / pageSize));

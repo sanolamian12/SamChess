@@ -32,7 +32,7 @@
  * `canRespec`/`POST /officer/respec`. 금화가 서버 소유라 못 닿으면 물러나지 않는다.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
 import {
@@ -138,6 +138,18 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>(null);
   const [page, setPage] = useState(0);
+  // 내관이 초기화 물건을 하나씩 가리킬 때 그 물건이 있는 쪽으로 — 제조 초기화는 둘째 쪽이다 (2026-12-17 기획자)
+  useEffect(() => {
+    const frame = document.getElementById('frame');
+    if (!frame) return;
+    const seek = new MutationObserver(() => {
+      const spot = frame.dataset.guideSpot;
+      if (spot === 'resetAcademy') setPage(0);
+      else if (spot === 'resetForge') setPage(1);
+    });
+    seek.observe(frame, { attributes: true, attributeFilter: ['data-guide-spot'] });
+    return () => seek.disconnect();
+  }, []);
   /** 막힌 칸을 눌렀을 때 내관이 하는 말 — 누를 때마다 다시 선다(용병 시장과 같은 몸짓) */
   const [why, setWhy] = useState<{ text: string; code: string } | null>(null);
   const now = Date.now();

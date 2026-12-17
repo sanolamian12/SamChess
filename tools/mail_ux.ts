@@ -18,6 +18,7 @@ import type { Mail } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile } from '../packages/server-api/src/profileStore.ts';
 import { shotDir } from './shotDir.ts';
+import { reenter } from './reenter.ts';
 
 const BASE = process.env['BASE'] ?? 'http://localhost:5173';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
@@ -130,25 +131,31 @@ try {
   ok('보이는 것 — 전체(가입 뒤) · 나에게 · 공지. 가입 전 전체 · 남에게 · 회수는 목록에 없고 번호로도 404');
 
   await page.reload({ waitUntil: 'networkidle' });
+  await reenter(page);
   await page.waitForSelector('.scr-main [data-action="mail"] .head-dot', { timeout: 20_000 });
   await page.click('[data-action="mail"]');
   await page.click(`[data-modal="mail"] .mail-row[data-mail="${ids.all}"]`);
-  await page.waitForSelector('[data-field="mailGift"] [data-action="mailClaim"]');
+  await page.waitForSelector('[data-field="mailBody"] [data-action="mailClaim"]');
   await shot('real-gift');
   await page.click('[data-action="mailClaim"]');
-  await page.waitForSelector('[data-field="mailGift"][data-claimed="1"]', { timeout: 10_000 });
+  await page.waitForSelector('[data-field="mailBody"]', { state: 'detached', timeout: 10_000 })
+    .catch(() => fail('받았는데 우편이 안 닫혔다'));
   const afterAll = (await getProfile(uid))!;
   if (afterAll.gold !== before.gold + 100) fail(`금화가 서버에 안 남았다 — ${before.gold} → ${afterAll.gold}`);
   if ((afterAll.marketOwned?.['tang-yak'] ?? 0) !== (before.marketOwned?.['tang-yak'] ?? 0) + 2) fail('아이템이 서버에 안 남았다');
-  if (!await page.$eval('[data-action="mailClaim"]', (e) => (e as HTMLButtonElement).disabled)) fail('받은 뒤에도 [받기]가 켜져 있다');
   const again = await api(`/mail/${ids.all}/claim`, tok);
   if (again.status !== 409 || again.body['code'] !== 'mail.claimed') fail(`같은 우편을 다시 받았다 — ${again.status} ${String(again.body['code'])}`);
-  ok(`받기 — 서버 금화 ${before.gold} → ${afterAll.gold} · 탕약 +2 · 단추 잠김 · API로 다시 받으면 409 mail.claimed`);
+  ok(`받기 — 서버 금화 ${before.gold} → ${afterAll.gold} · 탕약 +2 · 우편이 닫힘 · API로 다시 받으면 409 mail.claimed`);
 
   // 목록으로 돌아오면 읽은 우편의 제목에 먹줄이 그어진다(2026-10-23)
-  await page.click('[data-action="mailBack"]');
   await page.waitForSelector(`[data-modal="mail"] .mail-row[data-mail="${ids.all}"][data-struck="1"]`, { timeout: 3_000 })
     .catch(() => fail('읽고 목록으로 돌아왔는데 먹줄이 안 그어졌다'));
+  // 받은 우편을 다시 열면 [받기]가 없고 [목록으로]만 (2026-12-17 기획자)
+  await page.click(`[data-modal="mail"] .mail-row[data-mail="${ids.all}"]`);
+  await page.waitForSelector('[data-field="mailGift"][data-claimed="1"]');
+  if (await page.$('[data-action="mailClaim"]')) fail('받은 우편에 [받기]가 남아 있다');
+  await shot('real-claimed');
+  await page.click('[data-action="mailBack"]');
 
   // 군량 — 창고 상한을 넘는 만큼 버려진다고 먼저 묻는다. 숫자는 엔진(`mailGrainLoss`)이 낸 것과 같다
   await page.click(`[data-modal="mail"] .mail-row[data-mail="${ids.mine}"]`);
@@ -159,13 +166,12 @@ try {
   if (!lossText.replace(/[,\s]/g, '').includes(String(wantLoss))) fail(`확인창의 숫자가 엔진과 다르다 — 「${lossText}」 (엔진 ${wantLoss})`);
   await shot('real-grain-loss');
   await page.click('[data-action="mailClaimConfirm"]');
-  await page.waitForSelector('[data-field="mailGift"][data-claimed="1"]', { timeout: 10_000 });
+  await page.waitForSelector('[data-field="mailBody"]', { state: 'detached', timeout: 10_000 });
   const afterGrain = (await getProfile(uid))!;
   if (afterGrain.grain !== grainCap(afterGrain)) fail(`군량이 상한까지만 들어가야 한다 — ${afterGrain.grain} / 상한 ${grainCap(afterGrain)}`);
   ok(`군량 — 확인창 「${lossText.trim()}」, 서버 군량 = 상한 ${afterGrain.grain}`);
 
   // 공지 — [받기]가 없고 읽음만 남는다
-  await page.click('[data-action="mailBack"]');
   await page.click(`[data-modal="mail"] .mail-row[data-mail="${ids.notice}"]`);
   await page.waitForSelector('[data-field="mailBody"] .mail-body-txt');
   if (await page.$('[data-field="mailGift"]')) fail('공지 우편에 보상 상자가 있다');
@@ -182,6 +188,7 @@ try {
 
   console.log('▶ 시험 우편 19통 (?mail=demo)');
   await page.goto(`${BASE}/?mail=demo`, { waitUntil: 'networkidle' });
+  await reenter(page);
   await page.waitForSelector('.scr-main [data-action="mail"] .head-dot', { timeout: 20_000 });
   // 머리 줄: 우편 · 안내 · 기어가 왼쪽부터 같은 줄에, 기어는 오른쪽 끝
   const frame = await box('#frame');
@@ -244,9 +251,10 @@ try {
   await shot('open-scrolled');
   ok(`대자보 종이 · 프레임 안 · 본문만 스크롤 (${scroll}px) · 고르면 읽음`);
 
-  // [목록으로] — 먹줄이 왼쪽에서 그어진다(전환 .55초). 다 그은 뒤 줄의 폭이 글자 폭만큼인지 본다
+  // 종이 바깥 — 먹줄이 왼쪽에서 그어진다(전환 .55초). 다 그은 뒤 줄의 폭이 글자 폭만큼인지 본다
   if (await page.$eval('.mail-row[data-mail="1"]', (e) => e.getAttribute('data-struck')) !== '0') fail('상세가 떠 있는 동안 먹줄이 먼저 그어졌다');
-  await page.click('[data-action="mailBack"]');
+  if (await page.$('[data-action="mailBack"]')) fail('받을 것이 남은 우편에 [목록으로]가 있다');
+  await page.click('.mail-detail-back', { position: { x: 5, y: 5 } });   // 안 받고 나가기 — 종이 바깥
   await page.waitForSelector('[data-field="mailBody"]', { state: 'detached', timeout: 3_000 });
   await page.waitForTimeout(150);
   await shot('struck-drawing');

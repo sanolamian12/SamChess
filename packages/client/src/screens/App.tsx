@@ -134,8 +134,8 @@ function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContex
     // 컬렉션은 목록 · 상세마다 다른 말이라 `CollectionScreen`이 직접 세운다 (2026-12-17)
     case 'ranking': return { screen: 'ranking', key: 'ranking' };
     // 산 너머 건물 — 지은 것에 처음 들어갈 때만(강제 입장 없음, 2026-10-23 기획자)
-    // 농지는 화면 안의 걸음(현황 · 보초병 배치 · 고르기)마다 다른 말이라 `FarmScreen`이 직접 세운다 (2026-12-17)
-    case 'building': return screen.building === 'farm' ? null : { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };
+    // 농지는 화면 안의 걸음(현황 · 보초병 배치 · 고르기)마다 다른 말이라 `FarmScreen`이 직접 세운다. 대장간 · 태학도 같다 (2026-12-17)
+    case 'building': return screen.building !== 'hospital' ? null : { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };
     case 'raidPrep': return { screen: 'raidPrep', key: 'raidPrep' };
     case 'tutorials': return { screen: 'tutorial', key: 'tutorial' };
     case 'squads': return { screen: 'squads', key: 'squads' };

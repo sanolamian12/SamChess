@@ -30,11 +30,12 @@ import { ITEMS, itemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canBuyMarketBasket, canCarryItem, carryItem, guideCue, itemLesson,
+  canBuyMarketBasket, canCarryItem, carryItem, firstForged, guideCue, guideQuest, itemLesson,
   marketCapacity, marketOwnedCount, marketUnits, officerDuty, pendingGuide, shelfOf, uncarryItem,
 } from '@samchess/meta';
 import type { MarketBasket, MarketUnit, PlayerProfile } from '@samchess/meta';
 import { Say } from '../Steward.tsx';
+import { guidesEnabled } from '../guideScript.ts';
 import { buyMarketItemsOnServer } from '../../meta/city.ts';
 import { t } from '../../i18n/index.ts';
 import { reasonText } from '../../i18n/reason.ts';
@@ -170,7 +171,9 @@ export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
   onBought: () => void;
   onBack: () => void;
 }): React.JSX.Element {
-  const [page, setPage] = useState(0);
+  // 첫 제조한 병기를 사 보라고 이끄는 동안은 그 병기가 있는 쪽부터 (2026-12-17 기획자)
+  const [page, setPage] = useState(() => (guidesEnabled() && guideQuest(profile) === 'craft'
+    ? Math.max(0, Math.floor(shelfOf(profile).findIndex((i) => i.id === firstForged(profile)) / PAGE)) : 0));
   /** 누른 카드 — 곧장 「구매할까요?」 판이 뜬다(2026-11-27 기획자 — 체크 · [결제하기]를 걷었다) */
   const [asking, setAsking] = useState<ItemData | null>(null);
   /** 막힌 카드를 눌렀을 때 내관이 하는 말 — 누를 때마다 다시 선다(용병 시장 · 도시 물자와 같은 몸짓) */

@@ -7,6 +7,8 @@ import { describe, it } from 'node:test';
 import {
   BASIC_TUTORIALS, SORTIE_TUTORIALS, GUIDE_IDS, canUpgradeCity, nextTourStop, GUIDE_SCREEN_OF, GUIDE_SCREENS, SERVER_OWNED_FIELDS, applyTutorialDone, cardsToLevelUp, createProfile, guardServerOwned, guideHonor, guideSeen, hasEmperor, markGuideSeen,
   BASICS_TAB, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyLevelUp, autoRaid, claimMail, firstRaidWaiting, guardAdvice, guideGiftDue, levelLesson, raidAutoSurrenderAt, raidBlocksSortie, recordGuideGift, setGuards, spawnFirstRaid, syncRaid, townHeld, MAIL_TTL_MS, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, defenseLead, poolCap, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
+  academyTopics, applyAckForge, applyAckResearch, applyStartForgeResearch, applyStartResearch, collectForgeResearch, collectResearch, firstForged, forgeCandidates, policyLesson, researchLesson, upgradeDef,
+  FORGE_RESEARCH_MS,
 } from '../src/index.ts';
 import type { GuideId, GuideScreen, Mail, PlayerProfile } from '../src/index.ts';
 import { COLLECTIONS, MARKET_ITEMS, OFFICERS } from '@samchess/data';
@@ -542,11 +544,167 @@ describe('튜토리얼 목록 · 첫 결과 · 첫 승리 선물', () => {
     assert.equal(guideCue(told, 'main'), 'mail');
     p = take(p, told, 3, 7_000);
     assert.equal(p.raidWire, 3);
-    assert.equal(guideCue(p, 'main', ext), null);
+    assert.equal(guideCue(p, 'main', ext), 'forgeHot', '철조망까지 받았으면 다음 건물로');
     assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(p)))!.guideGifts, p.guideGifts);
     assert.equal(guideGiftDue(p, 6_000 + MAIL_TTL_MS), null, '받았으면 다시 안 보낸다');
     // 안 받고 기한이 지나면, 첫 도적떼의 자국이 사라졌어도 다시
     assert.equal(guideGiftDue({ ...told, raid: undefined } as unknown as PlayerProfile, 6_000 + MAIL_TTL_MS)?.kind, 'firstRaid');
+  });
+
+  // ── 시나리오 7 ~ 9 · 첫 제조 · 첫 연구 · 수성군의 방침 (2026-12-17 기획자) ──
+  const ext = { view: 'ext' } as const;
+  const forge = { building: 'forge' };
+  const academy = { building: 'academy' };
+  /** 첫 도적떼의 이야기와 철조망 선물까지 끝낸 마을 */
+  const village = (): PlayerProfile => ({
+    ...seen(applyCityUpgrade(won(need()), 1_000, ['farm', 'forge', 'academy']), 'city.lv2', 'card.leveled', 'town.open', 'town.enter', 'raid.after', 'wire.gift'),
+    guideGifts: { firstWin: { at: 1, mail: 1, claimed: true }, levelUp: { at: 1, mail: 2, claimed: true }, firstRaid: { at: 1, mail: 3, claimed: true } },
+  }) as PlayerProfile;
+  const startForge = (p: PlayerProfile): PlayerProfile => applyStartForgeResearch(p, [forgeCandidates(p, 1)[1]!.id], 1_000);
+  const startAcademy = (p: PlayerProfile): PlayerProfile => applyStartResearch(p, academyTopics(1)[0]!.id, 1_000);
+
+  it('대장간 → 태학 → 장터의 초기화 — 한 걸음씩 (시나리오 7 ~ 9)', () => {
+    let p = village();
+    // 철조망 우편이 기다리는 동안은 대장간으로 안 이끈다
+    const waiting = { ...p, guideGifts: { ...p.guideGifts, firstRaid: { at: 1, mail: 3 } } } as PlayerProfile;
+    assert.equal(pendingGuide(waiting, 'main', ext), null);
+    assert.equal(guideCue(waiting, 'main', ext), 'mail');
+    assert.equal(pendingGuide(p, 'main', ext), 'town.forge');
+    assert.equal(guideCue(p, 'main'), 'gate', '성 안에 있으면 마을로');
+    p = seen(p, 'town.forge');
+    assert.equal(guideCue(p, 'main', ext), 'forgeHot');
+    assert.equal(pendingGuide(p, 'building', forge), 'building.forge');
+    p = seen(p, 'building.forge');
+    assert.equal(guideCue(p, 'building', forge), 'researchDoor');
+    assert.equal(pendingGuide(p, 'forgeRoom', forge), 'forge.room');
+    p = seen(p, 'forge.room');
+    assert.equal(guideCue(p, 'forgeRoom', forge), 'startBtn');
+    p = startForge(p);
+    assert.equal(pendingGuide(p, 'building', forge), 'forge.started');
+    p = seen(p, 'forge.started');
+    assert.equal(guideCue(p, 'building', forge), 'homeBtn');
+
+    assert.equal(pendingGuide(p, 'main', ext), 'town.academy');
+    p = seen(p, 'town.academy');
+    assert.equal(guideCue(p, 'main', ext), 'academyHot');
+    assert.equal(pendingGuide(p, 'building', academy), 'building.academy');
+    p = seen(p, 'building.academy');
+    assert.equal(pendingGuide(p, 'academyRoom', academy), 'academy.room');
+    p = startAcademy(seen(p, 'academy.room'));
+    assert.equal(pendingGuide(p, 'building', academy), 'academy.started');
+    assert.notEqual(guideQuest(p), 'market', '태학의 말을 다 듣기 전에는 장터로 안 이끈다');
+    p = seen(p, 'academy.started');
+    assert.equal(guideCue(p, 'building', academy), 'homeBtn');
+
+    assert.equal(guideQuest(p), 'market');
+    assert.equal(pendingGuide(p, 'main', ext), 'town.market');
+    p = seen(p, 'town.market');
+    assert.equal(guideCue(p, 'main', ext), 'gate');
+    assert.equal(mainLead(p), 'market');
+    assert.equal(pendingGuide(p, 'main'), 'main.market');
+    p = seen(p, 'main.market');
+    assert.equal(pendingGuide(p, 'market'), 'market.toReset');
+    p = seen(p, 'market.toReset');
+    assert.equal(guideCue(p, 'market'), 'goodsDoor');
+    assert.equal(pendingGuide(p, 'marketGoods'), 'goods.reset');
+    p = seen(p, 'goods.reset');
+    assert.notEqual(guideQuest(p), 'market');
+    assert.equal(pendingGuide(p, 'main', ext), null);
+    assert.equal(guideCue(p, 'main', ext), null);
+  });
+
+  it('첫 제조 — 축하를 본 뒤 금화 우편, 그 병기를 사면 끝', () => {
+    let p = collectForgeResearch(startForge(seen(village(), 'building.forge', 'forge.room', 'forge.started')), 1_000 + FORGE_RESEARCH_MS);
+    assert.equal(guideGiftDue(p), null, '축하를 보기 전에는 안 보낸다');
+    assert.equal(pendingGuide(p, 'building', forge), null);
+    p = applyAckForge(p);
+    assert.deepEqual(guideGiftDue(p), { kind: 'firstForge', reward: { kind: 'gold', delta: 2 } });
+    assert.equal(pendingGuide(p, 'building', forge), 'forge.first');
+    p = seen(p, 'forge.first');
+    assert.equal(guideCue(p, 'building', forge), 'homeBtn');
+    assert.equal(guideCue(p, 'main', ext), 'gate', '성 안의 선물이 태학보다 먼저');
+    const sent = send(p, 4, 9_000);
+    assert.equal(pendingGuide(sent, 'main'), 'craft.gift');
+    const told = seen(sent, 'craft.gift');
+    assert.equal(guideCue(told, 'main'), 'mail');
+    const gold = p.gold;
+    p = take(p, told, 4, 10_000);
+    assert.equal(p.gold, gold + 2);
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(p)))!.guideGifts, p.guideGifts);
+    assert.equal(guideQuest(p), 'craft');
+    assert.equal(mainLead(p), 'market');
+    assert.equal(pendingGuide(p, 'main'), 'main.craft');
+    assert.equal(pendingGuide(p, 'market'), 'market.toForged');
+    p = seen(p, 'main.craft', 'market.toForged');
+    assert.equal(guideCue(p, 'market'), 'itemsDoor');
+    assert.equal(firstForged(p), forgeCandidates(p, 1)[1]!.id);
+    assert.equal(pendingGuide(p, 'marketItems'), 'items.forged');
+    p = seen(p, 'items.forged');
+    assert.equal(guideCue(p, 'marketItems'), 'forgedItem');
+    assert.equal(guideCue(p, 'marketItems', { bought: true }), null);
+    assert.notEqual(guideQuest(p), 'craft');
+    // 이미 여럿 만든 계정에는 뒤늦게 보내지 않는다
+    const two = { ...village(), forge: { done: [1, 2].map((level) => ({ level, items: [forgeCandidates(p, level)[0]!.id], doneAt: 1 })) } } as PlayerProfile;
+    assert.equal(guideGiftDue(two), null);
+  });
+
+  it('첫 연구 — 그 책략을 익힌 장수가 있을 때만 상세까지, 없으면 학사가 한마디', () => {
+    const topic = academyTopics(1)[0]!;
+    const base = upgradeDef(topic.id)!.base! as never;
+    const fin = (p: PlayerProfile): PlayerProfile => collectResearch(startAcademy(p), 1_000_000);
+    const start = seen(village(), 'building.academy', 'academy.room', 'academy.started');
+    const nobody = applyAckResearch(fin(start));
+    assert.equal(researchLesson(nobody), null);
+    assert.equal(pendingGuide(nobody, 'main'), null);
+    assert.equal(pendingGuide(nobody, 'building', academy), 'academy.nobody');
+
+    const who = Object.keys(start.roster)[0]! as keyof PlayerProfile['roster'];
+    const inst = start.roster[who]!;
+    const knows = { ...start, roster: { ...start.roster, [who]: { ...inst, level: 2, growth: [{ stat: 'hp', tactics: [base] }] } } } as PlayerProfile;
+    assert.equal(researchLesson(fin(knows)), null, '축하를 보기 전');
+    let p = applyAckResearch(fin(knows));
+    assert.deepEqual(researchLesson(p), { tactic: topic.id, officer: who });
+    assert.equal(pendingGuide(p, 'building', academy), null);
+    assert.equal(pendingGuide(p, 'main'), 'research.done');
+    assert.equal(pendingGuide(p, 'main', ext), 'research.done');
+    p = seen(p, 'research.done');
+    assert.equal(pendingGuide(p, 'main'), 'main.research');
+    assert.equal(mainLead(p), 'palace');
+    p = seen(p, 'main.research');
+    assert.equal(guideCue(p, 'palace'), 'officersDoor');
+    assert.equal(pendingGuide(p, 'officers'), 'officers.research');
+    p = seen(p, 'officers.research');
+    assert.equal(guideCue(p, 'officers'), 'researchRow');
+    assert.equal(pendingGuide(p, 'officerCard', { knows: false }), null);
+    assert.equal(pendingGuide(p, 'officerCard', { knows: true }), 'card.research');
+    assert.notEqual(guideQuest(seen(p, 'card.research')), 'research');
+  });
+
+  it('수성군의 책략 · 고유기술 — 장수를 올린 뒤 병영에서, 두 판을 다 보면 끝', () => {
+    const base = seen(BASICS_TAB.reduce((q, id) => applyTutorialDone(q, id), withGarrisons(village())), 'barracks.intro', 'barracks.sortieOpen', 'sortie.intro', 'squads.intro', 'squads.march', 'garrison.intro', 'garrison.save');
+    const p0 = setSquadPolicy(base, 'def', { stances: { King: 'hold' } } as never);
+    assert.equal(policyLesson(p0), Object.values(p0.roster).some((o) => o.level >= 2));
+    const who = Object.keys(p0.roster)[0]! as keyof PlayerProfile['roster'];
+    let p = { ...p0, roster: { ...p0.roster, [who]: { ...p0.roster[who]!, level: 2, growth: [{ stat: 'hp', tactics: ['heal'] }] } } } as unknown as PlayerProfile;
+    assert.equal(policyLesson(p), true);
+    assert.equal(pendingGuide(p, 'barracks'), 'barracks.policy');
+    p = seen(p, 'barracks.policy');
+    assert.equal(guideCue(p, 'barracks'), 'prepareDoor');
+    assert.equal(pendingGuide(p, 'squads'), 'squads.policy');
+    p = seen(p, 'squads.policy');
+    assert.equal(guideCue(p, 'squads'), 'defenseDoor');
+    assert.equal(pendingGuide(p, 'squadEdit', { role: 'defense', filled: 3 }), 'squadEdit.policy');
+    p = seen(p, 'squadEdit.policy');
+    assert.equal(pendingGuide(p, 'garrison', { tab: 'stance' }), 'garrison.more');
+    p = seen(p, 'garrison.more');
+    assert.equal(guideCue(p, 'garrison', { tab: 'stance' }), 'policyNext');
+    assert.equal(guideCue(p, 'garrison', { tab: 'tactic' }), null, '그 판의 말을 듣기 전');
+    assert.equal(pendingGuide(p, 'garrison', { tab: 'tactic' }), 'garrison.tactic');
+    p = seen(p, 'garrison.tactic');
+    assert.equal(guideCue(p, 'garrison', { tab: 'tactic' }), 'policyNext');
+    p = seen(p, 'garrison.skill');
+    assert.equal(policyLesson(p), false);
+    assert.equal(guideCue(p, 'barracks'), null);
   });
 
   it('첫 도적떼는 기다린다 — 자동 항복이 없고 출정을 안 막고, 며칠 뒤 물리친 그날은 또 안 온다', () => {

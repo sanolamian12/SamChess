@@ -145,12 +145,14 @@ export function enemyCells(enemySide: Side): SquadCell[] {
   return ENEMY_ORDER.map((piece, i, all) => ({ piece, ...defaultDeployPos(all.length, enemySide, i) }));
 }
 
-export function SquadDeployScreen({ profile, onProfile, mission = false, paused = false, squad, initial, isNew, doneLabel, onBack, onHome, onSave }: {
+export function SquadDeployScreen({ profile, onProfile, mission = false, lead = mission, paused = false, squad, initial, isNew, doneLabel, onBack, onHome, onSave }: {
   profile: PlayerProfile;
   /** 안내 무관의 「들었다」를 적는다 */
   onProfile: (next: PlayerProfile) => void;
   /** 첫 편성 · 첫 수성군을 이끄는 중인가 — 부대원 화면이 정한다. 공격대는 King을 세워 보게 하고, 수성군은 [수비 방침 설정]만 빛난다 */
   mission?: boolean;
+  /** 배치는 그대로 두고 [수비 방침 설정]으로 이끄는 중 — 단추만 빛난다 (2026-12-17) */
+  lead?: boolean;
   /** 이 화면 위에 물음이 떴다 — 안내가 물러난다 */
   paused?: boolean;
   /** 부대원이 다 찬 부대 — 배치는 `initial`로 따로 받는다 */
@@ -581,7 +583,7 @@ export function SquadDeployScreen({ profile, onProfile, mission = false, paused 
         {/* 조작 판 — [배치 완료](수비대는 [수비 방침 설정]) 위 · [뒤로 가기] 아래 — 앞뒤 화면(부대 편집 · 수비군 설정)과 같은 차례
             (2026-12-03 기획자 — [기본 배치로]와 그 「배치 초기화」 물음을 걷었다). 크기는 공용 `CmdPanel`(단추 둘 = 부대 편집 · 수비군 설정과 같다) */}
         <CmdPanel className="sqd-acts sqb-acts">
-          <button className="btn primary wide" data-action="deploySave" data-guide-cue={mission && (defense || placed) && ok ? '' : undefined} disabled={!ok} onClick={finish}>
+          <button className="btn primary wide" data-action="deploySave" data-guide-cue={lead && (defense || placed) && ok ? '' : undefined} disabled={!ok} onClick={finish}>
             <span className="lbl">{doneLabel ?? (isNew ? t('deploy.done.new') : t('squad.save.edit'))}</span>
           </button>
           <button className="btn wide" data-action="deployBack" onClick={onBack}>

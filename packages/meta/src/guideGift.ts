@@ -1,11 +1,12 @@
 /**
- * **안내가 보내는 선물 셋** — 계정마다 한 번씩, 우편으로 (2026-12-17 기획자, 시나리오 4 · 5). 옛 「첫 승리 선물」(자재 +5를 메인에서 바로)을 바꿨다
+ * **안내가 보내는 선물 넷** — 계정마다 한 번씩, 우편으로 (2026-12-17 기획자, 시나리오 4 · 5). 옛 「첫 승리 선물」(자재 +5를 메인에서 바로)을 바꿨다
  *
  * | 선물 | 언제 | 무엇 |
  * |---|---|---|
  * | `firstWin` | 도시 Lv1 · 자재 말고는 첫 증축 조건을 다 채웠다 | 첫 증축에 드는 자재 전부 |
  * | `levelUp` | 도시 Lv2 | 거느린 S급 장수의 카드 3장 — S급 튜토리얼을 했든 안 했든 같고, 이것만으로 바로 강화할 수 있다 |
  * | `firstRaid` | 첫 도적떼(`RaidState.first`)를 치렀다 — 이겼든 졌든 | 철조망 3개 |
+ * | `firstForge` | 대장간의 첫 제조를 마치고 축하까지 봤다 | 금화 2 — Lv1 병기 하나 값이다 |
  *
  * - **보내는 것은 서버다**(`server-api/src/guideGift.ts`) — 우편 한 통을 넣고 여기 `recordGuideGift`로 그 번호를 계정에 적는다. 한 트랜잭션이라 두 번 안 간다.
  * - **받는 것은 우편의 길 그대로다**(`claimMail`) — 받으면 그 줄에 `claimed`가 선다. 우편함의 기록(`mailbox`)은 30일 뒤 걷히므로 그것을 보지 않는다.
@@ -16,6 +17,7 @@
 import { officerById } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import { upgradeChecklist } from './city.ts';
+import { forgeOf } from './forge.ts';
 import { MAIL_TTL_MS } from './mail.ts';
 import type { MailReward } from './mail.ts';
 import { sTutorialId, tutorialDone } from './tutorial.ts';
@@ -25,9 +27,11 @@ import type { GuideGift, GuideGiftKind, PlayerProfile } from './types.ts';
 export const LEVEL_GIFT_CARDS = 3;
 /** 첫 도적떼 선물의 철조망 수 */
 export const WIRE_GIFT = 3;
+/** 첫 제조 선물의 금화 — Lv1 병기(금화 2)를 바로 하나 살 수 있다 */
+export const FORGE_GIFT_GOLD = 2;
 
 /** 선물의 이름 전부 — 화면과 되접기가 이 목록을 훑는다 */
-export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid'] as const satisfies readonly GuideGiftKind[];
+export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid', 'firstForge'] as const satisfies readonly GuideGiftKind[];
 
 export interface GuideGiftDue { kind: GuideGiftKind; reward: MailReward; officer?: OfficerId; level?: number }
 
@@ -68,6 +72,11 @@ export function guideGiftDue(profile: PlayerProfile, nowMs?: number): GuideGiftD
   const wire = profile.guideGifts?.firstRaid;
   const fought = profile.raid?.first === true && profile.raid.status !== 'pending' && profile.raid.status !== 'fighting';
   if ((wire || fought) && unsent(wire, nowMs)) return { kind: 'firstRaid', reward: { kind: 'wire', delta: WIRE_GIFT } };
+  // 첫 제조 — 축하를 봐야 장터에 진열되므로 그 뒤에. 이미 여럿 만든 계정에 뒤늦게 「첫 제조」라고 하지 않는다
+  const forge = forgeOf(profile);
+  const gold = profile.guideGifts?.firstForge;
+  const made = forge.done.length === 1 && !forge.notice?.length;
+  if ((gold || made) && unsent(gold, nowMs)) return { kind: 'firstForge', reward: { kind: 'gold', delta: FORGE_GIFT_GOLD } };
   return null;
 }
 

@@ -33,7 +33,7 @@ import type { CSSProperties } from 'react';
 import { equipmentById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
-  FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, applyAckForge, canStartForgeResearch, forgeCandidates, forgeLevel, forgeOf,
+  guideCue, pendingGuide, FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, applyAckForge, canStartForgeResearch, forgeCandidates, forgeLevel, forgeOf,
   isInstantForgeResearch,
   forgeResearchMs, forgeResearchRemainingMs, nextForgeResearch, syncCity,
 } from '@samchess/meta';
@@ -45,6 +45,8 @@ import {
 import { currentSession } from '../meta/auth.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
+import { guidesEnabled } from './guideScript.ts';
 import { CmdPanel } from './CmdPanel.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil, useBusyVeil } from './BusyVeil.tsx';
@@ -270,9 +272,20 @@ export function ForgeScreen({ profile, onBack, onChange }: {
     </div>
   );
 
+  // 대장장이의 말 — 소개 · 고르기 · 시작한 뒤 · 첫 완성. 화면 안의 걸음마다 다르다 (2026-12-17 기획자)
+  const guideAt = inPick ? 'forgeRoom' as const : 'building' as const;
+  const guideCtx = { building: 'forge' };
+  const pending = pendingGuide(profile, guideAt, guideCtx);
+  // 안내가 서는 방문에는 「증축하면 다음 …」 한마디를 쉰다 — 먼저 서서 첫 완성의 말을 막았다
+  const guided = useRef(false);
+  if (pending && guidesEnabled()) guided.current = true;
+  const celebrating = notice.length > 0;
+  const guide = useGuide(profile, onChange, pending, `forge-${guideAt}`, {}, modal !== null || peek !== null || celebrating || busy || veil !== 'off');
+  useCue(modal === 'cancel' || peek !== null || celebrating ? null : guideCue(profile, guideAt, guideCtx));
+
   /** 안 되는 이유 · 서버 대답은 대장장이가 말한다. 축하가 떠 있는 동안은 말하지 않는다 — 마지막 연구의 「모두 마쳤다」가 축하 위에 겹쳤다 */
   const says = (<>
-    <Say text={!inPick && researchBlocked && level > 0 && notice.length === 0 ? researchBlocked : null} who="blacksmith" level={profile.cityLevel} name="researchBlocked" />
+    <Say text={!inPick && researchBlocked && level > 0 && !guided.current && notice.length === 0 ? researchBlocked : null} who="blacksmith" level={profile.cityLevel} name="researchBlocked" />
     <Say text={error} who="blacksmith" level={profile.cityLevel} name="error" repeat />
   </>);
 
@@ -492,6 +505,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
       )}
 
       <BusyVeil phase={veil} scene="forge" />
+      {guide.node}
     </ScreenChrome>
   );
 }

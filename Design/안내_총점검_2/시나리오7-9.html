@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안내 점검 — 시나리오 7 ~ 9 · 옵셔널 1 ~ 3</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--new:#1f6f5c;--edit:#9a5b00;--keep:#77736a;--warn:#fff4d6}
+*{box-sizing:border-box}html{scroll-padding-top:4.2rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:#23211d;color:#fff;display:flex;gap:.6rem;align-items:center;padding:.6rem 1.2rem;flex-wrap:wrap}
+.top b{margin-right:auto}.top button{background:#3b3832;color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+.top button[aria-pressed=true]{background:#fff;color:#23211d}.top .copy{background:#1f8a70;font-weight:700}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.6rem;padding:1.2rem}
+nav{position:sticky;top:4.4rem;align-self:start;max-height:calc(100vh - 5.4rem);overflow:auto;font-size:.86rem}
+nav summary{font-weight:700;padding:.3rem 0;cursor:pointer}nav a{display:flex;gap:.5rem;color:inherit;text-decoration:none;padding:.12rem .3rem;border-radius:4px}
+nav a:hover{background:#e6e1d6}nav i{font-style:normal;color:var(--sub);min-width:3.2rem}nav a.ok i::after{content:" ✓";color:var(--new)}nav a.fix i::after{content:" ✎";color:#b3261e}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem}h2{font-size:1.45rem;margin:3rem 0 .2rem;border-top:3px solid var(--ink);padding-top:.8rem}h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:1.1rem}
+h3{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--sub)}h4{margin:0;font-size:1.08rem}.card[data-new] .id::after{content:" 바뀜";color:#b3261e;font-size:.82rem}.lead{margin:.2rem 0;max-width:46rem}
+.card,.dec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 .9rem}
+.card header{display:flex;gap:.6rem;align-items:baseline}.id{font-weight:700;color:var(--sub)}
+.st{margin-left:auto;font-size:.82rem;font-weight:700;border:1.5px solid;border-radius:99px;padding:0 .6rem;white-space:nowrap}.st.new{color:var(--new)}.st.edit{color:var(--edit)}.st.keep{color:var(--keep)}
+.meta{margin:.15rem 0 .6rem;color:var(--sub);font-size:.92rem}.meta b{color:var(--ink)}
+.strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.9rem}
+.fr{width:15.5rem}.pic{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#111;cursor:zoom-in}.pic img{display:block;width:100%;aspect-ratio:393/852}
+.pic.none{aspect-ratio:393/852;background:#eceae4;color:var(--sub);display:grid;place-items:center;padding:1rem;text-align:center;font-size:.86rem;cursor:default}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#fdfcfa;resize:vertical;field-sizing:content}
+.fr textarea{margin-top:.4rem;font-size:.92rem;line-height:1.5}textarea.dirty{border-color:#b3261e;background:#fff6f5}
+.fr.chg{background:var(--warn);outline:5px solid var(--warn);border-radius:6px}.was,.why{font-size:.84rem;margin:.3rem 0 0;line-height:1.5}.was{color:var(--sub);white-space:pre-line}.was b{margin-right:.4rem}.why{color:var(--edit)}
+.next{margin:.7rem 0 .4rem;font-weight:600}.next:not(:empty)::before{content:"다음 → ";color:var(--sub)}
+.card details{font-size:.92rem}.card summary{cursor:pointer;color:var(--sub)}.card details li{white-space:pre-line;margin:.3rem 0}.nonow{color:var(--sub);font-size:.92rem;margin:0}
+.note{background:#f4f2ec;border-radius:6px;padding:.5rem .7rem;margin:.6rem 0 0;font-size:.92rem;max-width:52rem}
+.judge{display:flex;gap:.5rem;margin-top:.8rem;align-items:flex-start}.judge button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.35rem .9rem;cursor:pointer;white-space:nowrap}
+.judge button[aria-pressed=true][data-v=ok]{background:var(--new);color:#fff}.judge button[aria-pressed=true][data-v=fix]{background:#b3261e;color:#fff}
+.decs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem}.dec{margin:0}.dec p{margin:.3rem 0 .5rem;font-size:.94rem}.dec label{display:flex;gap:.5rem;align-items:baseline;padding:.2rem 0;cursor:pointer}.dec em{font-style:normal;font-size:.78rem;font-weight:700;color:var(--new)}.dec small{color:var(--sub)}.dec textarea{margin-top:.4rem}
+[hidden]{display:none!important}
+#zoom{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;gap:1rem;z-index:9}#zoom img{max-height:96vh;max-width:80vw}#zoom button{font-size:2rem;background:none;border:0;color:#fff;cursor:pointer;padding:1rem}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:.8rem}nav{display:none}.decs{grid-template-columns:1fr}.fr{width:calc(50% - .45rem)}.judge{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><b>안내 총점검 <span id="prog"></span></b>
+<button data-f="all" aria-pressed="true">전부</button><button data-f="keep">게임에 넣음</button><button data-f="todo">아직 안 본 것</button><button data-f="fix">고칠 것</button>
+<button class="copy" id="copy">피드백 복사</button></div>
+<div class="wrap"><nav><a href="#top"><i></i>정해 주실 것 2가지</a><details open><summary>시나리오 7 · 첫 대장간 방문</summary><a href="#c7-1"><i>7-1</i>대장간으로</a><a href="#c7-2"><i>7-2</i>대장간 소개</a><a href="#c7-3"><i>7-3</i>두 가지 병기와 신중한 선택</a><a href="#c7-4"><i>7-4</i>10분 · 취소 · 알림</a></details><details open><summary>시나리오 8 · 첫 태학 방문</summary><a href="#c8-1"><i>8-1</i>태학으로</a><a href="#c8-2"><i>8-2</i>태학 소개</a><a href="#c8-3"><i>8-3</i>MP와 신중한 선택</a><a href="#c8-4"><i>8-4</i>10분 · 취소 · 알림</a></details><details open><summary>시나리오 9 · 장터의 초기화</summary><a href="#c9-1"><i>9-1</i>궁성으로</a><a href="#c9-2"><i>9-2</i>장터로</a><a href="#c9-3"><i>9-3</i>도시 물자로</a><a href="#c9-4"><i>9-4</i>연구 초기화 · 제조 초기화</a></details><details open><summary>옵셔널 1 · 첫 제조 성공</summary><a href="#cA-1"><i>A-1</i>축하와 선물 소식</a><a href="#cA-2"><i>A-2</i>금화 2개</a><a href="#cA-3"><i>A-3</i>장터로</a><a href="#cA-4"><i>A-4</i>전투 아이템으로</a><a href="#cA-5"><i>A-5</i>제조한 병기 사기</a></details><details open><summary>옵셔널 2 · 첫 연구 성공</summary><a href="#cB-1"><i>B-1</i>문관의 축하</a><a href="#cB-2"><i>B-2</i>궁궐로</a><a href="#cB-3"><i>B-3</i>그 장수로</a><a href="#cB-4"><i>B-4</i>강화된 책략</a><a href="#cB-5"><i>B-5</i>익힌 장수가 없을 때</a></details><details open><summary>옵셔널 3 · 수성군의 방침</summary><a href="#cC-1"><i>C-1</i>더 정교하게</a><a href="#cC-2"><i>C-2</i>수성군으로</a><a href="#cC-3"><i>C-3</i>배치 다음에 방침</a><a href="#cC-4"><i>C-4</i>책략의 방침으로</a><a href="#cC-5"><i>C-5</i>책략의 방침</a><a href="#cC-6"><i>C-6</i>고유기술의 방침</a><a href="#cC-7"><i>C-7</i>책략 판이 잠겨 있을 때</a><a href="#cC-8"><i>C-8</i>고유기술 판이 잠겨 있을 때</a></details></nav><main id="top">
+<h1>안내 점검 — 시나리오 7 ~ 9 · 옵셔널 1 ~ 3</h1><p class="lead">실제 게임 화면입니다. 그림을 누르면 크게 보이고, 그림 아래 글은 바로 고쳐 쓰실 수 있습니다. 다 보신 뒤 위의 [피드백 복사]를 눌러 대화창에 붙여 주세요.</p><h2>정해 주실 것</h2><ul class="decs"><li class="dec" data-d="1"><h4>1. 초기화의 즉시 완료</h4><p>주신 글은 「초기화를 쓸 당시 레벨까지 즉시 완료」입니다. 지금 게임은 이미 마친 레벨까지만 즉시 끝나고, 진행 중이던 연구나 제조는 빠집니다. 규칙은 그대로 두고 문구를 여기에 맞췄습니다. 이대로 둘까요? <a href="#c9-4">9-4</a></p><textarea data-m="정함 1" rows="2" placeholder="이대로 / 바꿀 내용" aria-label="정할 것 1 메모"></textarea></li><li class="dec" data-d="2"><h4>2. 수성군 방침 안내가 나오는 때</h4><p>장수를 1명 이상 강화한 것에 더해, 수성군의 행동 방침까지 정해 둔 뒤에 나옵니다. 이대로 둘까요? <a href="#cC-1">C-1</a></p><textarea data-m="정함 2" rows="2" placeholder="이대로 / 바꿀 내용" aria-label="정할 것 2 메모"></textarea></li></ul>
+<section id="s7"><h2>첫 대장간 방문<small>시나리오 7</small></h2><h3>마을</h3><article class="card" id="c7-1" data-s="keep"><header><span class="id">7-1</span><h4>대장간으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 첫 도적단을 물리치고 철조망 우편까지 받은 뒤, 마을에 있을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-7-1-1.jpg"><img loading="lazy" src="shots/c-7-1-1.jpg" alt="7-1 1번째 장"></button><textarea data-k="7-1#1" data-o="이번에는 대장간으로 가 보시지요.
+병기를 만드는 곳입니다." rows="2" aria-label="7-1 1번째 말풍선 글">이번에는 대장간으로 가 보시지요.
+병기를 만드는 곳입니다.</textarea></li></ul><p class="next">[대장간]을 누른다</p><details open><summary>주신 원문</summary><ol><li>농지에 대한 가이드가 끝나면, 대장간으로 이동하도록 유도</li></ol></details><p class="note">우편함과 대장간을 동시에 가리키지 않도록, 철조망 우편을 받은 다음에 이끕니다. 성 안에 있으면 [마을로]부터 가리킵니다.</p><div class="judge" data-j="7-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="7-1" rows="1" placeholder="메모" aria-label="7-1 메모"></textarea></div></article><h3>마을 › 대장간</h3><article class="card" id="c7-2" data-s="keep"><header><span class="id">7-2</span><h4>대장간 소개</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>대장장이</b> · 대장간에 처음 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-7-2-1.jpg"><img loading="lazy" src="shots/c-7-2-1.jpg" alt="7-2 1번째 장"></button><textarea data-k="7-2#1" data-o="대장간에 잘 오셨습니다!
+레벨 5까지 올릴 수 있고,
+병기 다섯 가지를 만들 수 있습니다." rows="3" aria-label="7-2 1번째 말풍선 글">대장간에 잘 오셨습니다!
+레벨 5까지 올릴 수 있고,
+병기 다섯 가지를 만들 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-7-2-2.jpg"><img loading="lazy" src="shots/c-7-2-2.jpg" alt="7-2 2번째 장"></button><textarea data-k="7-2#2" data-o="레벨이 오를 때마다 병기 셋이 나오고,
+그중 원하시는 하나를
+바로 만들 수 있습니다." rows="3" aria-label="7-2 2번째 말풍선 글">레벨이 오를 때마다 병기 셋이 나오고,
+그중 원하시는 하나를
+바로 만들 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-7-2-3.jpg"><img loading="lazy" src="shots/c-7-2-3.jpg" alt="7-2 3번째 장"></button><textarea data-k="7-2#3" data-o="[제조하기]를 눌러 보십시오." rows="2" aria-label="7-2 3번째 말풍선 글">[제조하기]를 눌러 보십시오.</textarea></li></ul><p class="next">[제조하기]를 누른다</p><details open><summary>주신 원문</summary><ol><li>최대 레벨 5까지 올릴 수 있으며 5가지 병기구를 제작 가능</li><li>레벨업할 때마다 3개의 옵션이 주어지고, 셋 중 원하는 것 한 가지를 바로 제작 가능</li><li>&#x27;제조하기&#x27; 버튼을 눌러 제조실로 유도</li></ol></details><p class="note">없어진 단추를 가리키던 예전 소개 글을 이 글로 바꿨습니다.</p><div class="judge" data-j="7-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="7-2" rows="1" placeholder="메모" aria-label="7-2 메모"></textarea></div></article><h3>대장간 › 제조실</h3><article class="card" id="c7-3" data-s="keep"><header><span class="id">7-3</span><h4>두 가지 병기와 신중한 선택</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>대장장이</b> · 제조실이 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-7-3-1.jpg"><img loading="lazy" src="shots/c-7-3-1.jpg" alt="7-3 1번째 장"></button><textarea data-k="7-3#1" data-o="병기는 두 가지입니다. 전투가
+끝날 때까지 효과가 이어지는 것과
+한 번 쓰고 마는 것입니다." rows="3" aria-label="7-3 1번째 말풍선 글">병기는 두 가지입니다. 전투가
+끝날 때까지 효과가 이어지는 것과
+한 번 쓰고 마는 것입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-7-3-2.jpg"><img loading="lazy" src="shots/c-7-3-2.jpg" alt="7-3 2번째 장"></button><textarea data-k="7-3#2" data-o="셋 중 하나를 고르시면
+나머지 둘은 만들 수 없습니다.
+신중히 고르십시오." rows="3" aria-label="7-3 2번째 말풍선 글">셋 중 하나를 고르시면
+나머지 둘은 만들 수 없습니다.
+신중히 고르십시오.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-7-3-3.jpg"><img loading="lazy" src="shots/c-7-3-3.jpg" alt="7-3 3번째 장"></button><textarea data-k="7-3#3" data-o="꺾쇠로 넘겨 보시고,
+정하셨으면 [제조 시작]을
+누르십시오." rows="3" aria-label="7-3 3번째 말풍선 글">꺾쇠로 넘겨 보시고,
+정하셨으면 [제조 시작]을
+누르십시오.</textarea></li></ul><p class="next">꺾쇠로 고르고 [제조 시작] → [확인]</p><details open><summary>주신 원문</summary><ol><li>전투가 끝날 때까지 지속적으로 효과가 발동하는 아이템과, 1회용 아이템</li><li>셋 중 하나를 선택하면 나머지 두 가지는 제조가 불가능하니 신중히 선택</li></ol></details><div class="judge" data-j="7-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="7-3" rows="1" placeholder="메모" aria-label="7-3 메모"></textarea></div></article><h3>마을 › 대장간</h3><article class="card" id="c7-4" data-s="keep"><header><span class="id">7-4</span><h4>10분 · 취소 · 알림</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>대장장이</b> · 제조를 시작한 직후</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-7-4-1.jpg"><img loading="lazy" src="shots/c-7-4-1.jpg" alt="7-4 1번째 장"></button><textarea data-k="7-4#1" data-o="제조에는 10분이 걸립니다.
+그 안에는 취소하고
+다시 고르실 수 있습니다." rows="3" aria-label="7-4 1번째 말풍선 글">제조에는 10분이 걸립니다.
+그 안에는 취소하고
+다시 고르실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-7-4-2.jpg"><img loading="lazy" src="shots/c-7-4-2.jpg" alt="7-4 2번째 장"></button><textarea data-k="7-4#2" data-o="다 만들어지면 제가
+알려 드리겠습니다.
+그동안 다른 일을 보십시오." rows="3" aria-label="7-4 2번째 말풍선 글">다 만들어지면 제가
+알려 드리겠습니다.
+그동안 다른 일을 보십시오.</textarea></li></ul><p class="next">[도시로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>제조에는 10분이 걸리고, 그 안에 취소 가능하며, 완료되면 대장장이가 알려준다</li></ol></details><p class="note">제조 시간이 짧아지는 효과가 있으면 그 시간으로 말합니다.</p><div class="judge" data-j="7-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="7-4" rows="1" placeholder="메모" aria-label="7-4 메모"></textarea></div></article></section><section id="s8"><h2>첫 태학 방문<small>시나리오 8</small></h2><h3>마을</h3><article class="card" id="c8-1" data-s="keep"><header><span class="id">8-1</span><h4>태학으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 대장간에서 제조를 시작하고 마을로 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-8-1-1.jpg"><img loading="lazy" src="shots/c-8-1-1.jpg" alt="8-1 1번째 장"></button><textarea data-k="8-1#1" data-o="다음은 태학입니다.
+책략을 연구하는 곳입니다." rows="2" aria-label="8-1 1번째 말풍선 글">다음은 태학입니다.
+책략을 연구하는 곳입니다.</textarea></li></ul><p class="next">[태학]을 누른다</p><details open><summary>주신 원문</summary><ol><li>태학으로 이동하도록 유도</li></ol></details><div class="judge" data-j="8-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="8-1" rows="1" placeholder="메모" aria-label="8-1 메모"></textarea></div></article><h3>마을 › 태학</h3><article class="card" id="c8-2" data-s="keep"><header><span class="id">8-2</span><h4>태학 소개</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>태학 선생</b> · 태학에 처음 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-8-2-1.jpg"><img loading="lazy" src="shots/c-8-2-1.jpg" alt="8-2 1번째 장"></button><textarea data-k="8-2#1" data-o="태학에 잘 오셨습니다!
+레벨 5까지 올릴 수 있고,
+책략 다섯 가지를 연구할 수 있습니다." rows="3" aria-label="8-2 1번째 말풍선 글">태학에 잘 오셨습니다!
+레벨 5까지 올릴 수 있고,
+책략 다섯 가지를 연구할 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-8-2-2.jpg"><img loading="lazy" src="shots/c-8-2-2.jpg" alt="8-2 2번째 장"></button><textarea data-k="8-2#2" data-o="레벨이 오를 때마다 책략 셋이 나오고,
+그중 원하시는 하나를
+바로 연구할 수 있습니다." rows="3" aria-label="8-2 2번째 말풍선 글">레벨이 오를 때마다 책략 셋이 나오고,
+그중 원하시는 하나를
+바로 연구할 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-8-2-3.jpg"><img loading="lazy" src="shots/c-8-2-3.jpg" alt="8-2 3번째 장"></button><textarea data-k="8-2#3" data-o="[연구하기]를 눌러 보십시오." rows="2" aria-label="8-2 3번째 말풍선 글">[연구하기]를 눌러 보십시오.</textarea></li></ul><p class="next">[연구하기]를 누른다</p><details open><summary>주신 원문</summary><ol><li>최대 레벨 5까지 올릴 수 있으며 5가지 책략을 연구할 수 있다</li><li>레벨업할 때마다 3개의 옵션이 주어지고, 셋 중 원하는 것 한 가지를 바로 연구 가능</li><li>&#x27;연구하기&#x27; 버튼을 누르도록 유도</li></ol></details><div class="judge" data-j="8-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="8-2" rows="1" placeholder="메모" aria-label="8-2 메모"></textarea></div></article><h3>태학 › 연구하기</h3><article class="card" id="c8-3" data-s="keep"><header><span class="id">8-3</span><h4>MP와 신중한 선택</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>태학 선생</b> · 책략 고르기가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-8-3-1.jpg"><img loading="lazy" src="shots/c-8-3-1.jpg" alt="8-3 1번째 장"></button><textarea data-k="8-3#1" data-o="연구하면 책략이 더 강해집니다.
+다만 쓸 때 드는 MP도
+함께 높아지는 책략이 있습니다." rows="3" aria-label="8-3 1번째 말풍선 글">연구하면 책략이 더 강해집니다.
+다만 쓸 때 드는 MP도
+함께 높아지는 책략이 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-8-3-2.jpg"><img loading="lazy" src="shots/c-8-3-2.jpg" alt="8-3 2번째 장"></button><textarea data-k="8-3#2" data-o="셋 중 하나를 고르시면
+나머지 둘은 연구할 수 없습니다.
+신중히 고르십시오." rows="3" aria-label="8-3 2번째 말풍선 글">셋 중 하나를 고르시면
+나머지 둘은 연구할 수 없습니다.
+신중히 고르십시오.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-8-3-3.jpg"><img loading="lazy" src="shots/c-8-3-3.jpg" alt="8-3 3번째 장"></button><textarea data-k="8-3#3" data-o="꺾쇠로 넘겨 보시고,
+정하셨으면 [연구 시작]을
+누르십시오." rows="3" aria-label="8-3 3번째 말풍선 글">꺾쇠로 넘겨 보시고,
+정하셨으면 [연구 시작]을
+누르십시오.</textarea></li></ul><p class="next">꺾쇠로 고르고 [연구 시작] → [확인]</p><details open><summary>주신 원문</summary><ol><li>더 강력해지는 대신 소모 MP도 높아지는 책략이 있다</li><li>셋 중 하나를 선택하면 나머지 두 가지는 연구가 불가능하니 신중히 선택</li></ol></details><div class="judge" data-j="8-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="8-3" rows="1" placeholder="메모" aria-label="8-3 메모"></textarea></div></article><h3>마을 › 태학</h3><article class="card" id="c8-4" data-s="keep"><header><span class="id">8-4</span><h4>10분 · 취소 · 알림</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>태학 선생</b> · 연구를 시작한 직후</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-8-4-1.jpg"><img loading="lazy" src="shots/c-8-4-1.jpg" alt="8-4 1번째 장"></button><textarea data-k="8-4#1" data-o="연구에는 10분이 걸립니다.
+그 안에는 취소하고
+다시 고르실 수 있습니다." rows="3" aria-label="8-4 1번째 말풍선 글">연구에는 10분이 걸립니다.
+그 안에는 취소하고
+다시 고르실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-8-4-2.jpg"><img loading="lazy" src="shots/c-8-4-2.jpg" alt="8-4 2번째 장"></button><textarea data-k="8-4#2" data-o="연구가 끝나면 제가
+알려 드리겠습니다.
+그동안 다른 일을 보십시오." rows="3" aria-label="8-4 2번째 말풍선 글">연구가 끝나면 제가
+알려 드리겠습니다.
+그동안 다른 일을 보십시오.</textarea></li></ul><p class="next">[도시로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>연구에는 10분이 걸리고, 그 안에 취소가 가능하며, 완료되면 선생이 알려준다</li></ol></details><div class="judge" data-j="8-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="8-4" rows="1" placeholder="메모" aria-label="8-4 메모"></textarea></div></article></section><section id="s9"><h2>장터의 초기화<small>시나리오 9</small></h2><h3>마을</h3><article class="card" id="c9-1" data-s="keep"><header><span class="id">9-1</span><h4>궁성으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 대장간과 태학을 모두 시작하고 마을로 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-9-1-1.jpg"><img loading="lazy" src="shots/c-9-1-1.jpg" alt="9-1 1번째 장"></button><textarea data-k="9-1#1" data-o="두 곳을 모두 둘러보셨습니다.
+궁성으로 돌아가 장터에
+들르시지요." rows="3" aria-label="9-1 1번째 말풍선 글">두 곳을 모두 둘러보셨습니다.
+궁성으로 돌아가 장터에
+들르시지요.</textarea></li></ul><p class="next">[궁성으로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>시나리오 7, 8이 끝났다면 궁성으로 돌아와 장터로 이동하도록 유도</li></ol></details><div class="judge" data-j="9-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="9-1" rows="1" placeholder="메모" aria-label="9-1 메모"></textarea></div></article><h3>메인 화면</h3><article class="card" id="c9-2" data-s="keep"><header><span class="id">9-2</span><h4>장터로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 이어서 메인 화면에 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-9-2-1.jpg"><img loading="lazy" src="shots/c-9-2-1.jpg" alt="9-2 1번째 장"></button><textarea data-k="9-2#1" data-o="장터에 알아 두시면 좋을
+물건이 있습니다.
+장터로 가시지요." rows="3" aria-label="9-2 1번째 말풍선 글">장터에 알아 두시면 좋을
+물건이 있습니다.
+장터로 가시지요.</textarea></li></ul><p class="next">[장터]를 누른다</p><div class="judge" data-j="9-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="9-2" rows="1" placeholder="메모" aria-label="9-2 메모"></textarea></div></article><h3>장터</h3><article class="card" id="c9-3" data-s="keep"><header><span class="id">9-3</span><h4>도시 물자로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 장터에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-9-3-1.jpg"><img loading="lazy" src="shots/c-9-3-1.jpg" alt="9-3 1번째 장"></button><textarea data-k="9-3#1" data-o="[도시 물자]를 눌러 보소서." rows="2" aria-label="9-3 1번째 말풍선 글">[도시 물자]를 눌러 보소서.</textarea></li></ul><p class="next">[도시 물자]를 누른다</p><div class="judge" data-j="9-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="9-3" rows="1" placeholder="메모" aria-label="9-3 메모"></textarea></div></article><h3>장터 › 도시 물자</h3><article class="card" id="c9-4" data-s="keep"><header><span class="id">9-4</span><h4>연구 초기화 · 제조 초기화</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 도시 물자가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-9-4-1.jpg"><img loading="lazy" src="shots/c-9-4-1.jpg" alt="9-4 1번째 장"></button><textarea data-k="9-4#1" data-o="태학의 연구를 초기화하는
+물건입니다." rows="2" aria-label="9-4 1번째 말풍선 글">태학의 연구를 초기화하는
+물건입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-9-4-2.jpg"><img loading="lazy" src="shots/c-9-4-2.jpg" alt="9-4 2번째 장"></button><textarea data-k="9-4#2" data-o="다음 쪽에는 대장간의 제조를
+초기화하는 물건이 있습니다." rows="2" aria-label="9-4 2번째 말풍선 글">다음 쪽에는 대장간의 제조를
+초기화하는 물건이 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-9-4-3.jpg"><img loading="lazy" src="shots/c-9-4-3.jpg" alt="9-4 3번째 장"></button><textarea data-k="9-4#3" data-o="다른 책략을 연구하거나
+다른 병기를 만들고 싶으실 때
+쓰소서." rows="3" aria-label="9-4 3번째 말풍선 글">다른 책략을 연구하거나
+다른 병기를 만들고 싶으실 때
+쓰소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-9-4-4.jpg"><img loading="lazy" src="shots/c-9-4-4.jpg" alt="9-4 4번째 장"></button><textarea data-k="9-4#4" data-o="레벨이 몇이든 전부 초기화됩니다.
+이미 마친 레벨까지는 다시 고르시면
+기다림 없이 바로 끝납니다." rows="3" aria-label="9-4 4번째 말풍선 글">레벨이 몇이든 전부 초기화됩니다.
+이미 마친 레벨까지는 다시 고르시면
+기다림 없이 바로 끝납니다.</textarea></li></ul><p class="next">뜻대로 한다</p><details open><summary>주신 원문</summary><ol><li>도시 물자에 연구 초기화와 제조 초기화 아이템이 있다</li><li>다른 책략을 연구하거나 다른 무기를 제조하고 싶을 때 쓴다</li><li>레벨이 몇이든 전부 초기화되며, 초기화를 쓸 당시 레벨까지는 즉시 완료된다</li></ol></details><p class="note">제조 초기화는 둘째 쪽에 있어서, 2번 장에서 쪽이 저절로 넘어갑니다. 즉시 완료는 지금 게임 규칙에 맞춰 「이미 마친 레벨까지」로 적었습니다(위 「정해 주실 것」 1번).</p><div class="judge" data-j="9-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="9-4" rows="1" placeholder="메모" aria-label="9-4 메모"></textarea></div></article></section><section id="sA"><h2>첫 제조 성공<small>옵셔널 1</small></h2><h3>마을 › 대장간</h3><article class="card" id="cA-1" data-s="keep"><header><span class="id">A-1</span><h4>축하와 선물 소식</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>대장장이</b> · 제조 성공 애니메이션이 걷혔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-A-1-1.jpg"><img loading="lazy" src="shots/c-A-1-1.jpg" alt="A-1 1번째 장"></button><textarea data-k="A-1#1" data-o="첫 병기가 완성되었습니다!
+이제 장터의 전투 아이템에서
+사실 수 있습니다." rows="3" aria-label="A-1 1번째 말풍선 글">첫 병기가 완성되었습니다!
+이제 장터의 전투 아이템에서
+사실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-A-1-2.jpg"><img loading="lazy" src="shots/c-A-1-2.jpg" alt="A-1 2번째 장"></button><textarea data-k="A-1#2" data-o="궁성에 선물을 준비해 두었습니다.
+메인 화면으로 가 보십시오." rows="2" aria-label="A-1 2번째 말풍선 글">궁성에 선물을 준비해 두었습니다.
+메인 화면으로 가 보십시오.</textarea></li></ul><p class="next">[도시로] → [궁성으로]</p><details open><summary>주신 원문</summary><ol><li>제조 성공 애니메이션까지 다 본 후에, 메인 화면에 준비한 선물이 있으니 오라고 유도</li></ol></details><div class="judge" data-j="A-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="A-1" rows="1" placeholder="메모" aria-label="A-1 메모"></textarea></div></article><h3>메인 화면</h3><article class="card" id="cA-2" data-s="keep"><header><span class="id">A-2</span><h4>금화 2개</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 이어서 메인 화면에 나왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-A-2-1.jpg"><img loading="lazy" src="shots/c-A-2-1.jpg" alt="A-2 1번째 장"></button><textarea data-k="A-2#1" data-o="주공! 첫 제조를 감축드립니다.
+기념으로 금화 2개를
+우편으로 보내 드렸습니다." rows="3" aria-label="A-2 1번째 말풍선 글">주공! 첫 제조를 감축드립니다.
+기념으로 금화 2개를
+우편으로 보내 드렸습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-A-2-2.jpg"><img loading="lazy" src="shots/c-A-2-2.jpg" alt="A-2 2번째 장"></button><textarea data-k="A-2#2" data-o="우편함을 눌러 받으소서." rows="2" aria-label="A-2 2번째 말풍선 글">우편함을 눌러 받으소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-A-2-x0.jpg"><img loading="lazy" src="shots/c-A-2-x0.jpg" alt="도착한 우편"></button><p class="note">도착한 우편</p></li></ul><p class="next">우편함 → [받기] → [닫기]</p><details open><summary>주신 원문</summary><ol><li>우편으로, 첫 제조 기념 선물로 금화 2개를 지급</li></ol></details><p class="note">금화 2개면 레벨 1 병기는 무엇이든 하나 살 수 있습니다.</p><div class="judge" data-j="A-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="A-2" rows="1" placeholder="메모" aria-label="A-2 메모"></textarea></div></article><article class="card" id="cA-3" data-s="keep"><header><span class="id">A-3</span><h4>장터로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 금화를 받고 우편함을 닫았을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-A-3-1.jpg"><img loading="lazy" src="shots/c-A-3-1.jpg" alt="A-3 1번째 장"></button><textarea data-k="A-3#1" data-o="그 금화로 만드신 병기를
+사 보시지요. 장터로 가소서." rows="2" aria-label="A-3 1번째 말풍선 글">그 금화로 만드신 병기를
+사 보시지요. 장터로 가소서.</textarea></li></ul><p class="next">[장터]를 누른다</p><div class="judge" data-j="A-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="A-3" rows="1" placeholder="메모" aria-label="A-3 메모"></textarea></div></article><h3>장터</h3><article class="card" id="cA-4" data-s="keep"><header><span class="id">A-4</span><h4>전투 아이템으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 장터에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-A-4-1.jpg"><img loading="lazy" src="shots/c-A-4-1.jpg" alt="A-4 1번째 장"></button><textarea data-k="A-4#1" data-o="[전투 아이템]을 눌러 보소서." rows="2" aria-label="A-4 1번째 말풍선 글">[전투 아이템]을 눌러 보소서.</textarea></li></ul><p class="next">[전투 아이템]을 누른다</p><div class="judge" data-j="A-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="A-4" rows="1" placeholder="메모" aria-label="A-4 메모"></textarea></div></article><h3>장터 › 전투 아이템</h3><article class="card" id="cA-5" data-s="keep"><header><span class="id">A-5</span><h4>제조한 병기 사기</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 전투 아이템이 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-A-5-1.jpg"><img loading="lazy" src="shots/c-A-5-1.jpg" alt="A-5 1번째 장"></button><textarea data-k="A-5#1" data-o="만드신 수극입니다.
+제조하신 병기는 이렇게
+장터에 진열됩니다." rows="3" aria-label="A-5 1번째 말풍선 글">만드신 수극입니다.
+제조하신 병기는 이렇게
+장터에 진열됩니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-A-5-2.jpg"><img loading="lazy" src="shots/c-A-5-2.jpg" alt="A-5 2번째 장"></button><textarea data-k="A-5#2" data-o="하나 사서 장수에게 들려 주소서.
+전투에 들고 나가면
+하나씩 쓰입니다." rows="3" aria-label="A-5 2번째 말풍선 글">하나 사서 장수에게 들려 주소서.
+전투에 들고 나가면
+하나씩 쓰입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-A-5-x0.jpg"><img loading="lazy" src="shots/c-A-5-x0.jpg" alt="구매 확인"></button><p class="note">구매 확인</p></li></ul><p class="next">그 병기를 누르고 [예]</p><details open><summary>주신 원문</summary><ol><li>제조한 병기구가 보이도록 페이지네이션을 조정해서 띄워주자</li><li>자기가 제조한 아이템을 구매할 수 있도록 유도</li></ol></details><p class="note">추가한 것 — 제조한 병기는 사야 쓸 수 있고, 전투에 들고 나가면 하나씩 쓰인다는 말. 사고 나면 전부터 있던 보관함 안내로 이어집니다.</p><div class="judge" data-j="A-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="A-5" rows="1" placeholder="메모" aria-label="A-5 메모"></textarea></div></article></section><section id="sB"><h2>첫 연구 성공<small>옵셔널 2</small></h2><h3>마을 또는 메인 화면</h3><article class="card" id="cB-1" data-s="keep"><header><span class="id">B-1</span><h4>문관의 축하</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 연구 애니메이션을 보고 태학을 나왔을 때 — 그 책략을 익힌 장수가 있으면</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-B-1-1.jpg"><img loading="lazy" src="shots/c-B-1-1.jpg" alt="B-1 1번째 장"></button><textarea data-k="B-1#1" data-o="주공! 첫 연구의 성공을
+감축드립니다." rows="2" aria-label="B-1 1번째 말풍선 글">주공! 첫 연구의 성공을
+감축드립니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-B-1-2.jpg"><img loading="lazy" src="shots/c-B-1-2.jpg" alt="B-1 2번째 장"></button><textarea data-k="B-1#2" data-o="마침 그 책략을 익힌 장수가
+있습니다. 얼마나 강해졌는지
+보러 가시지요." rows="3" aria-label="B-1 2번째 말풍선 글">마침 그 책략을 익힌 장수가
+있습니다. 얼마나 강해졌는지
+보러 가시지요.</textarea></li></ul><p class="next">[궁성으로]를 누른다</p><details open><summary>주신 원문</summary><ol><li>메인 화면으로 나오면 문관이 첫 연구를 축하하는 메시지</li><li>해당 책략을 가진 장수가 있다면, 궁궐 &gt; 장수 일람 &gt; 해당 장수 정보를 열도록 유도</li></ol></details><p class="note">태학은 마을에 있어서, 나오면 바로 마을에서 축하합니다.</p><div class="judge" data-j="B-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="B-1" rows="1" placeholder="메모" aria-label="B-1 메모"></textarea></div></article><h3>메인 화면</h3><article class="card" id="cB-2" data-s="keep"><header><span class="id">B-2</span><h4>궁궐로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 이어서 메인 화면에 왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-B-2-1.jpg"><img loading="lazy" src="shots/c-B-2-1.jpg" alt="B-2 1번째 장"></button><textarea data-k="B-2#1" data-o="궁궐로 가시지요." rows="2" aria-label="B-2 1번째 말풍선 글">궁궐로 가시지요.</textarea></li></ul><p class="next">[궁궐] → [장수 일람]</p><div class="judge" data-j="B-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="B-2" rows="1" placeholder="메모" aria-label="B-2 메모"></textarea></div></article><h3>궁궐 › 장수 일람</h3><article class="card" id="cB-3" data-s="keep"><header><span class="id">B-3</span><h4>그 장수로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 장수 일람에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-B-3-1.jpg"><img loading="lazy" src="shots/c-B-3-1.jpg" alt="B-3 1번째 장"></button><textarea data-k="B-3#1" data-o="서황의 정보를 열어 보소서." rows="2" aria-label="B-3 1번째 말풍선 글">서황의 정보를 열어 보소서.</textarea></li></ul><p class="next">빛나는 줄을 누른다</p><p class="note">그 장수가 있는 쪽으로 저절로 넘어가 있습니다.</p><div class="judge" data-j="B-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="B-3" rows="1" placeholder="메모" aria-label="B-3 메모"></textarea></div></article><h3>궁궐 › 장수 일람 › 장수 상세</h3><article class="card" id="cB-4" data-s="keep"><header><span class="id">B-4</span><h4>강화된 책략</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>문관</b> · 장수 상세가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-B-4-1.jpg"><img loading="lazy" src="shots/c-B-4-1.jpg" alt="B-4 1번째 장"></button><textarea data-k="B-4#1" data-o="연구하신 책략이 강화되어
+이제 「증폭+」입니다.
+누르면 설명이 나옵니다." rows="3" aria-label="B-4 1번째 말풍선 글">연구하신 책략이 강화되어
+이제 「증폭+」입니다.
+누르면 설명이 나옵니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-B-4-2.jpg"><img loading="lazy" src="shots/c-B-4-2.jpg" alt="B-4 2번째 장"></button><textarea data-k="B-4#2" data-o="연구하기 전에 이 책략을 배운
+장수에게도 모두 적용됩니다.
+앞으로 배울 장수도 같습니다." rows="3" aria-label="B-4 2번째 말풍선 글">연구하기 전에 이 책략을 배운
+장수에게도 모두 적용됩니다.
+앞으로 배울 장수도 같습니다.</textarea></li></ul><p class="next">체크를 누른다</p><details open><summary>주신 원문</summary><ol><li>책략이 강화되어 있다는 것을 확인시켜주자</li><li>강화하기 전에 이 책략을 배운 사람들에게도 모두 적용된다</li></ol></details><p class="note">추가한 것 — 앞으로 배울 장수에게도 적용된다는 말. 이 화면에 책략이 강화 전 모습으로 나오던 것도 함께 고쳤습니다.</p><div class="judge" data-j="B-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="B-4" rows="1" placeholder="메모" aria-label="B-4 메모"></textarea></div></article><h3>마을 › 태학</h3><article class="card" id="cB-5" data-s="keep"><header><span class="id">B-5</span><h4>익힌 장수가 없을 때</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>태학 선생</b> · 연구 애니메이션이 걷혔는데, 그 책략을 익힌 장수가 한 명도 없을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-B-5-1.jpg"><img loading="lazy" src="shots/c-B-5-1.jpg" alt="B-5 1번째 장"></button><textarea data-k="B-5#1" data-o="첫 연구를 마쳤습니다!
+다만 아직 이 책략을 익힌
+장수가 없습니다." rows="3" aria-label="B-5 1번째 말풍선 글">첫 연구를 마쳤습니다!
+다만 아직 이 책략을 익힌
+장수가 없습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-B-5-2.jpg"><img loading="lazy" src="shots/c-B-5-2.jpg" alt="B-5 2번째 장"></button><textarea data-k="B-5#2" data-o="장수를 강화하실 때
+이 책략을 고르시면, 처음부터
+강화된 모습으로 배웁니다." rows="3" aria-label="B-5 2번째 말풍선 글">장수를 강화하실 때
+이 책략을 고르시면, 처음부터
+강화된 모습으로 배웁니다.</textarea></li></ul><p class="next">뜻대로 한다</p><p class="note">추가한 것 — 익힌 장수가 없으면 위의 네 장면 대신 태학 선생이 이 말을 합니다.</p><div class="judge" data-j="B-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="B-5" rows="1" placeholder="메모" aria-label="B-5 메모"></textarea></div></article></section><section id="sC"><h2>수성군의 방침<small>옵셔널 3</small></h2><h3>병영</h3><article class="card" id="cC-1" data-s="keep"><header><span class="id">C-1</span><h4>더 정교하게</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 장수를 1명 이상 강화하고 수성군의 행동 방침도 정해 둔 뒤, 병영에 들어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-1-1.jpg"><img loading="lazy" src="shots/c-C-1-1.jpg" alt="C-1 1번째 장"></button><textarea data-k="C-1#1" data-o="장수를 강화하셨으니, 수성군을
+더 정교하게 다루실 수 있습니다." rows="2" aria-label="C-1 1번째 말풍선 글">장수를 강화하셨으니, 수성군을
+더 정교하게 다루실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-C-1-2.jpg"><img loading="lazy" src="shots/c-C-1-2.jpg" alt="C-1 2번째 장"></button><textarea data-k="C-1#2" data-o="[출진 준비]를 누르십시오." rows="2" aria-label="C-1 2번째 말풍선 글">[출진 준비]를 누르십시오.</textarea></li></ul><p class="next">[출진 준비]를 누른다</p><details open><summary>주신 원문</summary><ol><li>수성군을 좀 더 고도화할 수 있는 설정이 있다는 걸 알려주자</li></ol></details><p class="note">행동 방침을 아직 안 정했으면, 먼저 그것을 정하게 하는 기존 안내가 나옵니다(위 「정해 주실 것」 2번).</p><div class="judge" data-j="C-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-1" rows="1" placeholder="메모" aria-label="C-1 메모"></textarea></div></article><h3>병영 › 부대 관리</h3><article class="card" id="cC-2" data-s="keep"><header><span class="id">C-2</span><h4>수성군으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 부대 관리가 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-2-1.jpg"><img loading="lazy" src="shots/c-C-2-1.jpg" alt="C-2 1번째 장"></button><textarea data-k="C-2#1" data-o="수성군을 누르십시오." rows="2" aria-label="C-2 1번째 말풍선 글">수성군을 누르십시오.</textarea></li></ul><p class="next">[수성군 관리]를 누른다</p><details open><summary>주신 원문</summary><ol><li>수성군 방침 설정까지 선택해서 들어가도록 유도</li></ol></details><div class="judge" data-j="C-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-2" rows="1" placeholder="메모" aria-label="C-2 메모"></textarea></div></article><h3>부대 관리 › 부대 편집</h3><article class="card" id="cC-3" data-s="keep"><header><span class="id">C-3</span><h4>배치 다음에 방침</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 부대 편집이 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-3-1.jpg"><img loading="lazy" src="shots/c-C-3-1.jpg" alt="C-3 1번째 장"></button><textarea data-k="C-3#1" data-o="방침은 배치 다음에 정합니다.
+[부대 배치하기]를 누르십시오." rows="2" aria-label="C-3 1번째 말풍선 글">방침은 배치 다음에 정합니다.
+[부대 배치하기]를 누르십시오.</textarea></li></ul><p class="next">[부대 배치하기] → 배치를 저장하고 방침 화면으로</p><div class="judge" data-j="C-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-3" rows="1" placeholder="메모" aria-label="C-3 메모"></textarea></div></article><h3>수성군 설정 › 행동</h3><article class="card" id="cC-4" data-s="keep"><header><span class="id">C-4</span><h4>책략의 방침으로</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 방침 화면이 열렸을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-4-1.jpg"><img loading="lazy" src="shots/c-C-4-1.jpg" alt="C-4 1번째 장"></button><textarea data-k="C-4#1" data-o="행동은 정해 두셨습니다.
+꺾쇠를 눌러 책략의 방침으로
+넘어가십시오." rows="3" aria-label="C-4 1번째 말풍선 글">행동은 정해 두셨습니다.
+꺾쇠를 눌러 책략의 방침으로
+넘어가십시오.</textarea></li></ul><p class="next">아래 꺾쇠를 누른다</p><div class="judge" data-j="C-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-4" rows="1" placeholder="메모" aria-label="C-4 메모"></textarea></div></article><h3>수성군 설정 › 책략</h3><article class="card" id="cC-5" data-s="keep"><header><span class="id">C-5</span><h4>책략의 방침</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 책략 판으로 넘어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-5-1.jpg"><img loading="lazy" src="shots/c-C-5-1.jpg" alt="C-5 1번째 장"></button><textarea data-k="C-5#1" data-o="장수가 배운 책략을 쓸 차례대로
+등록하는 곳입니다. 등록하지 않으면
+수성군은 책략을 쓰지 않습니다." rows="3" aria-label="C-5 1번째 말풍선 글">장수가 배운 책략을 쓸 차례대로
+등록하는 곳입니다. 등록하지 않으면
+수성군은 책략을 쓰지 않습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-C-5-2.jpg"><img loading="lazy" src="shots/c-C-5-2.jpg" alt="C-5 2번째 장"></button><textarea data-k="C-5#2" data-o="성공 확률이 얼마 이상일 때,
+누구에게 쓸지도
+정하실 수 있습니다." rows="3" aria-label="C-5 2번째 말풍선 글">성공 확률이 얼마 이상일 때,
+누구에게 쓸지도
+정하실 수 있습니다.</textarea></li></ul><p class="next">아래 꺾쇠를 누른다</p><details open><summary>주신 원문</summary><ol><li>수성군에서 장수의 책략 방침 설정을 할 수 있다</li></ol></details><p class="note">추가한 것 — 등록하지 않은 책략은 수성군이 쓰지 않는다는 말.</p><div class="judge" data-j="C-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-5" rows="1" placeholder="메모" aria-label="C-5 메모"></textarea></div></article><h3>수성군 설정 › 고유기술</h3><article class="card" id="cC-6" data-s="keep"><header><span class="id">C-6</span><h4>고유기술의 방침</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 고유기술 판으로 넘어왔을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-6-1.jpg"><img loading="lazy" src="shots/c-C-6-1.jpg" alt="C-6 1번째 장"></button><textarea data-k="C-6#1" data-o="고유기술의 방침입니다.
+SP가 얼마 이상일 때, 누구에게
+쓸지 정하실 수 있습니다." rows="3" aria-label="C-6 1번째 말풍선 글">고유기술의 방침입니다.
+SP가 얼마 이상일 때, 누구에게
+쓸지 정하실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/c-C-6-2.jpg"><img loading="lazy" src="shots/c-C-6-2.jpg" alt="C-6 2번째 장"></button><textarea data-k="C-6#2" data-o="SP는 부대가 함께 씁니다.
+누가 먼저 쓸지 차례도 정하시고,
+마치면 [저장]을 누르십시오." rows="3" aria-label="C-6 2번째 말풍선 글">SP는 부대가 함께 씁니다.
+누가 먼저 쓸지 차례도 정하시고,
+마치면 [저장]을 누르십시오.</textarea></li></ul><p class="next">[저장]을 누른다</p><details open><summary>주신 원문</summary><ol><li>고유기술 설정까지 할 수 있다</li></ol></details><div class="judge" data-j="C-6"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-6" rows="1" placeholder="메모" aria-label="C-6 메모"></textarea></div></article><h3>수성군 설정 › 책략</h3><article class="card" id="cC-7" data-s="keep"><header><span class="id">C-7</span><h4>책략 판이 잠겨 있을 때</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 수성군에 레벨 2 이상의 장수가 없을 때 — C-5 대신</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-7-1.jpg"><img loading="lazy" src="shots/c-C-7-1.jpg" alt="C-7 1번째 장"></button><textarea data-k="C-7#1" data-o="책략의 방침을 세우는 곳입니다.
+수성군에 레벨 2 이상의 장수를
+넣으시면 열립니다." rows="3" aria-label="C-7 1번째 말풍선 글">책략의 방침을 세우는 곳입니다.
+수성군에 레벨 2 이상의 장수를
+넣으시면 열립니다.</textarea></li></ul><p class="next">아래 꺾쇠를 누른다</p><p class="note">추가한 것 — 잠긴 판을 어떻게 여는지 알려 줍니다.</p><div class="judge" data-j="C-7"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-7" rows="1" placeholder="메모" aria-label="C-7 메모"></textarea></div></article><h3>수성군 설정 › 고유기술</h3><article class="card" id="cC-8" data-s="keep"><header><span class="id">C-8</span><h4>고유기술 판이 잠겨 있을 때</h4><span class="st keep">게임에 넣음</span></header><p class="meta"><b>무관</b> · 수성군에 고유기술을 가진 장수가 없을 때 — C-6 대신</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/c-C-8-1.jpg"><img loading="lazy" src="shots/c-C-8-1.jpg" alt="C-8 1번째 장"></button><textarea data-k="C-8#1" data-o="고유기술의 방침을 세우는 곳입니다.
+수성군에 고유기술을 가진 장수를
+넣으시면 열립니다." rows="3" aria-label="C-8 1번째 말풍선 글">고유기술의 방침을 세우는 곳입니다.
+수성군에 고유기술을 가진 장수를
+넣으시면 열립니다.</textarea></li></ul><p class="next">뜻대로 한다</p><p class="note">추가한 것 — 잠긴 판을 어떻게 여는지 알려 줍니다.</p><div class="judge" data-j="C-8"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="C-8" rows="1" placeholder="메모" aria-label="C-8 메모"></textarea></div></article></section></main></div>
+<div id="zoom" hidden><button data-z="-1" aria-label="앞 그림">‹</button><img alt=""><button data-z="1" aria-label="다음 그림">›</button></div>
+<script>
+const KEY='samchess-guide-board-79',$=(s,r=document)=>[...r.querySelectorAll(s)];
+let st={j:{},t:{},m:{},d:{}};try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let filter='all';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}paint()};
+function paint(){
+  $('.judge').forEach(j=>{const v=st.j[j.dataset.j];$('button',j).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+    const a=document.querySelector(`nav a[href="#${j.closest('.card').id}"]`);if(a)a.className=v||''});
+  document.getElementById('prog').textContent=`${Object.keys(st.j).length} / 30`;
+  $('.card').forEach(c=>{const v=st.j[c.querySelector('.judge').dataset.j];c.hidden=!(filter==='all'||filter===c.dataset.s||(filter==='todo'&&!v)||(filter==='fix'&&v==='fix')||(filter==='chg'&&c.dataset.new))});
+  $('h3').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.matches('.card')){if(!n.hidden)any=true;n=n.nextElementSibling}h.hidden=!any});
+  $('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+$('textarea[data-k]').forEach(t=>{if(t.dataset.k in st.t)t.value=st.t[t.dataset.k];const mark=()=>t.classList.toggle('dirty',t.value!==t.dataset.o);mark();
+  t.oninput=()=>{if(t.value===t.dataset.o)delete st.t[t.dataset.k];else st.t[t.dataset.k]=t.value;mark();save()}});
+$('textarea[data-m]').forEach(t=>{t.value=st.m[t.dataset.m]||'';t.oninput=()=>{if(t.value.trim())st.m[t.dataset.m]=t.value;else delete st.m[t.dataset.m];save()}});
+const pics=()=>$('[data-zoom]').filter(b=>b.offsetParent),z=document.getElementById('zoom');let zi=0;
+const show=i=>{const p=pics();zi=(i+p.length)%p.length;z.querySelector('img').src=p[zi].dataset.zoom;z.hidden=false};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');
+  if(b?.dataset.zoom)return show(pics().indexOf(b));
+  if(b?.dataset.z)return show(zi+Number(b.dataset.z));
+  if(ev.target.closest('#zoom')){z.hidden=true;return}
+  if(b?.dataset.f){filter=b.dataset.f;return paint()}
+  if(b?.dataset.v){const k=b.parentElement.dataset.j;if(st.j[k]===b.dataset.v)delete st.j[k];else st.j[k]=b.dataset.v;return save()}
+});
+document.addEventListener('keydown',ev=>{if(z.hidden)return;if(ev.key==='Escape')z.hidden=true;if(ev.key==='ArrowLeft')show(zi-1);if(ev.key==='ArrowRight')show(zi+1)});
+function report(){
+  const o=['[시나리오 7 ~ 9 · 옵셔널 1 ~ 3 피드백]'];
+  $('.dec').forEach(d=>{const n=d.dataset.d,m=st.m['정함 '+n];if(m)o.push(`정해진 것 ${n} ${d.querySelector('h4').textContent.replace(/^\d+\. /,'')}: ${m}`)});
+  const ok=[];
+  $('.card').forEach(c=>{const k=c.querySelector('.judge').dataset.j,v=st.j[k],m=st.m[k],ed=$('textarea[data-k]',c).filter(t=>t.value!==t.dataset.o);
+    if(v==='ok'&&!m&&!ed.length)return ok.push(k);if(!v&&!m&&!ed.length)return;
+    o.push(`\n${k} ${c.querySelector('h4').textContent} — ${v==='ok'?'좋다':v==='fix'?'고칠 것':'판정 없음'}`);if(m)o.push('  메모: '+m);
+    ed.forEach(t=>o.push(`  ${t.dataset.k.split('#')[1]}장 → ${t.value.trim()?t.value.replace(/\n/g,' / '):'(지운다)'}`))});
+  if(ok.length)o.push('\n좋다: '+ok.join(', '));return o.join('\n');
+}
+document.getElementById('copy').onclick=async ev=>{const t=report();let done=true;try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();done=document.execCommand('copy');a.remove()}
+  ev.target.textContent=done?'복사했습니다':'복사하지 못했습니다';setTimeout(()=>ev.target.textContent='피드백 복사',1800)};
+paint();
+</script></body></html>

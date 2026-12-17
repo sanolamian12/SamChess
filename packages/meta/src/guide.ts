@@ -82,13 +82,16 @@ import { firstRaidWaiting, guardsOf, raidActive, raidAutoForecast } from './raid
 import { collectionOf, collectionRows } from './collection.ts';
 import { allOfficersMilestone, fanOfficerEligible } from './milestone.ts';
 import { canLevelUp, poolSeatsFree } from './profile.ts';
+import { academyLevel, academyOf, upgradeDef } from './academy.ts';
+import { forgeLevel, forgeOf, forgeShelf } from './forge.ts';
+import { tacticsOf } from './profile.ts';
 import { garrisonOf } from './garrison.ts';
 import { squadGrainCost } from './roster.ts';
 import { marketOwnedCount } from './market.ts';
 import { attackSquadOf } from './squads.ts';
 import { BASICS_TAB, tutorialStatus } from './tutorial.ts';
 import { buildingById } from '@samchess/data';
-import type { OfficerId, PieceType } from '@samchess/rules';
+import type { OfficerId, PieceType, TacticId } from '@samchess/rules';
 import type { PlayerProfile } from './types.ts';
 
 /** 도시 레벨 안내가 나오는 레벨 — pptx 115 · 116쪽 */
@@ -170,6 +173,13 @@ export const GUIDE_IDS = [
   'result.gift', 'upgrade.pick', 'city.upgraded',
   'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level', 'levelUp.pick', 'card.leveled',
   'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'raid.after', 'wire.gift',
+  // 시나리오 7 ~ 9 (2026-12-17 기획자) — 첫 대장간 · 첫 태학 · 장터의 초기화
+  'town.forge', 'forge.room', 'forge.started', 'town.academy', 'academy.room', 'academy.started',
+  'town.market', 'main.market', 'market.toReset', 'goods.reset',
+  // 첫 제조 · 첫 연구 · 수성군의 책략과 고유기술 방침 (2026-12-17 기획자) — Lv3으로 가기 전에 만나는 일
+  'forge.first', 'craft.gift', 'main.craft', 'market.toForged', 'items.forged',
+  'research.done', 'main.research', 'officers.research', 'card.research', 'academy.nobody',
+  'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more', 'garrison.tactic', 'garrison.skill',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -189,6 +199,8 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'main.defeat', 'main.defense', 'war.call', 'merc.full', 'main.full', 'palace.full',
   'result.gift', 'city.upgraded', 'level.gift', 'main.level', 'palace.level', 'officers.level', 'card.level',
   'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'wire.gift',
+  'town.forge', 'town.academy', 'town.market', 'main.market', 'market.toReset', 'forge.first', 'craft.gift', 'main.craft', 'market.toForged',
+  'research.done', 'main.research', 'officers.research', 'academy.nobody', 'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more',
 ]);
 
 /**
@@ -202,6 +214,8 @@ export const GUIDE_SCREENS = [
   'defense', 'warCall', 'warInbox',
   // 증축 고르기 판 · 강화 판 · 농지의 보초병 배치 · 보초병 고르기 · 도적단 퇴치 (2026-12-17)
   'cityUpgrade', 'levelUp', 'farmGuards', 'guardPick', 'raidPrep',
+  // 대장간 제조실 · 태학의 책략 고르기 (2026-12-17)
+  'forgeRoom', 'academyRoom',
 ] as const;
 export type GuideScreen = typeof GUIDE_SCREENS[number];
 
@@ -255,6 +269,12 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'levelUp.pick': 'levelUp', 'card.leveled': 'officerCard',
   'raid.first': 'building', 'raid.guard': 'farmGuards', 'raid.pick': 'guardPick', 'raid.ready': 'farmGuards', 'raid.weak': 'farmGuards',
   'raid.go': 'building', 'raid.auto': 'raidPrep', 'raid.after': 'building', 'wire.gift': 'main',
+  'town.forge': 'main', 'town.academy': 'main', 'town.market': 'main', 'main.market': 'main', 'market.toReset': 'market', 'goods.reset': 'marketGoods',
+  'forge.room': 'forgeRoom', 'forge.started': 'building', 'academy.room': 'academyRoom', 'academy.started': 'building',
+  'forge.first': 'building', 'craft.gift': 'main', 'main.craft': 'main', 'market.toForged': 'market', 'items.forged': 'marketItems',
+  'research.done': 'main', 'main.research': 'main', 'officers.research': 'officers', 'card.research': 'officerCard', 'academy.nobody': 'building',
+  'barracks.policy': 'barracks', 'squads.policy': 'squads', 'squadEdit.policy': 'squadEdit',
+  'garrison.more': 'garrison', 'garrison.tactic': 'garrison', 'garrison.skill': 'garrison',
 };
 
 /**
@@ -303,7 +323,7 @@ export function nextTourStop(profile: PlayerProfile): TourStop | null {
  * **지금 이끄는 길 하나** — 화면마다 따로 정하면 메인은 궁궐을, 장터는 대자보를 가리키는 일이 생긴다. 넷 다 저장하지 않고
  * 들은 안내와 계정에서 낸다. 차례는 황제 → 아이템(이미 걷는 중인 길) → 컬렉션 → 궁궐의 빈자리다. 둘러보는 동안은 건물이 잠겨 있어 기다린다.
  */
-export type GuideQuest = 'emperor' | 'level' | 'items' | 'register' | 'complete' | 'full';
+export type GuideQuest = 'emperor' | 'level' | 'items' | 'craft' | 'research' | 'market' | 'register' | 'complete' | 'full';
 
 export function guideQuest(profile: PlayerProfile): GuideQuest | null {
   if (tourActive(profile)) return null;
@@ -315,6 +335,9 @@ export function guideQuest(profile: PlayerProfile): GuideQuest | null {
   // 장수 쪽에서 들리는 법 — 보관함에서 지급 · 회수를 해 본 뒤에
   if (guideSeen(profile, 'storage.revoked') && !guideSeen(profile, 'items.end') && marketOwnedCount(profile) > 0) return 'items';
   const clx = collectionQuest(profile);
+  // 첫 제조 · 첫 연구 · 장터의 초기화 (2026-12-17 기획자) — 용병 시장에서 이미 컬렉션으로 이끌었으면 그것부터
+  const town = clx && guideSeen(profile, `merc.${clx}`) ? null : townQuest(profile);
+  if (town) return town;
   // 첫 증축의 길(선물 → 궁궐)이 열려 있으면 그것이 먼저다 — 용병 시장에서 이미 「메인으로 가시지요」를 들었을 때만 컬렉션이 앞선다
   if (clx && !(firstGrowthOpen(profile) && (guideSeen(profile, 'city.gift') || !guideSeen(profile, `merc.${clx}`)))) return clx;
   // 용병 시장에서 「궁궐이 커지면 자리가 늘어난다」를 들은 뒤에만 이끈다
@@ -359,6 +382,65 @@ export const townHeld = (profile: PlayerProfile): boolean => {
 export const townDue = (profile: PlayerProfile): boolean =>
   guideSeen(profile, 'card.leveled') && !guideSeen(profile, 'town.open') && GUIDE_BUILDINGS.some((b) => buildingLevel(profile, b) > 0);
 
+// ── 시나리오 7 ~ 9 · 첫 제조 · 첫 연구 (2026-12-17 기획자) ─────────
+
+/** 대장간 · 태학에서 처음 하나를 시작해 봤나 — 끝낸 것이 있으면 안내를 못 들었어도 해 본 것이다 */
+const triedForge = (profile: PlayerProfile): boolean => guideSeen(profile, 'forge.started') || forgeOf(profile).done.length > 0;
+const triedAcademy = (profile: PlayerProfile): boolean => guideSeen(profile, 'academy.started') || academyOf(profile).done.length > 0;
+
+/** 첫 도적떼의 이야기를 다 듣고 철조망 선물까지 받았다 — 그 뒤로 마을의 다음 건물을 이끈다 */
+const raidLessonDone = (profile: PlayerProfile): boolean =>
+  guideSeen(profile, 'raid.after') && guideGiftDue(profile)?.kind !== 'firstRaid' && !guideGiftWaiting(profile, 'firstRaid');
+
+/** **마을에서 다음에 들를 건물** — 대장간, 그다음 태학. 거기서 하나를 시작해 볼 때까지 */
+export function villageNext(profile: PlayerProfile): 'forge' | 'academy' | null {
+  if (tourActive(profile) || !raidLessonDone(profile)) return null;
+  if (forgeLevel(profile) > 0 && !triedForge(profile)) return 'forge';
+  return academyLevel(profile) > 0 && !triedAcademy(profile) ? 'academy' : null;
+}
+
+/** 첫 제조의 병기 — 축하까지 봐서 장터에 진열됐을 때만. 전투 아이템 판이 이것이 있는 쪽부터 편다 */
+export const firstForged = (profile: PlayerProfile): string | null => {
+  const shelf = new Set(forgeShelf(profile).map((x) => x.id));
+  return forgeOf(profile).done.flatMap((d) => d.items).find((id) => shelf.has(id)) ?? null;
+};
+
+/** 첫 제조의 선물(금화)이 궁성에서 기다린다 — 대장간 · 마을에서 나오게 이끈다 */
+const craftGiftOpen = (profile: PlayerProfile): boolean =>
+  guideGiftDue(profile)?.kind === 'firstForge' || guideGiftWaiting(profile, 'firstForge');
+
+/**
+ * **첫 연구로 강화된 책략과 그것을 지닌 장수** — 지닌 장수가 없으면 `null`(그때는 이 길이 안 열린다, 기획자). 여럿이면 레벨이 높은 장수.
+ * 둘째 연구까지 끝난 뒤에 뒤늦게 「첫 연구를 축하」하지 않는다
+ */
+export function researchLesson(profile: PlayerProfile): { tactic: string; officer: OfficerId } | null {
+  const a = academyOf(profile);
+  const done = a.done[0];
+  if (!done || (a.notice?.length ?? 0) > 0 || guideSeen(profile, 'card.research')) return null;
+  if (a.done.length > 1 && !guideSeen(profile, 'research.done')) return null;
+  const base = upgradeDef(done.tactic)?.base as TacticId | undefined;
+  const who = base && Object.values(profile.roster).filter((o) => tacticsOf(o).includes(base))
+    .sort((x, y) => y.level - x.level || x.officer.localeCompare(y.officer))[0];
+  return who ? { tactic: done.tactic, officer: who.officer } : null;
+}
+
+/** 성 안에서 이끄는 일 셋 — 첫 제조한 병기를 사러 장터로 · 강화된 책략을 보러 궁궐로 · 초기화를 보러 장터로 */
+function townQuest(profile: PlayerProfile): 'craft' | 'research' | 'market' | null {
+  if (profile.guideGifts?.firstForge?.claimed && !guideSeen(profile, 'items.forged') && firstForged(profile)) return 'craft';
+  if (researchLesson(profile)) return 'research';
+  return raidLessonDone(profile) && forgeLevel(profile) > 0 && academyLevel(profile) > 0 && triedForge(profile) && triedAcademy(profile)
+    && !guideSeen(profile, 'goods.reset') ? 'market' : null;
+}
+
+/**
+ * **수성군의 책략 · 고유기술 방침을 배울 차례인가** (2026-12-17 기획자) — 장수를 한 명이라도 올렸고 행동 방침까지 정한 수성군이 서 있다.
+ * 두 판의 말을 다 들으면 끝난다
+ */
+export const policyLesson = (profile: PlayerProfile): boolean =>
+  !tourActive(profile) && garrisonOf(profile)?.policy !== undefined && guideSeen(profile, 'garrison.save')
+  && (!guideSeen(profile, 'garrison.tactic') || !guideSeen(profile, 'garrison.skill'))
+  && Object.values(profile.roster).some((o) => o.level >= 2);
+
 /** 첫 도적떼에 세운 보초병이 이긴다고 보는가 — 아무도 안 세웠으면 `null` */
 const firstGuards = (profile: PlayerProfile): 'strong' | 'weak' | null =>
   guardsOf(profile).length === 0 ? null : raidAutoForecast(profile)?.win ? 'strong' : 'weak';
@@ -402,6 +484,7 @@ function collectionQuest(profile: PlayerProfile): 'register' | 'complete' | null
 function mercQuest(profile: PlayerProfile): 'emperor' | 'register' | 'complete' | null {
   if (tourActive(profile)) return null;
   if (hasEmperor(profile) && !guideSeen(profile, 'emperor')) return 'emperor';
+  if (townQuest(profile) && !guideSeen(profile, 'merc.register') && !guideSeen(profile, 'merc.complete')) return null;
   const clx = collectionQuest(profile);
   if (!clx || guideSeen(profile, `main.${clx}`)) return null;
   return firstGrowthOpen(profile) && guideSeen(profile, 'city.gift') ? null : clx;
@@ -412,18 +495,18 @@ export const itemLesson = (profile: PlayerProfile): boolean =>
   !tourActive(profile) && marketOwnedCount(profile) > 0 && !guideSeen(profile, 'storage.revoked');
 
 /** 메인에서 가리킬 건물 — 길이 있으면 그 건물, 없으면 첫 증축의 길(궁궐) */
-export function mainLead(profile: PlayerProfile): 'palace' | 'board' | null {
+export function mainLead(profile: PlayerProfile): 'palace' | 'board' | 'market' | null {
   if (defenseLead(profile)) return null;
   const quest = guideQuest(profile);
-  if (quest) return quest === 'register' || quest === 'complete' ? 'board' : 'palace';
+  if (quest) return quest === 'register' || quest === 'complete' ? 'board' : quest === 'craft' || quest === 'market' ? 'market' : 'palace';
   // 우편에 선물이 와 있으면 우편 단추가 먼저다 (2026-12-17)
   if (giftInMail(profile) || townNext(profile)) return null;
   return growthCue(profile) ? 'palace' : null;
 }
 
-/** 안내의 선물이 우편에 와 있다 — 첫 증축의 자재 · 첫 강화의 카드 · 첫 도적떼의 철조망 */
+/** 안내의 선물이 우편에 와 있다 — 첫 증축의 자재 · 첫 강화의 카드 · 첫 도적떼의 철조망 · 첫 제조의 금화 */
 const giftInMail = (profile: PlayerProfile): boolean =>
-  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail' || guideGiftWaiting(profile, 'firstRaid');
+  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail' || guideGiftWaiting(profile, 'firstRaid') || guideGiftWaiting(profile, 'firstForge');
 
 /** [마을로]를 누르라고 했고 아직 안 가 봤다 */
 const townNext = (profile: PlayerProfile): boolean => guideSeen(profile, 'town.open') && !guideSeen(profile, 'town.enter');
@@ -439,7 +522,9 @@ export type GuideCue =
   | 'emperorRow' | 'freeRow' | 'storageDoor' | 'storeItem' | 'storeHeld' | 'pickFree' | 'askOk' | 'cardItems' | 'heldCell' | 'heldRevoke' | 'heldDone'
   | 'defenseBtn'
   // 시나리오 4 ~ 6 (2026-12-17)
-  | 'mail' | 'gate' | 'farmHot' | 'levelRow' | 'cardLevels' | 'guardsOpen' | 'guardSlot' | 'guardRow' | 'guardsBack' | 'raidOpen' | 'raidFight';
+  | 'mail' | 'gate' | 'farmHot' | 'levelRow' | 'cardLevels' | 'guardsOpen' | 'guardSlot' | 'guardRow' | 'guardsBack' | 'raidOpen' | 'raidFight'
+  // 시나리오 7 ~ 9 · 첫 제조 · 첫 연구 · 수성군의 방침 (2026-12-17)
+  | 'forgeHot' | 'academyHot' | 'researchDoor' | 'startBtn' | 'forgedItem' | 'researchRow' | 'defenseDoor' | 'policyNext';
 
 /** 길 넷의 다음 누를 곳 — 컬렉션 목록의 줄은 안 단다(그 줄은 이미 노랑 · 초록으로 빛나고, 그 색을 방금 설명했다) */
 function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext): GuideCue | null {
@@ -448,13 +533,27 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
   switch (screen) {
     case 'main':
       if (ctx.view === 'ext') return heard('town.enter') && firstRaidWaiting(profile.raid) ? 'farmHot'
-        : heard('wire.gift') && guideGiftWaiting(profile, 'firstRaid') ? 'mail' : null;
-      return defenseLead(profile) ? 'defenseBtn' : giftInMail(profile) ? 'mail' : townNext(profile) ? 'gate' : null;
+        : heard('wire.gift') && guideGiftWaiting(profile, 'firstRaid') ? 'mail'
+          : heard('town.enter') ? extCue(profile, quest) : null;
+      // 길이 없고 증축할 채비도 아니면 마을의 다음 건물로 — 철조망 선물을 성 안에서 받았어도 길이 이어진다
+      return defenseLead(profile) ? 'defenseBtn' : giftInMail(profile) ? 'mail' : townNext(profile) ? 'gate'
+        : !quest && !growthCue(profile) && villageNext(profile) ? 'gate' : null;
     // 첫 증축이 끝났다 — 메인에서 다음 선물이 기다린다 · 첫 강화를 마쳤다 — 메인에서 마을로
     case 'city': return heard('city.upgraded') && levelLesson(profile) === 'send' ? 'homeBtn' : null;
     case 'building': {
+      if (ctx.building === 'forge' || ctx.building === 'academy') return workshopCue(profile, ctx.building);
       if (ctx.building !== 'farm' || !firstRaidWaiting(profile.raid) || !heard('raid.first')) return null;
       return firstGuards(profile) === 'strong' ? 'raidOpen' : 'guardsOpen';
+    }
+    case 'forgeRoom': return heard('forge.room') && !triedForge(profile) ? 'startBtn' : null;
+    case 'academyRoom': return heard('academy.room') && !triedAcademy(profile) ? 'startBtn' : null;
+    case 'market': return quest === 'craft' && heard('market.toForged') ? 'itemsDoor' : quest === 'market' && heard('market.toReset') ? 'goodsDoor' : null;
+    case 'squads': return policyLesson(profile) && heard('squads.policy') ? 'defenseDoor' : null;
+    case 'garrison': {
+      // 지금 판의 말을 들었으면 아직 안 본 판으로 — 행동 → 책략 → 고유기술
+      if (!policyLesson(profile)) return null;
+      const here = ctx.tab === 'tactic' ? 'garrison.tactic' : ctx.tab === 'skill' ? 'garrison.skill' : 'garrison.more';
+      return heard(here) ? 'policyNext' : null;
     }
     case 'farmGuards': {
       if (!firstRaidWaiting(profile.raid)) return null;
@@ -467,17 +566,21 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
       const q = mercQuest(profile);
       return (q && heard(`merc.${q}`)) || (quest === 'full' && !heard('main.full')) ? 'homeBtn' : null;
     }
-    case 'marketItems': return itemLesson(profile) && heard('market.bought') && !heard('storage.item') && !heard('storage.given') ? 'storageDoor' : null;
+    case 'marketItems':
+      // 첫 제조한 병기 — 막 들은 뒤, 살 때까지
+      if (!ctx.bought && profile.guide?.seen.at(-1) === 'items.forged') return 'forgedItem';
+      return itemLesson(profile) && heard('market.bought') && !heard('storage.item') && !heard('storage.given') ? 'storageDoor' : null;
     case 'marketStorage':
       if (!itemLesson(profile)) return quest === 'items' && !heard('main.items') ? 'homeBtn' : null;
       return carriedAny(profile) ? (heard('storage.given') ? 'storeHeld' : null) : heard('storage.item') ? 'storeItem' : null;
     case 'storagePick': return itemLesson(profile) && heard('storage.pick') ? 'pickFree' : null;
-    case 'palace': return quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' || quest === 'level' ? 'officersDoor'
+    case 'palace': return quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' || quest === 'level' || quest === 'research' ? 'officersDoor'
       : townDue(profile) ? 'homeBtn'
       : quest === 'full' && heard('palace.full') ? 'cityDoor' : null;
     case 'officers': return quest === 'emperor' ? (heard('officers.emperor') ? 'emperorRow' : null)
       : quest === 'level' ? (heard('officers.level') ? 'levelRow' : null)
       : townDue(profile) ? 'homeBtn'
+      : quest === 'research' && heard('officers.research') ? 'researchRow'
       : quest === 'items' && heard('officers.items') ? 'freeRow' : null;
     case 'officerCard':
       if (ctx.lesson && quest === 'level') return heard('card.level') ? 'cardLevels' : null;
@@ -492,6 +595,24 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
   }
 }
 
+/** 마을에서 누를 곳 — 성 안에서 기다리는 일(선물 · 병기 · 강화된 책략)이 먼저, 그다음 대장간 · 태학, 끝으로 장터 */
+function extCue(profile: PlayerProfile, quest: GuideQuest | null): GuideCue | null {
+  if (craftGiftOpen(profile) || quest === 'craft' || quest === 'research') return 'gate';
+  const next = villageNext(profile);
+  return next ? `${next}Hot` : quest === 'market' ? 'gate' : null;
+}
+
+/** 대장간 · 태학의 첫 모습에서 누를 곳 — 아직 안 해 봤으면 [제조하기] · [연구하기], 할 말을 다 들었으면 [도시로] */
+function workshopCue(profile: PlayerProfile, b: 'forge' | 'academy'): GuideCue | null {
+  const heard = (id: GuideId): boolean => guideSeen(profile, id);
+  const a = b === 'forge' ? forgeOf(profile) : academyOf(profile);
+  if (!a.research && a.done.length === 0 && heard(`building.${b}`) && !heard(`${b}.started`)) return 'researchDoor';
+  if (b === 'forge' && heard('forge.first') && craftGiftOpen(profile)) return 'homeBtn';
+  if (!heard(`${b}.started`)) return null;
+  const next = villageNext(profile);
+  return (next !== null && next !== b) || guideQuest(profile) === 'market' ? 'homeBtn' : null;
+}
+
 /** 전투 아이템을 들려 보낸 장수가 있나 */
 const carriedAny = (profile: PlayerProfile): boolean => Object.values(profile.marketCarry ?? {}).some(Boolean);
 
@@ -500,7 +621,7 @@ export function guideCue(profile: PlayerProfile, screen: GuideScreen, ctx: Guide
   // 다섯 판을 마쳤다 — 목록에서는 [뒤로 가기], 병영에서는 부대가 다 설 때까지 [출진 준비]
   if (screen === 'tutorial') return heard('tutorial.allDone') && !heard('barracks.sortieOpen') ? 'backBtn' : null;
   if (screen === 'barracks' && heard('barracks.sortieOpen')) {
-    return attackSquadOf(profile) === null || garrisonOf(profile) === null ? 'prepareDoor' : null;
+    return attackSquadOf(profile) === null || garrisonOf(profile) === null || (heard('barracks.policy') && policyLesson(profile)) ? 'prepareDoor' : null;
   }
   if (!tourActive(profile)) return questCue(profile, screen, ctx);
   switch (screen) {
@@ -610,6 +731,10 @@ export interface GuideContext {
   dup?: boolean;
   /** 첫 강화의 장수다(`lessonOfficer`) — 장수 상세 · 강화 판 (2026-12-17) */
   lesson?: boolean;
+  /** 첫 연구로 강화된 책략을 지닌 장수다 — 장수 상세 (2026-12-17) */
+  knows?: boolean;
+  /** 수성군 방침의 지금 판 (2026-12-17) */
+  tab?: 'stance' | 'tactic' | 'skill';
   /** 첫 도적떼의 결말을 보고 [확인]을 눌렀다 — 도적단 퇴치 화면만 안다 (2026-12-17) */
   fought?: boolean;
 }
@@ -643,14 +768,14 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'barracks.sortieOpen')) return 'barracks.sortieOpen';
       // 바로 안 누르고 나갔다가 부대 없이 다시 왔다 — 같은 방문에서는 화면이 거른다(`useGuide`의 `NOT_SAME_VISIT`)
       if (attackSquadOf(profile) === null) return once(profile, 'barracks.prepare');
-      return grainShort(profile) ? once(profile, 'grain.short') : null;
+      return (policyLesson(profile) ? once(profile, 'barracks.policy') : null) ?? (grainShort(profile) ? once(profile, 'grain.short') : null);
     }
     case 'siege': return once(profile, 'siege.intro');
     // 장터 안 — 장터 홈의 소개를 들은 뒤에만(같은 화면에서 둘이 겹쳐 서지 않게)
     case 'marketGold': return guideSeen(profile, 'market.intro') ? once(profile, 'market.gold') : null;
     case 'marketGoods':
       if (!guideSeen(profile, 'market.intro')) return null;
-      return once(profile, 'market.goods') ?? (guideSeen(profile, 'grain.short') && grainShort(profile) ? once(profile, 'goods.grain') : null);
+      return once(profile, 'market.goods') ?? (guideQuest(profile) === 'market' ? once(profile, 'goods.reset') : null) ?? (guideSeen(profile, 'grain.short') && grainShort(profile) ? once(profile, 'goods.grain') : null);
     case 'marketMerc': {
       if (!guideSeen(profile, 'market.intro')) return null;
       const step = once(profile, 'market.merc') ?? mercStep(profile);
@@ -664,6 +789,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'marketItems': {
       if (!guideSeen(profile, 'market.intro')) return null;
       if (!guideSeen(profile, 'market.items')) return 'market.items';
+      if (guideQuest(profile) === 'craft') return once(profile, 'items.forged');
       return ctx.bought && itemLesson(profile) && !guideSeen(profile, 'storage.item') && !guideSeen(profile, 'storage.given') ? once(profile, 'market.bought') : null;
     }
     // 보관함 (2026-12-17 기획자) — 아이템을 눌러 장수에게 → 얼굴이 붙었다 · 다시 눌러 거두기 → 이번에는 궁궐에서. 빈 보관함에서는 말하지 않는다
@@ -678,6 +804,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (quest === 'emperor') return ctx.emperor ? 'card.emperor' : null;
       if (ctx.lesson && levelLesson(profile) === 'done') return 'card.leveled';
       if (quest === 'level') return ctx.lesson ? once(profile, 'card.level') : null;
+      if (quest === 'research') return ctx.knows ? 'card.research' : null;
       if (quest !== 'items') return null;
       // 들려 보고 거둬 봤으면 끝 마디 — 거두지 않고 닫았어도
       if (guideSeen(profile, 'held.revoke')) return 'items.end';
@@ -712,7 +839,10 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'market': {
       // 「장터가 Lv2가 되어 전투 아이템이 열렸다」(2026-11-14)는 2026-11-28에 걷었다 — 아이템을 Lv1부터 판다
       if (!guideSeen(profile, 'market.intro')) return 'market.intro';
-      if (!tourActive(profile)) return null;
+      if (!tourActive(profile)) {
+        const quest = guideQuest(profile);
+        return quest === 'craft' ? once(profile, 'market.toForged') : quest === 'market' ? once(profile, 'market.toReset') : null;
+      }
       const next = TOUR_MARKET.find((id) => !guideSeen(profile, id));
       return next === 'market.merc' ? once(profile, 'market.toMerc') : next === 'market.goods' ? once(profile, 'market.toGoods')
         : next === 'market.items' ? once(profile, 'market.toItems') : null;
@@ -749,13 +879,32 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
         return once(profile, 'raid.first') ?? (firstGuards(profile) === 'strong' ? once(profile, 'raid.go') : null);
       }
       // 안 지은 건물에 들어가면(「아직 열리지 않았다」) 안 나온다 — 강제 입장도 없다
-      return buildingLevel(profile, b as GuideBuilding) > 0 ? once(profile, `building.${b as GuideBuilding}`) : null;
+      if (buildingLevel(profile, b as GuideBuilding) <= 0) return null;
+      const intro = once(profile, `building.${b as GuideBuilding}`);
+      if (intro) return intro;
+      // 처음 하나를 시작했다 → 처음 하나가 끝났다(축하를 본 뒤) (2026-12-17 기획자)
+      if (b === 'forge') {
+        const f = forgeOf(profile);
+        if (f.research && f.done.length === 0) return once(profile, 'forge.started');
+        return guideGiftDue(profile)?.kind === 'firstForge' ? once(profile, 'forge.first') : null;
+      }
+      if (b === 'academy') {
+        const a = academyOf(profile);
+        if (a.research && a.done.length === 0) return once(profile, 'academy.started');
+        return a.done.length === 1 && !a.notice?.length && !guideSeen(profile, 'research.done') && !guideSeen(profile, 'card.research') && !researchLesson(profile)
+          ? once(profile, 'academy.nobody') : null;
+      }
+      return null;
     }
+    // 제조실 · 책략 고르기 — 처음 하나를 고를 때 (2026-12-17 기획자)
+    case 'forgeRoom': return triedForge(profile) ? null : once(profile, 'forge.room');
+    case 'academyRoom': return triedAcademy(profile) ? null : once(profile, 'academy.room');
     // 부대 관리 — 소개 → 공격대가 섰으면 수성군으로 → 둘 다 섰으면 출진 (2026-12-16 기획자)
     case 'squads': {
       if (!guideSeen(profile, 'squads.intro')) return 'squads.intro';
       if (attackSquadOf(profile) === null) return null;
       if (garrisonOf(profile) === null) return once(profile, 'squads.defense');
+      if (policyLesson(profile) && guideSeen(profile, 'barracks.policy')) return once(profile, 'squads.policy');
       return guideSeen(profile, 'sortie.intro') ? null : once(profile, 'squads.march');
     }
     case 'sortie': return once(profile, 'sortie.intro');
@@ -772,7 +921,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       // 황제 · 아이템의 길이 장수 일람을 가리키는 동안은 [도시 관리] 이야기를 안 섞는다
       const quest = guideQuest(profile);
       if (quest === 'emperor') return once(profile, 'palace.emperor');
-      if (quest === 'items') return null;
+      if (quest === 'items' || quest === 'research') return null;
       if (quest === 'level') return once(profile, 'palace.level');
       if (townHeld(profile)) return null;
       if (quest === 'full') return once(profile, 'palace.full');
@@ -799,7 +948,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'cityPeek': return guideSeen(profile, 'city.intro') ? once(profile, 'city.building') : null;
     // 첫 편성 (2026-11-13, 12-16) — 공격대가 아직 없을 때만, 화면이 넘겨준 사정(`ctx`)으로 걸음을 고른다. 수성군도 처음 한 번
     case 'squadEdit': {
-      if (ctx.role === 'defense') return garrisonOf(profile) === null ? once(profile, 'squadEdit.garrison') : null;
+      if (ctx.role === 'defense') return garrisonOf(profile) === null ? once(profile, 'squadEdit.garrison')
+        : policyLesson(profile) && guideSeen(profile, 'squads.policy') ? once(profile, 'squadEdit.policy') : null;
       if (!firstSquadPending(profile)) return null;
       const filled = ctx.filled ?? 0;
       const step: GuideId = filled >= FIRST_SQUAD_SIZE ? 'squadEdit.deploy' : (['squadEdit.king', 'squadEdit.rock', 'squadEdit.queen'] as const)[filled]!;
@@ -815,6 +965,9 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'policyAsk': return garrisonMissionPending(profile) ? once(profile, 'garrison.ask') : null;
     // 수성군 방침 — 있는 기물만 한 걸음씩(`ctx.piece`), 다 정하면 책략 · 고유기술과 [저장]
     case 'garrison':
+      // 첫 방침을 마친 뒤 다시 왔다 — 판마다 한 마디씩 (2026-12-17 기획자)
+      if (ctx.tab) return !policyLesson(profile) ? null
+        : once(profile, ctx.tab === 'tactic' ? 'garrison.tactic' : ctx.tab === 'skill' ? 'garrison.skill' : 'garrison.more');
       if (!garrisonMissionPending(profile)) return null;
       return once(profile, GARRISON_STEPS.find((g) => g.piece === ctx.piece)?.id ?? 'garrison.save');
     case 'officers': {
@@ -824,7 +977,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'officer.card')) return null;
       if (tourActive(profile)) return once(profile, 'officers.back');
       const quest = guideQuest(profile);
-      if (quest === 'emperor' || quest === 'items' || quest === 'level') return once(profile, `officers.${quest}`);
+      if (quest === 'emperor' || quest === 'items' || quest === 'level' || quest === 'research') return once(profile, `officers.${quest}`);
       if (levelLesson(profile) !== null) return null;
       const ready = Object.keys(profile.roster).some((id) => canLevelUp(profile, id as Parameters<typeof canLevelUp>[1]).ok);
       return ready ? once(profile, 'officer.levelup') : null;
@@ -845,7 +998,16 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
 function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boolean, ctx: GuideContext): GuideId | null {
   // 첫 도적떼를 치르고 나왔다 — 철조망이 우편으로 왔다. 농지에서 나오면 대개 마을이라 두 곳 다 말한다 (2026-12-17 기획자)
   const wire = guideGiftWaiting(profile, 'firstRaid') ? once(profile, 'wire.gift') : null;
-  if (view === 'ext') return guideSeen(profile, 'town.enter') ? wire : 'town.enter';
+  const found = researchLesson(profile) && guideQuest(profile) === 'research' ? once(profile, 'research.done') : null;
+  if (view === 'ext') {
+    if (!guideSeen(profile, 'town.enter')) return 'town.enter';
+    if (wire || found) return wire ?? found;
+    // 다음 건물로 (2026-12-17 기획자) — 성 안에서 기다리는 일이 있으면 [궁성으로]가 빛날 뿐, 다른 곳으로 이끌지 않는다
+    if (firstRaidWaiting(profile.raid)) return null;
+    const cue = extCue(profile, guideQuest(profile));
+    return cue === 'forgeHot' ? once(profile, 'town.forge') : cue === 'academyHot' ? once(profile, 'town.academy')
+      : cue === 'gate' && guideQuest(profile) === 'market' && !craftGiftOpen(profile) ? once(profile, 'town.market') : null;
+  }
   if (!guideSeen(profile, 'main.intro')) return 'main.intro';
   // 둘러보는 동안은 건물이 잠겨 궁궐로 이끌 수 없다 — 끝난 뒤에 (2026-12-17)
   if (hasEmperor(profile) && !tourActive(profile) && !guideSeen(profile, 'emperor')) return 'emperor';
@@ -864,6 +1026,7 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   // 선물을 보내는 중이다(서버 왕복) — 다른 말을 먼저 꺼내지 않는다
   if (!tourActive(profile) && guideGiftDue(profile)) return null;
   if (wire) return wire;
+  if (guideGiftWaiting(profile, 'firstForge') && !guideSeen(profile, 'craft.gift')) return 'craft.gift';
   if (lesson === 'lead' && guideQuest(profile) === 'level' && !guideSeen(profile, 'main.level')) return 'main.level';
   if (extended && !townHeld(profile) && !guideSeen(profile, 'town.open')) return 'town.open';
   // 첫 승리 선물 — 우편으로 보냈다 (2026-12-17 기획자)
@@ -875,6 +1038,7 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
     if ((ctx.attacks ?? 0) > 0 && !guideSeen(profile, 'main.defense')) return 'main.defense';
     if (ctx.lost && !guideSeen(profile, 'main.defeat')) return 'main.defeat';
   }
+  if (found) return found;
   const quest = guideQuest(profile);
   if (quest && quest !== 'emperor' && !guideSeen(profile, `main.${quest}`)) return `main.${quest}`;
   // 첫 승리 선물을 받았다 — 궁궐을 가리킨다
@@ -1052,6 +1216,15 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'raid.first': { chapter: 'farm' }, 'raid.guard': { chapter: 'farm' }, 'raid.pick': { chapter: 'farm' }, 'raid.ready': { chapter: 'farm' },
   'raid.weak': { chapter: 'farm' }, 'raid.go': { chapter: 'farm' }, 'raid.auto': { chapter: 'farm' }, 'raid.after': { chapter: 'farm' },
   'wire.gift': { chapter: 'main', topic: 'tour' },
+  'town.forge': { chapter: 'main', topic: 'tour' }, 'town.academy': { chapter: 'main', topic: 'tour' }, 'town.market': { chapter: 'main', topic: 'tour' },
+  'main.market': { chapter: 'main', topic: 'tour' }, 'main.craft': { chapter: 'main', topic: 'tour' }, 'craft.gift': { chapter: 'main', topic: 'tour' },
+  'research.done': { chapter: 'main', topic: 'tour' }, 'main.research': { chapter: 'main', topic: 'tour' },
+  'forge.room': { chapter: 'forge' }, 'forge.started': { chapter: 'forge' }, 'forge.first': { chapter: 'forge' },
+  'academy.room': { chapter: 'academy' }, 'academy.started': { chapter: 'academy' }, 'academy.nobody': { chapter: 'academy' },
+  'market.toReset': { chapter: 'market' }, 'goods.reset': { chapter: 'market' }, 'market.toForged': { chapter: 'market' }, 'items.forged': { chapter: 'market' },
+  'officers.research': { chapter: 'palace' }, 'card.research': { chapter: 'palace' },
+  'barracks.policy': { chapter: 'barracks' }, 'squads.policy': { chapter: 'barracks' }, 'squadEdit.policy': { chapter: 'barracks' },
+  'garrison.more': { chapter: 'barracks' }, 'garrison.tactic': { chapter: 'barracks' }, 'garrison.skill': { chapter: 'barracks' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

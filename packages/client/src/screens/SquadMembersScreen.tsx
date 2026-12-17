@@ -43,7 +43,7 @@ import { itemById, officerById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
-  garrisonMissionPending, heldFor, isHealing, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
+  garrisonMissionPending, guideSeen, policyLesson, heldFor, isHealing, isInjured, officerDuty, marketHeldCount, marketUnits, officerRankRows, pendingGuide, remapDeployment, saveSquadSlot,
   SQUAD_MAX, defenseRate, squadAt, squadById, squadSlot, sumTally, uncarryItem, validateSquad,
   FIRST_SQUAD_SIZE,
 } from '@samchess/meta';
@@ -276,6 +276,8 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
   const filledN = lead < 0 ? draft.slots.length : lead;
   // 첫 수성군(2026-11-13, 12-16) — 방침을 저장한 적이 없으면 채우기 → 배치 → 방침까지 이어 이끈다
   const policyMission = guidesOn && squad.role === 'defense' && garrisonMissionPending(profile);
+  // 책략 · 고유기술의 방침을 보러 가는 길(2026-12-17 기획자) — 단추만 빛나고 아무것도 막지 않는다
+  const policyTour = guidesOn && squad.role === 'defense' && policyLesson(profile) && guideSeen(profile, 'squadEdit.policy');
   /** 무엇이 떠 있나 — 판마다 말이 다르고, 다른 판이 뜨면 서 있던 안내는 물러난다(`useGuide`의 `resetKey`) */
   const layer = policyAsk !== null ? 'policyAsk' : view !== 'main' ? view : dupe !== null || itemAsk !== null || leaving ? 'ask'
     : cardOf !== null ? 'card' : picking !== null ? 'pick' : swapRow !== null ? 'swap' : saveAsk ? 'saveAsk' : 'main';
@@ -314,7 +316,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
           onClick={() => { const d = policyAsk; setPolicyAsk(null); saveWith(d, null); }}>
           <span className="lbl">{t('squad.policyAsk.default')}</span>
         </button>
-        <button className="btn wide primary" data-action="policyOpen" data-guide-cue={policyMission ? '' : undefined}
+        <button className="btn wide primary" data-action="policyOpen" data-guide-cue={policyMission || policyTour ? '' : undefined}
           onClick={() => { setPolicyDeploy(policyAsk); setPolicyAsk(null); setView('policy'); }}>
           <span className="lbl">{t('squad.saveAsk.ok')}</span>
         </button>
@@ -329,6 +331,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         profile={profile}
         onProfile={onChange}
         mission={mission || policyMission}
+        lead={mission || policyMission || policyTour}
         paused={policyAsk !== null}
         squad={{ ...squad, picks }}
         // 배치를 만든 부대원에서 지금 부대원으로 줄 차례대로 물려받는다(68·69쪽)
@@ -481,7 +484,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
         <CmdPanel className="sqd-acts sqe-acts"
           extra={<Say text={picks.length === size && !check.ok ? reasonText(check) : null} who="army" level={profile.cityLevel} name="why" />}>
           <button className={`btn wide primary${justOn ? ' sqe-just-on' : ''}`} data-action="saveSquad"
-            data-guide-cue={(mission || policyMission) && cueRow === null && complete ? '' : undefined} onClick={trySave}>
+            data-guide-cue={(mission || policyMission || policyTour) && cueRow === null && complete ? '' : undefined} onClick={trySave}>
             <FitLabel text={t('squad.cmd.saveOnly')} />
           </button>
           <button className="btn wide" data-action="backBottom" onClick={() => (dirty ? askLeave(onBack) : onBack())}>
@@ -577,7 +580,7 @@ export function SquadMembersScreen({ profile, draft: start, base, onChange, onBa
               onClick={() => { setSaveAsk(false); deployChosen({ P1: null, P2: null }); }}>
               <span className="lbl">{t('squad.saveAsk.default')}</span>
             </button>
-            <button className="btn wide primary" data-action="saveToDeploy" data-guide-cue={mission || policyMission ? '' : undefined}
+            <button className="btn wide primary" data-action="saveToDeploy" data-guide-cue={mission || policyMission || policyTour ? '' : undefined}
               onClick={() => { setSaveAsk(false); setView('deploy'); }}>
               <span className="lbl">{t('squad.saveAsk.ok')}</span>
             </button>

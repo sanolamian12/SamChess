@@ -227,7 +227,7 @@ export interface PlayerProfile {
    * 정산(`applyBattleResult`)만 늘린다. **없으면 전적의 승리 합**으로 읽는다(`battleWinsOf`) — 이 값이 생기기 전의 계정
    */
   battleWins?: number;
-  /** 안내가 우편으로 보낸 선물 — 첫 승리의 자재 · 첫 강화의 S급 카드 · 첫 도적떼의 철조망. **서버 소유다** (2026-12-17, `guideGift.ts`) */
+  /** 안내가 우편으로 보낸 선물 — 첫 승리의 자재 · 첫 강화의 S급 카드 · 첫 도적떼의 철조망 · 첫 제조의 금화. **서버 소유다** (2026-12-17, `guideGift.ts`) */
   guideGifts?: Partial<Record<GuideGiftKind, GuideGift>>;
   /** 대전 이력. **최근 것이 뒤**이고 `seq` 오름차순이다 */
   matches: MatchRow[];
@@ -460,7 +460,7 @@ export interface ForgeState {
 /** 도적떼의 걸음. 앞의 둘이 「살아 있는」 상태다 (`raidActive()`) */
 export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'surrendered';
 
-export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid';
+export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge';
 /** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
 export interface GuideGift { at: number; mail: number; claimed?: true; officer?: OfficerId; level?: number }
 

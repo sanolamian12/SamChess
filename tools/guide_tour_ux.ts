@@ -247,8 +247,7 @@ try {
   await click('[data-action="mail"]');
   await click('.mail-row[data-gift="1"]');
   await click('[data-action="mailClaim"]');
-  await page.waitForSelector('[data-field="mailGift"][data-claimed="1"]', { timeout: 15_000 });
-  await click('[data-action="mailBack"]');
+  await page.waitForSelector('[data-field="mailBody"]', { state: 'detached', timeout: 15_000 });   // 받으면 그 자리에서 닫힌다
   await click('[data-action="mailClose"]');
   await drain(5_000);
   if (heard.at(-1) !== 'city.giftGo') fail(`선물 뒤 안내가 ${heard.at(-1)}`);

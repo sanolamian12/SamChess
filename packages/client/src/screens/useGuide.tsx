@@ -17,12 +17,13 @@ import { SPOT_SELECTOR, cueSelect, guideLines, guidesEnabled } from './guideScri
 import type { GuideLineOpts } from './guideScript.ts';
 
 /** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
-const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete', 'main.full', 'main.defense', 'main.level'];
+const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete', 'main.full', 'main.defense', 'main.level', 'main.craft', 'main.research', 'main.market'];
 const MERC: readonly GuideId[] = ['merc.emperor', 'merc.register', 'merc.complete'];
 const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
   'barracks.prepare': ['barracks.sortieOpen'],
   // 메인 — 「궁궐로 가시지요」 바로 뒤에 다른 곳으로 이끄는 말을 잇지 않는다. 다음에 메인에 왔을 때 선다 (2026-12-17)
   'main.injury': LED, 'main.items': LED, 'main.register': LED, 'main.complete': LED, 'city.gift': LED, 'city.giftGo': LED, 'city.ready': LED, 'town.open': LED,
+  'main.craft': LED, 'main.research': LED, 'main.market': LED,
   // 자리를 비운 사이의 공격 · 첫 패배 — 첫 부상까지 셋은 한 방문에 하나씩 (2026-12-17 기획자)
   'main.defense': [...LED, 'main.injury', 'main.defeat'], 'main.defeat': [...LED, 'main.injury'], 'main.full': [...LED, 'main.injury', 'main.defeat'],
   'merc.dup': MERC, 'merc.full': [...MERC, 'merc.dup'],

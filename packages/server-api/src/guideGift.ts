@@ -73,6 +73,22 @@ const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
       zh_Hant: '作為首次迎戰盜賊的禮物，特送上鐵絲網。親自戰鬥時，越過鐵絲網的盜賊體力減半。',
     },
   },
+  firstForge: {
+    title: {
+      ko: '첫 제조를 축하드립니다',
+      en: 'Congratulations on your first craft',
+      es_419: 'Felicidades por tu primera fabricación',
+      it: 'Complimenti per la prima fabbricazione',
+      ja: '初めての製造おめでとうございます',
+      mn: 'Анхны урлалд баяр хүргэе',
+      pt_BR: 'Parabéns pela primeira fabricação',
+      pt_PT: 'Parabéns pelo primeiro fabrico',
+      zh_Hans: '恭贺首次制造成功',
+      zh_Hant: '恭賀首次製造成功',
+    },
+    // 보상만 보인다 — 할 말은 문관이 한다 (2026-12-17 기획자)
+    body: { ko: '' },
+  },
 };
 
 /** 지금 보낼 선물이 있으면 보낸다 — 고친 계정(없으면 그대로), 계정이 없으면 `null` */

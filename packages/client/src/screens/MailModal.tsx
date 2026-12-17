@@ -6,9 +6,9 @@
  *   │       우 편 함         │   누르면   │ 제목                │
  *   │ ● 제목         날짜 ◆  │  ──────▶  │ 날짜 · ~기한까지      │
  *   │   ~~읽은 제목~~  날짜   │           │ 본문 …   ← 본문만 스크롤 │
- *   │ …                     │           │ ┌ 보상 ──── [받기] ┐ │
+ *   │ …                     │           │ ┌ 보상 ───────────┐ │
  *   │      ‹ 1 / 3 ›        │           │ └─────────────────┘ │
- *   │       [닫기]          │           │      [목록으로]       │
+ *   │       [닫기]          │           │ [받기] 또는 [목록으로] │
  *   └──────────────────────┘           └────────────────────┘
  * ```
  *
@@ -16,6 +16,8 @@
  * 줄을 누르면 그 위에 **대자보 종이**(`ui/panel-board-paper.png` ← `assets/icons/ui/대자보 패널.jpg`)로 우편 한 통이 뜬다.
  * 읽은 우편은 제목에 **먹줄(취소선)**이 그어진다 — 막 읽은 것은 상세를 닫고 목록으로 돌아올 때 줄이 그어지는 것이 보인다
  * (상세가 떠 있는 동안은 목록이 그 밑에 가려 있어, 그때 그으면 아무도 못 본다). 목록은 다섯 통씩 쪽을 넘긴다.
+ * **바닥의 단추는 하나다** (2026-12-17 기획자) — 받을 것이 남았으면 [받기], 아니면 [목록으로]. 받으면 그 자리에서 종이가 닫힌다
+ * (안 받고 나가려면 종이 바깥을 누른다). 본문이 빈 우편은 보상만 보인다.
  * 옛 두 칸 목판은 [사용 안내]의 「지난 설명」 판이 물려받았다(`Steward.tsx`의 `GuideReplay`).
  *
  * **목록은 메인 화면이 들고 있다** — 우편 단추의 「안 읽음」 점이 같은 목록을 본다. 팝업이 따로 읽어 오면 둘이 갈라진다.
@@ -145,6 +147,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
     }
     onMail(r.mail);
     if (mail.id === gift) setTaken(true);
+    setOpenId((id) => (id === mail.id ? null : id));
     if (r.profile) onProfile(r.profile);
   };
 
@@ -215,7 +218,7 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
               {open.rewards.length > 0 && !open.claimed && <> · {t('mail.until', { date: formatMade(open.expiresAt) })}</>}
             </div>
             <div className="mail-body-scroll">
-              <p className="mail-body-txt">{mailText(open.body, lang)}</p>
+              {mailText(open.body, lang) && <p className="mail-body-txt">{mailText(open.body, lang)}</p>}
               {open.rewards.length > 0 && (
                 <div className="mail-gift" data-field="mailGift" data-claimed={open.claimed ? '1' : '0'}>
                   <div className="mail-gift-head"><GameIcon name="mail-gift" label={t('mail.rewards')} text /></div>
@@ -224,30 +227,29 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
                   <ul className="mail-gift-list">
                     {open.rewards.map((r, i) => <RewardTile key={i} r={r} />)}
                   </ul>
-                  {askLoss !== null ? (
-                    <div className="mail-ask" data-field="mailGrainLoss">
-                      <p>{t('mail.grainLoss', { n: askLoss.toLocaleString() })}</p>
-                      <div className="mail-ask-btns">
-                        <button className="btn primary" data-action="mailClaimConfirm" disabled={busy} onClick={() => void claim(open)}>{t('mail.claim')}</button>
-                        <button className="btn" data-action="mailClaimCancel" onClick={() => setAskLoss(null)}>{t('city.rename.cancel')}</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      className="btn primary mail-claim"
-                      data-action="mailClaim"
-                      {...cueOf(open.id === gift)}
-                      disabled={open.claimed || busy}
-                      onClick={() => onClaim(open)}
-                    >{open.claimed
-                      ? <GameIcon name="mk-done" label={t('mail.claimed')} text />
-                      : <GameIcon name="mk-claim" label={t('mail.claim')} text />}</button>
-                  )}
-                  <Say text={error} level={profile.cityLevel} name="mailError" repeat />
                 </div>
               )}
             </div>
-            <button className="btn wide mail-back" data-action="mailBack" {...cueOf(taken && open.claimed)} onClick={close}>{t('mail.back')}</button>
+            {open.rewards.length === 0 || open.claimed ? (
+              <button className="btn wide mail-back" data-action="mailBack" onClick={close}>{t('mail.back')}</button>
+            ) : askLoss !== null ? (
+              <div className="mail-ask" data-field="mailGrainLoss">
+                <p>{t('mail.grainLoss', { n: askLoss.toLocaleString() })}</p>
+                <div className="mail-ask-btns">
+                  <button className="btn primary" data-action="mailClaimConfirm" disabled={busy} onClick={() => void claim(open)}>{t('mail.claim')}</button>
+                  <button className="btn" data-action="mailClaimCancel" onClick={() => setAskLoss(null)}>{t('city.rename.cancel')}</button>
+                </div>
+              </div>
+            ) : (
+              <button
+                className="btn primary wide mail-claim"
+                data-action="mailClaim"
+                {...cueOf(open.id === gift)}
+                disabled={busy}
+                onClick={() => onClaim(open)}
+              ><GameIcon name="mk-claim" label={t('mail.claim')} text /></button>
+            )}
+            <Say text={error} level={profile.cityLevel} name="mailError" repeat />
           </div>
         </div>
       )}

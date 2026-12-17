@@ -13,10 +13,12 @@
 import {
   BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
   officerLevelCap, poolCap, WAR_ANSWER_MS,
+  FORGE_GIFT_GOLD, firstForged, researchLesson, forgeOf, forgeResearchMs, academyOf, researchMs, skillsTabOpen, tacticsTabOpen,
 } from '@samchess/meta';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
-import { OFFICERS, skillById } from '@samchess/data';
-import { pickOfficerNameById } from '../i18n/story.ts';
+import { OFFICERS, itemById, skillById } from '@samchess/data';
+import { pickOfficerNameById, pickTacticNameById } from '../i18n/story.ts';
+import { itemName } from './itemText.ts';
 import type { DefenseStance, PieceType } from '@samchess/rules';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
@@ -108,8 +110,6 @@ export const SPOT_SELECTOR = {
   surplusDoor: '[data-action="surplus-A"]',
   guardsDoor: '.scr-building-farm [data-field="guardList"]',
   researchDoor: '[data-action="openResearch"]',
-  craftDoor: '[data-action="craft"]',
-  assignDoor: '[data-action="assign"]',
   // 장터 Lv2 · 보관함 · 장수 일람 · 장수 상세 (2026-11-14 둘째 지정)
   // 맨 위 한 줄만
   officerRow: '.ofc-rows > .ofc-row:first-child',
@@ -169,6 +169,15 @@ export const SPOT_SELECTOR = {
   raidMode: '.rdp-mode',
   raidWire: '.rdp-mode-body[data-on="1"] .rdp-wire',
   raidFight: '[data-action="raidPrepFight"]',
+  // 시나리오 7 ~ 9 · 첫 제조 · 첫 연구 · 수성군의 방침 (2026-12-17) — 병기 카드 · 장수 줄 · 책략 엠블럼은 계정마다 갈린다(`cueSelect`)
+  forgeHot: '.city-hot[data-place="forge"]',
+  academyHot: '.city-hot[data-place="academy"]',
+  startBtn: '[data-action="startResearch"], [data-modal="forgeStart"] [data-action="startYes"], [data-modal="academyStart"] [data-action="startYes"]',
+  resetAcademy: '[data-good="academyReset"]',
+  resetForge: '[data-good="forgeReset"]',
+  forgedItem: '',
+  researchRow: '',
+  knownTactic: '',
 } as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
 
@@ -176,6 +185,8 @@ export type GuideSpot = keyof typeof SPOT_SELECTOR;
 export function cueSelect(profile: PlayerProfile, cue: GuideCue | null): string | undefined {
   if (cue === 'levelRow') return `.ofc-rows > .ofc-row[data-officer="${lessonOfficer(profile)}"]`;
   if (cue === 'guardRow') return `[data-modal="officerPick"] .ofc-rows > .ofc-row[data-officer="${guardAdvice(profile)?.officer}"]`;
+  if (cue === 'forgedItem') return `.mkt-item-cards [data-item="${firstForged(profile)}"]`;
+  if (cue === 'researchRow') return `.ofc-rows > .ofc-row[data-officer="${researchLesson(profile)?.officer}"]`;
   return undefined;
 }
 
@@ -551,8 +562,6 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t('guide.palace.upgrade.1'), spot: 'cityDoor' }];
     case 'city.upgrade':
       return [{ text: t('guide.city.upgrade.1'), spot: 'upgradeDoor' }];
-    case 'building.academy':
-      return [{ text: t('guide.building.academy.1'), spot: 'researchDoor' }, { text: t('guide.building.academy.2') }];
     // 농지 (2026-11-14) — 보초병 배치 판을 가리키고(2026-11-16 [보초병 관리] 걸음을 걷었다 — 판에서 바로 세운다), 보초병을 부대에 넣으면 빠진다는 것(편성에서 처음 부딪혔다)
     case 'building.farm':
       return [
@@ -562,8 +571,82 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       ];
     case 'building.hospital':
       return [{ text: t('guide.building.hospital.1') }, { text: t('guide.building.hospital.2', { n: HEAL_MS / 60_000 }) }];
+    // ── 시나리오 7 ~ 9 — 첫 대장간 · 첫 태학 · 장터의 초기화 (2026-12-17 기획자) ──
     case 'building.forge':
-      return [{ text: t('guide.building.forge.1'), spot: 'craftDoor' }, { text: t('guide.building.forge.2'), spot: 'assignDoor' }];
+    case 'building.academy':
+      return [{ text: t(`guide.${id}.1`) }, { text: t(`guide.${id}.2`) }, ...go({ text: t(`guide.${id}.3`), spot: 'researchDoor' })];
+    case 'forge.room':
+    case 'academy.room':
+      return [{ text: t(`guide.${id}.1`) }, { text: t(`guide.${id}.2`) }, ...go({ text: t(`guide.${id}.3`), spot: 'startBtn' })];
+    case 'forge.started':
+      return [{ text: t('guide.forge.started.1', { n: forgeResearchMs(profile, forgeOf(profile).research?.startedAt ?? 0) / 60_000 }) }, { text: t('guide.forge.started.2') }];
+    case 'academy.started':
+      return [{ text: t('guide.academy.started.1', { n: researchMs(profile, academyOf(profile).research?.startedAt ?? 0) / 60_000 }) }, { text: t('guide.academy.started.2') }];
+    case 'town.forge':
+      return [{ text: t('guide.town.forge.1'), spot: 'forgeHot' }];
+    case 'town.academy':
+      return [{ text: t('guide.town.academy.1'), spot: 'academyHot' }];
+    case 'town.market':
+      return [{ text: t('guide.town.market.1'), spot: 'gate' }];
+    case 'main.market':
+      return [{ text: t('guide.main.market.1'), spot: 'marketHot' }];
+    case 'market.toReset':
+      return [{ text: t('guide.market.toReset.1'), spot: 'goodsDoor', home: true }];
+    // 둘째 장에서 `GoodsView`가 쪽을 넘긴다 — 제조 초기화는 둘째 쪽에 있다
+    case 'goods.reset':
+      return [
+        // 두루마리는 늘 문관 바로 위 — 가리킨 줄을 피해 올라가지 않는다 (2026-12-17 기획자)
+        { text: t('guide.goods.reset.1'), spot: 'resetAcademy', home: true },
+        { text: t('guide.goods.reset.2'), spot: 'resetForge', home: true },
+        { text: t('guide.goods.reset.3') },
+        { text: t('guide.goods.reset.4') },
+      ];
+    // 첫 제조 — 대장장이가 궁성의 선물을 말하고, 그 금화로 만든 병기를 사 본다. 그 뒤는 첫 전투 아이템의 길(`market.bought`)이 잇는다
+    case 'forge.first':
+      return [{ text: t('guide.forge.first.1') }, { text: t('guide.forge.first.2'), spot: 'homeBtn' }];
+    case 'craft.gift':
+      return [{ text: t('guide.craft.gift.1', { honor, n: FORGE_GIFT_GOLD }) }, { text: t('guide.craft.gift.2'), spot: 'mail' }];
+    case 'main.craft':
+      return [{ text: t('guide.main.craft.1'), spot: 'marketHot' }];
+    case 'market.toForged':
+      return [{ text: t('guide.market.toForged.1'), spot: 'itemsDoor', home: true }];
+    case 'items.forged': {
+      const item = itemById.get(firstForged(profile) ?? '');
+      const select = cueSelect(profile, 'forgedItem')!;
+      const at = opts.replay ? {} : { spot: 'forgedItem' as const, select };
+      return [{ text: t('guide.items.forged.1', { item: item ? itemName(item) : '' }), ...at }, { text: t('guide.items.forged.2'), ...at }];
+    }
+    // 첫 연구 — 그 책략을 익힌 장수가 있을 때만 장수 상세까지 이끈다
+    case 'research.done':
+      return [{ text: t('guide.research.done.1', { honor }) }, { text: t('guide.research.done.2') }];
+    case 'main.research':
+      return [{ text: t('guide.main.research.1'), spot: 'palace' }];
+    case 'officers.research':
+      return [{ text: t('guide.officers.research.1', { name: pickOfficerNameById(researchLesson(profile)?.officer ?? '', '') }), spot: 'researchRow', select: cueSelect(profile, 'researchRow')! }];
+    case 'card.research': {
+      const tactic = academyOf(profile).done[0]?.tactic ?? '';
+      const at = opts.replay ? {} : { spot: 'knownTactic' as const, select: `.ofcard [data-tactic="${tactic}"]` };
+      return [{ text: t('guide.card.research.1', { tactic: pickTacticNameById(tactic, '') }), ...at }, { text: t('guide.card.research.2'), ...at }];
+    }
+    case 'academy.nobody':
+      return [{ text: t('guide.academy.nobody.1') }, { text: t('guide.academy.nobody.2') }];
+    // 수성군의 책략 · 고유기술 방침 — 강화한 장수가 생긴 뒤 병영에서
+    case 'barracks.policy':
+      return [{ text: t('guide.barracks.policy.1') }, { text: t('guide.barracks.policy.2'), spot: 'prepareDoor' }];
+    case 'squads.policy':
+      return [{ text: t('guide.squads.policy.1'), spot: 'defenseDoor' }];
+    case 'squadEdit.policy':
+      return [{ text: t('guide.squadEdit.policy.1'), spot: 'toDeploy' }];
+    case 'garrison.more':
+      return [{ text: t('guide.garrison.more.1'), spot: 'policyNext' }];
+    case 'garrison.tactic':
+    case 'garrison.skill': {
+      const squad = profile.squads.find((s) => s.role === 'defense');
+      const open = squad && (id === 'garrison.tactic' ? tacticsTabOpen(profile, squad) : skillsTabOpen(squad));
+      return open || opts.replay
+        ? [{ text: t(`guide.${id}.1`) }, { text: t(`guide.${id}.2` as StringKey, { save: t('gp.save') }) }]
+        : [{ text: t(`guide.${id}.off`) }];
+    }
 
     // ── 1차 묶음 — 첫 판과 첫 레벨업까지 (2026-10-22 기획자) ──
     case 'barracks.intro':
@@ -754,6 +837,7 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
   // 우편함을 열어 둔 채 다음 말이 서지 않게
   'level.gift': '#frame [data-modal="mail"]', 'main.level': '#frame [data-modal="mail"]', 'city.giftGo': '#frame [data-modal="mail"]',
   'wire.gift': '#frame [data-modal="mail"]',
+  'main.craft': '#frame [data-modal="mail"]', 'forge.first': '#frame .cel-back', 'academy.nobody': '#frame .cel-back', 'officers.research': '#frame .ofcard',
 };
 
 /** **팝업 위에 서는 안내** — 그 팝업 안을 가리키는 안내(장수 상세). 평소의 내관은 팝업 아래다(`style.css`의 `.stw`) */
@@ -761,7 +845,7 @@ export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
   'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
   'card.emperor', 'collection.cardRegister', 'collection.cardComplete', 'storage.pick', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
   'defense.list', 'war.call', 'war.inbox',
-  'upgrade.pick', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick',
+  'upgrade.pick', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick', 'card.research',
 ]);
 
 /** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */
