@@ -113,6 +113,12 @@ export class DiceFx {
     this.paint();
   }
 
+  /** 끝까지 안 기다리고 걷는다 — 다시 보기를 멈출 때 */
+  stop(): void {
+    this.elapsed = -1;
+    this.root.classList.add('hidden');
+  }
+
   private paint(): void {
     const f = this.frame;
     const col = f % DICE_COLS;

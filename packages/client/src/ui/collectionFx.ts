@@ -215,16 +215,18 @@ export class CollectionFx {
       const cue = this.cues[this.sounded++]!;
       (cue.kind === 'title' ? this.onTitle : this.onOpen)?.();
     }
-    if (this.elapsed >= this.total) {
-      this.elapsed = -1;
-      this.stage.replaceChildren();
-      this.flights = [];
-      this.titles = [];
-      this.root.dataset.active = '';
-      for (const d of Object.values(this.decks)) d.dataset.live = '';
-      return;
-    }
+    if (this.elapsed >= this.total) { this.stop(); return; }
     this.draw();
+  }
+
+  /** 장면을 걷는다 — 다 돌았을 때 · 다시 보기를 멈출 때 */
+  stop(): void {
+    this.elapsed = -1;
+    this.stage.replaceChildren();
+    this.flights = [];
+    this.titles = [];
+    this.root.dataset.active = '';
+    for (const d of Object.values(this.decks)) d.dataset.live = '';
   }
 
   /**

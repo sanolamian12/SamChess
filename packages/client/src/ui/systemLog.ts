@@ -161,6 +161,21 @@ export class SystemLog {
     this.more.classList.toggle('hidden', this.queue.length > 0 || this.history.length === 0);
   }
 
+  /**
+   * 멈춘 장면의 말 — 기록을 거기까지로 맞추고, 그 수의 줄을 **그대로 세워 둔다** (2026-12-17, 다시 보기의 한 수씩 놓아 보기).
+   * `update()`를 안 부르는 동안은 걷히지 않고, 다시 흐르기 시작하면 제 수명대로 걷힌다.
+   */
+  still(history: readonly LogLine[], lines: readonly LogLine[]): void {
+    this.toggleHistory(false);
+    this.queue = [];
+    this.waitMs = 0;
+    for (const s of this.shown) s.el.remove();
+    this.shown = [];
+    this.history = history.slice(0, history.length - lines.length);
+    for (const line of lines) this.emit(line);
+    this.more.classList.toggle('hidden', this.history.length === 0);
+  }
+
   /** 아직 못 내보낸 줄 수. 연출을 대화보다 앞세우지 않으려고 씬이 들여다본다. */
   get pending(): number { return this.queue.length; }
 

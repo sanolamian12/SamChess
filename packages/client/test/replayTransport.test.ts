@@ -94,3 +94,72 @@ test('정찰은 짧은 마감으로 선다 — 비워 보내면 재생기가 영
   assert.equal(t.current.phase, 'scout', '열자마자 배치를 기록대로 마친다');
   assert.deepEqual(scouts, [REPLAY_SCOUT_MS]);
 });
+
+// ── 한 수씩 놓아 보기 (2026-12-17 기획자) ──────────────────────
+
+/** 몇 통 흘려 둔 판 */
+function started(rec: DefenseReplay, sends: number): { t: ReplayTransport; msgs: ServerMsg[] } {
+  const msgs: ServerMsg[] = [];
+  const t = new ReplayTransport(rec);
+  t.open((m) => { msgs.push(m); });
+  for (let i = 0; i < sends; i++) t.ready();
+  return { t, msgs };
+}
+
+test('멈추고 앞으로만 놓아도 끝 상태가 서버 재생과 같다 — 되돌아오면 지나온 장면 그대로다', () => {
+  const rec = recordSiege(5);
+  const server = replayLocalMatch({ matchId: `siege-${rec.seed}`, mode: rec.mode, seed: rec.seed, humanSide: 'P1', rosters: rec.entries, deploy: null, aiDeploy: null, humanIntents: rec.intents });
+  assert.ok(server.ok);
+  const { t } = started(rec, 1);
+  const seen = [t.pause()];
+  for (let f = t.forward(); f; f = t.forward()) {
+    assert.ok(f.lines.length > 0 || f.events.some((e) => e.e.startsWith('duel') || e.e === 'challengeOffered'), '한 수마다 남는 것이 있다');
+    seen.push(f);
+  }
+  assert.ok(seen.length > 10, `놓아 본 수가 너무 적다 (${seen.length})`);
+  assert.equal(t.canForward, false);
+  assert.equal(summary(t.current), summary(server.ok ? server.state : t.current));
+  // 기록은 수마다 그 줄만큼만 는다
+  seen.slice(1).forEach((f, i) => assert.equal(f.history.length, seen[i]!.history.length + f.lines.length));
+  for (let i = seen.length - 2; i >= 0; i--) assert.equal(t.back()!.state, seen[i]!.state);
+  assert.equal(t.canBack, false);
+  assert.equal(t.back(), null);
+  assert.equal(t.current.phase, 'scout', '첫 수 앞은 싸움이 시작되기 전의 판이다');
+});
+
+test('수비군의 한 차례는 이동과 공격이 따로 놓인다 — 한 장면에 두 수가 겹치지 않는다', () => {
+  const { t } = started(recordSiege(5), 1);
+  t.pause();
+  let moves = 0; let attacks = 0;
+  for (let f = t.forward(); f; f = t.forward()) {
+    const walked = f.events.some((e) => e.e === 'moved' && !e.pushed);
+    const struck = f.events.some((e) => e.e === 'attacked');
+    assert.ok(!(walked && struck), '걸음과 공격이 한 장면에 묶였다');
+    moves += walked ? 1 : 0; attacks += struck ? 1 : 0;
+  }
+  assert.ok(moves > 0 && attacks > 0, '걸음도 공격도 있는 판이어야 검사가 뜻이 있다');
+});
+
+test('되짚다가 다시 틀면 서 있던 수의 다음부터 흐르고, 통을 이어 붙인 판이 그대로다', () => {
+  const rec = recordSiege(5);
+  const { t, msgs } = started(rec, 40);
+  t.pause(); t.back(); const here = t.back()!;
+  const from = msgs.length;
+  const total = here.state.log.length;
+  while (t.current.phase !== 'finished' && !t.exhausted) t.ready();
+  const after = msgs.slice(from).flatMap((m) => (m.t === 'sync' ? m.events : []));
+  assert.equal(total + after.length, t.current.log.length, '빠지거나 겹친 이벤트가 없다');
+  assert.equal(summary(t.current), summary(watch(new ReplayTransport(rec))));
+});
+
+test('끊긴 기록의 끝도 되짚을 수 있고, 다시 끝에 닿으면 또 알린다', () => {
+  const rec = recordSiege(5);
+  let told = 0;
+  const t = new ReplayTransport({ ...rec, intents: rec.intents.slice(0, Math.floor(rec.intents.length / 2)) }, () => { told += 1; });
+  const end = summary(watch(t));
+  assert.ok(t.back());
+  assert.equal(t.exhausted, false);
+  for (let i = 0; i < 50; i++) t.ready();
+  assert.equal(summary(t.current), end);
+  assert.equal(told, 2);
+});

@@ -55,7 +55,7 @@
 import { combatantById, skillById, tacticById } from '@samchess/data';
 import { advanceTime, apply, validate } from './battle.ts';
 import { aimingSpec } from './effects.ts';
-import { policyTurn } from './policy.ts';
+import { policyTurn, type TurnStep } from './policy.ts';
 import { autoDuel, chooseChallenge } from './duelAi.ts';
 import { attackCells, getPiece, legalMoves } from './pieces.ts';
 import {
@@ -85,21 +85,25 @@ export function idleTurn(state: BattleState): { state: BattleState; events: Batt
  * `duels`가 켜져 있으면 차례 맨 앞에 **일기토 · 설전을 걸지** 본다(GDD §3.11 · `duelAi.ts`). 걸면 대결 단계에서 **멈추고 돌아온다** —
  * 받는 쪽의 답과 패는 판정 주체가 넣고, 대결이 끝나 `control`로 돌아오면 **이 함수를 다시 부른다**(신청자의 차례가 이어진다, R17).
  * 기본은 꺼짐 — 사람과 두는 AI 대전은 화면이 대결에 답할 수 있게 된 뒤(설계서 §8 단계 3)에 켠다. 지금 켜는 것은 `autoBattle`이다.
+ *
+ * `onStep`은 **들여다보기만 하는 통로**다 (2026-12-17, 수성 기록의 다시 보기) — 한 차례 안의 수(고유기술 · 이동 · 공격)마다 그 수를 둔 뒤의
+ * 판을 알린다. 무엇을 둘지에는 닿지 않는다 — 있으나 없으나 같은 판이 나온다(`replayTransport.test.ts`가 끝 상태로 본다).
  */
-export function takeTurn(state: BattleState, opts: { duels?: boolean } = {}): { state: BattleState; events: BattleEvent[] } {
+export function takeTurn(state: BattleState, opts: { duels?: boolean; onStep?: TurnStep } = {}): { state: BattleState; events: BattleEvent[] } {
   if (state.phase !== 'control' || !state.activeUnit) {
     throw new Error(`AI는 제어 단계에서만 움직인다 (현재 ${state.phase})`);
   }
   const unitId = state.activeUnit;
   const side = controllingSide(state, state.units[unitId]!);
   // 방침이 실린 진영(공성전의 수비군)은 방침이 둔다 — 조종당한 장수는 아래의 「가까운 적」 그대로다
-  if (state.policy?.[side] && !state.units[unitId]!.control) return policyTurn(state);
+  if (state.policy?.[side] && !state.units[unitId]!.control) return policyTurn(state, opts.onStep);
 
   let s = state;
   const events: BattleEvent[] = [];
   const push = (r: { state: BattleState; events: BattleEvent[] }) => {
     s = r.state;
     events.push(...r.events);
+    opts.onStep?.(r);
   };
 
   // 0. 일기토 · 설전 — 고유기술과 같은 칸(R3). 걸면 대결이 끝날 때까지 여기서 멈춘다

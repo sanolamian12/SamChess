@@ -9979,11 +9979,43 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 /* 다시 보기 — 관전이라 [나가기]가 없다. 그 자리(머리 줄, 기어 왼쪽)에 같은 문 그림으로 [목록으로]가 서고, 끝나면 판 가운데에 한 줄과 함께 크게 선다 */
 #frame.battle:has(.dfr-bar) #bexit { display: none; }
 #frame.battle:has(.dfr-bar) #bhead .gear { margin-left: auto; }
-.dfr-bar { position: absolute; z-index: 40; font-family: var(--serif); text-align: center; }
-.dfr-bar[data-end=""] { top: 0; right: 3.45rem; height: var(--bhead-h); display: flex; align-items: center; }
-.dfr-bar:not([data-end=""]) { left: 8%; right: 8%; top: 46%; translate: 0 -50%; display: flex; flex-direction: column; align-items: center; gap: .7rem; padding: 1rem 1rem .9rem; background: #1a120ce6; border: 2px solid #b08a4a; border-radius: .3rem; box-shadow: 0 .4rem 1rem #000a; }
-.dfr-end { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; color: #f4ecd8; word-break: keep-all; }
-.dfr-bar .btn.primary { margin: 0; min-width: 12rem; min-height: 3rem; font-size: 1.17rem; font-weight: 700; white-space: nowrap; border: solid transparent; border-width: 0 1.2rem; border-image: url(ui/btn-primary.png) 0 11% fill; background: none; color: #f4ecd8; }
+/* 단추가 다섯이라 게임 이름이 좁다 — 가장 긴 언어(몽골어)가 꺾쇠에 안 닿는 크기로, 언어마다 같게 */
+#frame.battle:has(.dfr-bar) #bhead .brand { font-size: .9rem; letter-spacing: 0; white-space: nowrap; }
+/* 정찰의 단추 · 「N초 전」은 관전에 쓸 데가 없다 — 2초 뒤 저절로 싸움이 열린다 (2026-12-17 기획자) */
+#frame.battle:has(.dfr-bar) :is(#ctx-prep, #prepcount, #prepshade) { display: none; }
+.dfr-bar { position: absolute; z-index: 40; top: 0; right: 3.45rem; height: var(--bhead-h); display: flex; align-items: center; gap: .12rem; }
+/* 대결 층(`#duel`)은 화면을 다 덮는다 — 머리 줄은 비워 둬야 일기토 중에도 넘기고 나갈 수 있다. 판 색은 여기서도 우리 성(북군)이 파랑이다 */
+#frame.battle:has(.dfr-bar) #duel { top: var(--bhead-h); }
+#frame.battle:has(.dfr-bar) .dl-side[data-side="P1"] { border-image-source: url(duel/panel-p2.png); }
+#frame.battle:has(.dfr-bar) .dl-side[data-side="P2"] { border-image-source: url(duel/panel-p1.png); }
+/* 한 수 앞뒤 · 자동 재생 — 겹 꺾쇠는 아래를 보는 그림을 눕힌다. 꺼진 것은 잿빛 */
+.dfr-step > img { rotate: 90deg; scale: .78; filter: drop-shadow(0 1px 2px #000a); }
+.dfr-next > img { rotate: -90deg; }
+.dfr-step:disabled, .dfr-auto:disabled { filter: none; }
+.dfr-step:disabled > img { filter: grayscale(1) brightness(.75); opacity: .4; }
+.dfr-auto > img { border-radius: 50%; }
+.dfr-auto[aria-pressed="false"] > img { filter: grayscale(1) brightness(.8); }
+.dfr-auto:disabled > img { opacity: .45; }
+/* 끝 팝업 — 순서 판의 나무 판을 화면 폭의 60%로 (2026-12-17 기획자). 높이는 글 자리가 정한다 — 열 언어에서 가장 긴 글의 줄 수(`--dfr-lines`, `replay_ux`가 잰다)로 못 박고 짧은 글은 그 가운데에 선다. 그림의 나무 테가 `border-width`이고 귀퉁이 장식은 안쪽으로 내려와 그려진다.
+   글 자리의 위 · [목록으로]의 좌 · 우 · 아래 · 둘 사이가 모두 `--dfr-gap` 하나다 */
+.dfr-done {
+  --dfr-gap: 1rem; --dfr-lines: 3; position: absolute; z-index: 40; left: 20%; width: 60%; top: 50%; translate: 0 -50%; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--dfr-gap); padding: var(--dfr-gap); font-family: var(--serif); text-align: center;
+  border-style: solid; border-color: transparent; border-width: 1.4rem 1.3rem 1.2rem; border-image: url(ui/panel-battle-order.png) 125 66 68 66 fill / 4.6rem 2.45rem 2.5rem;
+  filter: drop-shadow(0 .4rem .7rem #000a);
+}
+.dfr-end { margin: 0; height: calc(var(--dfr-lines) * 1.45em); display: grid; align-items: center; font-size: 1.2rem; font-weight: 700; line-height: 1.45; color: #f4ecd8; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+html:is([data-lang="ja"], [data-lang^="zh"]) .dfr-end { word-break: normal; }   /* 띄어쓰기가 없는 말 — 줄마다 고르게 나눈다 */
+.dfr-done .btn.primary { margin: 0; width: 100%; min-height: 3rem; padding: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; border: solid transparent; border-width: 0 1.2rem; border-image: url(ui/btn-primary.png) 0 11% fill; background: none; color: #f4ecd8; }
+/* 정보 줄의 SP 불꽃 · 컬렉션 상자도 우리 성(북군)이 파랑이다 */
+#frame.battle:has(.dfr-bar) .gi-ic[data-ic="sp-north"] { background-image: url(ui/gi/sp-south.png); }
+#frame.battle:has(.dfr-bar) .gi-ic[data-ic="sp-south"] { background-image: url(ui/gi/sp-north.png); }
+#frame.battle:has(.dfr-bar) .cfx-deck[data-side="P2"] img { content: url(ui/gi/collection-south.png); }
+#frame.battle:has(.dfr-bar) .cfx-deck[data-side="P1"] img { content: url(ui/gi/collection-north.png); }
+#frame.battle:has(.dfr-bar) .cfx-pop[data-side="P2"] .cfx-pop-title { color: #1a4290; }
+#frame.battle:has(.dfr-bar) .cfx-pop[data-side="P1"] .cfx-pop-title { color: #8e1f14; }
+#frame.battle:has(.dfr-bar) .cfx-heading[data-side="P2"] { color: #1b2c5c; }
+#frame.battle:has(.dfr-bar) .cfx-heading[data-side="P1"] { color: #8e1c1c; }
 
 /* 우편함 · 우편 한 통 · 지난 설명은 화면(`.scr`) 밖 — `App`의 `HeadToolsLayer`가 띄운다(2026-10-23) — 이라 `.scr`의 글꼴을 못 물려받는다. 메인 안에서 뜨던 때와 같은 글꼴로 */
 .modal.mail-modal, .mail-detail-back, .modal.gdr-modal { font-family: var(--serif); }

@@ -738,8 +738,11 @@ function castleOf(state: BattleState, side: Side): Vec2[] {
   return state.terrain.filter((t) => t.fort?.side === side).map((t) => t.pos);
 }
 
+/** 한 차례 안의 수 하나를 둔 뒤 — 들여다보기만 한다(`takeTurn`의 `onStep`) */
+export type TurnStep = (step: { state: BattleState; events: BattleEvent[] }) => void;
+
 /** 방침이 실린 진영의 한 차례. 부르는 자리는 `takeTurn` 하나다 */
-export function policyTurn(state: BattleState): { state: BattleState; events: BattleEvent[] } {
+export function policyTurn(state: BattleState, onStep?: TurnStep): { state: BattleState; events: BattleEvent[] } {
   const unitId = state.activeUnit!;
   const side = controllingSide(state, state.units[unitId]!);
   const policy: DefensePolicy = state.policy![side]!;
@@ -751,6 +754,7 @@ export function policyTurn(state: BattleState): { state: BattleState; events: Ba
     const r = apply(s, side, intent);
     s = r.state;
     events.push(...r.events);
+    onStep?.(r);
   };
   const strike = (only?: ReadonlySet<UnitId>): boolean => {
     const targets = pickTargets(s, unitId, only);

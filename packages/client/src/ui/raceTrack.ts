@@ -135,6 +135,17 @@ export class RaceTrack {
     root.append(this.lane);
   }
 
+  /**
+   * 멈춘 장면 (2026-12-17, 다시 보기의 한 수씩 놓아 보기) — 경주 없이 모두를 제자리로 세우고(축은 대부분이 드는 가장 좁은 것), 그 수를 둔 장수에게 네온을 준다.
+   * `undefined`면 다시 달린다.
+   */
+  still(unit: UnitId | null | undefined): void {
+    this.held = unit !== undefined;
+    this.step = 'idle';
+    this.arrivedUnit = unit ?? null;
+  }
+  private held = false;
+
   /** 매 프레임 불린다 */
   refresh(state: BattleState, displayTime: number, busy: boolean, focused: UnitId | null): void {
     const lang = currentLang();
@@ -147,7 +158,11 @@ export class RaceTrack {
     const lag = Math.max(0, state.time - displayTime);
     const frameNow = performance.now();
     // 걸음 — 시계가 뒤쫓아야 하면 경주(준비부터), 따라잡았고 차례가 있으면 도착
-    if (lag > 0) {
+    if (this.held) {
+      // 멈춘 장면 — 걸음이 없다. 열에 여덟이 드는 축으로 — 3일 축에서는 기물이 결승선에 뭉쳐 차례를 못 읽는다
+      const wts = Object.values(state.units).filter((x) => x.alive).map((x) => x.wt).sort((a, b) => a - b);
+      this.span = this.spanTarget = Math.max(100, spanFor(wts[Math.ceil(wts.length * 0.8) - 1] ?? RACE_WT_MAX));
+    } else if (lag > 0) {
       // 새 경주는 앞 장수의 연출이 다 끝난 뒤에 연다 — 그동안은 도착 장면(네온 · 0.2일 축) 그대로
       // 다음 차례가 정해진 통이어야 한다 — 차례를 마친 직후 잠깐 「차례 없음 · 1 남음」 통이 지나가는데 거기서 열면 축을 그 1로 잡는다
       if ((this.step === 'idle' || this.step === 'arrived') && !busy && state.activeUnit) {
@@ -229,7 +244,7 @@ export class RaceTrack {
         this.runners.set(id, r);
       }
       // 축을 당기는 동안 오른쪽으로 밀리는 것은 되돌아가는 걸음이 아니다
-      if (!zooming && x - r.x > BACK_JUMP) {
+      if (!zooming && !this.held && x - r.x > BACK_JUMP) {
         r.el.classList.remove('rt-back');
         void r.el.offsetWidth;
         r.el.classList.add('rt-back');
@@ -238,7 +253,7 @@ export class RaceTrack {
       }
       // 뒤뚱 — 결승선 쪽으로 나아가는 동안만(2차, 2026-12-02 기획자). 시계는 화면의 것이다(엔진 밖)
       const now = performance.now();
-      if (!zooming && x < r.x - 1e-5) r.movedAt = now;
+      if (!zooming && !this.held && x < r.x - 1e-5) r.movedAt = now;
       r.el.dataset.run = now - r.movedAt < RUN_HOLD_MS ? '1' : '0';
       r.x = x;
       r.wt = wt;

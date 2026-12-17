@@ -189,6 +189,37 @@ export class Playback {
   /** 배치를 건너뛰고 정찰부터 연 판(대전 전부 — AI 2026-11-27 · 사람 2026-12-15) — 컬렉션 발동 장면 · 동점 주사위가 정찰이 열릴 때 돈다 */
   get skippedDeploy(): boolean { return this.transport.skippedDeploy ?? false; }
 
+  /**
+   * 멈춰 있는가 — 다시 보기에서 한 수씩 놓아 보는 중 (2026-12-17 기획자, `ReplayTransport.pause`). 시간도 걸음도 안 흐르고,
+   * 판은 `freeze()`가 준 그 장면 그대로다.
+   */
+  frozen = false;
+
+  /** 이 장면에 멈춰 선다 — 도착해 있던 통 · 남은 연출 · 마감을 버린다. 멈춘 채 다시 부르면 장면만 갈린다 */
+  freeze(state: BattleState): void {
+    this.frozen = true;
+    this.inbox.length = 0;
+    this.holdMs = 0;
+    this.waitMs = 0;
+    this.settlePending = false;
+    this.asked = false;
+    this.deadlineMs = null;
+    this.close = null;
+    this.state = state;
+    this.displayTime = state.time;
+    // 놓아 보는 화면은 「상대가 둔 수」와 같은 꼴이다 — 끝난 판도 여기서는 끝이 아니라 마지막 한 장면이다
+    this.phase = state.phase === 'deploy' || state.phase === 'scout' ? 'scouting' : 'aiThinking';
+  }
+
+  /** 멈춘 장면의 다음부터 다시 흐른다 */
+  thaw(): void {
+    if (!this.frozen) return;
+    this.frozen = false;
+    // 정찰에 멈춰 있었으면 남은 준비 시간 없이 곧장 연다 — 이미 다 본 판이다
+    if (this.phase === 'scouting') { this.endScout(); return; }
+    this.settle();
+  }
+
   /** 연출에 필요한 시간을 알린다. `onChange` 안에서 화면이 부른다. */
   hold(ms: number): void {
     if (ms > 0) this.holdMs = Math.max(this.holdMs, ms);
@@ -255,7 +286,7 @@ export class Playback {
 
   /** 매 프레임 호출한다. `deltaMs`는 실시간 경과. */
   update(deltaMs: number): void {
-    if (this.phase === 'finished') return;
+    if (this.phase === 'finished' || this.frozen) return;
 
     // 연출 중에는 아무것도 진행하지 않는다 — 절대시간도, 마감 시계도.
     // **통은 그동안에도 도착한다.** 다 돌고 나면 쌓인 것부터 꺼낸다.

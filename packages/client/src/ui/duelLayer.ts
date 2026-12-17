@@ -51,6 +51,8 @@ export interface DuelHandlers {
 const END_MS = DUEL_END_MS;
 /** 끝 장면 마지막의 걷힘 — 층 전체가 이만큼 서서히 사라진다(「딱 끊긴다」 2026-11-06 기획자). `style.css`의 `dl-close`와 같은 값 */
 const CLOSE_MS = 700;
+/** 멈춘 장면의 연출은 이만큼 전에 시작한 것으로 친다 — 떠오름 · 섬광이 다 끝난 모습으로 선다 */
+const STILL_AGO_MS = 60_000;
 /** 합 번호가 바뀐 뒤 머리가 반짝이는 길이 — `style.css`의 `dl-flash`와 같은 값 */
 const FLASH_MS = 700;
 /** 결과 효과음 · 목소리를 공개 소리 뒤로 미는 시간 — 두 패가 가운데서 부딪히는 때(`.dl-fx`의 0.25초 + 반쯤) */
@@ -195,7 +197,7 @@ export class DuelLayer {
           : { kind: e.kind, challenger: e.by, defender: e.to, step: 'round', round: 1, holder: e.to, picks: {}, auto: {}, history: [] };
         d = this.last;
         this.ending = null;
-        playChallengeSound();
+        if (!this.quiet) playChallengeSound();
       } else if (e.e === 'challengeAnswered') {
         stopChallengeSound();
       } else if (e.e === 'duelRound' && d) {
@@ -206,24 +208,59 @@ export class DuelLayer {
         this.linger = { duel: duelKey(d), reveal: this.reveal, until: this.now() + lineAppear(d.kind) + LINE_STAY_MS };
         this.talk = d.kind === 'debate' ? { duel: duelKey(d), at: this.now(), lines: talkLines(state, side, d, e.holder, e.picks, e.result) } : null;
         held += DUEL_REVEAL_MS;
-        playSfx('duel_reveal');
-        this.roundVoice(state, side, d.kind, e.holder, e.result);
+        if (!this.quiet) {
+          playSfx('duel_reveal');
+          this.roundVoice(state, side, d.kind, e.holder, e.result);
+        }
       } else if (e.e === 'duelEnded') {
         stopChallengeSound();
-        if (e.reason === 'refused') playSfx('duel_refuse');
+        if (e.reason === 'refused' && !this.quiet) playSfx('duel_refuse');
         this.ending = { ...this.endText(state, side, e.kind, e.reason, e.winner ?? null), until: 0 };
         if (d) {
           const leftSide = state.units[leftOf(state, side, d)]?.side;
           this.pendingScene = { duel: duelKey(d), n: sceneOfEnd(e.winner ? e.winner === leftSide : null), at: this.now() + held, fade: SCENE_IN_SLOW_MS, flashDelay: 0 };
         }
         // 결판이 나면 함성 — 승패 그림과 같은 때(마지막 공개 뒤)
-        setTimeout(() => playSfx('duel_cheer'), held);
+        if (!this.quiet) setTimeout(() => playSfx('duel_cheer'), held);
         held += END_MS;
       }
     }
     if (this.ending && this.ending.until === 0) this.ending.until = this.now() + held;
-    if (held > 0) this.hold(held);
+    if (held > 0 && !this.quiet) this.hold(held);
   }
+
+  /**
+   * 멈춘 장면 (2026-12-17, 다시 보기의 한 수씩 놓아 보기) — 앞의 연출을 다 걷고, 그 걸음(신청 · 합 · 결판)의 마지막 모습을 세워 둔다. 소리도 카운트도 없다.
+   */
+  still(state: BattleState, side: Side | null, events: readonly BattleEvent[]): void {
+    stopChallengeSound();
+    this.last = null; this.reveal = null; this.ending = null; this.linger = null; this.talk = null;
+    this.scene = null; this.pendingScene = null; this.hit = null; this.shownStat = null; this.lastKey = '';
+    this.quiet = true; this.stilled = true;
+    this.events(state, side, events);
+    this.quiet = false;
+    this.hit = null;
+    this.linger = null;
+    this.settleStill(this.now() - STILL_AGO_MS);
+  }
+
+  /** 떠오름 · 섬광이 다 끝난 모습으로, 걷히지 않게 */
+  private settleStill(settled: number): void {
+    // 결판이 난 걸음은 결판을 보인다 — 마지막 합은 그 앞 수에서 이미 보았다(한 통에 함께 왔으면 전투 기록에도 결판이 남는다)
+    if (this.ending) { this.reveal = null; this.ending.until = Infinity; this.endShown = { text: this.ending.text, at: settled }; }
+    if (this.pendingScene) { this.scene = { ...this.pendingScene, at: settled }; this.pendingScene = null; }
+    if (this.scene) this.scene.at = settled;
+    if (this.reveal) this.reveal.until = Infinity;
+  }
+
+  /** 멈춘 장면을 걷는다 — 다시 흐른다 */
+  resume(): void {
+    this.reveal = null; this.ending = null; this.talk = null;
+    this.stilled = false;
+    this.lastKey = '';
+  }
+  private quiet = false;
+  private stilled = false;
 
   /** 매 프레임 — 걸음이 바뀌었으면 다시 짓고, 아니면 카운트 숫자만 고친다 */
   refresh(state: BattleState, side: Side | null, phase: PlaybackPhase, remainingMs: number | null, busy: boolean): void {
@@ -312,7 +349,9 @@ export class DuelLayer {
     const [left, right] = meFirst ? [challenger, defender] : [defender, challenger];
     const stage = el('div', 'dl-stage');
     stage.style.backgroundImage = `url(duel/bg-${d.kind}.jpg)`;
-    const head = text('div', 'dl-round', t('duel.round', { n: Math.min(d.round, FORMULA.duelRounds), max: FORMULA.duelRounds }));
+    // 멈춘 장면은 보고 있는 그 합의 번호다 — 판은 공개와 함께 이미 다음 합으로 넘어가 있다
+    const roundNo = this.stilled && this.reveal ? this.reveal.round : d.round;
+    const head = text('div', 'dl-round', t('duel.round', { n: Math.min(roundNo, FORMULA.duelRounds), max: FORMULA.duelRounds }));
     // 합 번호가 갱신될 때마다 한 번 반짝 — 다시 지어도 그 자리부터 이어 돈다(음수 지연)
     const fk = `${d.challenger}>${d.defender}:${d.kind}:${d.round}`;
     if (this.flash.key !== fk) this.flash = { key: fk, at: this.now() };

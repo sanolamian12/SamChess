@@ -25,6 +25,7 @@ import {
 import type { BoardDims } from './layout.ts';
 import { Playback } from './playback.ts';
 import type { RoomClose } from './transport.ts';
+import type { StillFrame } from './replayTransport.ts';
 import { FRAME_H, FRAME_SIZE, FRAME_W, POSE, PoseDirector, type GlintKind, type SoundCue } from './poses.ts';
 import { CameraRig, FOCUS_CELLS, GUIDE_FOLLOW_PER_SEC, SCALE_FIT, SCALE_FOCUS, viewOf, type CameraCue, type View } from './camera.ts';
 import {
@@ -523,7 +524,8 @@ export class BattleScene extends Phaser.Scene {
     this.popup = new UnitPopup(document.getElementById('unitpop')!, this.tip);
     // 장수 카드(네 곳이 함께 쓴다)의 기물 색 · 고유기술 라벨 → 고유기술 팝업(발동 영상 없음, 105쪽)
     configureOfficerCard({
-      humanSide: side, openSkill: (skillId) => { this.tip.hide(); this.skillPop.show(skillId); },
+      // 관전이면 보는 쪽(다시 보기는 방어자)이 아군 색이다 — 비워 두면 남군을 아군으로 칠해 차례 줄과 반대가 됐다(2026-12-17 기획자)
+      humanSide: side ?? this.playback.viewSide, openSkill: (skillId) => { this.tip.hide(); this.skillPop.show(skillId); },
       // 배지는 연출이 붙이는 순간에 붙는다 (2026-10-09, `poses.ts`의 `RevealCue`)
       veil: (unitId) => this.poses.statusVeil(unitId as UnitId),
       // HP 게이지도 판과 같은 때에 — 맞는 자세가 뜨는 순간 줄어든다(2026-11-10 기획자)
@@ -622,6 +624,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    if (this.playback.frozen) { this.updateStill(delta); return; }
     // 고유기술 연출 중에는 **판을 멈춘다** — 시간도 흐르지 않고 입력도 받지 않는다.
     // 고유기술은 턴을 소비하지 않으므로(GDD §3.4) 연출이 끝나면 곧바로 이동·행동이 이어진다.
     // 컬렉션 발동 장면도 판을 멈춘다 — 준비 시간은 장면이 끝난 뒤부터 센다(마감에 장면 길이가 들어 있다, `timing.ts`)
@@ -1047,6 +1050,16 @@ export class BattleScene extends Phaser.Scene {
     //    후보가 판 끝까지 퍼진다(6단계 확정 3). 팝업을 닫으면 곧바로 풀려 아래 규칙으로 돌아간다(내 차례 장수면 다시 가운데).
     const picked = this.selected && !isPrepPhase(this.playback.phase) ? this.state.units[this.selected] : undefined;
     if (picked?.alive) return { ...near(picked.pos), lean: POPUP_LEAN };
+    // 4¼. 멈춘 장면 — 그 수를 둔 장수를 비춘다. 닿은 자리가 멀면(세 칸 넘게) 판 전체 (다시 보기, 2026-12-17)
+    if (this.playback.frozen) {
+      const by = this.actor && !isPrepPhase(this.playback.phase) ? this.state.units[this.actor] : undefined;
+      if (!by) return FIT_CUE;
+      const far = [...this.stillPose.keys(), ...(this.aimedAt ? [this.aimedAt] : [])].some((id) => {
+        const p = this.state.units[id]!.pos;
+        return Math.max(Math.abs(p.x - by.pos.x), Math.abs(p.y - by.pos.y)) > 3;
+      });
+      return far ? FIT_CUE : near(by.pos);
+    }
     // 4½. 순서 트랙이 달리는 동안(시계가 다음 차례 시각을 뒤쫓는 중)은 카메라가 **그 자리에 머문다** — 트랙의 기물이 결승선에
     //     닿은 뒤에 그 장수에게 간다 (5차, 2026-12-03 기획자 — 엔진은 다음 차례를 이미 정해 두어 카메라가 트랙보다 먼저 가 있었다)
     //     결승선 판독(트랙 축을 0.5일로 당기는 것)이 끝나 차례 연출(`pendingGrant`)을 띄울 때까지도 머문다
@@ -1459,7 +1472,9 @@ export class BattleScene extends Phaser.Scene {
       if (this.hiddenUnits.has(unit.id)) { view.container.setVisible(false); continue; }
       // 쓰러진 유닛도 **점멸이 끝날 때까지는 남는다.** 엔진은 이미 죽었다고 하지만
       // 화면은 피격 칸을 세 번 깜빡인 뒤에 치운다 (기획자 확정 2026-08-11).
-      if (!unit.alive && !this.poses.isFading(unit.id)) {
+      // 멈춘 장면에서는 그 수에 쓰러진 장수를 흐리게 남긴다 — 무엇이 맞았는지 빈 칸이 되지 않게 (2026-12-17)
+      const fallen = !unit.alive && this.stillPose.has(unit.id);
+      if (!unit.alive && !fallen && !this.poses.isFading(unit.id)) {
         view.container.setVisible(false);
         this.burnViews.get(unit.id)?.destroy();
         this.burnViews.delete(unit.id);
@@ -1471,7 +1486,7 @@ export class BattleScene extends Phaser.Scene {
       const p = cellCenter(at.x, at.y, this.board);
       if (!this.retreated.has(unit.id)) view.container.setPosition(p.x, p.y);
       view.container.setVisible(true);
-      view.container.setAlpha(this.poses.alphaOf(unit.id));
+      view.container.setAlpha(fallen ? 0.45 : this.poses.alphaOf(unit.id));
       /*
        * **시전 중에는 책략 자세로 서 있는다** (기획자 지정 2026-09-07).
        *
@@ -1484,7 +1499,7 @@ export class BattleScene extends Phaser.Scene {
        * 그림이 떠야지 책략 자세로 맞고 있으면 안 된다.
        */
       const posed = this.poses.frameOf(unit.id);
-      const frame = posed === POSE.idle && unit.casting ? POSE.cast : posed;
+      const frame = this.stillPose.get(unit.id) ?? (posed === POSE.idle && unit.casting ? POSE.cast : posed);
       view.portrait.setFrame(frame);
       /*
        * **움직이는 장수는 한 층 위에** (2026-11-16 기획자). 치켜든 무기가 머리 위 여백으로 칸 위에 나가는데,
@@ -2189,7 +2204,8 @@ export class BattleScene extends Phaser.Scene {
       this.state.phase === 'control' || deploy ? this.playback.remainingSec : null);
     // 트랙에는 「연출 중」만 알린다 — 차례 연출을 미루느라(`grantSince`) · 축을 벌리느라 붙든 것은 연출이 아니다
     this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy && !this.grantSince, this.selected);
-    this.turnLine.refresh(this.state, this.playback.phase);
+    // 멈춘 장면은 그 수를 둔 장수의 차례다 — 공격을 마친 판에는 이미 차례가 없다
+    this.turnLine.refresh(this.state, this.playback.phase, this.playback.frozen ? this.actor : undefined);
     this.boardSp.refresh(this.state);
 
     // 장수 팝업 (6단계) — 판 오른쪽 가운데. 그 장수가 화면 오른쪽 절반에 있으면 왼쪽 가운데로 비켜 선다
@@ -2468,6 +2484,75 @@ export class BattleScene extends Phaser.Scene {
     if (this.views.size > 0) this.syncUnits();
   }
 
+  // ── 멈춘 장면 — 한 수씩 놓아 보기 (2026-12-17 기획자, 수성 기록의 다시 보기) ──────────
+
+  /**
+   * 그 수의 자세 — 친 장수는 공격, 건 장수는 책략, 맞은 장수는 피격 그림으로 **서 있다.** 움직임이 없으므로 자세가 「무슨 수였나」를 말한다.
+   * 멈춰 있지 않으면 비어 있다
+   */
+  private readonly stillPose = new Map<UnitId, number>();
+
+  /** 이 장면에 멈춰 선다 — 돌던 연출을 전부 걷고 그 수를 둔 뒤의 판을 그대로 그린다. 멈춘 채 다시 부르면 다음 장면으로 갈린다 */
+  showStill(f: StillFrame): void {
+    this.playback.freeze(f.state);
+    // 곡은 지금 것을 그대로 — 수를 넘길 때마다 배치곡 · 전투곡 · 대결곡이 갈리면 어수선하다
+    this.lastPhase = this.playback.phase;
+    this.state = f.state;
+    this.finishing = false;
+    this.fx.stop();
+    this.collectionFx.stop();
+    this.dice.stop();
+    for (const img of this.burnViews.values()) { this.tweens.killTweensOf(img); img.destroy(); }
+    this.burnViews.clear();
+    // 떠 있던 숫자 · 아이콘은 끝낸다 — 끝나면서 스스로 치운다. 끝없이 도는 것(튜토리얼 표시)은 다시 보기에 없다
+    for (const tw of this.tweens.getTweens()) if (!tw.isInfinite) tw.complete();
+    this.pendingRings.clearAll();
+    this.pendingGrant = null; this.grantSince = 0;
+    this.strikes = []; this.strikeRest = null; this.aimDue = null;
+    // 짜자마자 버린다 — 돌아선 쪽만 남는다(`PoseDirector.clear`)
+    this.poses.plan(f.events, f.state, {});
+    this.poses.clear();
+
+    const act = actOf(f.events);
+    this.actor = act?.by ?? f.state.activeUnit;
+    this.aimedAt = act?.to ?? null;
+    this.striker = this.actor;
+    this.stillPose.clear();
+    for (const ev of f.events) if (ev.e === 'hpChanged' && ev.delta < 0) this.stillPose.set(ev.unit, POSE.hurt);
+    for (const ev of f.events) if (ev.e === 'attacked' && ev.damage > 0) this.stillPose.set(ev.target, POSE.hurt);
+    if (act && act.pose !== POSE.idle) this.stillPose.set(act.by, act.pose);
+
+    this.log.still(f.history, f.lines);
+    this.duel.still(f.state, this.playback.humanSide, f.events);
+    this.race.still(this.actor);
+    if (this.selected) this.selectUnit(null);
+    this.syncUnits();
+    if (!this.manual) this.rig.snap(this.viewOfCue(this.wantedCue()));
+    this.refreshStatus();
+  }
+
+  /** 멈춘 장면의 다음부터 다시 흐른다 */
+  resumeFromStill(): void {
+    if (!this.playback.frozen) return;
+    this.stillPose.clear();
+    this.striker = null;
+    this.race.still(undefined);
+    this.duel.resume();
+    this.syncUnits();
+    this.playback.thaw();
+  }
+
+  /** 멈춘 동안의 한 프레임 — 시계 · 연출 · 말은 서 있고, 카메라와 판들만 산다(장수를 눌러 보고 화면을 옮길 수 있다) */
+  private updateStill(delta: number): void {
+    this.ringClockMs += delta;
+    if (this.ringsSwapping || this.animatedRingKeys.size > 0) this.syncUnits();
+    this.refreshStatus();
+    this.syncCamera(delta);
+    this.drawMiniMap();
+    this.breatheRings();
+    this.placeTurnMarker();
+  }
+
   /** 이벤트를 연출 · 대화창 · 숫자 팝업으로 짜고 그 길이만큼 재생기를 붙든다 (`onStateChanged` · 미뤄 둔 차례 연출) */
   private planEvents(state: BattleState, events: readonly BattleEvent[], focusTurn: Side | null): void {
     const aimed = ((): { unit: UnitId; ev: number } | null => {
@@ -2549,7 +2634,7 @@ export class BattleScene extends Phaser.Scene {
   private rollDice(): void {
     this.diced = true;
     this.diceTied = new Set();
-    const mine = this.playback.humanSide;
+    const mine = this.playback.viewSide;
     const alive = Object.values(this.state.units).filter((u) => u.alive);
     const byWt = new Map<number, UnitState[]>();
     for (const u of alive) byWt.set(u.wt, [...(byWt.get(u.wt) ?? []), u]);
@@ -2679,6 +2764,20 @@ export class BattleScene extends Phaser.Scene {
       }
     }
   }
+}
+
+/** 그 수를 둔 장수 · 겨눈 장수 · 멈춘 화면에서의 자세 — 통의 첫 행동이 정한다(반격은 그 뒤에 온다). 행동이 없는 수(화상 …)면 `null` */
+function actOf(events: readonly BattleEvent[]): { by: UnitId; to: UnitId | null; pose: number } | null {
+  for (const ev of events) {
+    switch (ev.e) {
+      case 'attacked': return { by: ev.unit, to: ev.target, pose: POSE.attack };
+      case 'tacticCast': case 'uniqueSkillCast': case 'itemUsed': return { by: ev.unit, to: ev.target ?? null, pose: POSE.cast };
+      case 'uniqueSkillResolved': return { by: ev.unit, to: null, pose: POSE.cast };
+      case 'moved': if (!ev.pushed) return { by: ev.unit, to: null, pose: POSE.idle }; break;
+      case 'challengeOffered': return { by: ev.by, to: ev.to, pose: POSE.idle };
+    }
+  }
+  return null;
 }
 
 /** 판 위 글자의 명조 묶음 — `style.css`의 `--serif`를 그대로 읽는다(몽골어는 키릴 명조가 앞에 선다). */

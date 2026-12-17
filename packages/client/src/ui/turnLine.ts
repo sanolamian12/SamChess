@@ -48,9 +48,10 @@ export class TurnLine {
     this.unitCell = add(root, 'span', 'tl-unit');
   }
 
-  /** 매 프레임 */
-  refresh(state: BattleState, phase: PlaybackPhase): void {
-    if (state.activeUnit && phase !== 'advancing') this.shown = state.activeUnit as UnitId;
+  /** 매 프레임. `still`은 멈춘 장면(다시 보기)의 그 수를 둔 장수 — `null`이면 아직 아무도 두지 않은 판이라 이름을 비운다 */
+  refresh(state: BattleState, phase: PlaybackPhase, still?: UnitId | null): void {
+    if (still !== undefined) this.shown = still;
+    else if (state.activeUnit && phase !== 'advancing') this.shown = state.activeUnit as UnitId;
     const u = this.shown ? state.units[this.shown] : undefined;
     const key = `${u?.id ?? ''}|${currentLang()}`;
     if (key === this.last) return;
