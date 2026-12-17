@@ -63,7 +63,7 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { FIRST_WIN_GIFT_MATERIALS, buildingLevel, firstWinGiftReady, growthCue, guideQuest, guideSeen, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
+import { FIRST_WIN_GIFT_MATERIALS, buildingLevel, firstWinGiftReady, growthCue, guideCue, guideQuest, guideSeen, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
@@ -78,7 +78,8 @@ import type { ExtBuildingId, PlaceId } from './backdrop.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { CityPan } from './CityPan.tsx';
 import { guidesEnabled } from './guideScript.ts';
-import { useGuide } from './useGuide.tsx';
+import { useDefenseNews } from './HeadTools.tsx';
+import { useCue, useGuide } from './useGuide.tsx';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -292,7 +293,7 @@ export interface MainRaid {
   onFight: () => void;
 }
 
-export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, raid, forge, academy, war }: {
+export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, lost = false, raid, forge, academy, war }: {
   profile: PlayerProfile;
   /** 서버가 고친 계정으로 갈아 끼운다 — 우편 받기 뒤 */
   onChange: (next: PlayerProfile) => void;
@@ -306,6 +307,8 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   onDeleteCity: () => void;
   /** 산 너머 건물에서 돌아왔을 때 — 성 안이 아니라 산 너머로 돌아간다 */
   initialView?: CityView | undefined;
+  /** 이번 접속에서 싸움에 졌다 — 첫 패배면 내관이 위로한다(`main.defeat`) */
+  lost?: boolean;
   raid?: MainRaid | null;
   /** 병기 제작 — 도적떼 단추 밑의 초록 두루마리 [병기구 제작 m:ss] / [제작 완료] (2026-11-23 기획자). 없으면 안 그린다 */
   forge?: MainForge | null;
@@ -391,7 +394,13 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
    */
   const [gift, setGift] = useState<'idle' | 'claiming' | 'show'>('idle');
   const giftTried = useRef(false);
-  const guide = useGuide(profile, onChange, gift === 'idle' ? pendingGuide(profile, 'main', { view: at, extended }) : null, at);
+  const news = useDefenseNews();
+  const guide = useGuide(
+    profile, onChange,
+    gift === 'idle' ? pendingGuide(profile, 'main', { view: at, extended, lost, attacks: news.total }) : null,
+    at, { attacks: news }, news.open,
+  );
+  useCue(guideCue(profile, 'main'));
   const giftDue = guidesOn && at === 'core' && !guide.active && guideSeen(profile, 'city.gift') && firstWinGiftReady(profile);
   useEffect(() => {
     if (!giftDue || giftTried.current) return;

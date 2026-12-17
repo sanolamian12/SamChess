@@ -205,6 +205,8 @@ function PalaceStatus({ profile }: {
 function BarracksHead({ profile }: { profile: PlayerProfile }): React.JSX.Element {
   const atk = squadAt(profile, 'attack');
   // 공격군의 참가비(인원수)도 못 내면 못 나간다 — 그때만 숫자를 붉게 · 무관이 말한다
+  /** 처음 모자랐을 때는 무관이 석 장으로 말한다(`grain.short`) — 그 방문에는 한 줄을 겹치지 않는다 (2026-12-17 기획자) */
+  const [first] = useState(() => guidesEnabled() && !guideSeen(profile, 'grain.short'));
   const low = profile.grain < (atk ? squadGrainCost(profile, atk.picks.map((p) => p.officer)) : grainCost(SQUAD_MIN));
   return (
     <section className="place-panel mkt-status bar-head" data-field="status">
@@ -218,7 +220,7 @@ function BarracksHead({ profile }: { profile: PlayerProfile }): React.JSX.Elemen
         {/* 최대 군량을 늘린 컬렉션이 있으면 인장 — 도시 관리 · 농지와 같은 표지 (2026-10-15) */}
         <CityBonusMark profile={profile} keys={['grainCap']} />
       </span>
-      <Say text={low ? t('barracks.lowGrain') : null} who="army" level={profile.cityLevel} name="lowGrain" />
+      <Say text={low && !(atk && first) ? t('barracks.lowGrain') : null} who="army" level={profile.cityLevel} name="lowGrain" />
     </section>
   );
 }

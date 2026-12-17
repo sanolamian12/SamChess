@@ -1,5 +1,6 @@
 /**
- * 도중에 만날 수 있는 일 다섯 (2026-12-17 기획자) — 첫 부상 · 황제 옹립 · 첫 컬렉션 등록 · 첫 완성 · 첫 전투 아이템을 **초록 표지만 따라** 걷는다
+ * 도중에 만날 수 있는 일 열하나 (2026-12-17 기획자) — 첫 부상 · 황제 옹립 · 첫 컬렉션 등록 · 첫 완성 · 첫 전투 아이템 ·
+ * 첫 패배(defeat) · 군량(grain) · 자리를 비운 사이(defense) · 선전포고(war) · 같은 장수(dup) · 가득 찬 궁궐(full)을 **초록 표지만 따라** 걷는다
  *
  *   SHOTS=<dir> BASE=http://localhost:5173 UI_LANG=ko ONLY=emperor,items node --experimental-strip-types --env-file=.env tools/guide_optional_ux.ts
  *
@@ -12,11 +13,14 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen } from '@samchess/meta';
+import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen, poolCap } from '@samchess/meta';
 import type { GuideId, PlayerProfile } from '@samchess/meta';
 import { COLLECTIONS, OFFICERS } from '@samchess/data';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { declareWarAction } from '../packages/server-api/src/war.ts';
+import { withGarrisons } from '../packages/meta/test/fixtures.ts';
+import { quietRaid } from './quietRaid.ts';
 import { MIN_SPEC, MIN_SPEC_PORTRAIT } from './minSpec.ts';
 import { reenter } from './reenter.ts';
 
@@ -32,11 +36,15 @@ function fail(m: string): never { throw new Error(m); }
 
 /** 이 도구가 보는 안내 — 나머지는 전부 들은 것으로 심는다 */
 const MINE = new Set<GuideId>(GUIDE_IDS.filter((id) =>
-  /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end)/.test(id)));
+  /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end|main\.(defeat|defense|full)|grain\.|goods\.|defense\.|war\.|palace\.full|city\.full)/.test(id)));
 
 const email = `guide-opt-${randomUUID()}@samchess.test`;
 const password = randomUUID();
-const uid = (await (await fetch(`${URL_}/auth/v1/admin/users`, { method: 'POST', headers: HEAD, body: JSON.stringify({ email, password, email_confirm: true }) })).json() as { id: string }).id;
+const signUp = async (mail: string): Promise<string> =>
+  (await (await fetch(`${URL_}/auth/v1/admin/users`, { method: 'POST', headers: HEAD, body: JSON.stringify({ email: mail, password, email_confirm: true }) })).json() as { id: string }).id;
+const uid = await signUp(email);
+/** 선전포고를 거는 쪽 — 화면 없이 서버 함수로만 */
+let foe: string | null = null;
 
 /** 둘러보기 · 기본 판까지 마친 새 계정 */
 const clean: PlayerProfile = (() => {
@@ -88,7 +96,8 @@ async function drain(wait = 2_500): Promise<void> {
       if (r.spot && r.lit === 0) problems.push(`${at}: ${r.spot}가 화면에 없다`);
       if (r.hidden) problems.push(`${at}: ${r.spot}가 다른 것에 가려 있다`);
       if (r.over) problems.push(`${at}: 말풍선이 다른 것에 가려 있다`);
-      if (r.covered) problems.push(`${at}: 말풍선이 ${r.spot}를 덮는다`);
+      // 첫 부상은 가리킨 건물을 덮어도 제자리다(기획자)
+      if (r.covered && id !== 'main.injury') problems.push(`${at}: 말풍선이 ${r.spot}를 덮는다`);
       if (r.out) problems.push(`${at}: 말풍선이 넘친다`);
       console.log(`   「${at}」 ${r.text.replace(/\n/g, ' / ')}${r.spot ? ` → ${r.spot}` : ''}`);
       await page.click('.stw[data-guide] [data-action="guideNext"]', { force: true });
@@ -118,7 +127,7 @@ async function follow(want?: string): Promise<void> {
   if (want && !pick.name.includes(want)) problems.push(`초록 표지가 ${want}가 아니라 ${pick.name}`);
   console.log(`▷ ${pick.name}`);
   if (pick.main) {
-    const place = /emperor|items|growth/.test(pick.name) ? 'palace' : 'ranking';
+    const place = /emperor|items|growth|palace|full/.test(pick.name) ? 'palace' : 'ranking';
     await page.click(`.city-hot[data-place="${place}"]`, { force: true });
     await page.waitForSelector('.scr-main', { state: 'detached', timeout: 10_000 });
   } else await page.click('[data-tour-click]', { force: true });
@@ -142,6 +151,8 @@ const own = (p: PlayerProfile, ids: readonly string[], cards = 3): PlayerProfile
   roster: { ...p.roster, ...Object.fromEntries(ids.map((id) => [id, { officer: id, level: 1, growth: [] }])) },
   cards: { ...p.cards, ...Object.fromEntries(ids.map((id) => [id, cards])) },
 }) as PlayerProfile;
+/** [도시로] — 메인이 다 들어올 때까지 */
+const toMain = async (): Promise<void> => { await click('[data-action="home"]'); await page.waitForSelector('.scr-main'); await page.waitForTimeout(1_500); };
 /** 장터의 한 가게로 — 안내가 안 이끄는 걸음이라 손으로 */
 const shop = async (door: string): Promise<void> => {
   await page.click('.city-hot[data-place="market"]', { force: true });
@@ -272,6 +283,98 @@ const RUNS: Record<string, () => Promise<void>> = {
     const left = (await getProfile(uid))!;
     if (Object.values(left.marketCarry ?? {}).some(Boolean)) fail('회수했는데 서버에는 들려 있다');
   },
+  // ── 더 찾은 여섯 (2026-12-17 기획자, Design/안내_총점검_2) ──
+  async defeat() {
+    await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20 })));
+    await page.click('.city-hot[data-place="barracks"]', { force: true });
+    await click('[data-action="prepare"]');
+    await click('[data-action="march"]');
+    await click('[data-action="openFoe"]');
+    await click('[data-action="foeReady"]');
+    await page.waitForFunction(() => !!(window as any).__battle?.scene?.debugPlayback, null, { timeout: 60_000 });
+    for (let i = 0; i < 80; i++) {
+      const f = await page.evaluate(() => { const b = (window as any).__battle.scene.debugPlayback; if (b.phase === 'awaitingInput') b.submit({ t: 'surrender' }); return b.phase as string; }).catch(() => 'gone');
+      if (f === 'finished' || f === 'gone' || await page.$('.brs-frame')) break;
+      if (i === 3) await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="deployReady"], [data-action="begin"], [data-action="scoutDone"]')?.click());
+      await page.waitForTimeout(1_500);
+    }
+    await page.waitForSelector('.brs-frame', { timeout: 60_000 });
+    for (let i = 0; i < 25 && !(await page.$('.scr-main')); i++) {
+      await page.evaluate(() => (document.querySelector<HTMLElement>('.cel-back[data-phase="show"] .cel-hit') ?? document.querySelector<HTMLElement>('.brs-frame:not([data-last="1"]) [data-action="next"]')
+        ?? document.querySelector<HTMLElement>('[data-action="home"]'))?.click());
+      await page.waitForTimeout(1_000);
+    }
+    await drain(8_000);
+    told('main.defeat');
+  },
+  async grain() {
+    await enter((p) => quietRaid(withGarrisons({ ...p, grain: 0, grainAt: Date.now() })));
+    await page.click('.city-hot[data-place="barracks"]', { force: true });
+    await drain(5_000);
+    if (await page.$('[data-say="lowGrain"]')) problems.push('석 장을 말한 방문에 옛 한 줄이 또 섰다');
+    await toMain();
+    await shop('openGoods');
+    await drain(5_000);
+    told('grain.short', 'goods.grain');
+    // 다음부터는 한 줄
+    await toMain();
+    await page.click('.city-hot[data-place="barracks"]', { force: true });
+    await page.waitForSelector('[data-say="lowGrain"][data-phase="in"]', { timeout: 6_000 }).catch(() => fail('둘째 방문에 한 줄이 안 선다'));
+  },
+  async defense() {
+    await pool.query('delete from defense_log where defender_id = $1', [uid]);
+    for (const [i, winner] of (['P2', 'P1'] as const).entries()) {
+      await pool.query(
+        `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at)
+         values ($1,$2,5,$3,'settled',$4,812,'수성군','{}','old', now() - make_interval(hours => $5), null)`,
+        [uid, ['낙양', '건업'][i], winner, 840 - i * 30, 1 + i * 5]);
+    }
+    await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20 })));
+    await drain(6_000);
+    if (heard.join() !== 'main.defense') fail(`메인의 말이 다르다 — ${heard.join()}`);
+    await follow('defense');
+    await drain(5_000);
+    told('main.defense', 'defense.list');
+    await click('[data-action="defenseClose"]');
+    if (await page.$('[data-action="defense"][data-guide-cue]')) problems.push('다 들었는데 성문 단추가 아직 빛난다');
+  },
+  async war() {
+    foe ??= await signUp(`guide-opt-foe-${randomUUID()}@samchess.test`);
+    await saveProfileTrusted(foe, quietRaid(withGarrisons({ ...clean, cityName: `선전성${Math.floor(Math.random() * 90_000 + 10_000)}`, grain: 20, grainAt: Date.now() })));
+    await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20, grainAt: Date.now() })));
+    await page.waitForTimeout(3_000);
+    const sent = await declareWarAction(foe, uid);
+    if (!sent.ok) fail(`못 걸었다 — ${JSON.stringify(sent)}`);
+    await drain(45_000);
+    if (heard.join() !== 'war.call') fail(`부름이 다르다 — ${heard.join()}`);
+    await click('[data-action="warGo"]');
+    await drain(5_000);
+    told('war.call', 'war.inbox');
+    await click('[data-action="warDecline"]');
+  },
+  async dup() {
+    // 컬렉션의 길이 먼저라 그쪽은 들은 것으로
+    await enter((p) => (['collection.cardRegister', 'collection.registerEnd', 'collection.cardComplete', 'collection.completeEnd'] as const).reduce<PlayerProfile>(markGuideSeen, p));
+    // 나올 수 있는 장수를 다 거느리게 심으면 무엇이 나와도 「이미 거느린 장수」다 — 자리는 하나 남긴다
+    const many = OFFICERS.filter((o) => ['S', 'A', 'B'].includes(o.grade)).map((o) => o.id);
+    await recruit((p) => ({ ...own(p, many, 0), buildings: { ...p.buildings, palace: 5 } }) as PlayerProfile);
+    await drain(6_000);
+    told('merc.dup');
+  },
+  async full() {
+    const fill = (p: PlayerProfile): PlayerProfile =>
+      own(p, OFFICERS.filter((o) => o.grade !== 'E' && !(o.id in p.roster)).slice(0, poolCap(p) - Object.keys(p.roster).length).map((o) => o.id), 0);
+    await enter(fill);
+    await shop('openMerc');
+    await drain(5_000);
+    await follow('home');
+    await drain(5_000);
+    await follow('full');
+    await drain(5_000);
+    await follow('city');
+    await drain(5_000);
+    told('merc.full', 'main.full', 'palace.full', 'city.full');
+  },
 };
 
 let code = 0;
@@ -301,8 +404,11 @@ try {
 } finally {
   if (problems.length) { console.log(`⚠ ${problems.length}건\n  ${problems.join('\n  ')}`); code = 1; } else if (!code) console.log(`✓ 다 걸었다 — 사진 ${n}장 (${SHOTS})`);
   await browser.close();
-  await pool.query('delete from profiles where uid = $1', [uid]).catch((e: unknown) => console.warn(e));
-  await fetch(`${URL_}/auth/v1/admin/users/${uid}`, { method: 'DELETE', headers: HEAD });
+  for (const id of [uid, foe]) {
+    if (!id) continue;
+    await pool.query('delete from profiles where uid = $1', [id]).catch((e: unknown) => console.warn(e));
+    await fetch(`${URL_}/auth/v1/admin/users/${id}`, { method: 'DELETE', headers: HEAD });
+  }
   await pool.end().catch(() => undefined);
 }
 process.exit(code);

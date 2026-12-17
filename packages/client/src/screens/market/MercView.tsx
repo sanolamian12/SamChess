@@ -156,12 +156,14 @@ function RecruitArt({ count }: { count: number }): React.JSX.Element {
 const PULL_STROKE: Record<GachaPullKind, number> = { one: 5, three: 7, five: 6 };
 const SURPLUS_STROKE: Record<SurplusGrade, number> = { A: 2, S: 4, E: 8 };
 
-export function MercView({ profile, run, busy, onBack }: {
+export function MercView({ profile, run, busy, onBack, onDup }: {
   profile: PlayerProfile;
   onChange: (next: PlayerProfile) => void;
   run: ServerCall;
   busy: boolean;
   onBack: () => void;
+  /** 모집에서 이미 거느린 장수가 나왔다 */
+  onDup: () => void;
 }): React.JSX.Element {
   /** 모집 결과 — 서버가 준 뒤 곧장 걷는 장면(`Celebrate` `recruit`)이 열리고, 닫으면 비운다 */
   const [pull, setPull] = useState<Pulled | null>(null);
@@ -210,6 +212,7 @@ export function MercView({ profile, run, busy, onBack }: {
       // 다 떨어져 아무도 안 왔으면 걷는 장면 없이 내관이 말한다
       if (g.drawn.length === 0) { setWhy({ text: t('market.reveal.exhausted'), code: 'exhausted' }); return; }
       setPull(g);
+      if (g.fates.includes('card')) onDup();
     });
   };
 

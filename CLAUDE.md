@@ -64,7 +64,7 @@ npm run look:gacha   # 관리자 「가챠」 눈 확인 — 진짜 가챠로 �
 npm run look:growth  # 첫 증축의 길 눈 확인 — 안내를 켜고 메인 → 궁궐 → 도시 관리 → 증축(건물 셋 고르기)(5173 · 게임 API 필요)
 npm run look:doneLang # 완료 팝업 열 언어 — 도시 증축 · 건물 일곱 완료의 제목 · 큰 글씨가 한 줄인지(5173 · 게임 API 필요)
 npm run look:guide   # 안내 눈 확인 — 새 계정이 초록 표지만 따라 첫 시작 → 튜토리얼 → 첫 출진 → 첫 승리 선물까지 걷는다. 약 7분, 하나씩만(5173 · 게임 API 필요 · `UI_LANG=mn`)
-npm run look:guideOptional  # 도중에 만나는 일 다섯 — 첫 부상 · 황제 · 첫 컬렉션 등록 · 완성 · 첫 전투 아이템을 초록 표지로 걷는다. 약 5분, 하나씩만(`ONLY=emperor,items` · `UI_LANG=mn`)
+npm run look:guideOptional  # 도중에 만나는 일 열하나 — 첫 부상 · 황제 · 첫 컬렉션 등록 · 완성 · 첫 전투 아이템 · 첫 패배 · 군량 · 방어 기록 · 선전포고 · 같은 장수 · 궁궐 만석을 초록 표지로 걷는다. 약 10분, 하나씩만(`ONLY=emperor,items` · `UI_LANG=mn`)
 npm run db:check     # Supabase 점검 — 스키마 · RLS · Auth 설정 · 서비스 키 (읽기만). 운영은 db:check:prod
 npm run balance:siege -- 1000 --size 5 --level 9   # 수성전 밸런스 — 수비 방침 × 공격 전략, 짝지은 승률 · 표준오차 (6벌 병렬로 약 2시간)
 npm run duel         # 일기토 · 설전 그림 굽기 — 아이콘 13 · 라벨 · 배경 · 섬광 (그 뒤 npm run ui)

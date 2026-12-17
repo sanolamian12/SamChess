@@ -34,7 +34,7 @@ import type { GuideSpeaker } from './guideScript.ts';
 import { playStewardVoice } from '../audio/stewardVoice.ts';
 import { onLangChange, t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { SPOT_SELECTOR, guideChapterTitle, guideSpeaker, guideSpeakerArt, guideStrokeUrl, guideTopicTitle, guideVoicePrefix, GUIDE_ABOVE, GUIDE_HOLD } from './guideScript.ts';
+import { SPOT_SELECTOR, guideChapterTitle, guideSpeaker, guideSpeakerArt, guideStrokeUrl, guideTopicTitle, guideVoicePrefix, GUIDE_ABOVE, GUIDE_HOLD, GUIDE_NOW } from './guideScript.ts';
 import { Pager } from './PagerButton.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 import type { GuideLine } from './guideScript.ts';
@@ -188,7 +188,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
     let timer = 0;
     const tryIn = (): void => {
       const extra = id ? GUIDE_HOLD[id] : undefined;
-      if (document.querySelector(say && !waitPopups ? SAY_HOLD_SELECTOR : HOLD_SELECTOR) || (extra && document.querySelector(extra))) timer = window.setTimeout(tryIn, 300);
+      if (document.querySelector((say && !waitPopups) || (id && GUIDE_NOW.has(id)) ? SAY_HOLD_SELECTOR : HOLD_SELECTOR) || (extra && document.querySelector(extra))) timer = window.setTimeout(tryIn, 300);
       else {
         setPhase('in');
         // 미끄러져 들어오기 시작하는 그 순간 — 기다리는 동안(입장 하늘)에 부르면 아무도 없는 데서 말한다

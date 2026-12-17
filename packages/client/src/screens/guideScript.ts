@@ -11,8 +11,8 @@
  */
 
 import {
-  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, guideHonor,
-  officerLevelCap,
+  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, UPGRADE_PICKS, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
+  officerLevelCap, poolCap, WAR_ANSWER_MS,
 } from '@samchess/meta';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
 import { OFFICERS, skillById } from '@samchess/data';
@@ -137,6 +137,18 @@ export const SPOT_SELECTOR = {
   heldCell: first('.sqh-cell[data-assigned="0"]'),
   heldRevoke: '[data-action="heldRevoke"]',
   heldDone: '[data-action="heldSavedOk"], [data-action="heldClose"]',
+  // 더 찾은 여섯 (2026-12-17) — 머리 줄의 성문 단추 · 방어 기록의 줄과 눈 단추 · 병영 머리 판과 도시 물자의 군량 · 선전포고 판 · 궁궐의 인원
+  defenseBtn: '.head-tool[data-action="defense"]',
+  defenseRow: first('.dfs-row'),
+  defenseView: '.dfs-row:not(.dfs-row ~ .dfs-row) .dfs-view',
+  barGrain: '.bar-grain',
+  grainGood: '[data-good="grain"]',
+  grainNow: '[data-field="grainNow"]',
+  warMine: '.war-inbox-mine',
+  warFight: '[data-action="warFight"]',
+  warDecline: '[data-action="warDecline"]',
+  poolMark: '.plc-cell[data-field="pool"]',
+  palaceBuilding: '.cty-bld[data-building="palace"]',
 } as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
 
@@ -157,6 +169,8 @@ export interface GuideLineOpts {
   replay?: boolean;
   /** 상대가 사람이다 — 단추가 [전투]가 아니라 [선전포고]다(`sortie.foe`) */
   war?: boolean;
+  /** 자리를 비운 사이의 공격 — 안 본 것의 수와 그중 막은 수(`main.defense`) */
+  attacks?: { total: number; held: number };
 }
 
 /** 기물마다 이끄는 행동 — 기획자가 정한 본보기 (2026-12-16). 화면(`GarrisonPolicyScreen`)이 같은 표로 초록 표지를 단다 */
@@ -208,8 +222,9 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
     case 'main.injury':
       return [
         { text: t('guide.main.injury.1', { honor }) },
-        { text: t('guide.main.injury.2'), ...(opts.replay ? {} : { spot: 'marketHot' as const }) },
-        { text: t('guide.main.injury.3') },
+        // 가리킨 건물을 덮어도 두루마리는 제자리 — 셋째 장은 병영을 (2026-12-17 기획자)
+        { text: t('guide.main.injury.2'), ...(opts.replay ? {} : { spot: 'marketHot' as const, home: true }) },
+        { text: t('guide.main.injury.3'), ...(opts.replay ? {} : { spot: 'barracks' as const, home: true }) },
       ];
     // 첫 컬렉션 등록 · 완성 (2026-12-17 기획자) — 상세에서는 누르라고 하지 않는다. 등록은 되돌릴 수 없어 스스로 정한다
     case 'merc.register':
@@ -264,6 +279,68 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t('guide.held.revoke.1'), spot: 'heldRevoke' }];
     case 'items.end':
       return [{ text: t('guide.items.end.1') }, { text: t('guide.items.end.2') }];
+    // ── 더 찾은 여섯 (2026-12-17 기획자, `Design/안내_총점검_2`) ──
+    // 첫 패배 — 위로하고 끝낸다. 어디로도 이끌지 않는다
+    case 'main.defeat':
+      return [{ text: t('guide.main.defeat.1', { honor }) }, { text: t('guide.main.defeat.2') }];
+    // 군량이 모자라다 — 농지를 지었으면 「지으면 더 빨리」 대신 지금 빠르기를 말한다
+    case 'grain.short': {
+      const farm = buildingLevel(profile, 'farm') > 0;
+      return [
+        { text: t('guide.grain.short.1'), spot: 'barGrain' },
+        { text: farm ? t('guide.grain.short.2farm', { n: grainPerHour(profile) }) : t('guide.grain.short.2'), spot: 'barGrain' },
+        { text: t('guide.grain.short.3') },
+      ];
+    }
+    case 'goods.grain':
+      return [
+        { text: t('guide.goods.grain.1', { gold: grainPackCost(), n: GRAIN_PACK }), spot: 'grainGood' },
+        { text: t('guide.goods.grain.2'), spot: 'grainNow' },
+      ];
+    // 자리를 비운 사이의 공격 — 둘째 장은 얼마나 막았나로 갈린다
+    case 'main.defense': {
+      const { total, held } = opts.attacks ?? { total: 1, held: 1 };
+      return [
+        { text: t('guide.main.defense.1', { honor, n: total }) },
+        { text: held >= total ? t('guide.main.defense.2all') : held === 0 ? t('guide.main.defense.2none') : t('guide.main.defense.2', { n: held }) },
+        { text: t('guide.main.defense.3'), spot: 'defenseBtn' },
+      ];
+    }
+    case 'defense.list':
+      return [
+        { text: t('guide.defense.list.1'), ...(opts.replay ? {} : { spot: 'defenseRow' as const }) },
+        { text: t('guide.defense.list.2'), ...(opts.replay ? {} : { spot: 'defenseView' as const }) },
+        { text: t('guide.defense.list.3') },
+        { text: t('guide.defense.list.4', { honor }) },
+      ];
+    case 'war.call':
+      return [{ text: t('guide.war.call.1', { honor }) }, { text: t('guide.war.call.2', { n: WAR_ANSWER_MS / 60_000 }), spot: 'barracks' }];
+    case 'war.inbox':
+      return [
+        { text: t('guide.war.inbox.1'), spot: 'warMine' },
+        { text: t('guide.war.inbox.2'), spot: 'warFight' },
+        { text: t('guide.war.inbox.3'), spot: 'warDecline' },
+      ];
+    case 'merc.dup':
+      return [1, 2, 3].map((i) => ({ text: t(`guide.merc.dup.${i}` as StringKey) }));
+    // 궁궐이 가득 찼다 — 용병 시장 → 메인 → 궁궐 → 도시 관리. 증축 조건이 다 찼으면 곧장 [증축]으로
+    case 'merc.full':
+      return [{ text: t('guide.merc.full.1'), spot: 'pullDoor' }, { text: t('guide.merc.full.2'), spot: 'homeBtn' }];
+    case 'main.full':
+      return [{ text: t('guide.main.full.1'), spot: 'palace' }];
+    case 'palace.full':
+      return [{ text: t('guide.palace.full.1', { n: poolCap(profile) }), spot: 'poolMark' }, { text: t('guide.palace.full.2'), spot: 'cityDoor' }];
+    case 'city.full': {
+      const lv = buildingLevel(profile, 'palace');
+      const more = Math.max(0, buildingValue('palace', lv + 1) - poolCap(profile));
+      return [
+        { text: t('guide.city.full.1', { n: more }), spot: 'palaceBuilding' },
+        ...go(canUpgradeCity(profile).ok
+          ? { text: t('guide.city.full.2go'), spot: 'upgradeDoor' }
+          : { text: t('guide.city.full.2'), spot: 'upgradeNeeds' }),
+        { text: t('guide.city.full.3') },
+      ];
+    }
     // 원래 장수 260명을 모두 거느림 — 앞선 100명은 팬 장수 신청 안내, 그 뒤는 축하만 (2026-11-12, meta `milestone.ts`).
     // 신청은 게임 밖(공식 홈페이지)이다 — 운영자가 관리자 화면에서 도시 이름으로 순번 · 시각을 확인한다
     case 'roster.all':
@@ -557,6 +634,8 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
   'merc.register': '#frame .cel-back',
   'merc.complete': '#frame .cel-back',
   'market.bought': '#frame .cel-back',
+  'merc.dup': '#frame .cel-back',
+  'merc.full': '#frame .cel-back',
   // 결과 두루마리의 마지막 장이 펴지면 (2026-12-16)
   'result.home': '#frame .brs-frame[data-last="0"]',
 };
@@ -565,7 +644,11 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
 export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
   'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
   'card.emperor', 'collection.cardRegister', 'collection.cardComplete', 'storage.pick', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
+  'defense.list', 'war.call', 'war.inbox',
 ]);
+
+/** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */
+export const GUIDE_NOW: ReadonlySet<GuideId> = new Set<GuideId>(['war.call', 'war.inbox']);
 
 /** [사용 안내] 목록의 제목 */
 /**
@@ -612,7 +695,7 @@ export const GUIDE_STROKE: Record<Exclude<GuideChapter, 'main'> | GuideMainTopic
   palace: 8, barracks: 2, market: 1, board: 4, academy: 6, farm: 5, hospital: 3, forge: 7,
   intro: 5, tour: 1, ready: 2, rank1: 3, rank2: 7, rank3: 6, town: 4, emperor: 8,
   // 색이 여덟뿐이라 「천하의 장수」는 황제와 같은 색이다 — 둘 다 메인의 큰 소식이다
-  roster: 8, injury: 3,
+  roster: 8, injury: 3, defense: 2,
 };
 export const guideStrokeUrl = (key: keyof typeof GUIDE_STROKE): string => `ui/era-stroke-b-${GUIDE_STROKE[key]}.png`;
 

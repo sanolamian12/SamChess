@@ -99,6 +99,8 @@ export function MarketScreen({ profile, onBack, onChange }: {
   const [bought, setBought] = useState<number | null>(null);
   /** 이번 방문에 전투 아이템을 샀다 — 첫 구매면 내관이 보관함으로 이끈다 */
   const [itemBought, setItemBought] = useState(false);
+  /** 이번 방문의 모집에서 이미 거느린 장수가 나왔다 — 첫 번이면 내관이 카드의 쓰임새를 말한다 */
+  const [dup, setDup] = useState(false);
   const go = (v: View): void => { setNote(null); setView(v); };
   const up = (): void => go(view === 'home' ? 'home' : PARENT[view]);
   /**
@@ -108,7 +110,7 @@ export function MarketScreen({ profile, onBack, onChange }: {
   const subGuide = useGuide(
     profile, onChange,
     // 보관함은 판 안의 층(장수 고르기 · 확인)마다 다른 말이라 `ItemStorage`가 직접 세운다 (2026-12-17)
-    busy || bought !== null || view === 'storage' ? null : pendingGuide(profile, GUIDE_OF[view], { bought: itemBought }),
+    busy || bought !== null || view === 'storage' ? null : pendingGuide(profile, GUIDE_OF[view], { bought: itemBought, dup }),
     `market-${view}`,
   );
   useCue(view === 'storage' ? null : guideCue(profile, GUIDE_OF[view]));
@@ -194,7 +196,7 @@ export function MarketScreen({ profile, onBack, onChange }: {
         )}
 
         {subGuide.node}
-        {view === 'merc' && <MercView profile={profile} onChange={onChange} run={run} busy={busy} onBack={up} />}
+        {view === 'merc' && <MercView profile={profile} onChange={onChange} run={run} busy={busy} onBack={up} onDup={() => setDup(true)} />}
         {view === 'items' && <ItemShop profile={profile} busy={busy} run={run} onStorage={() => go('storage')} onBought={() => setItemBought(true)} onBack={up} />}
         {view === 'storage' && <ItemStorage profile={profile} onChange={onChange} onBack={up} />}
         {view === 'goods' && (

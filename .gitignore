@@ -92,6 +92,7 @@ Design/글자크기점검/shots/
 
 # 안내 총점검판의 그림 — tools/guide_walk.ts · tools/build_guide_board.py가 다시 만든다
 Design/안내_총점검/shots/
+Design/안내_총점검_2/shots/
 
 # 전투 팝업 모음 — npm run board:battlePopups 가 다시 찍는다(약 15MB)
 /Design/전투팝업_모음.html

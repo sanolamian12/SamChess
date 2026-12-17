@@ -23,10 +23,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  WAR_POLL_MS, attackSquadOf, grainCost, squadGrainCost, isWarOpen, rewardTier, stewardTier, warAttackView, winPoints,
+  WAR_POLL_MS, attackSquadOf, grainCost, guideHonor, squadGrainCost, isWarOpen, markGuideSeen, pendingGuide, rewardTier, stewardTier, warAttackView, winPoints,
 } from '@samchess/meta';
 import type { MatchOpponent, PlayerProfile, Squad, WarView } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
+import { guideLines, guidesEnabled } from './guideScript.ts';
+import { useGuide } from './useGuide.tsx';
 import { connectWarBattle } from '../battle/online.ts';
 import type { OnlineTransport } from '../battle/online.ts';
 import { currentSession } from '../meta/auth.ts';
@@ -200,8 +202,8 @@ export type WarInboxAt = 'barracks' | 'elsewhere' | 'battle';
  * `onDeadline` — 응답 시간의 끝(화면 시계 `performance.now()` 기준). 메인의 스티커가 센다. 응답을 기다리는 동안이 아니면 `null`.
  * 다른 팝업(도적떼 · 완료)을 기다리지 않는다 — 응답 시간이 흐르는 쪽이 먼저다(2026-12-08 기획자).
  */
-export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }: {
-  initial: WarView; profile: PlayerProfile; at: WarInboxAt;
+export function WarInbox({ initial, profile, onChange, at, onBattle, onClose, onDeadline }: {
+  initial: WarView; profile: PlayerProfile; onChange: (next: PlayerProfile) => void; at: WarInboxAt;
   onBattle: WarBattle; onClose: () => void; onDeadline: (deadline: number | null) => void;
 }): React.JSX.Element | null {
   useLang();
@@ -216,6 +218,8 @@ export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }
   const [askRaid, setAskRaid] = useState(false);
   /** 받은 순간의 부름을 이미 했다(이 선전포고에 한 번) — 병영에서 받았으면 부르지 않는다 */
   const [called, setCalled] = useState(at === 'barracks');
+  /** 처음 받은 선전포고 — 무관이 두 장으로 풀어 말한다. 그다음부터는 한 줄 (2026-12-17 기획자) */
+  const [firstCall] = useState(() => guidesEnabled() && pendingGuide(profile, 'warCall') !== null);
   const mine = profile.squads.find((s) => s.id === (war.defenderSquad?.squadId ?? attack?.id)) ?? null;
 
   useEffect(() => { const why = endOf(war); if (why) setEnd(why); }, [war.status]);
@@ -271,6 +275,14 @@ export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }
   // A. 병영 밖 — 무관이 한 번 부른다
   if (at !== 'barracks') {
     if (called) return null;
+    if (firstCall) {
+      return (
+        <Steward
+          key={`first-${war.id}`} id="war.call" tier={tier} honor={guideHonor(profile)} lines={guideLines('war.call', profile)} delayMs={300}
+          onRead={() => onChange(markGuideSeen(profile, 'war.call'))} onDone={callDone}
+        />
+      );
+    }
     return (
       <Steward
         key={`call-${war.id}`} tier={tier} speaker="army" say="warCall"
@@ -314,6 +326,7 @@ export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }
           </div>
         </FoeCard>
       </div>
+      {!askRaid && !err && <InboxGuide profile={profile} onChange={onChange} leftMs={leftMs} />}
       {err && (
         <Steward
           key={`err-${err}`} tier={tier} speaker="army" say="warError"
@@ -337,6 +350,16 @@ export function WarInbox({ initial, profile, at, onBattle, onClose, onDeadline }
       )}
     </div>
   );
+}
+
+/** 이만큼은 남아 있어야 판의 첫 안내를 시작한다 — 듣는 동안에도 시간이 흐른다. 모자라면 다음 선전포고 때 (2026-12-17 기획자) */
+const INBOX_GUIDE_MIN_MS = 30_000;
+
+/** 선전포고 판을 처음 열었다 — 견주어 보기 · [응전] · [거절] */
+function InboxGuide({ profile, onChange, leftMs }: { profile: PlayerProfile; onChange: (next: PlayerProfile) => void; leftMs: number | null }): React.JSX.Element | null {
+  const late = useRef<boolean | null>(null);
+  if (late.current === null && leftMs !== null) late.current = leftMs < INBOX_GUIDE_MIN_MS;
+  return useGuide(profile, onChange, late.current === false ? pendingGuide(profile, 'warInbox') : null, 'warInbox').node;
 }
 
 /**

@@ -611,6 +611,9 @@ export function App(): React.JSX.Element {
   const [incomingWar, setIncomingWar] = useState<WarView | null>(null);
   /** 받은 선전포고의 응답 마감(화면 시계) — 메인의 스티커가 센다. 응답을 기다리는 동안만 */
   const [warDeadline, setWarDeadline] = useState<number | null>(null);
+  /** 이번 접속에서 싸움에 졌다(온라인 · AI 대전, 도적떼 · 튜토리얼은 아니다) — 첫 패배의 안내가 메인에서 읽는다 */
+  const [lost, setLost] = useState(false);
+  useEffect(() => { if (!profile) setLost(false); }, [!profile]);
   const pingNow = useRef<() => void>(() => {});
   useEffect(() => {
     if (!profile) return;
@@ -915,6 +918,7 @@ export function App(): React.JSX.Element {
           profile={profile}
           onChange={setProfile}
           initialView={screen.view}
+          lost={lost}
           // 장터는 자리 화면을 거치지 않고 곧장 장터 홈이다 (2026-09-24, pptx 76쪽 — 홈이 곧 현황판·명령판)
           onGo={(place) => enterWithIntro(place, () => setScreen(place === 'market' ? { name: 'market' } : { name: 'place', place }))}
           onBuilding={(building) => enterWithIntro(building, () => setScreen({ name: 'building', building }))}
@@ -1089,7 +1093,7 @@ export function App(): React.JSX.Element {
           opponent={screen.opponent}
           online={screen.online}
           ai={screen.ai ?? null}
-          onDone={(result) => { clearOnlineResume(); setProfile(result.profile); setScreen({ name: 'result', ...result.screen }); }}
+          onDone={(result) => { clearOnlineResume(); if (result.screen.result === 'lose' && !result.screen.voided) setLost(true); setProfile(result.profile); setScreen({ name: 'result', ...result.screen }); }}
         />
       ) : screen.name === 'tutorials' ? (
         <TutorialListScreen
@@ -1204,7 +1208,7 @@ export function App(): React.JSX.Element {
       {/* 받은 선전포고 — 병영이면 판, 그 밖이면 무관이 한 번 부른다(메인에는 스티커), 전투 화면에서는 아무것도 (2026-12-08 기획자) */}
       {profile && incomingWar && (
         <WarInbox
-          key={incomingWar.id} initial={incomingWar} profile={profile}
+          key={incomingWar.id} initial={incomingWar} profile={profile} onChange={setProfile}
           at={busyNow ? 'battle' : screen.name === 'place' && screen.place === 'barracks' ? 'barracks' : 'elsewhere'}
           onBattle={enterWar} onClose={() => { setIncomingWar(null); setWarDeadline(null); }} onDeadline={setWarDeadline}
         />

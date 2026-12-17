@@ -14,13 +14,19 @@ import { guideHonor, markGuideSeen, stewardTier, tourActive } from '@samchess/me
 import type { GuideCue, GuideId, PlayerProfile } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
 import { SPOT_SELECTOR, guideLines, guidesEnabled } from './guideScript.ts';
+import type { GuideLineOpts } from './guideScript.ts';
 
 /** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
-const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete'];
+const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete', 'main.full', 'main.defense'];
+const MERC: readonly GuideId[] = ['merc.emperor', 'merc.register', 'merc.complete'];
 const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
   'barracks.prepare': ['barracks.sortieOpen'],
   // 메인 — 「궁궐로 가시지요」 바로 뒤에 다른 곳으로 이끄는 말을 잇지 않는다. 다음에 메인에 왔을 때 선다 (2026-12-17)
   'main.injury': LED, 'main.items': LED, 'main.register': LED, 'main.complete': LED, 'city.gift': LED, 'city.giftGo': LED, 'city.ready': LED, 'town.open': LED,
+  // 자리를 비운 사이의 공격 · 첫 패배 — 첫 부상까지 셋은 한 방문에 하나씩 (2026-12-17 기획자)
+  'main.defense': [...LED, 'main.injury', 'main.defeat'], 'main.defeat': [...LED, 'main.injury'], 'main.full': [...LED, 'main.injury', 'main.defeat'],
+  'merc.dup': MERC, 'merc.full': [...MERC, 'merc.dup'],
+  'palace.upgrade': ['palace.full'], 'palace.grow': ['palace.full'], 'city.upgrade': ['city.full'], 'city.intro': ['city.full'],
 };
 
 /**
@@ -52,7 +58,9 @@ export function useGuide(
   onChange: (next: PlayerProfile) => void,
   pending: GuideId | null,
   resetKey: string,
-  opts: { war?: boolean } = {},
+  opts: Pick<GuideLineOpts, 'war' | 'attacks'> = {},
+  /** 이 화면의 팝업이 떠 있다 — 서 있던 말을 거두고 기다린다(들은 기록은 남는다) */
+  hold = false,
 ): { node: React.JSX.Element | null; replay: (id: GuideId) => void; /** 지금 서 있나 */ active: boolean } {
   const [on] = useState(guidesEnabled);
   // `tour`는 **시작하는 순간의 값**을 든다 — 마지막 마디에서 「들었다」고 적히며 둘러보기가 끝나면 읽던 줄 수가 줄어든다
@@ -60,8 +68,9 @@ export function useGuide(
   /** 이번 방문에 들은 것 */
   const heardHere = useRef(new Set<GuideId>());
   const after = pending ? NOT_SAME_VISIT[pending] : undefined;
-  const want = on && !after?.some((id) => heardHere.current.has(id)) ? pending : null;
+  const want = on && !hold && !after?.some((id) => heardHere.current.has(id)) ? pending : null;
   useEffect(() => { setGuide(null); heardHere.current.clear(); }, [resetKey]);
+  useEffect(() => { if (hold) setGuide(null); }, [hold]);
   useEffect(() => {
     if (!guide && want) setGuide({ id: want, replay: false, tour: tourActive(profile) });
   }, [guide, want]);

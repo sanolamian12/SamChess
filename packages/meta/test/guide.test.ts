@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BASIC_TUTORIALS, SORTIE_TUTORIALS, GUIDE_IDS, canUpgradeCity, nextTourStop, GUIDE_SCREEN_OF, GUIDE_SCREENS, SERVER_OWNED_FIELDS, applyTutorialDone, cardsToLevelUp, createProfile, guardServerOwned, guideHonor, guideSeen, hasEmperor, markGuideSeen,
-  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyFirstWinGift, firstWinGiftReady, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
+  BASICS_TAB, FIRST_WIN_GIFT_MATERIALS, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyFirstWinGift, firstWinGiftReady, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, defenseLead, poolCap, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
 } from '../src/index.ts';
 import type { GuideId, GuideScreen, PlayerProfile } from '../src/index.ts';
 import { COLLECTIONS, MARKET_ITEMS, OFFICERS } from '@samchess/data';
@@ -232,17 +232,18 @@ describe('저장', () => {
 });
 
 describe('지난 설명의 3단 분류 (2026-10-23)', () => {
-  it('메인 2단 열 칸에 저마다 안내가 있다 — 빈 색이 없다', () => {
+  it('메인 2단 열한 칸에 저마다 안내가 있다 — 빈 색이 없다', () => {
     for (const topic of GUIDE_MAIN_TOPICS) {
       assert.ok(GUIDE_IDS.some((id) => { const p = GUIDE_PLACE[id]; return p.chapter === 'main' && p.topic === topic; }), topic);
     }
-    assert.equal(GUIDE_MAIN_TOPICS.length, 10);
+    assert.equal(GUIDE_MAIN_TOPICS.length, 11);
   });
 
   it('1단은 안내가 서는 화면과 맞는다 — 메인 화면의 안내만 2단을 갖는다', () => {
     for (const id of GUIDE_IDS) {
       const place = GUIDE_PLACE[id];
-      assert.equal(place.chapter === 'main', GUIDE_SCREEN_OF[id] === 'main', id);
+      // 방어 기록 팝업은 메인의 성문 단추가 여는 것이라 메인의 「수성전」 갈래다 (2026-12-17)
+      assert.equal(place.chapter === 'main', GUIDE_SCREEN_OF[id] === 'main' || GUIDE_SCREEN_OF[id] === 'defense', id);
       assert.ok((GUIDE_CHAPTERS as readonly string[]).includes(place.chapter), id);
     }
   });
@@ -663,5 +664,91 @@ describe('도중에 만날 수 있는 일 (2026-12-17)', () => {
     assert.equal(pend(p, 'main'), 'city.gift');
     assert.equal(guideQuest(seen(p, 'merc.register')), 'register');
     assert.equal(guideQuest(seen(p, 'merc.register', 'city.gift')), null);
+  });
+});
+
+// 더 찾은 여섯 (2026-12-17 기획자, Design/안내_총점검_2)
+describe('도중에 만날 수 있는 일 — 더 찾은 여섯', () => {
+  const toured = (): PlayerProfile => {
+    const p = seen(fresh(), ...TOURED, 'barracks.sortieOpen', 'barracks.prepare');
+    return BASICS_TAB.reduce((q, id) => applyTutorialDone(q, id), p);
+  };
+  const pend = (p: PlayerProfile, screen: GuideScreen, ctx = {}): GuideId | null => pendingGuide(p, screen, { view: 'core', ...ctx });
+  const hurt = (p: PlayerProfile): PlayerProfile => {
+    const id = Object.keys(p.roster)[0]! as keyof typeof p.roster;
+    return { ...p, roster: { ...p.roster, [id]: { ...p.roster[id]!, injuredAt: 1 } } } as PlayerProfile;
+  };
+  /** 궁궐이 꽉 찬 계정 — 황제 · 컬렉션의 길이 끼지 않게 카드는 안 준다 */
+  const full = (p: PlayerProfile): PlayerProfile => {
+    const base = Object.values(p.roster)[0]!;
+    const extra = OFFICERS.filter((o) => o.grade !== 'E' && !p.roster[o.id as keyof typeof p.roster]).slice(0, poolCap(p) - Object.keys(p.roster).length);
+    return { ...p, roster: { ...p.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...base, officer: o.id }])) } } as PlayerProfile;
+  };
+
+  it('메인 — 첫 부상 → 자리를 비운 사이 → 첫 패배, 저마다 한 번', () => {
+    let p = hurt(toured());
+    const ctx = { lost: true, attacks: 2 };
+    for (const id of ['main.injury', 'main.defense', 'main.defeat'] as const) {
+      assert.equal(pend(p, 'main', ctx), id);
+      p = seen(p, id);
+    }
+    assert.equal(pend(p, 'main', ctx), null);
+    assert.equal(pend(toured(), 'main'), null, '지지도 공격받지도 않았으면 조용하다');
+    assert.equal(pend(seen(fresh(), 'main.intro'), 'main', ctx), null, '둘러보는 동안은 기다린다');
+  });
+
+  it('방어 기록 — 성문 단추가 열어 볼 때까지 빛나고, 그동안 건물은 안 가리킨다', () => {
+    let p = toured();
+    assert.equal(pend(p, 'defense', { attacks: 2 }), null, '메인의 말을 들은 뒤에');
+    p = seen(p, 'main.defense');
+    assert.equal(defenseLead(p), true);
+    assert.equal(guideCue(p, 'main'), 'defenseBtn');
+    assert.equal(mainLead(p), null);
+    assert.equal(pend(p, 'defense', { attacks: 0 }), null, '빈 목록에서는 가리킬 줄이 없다');
+    assert.equal(pend(p, 'defense', { attacks: 2 }), 'defense.list');
+    assert.equal(guideCue(seen(p, 'defense.list'), 'main'), null);
+  });
+
+  it('군량 — 공격대가 나갈 군량이 모자랄 때 병영, 그다음 도시 물자', () => {
+    const p = withGarrisons(toured());
+    const poor = { ...p, grain: 0 } as PlayerProfile;
+    assert.equal(pend({ ...p, grain: 20 } as PlayerProfile, 'barracks'), null);
+    assert.equal(pend(poor, 'marketGoods'), null, '병영에서 듣기 전');
+    assert.equal(pend(poor, 'barracks'), 'grain.short');
+    const told = seen(poor, 'grain.short');
+    assert.equal(pend(told, 'barracks'), null);
+    assert.equal(pend(told, 'marketGoods'), 'goods.grain');
+    assert.equal(pend({ ...told, grain: 20 } as PlayerProfile, 'marketGoods'), null, '채워졌으면 할 말이 없다');
+  });
+
+  it('궁궐이 가득 찼다 — 용병 시장 → 메인 → 궁궐 → 도시 관리', () => {
+    let p = full(toured());
+    assert.equal(guideQuest(p), null, '용병 시장에서 듣기 전에는 안 이끈다');
+    assert.equal(pend(p, 'marketMerc'), 'merc.full');
+    p = seen(p, 'merc.full');
+    assert.equal(guideCue(p, 'marketMerc'), 'homeBtn');
+    assert.equal(mainLead(p), 'palace');
+    assert.equal(pend(p, 'main'), 'main.full');
+    p = seen(p, 'main.full');
+    assert.equal(guideCue(p, 'marketMerc'), null);
+    assert.equal(pend(p, 'palace'), 'palace.full');
+    p = seen(p, 'palace.full');
+    assert.equal(guideCue(p, 'palace'), 'cityDoor');
+    assert.equal(pend(p, 'city'), 'city.full');
+    p = seen(p, 'city.full');
+    assert.equal(guideQuest(p), null);
+    assert.equal(pend({ ...full(toured()), buildings: { ...toured().buildings, palace: 5 } } as PlayerProfile, 'marketMerc'), null, '더 키울 수 없으면 이끌 곳이 없다');
+  });
+
+  it('같은 장수의 카드 — 이번 모집에서 나왔을 때, 컬렉션의 길이 먼저', () => {
+    assert.equal(pend(toured(), 'marketMerc'), null);
+    assert.equal(pend(toured(), 'marketMerc', { dup: true }), 'merc.dup');
+    assert.equal(pend(seen(toured(), 'merc.dup'), 'marketMerc', { dup: true }), null);
+  });
+
+  it('선전포고 — 부름과 판, 저마다 한 번', () => {
+    assert.equal(pend(toured(), 'warCall'), 'war.call');
+    assert.equal(pend(seen(toured(), 'war.call'), 'warCall'), null);
+    assert.equal(pend(toured(), 'warInbox'), 'war.inbox');
   });
 });

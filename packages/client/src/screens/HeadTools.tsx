@@ -14,7 +14,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { garrisonOf, guideHonor, guideShelves, stewardTier } from '@samchess/meta';
+import { defenseHeld, garrisonOf, guideHonor, guideShelves, markGuideSeen, pendingGuide, stewardTier } from '@samchess/meta';
 import type { DefenseReplayData, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
 import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
@@ -25,11 +25,22 @@ import { t } from '../i18n/index.ts';
 import { DefenseModal } from './DefenseModal.tsx';
 import { MailModal } from './MailModal.tsx';
 import { GuideReplay, Steward } from './Steward.tsx';
-import { guideLines, guideTitle } from './guideScript.ts';
+import { guideLines, guideTitle, guidesEnabled } from './guideScript.ts';
+import { useGuide } from './useGuide.tsx';
 
 /** `ScreenChrome`이 머리 줄 기어 왼쪽에 세울 단추들 — 없으면(`null`) 안 세운다 */
 export const HeadToolsContext = createContext<React.ReactNode>(null);
 export const useHeadTools = (): React.ReactNode => useContext(HeadToolsContext);
+
+/** 자리를 비운 사이의 공격 — 메인의 안내(`main.defense`)가 읽는다. `open`은 방어 기록 팝업이 떠 있나 */
+export interface DefenseNews { total: number; held: number; open: boolean }
+const DefenseNewsContext = createContext<DefenseNews>({ total: 0, held: 0, open: false });
+export const useDefenseNews = (): DefenseNews => useContext(DefenseNewsContext);
+
+/** 방어 기록을 처음 열었을 때의 안내 — 팝업 위에 선다 (2026-12-17 기획자) */
+function DefenseGuide({ profile, onChange, rows }: { profile: PlayerProfile; onChange: (next: PlayerProfile) => void; rows: number }): React.JSX.Element | null {
+  return useGuide(profile, onChange, pendingGuide(profile, 'defense', { attacks: rows }), 'defense').node;
+}
 
 export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, chapter, onReplay, children }: {
   profile: PlayerProfile | null;
@@ -87,6 +98,11 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     else if (defenseBack) { setDefenseBack(false); setDefenseOpen(true); }
   }, [toolsOn]);
   const openDefense = (): void => {
+    // 내관이 다 말하기 전에 눌렀다 — 이끌던 곳에 온 것이니 들은 것으로 적고 팝업의 안내로 잇는다
+    if (profile && defenseUnseen > 0 && guidesEnabled()) {
+      const next = markGuideSeen(profile, 'main.defense');
+      if (next !== profile) onChange(next);
+    }
     setDefensePage(0);
     setDefenseOpen(true);
     void fetchDefense().then((d) => {
@@ -95,7 +111,9 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     });
   };
   const book = defense === 'failed' ? null : defense;
-  const defenseUnseen = defenseRead ? 0 : book?.rows.filter((r) => !r.seen).length ?? 0;
+  const fresh = defenseRead ? [] : book?.rows.filter((r) => !r.seen) ?? [];
+  const defenseUnseen = fresh.length;
+  const news: DefenseNews = { total: defenseUnseen, held: fresh.filter((r) => defenseHeld(r.result)).length, open: defenseOpen };
 
   const tools = on && profile ? (
     <>
@@ -119,7 +137,8 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
 
   return (
     <HeadToolsContext.Provider value={tools}>
-      {children}
+      <DefenseNewsContext.Provider value={news}>{children}</DefenseNewsContext.Provider>
+      {profile && defenseOpen && <DefenseGuide profile={profile} onChange={onChange} rows={book?.rows.length ?? 0} />}
       {profile && replayOpen && (
         <GuideReplay
           // 3단 분류(2026-10-23 기획자) — 메인 화면 · 건물 → (메인만) 여덟 갈래 → 안내. 들은 것만, 대본 차례로
