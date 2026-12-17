@@ -23,7 +23,7 @@ const API = process.env['SAMCHESS_API'] ?? 'http://localhost:8787';
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
 const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ANON = process.env['SUPABASE_ANON_KEY']!;
-const BATTLE_URL = 'ws://localhost:2567';
+const BATTLE_URL = process.env['SAMCHESS_SERVER'] ?? 'ws://localhost:2567';
 
 function fail(m: string): never { throw new Error(`✗ ${m}`); }
 const ok = (m: string) => console.log(`  ✓ ${m}`);
