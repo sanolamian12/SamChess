@@ -9943,25 +9943,40 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   border-image: url(ui/panel-detail-bamboo.png) 11% 11% 12% fill stretch;
   filter: drop-shadow(0 .4rem .8rem #000a);
 }
-/* ── 방어 기록 팝업 (2026-12-17 기획자, `DefenseModal.tsx`) — 우편함과 같은 종이 ─────────────────────── */
-.modal.mail-modal.dfs-modal { width: min(24rem, 97%); position: relative; --page-arrow-bar: 3.6rem; }
-.dfs-modal .dfs-sum { margin: 0; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 .35rem; font-size: 1rem; font-weight: 700; color: #3a2210; }
-.dfs-modal .dfs-sum .gic img { width: 1.7rem; height: 1.7rem; }
-.dfs-list { display: flex; flex-direction: column; min-height: calc(5 * 3.5rem); }
-.dfs-row { box-sizing: border-box; height: 3.5rem; flex: none; position: relative; display: flex; flex-direction: column; justify-content: center; gap: .15rem; padding: .1rem 2.9rem .1rem .55rem; border-bottom: 1px dashed #a8885a99; color: #2c2013; }
-.dfs-head, .dfs-sub { margin: 0; display: flex; align-items: center; gap: .45rem; min-width: 0; white-space: nowrap; }
+/* ── 수성 기록 팝업 (2026-12-17 기획자, `DefenseModal.tsx`) — 방패 판 위의 종이 ───────────────────────
+   방패는 통째로 깐다(비율 1200 : 1681 — 9분할하면 아래 뾰족한 끝이 무너진다). 안쪽이 아래로 좁아져 자리는 전부 방패에 대한 %다 */
+.modal-back:has(> .dfs-modal) { padding: .3rem; }
+.modal.dfs-modal { font-family: var(--serif); width: 100%; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.dfs-shield { position: relative; width: 100%; aspect-ratio: 1200 / 1681; background: url(ui/panel-defense-shield.png) center / 100% 100% no-repeat; filter: drop-shadow(0 .4rem .8rem #000a); }
+.dfs-shield > .modal-ttl {
+  position: absolute; z-index: 2; left: 21%; right: 21%; top: 1%; height: 10.6%; margin: 0; padding: 0 1.15rem; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; letter-spacing: .03em; font-size: 1.35rem; line-height: 1.15;
+  background: url(ui/plate-settings.png) center / 100% 100% no-repeat; color: #f3e8c8; text-shadow: 0 1px 2px #000c;
+}
+.dfs-shield > .modal-ttl > span { width: 100%; overflow: hidden; white-space: nowrap; }
+.dfs-shield > .page-arrow-row[data-dir="prev"] { top: 12%; }
+.dfs-shield > .page-arrow-row[data-dir="next"] { top: 77%; bottom: auto; }
+.dfs-paper { position: absolute; left: 12.5%; right: 12.5%; top: 16%; height: 58%; box-sizing: border-box; padding: 1.2rem .95rem; background: url(ui/paper-defense.png) center / 100% 100% no-repeat; }
+.dfs-list { height: 100%; display: flex; flex-direction: column; }
+.dfs-none { margin: auto 0; text-align: center; font-size: 1rem; line-height: 1.5; color: #5a3d22; word-break: keep-all; }
+.dfs-row { box-sizing: border-box; height: 20%; flex: none; position: relative; display: flex; flex-direction: column; justify-content: center; gap: .2rem; padding: 0 2.85rem 0 .5rem; border-bottom: 1px dashed #a8885a99; color: #2c2013; }
+.dfs-row:nth-child(5) { border-bottom: 0; }
+.dfs-head, .dfs-sub { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-width: 0; white-space: nowrap; }
 .dfs-tag { flex: none; padding: .05rem .4rem; border-radius: .2rem; font-size: .9rem; font-weight: 700; line-height: 1.35; color: #fff7e2; background: #a3362a; }
 .dfs-tag[data-held="1"] { background: #2f6b46; }
 .dfs-tag[data-held="draw"] { background: #6b5536; }
 .dfs-city { min-width: 0; font-size: 1.05rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
 .dfs-sub { font-size: .9rem; color: #5a3d22; }
-.dfs-pw { display: inline-flex; align-items: center; gap: .15rem; font-weight: 700; }
+.dfs-pw { display: inline-flex; align-items: center; gap: .2rem; font-size: 1rem; font-weight: 700; }
 .dfs-pw .gic img { width: 1.35rem; height: 1.35rem; }
-/* 안 본 판 — 우편의 안 읽은 줄과 같은 붉은 점 */
-.dfs-row[data-seen="0"]::before { content: ''; position: absolute; left: .08rem; top: .75rem; width: .34rem; height: .34rem; border-radius: 50%; background: #b8322a; }
-.dfs-view { position: absolute; right: .1rem; top: 50%; translate: 0 -50%; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
+/* 처음 보는 줄 — 왼쪽 여백의 붉은 점(줄이 밀리지 않게) */
+.dfs-row[data-seen="0"]::before { content: ''; position: absolute; left: 0; top: 1.15rem; width: .34rem; height: .34rem; border-radius: 50%; background: #b8322a; }
+.dfs-view { position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; cursor: pointer; }
 .dfs-view .gic, .dfs-view .gic img { display: block; width: 100%; height: 100%; }
-.dfs-row[data-replayable="0"] .dfs-view { filter: grayscale(1); opacity: .5; }
+.modal.dfs-modal > .btn.primary {
+  box-sizing: border-box; margin: 0; width: 15rem; height: 3.31rem; min-height: 0; padding: 0; justify-content: center; font-size: 1.17rem; font-weight: 700; color: #f4ecd8;
+  background: none; border-style: solid; border-color: transparent; border-width: 0 1.34rem; border-radius: 0; border-image: url(ui/btn-primary.png) 0 11% fill;
+}
 /* 다시 보기 — 관전이라 [나가기]가 없다. 그 자리(머리 줄, 기어 왼쪽)에 같은 문 그림으로 [목록으로]가 서고, 끝나면 판 가운데에 한 줄과 함께 크게 선다 */
 #frame.battle:has(.dfr-bar) #bexit { display: none; }
 #frame.battle:has(.dfr-bar) #bhead .gear { margin-left: auto; }

@@ -36,6 +36,7 @@
 | `../Backgrounds/Lv1-2.png` … `Lv9-10.png` | `public/ui/steward-{1..5}.png` | 안내 내관 — 도시 레벨 둘씩 한 사람, 알파 그대로 옮긴다 (2026-10-22) |
 | `../Backgrounds/병영Lv1-2.png` … `병영Lv9-10.png` · `태학` · `농지` · `약방` · `대장간` | `public/ui/guide-army-{1..5}.png` · `guide-{인물}.png` 390×552 | 내관 대신 서는 인물 — 병영(도시 레벨 둘씩) · 태학 · 농지 · 약방 · 대장간 (2026-11-13) |
 | `guide_target.png` | `public/ui/guide-target.png` 160² | 둘러보기의 가리킴 아이콘 — 메인의 다음 곳 위에서 들썩인다. 없으면 화면이 금빛 고리를 그려 대신한다 (2026-10-23) |
+| `../new/수성기록 패널.jpeg` · `../new/수성기록.jpeg` · `수성기록 본문.png` | `public/ui/panel-defense-shield.png` · `public/icons/defense-log.png` · `public/ui/paper-defense.png` | 수성 기록 — 방패 판 · 머리 줄 단추 · 네 변이 흐린 종이 (2026-12-17) |
 | `stamp2.png`(3프레임 스프라이트) | `public/icons/levelup-stamp.png` | 레벨업 대상 도장 애니메이션 — `.ofc-levelup-seal` (2026-09-02, `stamp.png`에서 교체) |
 
 프레임 3종·필드 1종은 `assets/icons/market/`의 아이콘류와 같은 이유로 **알파 경계상자로
@@ -1216,6 +1217,43 @@ def find_background() -> Path | None:
     return None
 
 
+# 수성 기록 팝업(2026-12-17 기획자, `DefenseModal.tsx`) — 방패 판 · 머리 줄 단추 · 기록이 놓이는 종이
+DEFENSE_SHIELD_SRC = TUTORIAL_ICON_SRC / "수성기록 패널.jpeg"
+DEFENSE_ICON_SRC = TUTORIAL_ICON_SRC / "수성기록.jpeg"
+DEFENSE_PAPER_SRC = SRC / "수성기록 본문.png"
+DEFENSE_SHIELD_WIDTH = 1200
+
+
+def build_defense_shield(path: Path, width: int = 0) -> Image.Image:
+    """검은 바탕의 방패를 걷어 윤곽대로 자른다. `width`가 0이면 128² 아이콘."""
+    rgba = knock_out_black_figure(load(path))
+    top, left, bottom, right = bbox(rgba[:, :, 3])
+    if not width:
+        return resize_alpha(square(rgba, (top, left, bottom, right)), (ICON_SIZE, ICON_SIZE))
+    crop = Image.fromarray(rgba[top:bottom, left:right], "RGBA")
+    return resize_alpha(crop, (width, round(crop.height * width / crop.width)))
+
+
+def build_defense_paper(path: Path) -> Image.Image:
+    """네 변이 부드럽게 사라지는 종이. 원본의 양옆 말린 띠와 찢긴 위아래를 잘라 내고, 가로로 긴 그림을 세로 판에 쓰려고 돌린다.
+    원본이 작아(357px) 세 배로 키운 뒤 흐린다 — 키우지 않고 흐리면 가장자리에 계단이 선다."""
+    import cv2
+
+    rgba = load(path)
+    holes = (rgba[:, :, 3] < 250).astype(np.uint8)
+    rgb = cv2.inpaint(rgba[:, :, :3].copy(), cv2.dilate(holes, np.ones((5, 5), np.uint8)), 5, cv2.INPAINT_TELEA)
+    rgb = rgb[10:274, 26:332]
+    im = Image.fromarray(rgb, "RGB").rotate(90, expand=True)
+    im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+    h, w = im.height, im.width
+    fade = 0.085 * w
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    dx = np.clip(np.minimum(x, w - 1 - x) / fade, 0, 1)
+    dy = np.clip(np.minimum(y, h - 1 - y) / fade, 0, 1)
+    a = _smooth(dx) * _smooth(dy)
+    return Image.fromarray(np.dstack([np.asarray(im), (a * 255).astype(np.uint8)]), "RGBA")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -1340,6 +1378,20 @@ def main() -> int:
         im = resize_alpha(crop, (round(crop.width * 128 / crop.height), 128))
         im.save(dst)
         made_icons.append(("rank-podium", im))
+
+    # ── 수성 기록 팝업 (2026-12-17 기획자) ──
+    for src, dst, bake in (
+        (DEFENSE_SHIELD_SRC, OUT_UI / "panel-defense-shield.png", lambda p: build_defense_shield(p, DEFENSE_SHIELD_WIDTH)),
+        (DEFENSE_PAPER_SRC, OUT_UI / "paper-defense.png", build_defense_paper),
+        (DEFENSE_ICON_SRC, OUT_ICONS / "defense-log.png", build_defense_shield),
+    ):
+        if not src.exists():
+            missing.append(src.name)
+        elif up_to_date(dst, src):
+            skipped += 1
+        else:
+            bake(src).save(dst)
+            made_frames.append(dst.name)
 
     # ── 랭킹 검색 줄 (2026-12-09 기획자) ──
     # 글칸 — `textfield.png`를 테두리 없이 잘라 높이 120으로. 양끝 나무 축(높이 195에서 폭 70)이 그대로 서게 CSS가

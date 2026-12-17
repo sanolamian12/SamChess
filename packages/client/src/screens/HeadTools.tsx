@@ -75,7 +75,7 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
   const unread = mails?.filter((m) => !m.read).length ?? 0;
 
   /**
-   * 방어 기록 (2026-12-17 기획자) — 수성군을 세운 뒤부터 우편함 왼쪽에 성문 단추가 선다(비웠어도 기록이 있으면 남는다).
+   * 방어 기록 (2026-12-17 기획자) — 수성군을 세운 뒤부터 우편함 왼쪽에 방패 단추가 선다(비웠어도 기록이 있으면 남는다).
    * 목록은 메인으로 돌아올 때와 열 때 읽고, 안 본 판이 있으면 붉은 점. 열면 서버에 「다 봤다」를 적는다 — 이번에 연 동안은 줄의 점이 남는다
    */
   const [defense, setDefense] = useState<DefenseBook | 'failed' | null>(null);
@@ -119,7 +119,7 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     <>
       {defenseOn && (garrisoned || (book?.summary.total ?? 0) > 0) && (
         <button className="head-tool" data-action="defense" data-unread={defenseUnseen} aria-label={t('defense.title')} title={t('defense.title')} onClick={openDefense}>
-          <img src="icons/policy/stance-hold.png" alt="" />
+          <img src="icons/defense-log.png" alt="" />
           {defenseUnseen > 0 && <span className="head-dot" aria-hidden="true" />}
         </button>
       )}

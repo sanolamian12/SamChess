@@ -1,25 +1,23 @@
 /**
- * 방어 기록 팝업 — 머리 줄의 성문 단추(우편함 왼쪽)를 누르면 어느 화면에서든 뜬다 (2026-12-17 기획자)
+ * 수성 기록 팝업 — 머리 줄의 방패 단추(우편함 왼쪽)를 누르면 어느 화면에서든 뜬다 (2026-12-17 기획자)
  *
  * ```
- *  ┌ 죽간 위의 종이(우편함과 같은 판) ─┐
- *  │          방어 기록             │
- *  │ 🪖 수성전에서 막은 판  9/12 (75%) │
- *  │ ──────────────────────────── │
- *  │ [막아 냄] ● 낙양               │
- *  │ 12.17 14:02  ⚔ 843  🪖 901  👁 │  ← 공격한 쪽 · 우리 수성군의 전투력, 눈 = 다시 보기
- *  │ …  (한 쪽에 다섯)              │
- *  │           [닫기]              │
- *  └──────── ⌃ ⌄ 꺾쇠 ────────────┘
+ *   ╔══[ 수성 기록 ]══╗     방패 판(`ui/panel-defense-shield.png`) · 명패(`ui/plate-settings.png`)
+ *   ║        ⌃         ║
+ *   ║ 낙양      [막아 냄]  👁 ║  ← 네 변이 흐린 종이(`ui/paper-defense.png`) 위에 다섯 줄
+ *   ║ ⚔ 843  12.17 14:02    ║     공격한 도시 · 결말 / 적의 전투력 · 끝난 시각 / 다시 보기
+ *    ╲       ⌄       ╱
+ *      ╲___________╱
+ *         [닫기]
  * ```
  *
  * 옛 대자보의 [방어 기록 보기] 화면(2026-10-28, 2026-11-20에 걷음)을 팝업으로 되살렸다 — 줄은 서버가 읽어 준 것 그대로다(`GET /defense`,
  * 최근 `DEFENSE_LIST_LIMIT`판). **여는 것이 곧 「다 봤다」**(`HeadTools`가 적는다)이고, 이번에 연 동안은 새 줄의 붉은 점이 남는다.
- * 눈 단추는 그 판을 다시 본다(`DefenseReplayScreen`). 규칙이 바뀐 판은 눈이 바래고, 누르면 내관이 까닭을 말한다(결말만 남는다 — 기획자 확정).
+ * 눈 단추는 그 판을 다시 본다(`DefenseReplayScreen`). 규칙이 바뀌어 다시 볼 수 없는 판에는 눈 단추가 없다(2026-12-17 기획자).
  */
 
 import { useRef, useState } from 'react';
-import { DEFENSE_PAGE_SIZE, defenseHeld, defenseRate } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, defenseHeld } from '@samchess/meta';
 import type { DefenseReplayData, DefenseRow } from '@samchess/meta';
 import { fetchDefenseReplay } from '../meta/defense.ts';
 import type { DefenseBook } from '../meta/defense.ts';
@@ -50,7 +48,7 @@ export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const titleRef = useFitText<HTMLHeadingElement>(t('defense.title'));
+  const titleRef = useFitText<HTMLSpanElement>(t('defense.title'));
   const ok = book && book !== 'failed' ? book : null;
   const rows = ok?.rows ?? [];
   const pageCount = Math.max(1, Math.ceil(rows.length / DEFENSE_PAGE_SIZE));
@@ -58,12 +56,10 @@ export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
   const current = Math.min(page, pageCount - 1);
   const view = useSteadyPage(listRef, current, pageCount, [rows.map((r) => r.id).join()]);
   const shown = rows.slice(view * DEFENSE_PAGE_SIZE, (view + 1) * DEFENSE_PAGE_SIZE);
-  const rate = ok ? defenseRate(ok.summary) : null;
 
   const replay = async (row: DefenseRow): Promise<void> => {
     if (busy) return;
     setErr(null);
-    if (!row.replayable) { setErr(t('defense.stale')); return; }
     setBusy(true);
     const r = await fetchDefenseReplay(row.id);
     setBusy(false);
@@ -74,40 +70,39 @@ export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
   return (
     <>
       <div className="modal-back" onClick={onClose}>
-        <div className="modal mail-modal dfs-modal" data-modal="defense" data-total={ok?.summary.total ?? ''} data-held={ok?.summary.held ?? ''}
+        <div className="modal dfs-modal" data-modal="defense" data-total={ok?.summary.total ?? ''} data-held={ok?.summary.held ?? ''}
           onClick={(e) => e.stopPropagation()}>
-          <PageArrow dir="prev" show={pageCount > 1} disabled={current === 0} onClick={() => onPage(current - 1)} />
-          <h2 className="modal-ttl fit" ref={titleRef}>{t('defense.title')}</h2>
-          <p className="dfs-sum" data-field="defenseSum">
-            <GameIcon name="tut-next" label={t('barracks.squad.defense')} />
-            <span className="dfs-sum-k">{t('barracks.held')}</span>
-            <b>{ok ? `${ok.summary.held}/${ok.summary.total}` : '—'}</b>
-            <span>({rate === null ? '—' : `${Math.round(rate * 100)}%`})</span>
-          </p>
-          <div ref={listRef} className="dfs-list" data-field="defenseList">
-            {shown.length === 0 ? (
-              <p className="mail-body-none" data-field="listState">{t(book === null ? 'defense.loading' : book === 'failed' ? 'defense.failed' : 'defense.empty')}</p>
-            ) : shown.map((row) => (
-              <div key={row.id} className="dfs-row" data-defense={row.id} data-result={row.result}
-                data-replayable={row.replayable ? '1' : '0'} data-seen={row.seen ? '1' : '0'}>
-                <p className="dfs-head">
-                  <span className="dfs-tag" data-held={row.result === 'draw' ? 'draw' : defenseHeld(row.result) ? '1' : '0'}>{t(`defense.result.${row.result}`)}</span>
-                  <b className="dfs-city">{row.attackerCity}</b>
-                </p>
-                <p className="dfs-sub">
-                  <span className="dfs-at">{formatDefenseAt(row.at)}</span>
-                  <span className="dfs-pw" data-field="attackPower"><GameIcon name="mode-attack-badge" label={t('sortie.foe.power')} />{row.attackerPower.toLocaleString()}</span>
-                  <span className="dfs-pw" data-field="defendPower"><GameIcon name="tut-next" label={t('barracks.squad.defense')} />{row.defenderPower.toLocaleString()}</span>
-                </p>
-                <button className="dfs-view" data-action="defenseReplay" disabled={busy} aria-label={t('defense.replay')} title={t('defense.replay')}
-                  onClick={() => { void replay(row); }}>
-                  <GameIcon name="mk-view" label={t('defense.replay')} />
-                </button>
+          <div className="dfs-shield">
+            <h2 className="modal-ttl"><span ref={titleRef}>{t('defense.title')}</span></h2>
+            <PageArrow dir="prev" show={pageCount > 1} disabled={current === 0} onClick={() => onPage(current - 1)} />
+            <div className="dfs-paper">
+              <div ref={listRef} className="dfs-list" data-field="defenseList">
+                {shown.length === 0 ? (
+                  <p className="dfs-none" data-field="listState">{t(book === null ? 'defense.loading' : book === 'failed' ? 'defense.failed' : 'defense.empty')}</p>
+                ) : shown.map((row) => (
+                  <div key={row.id} className="dfs-row" data-defense={row.id} data-result={row.result}
+                    data-replayable={row.replayable ? '1' : '0'} data-seen={row.seen ? '1' : '0'}>
+                    <p className="dfs-head">
+                      <b className="dfs-city">{row.attackerCity}</b>
+                      <span className="dfs-tag" data-held={row.result === 'draw' ? 'draw' : defenseHeld(row.result) ? '1' : '0'}>{t(`defense.result.${row.result}`)}</span>
+                    </p>
+                    <p className="dfs-sub">
+                      <span className="dfs-pw" data-field="attackPower"><GameIcon name="mode-attack-badge" label={t('sortie.foe.power')} />{row.attackerPower.toLocaleString()}</span>
+                      <span className="dfs-at">{formatDefenseAt(row.at)}</span>
+                    </p>
+                    {row.replayable && (
+                      <button className="dfs-view" data-action="defenseReplay" disabled={busy} aria-label={t('defense.replay')} title={t('defense.replay')}
+                        onClick={() => { void replay(row); }}>
+                        <GameIcon name="mk-view" label={t('defense.replay')} />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
+            <PageArrow dir="next" show={pageCount > 1} disabled={current >= pageCount - 1} onClick={() => onPage(current + 1)} />
           </div>
-          <button className="btn primary wide" data-action="defenseClose" onClick={onClose}>{t('settings.close')}</button>
-          <PageArrow dir="next" show={pageCount > 1} disabled={current >= pageCount - 1} onClick={() => onPage(current + 1)} />
+          <button className="btn primary" data-action="defenseClose" onClick={onClose}>{t('settings.close')}</button>
         </div>
       </div>
       {/* 가리개 밖에 — 말풍선을 누르면 팝업이 닫히지 않게 */}

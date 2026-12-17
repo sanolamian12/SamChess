@@ -13,6 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { REPLAY_VERSION } from '@samchess/rules';
 import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen, poolCap } from '@samchess/meta';
 import type { GuideId, PlayerProfile } from '@samchess/meta';
 import { COLLECTIONS, OFFICERS } from '@samchess/data';
@@ -326,8 +327,8 @@ const RUNS: Record<string, () => Promise<void>> = {
     for (const [i, winner] of (['P2', 'P1'] as const).entries()) {
       await pool.query(
         `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at)
-         values ($1,$2,5,$3,'settled',$4,812,'수성군','{}','old', now() - make_interval(hours => $5), null)`,
-        [uid, ['낙양', '건업'][i], winner, 840 - i * 30, 1 + i * 5]);
+         values ($1,$2,5,$3,'settled',$4,812,'수성군','{}',$6, now() - make_interval(hours => $5), null)`,
+        [uid, ['낙양', '건업'][i], winner, 840 - i * 30, 1 + i * 5, i === 0 ? 'old' : REPLAY_VERSION]);   // 첫 줄은 다시 볼 수 없는 판 — 눈 단추는 둘째 줄의 것을 가리킨다
     }
     await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20 })));
     await drain(6_000);

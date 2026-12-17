@@ -140,7 +140,8 @@ export const SPOT_SELECTOR = {
   // 더 찾은 여섯 (2026-12-17) — 머리 줄의 성문 단추 · 방어 기록의 줄과 눈 단추 · 병영 머리 판과 도시 물자의 군량 · 선전포고 판 · 궁궐의 인원
   defenseBtn: '.head-tool[data-action="defense"]',
   defenseRow: first('.dfs-row'),
-  defenseView: '.dfs-row:not(.dfs-row ~ .dfs-row) .dfs-view',
+  // 다시 볼 수 없는 판에는 눈 단추가 없다 — 눈이 있는 맨 윗줄의 것
+  defenseView: '.dfs-row:has(.dfs-view):not(.dfs-row:has(.dfs-view) ~ .dfs-row) .dfs-view',
   barGrain: '.bar-grain',
   grainGood: '[data-good="grain"]',
   grainNow: '[data-field="grainNow"]',

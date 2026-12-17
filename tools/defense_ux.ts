@@ -1,9 +1,9 @@
 /**
- * 방어 기록 눈 확인 (2026-12-17) — 머리 줄의 성문 단추 → 목록 → 다시 보기 → 목록으로. 시험 계정은 끝나면 지운다.
+ * 방어 기록 눈 확인 (2026-12-17) — 머리 줄의 방패 단추 → 목록 → 다시 보기 → 목록으로. 시험 계정은 끝나면 지운다.
  *
  *   BASE=http://localhost:5173 [UI_LANG=mn] [HEAD=1] node --experimental-strip-types --env-file=.env tools/defense_ux.ts <OUT 폴더>
  *
- * 수성군이 없으면 단추가 없고, 세우면 선다 · 안 본 판의 점 · 다섯 줄씩 · 규칙이 바뀐 판은 말로 · 본 뒤엔 점이 꺼진다.
+ * 수성군이 없으면 단추가 없고, 세우면 선다 · 안 본 판의 점 · 다섯 줄씩 · 규칙이 바뀐 판은 눈 단추가 없다 · 본 뒤엔 점이 꺼진다.
  * `HEAD=1`이면 머리 줄이 두 줄이 되며 화면마다 새로 잘리는 것이 있는지도 잰다(한 줄일 때와 견준다).
  */
 import { mkdirSync } from 'node:fs';
@@ -62,7 +62,7 @@ function record(seed: number, stopAt = Infinity): { replay: object; mine: number
 const whole = record(5), short = record(5, 3);
 async function seedLog(): Promise<void> {
   const rows: [string, string | null, string, object, string][] = [
-    ['낙양', 'P2', 'settled', whole.replay, REPLAY_VERSION], ['Constantinople-77', 'P2', 'abandoned', short.replay, REPLAY_VERSION],
+    ['낙양', 'P2', 'settled', whole.replay, REPLAY_VERSION], ['Constantin77', 'P2', 'abandoned', short.replay, REPLAY_VERSION],
     ['업성', 'P1', 'settled', whole.replay, 'old-rules'], ['강릉', null, 'settled', whole.replay, REPLAY_VERSION],
     ['한중', 'P2', 'settled', whole.replay, REPLAY_VERSION], ['수춘', 'P2', 'settled', whole.replay, REPLAY_VERSION], ['허창', 'P1', 'settled', whole.replay, REPLAY_VERSION],
   ];
@@ -92,7 +92,7 @@ try {
   await page.fill('[data-field="password"]', u.password);
   await page.click('[data-action="enter"]');
   await ready();
-  check(await page.locator('[data-action="mail"]').count() === 1 && await page.locator('[data-action="defense"]').count() === 0, '수성군이 없으면 성문 단추가 없다');
+  check(await page.locator('[data-action="mail"]').count() === 1 && await page.locator('[data-action="defense"]').count() === 0, '수성군이 없으면 방패 단추가 없다');
   await shot('01-main-none');
 
   await saveProfileTrusted(u.uid, full);
@@ -116,15 +116,14 @@ try {
   await page.waitForSelector('.dfs-row'); await page.waitForTimeout(700); await shot('04-list');
   check(await page.locator('.dfs-row').count() === 5, '한 쪽에 다섯');
   check(await page.locator('[data-modal="defense"]').getAttribute('data-held') === '4', '막은 판 넷(이탈 포함)');
-  const over = await page.$$eval('.dfs-row', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('.dfs-sub')].some((s) => s.scrollWidth > s.clientWidth + 1)).length);
+  const over = await page.$$eval('.dfs-row', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('.dfs-sub, .dfs-city')].some((s) => s.scrollWidth > s.clientWidth + 1)).length);
   check(over === 0, '줄이 안 넘친다');
   const h1 = await page.locator('[data-modal="defense"]').evaluate((e) => e.getBoundingClientRect().height);
   await page.click('[data-modal="defense"] [data-action="nextPage"]'); await page.waitForTimeout(300);
   const h2 = await page.locator('[data-modal="defense"]').evaluate((e) => e.getBoundingClientRect().height);
   check(await page.locator('.dfs-row').count() === 2 && Math.abs(h1 - h2) < 1, '둘째 쪽 — 두 줄, 판 높이 그대로'); await shot('05-page2');
   await page.click('[data-modal="defense"] [data-action="prevPage"]');
-  await page.click('.dfs-row[data-replayable="0"] .dfs-view');
-  await page.waitForSelector('.stw[data-say="defenseError"]'); await page.waitForTimeout(3_500); await shot('06-stale'); check(true, '규칙이 바뀐 판 — 말로');
+  check(await page.locator('.dfs-row[data-replayable="0"]').count() === 1 && await page.locator('.dfs-row[data-replayable="0"] .dfs-view').count() === 0, '규칙이 바뀐 판에는 눈 단추가 없다');
 
   await page.click('.dfs-row[data-result="held"] .dfs-view');
   await page.waitForSelector('[data-screen="defenseReplay"]'); await page.waitForTimeout(6_000); await shot('07-replay');
