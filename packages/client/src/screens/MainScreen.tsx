@@ -418,6 +418,12 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
       className="scr-main"
       account={currentSession()?.email ?? null}
       onLogout={() => setAskLogout(true)}
+      headLeft={
+        <button className="head-tool head-credits" data-action="creditsOpen" aria-label={t('title.credits')} title={t('title.credits')} onClick={() => setCredits(true)}>
+          <span className="head-credits-glow" aria-hidden="true"><img src="icons/credits.png" alt="" /></span>
+          <img src="icons/credits.png" alt="" />
+        </button>
+      }
       artOverlay={<>
         {pan && <CityPan to={pan.to} band={band} emperor={hasEmperor(profile)} onDone={panDone} />}
         <svg
@@ -655,8 +661,6 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             }}
           >{t('main.deleteCity')}</button>
         )}
-        {/* 배포하면 왼쪽의 시험용 단추가 사라지고 이것만 남는다 (2026-12-17 기획자) */}
-        <button className="btn ghost sm" data-action="creditsOpen" onClick={() => setCredits(true)}>{t('title.credits')}</button>
       </footer>
       {credits && <CreditsLayer onClose={() => setCredits(false)} />}
       {/* 로그아웃 확인 — 예전엔 브라우저 `window.confirm()`(디자인이 하나도 안 걸린 흰 창)이었다.

@@ -37,6 +37,7 @@
 | `../Backgrounds/병영Lv1-2.png` … `병영Lv9-10.png` · `태학` · `농지` · `약방` · `대장간` | `public/ui/guide-army-{1..5}.png` · `guide-{인물}.png` 390×552 | 내관 대신 서는 인물 — 병영(도시 레벨 둘씩) · 태학 · 농지 · 약방 · 대장간 (2026-11-13) |
 | `guide_target.png` | `public/ui/guide-target.png` 160² | 둘러보기의 가리킴 아이콘 — 메인의 다음 곳 위에서 들썩인다. 없으면 화면이 금빛 고리를 그려 대신한다 (2026-10-23) |
 | `../new/수성기록 패널.jpeg` · `../new/수성기록.jpeg` · `수성기록 본문.png` | `public/ui/panel-defense-shield.png` · `public/icons/defense-log.png` · `public/ui/paper-defense.png` | 수성 기록 — 방패 판 · 머리 줄 단추 · 네 변이 흐린 종이 (2026-12-17) |
+| `../new/크레딧.jpeg` | `public/icons/credits.png` 128² | 메인 머리 줄 왼쪽 끝 — 크레딧 보기(주름상자 사진기). 검은 바탕 JPG (2026-12-17) |
 | `stamp2.png`(3프레임 스프라이트) | `public/icons/levelup-stamp.png` | 레벨업 대상 도장 애니메이션 — `.ofc-levelup-seal` (2026-09-02, `stamp.png`에서 교체) |
 
 프레임 3종·필드 1종은 `assets/icons/market/`의 아이콘류와 같은 이유로 **알파 경계상자로
@@ -1222,6 +1223,7 @@ DEFENSE_SHIELD_SRC = TUTORIAL_ICON_SRC / "수성기록 패널.jpeg"
 DEFENSE_ICON_SRC = TUTORIAL_ICON_SRC / "수성기록.jpeg"
 DEFENSE_PAPER_SRC = SRC / "수성기록 본문.png"
 DEFENSE_SHIELD_WIDTH = 1200
+CREDITS_ICON_SRC = TUTORIAL_ICON_SRC / "크레딧.jpeg"
 
 
 def build_defense_shield(path: Path, width: int = 0) -> Image.Image:
@@ -1232,6 +1234,28 @@ def build_defense_shield(path: Path, width: int = 0) -> Image.Image:
         return resize_alpha(square(rgba, (top, left, bottom, right)), (ICON_SIZE, ICON_SIZE))
     crop = Image.fromarray(rgba[top:bottom, left:right], "RGBA")
     return resize_alpha(crop, (width, round(crop.height * width / crop.width)))
+
+
+def build_credits_icon(path: Path) -> Image.Image:
+    """검은 바탕의 사진기를 걷어 칸 한가운데에. 윤곽만 걷으면 붉은 끈 고리 안의 바탕이 검게 남아 그 구멍도 비운다."""
+    from scipy import ndimage
+
+    src = load(path)
+    rgba = knock_out_black_figure(src)
+    h, w = rgba.shape[:2]
+    holes, _ = ndimage.label(src[:, :, :3].max(axis=2) < 14)
+    # 고리는 그림의 오른쪽 — 주름상자 안쪽의 검은 그늘은 그대로 둔다
+    ids, counts = np.unique(holes[int(h * .5):int(h * .75), int(w * .8):int(w * .88)], return_counts=True)
+    for i, n in zip(ids, counts):
+        if i and n > 400:
+            rgba[ndimage.binary_dilation(holes == i, iterations=3), 3] = 0
+    top, left, bottom, right = bbox(rgba[:, :, 3])
+    crop = Image.fromarray(rgba[top:bottom, left:right], "RGBA")
+    k = ICON_SIZE / max(crop.size)
+    crop = resize_alpha(crop, (round(crop.width * k), round(crop.height * k)))
+    out = Image.new("RGBA", (ICON_SIZE, ICON_SIZE))
+    out.paste(crop, ((ICON_SIZE - crop.width) // 2, (ICON_SIZE - crop.height) // 2))
+    return out
 
 
 def build_defense_paper(path: Path) -> Image.Image:
@@ -1379,11 +1403,12 @@ def main() -> int:
         im.save(dst)
         made_icons.append(("rank-podium", im))
 
-    # ── 수성 기록 팝업 (2026-12-17 기획자) ──
+    # ── 수성 기록 팝업 · 크레딧 단추 (2026-12-17 기획자) ──
     for src, dst, bake in (
         (DEFENSE_SHIELD_SRC, OUT_UI / "panel-defense-shield.png", lambda p: build_defense_shield(p, DEFENSE_SHIELD_WIDTH)),
         (DEFENSE_PAPER_SRC, OUT_UI / "paper-defense.png", build_defense_paper),
         (DEFENSE_ICON_SRC, OUT_ICONS / "defense-log.png", build_defense_shield),
+        (CREDITS_ICON_SRC, OUT_ICONS / "credits.png", build_credits_icon),
     ):
         if not src.exists():
             missing.append(src.name)

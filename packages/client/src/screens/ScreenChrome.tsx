@@ -38,7 +38,7 @@ import { t } from '../i18n/index.ts';
 /** 크레딧은 열 때만 받는다 — 열 언어의 명단이 첫 화면에 딸려 오지 않게 */
 const CreditsScreen = lazy(() => import('./credits/CreditsScreen.tsx').then((m) => ({ default: m.CreditsScreen })));
 
-/** 크레딧 — 프레임 바로 밑에 띄운다. 화면(`.scr`) 안이면 배경의 쌓임 순서에 갇힌다. 여는 자리는 환경설정과 메인 바닥 둘 */
+/** 크레딧 — 프레임 바로 밑에 띄운다. 화면(`.scr`) 안이면 배경의 쌓임 순서에 갇힌다. 여는 자리는 환경설정과 메인의 머리 줄 둘 */
 export function CreditsLayer({ onClose }: { onClose: () => void }): React.JSX.Element {
   return createPortal(
     <Suspense fallback={null}><CreditsScreen onClose={onClose} /></Suspense>,
@@ -46,7 +46,7 @@ export function CreditsLayer({ onClose }: { onClose: () => void }): React.JSX.El
   );
 }
 
-export function ScreenChrome({ backdrop, className, account, artOverlay, onLogout, children }: {
+export function ScreenChrome({ backdrop, className, account, artOverlay, headLeft, onLogout, children }: {
   /** `backgrounds/…png`. 없으면(에셋 미수신) 바탕색만 남는다 */
   backdrop: string;
   className: string;
@@ -57,6 +57,8 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, onLogou
       `.scr-art`(움직이는 그림 층) 안에 넣는다. 여기 말고 `children`에 두면
       배경이 드리프트로 옮겨 갈 때 그림과 어긋난다(2026-08-25). */
   artOverlay?: React.ReactNode;
+  /** 머리 줄 왼쪽 끝에 서는 단추 — 메인의 크레딧 보기 (2026-12-17 기획자) */
+  headLeft?: React.ReactNode;
   /** 넘기면 환경설정에 [로그아웃]이 선다 — 메인만 넘긴다(2026-11-18 기획자). 설정을 닫고 부른다 */
   onLogout?: (() => void) | undefined;
   children: React.ReactNode;
@@ -84,6 +86,7 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, onLogou
 
       {/* 단추가 서는 화면은 두 줄 — 맨 윗줄은 단추만, 이름은 그 아랫줄 (2026-12-17 기획자) */}
       <header className="scr-head" data-rows={headTools ? '2' : undefined}>
+        {headLeft}
         <h1 className="brand">{t('game.title')}</h1>
         {headTools && <div className="head-tools">{headTools}</div>}
         <button className="gear" data-action="settings" aria-label={t('settings.title')} onClick={() => setSettings(true)}>
