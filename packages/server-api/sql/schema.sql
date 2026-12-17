@@ -299,6 +299,8 @@ alter table account_ledger add constraint account_ledger_phase_check
   check (phase in ('sync', 'action', 'create', 'baseline', 'delete'));
 
 -- 받은 우편(`mail_claims`, 위)의 채움 ② — 변화 장부의 짝 `mail:{id}`(2026-11-12부터). 이미 지운 도시의 받기까지 덮는다
+-- 아래에서 쓰는 `ref` 칸을 먼저 만든다 — 칸을 만드는 절이 뒤에 있어 빈 DB에서는 여기서 멈췄다(2026-12-17 부하 시험이 찾음)
+alter table account_ledger add column if not exists ref text;
 insert into mail_claims (uid, mail_id)
   select distinct l.uid, substr(l.ref, 6)::bigint from account_ledger l
    where l.ref like 'mail:%' and exists (select 1 from mail m where m.id = substr(l.ref, 6)::bigint)
@@ -389,7 +391,6 @@ create index if not exists market_items_live on market_items (uid) where status 
 alter table account_ledger add column if not exists ref text;
 alter table market_items add column if not exists ref text;
 create index if not exists account_ledger_ref on account_ledger (ref) where ref is not null;
-alter table anomaly_scans add column if not exists audit_to bigint not null default 0;
 -- 이 칸이 생기기 전의 관리자 지급도 잇는다 — 감사 로그와 장부 줄은 같은 트랜잭션이라 시각이 같다(몇 번을 돌려도 같다)
 update account_ledger l set ref = 'audit:' || a.id from admin_audit_log a
  where l.ref is null and l.phase = 'action' and l.source = 'POST /admin/users/:uid/adjust' and a.target_uid = l.uid and a.at = l.at
@@ -411,6 +412,8 @@ create table if not exists anomaly_scans (
   error text
 );
 
+-- 지급 대조가 어디까지 봤나(2026-11-12) — 표를 만든 뒤에 있어야 빈 DB에서 선다
+alter table anomaly_scans add column if not exists audit_to bigint not null default 0;
 alter table anomaly_scans enable row level security;
 
 -- ─────────────────────────────────────────────────────────────────────
