@@ -42,7 +42,6 @@ test('번역표의 글은 전부 명단에 쓰인다', () => {
     used.add(s.title);
     if (s.kind === 'roles') for (const e of s.entries) { if (e.role) used.add(e.role); e.by.forEach(see); }
     if (s.kind === 'names') s.names.forEach(see);
-    if (s.kind === 'pairs') s.pairs.flat().forEach(see);
     if (s.kind === 'cast') used.add(s.sub);
   }
   assert.deepEqual(CREDIT_KEYS.filter((k) => !used.has(k)), []);

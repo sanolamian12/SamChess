@@ -38,6 +38,14 @@ import { t } from '../i18n/index.ts';
 /** 크레딧은 열 때만 받는다 — 열 언어의 명단이 첫 화면에 딸려 오지 않게 */
 const CreditsScreen = lazy(() => import('./credits/CreditsScreen.tsx').then((m) => ({ default: m.CreditsScreen })));
 
+/** 크레딧 — 프레임 바로 밑에 띄운다. 화면(`.scr`) 안이면 배경의 쌓임 순서에 갇힌다. 여는 자리는 환경설정과 메인 바닥 둘 */
+export function CreditsLayer({ onClose }: { onClose: () => void }): React.JSX.Element {
+  return createPortal(
+    <Suspense fallback={null}><CreditsScreen onClose={onClose} /></Suspense>,
+    document.getElementById('frame') ?? document.body,
+  );
+}
+
 export function ScreenChrome({ backdrop, className, account, artOverlay, onLogout, children }: {
   /** `backgrounds/…png`. 없으면(에셋 미수신) 바탕색만 남는다 */
   backdrop: string;
@@ -90,11 +98,7 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, onLogou
       {settings && <SettingsModal signedIn={account ?? null} onClose={() => setSettings(false)}
         onCredits={() => { setSettings(false); setCredits(true); }}
         onLogout={onLogout ? () => { setSettings(false); onLogout(); } : undefined} />}
-      {/* 프레임 바로 밑에 — 화면(`.scr`) 안이면 배경의 쌓임 순서에 갇힌다 */}
-      {credits && createPortal(
-        <Suspense fallback={null}><CreditsScreen onClose={() => setCredits(false)} /></Suspense>,
-        document.getElementById('frame') ?? document.body,
-      )}
+      {credits && <CreditsLayer onClose={() => setCredits(false)} />}
     </div>
   );
 }

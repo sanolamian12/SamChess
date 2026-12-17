@@ -1,8 +1,7 @@
 /*
  * 크레딧 (`CreditsScreen.tsx`, 2026-12-17) — 프레임을 통째로 덮는 검은 화면.
  *
- * 쌓임: 명단 1 → 그림 2 → 인사말 3 → [나가기] 4. **글이 그림 뒤로 지나간다** — 위에 얹으면 밝은 장면에서 글이 안 읽히고
- * 얼굴이 글에 가린다. 그래서 세로의 그림은 글줄을 다 덮을 만큼 넓고, 위 · 아래를 번갈아 서서 한 줄이 내내 가려 있지 않다.
+ * 쌓임: 그림 1 → 명단 2 → 인사말 3 → [나가기] 4. **글이 그림 위로 지나간다** (기획자) — 밝은 장면에서도 읽히게 글 둘레에 짙은 그림자를 두른다.
  * 프레임 안에서는 팝업(50) 위, 정지 · 선전포고 같은 알림보다 먼저 그려진다.
  * 그림의 짙기(`--o`) · 확대(`--z`)는 프레임마다 화면이 적는다 — 명단까지 물려받지 않게 그림 층에만 단다.
  */
@@ -17,7 +16,7 @@
 @keyframes crd-in { from { opacity: 0; } }
 
 /* ── 그림 ── */
-.crd-stills { position: absolute; inset: 0; z-index: 2; pointer-events: none; --o: 0; --z: 1; }
+.crd-stills { position: absolute; inset: 0; z-index: 1; pointer-events: none; --o: 0; --z: 1; }
 .crd-stills img {
   position: absolute; aspect-ratio: 16 / 9; object-fit: cover; opacity: 0;
   /* 네모난 가장자리를 어둠에 녹인다 */
@@ -40,14 +39,14 @@
 
 /* ── 명단 ── 위아래 끝에서 녹아 나오고 들어간다 */
 .crd-window {
-  position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
+  position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(transparent 5%, #000 16%, #000 88%, transparent);
   mask-image: linear-gradient(transparent 5%, #000 16%, #000 88%, transparent);
 }
 .crd-roll {
   position: absolute; left: 0; right: 0; top: 0; padding: 0 1.6rem; text-align: center; word-break: keep-all; overflow-wrap: break-word;
   transform: translateY(200vh); will-change: transform;
-  text-shadow: 0 0 .25rem #000, 0 .06rem .2rem #000, 0 0 .9rem #000;
+  text-shadow: 0 0 .12rem #000, 0 0 .25rem #000, 0 .06rem .2rem #000, 0 0 .6rem #000, 0 0 1.1rem #000;
 }
 /* 글꼴 — 게임의 명조(`Song Myung`)에는 일부 한자 · 악센트 · 키릴 문자가 없어 한 낱말 안에서 글꼴이 섞인다. 글의 문자에 맞춰 고른다 */
 .crd :is([data-face="es_419"], [data-face="it"], [data-face="pt_BR"], [data-face="pt_PT"], [data-face="mn"]) { font-family: 'PT Serif', var(--serif); }
@@ -63,14 +62,10 @@
   background: linear-gradient(90deg, transparent, #e3bf78, transparent);
 }
 .crd-entry { margin-bottom: 1.15rem; }
-.crd-role { font-size: 1rem; line-height: 1.4; color: #c9bda2; margin-bottom: 0 !important; }
+.crd-role { font-size: 1rem; line-height: 1.4; color: #eee5d0; margin-bottom: 0 !important; }
 .crd-name { font-size: 1.4rem; line-height: 1.4; }
-.crd-name small { font-size: .95rem; color: #b9ad94; margin-left: .5rem; }
+.crd-name small { font-size: .95rem; color: #e6dcc5; margin-left: .5rem; }
 .crd-cast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem .5rem; margin-top: 1.4rem; font-size: 1.05rem; line-height: 1.35; align-items: center; }
-/* 왼쪽은 오른쪽으로, 오른쪽은 왼쪽으로 붙어 가운데 틈에서 만난다 */
-.crd-pairs > div { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: baseline; margin-bottom: .7rem; font-size: 1.15rem; line-height: 1.35; }
-.crd-pairs span { text-align: right; color: #c9bda2; }
-.crd-pairs b { text-align: left; font-weight: 400; }
 
 /* ── 인사말 ── 마지막 그림 바로 밑 */
 .crd-thanks { position: absolute; z-index: 3; left: 1rem; right: 1rem; top: 67%; text-align: center; word-break: keep-all; animation: crd-thanks 2.4s ease-out both; text-shadow: 0 0 .6rem #000; }
@@ -79,13 +74,8 @@
 .crd-thanks-sub { font-size: 1.1rem; line-height: 1.5; color: #c9bda2; letter-spacing: .06em; }
 @keyframes crd-thanks { from { opacity: 0; transform: translateY(.8rem); } }
 
-/* ── [나가기] ── */
-.crd-exit {
-  position: absolute; z-index: 4; top: max(.7rem, env(safe-area-inset-top)); right: .7rem;
-  font: 700 1rem/1 var(--serif); color: #efe6d2; cursor: pointer;
-  padding: .7rem 1rem; border: 1px solid #e3bf7899; border-radius: .3rem; background: #0b0a08b8;
-}
-.crd-exit:hover { background: #2a2217d9; border-color: #e3bf78; }
+/* ── [나가기] ── 꼴은 화면 머리의 [도시로]와 같다 (`style.css`의 `.place-home`). 여기는 자리만 */
+.crd .btn.crd-exit { position: absolute; z-index: 4; top: max(.7rem, env(safe-area-inset-top)); right: .75rem; }
 
 /* ── 가로 ── 명단은 가운데 기둥, 그림은 양옆을 번갈아 */
 :root[data-orient="landscape"] .crd-roll { left: 33%; right: 33%; padding: 0 .5rem; }

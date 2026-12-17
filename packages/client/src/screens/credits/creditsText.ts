@@ -54,8 +54,6 @@ const ROWS = {
   'h.cast': '나오는 사람들|Cast|Reparto|Personaggi|登場人物|Дүрүүд|Elenco|Elenco|登场人物|登場人物',
   'h.source': '바탕이 된 책|Based On|Obras de origen|Opere di riferimento|原典|Эх сурвалж|Obras de origem|Obras de origem|参考典籍|參考典籍',
   'h.tech': '쓴 기술|Built With|Tecnología utilizada|Tecnologie utilizzate|使用技術|Ашигласан технологи|Tecnologias utilizadas|Tecnologias utilizadas|使用的技术|使用的技術',
-  'h.fonts': '글꼴|Typefaces|Tipografías|Caratteri tipografici|書体|Үсгийн фонт|Fontes tipográficas|Tipos de letra|字体|字型',
-  'h.numbers': '숫자로 보는 제작|By the Numbers|En cifras|In numeri|数字で見る制作|Тоон үзүүлэлт|Em números|Em números|数字里的制作|數字裡的製作',
   'h.ai': '함께한 인공지능|AI Collaborators|Colaboradores de IA|Collaboratori IA|共に作ったAI|Хамтран бүтээсэн хиймэл оюун|Colaboradores de IA|Colaboradores de IA|合作的人工智能|合作的人工智慧',
   'h.made': '만든 사람|Created By|Creado por|Creato da|制作|Бүтээсэн|Criado por|Criado por|制作人|製作人',
 
@@ -232,7 +230,7 @@ const ROWS = {
   'qa.bug': '버그 잡기|Bug Hunting|Caza de errores|Caccia ai bug|バグ退治|Алдаа засварлах|Caça aos bugs|Caça aos erros|捉虫|抓蟲',
   'qa.notes': '개발 일지|Development Journal|Diario de desarrollo|Diario di sviluppo|開発日誌|Хөгжүүлэлтийн тэмдэглэл|Diário de desenvolvimento|Diário de desenvolvimento|开发日志|開發日誌',
 
-  /* ── 번역 · 출연 · 원전 · 숫자 ── */
+  /* ── 번역 · 출연 · 원전 ── */
   'l10n.source': '원문|Original Text|Texto original|Testo originale|原文|Эх бичвэр|Texto original|Texto original|原文|原文',
   'cast.sub': '삼국의 장수 260명|260 Officers of the Three Kingdoms|260 oficiales de los Tres Reinos|260 ufficiali dei Tre Regni|三国の武将260名|Гурван улсын 260 жанжин|260 oficiais dos Três Reinos|260 oficiais dos Três Reinos|三国武将 260 人|三國武將 260 人',
   'src.sgz': '삼국지|Records of the Three Kingdoms|Registros de los Tres Reinos|Cronache dei Tre Regni|三国志|Гурван улсын түүхэн тэмдэглэл|Registros dos Três Reinos|Registos dos Três Reinos|三国志|三國志',
@@ -241,11 +239,6 @@ const ROWS = {
   'src.yanyi.by': '나관중|Luo Guanzhong|Luo Guanzhong|Luo Guanzhong|羅貫中|Ло Гуаньжун|Luo Guanzhong|Luo Guanzhong|罗贯中|羅貫中',
   'src.zgzy': '정관정요|The Essentials of Governance|Principios de gobierno de Zhenguan|I fondamenti del governo dell’era Zhenguan|貞観政要|Жэньгуаны төрийн эрхэм зарчим|Fundamentos do governo de Zhenguan|Fundamentos do governo de Zhenguan|贞观政要|貞觀政要',
   'src.zgzy.by': '오긍|Wu Jing|Wu Jing|Wu Jing|呉兢|У Жин|Wu Jing|Wu Jing|吴兢|吳兢',
-  'n.start': '첫 기록|First Commit|Primer registro|Primo commit|最初のコミット|Анхны бүртгэл|Primeiro commit|Primeiro commit|首次提交|首次提交',
-  'n.commits': '쌓인 기록|Commits|Registros acumulados|Commit totali|積み重ねたコミット|Нийт бүртгэл|Commits|Commits|累计提交|累計提交',
-  'n.notes': '개발 일지|Journal Entries|Entradas del diario|Pagine di diario|開発日誌|Өдрийн тэмдэглэл|Páginas do diário|Páginas do diário|开发日志|開發日誌',
-  'n.officers': '장수|Officers|Oficiales|Ufficiali|武将|Жанжин|Oficiais|Oficiais|武将|武將',
-  'n.langs': '언어|Languages|Idiomas|Lingue|言語|Хэл|Idiomas|Línguas|语言|語言',
 } as const;
 
 export type CreditKey = keyof typeof ROWS;

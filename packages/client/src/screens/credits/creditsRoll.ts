@@ -58,8 +58,6 @@ const ELEVEN = 'ElevenLabs';
 export type Entry = { role?: CreditKey; by: readonly Credit[] };
 export type Section =
   | { title: CreditKey; kind: 'roles'; entries: readonly Entry[] }
-  /** 두 칸 표 — 왼쪽 글 · 오른쪽 값 */
-  | { title: CreditKey; kind: 'pairs'; pairs: readonly (readonly [Credit, Credit])[] }
   /** 이름만 늘어선다 */
   | { title: CreditKey; kind: 'names'; names: readonly Credit[] }
   /** 장수 260명 — 이름은 화면이 데이터에서 읽는다 */
@@ -131,14 +129,6 @@ export const SECTIONS: readonly Section[] = [
   ] },
   { title: 'h.tech', kind: 'names', names: [
     'TypeScript', 'Node.js', 'React', 'Phaser', 'Vite', 'Colyseus', 'Fastify', 'PostgreSQL', 'Supabase', 'Playwright', 'Python', 'Pillow', 'OpenCV',
-  ] },
-  { title: 'h.fonts', kind: 'names', names: [
-    'Song Myung', 'Nanum Brush Script', 'Nanum Myeongjo', 'Cinzel Decorative', 'Noto Serif', 'PT Serif',
-  ] },
-  // 숫자는 2026-12-17에 센 것 — 「+」라 늘어도 거짓이 되지 않는다
-  { title: 'h.numbers', kind: 'pairs', pairs: [
-    [{ text: 'n.start' }, '2026. 7. 31.'], [{ text: 'n.commits' }, '970+'], [{ text: 'n.notes' }, '340+'], [{ text: 'n.officers' }, '260'],
-    [{ text: 'n.langs' }, '10'],
   ] },
   // Claude의 판은 커밋에 적힌 이름 그대로다
   { title: 'h.ai', kind: 'names', names: ['Claude Opus 5', 'Claude Sonnet 5', 'Claude Opus 5.5', G, P, SUNO, VOICE, ELEVEN] },

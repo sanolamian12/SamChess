@@ -2903,7 +2903,7 @@ button.lv-tactic-row {
 .scr-main.scr-bg .title { text-shadow: 0 .1rem .35rem #000d; }
 .scr-main.scr-bg .stats { color: #ece7dc; text-shadow: 0 1px 2px #000a; }
 /* 맨 아래 [로그아웃] — 참나무 목판(간판의 보조 단추 · 팝업의 [취소]와 같은 그림 · 같은 9분할, 2026-10-16 기획자 확정).
-   개발 모드에서만 보이는 [[테스트] 도시 삭제]도 같이 입는다.
+   지금 서는 것은 [크레딧 보기]와, 개발 모드에서만 보이는 [[테스트] 도시 삭제]다 (2026-12-17).
    ★ 선택자를 한 칸 세게(`.scr-main.scr-bg`) — 아래쪽의 `.scr-bg .foot .btn`(반투명 검은 판)이 같은 세기라 순서로 이긴다 */
 .scr-main.scr-bg .foot .btn {
   background: transparent; background-size: 100% 100%;
@@ -3011,14 +3011,14 @@ button.lv-tactic-row {
   flex: none; display: flex; flex-direction: column; align-items: stretch;
   gap: .4rem; padding: 0 .75rem; margin-top: -.35rem;
 }
-/* [도시로] — 화살표 팻말 그림을 아이콘 자리에, 글자는 그 오른쪽에 목판 없이(문구의 「← 」는 `stripBackArrow()`가 뗀다) */
-.place-bar .btn.ghost.place-home {
-  align-self: flex-start; gap: .3rem; height: var(--place-home-h); min-height: 0;
+/* [도시로] — 화살표 팻말 그림을 아이콘 자리에, 글자는 그 오른쪽에 목판 없이(문구의 「← 」는 `stripBackArrow()`가 뗀다). 크레딧의 [나가기]도 같은 꼴이다 */
+:is(.place-bar, .crd) .btn.ghost.place-home {
+  align-self: flex-start; gap: .3rem; height: var(--place-home-h, 2rem); min-height: 0;
   background: none; border: none; border-radius: 0; padding: 0;
   color: #ece7dc; text-shadow: 0 1px 2px #000c; font-weight: 700; font-size: .9rem;
   white-space: nowrap;
 }
-.place-bar .btn.ghost.place-home::before {
+:is(.place-bar, .crd) .btn.ghost.place-home::before {
   content: ''; height: 100%; aspect-ratio: 202 / 194; flex: none;
   background: url(ui/btn-backarrow.png) center / contain no-repeat;
 }

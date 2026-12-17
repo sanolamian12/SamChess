@@ -126,7 +126,7 @@ export function CreditsScreen({ onClose, startAt = 0 }: {
           {lang !== 'en' && <p className="crd-thanks-sub">{creditText('thanks', 'en')}</p>}
         </div>
       )}
-      <button className="crd-exit" data-face={lang} data-action="creditsExit" disabled={closing} onClick={() => setClosing(true)}>{creditText('exit', currentLang())}</button>
+      <button className="btn ghost sm place-home crd-exit" data-action="creditsExit" disabled={closing} onClick={() => setClosing(true)}>{creditText('exit', currentLang())}</button>
     </div>
   );
 }
@@ -160,13 +160,6 @@ function RollSection({ section: s }: { section: Section }): React.JSX.Element {
         </div>
       ))}
       {s.kind === 'names' && s.names.map((c, i) => <Name key={i} credit={c} />)}
-      {s.kind === 'pairs' && (
-        <div className="crd-pairs">
-          {s.pairs.map(([a, b], i) => (
-            <div key={i}><span>{nameOf(a)}</span><b>{nameOf(b)}</b></div>
-          ))}
-        </div>
-      )}
       {s.kind === 'cast' && (
         <>
           <p className="crd-role">{say(s.sub)}</p>

@@ -75,7 +75,7 @@ import { buildingDescText } from './buildingText.ts';
 import { labelWrapWidth, wrapLabel } from './wrapLabel.ts';
 import { formatCountdown } from './raidText.ts';
 import type { ExtBuildingId, PlaceId } from './backdrop.ts';
-import { ScreenChrome } from './ScreenChrome.tsx';
+import { CreditsLayer, ScreenChrome } from './ScreenChrome.tsx';
 import { CityPan } from './CityPan.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { useDefenseNews } from './HeadTools.tsx';
@@ -338,6 +338,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
     pan.then?.();
   };
   const [askLogout, setAskLogout] = useState(false);
+  const [credits, setCredits] = useState(false);
   /*
    * 알림 단추(병영 · 농지 · 태학 · 대장간)를 누르면 한 걸음씩 데려간다 (2026-12-13 기획자):
    * ① 그 건물이 다른 쪽(성 안 / 산 너머)에 있으면 그쪽으로 돌리고 → ② 그 건물 자리가 두 번 반짝이고 →
@@ -654,7 +655,10 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
             }}
           >{t('main.deleteCity')}</button>
         )}
+        {/* 배포하면 왼쪽의 시험용 단추가 사라지고 이것만 남는다 (2026-12-17 기획자) */}
+        <button className="btn ghost sm" data-action="creditsOpen" onClick={() => setCredits(true)}>{t('title.credits')}</button>
       </footer>
+      {credits && <CreditsLayer onClose={() => setCredits(false)} />}
       {/* 로그아웃 확인 — 예전엔 브라우저 `window.confirm()`(디자인이 하나도 안 걸린 흰 창)이었다.
           다른 확인 팝업과 같은 먹빛 나무판이다 (2026-10-16 기획자 지정) */}
       {askLogout && (
