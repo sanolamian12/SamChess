@@ -16,17 +16,17 @@ import {
 import {
   BAN_DAYS_MAX, CS_BAN_DAYS_MAX, CS_DAILY_LIMITS, CS_LIMITS, ROLE_PERMISSIONS, adjustPermission, applyAdjustment, applyResolution, batchPermissions,
   banPermission, hasPermission, isAdminRole, isGrant, isGrantCapped, mailPermission, parseAdjustment, parseAdjustmentBatch, parseMailDraft, parseResolution,
-  roleForbiddenMessage, DELETE_BATCH_MAX, deleteBatchConfirm, SEAT_CAP_MAX, validSeatCap,
+  roleForbiddenMessage, DELETE_BATCH_MAX, deleteBatchConfirm, SEAT_CAP_MAX, validSeatCap, MAINTENANCE_MAX_MS,
 } from '@samchess/meta';
 import type { AdminPermission } from '@samchess/meta';
 import { verifyAdmin } from './auth.ts';
 import type {
   AdjustResponse, AdminDefenseResponse, AdminGameData, DeleteAccountResponse, DeleteBatchResponse, AnomalyKind, AnomalyListResponse, GrantsResponse, LedgerResponse, MarketUnitsResponse, ResolveAnomalyResponse, AdminMe, AdminUser, AuditRow, BanResponse, MailAudience, MailListResponse, MailResponse, MailStatus,
-  RenameResponse, RoleForbiddenError, SeatCapResponse, UsersResponse,
+  RenameResponse, RoleForbiddenError, SeatCapResponse, UsersResponse, AdminMaintenanceList, MaintenanceResponse,
 } from './types.ts';
 import {
   USER_SORTS, deleteAccount, forceRenameCity, listAnomalies, listAudit, listGrants, listLedger, listMarketUnits, resolveAnomaly, listAuditAdmins, listDefenseLog, listMail, mutateWithAudit, readCsUsage, readMailAudience, readStats, readTrend,
-  readUser, revokeMail, searchUsers, sendMail, setBan, setSeatCap,
+  readUser, revokeMail, searchUsers, sendMail, setBan, setSeatCap, listMaintenance, scheduleMaintenance, cancelMaintenance,
 } from './store.ts';
 import type { UserSort } from './store.ts';
 import { listLiveBattles } from './battles.ts';
@@ -529,6 +529,40 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     const cap = body?.['cap'];
     if (!validSeatCap(cap)) return reply.code(400).send({ error: `문턱(cap)은 0 ~ ${SEAT_CAP_MAX}의 정수 또는 null` });
     return (await setSeatCap(admin, cap, reason)) satisfies SeatCapResponse;
+  });
+
+  /**
+   * 점검 예약 (2026-12-18 기획자, `store.ts`의 `scheduleMaintenance` · 본체 `maintenance.ts`) — 목록 · 넣기 · 시작 전 취소.
+   * 넣는 값은 ISO 시각 둘. 시작은 지금보다 뒤, 길이는 24시간까지(그보다 긴 것은 잘못 넣은 것으로 본다).
+   */
+  app.get('/admin/system/maintenance', async (req, reply): Promise<AdminMaintenanceList | undefined> => {
+    if (!await requireAdmin(req, reply, 'system')) return;
+    return listMaintenance();
+  });
+
+  app.post('/admin/system/maintenance', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'system');
+    if (!admin) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const reason = parseReason(body);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const [start, end] = [body?.['startAt'], body?.['endAt']].map((v) => (typeof v === 'string' && ISO_TIME.test(v) ? Date.parse(v) : NaN));
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return reply.code(400).send({ error: 'startAt · endAt은 ISO 시각' });
+    if (start! <= Date.now()) return reply.code(400).send({ error: '시작은 지금보다 뒤여야 한다' });
+    if (end! <= start! || end! - start! > MAINTENANCE_MAX_MS) return reply.code(400).send({ error: '끝은 시작보다 뒤, 길이는 24시간까지' });
+    return (await scheduleMaintenance(admin, start!, end!, reason)) satisfies MaintenanceResponse;
+  });
+
+  app.post('/admin/system/maintenance/:id/cancel', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'system');
+    if (!admin) return;
+    const reason = parseReason(req.body as Record<string, unknown> | undefined);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const id = (req.params as { id?: string }).id ?? '';
+    if (!/^\d+$/.test(id)) return reply.code(400).send({ error: 'id는 정수' });
+    const r = await cancelMaintenance(admin, id, reason);
+    if (!r) return reply.code(409).send({ error: '없거나 이미 시작한 점검이다 — 시작한 점검은 지우지 않는다' });
+    return r satisfies MaintenanceResponse;
   });
 
   app.get('/admin/system/checks', async (req, reply): Promise<AdminSystemChecks | undefined> => {

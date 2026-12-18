@@ -38,7 +38,8 @@ import { now } from './clock.ts';
 import { countEvent } from './traffic.ts';
 import { verifyAccessToken } from './auth.ts';
 import type { AuthedUser } from './auth.ts';
-import { chargeGrain, consumeItems, openWar, settleBattleResult } from './economy.ts';
+import { chargeGrain, consumeItems, endWar, openWar, settleBattleResult } from './economy.ts';
+import type { WarSeat } from './economy.ts';
 import { itemById } from '@samchess/data';
 import type { WarSeats } from './economy.ts';
 
@@ -67,6 +68,8 @@ export class BattleRoom extends Room {
   /** 승/패 보상을 이미 통보했는가 — `finished`는 그 뒤로도 계속 `dispatch`를
    * 지나가므로(재접속 등) **한 판에 한 번만** 부르려고 지킨다 */
   private settled = false;
+  /** 끝난 판의 정산이 가는 중 — 점검으로 내릴 때 기다린다 */
+  private settling: Promise<void> | null = null;
   /** 두 자리 — 건 쪽이 남군(P1), 받은 쪽이 북군(P2). 명단도 이것이다(방을 만들며 정해진다) */
   private war: WarSeats | null = null;
   /** 둘이 모여 아이템을 빼는 중 — 그동안 온 편성으로 방을 두 번 열지 않는다 */
@@ -99,16 +102,16 @@ export class BattleRoom extends Room {
       // **`msg.enlist.playerId`는 안 믿는다** — `onAuth`가 검증한 uid로 덮는다
       if (msg.t === 'enlist') { this.enlist(side, { ...msg.enlist, playerId: this.uidOf(client) }); return; }
       if (msg.t === 'intent' && this.room) {
-        this.dispatch(step(this.room, { t: 'intent', side, intent: msg.intent }, now()));
+        void this.dispatch(step(this.room, { t: 'intent', side, intent: msg.intent }, now()));
       }
-      if (msg.t === 'begin' && this.room) this.dispatch(step(this.room, { t: 'begin', side }, now()));
+      if (msg.t === 'begin' && this.room) void this.dispatch(step(this.room, { t: 'begin', side }, now()));
       // 다시 붙은 쪽이 리스너를 걸고 청한다 — 「돌아왔다」와 같은 처리라 스냅샷 한 통이 간다(`protocol.ts`)
-      if (msg.t === 'resync' && this.room) this.dispatch(step(this.room, { t: 'joined', side }, now()));
+      if (msg.t === 'resync' && this.room) void this.dispatch(step(this.room, { t: 'joined', side }, now()));
     });
 
     this.setSimulationInterval(() => {
       if (!this.room || this.room.closed) return;
-      this.dispatch(step(this.room, { t: 'tick' }, now()));
+      void this.dispatch(step(this.room, { t: 'tick' }, now()));
     }, TICK_MS);
   }
 
@@ -124,7 +127,7 @@ export class BattleRoom extends Room {
     if (!side || this.seats.has(side)) throw new Error('war.seat');
     this.seats.set(side, client);
     client.userData = { side, uid: auth.uid };
-    if (this.room) this.dispatch(step(this.room, { t: 'joined', side }, now()));
+    if (this.room) void this.dispatch(step(this.room, { t: 'joined', side }, now()));
   }
 
   override async onLeave(client: Client, consented?: boolean): Promise<void> {
@@ -136,7 +139,7 @@ export class BattleRoom extends Room {
      * 판정은 유예가 한다 — 「사라졌다는 재접속 유예를 넘겨 안 돌아왔다는 뜻」(GDD §3.9).
      * 스스로 나간 사람(`consented`)은 돌아올 생각이 없으므로 기다리지 않는다.
      */
-    if (this.room) this.dispatch(step(this.room, { t: 'gone', side }, now()));
+    if (this.room) void this.dispatch(step(this.room, { t: 'gone', side }, now()));
     // 관리자 「시스템 · 트래픽」의 사건 — 판정은 위의 `step()`이 하고 여기는 세기만 한다(`traffic.ts`)
     countEvent(consented ? 'seat.leave' : 'seat.drop');
     if (consented) return;
@@ -145,7 +148,7 @@ export class BattleRoom extends Room {
       countEvent('seat.back');
       this.seats.set(side, client);
       client.userData = { side, uid };
-      if (this.room) this.dispatch(step(this.room, { t: 'joined', side }, now()));
+      if (this.room) void this.dispatch(step(this.room, { t: 'joined', side }, now()));
     } catch {
       // 안 돌아왔다. `step()`의 유예 판정이 이미 알고 있다 — 여기서 할 일이 없다
       countEvent('seat.lost');
@@ -168,7 +171,7 @@ export class BattleRoom extends Room {
    */
   private async open(): Promise<void> {
     const [e1, e2] = [this.enlists.get('P1')!, this.enlists.get('P2')!];
-    const [c1, c2] = await Promise.all([e1, e2].map((e) => consumeItems(e.playerId, e.entries.map((r) => r.officer))));
+    const [c1, c2] = await Promise.all(([['P1', e1], ['P2', e2]] as const).map(([s, e]) => consumeItems(e.playerId, e.entries.map((r) => r.officer), this.seatOf(s))));
     const p1 = withCarried(e1, c1 ?? null);
     const p2 = withCarried(e2, c2 ?? null);
     this.openedAt = now();
@@ -183,7 +186,8 @@ export class BattleRoom extends Room {
      * (위 `consumeItems` → `withCarried`, 2026-11-12). 참가비는 그 부대의 인원수다. 방이 접히면 `chargeGrain(…, 'refund')`이 함께 돌려준다.
      */
     // 나가는 장수도 싣는다 — 컬렉션 「출전 군량 −n」을 서버가 그 명단으로 잰다(2026-12-10)
-    for (const e of [p1, p2]) void chargeGrain(e.playerId, e.entries.length, 'spend', e.entries.map((x) => x.officer));
+    // 참가비 기록(`war_fees`)도 함께 — 대전 서버가 갑자기 죽으면 다시 뜰 때 돌려준다(2026-12-18)
+    for (const [s, e] of [['P1', p1], ['P2', p2]] as const) void chargeGrain(e.playerId, e.entries.length, 'spend', e.entries.map((x) => x.officer), this.seatOf(s));
 
     /*
      * **상대는 값으로 간다** — 화면이 「누구와 싸우는가」를 다시 만들지 않는다.
@@ -223,16 +227,17 @@ export class BattleRoom extends Room {
    * (양쪽 이탈 · 양쪽 유휴)에만 실리고, 클라이언트는 이걸 그대로
    * 믿고 제 계정에 적용했었다(`wire.ts`의 경고 주석 참조). 서버가 직접 정산한다.
    */
-  private dispatch(res: StepResult): void {
+  private dispatch(res: StepResult): Promise<void> {
     this.room = res.room;
     for (const o of res.out) this.seats.get(o.to)?.send('sync', o.msg);
     if (res.closed) {
-      for (const side of res.closed.refund) {
-        const uid = this.uidOf(this.seats.get(side));
-        if (uid) void chargeGrain(uid, this.room.seats[side].enlist.entries.length, 'refund', this.room.seats[side].enlist.entries.map((x) => x.officer));
-      }
-      this.disconnect();
-      return;
+      // 누구에게 돌려주나는 앉은 사람이 아니라 **명단**으로 — 끊겨 자리를 비운 사람도 돌려받을 수 있다(점검으로 닫을 때)
+      const refunds = res.closed.refund.map((side) => {
+        const e = this.room!.seats[side].enlist;
+        return e.playerId ? chargeGrain(e.playerId, e.entries.length, 'refund', e.entries.map((x) => x.officer), this.seatOf(side)) : Promise.resolve();
+      });
+      void this.disconnect();
+      return Promise.all(refunds).then(() => undefined);
     }
     /*
      * **성립한 판이 끝났다** — 항복이든 자연 종료든 `room.battle.phase === 'finished'`가
@@ -242,8 +247,25 @@ export class BattleRoom extends Room {
      */
     if (!this.settled && this.room.battle.phase === 'finished') {
       this.settled = true;
-      void this.settleFinished();
+      this.settling = this.settleFinished();
+      return this.settling;
     }
+    return Promise.resolve();
+  }
+
+  /**
+   * **점검으로 닫는다** (2026-12-18 기획자) — 점검이 시작됐거나 서버를 내린다(`maintenance.ts`). 끝나지 않은 판은 결과 없이 접고 양쪽에
+   * 참가비 · 아이템을 돌려준다(`step`의 `shutdown`). 아직 둘이 안 모인 방은 나간 것이 없어 그냥 닫는다. 돌려주기가 끝날 때까지 기다린다 —
+   * 그 뒤에 프로세스가 내려간다. 끝난 판의 정산이 아직 가는 중이면 그것도 기다린다.
+   */
+  async closeForMaintenance(): Promise<void> {
+    if (!this.room) {
+      for (const c of this.seats.values()) c.send('noShow', {});
+      await this.disconnect();
+      return;
+    }
+    await this.dispatch(step(this.room, { t: 'shutdown' }, now()));
+    await this.settling;
   }
 
   /**
@@ -271,10 +293,18 @@ export class BattleRoom extends Room {
         // 인원 3 ~ 5명 한 모델(2026-11-30 부대 통합) — 선전포고 판은 4명 부대도 선다
         power: { mine: rosterPower(mine.entries), theirs: rosterPower(theirs.entries) },
         opponentId: theirs.playerId, mySquad: mine.squadId ?? null, theirSquad: theirs.squadName,
+        ...(this.warId ? { war: { id: this.warId, side } } : {}),
       });
       const settled: Settled = { rewards };
       this.seats.get(side)?.send('settled', settled);
     }));
+    // 정산을 다 보냈다 — 자리를 비워 정산을 안 받은 진영의 참가비 기록도 닫는다(안 닫으면 다음에 켤 때 진 판을 돌려준다)
+    if (this.warId) await endWar(this.warId);
+  }
+
+  /** 이 방의 선전포고 진영 — 참가비 기록의 열쇠 */
+  private seatOf(side: Side): WarSeat | null {
+    return this.warId ? { id: this.warId, side } : null;
   }
 }
 

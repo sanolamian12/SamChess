@@ -36,12 +36,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RECONNECT_GRACE_MS } from '@samchess/rules';
-import type { OfficerId, Side } from '@samchess/rules';
+import type { OfficerId, RoomClose, Side } from '@samchess/rules';
 import type {
   AiBattleState, BattleOutcome, BattleResult, BattleRewards, DefenseReplayData, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView,
 } from '@samchess/meta';
 import {
-  ENTRY_POLL_MS, PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
+  ENTRY_POLL_MS, PRESENCE_PING_MS, aiOpponentOf, maintenancePhase, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
   raidDeadline, firstRaidWaiting, buildingLevel, raidDay, raidLastCall,
   raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, guideCue, pendingGuide,
 } from '@samchess/meta';
@@ -100,6 +100,8 @@ import { TutorialListScreen } from './TutorialListScreen.tsx';
 import { RaidAlert } from './RaidAlert.tsx';
 import { RaidPrepScreen } from './RaidPrepScreen.tsx';
 import { pingPresence } from '../meta/presence.ts';
+import { clockText, readMaintenance, rememberMaintenance } from '../meta/maintenance.ts';
+import type { MaintenancePlan } from '../meta/maintenance.ts';
 import { WarInbox } from './WarPanel.tsx';
 import type { WarBattle } from './WarPanel.tsx';
 import type { RaidAlertKind } from './RaidAlert.tsx';
@@ -210,7 +212,7 @@ export type Screen =
     power: { mine: number; theirs: number };
     seed: number;
     /** **성립하지 않은 판** — 환불만 있고 전적도 보상도 없다 (GDD §3.9 · H2) */
-    voided: { reason: 'left' | 'idle'; refunded: boolean } | null;
+    voided: { reason: RoomClose['reason']; refunded: boolean } | null;
   }
   /** 튜토리얼 목록 · 판 (G3, 2026-10-22) — 병영의 [튜토리얼]. 계정을 안 건드리고 끝나면 완료만 서버에 적는다 */
   | { name: 'tutorials' }
@@ -250,8 +252,6 @@ function sayVisitOf(screen: Screen): string {
 }
 
 /**
- * **도시로 나올 때 지나는 건물** — 그 건물 진입 인트로의 둘째 장을 지나 메인으로 나온다(2026-12-14 기획자, `goMain`).
-/**
  * **붐빔을 말하는 사람** (2026-12-18 기획자 — 「그 건물의 사람」) — 건물(`sayVisitOf`)마다 안내의 그 사람. 사람이 정해지지 않은 곳(메인 · 장터 ·
  * 대자보 · 궁궐 …)은 내관이다. 문구는 `say.busy.*`(안내 세션이 썼다).
  */
@@ -260,6 +260,8 @@ const BUSY_SPEAKER: Partial<Record<string, GuideSpeaker>> = {
 };
 const busySpeakerOf = (screen: Screen): GuideSpeaker => BUSY_SPEAKER[sayVisitOf(screen)] ?? 'steward';
 
+/**
+ * **도시로 나올 때 지나는 건물** — 그 건물 진입 인트로의 둘째 장을 지나 메인으로 나온다(2026-12-14 기획자, `goMain`).
  * `sayVisitOf()`의 건물 묶음과 같되 판 · 결과 화면은 뺀다(건물 안이 아니라 전장에서 나오는 길이다). 대자보의 인트로 이름은 `ranking`.
  */
 function exitIntroOf(screen: Screen): IntroId | null {
@@ -446,6 +448,8 @@ export function App(): React.JSX.Element {
    * 60분이 지나 서버가 패배로 정산한 판은 한 번 알린다(같은 판을 두 번 알리지 않게 시드를 기기에 적는다).
    */
   const [aiAbandoned, setAiAbandoned] = useState<number | null>(null);
+  /** 끊긴 AI 대전이 점검 · 서버 문제로 무효가 됐다 — 참가비를 돌려받았다(2026-12-18 기획자). 시드(같은 판을 두 번 알리지 않게) · 까닭 */
+  const [aiVoided, setAiVoided] = useState<{ seed: number; crash: boolean } | null>(null);
   /** 끊긴 AI 대전으로 다시 가는 중 — 「다시 진입 중」 로딩(2026-12-18 기획자) */
   const [aiRejoin, setAiRejoin] = useState(false);
 
@@ -454,8 +458,6 @@ export function App(): React.JSX.Element {
    * [확인]은 로그아웃이다 — 정지된 세션으로 머물러 봐야 모든 요청이 거절된다. 끝난 판의 하늘 층도 걷는다.
    */
   const [ban, setBan] = useState<BanNotice | null>(null);
-  useEffect(() => onBan((n) => { setSky(null); setBan(n); }), []);
-  const ackBan = (): void => {
   /**
    * **서버가 붐벼 방금 한 일을 돌려보냈다** (2026-12-18 기획자) — 그 건물의 사람이 말한다(`say.busy.*`). 화면마다 따로 말하지 않고 여기 하나다 —
    * 「서버에 닿지 못했다」를 말하던 화면은 그 순간 말하지 않는다(`offlineSay`). 같은 말이 또 서도록 번호를 함께 든다.
@@ -467,6 +469,8 @@ export function App(): React.JSX.Element {
     const id = setTimeout(() => setBusySaid(0), 6_000);
     return () => clearTimeout(id);
   }, [busySaid]);
+  useEffect(() => onBan((n) => { setSky(null); setBan(n); }), []);
+  const ackBan = (): void => {
     signOut(); clearCache(); clearBan();
     setBan(null); setProfileState(null); setScreen({ name: 'title' });
   };
@@ -495,12 +499,34 @@ export function App(): React.JSX.Element {
       try { seen = localStorage.getItem(AI_SEEN_KEY); } catch { /* 못 읽으면 알린다 */ }
       if (seen !== String(p.aiBattle.seed)) setAiAbandoned(p.aiBattle.seed);
     }
+    if (p.aiBattle?.status === 'voided') {
+      let seen: string | null = null;
+      try { seen = localStorage.getItem(AI_SEEN_KEY); } catch { /* 못 읽으면 알린다 */ }
+      if (seen !== String(p.aiBattle.seed)) setAiVoided({ seed: p.aiBattle.seed, crash: p.aiBattle.cutBy === 'crash' });
+    }
     return false;
   }
   const ackAiAbandoned = (): void => {
     try { if (aiAbandoned !== null) localStorage.setItem(AI_SEEN_KEY, String(aiAbandoned)); } catch { /* 다음에 한 번 더 뜰 뿐이다 */ }
     setAiAbandoned(null);
   };
+  const ackAiVoided = (): void => {
+    try { if (aiVoided !== null) localStorage.setItem(AI_SEEN_KEY, String(aiVoided.seed)); } catch { /* 다음에 한 번 더 뜰 뿐이다 */ }
+    setAiVoided(null);
+  };
+
+  /**
+   * **점검 알림** (2026-12-18 기획자, `meta/maintenance.ts`) — 핑이 실어 온 예약을 이 기기의 시계로 적어 두고, 3시간 전부터 화면 위에
+   * 띠를 띄운다(30분 전부터는 「새 전투를 시작할 수 없습니다」). 점검 중에는 서버에 묻지 않고 「점검 중입니다 — ○시까지」를 덮는다 —
+   * 그동안 서버는 꺼져 있다. 끝 시각이 지나면 판이 걷히고 [다시 접속]이 새로 고친다.
+   */
+  const [maintPlan, setMaintPlan] = useState<MaintenancePlan | null>(() => readMaintenance());
+  const [maintNow, setMaintNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setMaintNow(Date.now()), 5_000);
+    return () => clearInterval(id);
+  }, []);
+  const maintPhase = maintPlan ? maintenancePhase(maintPlan.startAt, maintPlan.endAt, maintNow) : 'none';
 
   // 판이 살아 있는 동안 표의 「마지막으로 살아 있던 때」를 민다 — 다시 들어왔을 때 유예 안인지 이것으로 잰다
   useEffect(() => {
@@ -510,10 +536,6 @@ export function App(): React.JSX.Element {
     return () => clearInterval(id);
   }, [screen]);
 
-  /** 로그인(또는 저장된 세션 확인) 직후 — 서버 프로필의 있고 없음으로 다음 화면을 정한다 */
-  const afterSignIn = async (): Promise<void> => {
-    // 자리부터 — 다 찼으면 간판 위에서 줄을 선다. [나가기]면 간판에 머문다(로그인 팝업 · 간판이 `EntryLeft`를 조용히 받는다)
-    if (!(await waitForSeat())) throw new EntryLeft();
   /**
    * **입장 대기열** (2026-12-18 기획자, `meta/entry.ts`) — 동시 접속이 「붐빈다」 문턱에 닿았으면 「죄송합니다. 게임 서버가 다 찼습니다.」 ·
    * 「대기 n번이십니다.」 판을 띄우고 `ENTRY_POLL_MS`마다 묻는다(응답이 온 뒤에 다음을). 앉으면 `true`, [나가기]면 `false`.
@@ -557,6 +579,10 @@ export function App(): React.JSX.Element {
     });
   };
 
+  /** 로그인(또는 저장된 세션 확인) 직후 — 서버 프로필의 있고 없음으로 다음 화면을 정한다 */
+  const afterSignIn = async (): Promise<void> => {
+    // 자리부터 — 다 찼으면 간판 위에서 줄을 선다. [나가기]면 간판에 머문다(로그인 팝업 · 간판이 `EntryLeft`를 조용히 받는다)
+    if (!(await waitForSeat())) throw new EntryLeft();
     // 인증이 끝난 지금 하늘로 올라가기 시작한다 — 계정을 읽는 왕복은 하늘에 머무는 동안 끝난다(`EnterSky` 머리말).
     // 기존 계정은 메인에 내려앉고, 새 계정은 하늘에서 흰 전환으로 도시 이름 짓기에 간다
     const band = currentBand();
@@ -707,6 +733,7 @@ export function App(): React.JSX.Element {
         if (!a) return;
         // 자리를 잃었다(핑이 3분 넘게 끊겼다 — 휴대폰이 잠들었다) — 다시 묻는다. 빈자리가 있으면 말없이 다시 앉는다
         if (!a.seated) reseat();
+        setMaintPlan(rememberMaintenance(a.maintenance, Date.now()));
         const w = a.war;
         // 한 사람에게 열린 선전포고는 하나뿐이다(서버) — 다른 id가 왔으면 들고 있던 것은 이미 끝났다(끝 알림이 덜 닫혔어도 새것으로)
         if (w && w.role === 'defender' && w.status === 'delivered') setIncomingWar((cur) => (cur && cur.id === w.id ? cur : w));
@@ -811,8 +838,9 @@ export function App(): React.JSX.Element {
       return;
     }
     // 자동 항복(정산 시각 = 마감, 또는 끊긴 판의 시작 + 60분)만 알린다 — 사람이 누른 항복은 그 자리에서 이미 알렸다
-    if (raid.status === 'surrendered' && profile && (raid.settledAt === raidDeadline(profile, raid) || raidAbandoned(raid))
-      && readSeen() !== raid.spawnedAt) {
+    // 점검으로 물러간 도적떼도 한 번 알린다(2026-12-18 — 약탈 없음)
+    if (((raid.status === 'surrendered' && profile && (raid.settledAt === raidDeadline(profile, raid) || raidAbandoned(raid)))
+      || raid.status === 'withdrawn') && readSeen() !== raid.spawnedAt) {
       setRaidAlert('settled');
     }
   }, [raid, raidNow, screen.name, raidAlert]);
@@ -1298,6 +1326,20 @@ export function App(): React.JSX.Element {
           </div>
         </div>
       )}
+      {/* 끊긴 AI 대전이 점검 · 서버 문제로 무효가 됐다 (2026-12-18) — 같은 판(`.rejoin-box`) */}
+      {aiVoided !== null && (
+        <div className="modal-back" data-modal="aiVoided" data-cut={aiVoided.crash ? 'crash' : 'maintenance'}>
+          <div className="modal frg-confirm rejoin-box">
+            <p className="modal-ttl">{t(aiVoided.crash ? 'crash.aiVoided.title' : 'maint.aiVoided.title')}</p>
+            <p className="frg-confirm-body">{t(aiVoided.crash ? 'crash.aiVoided.body' : 'maint.aiVoided.body')}</p>
+            <div className="frg-confirm-acts">
+              <button className="btn primary wide" data-action="aiVoidedOk" onClick={ackAiVoided}>
+                {t('online.rejoinFailed.ok')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* 끊긴 온라인 대전 — 다시 붙는 중 · 못 붙었다 (2026-10-15) */}
       <BusyVeil busy={rejoin === 'busy' || aiRejoin} scene="rejoin" />
       {/* 받은 선전포고 — 병영이면 판, 그 밖이면 무관이 한 번 부른다(메인에는 스티커), 전투 화면에서는 아무것도 (2026-12-08 기획자) */}
@@ -1335,8 +1377,6 @@ export function App(): React.JSX.Element {
         />
       )}
       {intro && <EnterIntro frames={intro.frames} dark={intro.dark} back={intro.back} onStart={() => { if (!intro.back) playIntroSfx(intro.id); }} onCovered={intro.go} onDone={() => setIntro(null)} />}
-      {/* 정지된 계정 — 맨 위에 선다(하늘 층 · 다른 알림 위) */}
-      {ban && (
       {/* 붐빔 — 6초 서 있다 물러난다. 서 있는 동안 또 돌려보내지면 그대로 서 있는다 */}
       <Say text={busySaid > 0 ? t(`say.busy.${busySpeakerOf(screen)}`) : null} who={busySpeakerOf(screen)} name="serverBusy" code="server.busy" repeat />
       {/* 입장 대기열 (2026-12-18 기획자) — 다 찼을 때 간판 위에(판 안에서 자리를 잃었으면 그 화면 위에) */}
@@ -1354,6 +1394,29 @@ export function App(): React.JSX.Element {
           </div>
         </div>
       )}
+      {/* 다가오는 점검 — 화면 위 띠(누르면 걷히지 않는다 · 판을 가리지 않게 얇게) */}
+      {maintPlan && (maintPhase === 'notice' || maintPhase === 'soon') && (
+        <div className="mnt-bar" data-field="maintenance" data-phase={maintPhase}>
+          {t(maintPhase === 'soon' ? 'maint.bar.soon' : 'maint.bar.notice', { at: clockText(maintPlan.startAt), until: clockText(maintPlan.endAt) })}
+        </div>
+      )}
+      {/* 점검 중 — 서버에 묻지 않고 적어 둔 시각으로 덮는다 */}
+      {maintPlan && maintPhase === 'during' && (
+        <div className="modal-back" data-modal="maintenance">
+          <div className="modal frg-confirm rejoin-box">
+            <p className="modal-ttl">{t('maint.during.title')}</p>
+            <p className="frg-confirm-body" data-field="maintenanceUntil">{t('maint.during.until', { until: clockText(maintPlan.endAt) })}</p>
+            <p className="frg-confirm-body">{t('maint.during.note')}</p>
+            <div className="frg-confirm-acts">
+              <button className="btn primary wide" data-action="maintenanceRetry" onClick={() => window.location.reload()}>
+                {t('maint.during.retry')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 정지된 계정 — 맨 위에 선다(하늘 층 · 다른 알림 위) */}
+      {ban && (
         <div className="modal-back" data-modal="accountBanned">
           <div className="modal frg-confirm">
             <p className="modal-ttl">{t('ban.title')}</p>

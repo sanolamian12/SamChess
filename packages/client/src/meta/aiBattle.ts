@@ -58,11 +58,23 @@ export async function openLaddersOnServer(): Promise<PlayerProfile | null> {
   return body ? migrateProfile(body.profile) : null;
 }
 
-/** 싸우기 시작한다 — 참가비가 빠진 계정과 굳힌 판 */
-export async function startAiOnServer(): Promise<{ profile: PlayerProfile; ai: AiBattleState } | null> {
-  const body = await post<{ profile: unknown; ai: AiBattleState }>('/battle/ai-start', {});
-  const profile = body ? migrateProfile(body.profile) : null;
-  return body && profile ? { profile, ai: body.ai } : null;
+/**
+ * 싸우기 시작한다 — 참가비가 빠진 계정과 굳힌 판. 거절되면 이유 코드(곧 점검이면 `maintenance.soon`, 2026-12-18), 못 닿으면 `net`
+ */
+export async function startAiOnServer(): Promise<{ ok: true; profile: PlayerProfile; ai: AiBattleState } | { ok: false; code: string }> {
+  try {
+    const res = await authedFetch('/battle/ai-start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const body = (await res.json().catch(() => ({}))) as { code?: string; profile?: unknown; ai?: AiBattleState };
+    const profile = res.ok && body.profile ? migrateProfile(body.profile) : null;
+    if (!profile || !body.ai) {
+      console.warn(`[ai-battle] /battle/ai-start → ${res.status} ${body.code ?? ''}`);
+      return { ok: false, code: body.code ?? `http.${res.status}` };
+    }
+    return { ok: true, profile, ai: body.ai };
+  } catch (err) {
+    console.warn('[ai-battle] /battle/ai-start에 못 닿았다', err);
+    return { ok: false, code: 'net' };
+  }
 }
 
 /** 끝난 판을 정산한다 — 승 · 무 · 패 모두(무승부는 패배와 같은 보상, 2026-10-27) */

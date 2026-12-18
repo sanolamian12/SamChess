@@ -34,7 +34,8 @@ const TIERS: Record<string, Tier> = {
   'POST /battle/ai-intents': 4, 'POST /battle/ai-result': 4, 'POST /battle/duel-reveal': 4, 'POST /battle/warm': 4,
   'POST /raid/intents': 4, 'POST /raid/result': 4, 'POST /raid/surrender': 4, 'POST /raid/auto': 4,
   'POST /tutorial/complete': 4, 'POST /leave': 4,
-  'POST /internal/grain': 4, 'POST /internal/battle-result': 4, 'POST /internal/war/:id/open': 4, 'GET /internal/health': 4,
+  'POST /internal/grain': 4, 'POST /internal/battle-result': 4, 'POST /internal/war/:id/open': 4, 'GET /internal/health': 4, 'GET /internal/maintenance': 4,
+  'POST /internal/war/:id/end': 4, 'POST /internal/war/orphans': 4,
 };
 export const tierOf = (route: string): Tier => TIERS[route] ?? 3;
 

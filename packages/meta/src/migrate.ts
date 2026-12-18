@@ -728,7 +728,7 @@ function readGuards(raw: unknown, profile: PlayerProfile): RosterPick[] {
   return out;
 }
 
-const AI_STATUSES: readonly AiBattleStatus[] = ['matched', 'fighting', 'abandoned'];
+const AI_STATUSES: readonly AiBattleStatus[] = ['matched', 'fighting', 'abandoned', 'voided'];
 
 /**
  * 서버가 굳힌 AI 대전 — 모양만 거른다. 명단 · 상대의 장수 하나하나가 맞는지는 엔진이 판을 만들 때 본다(`createBattle`).
@@ -755,6 +755,7 @@ function readAiBattle(raw: unknown): AiBattleState | undefined {
   else if (raw.deploy === null) out.deploy = null;
   if (Array.isArray(raw.intents)) out.intents = raw.intents.filter((i): i is Intent => isRecord(i) && typeof i.t === 'string') as Intent[];
   if (raw.settledAt !== undefined) out.settledAt = Math.floor(num(raw.settledAt, 0));
+  if (raw.cutBy === 'maintenance' || raw.cutBy === 'crash') out.cutBy = raw.cutBy;
   // 공성전(2026-10-27) — **여기 없으면 읽을 때마다 버려져** 판이 평범한 AI 대전으로 정산된다(방어 기록도 안 남는다)
   const d = raw.defender;
   if (isRecord(d) && typeof d.uid === 'string' && typeof d.cityName === 'string' && typeof d.squadName === 'string') {
@@ -816,7 +817,7 @@ function readLadder(raw: unknown): PlayerProfile['ladder'] | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-const RAID_STATUSES: readonly RaidStatus[] = ['pending', 'fighting', 'won', 'lost', 'drawn', 'surrendered'];
+const RAID_STATUSES: readonly RaidStatus[] = ['pending', 'fighting', 'won', 'lost', 'drawn', 'surrendered', 'withdrawn'];
 
 /**
  * 오늘의 도적떼. 알아볼 수 없으면 **통째로 버린다** —
@@ -858,6 +859,7 @@ function readRaid(raw: unknown): RaidState | undefined {
   if (out.status === 'fighting' && !out.battle) return undefined;
   if (raw.loot !== undefined) out.loot = Math.max(0, Math.floor(num(raw.loot, 0)));
   if (raw.settledAt !== undefined) out.settledAt = Math.max(0, Math.floor(num(raw.settledAt, 0)));
+  if (raw.cutBy === 'maintenance' || raw.cutBy === 'crash') out.cutBy = raw.cutBy;
   if (raw.auto === true) out.auto = true;
   if (raw.first === true) out.first = true;
   if (isRecord(raw.rewards)) {

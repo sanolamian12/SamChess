@@ -252,6 +252,28 @@ create table if not exists game_settings (
 );
 alter table game_settings enable row level security;
 
+-- ── 서버가 멈춘 구간 — 점검 예약 (2026-12-18 기획자, `src/maintenance.ts` · meta `maintenance.ts`) ─────────────
+-- 한 줄이 한 구간. 점검은 시작 30분 전부터 새 판을 막고, 시작 때 진행 중이던 판은 계정을 읽는 순간 무효 + 환불로 정산된다
+-- (그 판의 시작과 정산 사이에 구간이 끼었나로 본다 — 그래서 시작한 줄은 지우지 않는다). 넣고 지우는 길은 관리자 「시스템 · 점검」(감사 로그).
+-- `crash`는 미리 알리지 못한 재시작 — 게임 API가 「살아 있음」(`server_beats`)이 5분 넘게 끊긴 것을 보고 적는다(2026-12-18 기획자).
+create table if not exists outages (
+  id bigserial primary key,
+  kind text not null check (kind in ('maintenance', 'crash')),
+  start_at timestamptz not null,
+  end_at timestamptz not null check (end_at > start_at),
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table outages enable row level security;
+
+-- 서버의 「살아 있음」 (2026-12-18 기획자, `src/heartbeat.ts`) — 게임 API가 10초마다 적는다. 마지막 기록과 지금 사이가 5분을 넘으면
+-- 그 사이를 `outages`의 `crash`로 적어, 그동안 진행 중이던 판을 점검처럼 무효 + 환불한다. 게임 API가 여럿이어도 한 줄이다 — 하나라도 살아 있으면 끊긴 게 아니다.
+create table if not exists server_beats (
+  name text primary key,
+  beat_at timestamptz not null
+);
+alter table server_beats enable row level security;
+
 -- ── 선전포고 (2026-10-28, GDD §8.8 단계 4) ─────────────────────────────────────
 --
 -- **한 장 = 한 줄.** 걸음(`status`)과 걸음마다의 시각만 적고, 시간으로 넘어가는 만료는 읽을 때 낸다(`@samchess/meta`의 `warStatusAt`).
@@ -282,6 +304,21 @@ alter table wars add constraint wars_status_check
   check (status in ('sent', 'delivered', 'accepted', 'started', 'declined', 'cancelled', 'expired'));
 
 alter table wars enable row level security;
+
+-- 선전포고 방의 참가비 (2026-12-18 기획자, `src/warFees.ts`) — 방이 아이템 · 참가비를 뺄 때 진영마다 한 줄, 정산 · 환불 때 `settled_at`.
+-- 대전 서버가 갑자기 죽으면 방이 메모리와 함께 사라진다 — 다시 뜰 때 `settled_at`이 없는 줄을 찾아 그 진영에 참가비 · 아이템을 돌려준다.
+create table if not exists war_fees (
+  war_id uuid not null references wars(id) on delete cascade,
+  side text not null check (side in ('P1', 'P2')),
+  uid uuid not null references auth.users(id) on delete cascade,
+  officers jsonb not null,
+  created_at timestamptz not null default now(),
+  settled_at timestamptz,
+  how text check (how in ('result', 'refund', 'orphan', 'end')),
+  primary key (war_id, side)
+);
+create index if not exists war_fees_open on war_fees (created_at) where settled_at is null;
+alter table war_fees enable row level security;
 
 -- 방어 기록 화면 (2026-10-28, GDD §8.8 단계 5) — 리플레이를 지금의 엔진으로 다시 둘 수 있는가(`@samchess/rules`의 `REPLAY_VERSION`,
 -- 다르면 결과만) · 방어자가 목록을 연 시각(안 본 판 = 들어올 때 팝업 · 대자보 표지). 옛 줄은 둘 다 `null` — 결과만 · 안 본 판.

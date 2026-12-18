@@ -222,6 +222,28 @@ test('유휴는 사람의 의도만 센다 — 서버가 스스로 민 것은 �
     '자동 정찰 종료를 「의도」로 세면 아무도 안 두는 판이 영원히 안 접힌다');
 });
 
+test('★ 점검으로 닫는다 — 끝나지 않은 판은 양쪽 환불, 마지막 통에 close를 싣고 그 뒤로는 아무것도 안 받는다 (2026-12-18)', () => {
+  const r = room();
+  const t = toControl(r);
+  const res = step(r, { t: 'shutdown' }, t + 1);
+  assert.deepEqual(res.closed, { reason: 'maintenance', refund: ['P1', 'P2'] });
+  for (const side of ['P1', 'P2'] as const) {
+    assert.deepEqual(lastFor(res.out, side)?.close, { reason: 'maintenance', refund: ['P1', 'P2'] }, `${side}에게 close가 안 갔다`);
+  }
+  assert.equal(r.battle.winner, null, '점검은 승패를 주지 않는다');
+  assert.equal(tick(r, t + ROOM_IDLE_MS).closed, null, '닫힌 방은 두 번 접지 않는다');
+});
+
+test('점검으로 닫아도 이미 끝난 판은 그대로 — 정산이 나갔다', () => {
+  const r = room();
+  const t = toControl(r);
+  intent(r, r.battle.units[r.battle.activeUnit!]!.side, { t: 'surrender' }, t + 1);
+  assert.equal(r.battle.phase, 'finished');
+  const res = step(r, { t: 'shutdown' }, t + 2);
+  assert.equal(res.closed, null);
+  assert.equal(res.out.length, 0);
+});
+
 test('한 쪽이라도 두고 있으면 방은 유휴가 아니다 — 3번 규칙과 겹치지 않는다', () => {
   const r = room();
   const t = toControl(r);

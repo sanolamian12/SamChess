@@ -14,6 +14,7 @@ import { syncDefenses } from './defenses.ts';
 import { syncRankScore } from './rankScores.ts';
 import { isFighting, joinFights, lockFights, splitFights, writeFights } from './fightLog.ts';
 import { sameJson } from './sameJson.ts';
+import { outagesNow } from './maintenance.ts';
 import { logAbandonedSiege } from './siege.ts';
 import { recordReject, writeDeleteLine, writeLedger } from './ledger.ts';
 import { writeMarketItems } from './marketItems.ts';
@@ -60,9 +61,12 @@ export interface ReadOpts { spawnRaid?: boolean }
  *
  * 도적떼는 **군량을 정산한 뒤에** 민다 — 약탈의 「지금 군량」과 출몰의 기준 군량이 그 값이다.
  * AI 대전은 그 뒤 — 시작 + 60분이 지난 판을 패배로 정산한다(`syncAiBattle`, 2026-10-15).
+ * 둘 다 **점검 구간**(`outagesNow()`, 2026-12-18)을 받는다 — 판 가운데에 점검이 끼었으면 패배 · 약탈이 아니라 무효 + 환불이다.
+ * 그래서 이 함수를 부르는 프로세스는 켤 때 `loadOutages()`를 기다린다(게임 API · 관리자 API).
  */
 export function syncAtServer(migrated: PlayerProfile, now: number, opts: ReadOpts = {}): PlayerProfile {
-  return syncAiBattle(syncRaid(syncCity(migrated, now), now, { spawn: opts.spawnRaid === true }), now);
+  const outages = outagesNow();
+  return syncAiBattle(syncRaid(syncCity(migrated, now), now, { spawn: opts.spawnRaid === true, outages }), now, outages);
 }
 
 /**
@@ -258,6 +262,8 @@ export async function applyGrainAction(
     gateRaid?: boolean; officers?: readonly OfficerId[];
     /** 이번에 실제로 빠진 아이템 `{장수: 아이템}`을 받는다 — 온라인 방이 판에 실을 것을 이것으로 정한다(2026-11-12) */
     onCarried?: (carried: Partial<Record<OfficerId, string>>) => void;
+    /** 같은 트랜잭션에서 — 선전포고 방의 참가비 기록(`warFees.ts`, 2026-12-18) */
+    onWrite?: OnWrite;
   } = {},
 ): Promise<PlayerProfile | null> {
   const out = await mutateProfile<PlayerProfile | null | RaidBlockedError>(uid, (profile) => {
@@ -284,7 +290,7 @@ export async function applyGrainAction(
     }
     else if (action === 'refund') next = settleCarried(next, false, 'online');
     return { next, value: next };
-  }, { spawnRaid: action === 'spend' });
+  }, { spawnRaid: action === 'spend', ...(opts.onWrite ? { onWrite: opts.onWrite } : {}) });
   // 거절은 트랜잭션이 **커밋된 뒤에** 던진다 — 안에서 던지면 방금 출몰한 도적떼까지 되감긴다
   if (out instanceof RaidBlockedError) throw out;
   return out;

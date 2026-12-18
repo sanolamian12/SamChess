@@ -9,7 +9,8 @@ import type {
   BattleOutcome, MarketBasket, RosterPick, StatPick,
 } from '@samchess/meta';
 import type { RankBoard, ReasonParams } from '@samchess/meta';
-import { RANK_BOARDS } from '@samchess/meta';
+import { RANK_BOARDS, maintenanceGate } from '@samchess/meta';
+import { maintenanceNotice, outagesNow } from './maintenance.ts';
 import { LADDER_KINDS, RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
 import type { LadderKind, RecordFilter, SiegeTab } from '@samchess/meta';
 import { officerById } from '@samchess/data';
@@ -38,6 +39,7 @@ import { recordReject } from './ledger.ts';
 import { warmUser } from './replayWarm.ts';
 import { enterAction, leaveAction } from './entry.ts';
 import { BUSY, busyReply, staleWhenBusy } from './overload.ts';
+import { closeFee, endWarFees, markFee, refundOrphans, warSeatOf } from './warFees.ts';
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
@@ -107,6 +109,17 @@ export function registerRoutes(app: FastifyInstance): void {
    * **AI 대전** (2026-10-15, `aiBattle.ts` 머리말) — 상대 찾기 · 시작 · 덧붙이기 · 정산. 예전 `/battle/fee`(참가비만 걷던 자리)는
    * 시작(`/battle/ai-start`)이 대신한다 — 참가비와 함께 「이 판을 시작했다」를 적어야 같은 판을 두 번 정산하지 못한다.
    */
+  /**
+   * **곧 점검이면 새 판을 막는다** (2026-12-18 기획자, meta `maintenance.ts`) — 시작 30분 전부터 끝날 때까지. AI 대전 · 공성전 · 단계전의
+   * 시작(`/battle/ai-start`) · 도적떼 [지금 전투] · 선전포고 걸기 · 수락이 본다. 하던 판은 막지 않는다. 막았으면 응답을 보낸 것이다.
+   */
+  const maintenanceBlocks = (reply: import('fastify').FastifyReply): boolean => {
+    const g = maintenanceGate(outagesNow(), Date.now());
+    if (g.ok) return false;
+    void reply.code(409).send({ error: g.reason, code: g.code, ...(g.params ? { params: g.params } : {}) });
+    return true;
+  };
+
   const sendAi = <T extends object>(reply: import('fastify').FastifyReply, r: AiAction<T>) => {
     if (r.ok) { const { ok: _ok, ...body } = r; return body; }
     void recordReject(r.code); // 수상한 거절만 적는다(`REJECT_WATCH`, 2026-11-12)
@@ -230,6 +243,7 @@ export function registerRoutes(app: FastifyInstance): void {
     // 부대는 받지 않는다 — 언제나 공격대다(2026-12-01). 화면이 아직 `squadId`를 보내도 버린다
     const b = req.body as Partial<{ defenderId: string }>;
     if (typeof b.defenderId !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    if (maintenanceBlocks(reply)) return reply;
     return sendAi(reply, await declareWarAction(user.uid, b.defenderId));
   });
 
@@ -245,6 +259,8 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const b = req.body as Partial<{ accept: boolean }>;
     if (typeof b.accept !== 'boolean') return reply.code(400).send({ error: 'invalid body' });
+    // 거절은 막지 않는다 — 막으면 점검 전 30분 동안 선전포고가 마감까지 떠 있다
+    if (b.accept && maintenanceBlocks(reply)) return reply;
     return sendAi(reply, await replyWarAction(user.uid, (req.params as { id: string }).id, b.accept));
   });
 
@@ -268,6 +284,7 @@ export function registerRoutes(app: FastifyInstance): void {
   app.post('/battle/ai-start', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    if (maintenanceBlocks(reply)) return reply;
     return sendAi(reply, await startAiAction(user.uid));
   });
 
@@ -342,6 +359,7 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     // 철조망을 칠지 (2026-12-14) — 몸이 없거나 `wire`가 참이 아니면 안 친다
     const b = (req.body ?? {}) as Partial<{ wire: unknown }>;
+    if (maintenanceBlocks(reply)) return reply;
     return sendRaid(reply, await startRaidAction(user.uid, b.wire === true));
   });
 
@@ -806,12 +824,23 @@ export function registerRoutes(app: FastifyInstance): void {
    * 직접 부른다(H3b). 요청 본문의 `size`(인원) · `action`만 쓰고 **`grain` 값은 아예
    * 받지 않는다** — 서버가 가진 프로필에서 다시 계산한다.
    */
+  /**
+   * 다가오는 점검 (2026-12-18, `maintenance.ts`) — 대전 서버가 10초마다 묻는다. 점검이 시작되면 그쪽이 열린 방을 닫고 양쪽에 참가비를
+   * 돌려준다(`BattleRoom.closeForMaintenance`). 남은 ms로 준다(두 프로세스의 시계가 어긋나도 같은 순간을 본다).
+   */
+  app.get('/internal/maintenance', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    return { maintenance: maintenanceNotice(Date.now()) };
+  });
+
   app.post('/internal/grain', async (req, reply) => {
     if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
     // 군량은 나가는 부대의 인원수만큼(2026-11-30 부대 통합) — 대전 서버가 `size`를 싣는다
-    const body = req.body as { uid?: string; size?: number; action?: GrainAction; officers?: OfficerId[] };
+    const body = req.body as { uid?: string; size?: number; action?: GrainAction; officers?: OfficerId[]; war?: unknown };
     const size = typeof body.size === 'number' && Number.isInteger(body.size) && body.size > 0 ? body.size : null;
     if (!body.uid || size === null || !GRAIN_ACTIONS.includes(body.action as GrainAction)) return reply.code(400).send({ error: 'invalid body' });
     // **누가 나가는지**는 방이 명단을 낸 뒤에 싣는다 — 아이템을 그 장수들에게서 뺀다
@@ -819,7 +848,10 @@ export function registerRoutes(app: FastifyInstance): void {
 
     try {
       let carried: Partial<Record<OfficerId, string>> = {};
-      const profile = await applyGrainAction(body.uid, size, body.action as GrainAction, { officers, onCarried: (c) => { carried = c; } });
+      // 선전포고 방이면 참가비 기록을 같은 트랜잭션에서 — 빠질 때 세우고 돌려줄 때 닫는다(`warFees.ts`, 2026-12-18)
+      const war = warSeatOf(body.war);
+      const onWrite = !war ? undefined : body.action === 'refund' ? closeFee(war, 'refund') : markFee(war, body.uid, officers);
+      const profile = await applyGrainAction(body.uid, size, body.action as GrainAction, { officers, onCarried: (c) => { carried = c; }, ...(onWrite ? { onWrite } : {}) });
       if (!profile) return reply.code(404).send({ error: 'not found' });
       // 실제로 빠진 것 — 온라인 방은 클라이언트 명단의 아이템을 안 믿고 이것만 판에 싣는다(2026-11-12)
       return { ok: true, carried };
@@ -861,6 +893,32 @@ export function registerRoutes(app: FastifyInstance): void {
    * 주체였다). 무승부(`winner === null`, 실측 0.02%)도 여기로 온다 — 패배와 같은 보상이라
    * 고를 것이 없다(2026-10-27, 예전에는 택1 뒤 `/battle/draw-result`).
    */
+  /**
+   * 선전포고 판이 끝났다 — **내부 전용** (2026-12-18, `warFees.ts`). 정산 · 환불을 다 보낸 뒤 방이 부른다 — 자리를 비워 정산을 안 받은 진영의
+   * 참가비 기록도 닫는다(안 닫으면 대전 서버가 다시 뜰 때 진 판의 참가비를 돌려준다).
+   */
+  app.post('/internal/war/:id/end', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    const id = (req.params as { id: string }).id;
+    if (!warSeatOf({ id, side: 'P1' })) return reply.code(400).send({ error: 'invalid id' });
+    return { closed: await endWarFees(id) };
+  });
+
+  /**
+   * 사라진 선전포고 방의 참가비를 돌려준다 — **내부 전용** (2026-12-18 기획자). 대전 서버가 켤 때 그 시각(`before`)을 싣고 부른다 —
+   * 그보다 먼저 선 열린 기록은 살아 있는 방이 없다(신호 없이 죽었다).
+   */
+  app.post('/internal/war/orphans', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    const before = (req.body as { before?: unknown } | null)?.before;
+    if (typeof before !== 'number' || !Number.isFinite(before)) return reply.code(400).send({ error: 'invalid body' });
+    return { refunded: await refundOrphans(Math.min(before, Date.now())) };
+  });
+
   app.post('/internal/battle-result', async (req, reply) => {
     if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
       return reply.code(401).send({ error: 'unauthorized' });
@@ -886,7 +944,8 @@ export function registerRoutes(app: FastifyInstance): void {
       power: b.power, at: Date.now(),
       opponentId: b.opponentId ?? null, mySquad: b.mySquad ?? null, theirSquad: b.theirSquad ?? null,
     };
-    const settled = await settleOutcome(b.uid, outcome, b.seed);
+    const war = warSeatOf((req.body as { war?: unknown }).war);
+    const settled = await settleOutcome(b.uid, outcome, b.seed, war ? closeFee(war, 'result') : undefined);
     if (!settled.ok) return reply.code(settled.status).send({ error: settled.reason });
     return { rewards: settled.rewards };
   });

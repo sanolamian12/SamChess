@@ -133,11 +133,11 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'PUT /profile': [],
   'DELETE /profile': [],
   'POST /presence': [],
+  'POST /enter': [],
+  'POST /leave': [],
   // 대전 — 상대 찾기 · 시작은 군량을 낸다, 정산이 보상을 준다
   'POST /battle/ai-start': [],
   'POST /battle/ai-intents': [],
-  'POST /enter': [],
-  'POST /leave': [],
   'POST /battle/duel-reveal': [],
   // 끊긴 판에 다시 들어가며 서버의 재생 기억을 데운다 — 읽기만 한다(2026-12-18, `replayWarm.ts`)
   'POST /battle/warm': [],
@@ -198,6 +198,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /internal/grain': ['grain', 'market'],
   'POST /internal/battle-result': BATTLE,
   'POST /internal/war/:id/open': [],
+  // 선전포고 판 끝 · 사라진 방의 참가비 · 아이템 돌려주기 (2026-12-18 — 대전 서버가 갑자기 죽었을 때, `warFees.ts`)
+  'POST /internal/war/:id/end': [],
+  'POST /internal/war/orphans': ['grain', 'market'],
   // 관리자 — 지급은 무엇이든(감사 로그가 남는다), 정리는 환불 · 방치 패배의 보상
   'POST /admin/users/:uid/adjust': ANY,
   'POST /admin/users/:uid/adjust/batch': ANY,
@@ -209,11 +212,13 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /admin/mail/:id/revoke': [],
   // 징후를 닫을 뿐 계정을 안 고친다
   'POST /admin/anomalies/:id/resolve': [],
+  // 입장 문턱(2026-12-18) — 계정을 안 고친다
+  'POST /admin/system/seat-cap': [],
+  'POST /admin/system/maintenance': [],
+  'POST /admin/system/maintenance/:id/cancel': [],
   // 계정을 지운다 — 늘릴 것이 없다(장부 줄도 함께 지워진다)
   'POST /admin/users/:uid/delete': [],
   'POST /admin/users/delete-batch': [],
-  // 입장 문턱(2026-12-18) — 계정을 안 고친다
-  'POST /admin/system/seat-cap': [],
 };
 
 /** 운영에서는 쓰이면 안 되는 길 */
@@ -222,13 +227,15 @@ export const DEV_SOURCES: readonly string[] = ['POST /dev/grant'];
 /**
  * **읽는 순간의 정산(`sync`)으로 늘 수 있는 묶음** — 길이 아니라 **무엇이 정산됐나**로 본다(`syncAtServer`).
  *  · 군량은 시간으로 늘 찬다
- *  · 전투 보상은 AI 대전 · 도적떼가 그 순간 정산됐을 때만(60분 방치 패배 · 도적떼 자동 항복)
+ *  · 전투 보상은 AI 대전 · 도적떼가 그 순간 정산됐을 때만(60분 방치 패배 · 도적떼 자동 항복 · 점검으로 무효 + 환불)
  */
 export function syncAllowed(before: PlayerProfile, after: PlayerProfile): Set<LedgerGroup> {
   const ok = new Set<LedgerGroup>(['grain']);
   const aiSettled = before.aiBattle?.status === 'fighting' && after.aiBattle?.status !== 'fighting';
   const raidSettled = JSON.stringify(before.raid ?? null) !== JSON.stringify(after.raid ?? null);
   if (aiSettled || raidSettled) for (const g of [...BATTLE, 'market'] as LedgerGroup[]) ok.add(g);
+  // 점검으로 물러간 도적떼는 친 철조망을 돌려준다(`raid.ts`의 `withdraw`, 2026-12-18)
+  if (raidSettled && after.raid?.status === 'withdrawn') ok.add('wire');
   return ok;
 }
 

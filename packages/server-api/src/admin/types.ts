@@ -62,7 +62,11 @@ export type AdminAuditAction =
   | 'anomaly.resolve'
   | 'account.delete'
   /** 입장 문턱(2026-12-18) — `params: { cap }`, `before` · `after`는 `{ cap }`. 계정에 안 붙는다(`target_uid` 없음) */
-  | 'system.seatCap';
+  | 'system.seatCap'
+  /** 점검 예약(2026-12-18) — `params: { id, startAt, endAt }`(ISO), `after`도 같다. 계정에 안 붙는다 */
+  | 'system.maintenance'
+  /** 점검 예약 취소(시작 전만) — `params: { id }`, `before`는 `{ startAt, endAt }` */
+  | 'system.maintenanceCancel';
 
 /** 거르기의 묶음 — 서버가 `adjust`를 `adjust.*`로 넓힌다 */
 export type AdminAuditActionGroup = AdminAuditAction extends infer A ? (A extends `${infer G}.${string}` ? G : never) : never;
@@ -826,6 +830,39 @@ export interface AdminSystemStatus {
  */
 export interface SeatCapResponse {
   cap: number | null;
+  auditId: number;
+}
+
+/**
+ * 점검 한 줄 (2026-12-18 기획자, 본체 `server-api/src/maintenance.ts` · 표 `outages`). `phase`는 서버 시계로 낸 지금의 걸음 —
+ * `upcoming` 아직 · `blocking` 새 판을 막는 중(시작 `leadMinutes`분 전부터) · `during` 점검 중 · `past` 끝남.
+ * `kind: 'crash'`는 미리 알리지 못한 재시작의 자리(아직 아무도 안 적는다). `note`는 넣을 때의 사유다.
+ */
+export interface AdminMaintenanceRow {
+  id: string;
+  kind: 'maintenance' | 'crash';
+  startAt: string;
+  endAt: string;
+  note: string;
+  phase: 'upcoming' | 'blocking' | 'during' | 'past';
+  /** 시작 전이라 지울 수 있다 */
+  cancellable: boolean;
+}
+
+/** `GET /admin/system/maintenance` — 최근 30일과 앞으로의 구간, 시작 차례. `leadMinutes`는 새 판을 막기 시작하는 분(지금 30) */
+export interface AdminMaintenanceList {
+  at: string;
+  leadMinutes: number;
+  rows: AdminMaintenanceRow[];
+}
+
+/**
+ * `POST /admin/system/maintenance` — 본문 `{ startAt, endAt, reason }`(ISO), 권한 `system`. 시작은 지금보다 뒤, 길이는 24시간까지.
+ * 넣는 순간부터 접속 핑이 화면에 알리고(3시간 전부터 띠), 시작 30분 전부터 새 판을 막는다. 시작 때 진행 중인 판은 무효 + 환불.
+ * `POST /admin/system/maintenance/:id/cancel` — 본문 `{ reason }`. 시작 전의 것만 지운다(시작한 구간은 끊긴 판의 판정이라 남는다).
+ */
+export interface MaintenanceResponse {
+  id: string;
   auditId: number;
 }
 

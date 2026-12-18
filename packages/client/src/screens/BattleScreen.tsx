@@ -84,7 +84,7 @@ export interface BattleDone {
      * **성립하지 않은 판**이다 — 양쪽 이탈 · 양쪽 유휴 (GDD §3.9).
      * 전적도 보상도 없고 **환불만** 있다. `null`이면 평범한 결말이다.
      */
-    voided: { reason: 'left' | 'idle'; refunded: boolean } | null;
+    voided: { reason: RoomClose['reason']; refunded: boolean } | null;
   };
 }
 

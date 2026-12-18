@@ -16,6 +16,7 @@ import { registerAdminRoutes } from './routes.ts';
 import { attachRequestContext } from '../requestContext.ts';
 import { attachTraffic } from '../health.ts';
 import { adminApiProblems, adminMfaOff, assertBootable } from '../environment.ts';
+import { loadOutages } from '../maintenance.ts';
 
 // 운영에서 2단계 인증을 끈 채로는 안 뜬다(2026-11-20)
 assertBootable('관리자 API', adminApiProblems(process.env));
@@ -32,6 +33,8 @@ attachRequestContext(app);
 // 관리자 API 자신의 트래픽도 1분 칸에 — 「시스템 · 트래픽」의 셋째 줄(2026-11-13, `../health.ts`)
 attachTraffic(app);
 registerAdminRoutes(app);
+// 점검 구간 — 관리자가 들여다보고 고치는 계정도 게임과 같은 정산을 지난다(`syncAtServer`, `../maintenance.ts`)
+await loadOutages();
 
 // 기본은 이 기계 안에서만 받는다 — 밖에 열 때는 `SAMCHESS_ADMIN_HOST=0.0.0.0`을 일부러 적는다
 const HOST = process.env['SAMCHESS_ADMIN_HOST'] ?? '127.0.0.1';

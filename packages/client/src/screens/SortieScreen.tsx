@@ -72,7 +72,7 @@ const PAGES = ['field', 'siege'] as const;
 const WAR_ERRORS: Record<string, StringKey> = {
   'war.busy': 'war.err.busy', 'war.engaged': 'war.err.engaged', 'war.pending': 'war.err.pending',
   'war.cooldown': 'war.err.cooldown', 'war.noGrain': 'war.err.noGrain', 'war.offline': 'sortie.err.offline',
-  'war.foeUnready': 'war.err.foeUnready',
+  'war.foeUnready': 'war.err.foeUnready', 'maintenance.soon': 'reason.maintenance.soon',
 };
 
 /** 서버 거절 코드 → 그 언어 글. 규칙의 문구(`reason.*`)가 없으면 `fallback` */
@@ -410,7 +410,7 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
     }
     const started = await startAiOnServer();
     if (!alive.current) return;
-    if (!started) { setBusy(false); setErr(t('siege.err.start')); return; }
+    if (!started.ok) { setBusy(false); setErr(codeText(started.code, 'siege.err.start')); return; }
     onReady(started.profile, opponent, started.ai, squad);
   };
 

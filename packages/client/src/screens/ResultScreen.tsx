@@ -36,7 +36,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import { grainCost, winPoints } from '@samchess/meta';
 import type { BattleOutcome, BattleResult, BattleRewards, PlayerProfile, TutorialId } from '@samchess/meta';
-import type { Grade } from '@samchess/rules';
+import type { Grade, RoomClose } from '@samchess/rules';
 import { currentSession } from '../meta/auth.ts';
 import { OfficerActionArt, OfficerArt } from './OfficerArt.tsx';
 import { GradeBadge } from './GradeBadge.tsx';
@@ -230,7 +230,7 @@ export function ResultScreen({
    * 화면을 따로 만들지 않고 이 화면을 재사용한다: 나가는 길([도시로])이
    * 이미 여기 있고, 「무슨 일이 있었는지」를 팝업 하나에만 남기면 되짚을 수 없다.
    */
-  voided?: { reason: 'left' | 'idle'; refunded: boolean } | null;
+  voided?: { reason: RoomClose['reason']; refunded: boolean } | null;
   onHome: () => void;
 }): React.JSX.Element {
   useLang();

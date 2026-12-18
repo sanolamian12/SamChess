@@ -106,7 +106,12 @@ export type RoomEvent =
   /** [전투 시작] — 엔진의 의도가 아니다. 정찰을 끝내는 것은 방이다(`drive`) */
   | { t: 'begin'; side: Side }
   /** 아무 일도 없었다 — 마감만 본다 */
-  | { t: 'tick' };
+  | { t: 'tick' }
+  /**
+   * **점검으로 닫는다** (2026-12-18 기획자) — 점검이 시작됐거나 서버를 내린다. 끝나지 않은 판은 성립하지 않은 판으로 접고
+   * **양쪽 다** 돌려받는다(누구 탓도 아니다). 끝난 판은 그대로 — 정산이 이미 나갔다.
+   */
+  | { t: 'shutdown' };
 
 export interface StepResult {
   room: RoomState;
@@ -184,6 +189,7 @@ export function openRoom(
  */
 export function step(room: RoomState, ev: RoomEvent, nowMs: number): StepResult {
   if (room.closed) return { room, out: [], closed: null };
+  if (ev.t === 'shutdown') return shutdown(room, nowMs);
 
   const out: Outbound[] = [];
   const run = (advance: () => { state: BattleState; events: BattleEvent[] }): void => {
@@ -252,6 +258,17 @@ export function step(room: RoomState, ev: RoomEvent, nowMs: number): StepResult 
       out.push({ to: side, msg: { ...sync(room, side, [], nowMs), close: closed } });
     }
   }
+  return { room, out, closed };
+}
+
+/**
+ * **점검으로 닫는다** — 마지막 통에 `close`를 싣고(받는 쪽은 결과 없이 환불 화면), 껍데기가 `refund`대로 양쪽에 돌려준다.
+ */
+function shutdown(room: RoomState, nowMs: number): StepResult {
+  if (room.battle.phase === 'finished') return { room, out: [], closed: null };
+  const closed: RoomClose = { reason: 'maintenance', refund: ['P1', 'P2'] };
+  room.closed = closed;
+  const out: Outbound[] = SIDES.map((side) => ({ to: side, msg: { ...sync(room, side, [], nowMs), close: closed } }));
   return { room, out, closed };
 }
 

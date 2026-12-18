@@ -15,6 +15,8 @@ import { attachTraffic, registerHealth } from './health.ts';
 import { attachOverload, currentLoad } from './overload.ts';
 import { entryHealth } from './entry.ts';
 import { installReplayMemo, warmAll } from './replayWarm.ts';
+import { loadOutages } from './maintenance.ts';
+import { startHeartbeat } from './heartbeat.ts';
 
 // 운영(`SAMCHESS_ENV=production`)이면 개발용 지급 · 열린 CORS · 짧은 내부 비밀을 거절한다 — `environment.ts`
 assertBootable('계정 API', gameApiProblems(process.env));
@@ -55,6 +57,11 @@ attachOverload(app);
 attachTraffic(app);
 registerRoutes(app);
 registerHealth(app, entryHealth);
+
+// 점검 구간 — 계정 정산이 읽는다. 요청을 받기 전에(빈 목록으로 정산하면 점검으로 끊긴 판이 패배로 굳는다, `maintenance.ts`)
+await loadOutages();
+// 「살아 있음」 — 5분 넘게 끊겼으면 그 사이를 갑자기 꺼진 구간으로 적는다(점검 목록 뒤, 요청을 받기 전, `heartbeat.ts`)
+await startHeartbeat();
 
 // 재생 기억 — 싸우는 판에 수를 덧붙일 때 처음부터 다시 두지 않는다(2026-12-18 부하 시험, `replayWarm.ts`)
 const memoLimit = installReplayMemo();

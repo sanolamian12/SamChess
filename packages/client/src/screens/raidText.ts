@@ -42,6 +42,7 @@ export function raidStateText(profile: PlayerProfile, nowMs: number): { tone: Ra
     case 'drawn': return { tone: 'cleared', text: t('farm.raid.drawn') };
     case 'lost':
     case 'surrendered': return { tone: 'looted', text: t('farm.raid.looted', { loot: raid.loot ?? 0 }) };
+    case 'withdrawn': return { tone: 'cleared', text: t(raid.cutBy === 'crash' ? 'farm.raid.withdrawnCrash' : 'farm.raid.withdrawn') };
   }
 }
 
@@ -56,5 +57,6 @@ export function raidStatusText(profile: PlayerProfile, nowMs: number): string {
     case 'lost': return t('raid.status.lost', { loot: raid.loot ?? 0 });
     case 'drawn': return t('raid.status.drawn');
     case 'surrendered': return t('raid.status.surrendered', { loot: raid.loot ?? 0 });
+    case 'withdrawn': return t(raid.cutBy === 'crash' ? 'raid.status.withdrawnCrash' : 'raid.status.withdrawn');
   }
 }

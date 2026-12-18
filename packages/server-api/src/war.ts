@@ -26,6 +26,7 @@ import { takeNearest } from './attackPower.ts';
 import { pool } from './db.ts';
 import { BEGIN } from './dbOptions.ts';
 import { getProfile } from './profileStore.ts';
+import { maintenanceNotice } from './maintenance.ts';
 
 export type WarAction<T> =
   | ({ ok: true } & T)
@@ -117,7 +118,14 @@ const cityOf = (uid: string, p: PlayerProfile): WarCity => ({ uid, cityName: p.c
  * 접속 핑 — 시각을 서버 시계로 적고, **열린 선전포고를 돌려준다.** 받는 쪽이고 전투 중이 아니면 이 순간이 「화면에 뜬 순간」이다.
  * 실패해도 게임은 돈다(핑이 빠진 것과 같다).
  */
-export async function pingAction(uid: string, busy: boolean, tutorial: TutorialId | null = null): Promise<{ war: WarView | null; seated: boolean }> {
+export interface PingAnswer {
+  war: WarView | null;
+  seated: boolean;
+  /** 다가오는 점검 — 남은 ms(2026-12-18, `maintenance.ts`). 화면이 위에 알리고, 점검 중 서버에 못 닿으면 「점검 중」을 띄운다 */
+  maintenance: { startInMs: number; endInMs: number } | null;
+}
+
+export async function pingAction(uid: string, busy: boolean, tutorial: TutorialId | null = null): Promise<PingAnswer> {
   const nowMs = Date.now();
   try {
     // 튜토리얼 판(관리자 「전투」 화면, 2026-11-13) — 판이 바뀔 때만 시작 시각을 다시 찍는다(같은 판의 핑은 그대로 둔다)
@@ -134,11 +142,11 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
       [uid, new Date(nowMs), busy, tutorial, SEAT_HOLD_MS / 1000],
     );
     const seated = r.rows[0]?.seated ?? false;
-    return { war: await deliveredWar(uid, busy, nowMs), seated };
+    return { war: await deliveredWar(uid, busy, nowMs), seated, maintenance: maintenanceNotice(nowMs) };
   } catch (e) {
     console.warn('접속 핑 처리 실패 — 게임은 그대로', e instanceof Error ? e.message : e);
     // 못 셌으면 앉은 것으로 — 핑 실패로 사람을 줄에 세우지 않는다
-    return { war: null, seated: true };
+    return { war: null, seated: true, maintenance: maintenanceNotice(nowMs) };
   }
 }
 

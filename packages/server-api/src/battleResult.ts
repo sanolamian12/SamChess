@@ -9,6 +9,7 @@ import { carriedOf, settleCarried } from '@samchess/meta';
 import { readBan } from './ban.ts';
 import { dailyWinStep, insertDailyWinMail } from './dailyWin.ts';
 import { mutateProfile } from './profileStore.ts';
+import type { OnWrite } from './profileStore.ts';
 
 export type SettleResult =
   | { ok: true; profile: PlayerProfile; rewards: BattleRewards }
@@ -16,6 +17,8 @@ export type SettleResult =
 
 export async function settleOutcome(
   uid: string, outcome: BattleOutcome, seed: number,
+  /** 같은 트랜잭션에서 — 선전포고 방의 참가비 기록을 닫는다(`warFees.ts`, 2026-12-18) */
+  extra?: OnWrite,
 ): Promise<SettleResult> {
   // **정지된 계정에는 보상을 안 준다** (2026-10-20). 사용자 토큰 길은 `verifyToken`이 이미 막지만, 정지 전에 시작된
   // 온라인 대전은 재접속 · 좌석 예약이 `onAuth`를 다시 안 불러 끝까지 돌고, 끝나면 `/internal/battle-result`(서버 간
@@ -40,6 +43,9 @@ export async function settleOutcome(
       return { next: null, value: { ok: false, status: 400, reason: e instanceof Error ? e.message : 'invalid outcome' } };
     }
   }, {
-    onWrite: async (tx) => { if (daily) await insertDailyWinMail(tx, uid, daily); },
+    onWrite: async (tx, prev, next) => {
+      if (daily) await insertDailyWinMail(tx, uid, daily);
+      if (extra) await extra(tx, prev, next);
+    },
   });
 }

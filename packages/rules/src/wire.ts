@@ -51,8 +51,11 @@ export type BattleStateWire = Omit<BattleState, 'log'>;
  * 브라우저에 있어서다(§5-61) — 서버가 재검증하는 것은 H3다. 아는 채로 둔다.
  */
 export interface RoomClose {
-  /** `left` 재접속 유예를 넘겨 안 돌아왔다 · `idle` 방 유휴 상한(`ROOM_IDLE_MS`) */
-  reason: 'left' | 'idle';
+  /**
+   * `left` 재접속 유예를 넘겨 안 돌아왔다 · `idle` 방 유휴 상한(`ROOM_IDLE_MS`) ·
+   * `maintenance` 점검이 시작돼(또는 서버를 내려) 대전 서버가 방을 닫았다 — 양쪽 환불 (2026-12-18 기획자)
+   */
+  reason: 'left' | 'idle' | 'maintenance';
   /**
    * 참가비를 **돌려받는** 진영.
    *

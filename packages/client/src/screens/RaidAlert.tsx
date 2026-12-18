@@ -5,7 +5,7 @@
  * |---|---|---|
  * | `first` | 출몰을 처음 본 순간(메인 화면) | [농지로 가기] — 싸우는 일은 농지의 [도적단 퇴치] 화면이 한다(2026-12-10 기획자) |
  * | `lastCall` | 남은 1분 — 어느 메타 화면에서든(농지 · 도적단 퇴치 화면 밖) | 위와 같다 — 제목만 「곧 마감이다」 |
- * | `settled` | 마감이 지나 서버가 항복으로 정산했다 | [확인] |
+ * | `settled` | 마감이 지나 서버가 항복으로 정산했다 · 점검으로 물러갔다(`withdrawn`, 2026-12-18) | [확인] |
  *
  * 자동 전투의 예측 · 연출은 2026-12-10에 도적단 퇴치 화면(`RaidPrepScreen.tsx`)으로 옮겼다 — 대치 판 · 요약은 여기서 빌려 간다.
  *
@@ -229,8 +229,19 @@ export function RaidAlert({ kind, profile, nowMs, onToFarm, onClose }: {
 
   return (
     <div className="modal-back raid-alert" data-modal="raidAlert" data-kind={kind}>
-      <div className={`modal frg-confirm raid-alert-box${kind === 'settled' && !raidAbandoned(raid) ? ' raid-alert-loot' : ''}`}>
-        {kind === 'settled' ? (
+      <div className={`modal frg-confirm raid-alert-box${kind === 'settled' && !raidAbandoned(raid) && raid.status !== 'withdrawn' ? ' raid-alert-loot' : ''}`}>
+        {kind === 'settled' && raid.status === 'withdrawn' ? (
+          <>
+            {/* 점검으로 끊겨 물러갔다 (2026-12-18 기획자) — 약탈 없음 · 아이템 · 철조망은 돌려받았다 */}
+            <p className="modal-ttl" data-withdrawn="1">{t('raid.withdrawn.title')}</p>
+            <p className="frg-confirm-body" data-field="withdrawn" data-cut={raid.cutBy ?? 'maintenance'}>{t(raid.cutBy === 'crash' ? 'raid.withdrawn.crashBody' : 'raid.withdrawn.body')}</p>
+            <div className="frg-confirm-acts raid-acts">
+              <button className="btn wide raid-btn-fight" data-action="raidOk" onClick={onClose}>
+                <span className="lbl">{t('raid.ok')}</span>
+              </button>
+            </div>
+          </>
+        ) : kind === 'settled' ? (
           <>
             {/* 끊긴 판이 60분을 넘겨 정산됐으면 그 까닭을 말한다 (2026-10-15) — 응전 마감을 넘긴 것과 다르다 */}
             <p className="modal-ttl" data-abandoned={raidAbandoned(raid) ? '1' : '0'}>

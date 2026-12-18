@@ -37,6 +37,9 @@ import { grantBattleRewards, rewardSpecOf } from './rewards.ts';
 import type { RewardKey, RewardSpec } from './rewards.ts';
 import { toRosterEntries } from './roster.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
+import { cutAt, maintenanceBlocking } from './maintenance.ts';
+import type { Cut } from './maintenance.ts';
+import type { Outage } from './maintenance.ts';
 import type { MetaResult, PlayerProfile, RaidState, RosterPick, ReasonParams, SquadCell } from './types.ts';
 import { rejectWith } from './reject.ts';
 
@@ -295,19 +298,26 @@ export const guardsTakenBy = (profile: PlayerProfile, picks: readonly RosterPick
  * 군량은 이미 정산된 계정을 받는다고 본다(`syncCity()` 뒤에 부른다) — 약탈의 「지금
  * 군량」과 출몰의 기준 군량이 둘 다 그 값이다.
  */
-export function syncRaid(profile: PlayerProfile, nowMs: number, opts: { spawn: boolean }): PlayerProfile {
+export function syncRaid(
+  profile: PlayerProfile, nowMs: number, opts: { spawn: boolean; outages?: readonly Outage[] },
+): PlayerProfile {
   const now = Math.floor(nowMs);
   if (!Number.isFinite(now) || now <= 0) return profile;
   let next = profile;
+  const outages = opts.outages ?? [];
 
   // 대기 중 응전 마감 · 싸우다 끊긴 판 — 지는 판을 끊어도 이득이 없게 항복 약탈 ≥ 패배 약탈 (GDD §5.11)
   const raid = next.raid;
   const autoAt = raidAutoSurrenderAt(next);
-  if (raid && autoAt !== null && now >= autoAt) next = surrender(next, raid, autoAt);
+  // 점검이 끼었으면 약탈 없이 물러간다 — 항복보다 먼저 본다 (2026-12-18 기획자, `maintenance.ts`)
+  const cut = raid && autoAt !== null ? raidCutAt(next, raid, autoAt, now, outages) : null;
+  if (raid && cut !== null) next = withdraw(next, raid, cut);
+  else if (raid && autoAt !== null && now >= autoAt) next = surrender(next, raid, autoAt);
 
   // 첫 도적떼는 며칠 뒤에 물리칠 수도 있다 — 끝낸 그날은 또 안 온다(하루 한 번, 2026-12-17)
   const settledToday = next.raid?.first === true && next.raid.settledAt !== undefined && raidDay(next.raid.settledAt) === raidDay(now);
-  if (opts.spawn && !raidActive(next.raid) && !settledToday && next.raid?.day !== raidDay(now) && guardSlots(next) > 0) {
+  // 점검 30분 전부터 끝날 때까지는 새로 안 온다 — 싸울 수 없는 도적떼가 약탈만 하게 된다
+  if (opts.spawn && maintenanceBlocking(outages, now) === null && !raidActive(next.raid) && !settledToday && next.raid?.day !== raidDay(now) && guardSlots(next) > 0) {
     next = {
       ...next,
       raid: { day: raidDay(now), bandits: guardSlots(next), spawnedAt: now, grainAtSpawn: next.grain, status: 'pending' },
@@ -357,6 +367,28 @@ function surrender(profile: PlayerProfile, raid: RaidState, at: number): PlayerP
     grain: profile.grain - loot,
     raid: { ...raid, status: 'surrendered', loot, settledAt: at },
   }, true, 'raid');
+}
+
+/**
+ * 점검(또는 5분 넘게 꺼진 서버)이 이 도적떼를 끊은 시각 — 싸우는 판은 점검 시작에, 기다리는 도적떼는 **새 판을 막는 순간**(30분 전)에 끊긴다
+ * (그때부터 [지금 전투]를 못 누른다). 마감(`autoAt`)보다 늦으면 끊지 않는다 — 이미 제 시각에 정산됐다.
+ */
+function raidCutAt(profile: PlayerProfile, raid: RaidState, autoAt: number, now: number, outages: readonly Outage[]): Cut | null {
+  if (raid.status === 'fighting' && raid.battle) return cutAt(outages, raid.battle.startedAt, autoAt, now);
+  if (raid.status === 'pending' && !firstRaidWaiting(raid)) return cutAt(outages, raid.spawnedAt, autoAt, now, true);
+  return null;
+}
+
+/**
+ * **도적떼가 물러갔다** — 점검 · 서버 문제로 끊긴 도적떼 (2026-12-18 기획자). 약탈도 보상도 없고, 들고 간 아이템과 친 철조망을 돌려준다.
+ * 그날의 도적떼로 센다(`day` 그대로 — 같은 날 또 오지 않는다).
+ */
+function withdraw(profile: PlayerProfile, raid: RaidState, cut: Cut): PlayerProfile {
+  const wire = raid.status === 'fighting' && raid.battle?.wire ? { raidWire: raidWireOf(profile) + 1 } : {};
+  return settleCarried({
+    ...profile, ...wire,
+    raid: { ...raid, status: 'withdrawn', loot: 0, settledAt: cut.at, cutBy: cut.kind },
+  }, false, 'raid');
 }
 
 /** [항복] — 출몰한 도적 수만큼 약탈당한다. 전투 중이어도 된다(전투 화면의 항복) */

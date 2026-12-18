@@ -4729,6 +4729,16 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .modal.entry-queue { min-height: 24.7rem; display: flex; flex-direction: column; justify-content: center; }
 /* 번호 줄은 두 줄 자리를 늘 잡는다 — 언어마다 판 높이가 같게(긴 번역은 접힌다) */
 .entry-queue .entry-queue-pos { margin: .5rem 0 .3rem; min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 1.3rem; line-height: 1.3; font-weight: 800; }
+/* 점검 알림 띠 (2026-12-18 기획자) — 화면 맨 위 가운데, 얇게. 누름은 지나간다(밑의 단추를 가리지 않는다). 30분 전부터는 붉게 */
+.mnt-bar {
+  position: absolute; top: .4rem; left: 50%; transform: translateX(-50%); z-index: 900; pointer-events: none;
+  max-width: calc(100% - 1.2rem); padding: .3rem .9rem; border-radius: 999px; text-align: center;
+  font-size: .9rem; font-weight: 700; line-height: 1.35; color: #fff7e0; background: rgba(40, 28, 12, .82);
+  box-shadow: 0 0 0 1px rgba(255, 214, 140, .45), 0 .15rem .5rem rgba(0, 0, 0, .35); word-break: keep-all;
+}
+.mnt-bar[data-phase="soon"] { background: rgba(120, 22, 18, .88); box-shadow: 0 0 0 1px rgba(255, 170, 140, .6), 0 .15rem .5rem rgba(0, 0, 0, .35); }
+/* 점검 중 판 — 입장 대기열 · 하늘 층 위에 선다(서버가 꺼져 있어 그 밑의 어느 것도 닿지 않는다) */
+#frame > .modal-back[data-modal="maintenance"] { z-index: 85; }
 
 /*
  * 「축하합니다! 완성!」 팝업 — `.frg-detail-art`(그림)를 그대로 빌리고,

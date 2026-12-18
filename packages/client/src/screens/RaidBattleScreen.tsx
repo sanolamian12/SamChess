@@ -115,7 +115,7 @@ export function RaidBattleScreen({ profile, onDone }: {
 /** 결말 → 큰 글씨 — 막아 냈으면 「승 리」, 물러갔으면 「무승부」, 그 밖은 「패 배」 */
 const BIG: Record<RaidState['status'], StringKey> = {
   pending: 'result.big.lose', fighting: 'result.big.lose', won: 'result.big.win', drawn: 'result.big.draw',
-  lost: 'result.big.lose', surrendered: 'result.big.lose',
+  lost: 'result.big.lose', surrendered: 'result.big.lose', withdrawn: 'result.big.draw',
 };
 
 /**
@@ -123,7 +123,7 @@ const BIG: Record<RaidState['status'], StringKey> = {
  * 「물러갔다」는 시간 상한에서 HP 합까지 같은 무승부다(GDD §5.11) — 약탈도 보상도 없다.
  */
 const BG: Record<RaidState['status'], ResultBackdropId> = {
-  pending: 'lose', fighting: 'lose', won: 'win', drawn: 'draw', lost: 'lose', surrendered: 'lose',
+  pending: 'lose', fighting: 'lose', won: 'win', drawn: 'draw', lost: 'lose', surrendered: 'lose', withdrawn: 'draw',
 };
 
 type RaidPage = 'title' | 'reward';

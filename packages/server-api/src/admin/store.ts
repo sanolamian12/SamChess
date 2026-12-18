@@ -12,14 +12,15 @@ import { CityNameTakenError, mutateProfile, syncAtServer } from '../profileStore
 import { isFighting, joinFights, readFights } from '../fightLog.ts';
 import { grantsOfAccount } from '../grants.ts';
 import { defenseSummary } from '../defense.ts';
+import { deleteMaintenance, insertMaintenance, refreshOutages } from '../maintenance.ts';
 import {
   ADMIN_ROLES, MAIL_TTL_MS, adminPlayStatus, aiAbandonAt, poolCap, defenseResultOf, applyForceRenameCity, changedProfileFields, forceRenameMail, normalizeCityName, csCheck, csDayStartMs, csUsageFromAudit, hasPermission, injuryHealsAt, injuryPenaltyOf, isGrantCapped,
-  isInjured, migrateProfile, raidAutoSurrenderAt, roleForbiddenMessage, BUILD_CITY_LEVEL, upgradeChecklist, battleWinsOf,
+  isInjured, migrateProfile, raidAutoSurrenderAt, MAINTENANCE_LEAD_MS, roleForbiddenMessage, BUILD_CITY_LEVEL, upgradeChecklist, battleWinsOf,
 } from '@samchess/meta';
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
 import type {
-  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
+  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
 } from './types.ts';
 
 /** 시험 계정 — 스모크 · 확인 도구가 만드는 주소. 목록에서 가려 보이게 표시만 한다 */
@@ -899,6 +900,74 @@ export async function setSeatCap(admin: AdminUser, cap: number | null, reason: s
       throw e;
     }
   });
+}
+
+/**
+ * 점검 목록 (2026-12-18, `../maintenance.ts`) — 최근 30일과 앞으로의 구간. 걸음은 **DB 시계**가 아니라 이 프로세스의 시계로 낸다
+ * (게임 API의 판정도 그 프로세스의 시계다 — 같은 기계라 같다).
+ */
+export async function listMaintenance(): Promise<AdminMaintenanceList> {
+  const r = await pool.query<{ id: string; kind: string; start_at: Date; end_at: Date; note: string }>(
+    `select id::text, kind, start_at, end_at, note from outages where end_at > now() - interval '30 days' order by start_at`);
+  const now = Date.now();
+  const lead = MAINTENANCE_LEAD_MS;
+  return {
+    at: new Date(now).toISOString(),
+    leadMinutes: lead / 60_000,
+    rows: r.rows.map((x) => {
+      const start = x.start_at.getTime();
+      const end = x.end_at.getTime();
+      const phase: AdminMaintenanceRow['phase'] = now >= end ? 'past' : now >= start ? 'during'
+        : x.kind === 'maintenance' && now >= start - lead ? 'blocking' : 'upcoming';
+      return {
+        id: x.id, kind: x.kind === 'crash' ? 'crash' : 'maintenance', startAt: x.start_at.toISOString(), endAt: x.end_at.toISOString(),
+        note: x.note, phase, cancellable: x.kind === 'maintenance' && now < start,
+      };
+    }),
+  };
+}
+
+/** 점검을 넣는다 — 감사 로그와 같은 트랜잭션. 게임 API는 10초 안에 읽는다(`../maintenance.ts`) */
+export async function scheduleMaintenance(admin: AdminUser, startAt: number, endAt: number, reason: string): Promise<MaintenanceResponse> {
+  const out = await withCheckout(() => pool.connect(), '점검 예약 트랜잭션', async (client) => {
+    try {
+      await client.query('begin');
+      const id = await insertMaintenance(client, startAt, endAt, reason);
+      const span = { startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString() };
+      const auditId = await insertAudit(client, admin, {
+        targetUid: null, action: 'system.maintenance', params: { id, ...span }, reason, before: null, after: span,
+      });
+      await client.query('commit');
+      return { id, auditId };
+    } catch (e) {
+      await client.query('rollback').catch(() => {});
+      throw e;
+    }
+  });
+  await refreshOutages();
+  return out;
+}
+
+/** 시작 전의 점검을 지운다 — 없거나 이미 시작했으면 `null` */
+export async function cancelMaintenance(admin: AdminUser, id: string, reason: string): Promise<MaintenanceResponse | null> {
+  const out = await withCheckout(() => pool.connect(), '점검 취소 트랜잭션', async (client) => {
+    try {
+      await client.query('begin');
+      const gone = await deleteMaintenance(client, id);
+      if (!gone) { await client.query('rollback'); return null; }
+      const auditId = await insertAudit(client, admin, {
+        targetUid: null, action: 'system.maintenanceCancel', params: { id }, reason,
+        before: { startAt: new Date(gone.startAt).toISOString(), endAt: new Date(gone.endAt).toISOString() }, after: null,
+      });
+      await client.query('commit');
+      return { id, auditId };
+    } catch (e) {
+      await client.query('rollback').catch(() => {});
+      throw e;
+    }
+  });
+  await refreshOutages();
+  return out;
 }
 
 /** 한 계정의 변화 장부 — 최신부터 한 쪽 */

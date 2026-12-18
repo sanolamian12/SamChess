@@ -474,7 +474,8 @@ export interface ForgeState {
 }
 
 /** 도적떼의 걸음. 앞의 둘이 「살아 있는」 상태다 (`raidActive()`) */
-export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'surrendered';
+/** `withdrawn` — 점검으로 끊겨 「도적떼가 물러갔다」(약탈 없음 · 아이템 · 철조망 환불, 2026-12-18 `maintenance.ts`) */
+export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'surrendered' | 'withdrawn';
 
 export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge' | 'cityTour' | 'cityTour5' | 'cityTour7' | 'cityTour9' | 'cityTour11';
 /** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
@@ -509,6 +510,8 @@ export interface RaidState {
   loot?: number;
   rewards?: BattleRewards;
   settledAt?: number;
+  /** 물러간(`withdrawn`) 까닭 — 점검 · 5분 넘게 꺼진 서버(2026-12-18). 화면이 「점검으로」 · 「서버 문제로」를 가른다 */
+  cutBy?: 'maintenance' | 'crash';
   /** [자동 전투]로 끝났다 — 판 없이 전투력으로 낸 결말(`autoRaid`, 2026-11-27). 승리여도 보상이 없다 */
   auto?: true;
 }
@@ -717,7 +720,8 @@ export interface LadderStage {
 }
 
 /** AI 대전의 걸음 — 상대를 찾았다(군량 안 냄) → 싸우는 중 → (60분 방치) 패배로 정산됨 */
-export type AiBattleStatus = 'matched' | 'fighting' | 'abandoned';
+/** `voided` — 점검으로 끊겨 무효가 된 판(참가비 환불, 2026-12-18 `maintenance.ts`) */
+export type AiBattleStatus = 'matched' | 'fighting' | 'abandoned' | 'voided';
 
 /** 공성전에서 지키는 쪽 — `AiBattleState.defender` */
 export interface SiegeDefender {
@@ -763,6 +767,8 @@ export interface AiBattleState {
   deploy?: { unit: UnitId; pos: Vec2 }[] | null;
   /** 싸우는 동안 덧붙여 둔 사람의 의도 */
   intents?: Intent[];
-  /** 방치로 정산된 시각(= 시작 + 60분) */
+  /** 방치로 정산된 시각(= 시작 + 60분) · 점검으로 무효가 된 시각(= 점검 시작) */
   settledAt?: number;
+  /** 무효(`voided`)가 된 까닭 — 점검 · 5분 넘게 꺼진 서버(2026-12-18). 화면이 「점검으로」 · 「서버 문제로」를 가른다 */
+  cutBy?: 'maintenance' | 'crash';
 }

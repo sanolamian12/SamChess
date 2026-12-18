@@ -34,6 +34,12 @@ const INTERNAL_API_SECRET = requireEnv('INTERNAL_API_SECRET');
 export type GrainAction = 'spend' | 'refund' | 'items';
 
 /**
+ * 이 판이 어느 선전포고의 어느 진영인가 — 게임 API가 참가비 기록(`war_fees`)을 계정 쓰기와 같은 트랜잭션에서 세우고 닫는다(2026-12-18).
+ * 대전 서버가 갑자기 죽어 방이 사라지면, 다시 뜰 때 닫히지 않은 기록에 돌려준다(`refundWarOrphans`).
+ */
+export interface WarSeat { id: string; side: 'P1' | 'P2' }
+
+/**
  * 참가비·환불, 그리고 **시장 아이템 소모**(`items`, 2026-09-23).
  *
  * 참가비 · 환불은 **나가는 부대의 인원**(`size`)만큼이다(2026-11-30 부대 통합).
@@ -42,14 +48,14 @@ export type GrainAction = 'spend' | 'refund' | 'items';
  * 그건 서버가 가진 `marketCarry`가 정한다(보내면 아이템을 찍어 낼 수 있다).
  */
 export async function chargeGrain(
-  uid: string, size: number, action: GrainAction, officers: readonly OfficerId[] = [],
+  uid: string, size: number, action: GrainAction, officers: readonly OfficerId[] = [], war: WarSeat | null = null,
 ): Promise<void> {
   // `officers`는 참가비 · 환불에도 싣는다 — 컬렉션 「출전 군량 −n」이 그 명단으로 정해진다(2026-12-10)
   try {
     const res = await fetch(`${SERVER_API_URL}/internal/grain`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
-      body: JSON.stringify({ uid, size, action, officers }),
+      body: JSON.stringify({ uid, size, action, officers, ...(war ? { war } : {}) }),
     });
     if (!res.ok) console.error(`[grain] ${action} 실패 — uid=${uid} size=${size} status=${res.status}`);
   } catch (err) {
@@ -63,13 +69,13 @@ export async function chargeGrain(
  * 닿지 못하면 `null` — 부르는 쪽이 아이템을 하나도 안 싣는다(못 뺀 것을 쓰게 두면 공짜다).
  */
 export async function consumeItems(
-  uid: string, officers: readonly OfficerId[],
+  uid: string, officers: readonly OfficerId[], war: WarSeat | null = null,
 ): Promise<Partial<Record<OfficerId, string>> | null> {
   try {
     const res = await fetch(`${SERVER_API_URL}/internal/grain`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
-      body: JSON.stringify({ uid, size: officers.length, action: 'items', officers }),
+      body: JSON.stringify({ uid, size: officers.length, action: 'items', officers, ...(war ? { war } : {}) }),
       // 방이 이 응답을 기다려 열린다 — 게임 API가 멈춰 있으면 아이템 없이 연다
       signal: AbortSignal.timeout(5000),
     });
@@ -97,6 +103,8 @@ export interface BattleResultReport {
   opponentId: string | null;
   mySquad: string | null;
   theirSquad: string | null;
+  /** 선전포고의 진영 — 정산과 같은 트랜잭션에서 참가비 기록을 닫는다(2026-12-18) */
+  war?: WarSeat;
 }
 
 /**
@@ -149,6 +157,57 @@ export async function openWar(id: string): Promise<WarSeats | null> {
     return (await res.json()) as WarSeats;
   } catch (err) {
     console.error(`[war] 방 열기 호출 실패 — war=${id}`, err);
+    return null;
+  }
+}
+
+/**
+ * 선전포고 판이 끝났다 — 정산을 다 보낸 뒤(2026-12-18). 자리를 비워 정산을 안 받은 진영의 참가비 기록도 닫는다. 실패해도 판은 그대로다.
+ */
+export async function endWar(id: string): Promise<void> {
+  try {
+    const res = await fetch(`${SERVER_API_URL}/internal/war/${encodeURIComponent(id)}/end`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
+      body: '{}', signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.error(`[war] 끝 기록 실패 — war=${id} status=${res.status}`);
+  } catch (err) {
+    console.error(`[war] 끝 기록 호출 실패 — war=${id}`, err);
+  }
+}
+
+/**
+ * **사라진 선전포고 방의 참가비 · 아이템을 돌려받게 한다** (2026-12-18 기획자) — 켤 때 부른다. `beforeMs`(켠 시각)보다 먼저 선 열린 기록은
+ * 신호 없이 죽은 앞 프로세스의 방이다. 돌려준 진영 수, 못 닿으면 `null`.
+ */
+export async function refundWarOrphans(beforeMs: number): Promise<number | null> {
+  try {
+    const res = await fetch(`${SERVER_API_URL}/internal/war/orphans`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
+      body: JSON.stringify({ before: beforeMs }), signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { refunded?: number }).refunded ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 다가오는 점검 — 남은 ms (2026-12-18, `maintenance.ts`). 없거나 못 닿으면 `null`.
+ */
+export async function maintenanceNotice(): Promise<{ startInMs: number; endInMs: number } | null> {
+  try {
+    const res = await fetch(`${SERVER_API_URL}/internal/maintenance`, {
+      headers: { 'x-internal-secret': INTERNAL_API_SECRET },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { maintenance?: { startInMs: number; endInMs: number } | null };
+    return body.maintenance ?? null;
+  } catch {
     return null;
   }
 }

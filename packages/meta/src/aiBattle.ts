@@ -29,7 +29,10 @@ import { consumeCarried, settleCarried } from './market.ts';
 import { sortieGate } from './tutorial.ts';
 import { healingBlocksSortie } from './city.ts';
 import { applyBattleResult } from './rewards.ts';
-import { spendGrain, toRosterEntries } from './roster.ts';
+import { refundGrain, spendGrain, toRosterEntries } from './roster.ts';
+import { cutAt } from './maintenance.ts';
+import type { OutageKind } from './maintenance.ts';
+import type { Outage } from './maintenance.ts';
 import { squadDeployment } from './squads.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
 import { advanceLadder } from './ladder.ts';
@@ -330,10 +333,26 @@ export const aiAbandonRemainingMs = (profile: PlayerProfile, nowMs: number): num
  * 정산 시각은 「지금」이 아니라 시작 + 60분이다(군량 충전의 「번 만큼만 민다」와 같은 결 — 언제 들러도 같은 값).
  * 덧붙여 둔 수까지의 판으로 전과(격파 · 퇴각)를 센다. 남는 기록은 `abandoned` — 화면이 한 번 알린다.
  */
-export function syncAiBattle(profile: PlayerProfile, nowMs: number): PlayerProfile {
+export function syncAiBattle(profile: PlayerProfile, nowMs: number, outages: readonly Outage[] = []): PlayerProfile {
   const at = aiAbandonAt(profile);
-  if (at === null || nowMs < at) return profile;
+  if (at === null) return profile;
+  // 점검(서버가 멈춘 구간)이 판 가운데에 끼었으면 패배가 아니라 무효 + 환불이다 — 정산보다 먼저 본다 (2026-12-18 기획자)
+  const cut = cutAt(outages, fightingAi(profile)!.startedAt!, at, nowMs);
+  if (cut !== null) return voidAiBattle(profile, cut.at, cut.kind);
+  if (nowMs < at) return profile;
   return forfeitAiBattle(profile, at);
+}
+
+/**
+ * 싸우는 중인 AI 대전을 **무효로** 끝낸다 — 점검으로 끊긴 판 (2026-12-18 기획자, `maintenance.ts`). 참가비 군량과 들고 간 아이템을
+ * 돌려주고, 전적 · 부상 · 단계 · 방어 기록은 남기지 않는다. 남는 기록은 `voided` — 화면이 한 번 알린다. 싸우는 중이 아니면 그대로.
+ */
+export function voidAiBattle(profile: PlayerProfile, at: number, by: OutageKind = 'maintenance'): PlayerProfile {
+  const ai = fightingAi(profile);
+  if (!ai) return profile;
+  const officers = ai.picks.map((p) => p.officer);
+  const refunded = settleCarried(refundGrain(profile, ai.picks.length, officers), false, 'ai');
+  return { ...refunded, aiBattle: { ...ai, status: 'voided', settledAt: at, cutBy: by } };
 }
 
 /**

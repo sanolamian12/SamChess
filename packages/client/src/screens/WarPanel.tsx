@@ -240,7 +240,8 @@ export function WarInbox({ initial, profile, onChange, at, onBattle, onClose, on
     setBusy(false);
     if (r.ok) { set(r.war); return; }
     if (r.code === 'war.stale') { const again = await fetchWar(war.id); if (again.ok) set(again.war); return; }
-    setErr(t(r.code === 'war.noGrain' ? 'war.err.noGrain' : 'war.err.reply'));
+    // 곧 점검이면 수락을 막는다(2026-12-18 — 거절은 받는다)
+    setErr(t(r.code === 'war.noGrain' ? 'war.err.noGrain' : r.code === 'maintenance.soon' ? 'reason.maintenance.soon' : 'war.err.reply'));
   };
   /** [응전] — 도적떼가 출몰해 있으면 한 번 더 묻는다(2026-12-08 기획자). 싸우는 중이면 애초에 선전포고가 안 온다 */
   const fight = (): void => {
