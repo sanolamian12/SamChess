@@ -51,7 +51,7 @@ for (const lang of langs) {
     back.className = 'modal-back gi-ask-back tut-back tut-say-back';
     back.style.visibility = 'hidden';
     back.innerHTML = '<div class="tut-say" style="animation:none"><div class="tut-say-face"></div><div class="tut-say-line">'
-      + '<p class="tut-say-name">이름</p><p class="tut-say-text"></p></div></div>';
+      + '<p class="tut-say-name">이름</p><p class="tut-say-text"></p><button class="tut-say-next"></button></div></div>';
     (document.querySelector('.scr') ?? document.body).appendChild(back);
     const box = back.querySelector('.tut-say-line') as HTMLElement;
     const text = back.querySelector('.tut-say-text') as HTMLElement;
@@ -59,7 +59,15 @@ for (const lang of langs) {
     const out = rows.map((it) => {
       if (!it.say) { q.textContent = it.text; return { ...it, lines: Math.round(q.getBoundingClientRect().height / lh), over: false }; }
       text.textContent = it.text;
-      return { ...it, lines: Math.round(text.getBoundingClientRect().height / slh), over: box.scrollHeight > box.clientHeight + 1 };
+      // 판은 대사를 따라 늘어난다(2026-12-18) — 넘침은 「글이 판 밖」 또는 「마지막 줄이 붉은 체크와 겹침」. 글 상자의 높이로 재면
+      // 가운데 정렬된 판에서 위로 넘친 것을 못 본다 — 글자의 실제 줄 상자(Range)로 잰다
+      const r = document.createRange(); r.selectNodeContents(text);
+      const rects = [...r.getClientRects()];
+      const b = box.getBoundingClientRect(); const nb = (back.querySelector('.tut-say-next') as HTMLElement).getBoundingClientRect();
+      const out = rects.some((q) => q.top < b.top - 1 || q.bottom > b.bottom + 1)
+        || rects.some((q) => q.right > nb.left + 1 && q.bottom > nb.top + 1 && q.top < nb.bottom - 1);
+      const sayH = parseFloat(getComputedStyle(back.querySelector('.tut-say') as HTMLElement).getPropertyValue('--say-h')) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return { ...it, lines: Math.round(text.getBoundingClientRect().height / slh), over: out, grow: Math.round(b.height / sayH * 100) / 100 };
     });
     back.remove();
     return out;
@@ -71,7 +79,8 @@ for (const lang of langs) {
   const hist = (xs: typeof res) => xs.reduce<Record<number, number>>((h, o) => ((h[o.lines] = (h[o.lines] ?? 0) + 1), h), {});
   const gOver = guide.filter((o) => o.lines > LIMIT);
   const sOver = says.filter((o) => o.over);
-  console.log(`\n[${lang}] 안내 ${guide.length}장 줄 수`, hist(guide), `· 대사 ${says.length}장 줄 수`, hist(says));
+  console.log(`\n[${lang}] 안내 ${guide.length}장 줄 수`, hist(guide), `· 대사 ${says.length}장 줄 수`, hist(says),
+    `· 대사 판 높이 최대 ${Math.max(...says.map((o) => (o as { grow?: number }).grow ?? 1))}배`);
   for (const o of gOver) console.log(`  ✗ 안내 ${o.lines}줄 ${o.key} ${o.text}`);
   for (const o of sOver) console.log(`  ✗ 대사 넘침(${o.lines}줄) ${o.key} ${o.text}`);
   if (!gOver.length && !sOver.length) console.log(`  ✓ 안내 모두 ${LIMIT}줄 안 · 대사 모두 판 안`);

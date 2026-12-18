@@ -10339,7 +10339,9 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 .modal-back.tut-say-back { background: #0506084d; cursor: pointer; }
 .tut-say {
   --say-h: 5.2rem;
-  display: flex; align-items: stretch; width: min(26rem, 100%); height: var(--say-h);
+  /* 높이는 대사를 따라 늘어난다 — 초상 액자는 그대로(2026-12-18 기획자: 영어 · 몽골어 · 포르투갈어의 긴 대사가 판 밖으로 넘쳤다.
+     「초상과 대사 판의 높이가 같을 필요는 없다 — 대사 판만 키운다」). 짧은 대사는 옛 높이(--say-h) 그대로다 */
+  display: flex; align-items: center; width: min(26rem, 100%); min-height: var(--say-h);
   /* 가운데보다 패널 하나만큼 아래 — 위 끝이 화면 가운데 + 반 칸, 패널 가운데가 화면 가운데에서 약 10% 아래(2026-10-26 기획자).
      가리개가 가운데 정렬이라 위 여백을 두 칸 주면 한 칸 내려간다 */
   margin-top: calc(var(--say-h) * 2);
@@ -10360,7 +10362,7 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
   background: url(ui/dialog-portrait.png) center / 100% 100% no-repeat;
 }
 .tut-say-line {
-  position: relative; flex: 1; min-width: 0; margin-left: -.15rem; box-sizing: border-box;
+  position: relative; flex: 1; min-width: 0; align-self: stretch; min-height: var(--say-h); margin-left: -.15rem; box-sizing: border-box;
   border-style: solid; border-color: transparent; border-width: 0 calc(var(--say-h) * 72 / 225);
   border-image: url(ui/dialog-line.png) 0 4.5% fill;
   padding: calc(var(--say-h) * .15) .2rem calc(var(--say-h) * .15) .1rem;
@@ -10372,6 +10374,8 @@ rect[data-guide-glow] { stroke: #3fb6ff; animation: stw-spot-hot 1.1s ease-in-ou
 .tut-say-text {
   margin: 0; font-size: .9rem; line-height: 1.45; color: #f3e8c8; text-shadow: 0 1px 2px #000c;
   word-break: keep-all; white-space: pre-line;
+  /* 오른쪽 아래 붉은 체크(.tut-say-next) 자리 — 마지막 줄이 체크 밑으로 들어가 겹쳤다 */
+  padding-right: 1.7rem;
 }
 /* 띄어쓰기가 없는 말(중 · 일)에서 keep-all은 「구두점에서만 접기」가 된다 — 짧은 문장도 3줄 칸을 넘었다(2026-11-11 튜토리얼 번역).
    글자 사이에서 접되 줄 머리 금칙(。、」 …)은 지킨다 */
