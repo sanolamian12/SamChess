@@ -12,7 +12,7 @@ import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
 import { startAnomalyTimer } from './anomaly.ts';
 import { attachTraffic, registerHealth } from './health.ts';
-import { attachOverload } from './overload.ts';
+import { attachOverload, currentLoad } from './overload.ts';
 import { entryHealth } from './entry.ts';
 import { installReplayMemo, warmAll } from './replayWarm.ts';
 
@@ -67,6 +67,6 @@ app.listen({ port: PORT, host: '0.0.0.0' }).then(() => {
       (r) => console.log(`✓ 재생 기억 — 판 ${memoLimit}개까지, 진행 중인 판 ${r.warmed}/${r.fights}개 데움(${r.ms}ms)`),
       (e: unknown) => console.warn('[replay-warm] 데우지 못했다 — 다음 수가 처음부터 재생될 뿐이다', e));
   }
-  // 이상 징후 점검 — 1시간마다(2026-11-12, `anomaly.ts`). 여러 대가 떠도 DB 잠금으로 한 번만 돈다
-  startAnomalyTimer();
+  // 이상 징후 점검 — 1시간마다(2026-11-12, `anomaly.ts`). 여러 대가 떠도 DB 잠금으로 한 번만 돈다. 버거우면 계정 묶음 사이에 기다린다
+  startAnomalyTimer(() => currentLoad() > 0);
 });

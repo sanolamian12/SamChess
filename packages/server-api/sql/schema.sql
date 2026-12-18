@@ -441,6 +441,18 @@ create table if not exists anomaly_scans (
 alter table anomaly_scans add column if not exists audit_to bigint not null default 0;
 alter table anomaly_scans enable row level security;
 
+-- 이상 징후 점검을 나눠 읽는다(2026-12-18, `src/anomaly.ts`) — 「지난 점검 뒤에 바뀐 계정」 + 차례로 도는 몫. 그 몫이 어디까지 갔나
+alter table anomaly_scans add column if not exists sweep_to uuid;
+-- 「바뀐 계정」은 `profiles.updated_at`으로 고른다 — 서버의 쓰기는 늘 밀지만 **DB를 손으로 고친 것**(장부 밖 변화, 점검이 찾는 바로 그것)도
+-- 밀어야 해서 트리거로 둔다. `data`가 그대로면 안 민다
+create or replace function profiles_touch() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.data is distinct from old.data then new.updated_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists profiles_touch on profiles;
+create trigger profiles_touch before update on profiles for each row execute function profiles_touch();
+
 -- ─────────────────────────────────────────────────────────────────────
 -- 260명 달성의 순번 (2026-11-12, `meta/src/milestone.ts` · `src/milestones.ts`)
 -- ─────────────────────────────────────────────────────────────────────

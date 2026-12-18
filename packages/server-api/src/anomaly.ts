@@ -2,11 +2,13 @@
  * **이상 징후 점검** (2026-11-12, 설계 `history/2026-11-12_이상징후_설계.md` · 판정은 `@samchess/meta`의 `ledger.ts`).
  *
  * 1시간마다 게임 API가 돌린다(`startAnomalyTimer`, 관리자 API는 늘 떠 있지 않다). 손으로는 `npm run anomaly:scan`.
+ * **나눠 읽는다**(2026-12-18) — 지난 점검 뒤에 바뀐 계정 + 차례로 도는 몫(`SWEEP_PER_SCAN`)을 `CHUNK`개씩. 전 계정을 한꺼번에 올리던 때는
+ * 큰 계정 5,000개에서 게임이 4초 서고 30,000개면 서버가 죽었다(`history/2026-12-18_부하시험.md` §5).
  * 찾는 것 —
  *  · ① 출처 없는 변화: 장부 줄 중 **쓰는 순간 판정이 걸린 것**(`unexpected`) — 지난 점검 뒤의 줄만
  *  · ①-b 장부 밖 변화: 계정의 지금 값이 그 계정 장부의 마지막 `after`와 다르다(DB 직접 수정 · 장부를 안 지나는 도구). 군량은 빼고 본다 —
  *    군량 충전만의 정산은 장부에 안 적는다. 장부가 없는 계정(장부 전부터 있던 계정)은 **기준 줄만 적는다**(징후 아님)
- *  · ② 불변식 위반: 전 계정에 `profileInvariants()`
+ *  · ② 불변식 위반: 본 계정에 `profileInvariants()`
  *  · ④ 수상한 거절: 지난 점검 뒤(≈ 1시간)의 거절을 계정 · 코드마다 세어 문턱(`REJECT_WATCH`) 이상
  *  · ⑥ 지급 대조(2026-11-12): 지난 점검 뒤의 관리자 지급 · 우편 받기가 약속한 양만큼 들어갔나, 짝 없는 지급 길의 줄은 없나(`grants.ts`)
  * 같은 계정 · 종류 · 무엇이 열려 있으면 새 줄을 안 만들고 `last_seen` · `hits`만 민다. 자동 정지 · 회수는 없다 — 관리자가 보고 처리한다.
@@ -27,6 +29,17 @@ const LOCK_KEY = 0x5ca7_a40d;
 export const KEEP_DAYS = 90;
 /** 점검 사이 */
 export const SCAN_EVERY_MS = 60 * 60 * 1000;
+/** 한 번에 읽는 계정 수 — 큰 계정(약 40KB)이면 8MB */
+const CHUNK = 200;
+/** 이만큼 보고 다른 요청에 차례를 넘긴다 */
+const YIELD_EVERY = 25;
+/** 바뀌지 않은 계정도 점검마다 이만큼씩 차례로 본다 — 계정 48,000개가 하루에 한 바퀴 */
+const SWEEP_PER_SCAN = 2_000;
+/**
+ * 「지난 점검 뒤에 바뀐」의 여유 — 지난 점검이 시작될 때 아직 안 끝난 쓰기는 그 점검에 안 보였고, `updated_at`은 그 쓰기의 시작 시각이라
+ * 이번 점검의 「뒤」보다 앞일 수 있다. 계정 쓰기는 길어야 몇 초다
+ */
+const CHANGED_MARGIN_MS = 10 * 60 * 1000;
 
 export interface ScanResult {
   scanId: number;
@@ -64,20 +77,65 @@ function safeInvariants(p: PlayerProfile): InvariantBreak[] {
   }
 }
 
-async function baseline(tx: PoolClient, uid: string, values: LedgerValues): Promise<void> {
-  await tx.query(
-    `insert into account_ledger (uid, source, phase, delta, after) values ($1, 'scan', 'baseline', '{}', $2)`,
-    [uid, JSON.stringify(values)],
-  );
+/** 계정 묶음 하나에서 쓸 것 — 한 번에 보낸다(징후 · 기준 줄마다 DB를 오가면 깨진 계정이 많을 때 점검이 몇 분이 된다) */
+interface Batch { raises: { uid: string; kind: Kind; key: string; detail: unknown }[]; baselines: { uid: string; values: LedgerValues }[] }
+
+/** 계정 하나 — ①-b 장부 밖 변화 · ② 불변식. 쓸 것은 `batch`에 모은다 */
+function checkAccount(a: { uid: string; data: unknown; after: LedgerValues | null; ledger_id: string | null }, batch: Batch): void {
+  const profile = migrateProfile(a.data);
+  if (!profile) return;
+  // **불변식은 저장된 값 그대로에 본다** — 되접기(`migrateProfile`)는 읽을 때마다 깨진 것을 조용히 고친다(레벨은 성장 스택에서 다시 내고,
+  // 도시 · 건물 레벨은 범위로 자른다). 고친 뒤에 보면 아무것도 안 걸린다. 저장 형식이 지금 버전이 아닌 옛 줄은 다르게 생긴 것이 정상이라
+  // 되접은 값으로 본다.
+  const stored = a.data as { version?: unknown };
+  const target = stored?.version === PROFILE_VERSION ? (a.data as PlayerProfile) : profile;
+  for (const b of safeInvariants(target)) {
+    batch.raises.push({ uid: a.uid, kind: 'invariant', key: `${b.code}:${b.key}`, detail: { ...b, stored: target !== profile } });
+  }
+  const now = ledgerValues(profile);
+  if (!a.after) { batch.baselines.push({ uid: a.uid, values: now }); return; }
+  const diff = outsideDelta(a.after, now);
+  if (diff) {
+    batch.raises.push({ uid: a.uid, kind: 'outside', key: 'outside', detail: { lastLedgerId: Number(a.ledger_id), diff } });
+    // 지금 값을 새 기준으로 — 같은 변화를 점검마다 다시 알리지 않는다(열린 징후는 그대로 남는다)
+    batch.baselines.push({ uid: a.uid, values: now });
+  }
 }
 
-async function scan(tx: PoolClient): Promise<ScanResult | null> {
+/** 묶음을 쓴다 — `raise`와 같은 뜻을 한 문장으로. 한 문장 안에 같은 열쇠가 두 번 오면 Postgres가 거절하므로 먼저 하나로 접는다 */
+async function flush(tx: PoolClient, batch: Batch, count: (fresh: boolean) => void): Promise<void> {
+  const once = new Map(batch.raises.map((r) => [`${r.uid}|${r.kind}|${r.key}`, r]));
+  const rows = [...once.values()];
+  if (rows.length > 0) {
+    const r = await tx.query<{ inserted: boolean }>(
+      `insert into anomalies (uid, kind, key, detail)
+       select * from unnest($1::uuid[], $2::text[], $3::text[], $4::jsonb[])
+       on conflict (uid, kind, key) where status = 'open'
+       do update set last_seen = now(), hits = anomalies.hits + 1, detail = excluded.detail
+       returning (xmax = 0) as inserted`,
+      [rows.map((x) => x.uid), rows.map((x) => x.kind), rows.map((x) => x.key), rows.map((x) => JSON.stringify(x.detail))],
+    );
+    for (const row of r.rows) count(row.inserted);
+  }
+  if (batch.baselines.length > 0) {
+    await tx.query(
+      `insert into account_ledger (uid, source, phase, delta, after)
+       select u, 'scan', 'baseline', '{}', v from unnest($1::uuid[], $2::jsonb[]) as t(u, v)`,
+      [batch.baselines.map((x) => x.uid), batch.baselines.map((x) => JSON.stringify(x.values))],
+    );
+  }
+}
+
+/** 점검을 부르는 쪽이 넣는 것 — `pause`는 계정 묶음마다 부른다(게임 API는 버거우면 잠깐 기다린다, `main.ts`) */
+export interface ScanOptions { pause?: () => Promise<void> }
+
+async function scan(tx: PoolClient, opts: ScanOptions): Promise<ScanResult | null> {
   await tx.query('begin');
   const locked = (await tx.query<{ ok: boolean }>('select pg_try_advisory_xact_lock($1) as ok', [LOCK_KEY])).rows[0]!.ok;
   if (!locked) { await tx.query('rollback'); return null; }
 
-  const prev = (await tx.query<{ ledger_to: string; rejects_to: string; audit_to: string }>(
-    'select ledger_to, rejects_to, audit_to from anomaly_scans where finished_at is not null and error is null order by id desc limit 1')).rows[0];
+  const prev = (await tx.query<{ ledger_to: string; rejects_to: string; audit_to: string; started_at: Date; sweep_to: string | null }>(
+    'select ledger_to, rejects_to, audit_to, started_at, sweep_to from anomaly_scans where finished_at is not null and error is null order by id desc limit 1')).rows[0];
   const auditFrom = Number(prev?.audit_to ?? 0);
   const ledgerFrom = Number(prev?.ledger_to ?? 0);
   const rejectsFrom = Number(prev?.rejects_to ?? 0);
@@ -102,29 +160,41 @@ async function scan(tx: PoolClient): Promise<ScanResult | null> {
     }
   }
 
-  // ①-b 장부 밖 변화 · ② 불변식 — 전 계정
-  const accounts = (await tx.query<{ uid: string; data: unknown; after: LedgerValues | null; ledger_id: string | null }>(
-    `select p.uid, p.data, l.after, l.id as ledger_id from profiles p
-       left join lateral (select after, id from account_ledger where uid = p.uid order by id desc limit 1) l on true`)).rows;
-  for (const a of accounts) {
-    const profile = migrateProfile(a.data);
-    if (!profile) continue;
-    // **불변식은 저장된 값 그대로에 본다** — 되접기(`migrateProfile`)는 읽을 때마다 깨진 것을 조용히 고친다(레벨은 성장 스택에서 다시 내고,
-    // 도시 · 건물 레벨은 범위로 자른다). 고친 뒤에 보면 아무것도 안 걸린다. 저장 형식이 지금 버전이 아닌 옛 줄은 다르게 생긴 것이 정상이라
-    // 되접은 값으로 본다.
-    const stored = a.data as { version?: unknown };
-    const target = stored?.version === PROFILE_VERSION ? (a.data as PlayerProfile) : profile;
-    for (const b of safeInvariants(target)) {
-      count(await raise(tx, a.uid, 'invariant', `${b.code}:${b.key}`, { ...b, stored: target !== profile }));
+  // ①-b 장부 밖 변화 · ② 불변식 — **나눠 읽는다**(2026-12-18 부하 시험: 큰 계정 5,000개를 한꺼번에 올리자 게임이 4초 섰고 30,000개면 메모리가 모자라
+  // 서버가 죽었다). 볼 계정은 「지난 점검 뒤에 바뀐 계정」 + 「한 바퀴 도는 몫」(`SWEEP_PER_SCAN` — 바뀌지 않은 계정도 언젠가는 새 규칙으로 본다).
+  // 바뀐 때는 `profiles.updated_at`이고, DB를 손으로 고쳐도 트리거가 민다(`schema.sql`의 `profiles_touch`) — 장부 밖 변화가 바로 그것이다.
+  const since = prev?.started_at ? new Date(prev.started_at.getTime() - CHANGED_MARGIN_MS) : null;
+  const changed = since
+    ? (await tx.query<{ uid: string }>('select uid from profiles where updated_at >= $1', [since])).rows.map((r) => r.uid)
+    : null;   // 첫 점검 — 전부
+  const sweepFrom = changed ? (prev?.sweep_to ?? null) : null;
+  const sweepPart = async (from: string | null, limit: number): Promise<string[]> => (await tx.query<{ uid: string }>(
+    'select uid from profiles where ($1::uuid is null or uid > $1) order by uid limit $2', [from, limit])).rows.map((r) => r.uid);
+  const sweep = changed ? await sweepPart(sweepFrom, SWEEP_PER_SCAN) : [];
+  // 끝에 닿았으면 모자란 몫은 처음부터 — 한 바퀴를 돌아 이어 간다
+  if (changed && sweepFrom !== null && sweep.length < SWEEP_PER_SCAN) {
+    sweep.push(...(await sweepPart(null, SWEEP_PER_SCAN - sweep.length)).filter((u) => u <= sweepFrom));
+  }
+  const sweepTo = sweep.length > 0 ? sweep[sweep.length - 1]! : null;
+  const uids = changed
+    ? [...new Set([...changed, ...sweep])]
+    : (await tx.query<{ uid: string }>('select uid from profiles')).rows.map((r) => r.uid);
+
+  let accounts = 0;
+  for (let i = 0; i < uids.length; i += CHUNK) {
+    await opts.pause?.();
+    const rows = (await tx.query<{ uid: string; data: unknown; after: LedgerValues | null; ledger_id: string | null }>(
+      `select p.uid, p.data, l.after, l.id as ledger_id from profiles p
+         left join lateral (select after, id from account_ledger where uid = p.uid order by id desc limit 1) l on true
+        where p.uid = any($1::uuid[])`, [uids.slice(i, i + CHUNK)])).rows;
+    const batch: Batch = { raises: [], baselines: [] };
+    for (const [n, a] of rows.entries()) {
+      // 한 계정이 1ms 안팎이다 — 몇십 개마다 다른 요청에 차례를 넘긴다
+      if (n > 0 && n % YIELD_EVERY === 0) await new Promise((r) => { setImmediate(r); });
+      accounts += 1;
+      checkAccount(a, batch);
     }
-    const now = ledgerValues(profile);
-    if (!a.after) { await baseline(tx, a.uid, now); continue; }
-    const diff = outsideDelta(a.after, now);
-    if (diff) {
-      count(await raise(tx, a.uid, 'outside', 'outside', { lastLedgerId: Number(a.ledger_id), diff }));
-      // 지금 값을 새 기준으로 — 같은 변화를 점검마다 다시 알리지 않는다(열린 징후는 그대로 남는다)
-      await baseline(tx, a.uid, now);
-    }
+    await flush(tx, batch, count);
   }
 
   // ④ 수상한 거절 — 지난 점검 뒤
@@ -155,21 +225,21 @@ async function scan(tx: PoolClient): Promise<ScanResult | null> {
   await tx.query('delete from anomaly_scans where started_at < now() - make_interval(days => $1)', [KEEP_DAYS]);
 
   await tx.query(
-    'update anomaly_scans set finished_at = now(), ledger_to = $2, rejects_to = $3, accounts = $4, found = $5, audit_to = $6 where id = $1',
-    [scanId, ledgerTo, rejectsTo, accounts.length, opened, auditTo],
+    'update anomaly_scans set finished_at = now(), ledger_to = $2, rejects_to = $3, accounts = $4, found = $5, audit_to = $6, sweep_to = $7 where id = $1',
+    [scanId, ledgerTo, rejectsTo, accounts, opened, auditTo, sweepTo],
   );
   await tx.query('commit');
-  return { scanId, accounts: accounts.length, opened, bumped, ledgerTo, rejectsTo };
+  return { scanId, accounts, opened, bumped, ledgerTo, rejectsTo };
 }
 
 /**
  * **점검 한 번.** 다른 점검이 돌고 있으면 `null`. 실패하면 되감고, 점검 기록에 오류를 한 줄 남긴 뒤 다시 던진다.
  */
-export async function scanAnomalies(): Promise<ScanResult | null> {
+export async function scanAnomalies(opts: ScanOptions = {}): Promise<ScanResult | null> {
   try {
     return await withCheckout(() => pool.connect(), '이상 징후 점검', async (client) => {
       try {
-        return await scan(client);
+        return await scan(client, opts);
       } catch (e) {
         await client.query('rollback').catch(() => {});
         throw e;
@@ -181,11 +251,21 @@ export async function scanAnomalies(): Promise<ScanResult | null> {
   }
 }
 
-/** 게임 API가 1시간마다 점검을 돌린다 — 뜬 지 1분 뒤 처음. `SAMCHESS_ANOMALY_SCAN=off`면 안 돌린다(시험용 서버) */
-export function startAnomalyTimer(): void {
+/** 버거울 때 묶음 사이에 기다리는 끝 — 그 뒤로는 버거워도 이어 간다(점검이 영영 안 끝나면 그것도 문제다) */
+const PAUSE_LIMIT_MS = 2 * 60 * 1000;
+
+/**
+ * 게임 API가 1시간마다 점검을 돌린다 — 뜬 지 1분 뒤 처음. `SAMCHESS_ANOMALY_SCAN=off`면 안 돌린다(시험용 서버).
+ * `busy` — 게임이 버거운가(`overload.ts`의 `currentLoad`). 버거우면 다음 계정 묶음 전에 1초씩 기다린다, 한 점검에 모두 `PAUSE_LIMIT_MS`까지
+ */
+export function startAnomalyTimer(busy: () => boolean = () => false): void {
   if (process.env['SAMCHESS_ANOMALY_SCAN'] === 'off') return;
   const run = (): void => {
-    scanAnomalies()
+    let waited = 0;
+    const pause = async (): Promise<void> => {
+      while (busy() && waited < PAUSE_LIMIT_MS) { await new Promise((r) => { setTimeout(r, 1_000); }); waited += 1_000; }
+    };
+    scanAnomalies({ pause })
       .then((r) => { if (r) console.log(`[anomaly] 점검 #${r.scanId} — 계정 ${r.accounts} · 새 징후 ${r.opened} · 다시 걸림 ${r.bumped}`); })
       .catch((e) => console.error('[anomaly] 점검 실패', e));
   };
