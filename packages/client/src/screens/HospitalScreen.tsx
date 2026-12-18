@@ -70,6 +70,7 @@ import { HeadPanel } from './HeadPanel.tsx';
 import { stripBackArrow } from './RankingCommon.tsx';
 
 /** 입원실 줄은 늘 다섯 — 병원 최고 Lv5 = 치료실 다섯. 못 연 줄은 「레벨 N 해금」으로 가린다(농지 보초병 배치와 같은 결) */
+import { offlineSay } from '../meta/storage.ts';
 const ROWS = 5;
 
 /** 다시 그리는 주기 — 표기가 분 단위라 초마다 그릴 까닭이 없다. 판정엔 안 쓴다 */
@@ -123,7 +124,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
     void (async () => {
       try {
         const next = await call();
-        if (next) { onChange(next); after?.(next); } else setError(t('server.offline'));
+        if (next) { onChange(next); after?.(next); } else setError(offlineSay());
       } catch (e) {
         setError(e instanceof CityActionRejected ? e.message : String(e));
       } finally {

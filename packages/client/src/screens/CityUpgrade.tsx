@@ -19,6 +19,7 @@ import type { BuildingRow, PlayerProfile } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
 import { Say } from './Steward.tsx';
 import { upgradeCityOnServer } from '../meta/city.ts';
+import { justBusy } from '../meta/storage.ts';
 import { t } from '../i18n/index.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { BusyVeil } from './BusyVeil.tsx';
@@ -76,6 +77,8 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
     void (async () => {
       try {
         const fromServer = await upgradeCityOnServer(picks);
+        // 붐벼 돌려보내졌으면 로컬로 계산하지 않는다 — 서버는 아무것도 안 했다(말은 `App`이 그 건물의 사람으로 했다, 2026-12-18)
+        if (!fromServer && justBusy()) return;
         const next = fromServer ?? applyCityUpgrade(profile, Date.now(), picks);
         onChange(next);
         setDone({

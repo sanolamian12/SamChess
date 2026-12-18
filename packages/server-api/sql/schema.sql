@@ -227,6 +227,31 @@ alter table presence add column if not exists busy boolean not null default fals
 alter table presence add column if not exists tutorial text;
 alter table presence add column if not exists tutorial_at timestamptz;
 
+-- ── 입장 자리 · 대기열 (2026-12-18 기획자, `src/entry.ts` · meta `entry.ts`) ───────────────────────
+--
+-- 동시 접속이 「붐빈다」 문턱(`game_settings.seat_cap`)에 닿으면 그 뒤에 오는 사람은 줄을 선다. 자리는 `presence.seat_at`(앉은 시각)이고
+-- 접속 핑이 `last_seen_at`을 밀어 지킨다 — 핑이 3분 끊기면 앉은 수에서 빠진다. 세는 문장이 1초마다 도므로 앉은 줄에만 색인을 둔다.
+alter table presence add column if not exists seat_at timestamptz;
+create index if not exists presence_seated on presence (last_seen_at) where seat_at is not null;
+
+-- 줄 — `ticket` 순서가 줄 순서. 기다리는 화면이 5초마다 묻고(`asked_at`을 2초마다 모아 민다), 20초 넘게 안 물은 사람은 줄에서 빠진 것으로 센다.
+create table if not exists entry_queue (
+  uid uuid primary key references auth.users(id) on delete cascade,
+  ticket bigserial not null,
+  asked_at timestamptz not null default now()
+);
+create index if not exists entry_queue_ticket on entry_queue (ticket);
+alter table entry_queue enable row level security;
+
+-- ── 게임 설정 (2026-12-18) — 서버를 다시 켜지 않고 관리자가 바꾸는 값. 게임 API가 10초마다 읽는다 ──
+-- seat_cap: 입장 문턱(정수, 없으면 문턱 없음). 바꾸는 길은 관리자 「시스템」 하나 — 감사 로그와 같은 트랜잭션(`admin/system.ts`).
+create table if not exists game_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table game_settings enable row level security;
+
 -- ── 선전포고 (2026-10-28, GDD §8.8 단계 4) ─────────────────────────────────────
 --
 -- **한 장 = 한 줄.** 걸음(`status`)과 걸음마다의 시각만 적고, 시간으로 넘어가는 만료는 읽을 때 낸다(`@samchess/meta`의 `warStatusAt`).

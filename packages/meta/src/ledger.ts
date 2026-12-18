@@ -133,6 +133,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 대전 — 상대 찾기 · 시작은 군량을 낸다, 정산이 보상을 준다
   'POST /battle/ai-start': [],
   'POST /battle/ai-intents': [],
+  'POST /enter': [],
+  'POST /leave': [],
   'POST /battle/duel-reveal': [],
   // 끊긴 판에 다시 들어가며 서버의 재생 기억을 데운다 — 읽기만 한다(2026-12-18, `replayWarm.ts`)
   'POST /battle/warm': [],
@@ -207,6 +209,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 계정을 지운다 — 늘릴 것이 없다(장부 줄도 함께 지워진다)
   'POST /admin/users/:uid/delete': [],
   'POST /admin/users/delete-batch': [],
+  // 입장 문턱(2026-12-18) — 계정을 안 고친다
+  'POST /admin/system/seat-cap': [],
 };
 
 /** 운영에서는 쓰이면 안 되는 길 */

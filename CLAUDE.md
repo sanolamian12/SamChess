@@ -427,6 +427,7 @@ TypeScript는 타입 검사와 `.d.ts` 생성에만 쓴다(`emitDeclarationOnly`
   `GET /internal/health`(서버 간 비밀)로 모은다 — **Fastify 앱을 새로 띄우는 자리에서 `attachTraffic`을 안 걸면 그 서버의 트래픽이 조용히 0이다.**
   인프라 점검은 `server-api/src/infraCheck.ts` 하나를 `db:check`와 「점검」 탭이 함께 부른다. 이벤트 루프 지연은 **측정 바닥(`min`)을 뺀다** — Windows의
   `monitorEventLoopDelay`는 타이머 눈금(약 15.6ms)을 지연으로 내 쉬는 프로세스도 31ms였다.
+- **들어오는 문은 입장 대기열, 버거울 때는 돌려보내기 — 둘은 짝이다** (2026-12-18 기획자, `history/2026-12-18c_과부하_설계안.md` §5). 자리는 `presence.seat_at`(핑이 지키고 3분 끊기면 잃는다), 줄은 `entry_queue`, 문턱은 `game_settings.seat_cap`(관리자 「시스템 · 입장」, 없으면 문턱 없음) — 규칙은 meta `entry.ts`의 `entryDecision()` 하나, 서버는 `server-api/src/entry.ts`. 싸우던 판이 있는 사람은 줄을 안 선다. 버거움은 `server-api/src/overload.ts`가 0 ~ 4단계로 재고 **층이 낮은 요청부터** 503 `server.busy` + `Retry-After`로 돌려보낸다(랭킹 · 목록은 묵은 값 2분 → 우편 · 방어 기록 → 핑 · 입장 → 나머지 → 판의 수 · 정산 · 내부는 끝까지). **돌려보낸 요청은 아무 일도 안 한 것**이라 화면(`authedFetch`)이 흩뿌려 두 번까지 다시 보내고, 그래도 안 되면 그 건물의 사람이 `say.busy.*`로 말한다. **Fastify 앱을 새로 띄우면 `attachOverload(app)`도** — 안 걸면 그 서버는 버거워도 안 돌려보낸다. 새 라우트는 `overload.ts`의 층 표에 맞는 자리를 본다(모르는 길은 「나머지」 층).
 - **커서가 「성공한 실행」에서만 나아가는 배치 작업은 한 줄의 실패가 그 뒤 전부를 영원히 막는다** (2026-11-13). 이상 징후 점검이 지워진 시험 계정의 감사 줄에
   징후를 넣다 외래 키에 걸려 **하루 12번 연속** 굴렀고(커서 `audit_to`가 안 나아가 같은 줄을 다시 읽었다), 화면에는 「열린 징후 0」으로만 보였다. 새 「점검」 탭이
   첫 실행에 잡았다(지급 대조가 지워진 계정의 줄을 뺀다, `grants.ts`). **배치 작업을 새로 만들면 「마지막 실행 · 실패」를 볼 자리를 함께 만든다.**

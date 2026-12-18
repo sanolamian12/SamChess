@@ -36,6 +36,8 @@ import type { MailActionResult } from './mail.ts';
 import { recordActive } from './activity.ts';
 import { recordReject } from './ledger.ts';
 import { warmUser } from './replayWarm.ts';
+import { enterAction, leaveAction } from './entry.ts';
+import { BUSY, busyReply, staleWhenBusy } from './overload.ts';
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
@@ -139,7 +141,8 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const q = req.query as Partial<{ tab: string }>;
     if (!SIEGE_TABS.includes(q.tab as SiegeTab)) return reply.code(400).send({ error: 'invalid query' });
-    const rows = await listSiegeTargets(user.uid, q.tab as SiegeTab);
+    const rows = await staleWhenBusy(`siege:${user.uid}:${q.tab}`, () => listSiegeTargets(user.uid, q.tab as SiegeTab));
+    if (rows === BUSY) return busyReply(reply);
     if (!rows) return reply.code(404).send({ error: 'no profile' });
     return { rows };
   });
@@ -154,7 +157,26 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const b = (req.body ?? {}) as Partial<{ busy: boolean; tutorial: unknown }>;
     // 튜토리얼 판의 id — 관리자 「전투」 화면만 읽는다. 모르는 id는 없는 것으로(자칭해 얻는 것이 없다)
-    return { war: await pingAction(user.uid, b.busy === true, isTutorialId(b.tutorial) ? b.tutorial : null) };
+    // `seated` — 입장 자리가 아직 있는가(2026-12-18). 핑이 3분 넘게 끊겼다 돌아왔으면 `false`이고 화면이 `/enter`로 다시 묻는다
+    return pingAction(user.uid, b.busy === true, isTutorialId(b.tutorial) ? b.tutorial : null);
+  });
+
+  /**
+   * **입장** (2026-12-18 기획자, `entry.ts`) — 들어올 때 한 번, 줄에 섰으면 `ENTRY_POLL_MS`마다 같은 묻기. 앉았거나 「대기 n번」이다.
+   * 나가기는 창을 닫을 때 · 로그아웃할 때 — 자리를 곧바로 내놓는다(안 와도 핑이 끊겨 3분 뒤 빠진다).
+   */
+  app.post('/enter', async (req, reply) => {
+    // 계정 확인을 15초 기억해 쓴다 — 줄에 선 사람의 5초 묻기가 DB를 안 두드리게(`auth.ts`의 `okMemo`)
+    const user = await verifyToken(req.headers.authorization, true);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return enterAction(user.uid);
+  });
+
+  app.post('/leave', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    await leaveAction(user.uid);
+    return {};
   });
 
   /**
@@ -197,7 +219,9 @@ export function registerRoutes(app: FastifyInstance): void {
   app.get('/war/targets', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    return sendAi(reply, await listFieldTargetsAction(user.uid));
+    const r = await staleWhenBusy(`war:${user.uid}`, () => listFieldTargetsAction(user.uid));
+    if (r === BUSY) return busyReply(reply);
+    return sendAi(reply, r);
   });
 
   app.post('/war/declare', async (req, reply) => {
@@ -747,7 +771,8 @@ export function registerRoutes(app: FastifyInstance): void {
     const query = req.query as Record<string, string | undefined>;
     const board = query['board'];
     if (!RANK_BOARDS.includes(board as RankBoard)) return reply.code(400).send({ error: 'invalid board' });
-    const out = await queryRanking(user.uid, board as RankBoard, query['q']);
+    const out = await staleWhenBusy(`rank:${user.uid}:${board}:${query['q'] ?? ''}`, () => queryRanking(user.uid, board as RankBoard, query['q']));
+    if (out === BUSY) return busyReply(reply);
     if (!out) return reply.code(404).send({ error: 'no profile' });
     return out;
   });
@@ -756,7 +781,8 @@ export function registerRoutes(app: FastifyInstance): void {
   app.get('/ranking/mine', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const ranks = await queryMyRanks(user.uid);
+    const ranks = await staleWhenBusy(`mine:${user.uid}`, () => queryMyRanks(user.uid));
+    if (ranks === BUSY) return busyReply(reply);
     if (!ranks) return reply.code(404).send({ error: 'no profile' });
     return { ranks };
   });
@@ -768,7 +794,8 @@ export function registerRoutes(app: FastifyInstance): void {
   app.get('/ranking/collection', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const out = await queryCollectionRanking(user.uid);
+    const out = await staleWhenBusy(`col:${user.uid}`, () => queryCollectionRanking(user.uid));
+    if (out === BUSY) return busyReply(reply);
     if (!out) return reply.code(404).send({ error: 'no profile' });
     return out;
   });

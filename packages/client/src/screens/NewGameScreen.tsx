@@ -37,7 +37,7 @@ import { Say } from './Steward.tsx';
 import { GradeBadge } from './GradeBadge.tsx';
 import { OfficerActionArt } from './OfficerArt.tsx';
 import { pickOfficerName } from '../i18n/story.ts';
-import { createProfileOnServer, startProfile } from '../meta/storage.ts';
+import { offlineSay, createProfileOnServer, startProfile } from '../meta/storage.ts';
 import { currentSession } from '../meta/auth.ts';
 import { playSfx } from '../audio/sfx.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -166,7 +166,7 @@ export function NewGameScreen({ onStart, onBack }: {
     void createProfileOnServer(profile).then((r) => {
       setBusy(false);
       if (r === 'ok') setMade(profile);
-      else setWhy(t(r === 'taken' ? 'city.nameTaken' : 'server.offline'));
+      else setWhy(r === 'taken' ? t('city.nameTaken') : offlineSay());
     });
   };
 

@@ -223,4 +223,28 @@ export interface ProcessHealth {
   db?: { max: number; total: number; idle: number; waiting: number };
   /** 대전 서버만 */
   battle?: { rooms: number; players: number; connected: number };
+  /** 게임 API만 — 입장 자리 · 대기열 · 버거움 (2026-12-18, `entry.ts` · `server-api/src/overload.ts`) */
+  entry?: EntryHealth;
 }
+
+/**
+ * 입장과 버거움 (2026-12-18 기획자 — 「붐빈다」 문턱 근처를 오가는 일이 이어지면 서버를 늘린다). 관리자 「시스템」이 그린다.
+ * 자리 수 · 대기 인원은 DB에서 센 값이라 프로세스가 여럿이어도 같은 수다. 버거움 · 돌려보낸 수는 그 프로세스의 것이다.
+ */
+export interface EntryHealth {
+  /** 「붐빈다」 문턱 — `null`이면 없음 */
+  cap: number | null;
+  /** 지금 앉은 사람 수 */
+  occupancy: number;
+  /** 지금 줄에 선 사람 수 */
+  waiting: number;
+  /** 지금의 버거움 단계 — 0 여유 … 4 싸우는 판만 받는다(`LOAD_LEVEL_MAX`) */
+  load: number;
+  /** 최근 `TRAFFIC_MINUTES`분, 분마다 가장 높았던 값 · 돌려보낸 요청 수. 오래된 것부터 빠짐없이 */
+  minutes: EntryMinute[];
+}
+
+export interface EntryMinute { at: number; occupancy: number; waiting: number; load: number; shed: number }
+
+/** 버거움 단계의 끝 — 이 단계에서도 싸우는 판의 수 · 정산은 받는다 */
+export const LOAD_LEVEL_MAX = 4;

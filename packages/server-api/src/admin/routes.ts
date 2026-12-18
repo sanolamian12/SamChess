@@ -16,17 +16,17 @@ import {
 import {
   BAN_DAYS_MAX, CS_BAN_DAYS_MAX, CS_DAILY_LIMITS, CS_LIMITS, ROLE_PERMISSIONS, adjustPermission, applyAdjustment, applyResolution, batchPermissions,
   banPermission, hasPermission, isAdminRole, isGrant, isGrantCapped, mailPermission, parseAdjustment, parseAdjustmentBatch, parseMailDraft, parseResolution,
-  roleForbiddenMessage, DELETE_BATCH_MAX, deleteBatchConfirm,
+  roleForbiddenMessage, DELETE_BATCH_MAX, deleteBatchConfirm, SEAT_CAP_MAX, validSeatCap,
 } from '@samchess/meta';
 import type { AdminPermission } from '@samchess/meta';
 import { verifyAdmin } from './auth.ts';
 import type {
   AdjustResponse, AdminDefenseResponse, AdminGameData, DeleteAccountResponse, DeleteBatchResponse, AnomalyKind, AnomalyListResponse, GrantsResponse, LedgerResponse, MarketUnitsResponse, ResolveAnomalyResponse, AdminMe, AdminUser, AuditRow, BanResponse, MailAudience, MailListResponse, MailResponse, MailStatus,
-  RenameResponse, RoleForbiddenError, UsersResponse,
+  RenameResponse, RoleForbiddenError, SeatCapResponse, UsersResponse,
 } from './types.ts';
 import {
   USER_SORTS, deleteAccount, forceRenameCity, listAnomalies, listAudit, listGrants, listLedger, listMarketUnits, resolveAnomaly, listAuditAdmins, listDefenseLog, listMail, mutateWithAudit, readCsUsage, readMailAudience, readStats, readTrend,
-  readUser, revokeMail, searchUsers, sendMail, setBan,
+  readUser, revokeMail, searchUsers, sendMail, setBan, setSeatCap,
 } from './store.ts';
 import type { UserSort } from './store.ts';
 import { listLiveBattles } from './battles.ts';
@@ -517,6 +517,18 @@ export function registerAdminRoutes(app: FastifyInstance): void {
   app.get('/admin/system/traffic', async (req, reply): Promise<AdminSystemTraffic | undefined> => {
     if (!await requireAdmin(req, reply, 'system')) return;
     return readSystemTraffic();
+  });
+
+  /** 입장 문턱 (2026-12-18, `store.ts`의 `setSeatCap`) — 본문 `{ cap: number | null, reason }`. 시스템에서 유일하게 쓰는 길이다 */
+  app.post('/admin/system/seat-cap', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'system');
+    if (!admin) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const reason = parseReason(body);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const cap = body?.['cap'];
+    if (!validSeatCap(cap)) return reply.code(400).send({ error: `문턱(cap)은 0 ~ ${SEAT_CAP_MAX}의 정수 또는 null` });
+    return (await setSeatCap(admin, cap, reason)) satisfies SeatCapResponse;
   });
 
   app.get('/admin/system/checks', async (req, reply): Promise<AdminSystemChecks | undefined> => {

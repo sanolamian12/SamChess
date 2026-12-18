@@ -167,7 +167,12 @@ export function signIn(email: string, password: string): Promise<Session> {
   return authFetch('/auth/v1/token?grant_type=password', { email, password }).then((t) => save(toSession(t)));
 }
 
+/** 나가기 직전에 부를 것 — 입장 자리를 내놓는다(`entry.ts`가 건다). 세션이 아직 있을 때 부른다 */
+const beforeSignOut = new Set<() => void>();
+export function onBeforeSignOut(fn: () => void): void { beforeSignOut.add(fn); }
+
 export function signOut(): void {
+  for (const fn of beforeSignOut) { try { fn(); } catch { /* 나가기는 막지 않는다 */ } }
   // `LAST_EMAIL_KEY`는 **남긴다** — 로그아웃은 「이 계정에서 나간다」이지
   // 「이 기기를 남에게 넘긴다」가 아니다. 이메일까지 지우면 다시 들어올 때마다
   // 타이핑하게 된다(그게 이 값을 둔 이유다).

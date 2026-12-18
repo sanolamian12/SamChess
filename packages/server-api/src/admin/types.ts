@@ -60,7 +60,9 @@ export type AdminAuditAction =
   | 'mail.send' | 'mail.revoke'
   | 'city.rename'
   | 'anomaly.resolve'
-  | 'account.delete';
+  | 'account.delete'
+  /** 입장 문턱(2026-12-18) — `params: { cap }`, `before` · `after`는 `{ cap }`. 계정에 안 붙는다(`target_uid` 없음) */
+  | 'system.seatCap';
 
 /** 거르기의 묶음 — 서버가 `adjust`를 `adjust.*`로 넓힌다 */
 export type AdminAuditActionGroup = AdminAuditAction extends infer A ? (A extends `${infer G}.${string}` ? G : never) : never;
@@ -791,7 +793,7 @@ export interface AdminGachaResponse {
 
 // ── 시스템 (2026-11-13) — 서버 상태 · 트래픽 · 인프라 점검, 권한 `system`(관리자만) ─────────────────
 
-export type { BattleEvent, ProcessHealth, ServiceId, TrafficMinute, TrafficRecent, TrafficRoute, TrafficWindow } from '@samchess/meta';
+export type { BattleEvent, EntryHealth, EntryMinute, ProcessHealth, ServiceId, TrafficMinute, TrafficRecent, TrafficRoute, TrafficWindow } from '@samchess/meta';
 
 /** 상태 탭의 한 줄 — 서버 셋은 그 프로세스가 낸 값, DB · Auth는 관리자 API가 직접 두드린 값 */
 export type SystemTarget = ServiceId | 'db' | 'auth';
@@ -815,6 +817,16 @@ export interface SystemServiceRow {
 export interface AdminSystemStatus {
   at: string;
   services: SystemServiceRow[];
+}
+
+/**
+ * `POST /admin/system/seat-cap` — 본문 `{ cap: number | null, reason }`, 권한 `system`. 입장 문턱(동시에 앉을 수 있는 사람 수)을 바꾼다 —
+ * `null`은 문턱 없음, 0은 아무도 새로 못 들어온다(점검 직전). 게임 API가 10초 안에 읽는다(`server-api/src/entry.ts`).
+ * 지금 값 · 앉은 수 · 대기 인원은 상태의 게임 API 줄(`process.entry`)에 있다.
+ */
+export interface SeatCapResponse {
+  cap: number | null;
+  auditId: number;
 }
 
 /** `GET /admin/system/traffic` — 서버 셋의 최근 60분 창. 못 닿은 서버는 `window: null` */

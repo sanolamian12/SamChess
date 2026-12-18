@@ -47,6 +47,7 @@ import { useState } from 'react';
 import { Say } from './Steward.tsx';
 import { lastEmail, resetPassword, signIn, signUp } from '../meta/auth.ts';
 import { AccountBannedError } from '../meta/ban.ts';
+import { EntryLeft } from '../meta/entry.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { useFitText } from './useFitText.ts';
@@ -90,7 +91,8 @@ export function LoginModal({ mode = 'login', initialEmail, onSignedIn, onPhase, 
     setExists(false);
     work()
       // 정지된 계정은 이 칸에 안 적는다 — `App`의 정지 안내 팝업이 맨 위에 뜬다(Supabase의 영문 「User is banned」 대신)
-      .catch((err: unknown) => { if (!(err instanceof AccountBannedError)) setError(err instanceof Error ? err.message : String(err)); })
+      // 입장 줄에서 [나가기]도 오류가 아니다(2026-12-18) — 로딩만 걷고 이 팝업으로 돌아온다
+      .catch((err: unknown) => { if (!(err instanceof AccountBannedError) && !(err instanceof EntryLeft)) setError(err instanceof Error ? err.message : String(err)); })
       .finally(() => setBusy(false));
   };
 

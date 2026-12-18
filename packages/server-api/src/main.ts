@@ -12,6 +12,8 @@ import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
 import { startAnomalyTimer } from './anomaly.ts';
 import { attachTraffic, registerHealth } from './health.ts';
+import { attachOverload } from './overload.ts';
+import { entryHealth } from './entry.ts';
 import { installReplayMemo, warmAll } from './replayWarm.ts';
 
 // 운영(`SAMCHESS_ENV=production`)이면 개발용 지급 · 열린 CORS · 짧은 내부 비밀을 거절한다 — `environment.ts`
@@ -47,10 +49,12 @@ await app.register(cors, {
 });
 // 요청마다 라우트 · 계정을 맥락에 — 변화 장부가 「어느 길로」를 여기서 읽는다(2026-11-12, `requestContext.ts`)
 attachRequestContext(app);
+// 버거우면 새 요청을 곧바로 돌려보낸다 — 라우트보다 먼저(2026-12-18, `overload.ts`)
+attachOverload(app);
 // 응답마다 1분 칸에 — 관리자 「시스템 · 트래픽」(2026-11-13, `health.ts`, 메모리에만)
 attachTraffic(app);
 registerRoutes(app);
-registerHealth(app);
+registerHealth(app, entryHealth);
 
 // 재생 기억 — 싸우는 판에 수를 덧붙일 때 처음부터 다시 두지 않는다(2026-12-18 부하 시험, `replayWarm.ts`)
 const memoLimit = installReplayMemo();

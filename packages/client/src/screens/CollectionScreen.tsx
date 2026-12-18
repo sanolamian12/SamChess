@@ -47,6 +47,7 @@ import { pickEquipName, pickMarketItemName, pickOfficerName } from '../i18n/stor
 import {
   collectionDesc, collectionHanja, collectionLore, collectionTitle, effectLine, eraText,
 } from './collectionText.ts';
+import { offlineSay } from '../meta/storage.ts';
 
 /** 한 쪽의 줄 수 — 네 줄(2026-12-09 기획자). 줄마다 설명 두 줄 자리를 늘 잡아 높이가 같다 */
 const PAGE_SIZE = 4;
@@ -353,7 +354,7 @@ function CollectionScroll({ collection: c, profile, onChange, onClose }: {
     void (async () => {
       try {
         const next = await registerCollectionOnServer(c.id, index);
-        if (next) { onChange(next); setAsking(null); } else setError(t('server.offline'));
+        if (next) { onChange(next); setAsking(null); } else setError(offlineSay());
       } catch (e) {
         setError(e instanceof CityActionRejected ? e.message : String(e));
       } finally {

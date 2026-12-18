@@ -47,4 +47,5 @@ export * from './system.ts';
 export * from './admin.ts';
 export * from './ledger.ts';
 export * from './adminRename.ts';
+export * from './entry.ts';
 export * from './authUser.ts';

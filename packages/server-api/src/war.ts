@@ -14,7 +14,7 @@
  */
 import type { PoolClient } from 'pg';
 import {
-  FIELD_LIST_LIMIT, PRESENCE_ONLINE_MS, WAR_ANSWER_MS, WAR_JOIN_MS, declareGate, fieldTargets, isPresent, isWarOpen, migrateProfile, viewWar,
+  FIELD_LIST_LIMIT, PRESENCE_ONLINE_MS, SEAT_HOLD_MS, WAR_ANSWER_MS, WAR_JOIN_MS, declareGate, fieldTargets, isPresent, isWarOpen, migrateProfile, viewWar,
   warAnswerGate, warAttackView, warCooldownSec, warEnlist, warStatusAt,
 } from '@samchess/meta';
 import type {
@@ -117,35 +117,45 @@ const cityOf = (uid: string, p: PlayerProfile): WarCity => ({ uid, cityName: p.c
  * 접속 핑 — 시각을 서버 시계로 적고, **열린 선전포고를 돌려준다.** 받는 쪽이고 전투 중이 아니면 이 순간이 「화면에 뜬 순간」이다.
  * 실패해도 게임은 돈다(핑이 빠진 것과 같다).
  */
-export async function pingAction(uid: string, busy: boolean, tutorial: TutorialId | null = null): Promise<WarView | null> {
+export async function pingAction(uid: string, busy: boolean, tutorial: TutorialId | null = null): Promise<{ war: WarView | null; seated: boolean }> {
   const nowMs = Date.now();
   try {
     // 튜토리얼 판(관리자 「전투」 화면, 2026-11-13) — 판이 바뀔 때만 시작 시각을 다시 찍는다(같은 판의 핑은 그대로 둔다)
-    await pool.query(
+    // 입장 자리(2026-12-18, `entry.ts`) — 앞 핑이 `SEAT_HOLD_MS` 안이면 자리를 지키고, 넘었으면 잃는다. 잃었으면 화면이 다시 묻는다(`POST /enter`)
+    const r = await pool.query<{ seated: boolean }>(
       `insert into presence (uid, last_seen_at, busy, tutorial, tutorial_at)
          values ($1, $2::timestamptz, $3, $4::text, case when $4::text is null then null else $2::timestamptz end)
          on conflict (uid) do update set last_seen_at = excluded.last_seen_at, busy = excluded.busy, tutorial = excluded.tutorial,
            tutorial_at = case when excluded.tutorial is null then null
                               when presence.tutorial is distinct from excluded.tutorial then excluded.last_seen_at
-                              else presence.tutorial_at end`,
-      [uid, new Date(nowMs), busy, tutorial],
+                              else presence.tutorial_at end,
+           seat_at = case when presence.last_seen_at > excluded.last_seen_at - make_interval(secs => $5) then presence.seat_at end
+         returning seat_at is not null as seated`,
+      [uid, new Date(nowMs), busy, tutorial, SEAT_HOLD_MS / 1000],
     );
-    const open = await openWarOf(pool, uid, nowMs);
-    if (!open) return null;
-    if (open.defender.uid === uid && warStatusAt(open, nowMs) === 'sent') {
-      if (busy) return null;   // 전투 중에는 띄우지 않는다 — 끝나고 한도 안이면 그때 뜬다
-      return inTx([open.attacker.uid, uid], async (tx) => {
-        const again = await warById(tx, open.id);
-        if (!again || warStatusAt(again, nowMs) !== 'sent') return again ? viewWar(again, uid, nowMs) : null;
-        await writeStatus(tx, open.id, 'delivered', 'delivered_at', nowMs);
-        return viewWar({ ...again, status: 'delivered', deliveredAt: nowMs }, uid, nowMs);
-      });
-    }
-    return viewWar(open, uid, nowMs);
+    const seated = r.rows[0]?.seated ?? false;
+    return { war: await deliveredWar(uid, busy, nowMs), seated };
   } catch (e) {
     console.warn('접속 핑 처리 실패 — 게임은 그대로', e instanceof Error ? e.message : e);
-    return null;
+    // 못 셌으면 앉은 것으로 — 핑 실패로 사람을 줄에 세우지 않는다
+    return { war: null, seated: true };
   }
+}
+
+/** 핑에 실어 보낼 선전포고 — 받은 쪽이면 이 순간이 「화면에 뜬 순간」이다 */
+async function deliveredWar(uid: string, busy: boolean, nowMs: number): Promise<WarView | null> {
+  const open = await openWarOf(pool, uid, nowMs);
+  if (!open) return null;
+  if (open.defender.uid === uid && warStatusAt(open, nowMs) === 'sent') {
+    if (busy) return null;   // 전투 중에는 띄우지 않는다 — 끝나고 한도 안이면 그때 뜬다
+    return inTx([open.attacker.uid, uid], async (tx) => {
+      const again = await warById(tx, open.id);
+      if (!again || warStatusAt(again, nowMs) !== 'sent') return again ? viewWar(again, uid, nowMs) : null;
+      await writeStatus(tx, open.id, 'delivered', 'delivered_at', nowMs);
+      return viewWar({ ...again, status: 'delivered', deliveredAt: nowMs }, uid, nowMs);
+    });
+  }
+  return viewWar(open, uid, nowMs);
 }
 
 /**

@@ -66,6 +66,7 @@ import { BuildingLevel, BuildingLevelBadge } from './LevelBadge.tsx';
 import { useAllLangLayout } from './useAllLangLayout.ts';
 import { formatSpan } from './CityBonus.tsx';
 import { gameIconUrl } from '../ui/gameIcon.ts';
+import { offlineSay } from '../meta/storage.ts';
 
 /** 다시 그리는 주기 — 남은 시간을 초까지 센다(「⏳ 59:12」). 판정엔 안 쓴다 */
 const REDRAW_MS = 1_000;
@@ -189,7 +190,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     void (async () => {
       try {
         const nextProfile = await call();
-        if (nextProfile) { onChange(nextProfile); after?.(); } else setError(t('server.offline'));
+        if (nextProfile) { onChange(nextProfile); after?.(); } else setError(offlineSay());
       } catch (e) {
         setError(e instanceof CityActionRejected ? e.message : String(e));
       } finally {

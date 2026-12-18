@@ -17,6 +17,7 @@ import { BlinkGlow, officerBlink } from '../BlinkGlow.tsx';
 import { GameIcon } from '../GameIcon.tsx';
 import { errorText } from '../../i18n/reason.ts';
 import { useAllLangLayout } from '../useAllLangLayout.ts';
+import { offlineSay } from '../../meta/storage.ts';
 
 // ── 팝업 층 ────────────────────────────────────────────────────
 
@@ -234,7 +235,7 @@ export function useServerCall(onChange: (next: PlayerProfile) => void): {
     void (async () => {
       try {
         const next = await call();
-        if (!next) { setNote(t('server.offline')); return; }
+        if (!next) { setNote(offlineSay()); return; }
         onChange(next);
         after?.(next);
       } catch (err) {

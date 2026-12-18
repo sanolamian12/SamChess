@@ -87,6 +87,7 @@ import { TacticIcon } from './TacticIcon.tsx';
 import { BusyVeil, useBusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
+import { offlineSay } from '../meta/storage.ts';
 
 /** HP · MP · AT 칸의 아이콘 — 글자(`HP`)는 올리면 보인다 */
 /** HP · MP · AT 줄 앞의 금테 메달(`build_icons_composed.py`의 `ic_stat_*_badge`, 도적 메달과 같은 테) — 2026-11-20 기획자 */
@@ -215,7 +216,7 @@ export function LevelUpPanel({ profile, officer, onChange, onClose }: {
                   // 오른 레벨은 서버가 준 계정에서 읽는다(+1로 짐작하지 않는다 — 도시 증축 축하와 같은 규약)
                   setDone({ level: fromServer.roster[officer]?.level ?? inst.level + 1, row, tactics: gained });
                 }
-                else setRespecNote(t('server.offline'));
+                else setRespecNote(offlineSay());
               } catch (err) {
                 setRespecNote(err instanceof Error ? err.message : String(err));
               } finally {

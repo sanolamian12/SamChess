@@ -873,6 +873,34 @@ export async function resolveAnomaly(admin: AdminUser, id: number, status: 'ok' 
   });
 }
 
+/**
+ * 입장 문턱을 바꾼다 (2026-12-18 기획자 — 「붐빈다」 문턱 근처를 오가면 서버를 늘린다, 그 사이 문턱을 손으로 맞춘다).
+ * 감사 로그와 같은 트랜잭션 — 로그 없이 바뀐 문턱이 없다. 게임 API는 10초마다 읽는다(`entry.ts`의 `seatCap`).
+ */
+export async function setSeatCap(admin: AdminUser, cap: number | null, reason: string): Promise<{ cap: number | null; auditId: number }> {
+  return withCheckout(() => pool.connect(), '입장 문턱 트랜잭션', async (client) => {
+    try {
+      await client.query('begin');
+      const before = (await client.query<{ value: unknown }>(`select value from game_settings where key = 'seat_cap' for update`)).rows[0]?.value;
+      const was = typeof before === 'number' ? before : null;
+      if (cap === null) await client.query(`delete from game_settings where key = 'seat_cap'`);
+      else {
+        await client.query(
+          `insert into game_settings (key, value, updated_at) values ('seat_cap', $1::jsonb, now())
+             on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify(cap)]);
+      }
+      const auditId = await insertAudit(client, admin, {
+        targetUid: null, action: 'system.seatCap', params: { cap }, reason, before: { cap: was }, after: { cap },
+      });
+      await client.query('commit');
+      return { cap, auditId };
+    } catch (e) {
+      await client.query('rollback').catch(() => {});
+      throw e;
+    }
+  });
+}
+
 /** 한 계정의 변화 장부 — 최신부터 한 쪽 */
 /** 거르기마다 「그 시설의 경로 · 그 시설의 칸」 — `LedgerScope` 머리말 */
 const LEDGER_SCOPE: Record<LedgerScope, { route: string; key: string }> = {

@@ -15,6 +15,7 @@ import { BusyVeil } from './BusyVeil.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { Say } from './Steward.tsx';
 import { errorText, reasonText } from '../i18n/reason.ts';
+import { offlineSay } from '../meta/storage.ts';
 
 export function CityRenameButton({ profile, onChange }: {
   profile: PlayerProfile;
@@ -33,7 +34,7 @@ export function CityRenameButton({ profile, onChange }: {
       try {
         const fromServer = await renameCityOnServer(name);
         if (fromServer) onChange(fromServer);
-        else setRefused(t('server.offline'));
+        else setRefused(offlineSay());
       } catch (err) {
         setRefused(errorText(err));
       } finally {

@@ -41,12 +41,13 @@ import type {
   AiBattleState, BattleOutcome, BattleResult, BattleRewards, DefenseReplayData, GuideChapter, GuideContext, GuideScreen, MatchOpponent, PlayerProfile, RosterPick, Squad, TutorialId, WarView,
 } from '@samchess/meta';
 import {
-  PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
+  ENTRY_POLL_MS, PRESENCE_PING_MS, aiOpponentOf, spendGrain, fightingAi, hasEmperor, researchRemainingMs, forgeResearchRemainingMs,
   raidDeadline, firstRaidWaiting, buildingLevel, raidDay, raidLastCall,
   raidAbandonRemainingMs, raidAbandoned, raidRemainingMs, squadById, squadSlot, syncCity, guideCue, pendingGuide,
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
-import { setSayLevel, setSayVisit } from './Steward.tsx';
+import { Say, setSayLevel, setSayVisit } from './Steward.tsx';
+import type { GuideSpeaker } from './guideScript.ts';
 import { setRankingVisit } from '../meta/ranking.ts';
 import { HeadToolsLayer } from './HeadTools.tsx';
 import { DefenseReplayScreen } from './DefenseReplayScreen.tsx';
@@ -57,7 +58,8 @@ import { playSfx, preloadSfx } from '../audio/sfx.ts';
 import { upTo } from '../audio/soundBank.ts';
 import { installButtonSfx } from '../audio/buttonSfx.ts';
 import { loadDubLang, loadLang, t } from '../i18n/index.ts';
-import { clearCache, deleteProfileOnServer, isOffline, loadProfile, pendingSave, saveProfile } from '../meta/storage.ts';
+import { clearCache, deleteProfileOnServer, isOffline, loadProfile, onServerBusy, pendingSave, saveProfile } from '../meta/storage.ts';
+import { EntryLeft, askEntry, leaveServer } from '../meta/entry.ts';
 import { currentSession, signOut } from '../meta/auth.ts';
 import { banTerm, clearBan, onBan } from '../meta/ban.ts';
 import type { BanNotice } from '../meta/ban.ts';
@@ -247,6 +249,15 @@ function sayVisitOf(screen: Screen): string {
 
 /**
  * **도시로 나올 때 지나는 건물** — 그 건물 진입 인트로의 둘째 장을 지나 메인으로 나온다(2026-12-14 기획자, `goMain`).
+/**
+ * **붐빔을 말하는 사람** (2026-12-18 기획자 — 「그 건물의 사람」) — 건물(`sayVisitOf`)마다 안내의 그 사람. 사람이 정해지지 않은 곳(메인 · 장터 ·
+ * 대자보 · 궁궐 …)은 내관이다. 문구는 `say.busy.*`(안내 세션이 썼다).
+ */
+const BUSY_SPEAKER: Partial<Record<string, GuideSpeaker>> = {
+  barracks: 'army', raid: 'army', academy: 'school', farm: 'farm', hospital: 'doctor', forge: 'blacksmith',
+};
+const busySpeakerOf = (screen: Screen): GuideSpeaker => BUSY_SPEAKER[sayVisitOf(screen)] ?? 'steward';
+
  * `sayVisitOf()`의 건물 묶음과 같되 판 · 결과 화면은 뺀다(건물 안이 아니라 전장에서 나오는 길이다). 대자보의 인트로 이름은 `ranking`.
  */
 function exitIntroOf(screen: Screen): IntroId | null {
@@ -443,6 +454,17 @@ export function App(): React.JSX.Element {
   const [ban, setBan] = useState<BanNotice | null>(null);
   useEffect(() => onBan((n) => { setSky(null); setBan(n); }), []);
   const ackBan = (): void => {
+  /**
+   * **서버가 붐벼 방금 한 일을 돌려보냈다** (2026-12-18 기획자) — 그 건물의 사람이 말한다(`say.busy.*`). 화면마다 따로 말하지 않고 여기 하나다 —
+   * 「서버에 닿지 못했다」를 말하던 화면은 그 순간 말하지 않는다(`offlineSay`). 같은 말이 또 서도록 번호를 함께 든다.
+   */
+  const [busySaid, setBusySaid] = useState(0);
+  useEffect(() => onServerBusy(() => setBusySaid((n) => n + 1)), []);
+  useEffect(() => {
+    if (!busySaid) return undefined;
+    const id = setTimeout(() => setBusySaid(0), 6_000);
+    return () => clearTimeout(id);
+  }, [busySaid]);
     signOut(); clearCache(); clearBan();
     setBan(null); setProfileState(null); setScreen({ name: 'title' });
   };
@@ -487,7 +509,52 @@ export function App(): React.JSX.Element {
   }, [screen]);
 
   /** 로그인(또는 저장된 세션 확인) 직후 — 서버 프로필의 있고 없음으로 다음 화면을 정한다 */
-  const afterSignIn = (): Promise<void> => {
+  const afterSignIn = async (): Promise<void> => {
+    // 자리부터 — 다 찼으면 간판 위에서 줄을 선다. [나가기]면 간판에 머문다(로그인 팝업 · 간판이 `EntryLeft`를 조용히 받는다)
+    if (!(await waitForSeat())) throw new EntryLeft();
+  /**
+   * **입장 대기열** (2026-12-18 기획자, `meta/entry.ts`) — 동시 접속이 「붐빈다」 문턱에 닿았으면 「죄송합니다. 게임 서버가 다 찼습니다.」 ·
+   * 「대기 n번이십니다.」 판을 띄우고 `ENTRY_POLL_MS`마다 묻는다(응답이 온 뒤에 다음을). 앉으면 `true`, [나가기]면 `false`.
+   * **서버에 못 닿으면 막지 않는다** — 줄 번호를 한 번도 못 받았으면 들여보낸다(그 뒤의 계정 읽기가 「못 닿음」을 다룬다).
+   * 붐벼서 묻기조차 돌려보내지면 번호 없이 기다린다.
+   */
+  const [entryWait, setEntryWait] = useState<{ position: number | null } | null>(null);
+  const entryStop = useRef<(() => void) | null>(null);
+  const waitForSeat = (): Promise<boolean> => new Promise((resolve) => {
+    let stopped = false;
+    let waited = false;
+    let timer = 0;
+    const finish = (seated: boolean): void => {
+      stopped = true;
+      window.clearTimeout(timer);
+      entryStop.current = null;
+      setEntryWait(null);
+      resolve(seated);
+    };
+    entryStop.current = () => { leaveServer(); finish(false); };
+    const ask = (): void => {
+      void askEntry().then((a) => {
+        if (stopped) return;
+        if ('seated' in a && a.seated) { finish(true); return; }
+        if ('down' in a && !waited) { finish(true); return; }
+        waited = true;
+        if ('seated' in a) setEntryWait({ position: a.position });
+        else setEntryWait((w) => w ?? { position: null });
+        timer = window.setTimeout(ask, ENTRY_POLL_MS);
+      });
+    };
+    ask();
+  });
+  /** 판 안에서 자리를 잃었다(3분 넘게 떠나 있다 돌아왔는데 다 찼다) — 줄을 서고, [나가기]면 간판으로 */
+  const reseat = (): void => {
+    if (entryStop.current) return;
+    void waitForSeat().then((seated) => {
+      if (seated) return;
+      setProfileState(null);
+      setScreen({ name: 'title' });
+    });
+  };
+
     // 인증이 끝난 지금 하늘로 올라가기 시작한다 — 계정을 읽는 왕복은 하늘에 머무는 동안 끝난다(`EnterSky` 머리말).
     // 기존 계정은 메인에 내려앉고, 새 계정은 하늘에서 흰 전환으로 도시 이름 짓기에 간다
     const band = currentBand();
@@ -634,7 +701,11 @@ export function App(): React.JSX.Element {
     if (!profile) return;
     const ping = (): void => {
       if (document.visibilityState !== 'visible') return;
-      void pingPresence(busyRef.current, tutorialRef.current).then((w) => {
+      void pingPresence(busyRef.current, tutorialRef.current).then((a) => {
+        if (!a) return;
+        // 자리를 잃었다(핑이 3분 넘게 끊겼다 — 휴대폰이 잠들었다) — 다시 묻는다. 빈자리가 있으면 말없이 다시 앉는다
+        if (!a.seated) reseat();
+        const w = a.war;
         // 한 사람에게 열린 선전포고는 하나뿐이다(서버) — 다른 id가 왔으면 들고 있던 것은 이미 끝났다(끝 알림이 덜 닫혔어도 새것으로)
         if (w && w.role === 'defender' && w.status === 'delivered') setIncomingWar((cur) => (cur && cur.id === w.id ? cur : w));
       });
@@ -643,7 +714,12 @@ export function App(): React.JSX.Element {
     ping();
     const id = setInterval(ping, PRESENCE_PING_MS);
     document.addEventListener('visibilitychange', ping);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ping); pingNow.current = () => {}; };
+    // 창을 닫으면 자리를 곧바로 내놓는다(2026-12-18) — 안 닿아도 핑이 끊겨 3분 뒤 빠진다
+    window.addEventListener('pagehide', leaveServer);
+    return () => {
+      clearInterval(id); document.removeEventListener('visibilitychange', ping); window.removeEventListener('pagehide', leaveServer);
+      pingNow.current = () => {};
+    };
   }, [Boolean(profile)]);
   useEffect(() => { pingNow.current(); }, [busyNow, tutorialNow]);
 
@@ -1259,6 +1335,23 @@ export function App(): React.JSX.Element {
       {intro && <EnterIntro frames={intro.frames} dark={intro.dark} back={intro.back} onStart={() => { if (!intro.back) playIntroSfx(intro.id); }} onCovered={intro.go} onDone={() => setIntro(null)} />}
       {/* 정지된 계정 — 맨 위에 선다(하늘 층 · 다른 알림 위) */}
       {ban && (
+      {/* 붐빔 — 6초 서 있다 물러난다. 서 있는 동안 또 돌려보내지면 그대로 서 있는다 */}
+      <Say text={busySaid > 0 ? t(`say.busy.${busySpeakerOf(screen)}`) : null} who={busySpeakerOf(screen)} name="serverBusy" code="server.busy" repeat />
+      {/* 입장 대기열 (2026-12-18 기획자) — 다 찼을 때 간판 위에(판 안에서 자리를 잃었으면 그 화면 위에) */}
+      {entryWait && (
+        <div className="modal-back" data-modal="entryQueue">
+          <div className="modal frg-confirm rejoin-box entry-queue">
+            <p className="modal-ttl">{t('entry.full')}</p>
+            <p className="entry-queue-pos" data-field="entryPosition" data-position={entryWait.position ?? ''}>
+              {entryWait.position === null ? t('entry.waiting') : t('entry.position', { n: entryWait.position })}
+            </p>
+            <p className="frg-confirm-body">{t('entry.note')}</p>
+            <div className="frg-confirm-acts">
+              <button className="btn primary wide" data-action="entryLeave" onClick={() => entryStop.current?.()}>{t('entry.leave')}</button>
+            </div>
+          </div>
+        </div>
+      )}
         <div className="modal-back" data-modal="accountBanned">
           <div className="modal frg-confirm">
             <p className="modal-ttl">{t('ban.title')}</p>

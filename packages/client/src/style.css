@@ -4711,6 +4711,14 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
   color: #5a1a0e; text-shadow: 0 1px 0 #fff3c080; font-family: inherit; font-weight: 800; font-size: .95rem;
 }
 .modal.frg-confirm.rejoin-box .btn.primary:hover { filter: brightness(1.1); }
+/* 입장 대기열 (2026-12-18 기획자) — 재입장 판과 같은 판 · 단추, 번호만 크게 */
+/* 간판의 입성 로딩(`.ent-loading`, z 70) 위에 선다 — 로그인 팝업의 [입장] 뒤 그 로딩이 선 채로 줄을 선다 */
+#frame > .modal-back[data-modal="entryQueue"] { z-index: 80; }
+.entry-queue .modal-ttl { word-break: keep-all; }
+/* 언어마다 판 크기가 같게 — 가장 긴 언어(몽골어 · 이탈리아어 · 포르투갈어, 393px 폭에서 373px)에 맞춘다 */
+.modal.entry-queue { min-height: 24.7rem; display: flex; flex-direction: column; justify-content: center; }
+/* 번호 줄은 두 줄 자리를 늘 잡는다 — 언어마다 판 높이가 같게(긴 번역은 접힌다) */
+.entry-queue .entry-queue-pos { margin: .5rem 0 .3rem; min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 1.3rem; line-height: 1.3; font-weight: 800; }
 
 /*
  * 「축하합니다! 완성!」 팝업 — `.frg-detail-art`(그림)를 그대로 빌리고,

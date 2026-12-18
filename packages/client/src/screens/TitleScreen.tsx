@@ -51,6 +51,7 @@ import { useState } from 'react';
 import { currentSession, getAccessToken, signOut } from '../meta/auth.ts';
 import { clearCache } from '../meta/storage.ts';
 import { AccountBannedError } from '../meta/ban.ts';
+import { EntryLeft } from '../meta/entry.ts';
 import { currentBand, mainBackdrop, openBackdrop } from './backdrop.ts';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { LanguageModal } from './LanguageModal.tsx';
@@ -106,7 +107,8 @@ export function TitleScreen({ onSignedIn }: {
     void getAccessToken().then(async (token) => {
       if (!token) { setAccount(null); setModal('login'); return; }
       // 정지된 계정은 `App`의 정지 안내가 맨 위에 뜬다. 그 밖의 실패(서버가 안 닿음)는 입장 팝업으로 물러난다
-      await onSignedIn().catch((err: unknown) => { if (!(err instanceof AccountBannedError)) setModal('login'); });
+      // 입장 줄에서 [나가기]면 간판에 그대로 머문다(2026-12-18)
+      await onSignedIn().catch((err: unknown) => { if (!(err instanceof AccountBannedError) && !(err instanceof EntryLeft)) setModal('login'); });
     }).finally(() => setChecking(false));
   };
   const logout = (): void => { signOut(); clearCache(); setAccount(null); };

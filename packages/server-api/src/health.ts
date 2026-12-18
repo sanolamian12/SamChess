@@ -12,7 +12,7 @@ import { hostname } from 'node:os';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import type { FastifyInstance } from 'fastify';
 import { NO_ROUTE, createTraffic, recordRequest, trafficWindow } from '@samchess/meta';
-import type { ProcessHealth, ServiceId } from '@samchess/meta';
+import type { EntryHealth, ProcessHealth, ServiceId } from '@samchess/meta';
 import { pool } from './db.ts';
 import { verifyInternalSecret } from './internalAuth.ts';
 
@@ -64,11 +64,13 @@ export function processHealth(service: ServiceId): ProcessHealth {
 }
 
 /** 게임 API의 `GET /internal/health` — 관리자 API만 부른다(서버 간 비밀) */
-export function registerHealth(app: FastifyInstance): void {
+export function registerHealth(app: FastifyInstance, entry?: () => Promise<EntryHealth>): void {
   app.get('/internal/health', async (req, reply) => {
     if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
-    return processHealth('game-api');
+    // 입장 자리 · 대기열 · 버거움 — 게임 API만(2026-12-18, `entry.ts`). 받아서 붙인다 — 관리자 API가 이 파일을 읽을 때 입장의 시계들이 따라 돌지 않게
+    const health = processHealth('game-api');
+    return entry ? { ...health, entry: await entry() } : health;
   });
 }

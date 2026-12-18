@@ -32,6 +32,7 @@ import type { HeldOp } from './SquadMembersScreen.tsx';
 import { formatHealLeft } from './healTime.ts';
 import { CityActionRejected, healOnServer } from '../meta/city.ts';
 import { useCue, useGuide } from './useGuide.tsx';
+import { offlineSay } from '../meta/storage.ts';
 
 export function OfficerDetailModal({ profile, officer, onChange, onClose, action, held, guide = false }: {
   profile: PlayerProfile;
@@ -92,7 +93,7 @@ export function OfficerDetailModal({ profile, officer, onChange, onClose, action
     void (async () => {
       try {
         const next = await healOnServer(officer);
-        if (next) onChange(next); else setHealError(t('server.offline'));
+        if (next) onChange(next); else setHealError(offlineSay());
       } catch (e) {
         setHealError(e instanceof CityActionRejected ? e.message : String(e));
       } finally {

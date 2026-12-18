@@ -102,21 +102,39 @@ async function askSupabase(token: string): Promise<string | null> {
   return r.kind === 'ok' ? r.uid : null;
 }
 
-async function uidOf(token: string): Promise<string | null> {
+/**
+ * 「들어올 수 있다」를 잠깐 기억한다 (2026-12-18, 과부하) — **입장 줄의 묻기(`POST /enter`)만 읽는다.** 기다리는 1,000명이 5초마다
+ * 물으면 계정 확인만으로 초당 200번이다. 다른 요청은 그대로 매번 본다 — 「정지 · 로그아웃은 다음 요청부터 바로 선다」(2026-12-17,
+ * `smoke_account`)를 지킨다. 줄에 선 사람은 아무것도 못 하므로 정지가 15초 늦게 보여도 잃는 것이 없다. 「안 된다」는 기억하지 않는다.
+ */
+const OK_MEMO_MS = 15_000;
+const OK_MEMO_LIMIT = 20_000;
+const okMemo = new Map<string, number>();
+
+async function uidOf(token: string, memo: boolean): Promise<string | null> {
   const local = await checkLocally(token);
   if (local.kind === 'invalid') return null;
   if (local.kind === 'unknown') return askSupabase(token);
+  const key = `${local.uid}:${local.sessionId ?? ''}`;
+  const at = okMemo.get(key);
+  if (memo && at !== undefined && Date.now() - at < OK_MEMO_MS) return local.uid;
   const state = await accountState(local.uid, local.sessionId);
+  if (state === 'ok') {
+    okMemo.delete(key);
+    okMemo.set(key, Date.now());
+    if (okMemo.size > OK_MEMO_LIMIT) okMemo.delete(okMemo.keys().next().value!);
+  }
   if (state === 'banned') throw new AccountBannedError(local.uid);
   return state === 'ok' ? local.uid : null;
 }
 
-export async function verifyToken(authHeader: string | undefined): Promise<AuthedUser | null> {
+/** `memo` — 입장 줄의 묻기만(위 `okMemo`). 다른 길은 넘기지 않는다 */
+export async function verifyToken(authHeader: string | undefined, memo = false): Promise<AuthedUser | null> {
   if (!authHeader?.startsWith('Bearer ')) return null;
   const token = authHeader.slice('Bearer '.length);
   if (!token) return null;
 
-  const uid = await uidOf(token);
+  const uid = await uidOf(token, memo);
   if (!uid) return null;
   // 이 요청의 계정 — 수상한 거절을 계정에 붙인다(`ledger.ts`의 `recordReject`, 2026-11-12)
   setContextUid(uid);

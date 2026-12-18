@@ -24,6 +24,7 @@ import { migrateProfile, createProfile, normalizeCityName, starterProfile } from
 import type { PlayerProfile } from '@samchess/meta';
 import { getAccessToken } from './auth.ts';
 import { AccountBannedError, banFromResponse, reportBan } from './ban.ts';
+import { t } from '../i18n/index.ts';
 
 const CACHE_KEY = 'samchess.profile.cache';
 
@@ -51,18 +52,81 @@ function writeCache(profile: PlayerProfile): void {
 let offline = false;
 export function isOffline(): boolean { return offline; }
 
+/**
+ * **서버가 붐벼 돌려보냈다** (2026-12-18 기획자, `server-api/src/overload.ts`) — 기다렸다 몇 번 다시 보내도 안 됐다. 돌려보낸 요청은
+ * 서버에서 아무 일도 하지 않았다. 부르는 쪽의 「못 닿았다 → 로컬로 계산」으로 흘려보내지 않는다 — 화면에서만 성사된다.
+ * 말은 `App`이 그 건물의 사람으로 한다(`onServerBusy` · `say.busy.*`).
+ */
+export class ServerBusyError extends Error {
+  constructor(path: string) { super(`서버가 붐빈다 — ${path}`); this.name = 'ServerBusyError'; }
+}
+
+/** 요청의 끝 — 서버 쪽 끝(DB 연결 10초 + 문장 15초)보다 길다. 그 안에 답이 없으면 연결 자체가 죽은 것이다 */
+const REQUEST_TIMEOUT_MS = 30_000;
+/** 붐빔(503)을 받으면 이만큼 더 보낸다 — 기다림은 서버의 `Retry-After`와 횟수로 늘리고, 사람마다 흩뿌린다(한꺼번에 몰려 돌아오지 않게) */
+const BUSY_RETRIES = 2;
+const BUSY_WAIT_MAX_MS = 15_000;
+/** 다시 안 보내는 길 — 저마다 제 간격으로 다시 온다(핑 10초 · 입장 묻기 5초) */
+const NO_RETRY = new Set(['/presence', '/enter', '/leave']);
+/**
+ * 붐빔을 사람에게 말하는 길 — **사람이 한 일**만. 뒤에서 도는 읽기(계정 · 우편 · 방어 기록)와 핑은 말없이 넘어간다 —
+ * 아무것도 안 눌렀는데 「방금 하신 일은 반영되지 않았다」가 서면 거짓말이다. 읽기 중에는 사람이 연 랭킹 · 상대 목록만 말한다.
+ */
+const LOUD_GET = ['/ranking', '/war/targets', '/siege/targets'];
+const QUIET = new Set(['/presence', '/enter', '/leave', '/battle/warm', '/defense/seen']);
+const loud = (path: string, method: string): boolean => {
+  const bare = path.split('?')[0]!;
+  if (QUIET.has(bare)) return false;
+  // 계정 저장은 시계(군량 정산)로도 나간다 — 사람이 누른 일이 아닐 때가 많다. 저장은 늘 계정 전체라 다음 저장이 다시 싣는다
+  if (method === 'PUT' && bare === '/profile') return false;
+  return method !== 'GET' || LOUD_GET.some((p) => bare.startsWith(p));
+};
+
+let busyAt = 0;
+const busyListeners = new Set<() => void>();
+/** 방금(3초 안) 붐빔으로 실패했는가 — 「서버에 닿지 못했다」를 대신 말하지 않게(`App`이 이미 말했다) */
+export const justBusy = (): boolean => Date.now() - busyAt < 3_000;
+/**
+ * 「서버에 닿지 못했다 — 아무것도 바뀌지 않았다」 — 방금 붐빔으로 돌려보내졌으면 `null`(그 말은 `App`이 그 건물의 사람으로 이미 했다).
+ * 한 번의 실패에 두 사람이 서지 않게 화면이 `t('server.offline')` 대신 이것을 쓴다.
+ */
+export const offlineSay = (): string | null => (justBusy() ? null : t('server.offline'));
+export function onServerBusy(fn: () => void): () => void {
+  busyListeners.add(fn);
+  return () => { busyListeners.delete(fn); };
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
+/** 몇 번째 다시 보내기인가 · 서버가 말한 초 → 기다릴 ms. 0.5 ~ 1.5배로 흩뿌린다 */
+function busyWait(attempt: number, retryAfter: string | null): number {
+  const told = Number(retryAfter) * 1000;
+  const base = Math.max(Number.isFinite(told) ? told : 0, 1000 * 2 ** attempt);
+  return Math.min(BUSY_WAIT_MAX_MS, base * (0.5 + Math.random()));
+}
+
 /** `meta/aiBattle.ts`도 쓴다 — 계정 API를 부르는 자리는 이 함수 하나다 */
 export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const token = await getAccessToken();
   if (!token) throw new Error('로그인이 필요하다');
-  const res = await fetch(`${apiUrl()}${path}`, {
-    ...init,
-    headers: { ...init.headers, Authorization: `Bearer ${token}` },
-  });
-  // 정지된 계정 — 부르는 쪽의 폴백(오프라인 · 로컬 계산)으로 흘려보내지 않고 던진다. 안내는 `App`이 띄운다(`ban.ts`)
-  const ban = await banFromResponse(res.clone());
-  if (ban) { reportBan(ban); throw new AccountBannedError(ban); }
-  return res;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const retries = NO_RETRY.has(path) ? 0 : BUSY_RETRIES;
+  for (let attempt = 0; ; attempt += 1) {
+    const res = await fetch(`${apiUrl()}${path}`, {
+      ...init,
+      signal: init.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: { ...init.headers, Authorization: `Bearer ${token}` },
+    });
+    // 정지된 계정 — 부르는 쪽의 폴백(오프라인 · 로컬 계산)으로 흘려보내지 않고 던진다. 안내는 `App`이 띄운다(`ban.ts`)
+    const ban = await banFromResponse(res.clone());
+    if (ban) { reportBan(ban); throw new AccountBannedError(ban); }
+    if (res.status !== 503) return res;
+    // 붐빈다 — 돌려보낸 요청은 아무 일도 안 했으므로 다시 보내도 두 번 되지 않는다(서버의 503은 전부 그렇다 — `overload.ts` · `ban.ts`)
+    if (attempt >= retries) break;
+    await sleep(busyWait(attempt, res.headers.get('Retry-After')));
+  }
+  busyAt = Date.now();
+  if (loud(path, method)) for (const fn of busyListeners) fn();
+  throw new ServerBusyError(path);
 }
 
 /**
