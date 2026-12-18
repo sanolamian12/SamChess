@@ -383,7 +383,8 @@ export interface PlayerProfile {
    */
   dailyWinDay?: string;
   /**
-   * **이번 진급 증축(도시 Lv3 · 5 · 7 · 9)으로 커진 건물** (2026-12-18 기획자, `cityGrown.ts`) — 증축이 고른 건물을 적어 둔다.
+   * **지난 증축으로 커진 건물** (2026-12-18 기획자, `cityGrown.ts`) — 증축이 고른 건물을 적어 둔다. 진급(Lv3 · 5 · 7 · 9 · 11)이면 둘러보기가,
+   * 아니면 도시 관리의 한 마디(`city.grew`)가 읽는다(시나리오 11 — 그 전에는 진급 증축만 적었다).
    * 다음 증축이면 `level`이 도시 레벨과 어긋나 저절로 닫힌다. **서버 소유다** — 증축이 적는다.
    */
   grownTour?: { level: number; ids: BuildingId[] };
@@ -475,7 +476,7 @@ export interface ForgeState {
 /** 도적떼의 걸음. 앞의 둘이 「살아 있는」 상태다 (`raidActive()`) */
 export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'surrendered';
 
-export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge' | 'cityTour' | 'cityTour5' | 'cityTour7' | 'cityTour9';
+export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge' | 'cityTour' | 'cityTour5' | 'cityTour7' | 'cityTour9' | 'cityTour11';
 /** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
 export interface GuideGift { at: number; mail: number; claimed?: true; officer?: OfficerId; level?: number }
 

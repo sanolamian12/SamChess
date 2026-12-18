@@ -734,9 +734,11 @@ export function applyCityUpgrade(profile: PlayerProfile, nowMs: number, picks: r
   // 들은 기록에서 지워 두면 다음 레벨의 조건이 찼을 때 메인이 다시 낸다(`pendingMainGuide`). 안내 id를 레벨마다 늘리지 않는다
   // 진급 레벨로 오르는 증축마다 「메인에서 진급을 축하드린다」(`city.promoted`)도 다시 (2026-12-18). 첫 증축을 마치면 궁궐 · 도시 관리의
   // 「[도시 관리]를 · [증축]을 누르소서」를 한 번 더 듣게 지운다 — 둘째 증축도 그 길로 이끈다(시나리오 10, 기획자)
-  const again = new Set(['city.ready', 'city.promoted', ...(to === 2 ? ['palace.upgrade', 'city.upgrade'] : [])]);
-  // 진급 증축(Lv3 · 5 · 7 · 9)이면 커진 건물을 적고, 그 둘러보기의 한 마디들(`grown.*`)을 다시 듣게 지운다 — 레벨마다 새 둘러보기다(`cityGrown.ts`)
-  const promoted = PALACE_FORCED_LEVELS.includes(to);
+  // 진급이 아닌 증축을 마친 자리의 한 마디(`city.grew` — 커진 곳 · 장수 레벨 상한)도 증축마다 (시나리오 11)
+  const again = new Set(['city.ready', 'city.promoted', 'city.grew', ...(to === 2 ? ['palace.upgrade', 'city.upgrade'] : [])]);
+  // 진급 증축(Lv3 · 5 · 7 · 9 · 황궁 11)이면 그 둘러보기의 한 마디들(`grown.*`)을 다시 듣게 지운다 — 레벨마다 새 둘러보기다(`cityGrown.ts`).
+  // 커진 건물은 **증축마다** 적는다 — 진급이 아닌 증축은 도시 관리가 「이번에 커진 곳」을 말한다(`upgradeGrown`)
+  const promoted = PALACE_FORCED_LEVELS.includes(to) || to === MAX_CITY_LEVEL;
   const seen = synced.guide?.seen.filter((id) => !again.has(id) && !(promoted && id.startsWith('grown.')));
   const { grownTour: _old, ...rest } = synced;
   const grownIds = BUILDINGS.map((b) => b.id).filter((id) => buildings[id] > buildingLevel(synced, id));
@@ -746,7 +748,7 @@ export function applyCityUpgrade(profile: PlayerProfile, nowMs: number, picks: r
     materials: synced.materials - cost,
     buildings,
     ...(seen ? { guide: { seen } } : {}),
-    ...(promoted ? { grownTour: { level: to, ids: grownIds } } : {}),
+    grownTour: { level: to, ids: grownIds },
   };
 }
 

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안내 초안 — 시나리오 11 · 셋째 증축부터 황궁까지</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--new:#1f6f5c;--edit:#9a5b00;--keep:#77736a;--warn:#fff4d6}
+*{box-sizing:border-box}html{scroll-padding-top:4.2rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:#23211d;color:#fff;display:flex;gap:.6rem;align-items:center;padding:.6rem 1.2rem;flex-wrap:wrap}
+.top b{margin-right:auto}.top button{background:#3b3832;color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+.top button[aria-pressed=true]{background:#fff;color:#23211d}.top .copy{background:#1f8a70;font-weight:700}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.6rem;padding:1.2rem}
+nav{position:sticky;top:4.4rem;align-self:start;max-height:calc(100vh - 5.4rem);overflow:auto;font-size:.86rem}
+nav summary{font-weight:700;padding:.3rem 0;cursor:pointer}nav a{display:flex;gap:.5rem;color:inherit;text-decoration:none;padding:.12rem .3rem;border-radius:4px}
+nav a:hover{background:#e6e1d6}nav i{font-style:normal;color:var(--sub);min-width:3.2rem}nav a.ok i::after{content:" ✓";color:var(--new)}nav a.fix i::after{content:" ✎";color:#b3261e}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem}h2{font-size:1.45rem;margin:3rem 0 .2rem;border-top:3px solid var(--ink);padding-top:.8rem}h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:1.1rem}
+h4{margin:0;font-size:1.08rem}.lead{margin:.2rem 0;max-width:50rem}
+.card,.dec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 .9rem}
+.card header{display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}.id{font-weight:700;color:var(--sub)}
+.st{margin-left:auto;font-size:.82rem;font-weight:700;border:1.5px solid;border-radius:99px;padding:0 .6rem;white-space:nowrap}.st.new{color:var(--new)}.st.edit{color:var(--edit)}.st.keep{color:var(--keep)}
+.meta{margin:.15rem 0 .6rem;color:var(--sub);font-size:.92rem}.meta b{color:var(--ink)}
+.strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.9rem}
+.fr{width:17rem;background:#2b2722;border-radius:8px;padding:.55rem .6rem .6rem;color:#f3e9d2}
+.fr .who{font-size:.8rem;color:#d8c9a8;display:flex;justify-content:space-between}.fr .who span:last-child{color:#9fd7b8}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#fdfcfa;color:var(--ink);resize:vertical;field-sizing:content}
+.fr textarea{margin-top:.35rem;font-size:.95rem;line-height:1.5}textarea.dirty{border-color:#b3261e;background:#fff6f5}
+.next{margin:.7rem 0 .4rem;font-weight:600}.next:not(:empty)::before{content:"다음 → ";color:var(--sub)}
+.note{background:#f4f2ec;border-radius:6px;padding:.5rem .7rem;margin:.6rem 0 0;font-size:.92rem;max-width:56rem}
+.judge{display:flex;gap:.5rem;margin-top:.8rem;align-items:flex-start}.judge button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.35rem .9rem;cursor:pointer;white-space:nowrap}
+.judge button[aria-pressed=true][data-v=ok]{background:var(--new);color:#fff}.judge button[aria-pressed=true][data-v=fix]{background:#b3261e;color:#fff}
+.decs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(25rem,1fr));gap:.9rem}.dec{margin:0}.dec p{margin:.3rem 0 .5rem;font-size:.94rem}
+.dec label{display:flex;gap:.5rem;align-items:baseline;margin:.25rem 0;font-size:.94rem;cursor:pointer}.dec label b{white-space:nowrap}
+.dec .rec::after{content:" 추천";font-size:.75rem;color:var(--new);font-weight:700}
+table{border-collapse:collapse;width:100%;max-width:60rem;background:#fff;font-size:.93rem}th,td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left;vertical-align:top}th{background:#ebe7de}
+td.newc{color:var(--new);font-weight:700}
+[hidden]{display:none!important}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:.8rem}nav{display:none}.decs{grid-template-columns:1fr}.fr{width:100%}.judge{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><b>안내 초안 — 시나리오 11 <span id="prog"></span></b>
+<button data-f="all" aria-pressed="true">전부</button><button data-f="todo">아직 안 본 것</button><button data-f="fix">고칠 것</button>
+<button class="copy" id="copy">피드백 복사</button></div>
+<div class="wrap"><nav>
+<a href="#top"><i></i>정해 주실 것</a><a href="#rep"><i></i>증축마다 되풀이하는 것</a>
+<details open><summary>A · 셋째 증축 (Lv3 → 4)</summary></details>
+<details open><summary>B · 건물이 Lv5에 닿을 때</summary></details>
+<details open><summary>C · 마지막 증축 (Lv9 → 10)</summary></details>
+<details open><summary>D · 황궁 (Lv10 → 11)</summary></details>
+</nav><main>
+<h1 id="top">시나리오 11 초안 — 셋째 증축부터 황궁까지</h1>
+<p class="lead">아직 게임에 넣지 않은 <b>초안</b>입니다. 그림 대신 「어느 화면 · 누가 · 언제」를 적었습니다. 말풍선 글은 그 자리에서 고칠 수 있고, 다 보신 뒤 [피드백 복사]를 눌러 붙여 주세요.</p>
+<p class="lead">말풍선의 <b>{honor}</b>는 호칭(장군 · 대장군 · 승상 · 전하), <b>{lv}</b> · <b>{list}</b> 같은 것은 그때의 숫자 · 이름으로 바뀝니다. 글은 지금 규칙대로 한 장에 세 줄 이하로 맞췄습니다.</p>
+
+<h2>정해 주실 것</h2>
+<ul class="decs" id="decs"></ul>
+
+<h2 id="rep">증축마다 되풀이하는 것 <small>지금 게임 + 이번 초안</small></h2>
+<table>
+<tr><th>말</th><th>어디서</th><th>언제</th><th>지금</th></tr>
+<tr><td>「증축할 채비가 끝났습니다」</td><td>메인</td><td>증축마다(조건이 다 찼을 때)</td><td>있음</td></tr>
+<tr><td>[도시 관리] · [증축] 표지</td><td>궁궐 · 도시 관리</td><td>증축마다 — 셋째부터는 말 없이 표지만</td><td>있음</td></tr>
+<tr><td>「궁궐이 꼭 들어갑니다」</td><td>증축 판</td><td>Lv3 증축 한 번</td><td>있음</td></tr>
+<tr><td>진급 축하 · 커진 곳 둘러보기 · 나라의 상</td><td>메인 · 각 건물</td><td>Lv5 · 7 · 9 (Lv3은 시나리오 10)</td><td>있음</td></tr>
+<tr><td>하루 첫 승리의 전투 아이템</td><td>우편</td><td>매일</td><td>있음</td></tr>
+<tr><td class="newc">「이번에는 셋 다 마음대로」</td><td>증축 판</td><td>Lv4 증축 한 번 (11-3)</td><td>새로</td></tr>
+<tr><td class="newc">짝수 증축을 마친 말 — 장수 레벨 상한</td><td>도시 관리</td><td>Lv4 · 6 · 8 증축마다 (11-4)</td><td>새로</td></tr>
+<tr><td class="newc">증축 조건이 막혔을 때 어디서 채우나</td><td>도시 관리</td><td>정해 주실 것 ② (11-5)</td><td>새로</td></tr>
+<tr><td class="newc">건물이 Lv5에 닿음</td><td>증축 판 · 그 건물</td><td>건물마다 한 번 (11-6 ~ 11-8)</td><td>새로</td></tr>
+<tr><td class="newc">마지막 일반 증축 · 황제가 필요함</td><td>증축 판 · 메인 · 도시 관리</td><td>Lv10 (11-9 ~ 11-11)</td><td>새로</td></tr>
+<tr><td class="newc">황궁 완성</td><td>메인 · 증축 판 · 도시 관리</td><td>Lv11 (11-12 ~ 11-15)</td><td>새로</td></tr>
+</table>
+<p class="note">빠져 있던 흐름으로 보이는 것: ① <b>짝수 증축(Lv4 · 6 · 8 · 10)을 마치면 지금은 아무도 말하지 않습니다</b> — 그런데 장수 레벨 상한은 도시 레벨마다 하나씩 오릅니다(Lv9까지). ② <b>Lv4 증축부터 「S·A급 장수」 조건이 처음 붙는데</b>, 어디서 얻는지 말해 주는 사람이 없습니다. ③ <b>Lv10에서 헌제가 없으면 「채비가 끝났다」가 영원히 안 나옵니다</b> — 막힌 이유를 말해 줘야 합니다. ④ <b>최고 레벨 건물은 증축 판에서 눌러도 안 골라지는데</b> 이유를 말하지 않습니다.</p>
+
+<section id="cards"></section>
+</main></div>
+<script>
+const CARDS=[
+ {sec:'A · 셋째 증축 (Lv3 → 4) — 짝수 증축(Lv4 · 6 · 8)도 같은 흐름',id:'11-1',title:'메인 — 증축할 채비가 끝났다',st:'keep',where:'메인',who:'내관',when:'증축 조건이 다 찼을 때, 증축마다',
+  lines:['{honor}! 도시를 증축할 채비가\n끝났습니다.','궁궐의 [도시 관리]에서 [증축]을\n누르시면 도시가 커집니다.'],next:'[궁궐]을 누른다',note:'지금 게임에 있는 말 그대로입니다.'},
+ {id:'11-2',title:'궁궐 · 도시 관리 — 말 없이 표지만',st:'keep',where:'궁궐 → 도시 관리',who:'—',when:'셋째 증축부터',
+  lines:[],next:'[도시 관리] → [증축]',note:'둘째 증축까지는 「[도시 관리]를 눌러 주세요」 · 「[증축]을 누르소서」를 말했고, 셋째부터는 초록 표지만 빛납니다. 이대로 두는 안입니다.'},
+ {id:'11-3',title:'증축 판 — 이번에는 셋 다 마음대로',st:'new',where:'증축 판',who:'내관',when:'Lv4 증축에서 한 번',
+  lines:['이번 증축에는 정해진 건물이 없습니다.\n세 곳을 마음대로 고르소서.','다음 진급(Lv5)에는 궁궐이\n다시 꼭 들어갑니다.'],next:'셋을 고르고 [증축한다]'},
+ {id:'11-4',title:'도시 관리 — 짝수 증축을 마쳤다',st:'new',where:'도시 관리(증축 완료 창을 닫은 뒤)',who:'내관',when:'Lv4 · 6 · 8 증축마다 (진급이 없는 증축)',
+  lines:['증축을 마쳤습니다!\n이번에 커진 곳은 {list}입니다.','장수를 이제 Lv{lv}까지\n올리실 수 있습니다.'],next:'뜻대로 한다',note:'진급(옷 · 호칭)이 없는 증축이라 메인으로 부르지 않고 그 자리에서 말합니다. 정해 주실 것 ①.'},
+ {id:'11-5',title:'도시 관리 — 증축 조건이 막혔을 때',st:'new',where:'도시 관리',who:'내관',when:'정해 주실 것 ②',
+  lines:['증축 조건에 S·A급 장수가\n새로 붙었습니다.\n붉은 글씨가 아직 모자란 것입니다.','S·A급 장수는 용병 시장에서\n모집하실 수 있습니다.'],next:'뜻대로 한다',
+  note:'Lv4 증축부터 S·A급 장수 3명(Lv5 4 · Lv6 6 … Lv10 15)이 필요합니다. 다른 조건도 막히면 그 조건의 말을 합니다 — 장수 수: 「용병 시장 · 전투에서 장수를 더 모으소서」 · 승리: 「출진하여 이기소서」 · 건축 자재: 「장터에서 사시거나 전투에서 얻으소서」.'},
+ {sec:'B · 건물이 Lv5(최고 레벨)에 닿을 때',id:'11-6',title:'증축 판 — 최고 레벨 건물은 못 고른다',st:'new',where:'증축 판',who:'내관',when:'최고 레벨 건물이 처음 생긴 뒤의 증축 판, 한 번',
+  lines:['최고 레벨(Lv5)에 이른 건물은\n더 고르실 수 없습니다.'],next:'남은 건물 중에서 고른다',note:'빠르면 도시 Lv6에서 처음 생깁니다. 궁궐은 Lv3 · 5 · 7 · 9에 꼭 오르므로 도시 Lv9에 Lv5가 됩니다.'},
+ {id:'11-7',title:'증축 완료 창 — 최고 레벨에 닿았다',st:'new',where:'증축 완료 창',who:'(창의 글)',when:'이번 증축으로 Lv5가 된 건물이 있을 때',
+  lines:['{건물}이 최고 레벨에\n이르렀습니다!'],next:'[확인]',note:'말풍선이 아니라 완료 창 안의 한 줄입니다. 그 건물의 Lv5 배지가 빛나는 연출을 함께 넣는 안입니다.'},
+ {id:'11-8',title:'그 건물에 처음 들름 — 최고 레벨의 뜻',st:'new',where:'그 건물',who:'그 건물의 사람',when:'Lv5가 된 뒤 처음 들를 때, 건물마다 한 번',
+  lines:['궁궐이 다 지어져 장수 260명을\n모두 거느리실 수 있습니다.','병영이 다 지어져 군량을\n100까지 쌓아 두실 수 있습니다.','장터가 다 지어져 모든\n전투 아이템이 들어왔습니다.','태학이 다 지어져 책략 연구를\n다섯 가지 모두 하실 수 있습니다.','농지가 다 지어져 시간마다\n군량이 10씩 찹니다.','병원이 다 지어져 입원실\n다섯 칸이 모두 열렸습니다.','대장간이 다 지어져 모든 병기를\n만드실 수 있습니다.'],
+  who2:['내관 · 궁궐','무관 · 병영','내관 · 장터','학사 · 태학','농부 · 농지','의원 · 병원','대장장이 · 대장간'],next:'뜻대로 한다',
+  note:'일곱 장 중 그 건물의 한 장만 나옵니다. 진급 둘러보기(시나리오 10)와 겹치면 둘러보기 말 뒤에 이어서 합니다. 정해 주실 것 ③.'},
+ {sec:'C · 마지막 일반 증축 (Lv9 → 10)',id:'11-9',title:'증축 판 — 황제 없이 오르는 마지막 증축',st:'new',where:'증축 판',who:'내관',when:'Lv10 증축에서 한 번',
+  lines:['황제 없이 오르실 수 있는\n마지막 증축입니다.','그 다음 황궁(Lv11)은\n황제를 모셔야 오르실 수 있습니다.'],next:'셋을 고르고 [증축한다]'},
+ {id:'11-10',title:'도시 관리 → 메인 — Lv10이 되었다',st:'new',where:'도시 관리 → 메인',who:'내관',when:'Lv10 증축 뒤',
+  lines:['증축을 마쳤습니다! 이번에 커진 곳은\n{list}입니다.','{honor}! 도시가 Lv10에 이르렀습니다.\n황제 없이 오를 수 있는 끝입니다.','(헌제가 없을 때) 헌제를 모시면 도시를\n황궁으로 올리실 수 있습니다.\n헌제는 용병 시장에서 만나실 수 있습니다.','(헌제가 계실 때) 황제께서 계시니\n건축 자재 50개를 모으시면\n황궁으로 오르실 수 있습니다.'],next:'뜻대로 한다',
+  note:'Lv10은 장수 레벨 상한이 그대로(Lv9가 끝)라 11-4의 「장수를 Lv○까지」 줄은 빼고, 셋째 · 넷째 장 중 헌제가 있는지에 따라 하나만 나옵니다. 메인으로 부를지 그 자리에서 말할지는 정해 주실 것 ①을 따릅니다.'},
+ {id:'11-11',title:'도시 관리 — 황제가 없어 막혔다',st:'new',where:'도시 관리',who:'내관',when:'Lv10에서 헌제 없이 들를 때, 한 번',
+  lines:['황궁으로 오르는 조건은\n황제를 모시는 것 하나입니다.','헌제를 모시면 메인에서\n다시 알려 드리겠습니다.'],next:'뜻대로 한다',
+  note:'Lv10에서는 헌제가 없으면 「채비가 끝났다」가 나오지 않습니다. 헌제를 얻으면 지금도 「황제께서 머물게 되셨다」 안내(용병 시장 → 메인 → 궁궐 → 장수 일람)가 나옵니다.'},
+ {sec:'D · 황궁 (Lv10 → 11)',id:'11-12',title:'메인 — 황궁으로 오를 채비가 끝났다',st:'new',where:'메인',who:'내관',when:'헌제가 있고 자재 50이 찼을 때',
+  lines:['{honor}! 황궁으로 오를 채비가\n모두 끝났습니다.','궁궐의 [도시 관리]에서 [증축]을\n누르소서. 마지막 증축입니다.'],next:'[궁궐] → [도시 관리] → [증축]',note:'11-1의 「채비가 끝났다」 자리를 이 말로 바꿉니다.'},
+ {id:'11-13',title:'증축 판 — 고르지 않는 증축',st:'new',where:'증축 판',who:'내관',when:'Lv11 증축',
+  lines:['이번 증축은 고르지 않습니다.\n모든 건물이 최고 레벨이 됩니다.','[증축한다]를 누르소서.'],next:'[증축한다]',note:'지금도 판에는 「모든 건물이 최대가 된다」는 줄이 있습니다. 말풍선은 그 줄을 가리킵니다.'},
+ {id:'11-14',title:'도시 관리 — 황궁 완성, 메인으로',st:'new',where:'도시 관리',who:'내관',when:'Lv11 증축 뒤',
+  lines:['황궁이 완성되었습니다!\n메인 화면에서 경하드리고자\n합니다. [도시로] 나가시지요.'],next:'[도시로]'},
+ {id:'11-15',title:'메인 — 황궁 완성 경하',st:'new',where:'메인',who:'내관 · 무관',when:'Lv11 증축 뒤 처음',
+  lines:['{honor}! 황궁이 완성되었습니다.\n천하가 이 도시를 우러릅니다.','이제 모든 건물이 최고 레벨이고,\n더 오를 증축은 없습니다.','앞으로는 전투 · 컬렉션에서\n천하에 이름을 떨치소서.'],next:'뜻대로 한다',
+  note:'옷은 이미 5단(전하)이라 바뀌지 않습니다. 호칭도 「헌제를 모셔도 폐하가 아니다」(2026-10-23)에 따라 전하 그대로입니다. 상 · 둘러보기는 정해 주실 것 ④.'},
+];
+const DECS=[
+ {n:1,t:'짝수 증축을 마친 뒤의 말 (Lv4 · 6 · 8 · 10)',p:'지금은 진급이 없는 증축을 마치면 아무도 말하지 않습니다.',o:[['a','도시 관리에서 그 자리에 한 마디',' — 커진 곳 · 장수 레벨 상한 (11-4)',1],['b','메인으로 불러 축하',' — 진급 축하처럼 메인에서'],['c','말 없음',' — 지금처럼']]},
+ {n:2,t:'증축 조건이 막혔을 때 돕는 말',p:'Lv4부터 S·A급 장수 조건이 처음 붙습니다.',o:[['a','막힌 조건마다 처음 한 번',' — S·A · 장수 수 · 승리 · 자재 각각 한 번씩',1],['b','S·A급만 처음 한 번',' — 새로 붙는 조건이라서'],['c','레벨마다 다시',' — 증축 뒤 도시 관리에 처음 들를 때마다 막힌 것을 말한다']]},
+ {n:3,t:'건물이 Lv5에 닿았을 때 상',p:'건물이 최고 레벨이 될 때 상을 줄지입니다. 지금은 말만 하는 안(11-7 · 11-8)입니다.',o:[['a','상 없음',' — 말만',1],['b','상 있음',' — 무엇을 줄지 메모에 적어 주세요']]},
+ {n:4,t:'황궁 완성(Lv11)의 상과 둘러보기',p:'Lv11 증축은 남은 건물을 한꺼번에 최고 레벨로 올립니다.',o:[['a','상만',' — 경하와 함께 우편으로 (무엇을 줄지 메모)'],['b','둘러보기 + 상',' — 진급처럼 커진 곳을 다 돌면 상',1],['c','상 없음',' — 경하만']]},
+];
+const $=(s,r=document)=>[...r.querySelectorAll(s)],esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let html='',navSec=$('nav details');let secI=-1;
+for(const c of CARDS){
+ if(c.sec){secI++;html+=`<h2>${esc(c.sec)}</h2>`}
+ const fr=c.lines.map((l,i)=>`<li class="fr"><div class="who"><span>${i+1}번째 장 · ${esc(c.who2?c.who2[i]:c.who)}</span><span>${esc(c.where)}</span></div><textarea data-k="${c.id}#${i+1}" data-o="${esc(l)}" rows="${l.split('\n').length}" aria-label="${c.id} ${i+1}번째 말풍선 글">${esc(l)}</textarea></li>`).join('');
+ html+=`<article class="card" id="c${c.id}"><header><span class="id">${c.id}</span><h4>${esc(c.title)}</h4><span class="st ${c.st}">${c.st==='keep'?'지금 그대로':'새로'}</span></header>
+ <p class="meta"><b>화면</b> ${esc(c.where)} · <b>말하는 사람</b> ${esc(c.who)} · <b>언제</b> ${esc(c.when)}</p>
+ ${fr?`<ul class="strip">${fr}</ul>`:''}<p class="next">${esc(c.next||'')}</p>${c.note?`<p class="note">${esc(c.note)}</p>`:''}
+ <div class="judge" data-j="${c.id}"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="${c.id}" rows="1" placeholder="메모"></textarea></div></article>`;
+ navSec[secI].insertAdjacentHTML('beforeend',`<a href="#c${c.id}"><i>${c.id}</i>${esc(c.title)}</a>`);
+}
+document.getElementById('cards').innerHTML=html;
+document.getElementById('decs').innerHTML=DECS.map(d=>`<li class="dec" data-d="${d.n}"><h4>${d.n}. ${esc(d.t)}</h4><p>${esc(d.p)}</p>${d.o.map(o=>`<label><input type="radio" name="d${d.n}" value="${o[0]}"><span><b${o[3]?' class="rec"':''}>${esc(o[1])}</b>${esc(o[2])}</span></label>`).join('')}<textarea data-m="정함 ${d.n}" rows="1" placeholder="메모"></textarea></li>`).join('');
+const KEY='samchess-guide-board-11';
+let st={j:{},t:{},m:{},d:{}};try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let filter='all';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}paint()};
+function paint(){
+ $('.judge').forEach(j=>{const v=st.j[j.dataset.j];$('button',j).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  const a=document.querySelector(`nav a[href="#${j.closest('.card').id}"]`);if(a)a.className=v||''});
+ document.getElementById('prog').textContent=`${Object.keys(st.j).length} / ${CARDS.length}`;
+ $('.card').forEach(c=>{const v=st.j[c.querySelector('.judge').dataset.j];c.hidden=!(filter==='all'||(filter==='todo'&&!v)||(filter==='fix'&&v==='fix'))});
+ $('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+$('textarea[data-k]').forEach(t=>{if(t.dataset.k in st.t)t.value=st.t[t.dataset.k];const mark=()=>t.classList.toggle('dirty',t.value!==t.dataset.o);mark();
+ t.oninput=()=>{if(t.value===t.dataset.o)delete st.t[t.dataset.k];else st.t[t.dataset.k]=t.value;mark();save()}});
+$('textarea[data-m]').forEach(t=>{t.value=st.m[t.dataset.m]||'';t.oninput=()=>{if(t.value.trim())st.m[t.dataset.m]=t.value;else delete st.m[t.dataset.m];save()}});
+$('input[type=radio]').forEach(r=>{const n=r.name.slice(1);r.checked=st.d[n]===r.value;r.onchange=()=>{st.d[n]=r.value;save()}});
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');
+ if(b?.dataset.f){filter=b.dataset.f;return paint()}
+ if(b?.dataset.v){const k=b.parentElement.dataset.j;if(st.j[k]===b.dataset.v)delete st.j[k];else st.j[k]=b.dataset.v;return save()}});
+function report(){
+ const o=['[시나리오 11 초안 피드백]'];
+ DECS.forEach(d=>{const v=st.d[d.n],m=st.m['정함 '+d.n];if(!v&&!m)return;const op=d.o.find(x=>x[0]===v);
+  o.push(`정해 주실 것 ${d.n} ${d.t}: ${op?op[1]:'(고르지 않음)'}${m?' — '+m:''}`)});
+ const ok=[];
+ $('.card').forEach(c=>{const k=c.querySelector('.judge').dataset.j,v=st.j[k],m=st.m[k],ed=$('textarea[data-k]',c).filter(t=>t.value!==t.dataset.o);
+  if(v==='ok'&&!m&&!ed.length)return ok.push(k);if(!v&&!m&&!ed.length)return;
+  o.push(`\n${k} ${c.querySelector('h4').textContent} — ${v==='ok'?'좋다':v==='fix'?'고칠 것':'판정 없음'}`);if(m)o.push('  메모: '+m);
+  ed.forEach(t=>o.push(`  ${t.dataset.k.split('#')[1]}장 → ${t.value.trim()?t.value.replace(/\n/g,' / '):'(지운다)'}`))});
+ if(ok.length)o.push('\n좋다: '+ok.join(', '));return o.join('\n');
+}
+document.getElementById('copy').onclick=async ev=>{const t=report();let done=true;try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();done=document.execCommand('copy');a.remove()}
+ ev.target.textContent=done?'복사했습니다':'복사하지 못했습니다';setTimeout(()=>ev.target.textContent='피드백 복사',1800)};
+paint();
+</script></body></html>

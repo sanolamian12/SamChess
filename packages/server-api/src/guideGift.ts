@@ -69,6 +69,8 @@ const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
   cityTour5: { title: STATE_REWARD, body: { ko: '' } },
   cityTour7: { title: STATE_REWARD, body: { ko: '' } },
   cityTour9: { title: STATE_REWARD, body: { ko: '' } },
+  // 황궁(Lv11)으로 커진 곳을 다 둘러봤다 — 같은 제목, 보상 둘(시나리오 11)
+  cityTour11: { title: STATE_REWARD, body: { ko: '' } },
 };
 
 /** 지금 보낼 선물이 있으면 보낸다 — 고친 계정(없으면 그대로), 계정이 없으면 `null` */

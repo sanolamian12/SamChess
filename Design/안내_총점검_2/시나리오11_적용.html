@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안내 점검 — 시나리오 11 적용 결과 (2차)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--new:#1f6f5c;--edit:#9a5b00;--keep:#77736a;--warn:#fff4d6}
+*{box-sizing:border-box}html{scroll-padding-top:4.2rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:#23211d;color:#fff;display:flex;gap:.6rem;align-items:center;padding:.6rem 1.2rem;flex-wrap:wrap}
+.top b{margin-right:auto}.top button{background:#3b3832;color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+.top button[aria-pressed=true]{background:#fff;color:#23211d}.top .copy{background:#1f8a70;font-weight:700}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.6rem;padding:1.2rem}
+nav{position:sticky;top:4.4rem;align-self:start;max-height:calc(100vh - 5.4rem);overflow:auto;font-size:.86rem}
+nav summary{font-weight:700;padding:.3rem 0;cursor:pointer}nav a{display:flex;gap:.5rem;color:inherit;text-decoration:none;padding:.12rem .3rem;border-radius:4px}
+nav a:hover{background:#e6e1d6}nav i{font-style:normal;color:var(--sub);min-width:3.2rem}nav a.ok i::after{content:" ✓";color:var(--new)}nav a.fix i::after{content:" ✎";color:#b3261e}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem}h2{font-size:1.45rem;margin:3rem 0 .2rem;border-top:3px solid var(--ink);padding-top:.8rem}h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:1.1rem}
+h3{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--sub)}h4{margin:0;font-size:1.08rem}.card[data-new] .id::after{content:" 바뀜";color:#b3261e;font-size:.82rem}.lead{margin:.2rem 0;max-width:46rem}
+.card,.dec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 .9rem}
+.card header{display:flex;gap:.6rem;align-items:baseline}.id{font-weight:700;color:var(--sub)}
+.st{margin-left:auto;font-size:.82rem;font-weight:700;border:1.5px solid;border-radius:99px;padding:0 .6rem;white-space:nowrap}.st.new{color:var(--new)}.st.edit{color:var(--edit)}.st.keep{color:var(--keep)}
+.meta{margin:.15rem 0 .6rem;color:var(--sub);font-size:.92rem}.meta b{color:var(--ink)}
+.strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.9rem}
+.fr{width:15.5rem}.pic{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#111;cursor:zoom-in}.pic img{display:block;width:100%;aspect-ratio:393/852}
+.pic.none{aspect-ratio:393/852;background:#eceae4;color:var(--sub);display:grid;place-items:center;padding:1rem;text-align:center;font-size:.86rem;cursor:default}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#fdfcfa;resize:vertical;field-sizing:content}
+.fr textarea{margin-top:.4rem;font-size:.92rem;line-height:1.5}textarea.dirty{border-color:#b3261e;background:#fff6f5}
+.fr.chg{background:var(--warn);outline:5px solid var(--warn);border-radius:6px}.was,.why{font-size:.84rem;margin:.3rem 0 0;line-height:1.5}.was{color:var(--sub);white-space:pre-line}.was b{margin-right:.4rem}.why{color:var(--edit)}
+.next{margin:.7rem 0 .4rem;font-weight:600}.next:not(:empty)::before{content:"다음 → ";color:var(--sub)}
+.card details{font-size:.92rem}.card summary{cursor:pointer;color:var(--sub)}.card details li{white-space:pre-line;margin:.3rem 0}.nonow{color:var(--sub);font-size:.92rem;margin:0}
+.note{background:#f4f2ec;border-radius:6px;padding:.5rem .7rem;margin:.6rem 0 0;font-size:.92rem;max-width:52rem}
+.judge{display:flex;gap:.5rem;margin-top:.8rem;align-items:flex-start}.judge button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.35rem .9rem;cursor:pointer;white-space:nowrap}
+.judge button[aria-pressed=true][data-v=ok]{background:var(--new);color:#fff}.judge button[aria-pressed=true][data-v=fix]{background:#b3261e;color:#fff}
+.decs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem}.dec{margin:0}.dec p{margin:.3rem 0 .5rem;font-size:.94rem}.dec label{display:flex;gap:.5rem;align-items:baseline;padding:.2rem 0;cursor:pointer}.dec em{font-style:normal;font-size:.78rem;font-weight:700;color:var(--new)}.dec small{color:var(--sub)}.dec textarea{margin-top:.4rem}
+[hidden]{display:none!important}
+#zoom{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;gap:1rem;z-index:9}#zoom img{max-height:96vh;max-width:80vw}#zoom button{font-size:2rem;background:none;border:0;color:#fff;cursor:pointer;padding:1rem}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:.8rem}nav{display:none}.decs{grid-template-columns:1fr}.fr{width:calc(50% - .45rem)}.judge{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><b>안내 총점검 <span id="prog"></span></b>
+<button data-f="all" aria-pressed="true">전부</button><button data-f="keep">게임에 넣음</button><button data-f="todo">아직 안 본 것</button><button data-f="fix">고칠 것</button>
+<button class="copy" id="copy">피드백 복사</button></div>
+<div class="wrap"><nav><details open><summary>시나리오 11 · 적용 결과</summary><a href="#c11-1"><i>11-1</i>메인 — 증축할 채비가 끝났다</a><a href="#c11-2"><i>11-2</i>궁궐 · 도시 관리 — 말 없이 표지만</a><a href="#c11-3"><i>11-3</i>증축 판 — 이번에는 셋 다 마음대로</a><a href="#c11-4"><i>11-4</i>도시 관리 — 짝수 증축을 마쳤다</a><a href="#c11-5"><i>11-5</i>도시 관리 — 증축 조건이 막혔을 때</a><a href="#c11-6"><i>11-6</i>증축 판 — 최고 레벨 건물은 못 고른다</a><a href="#c11-7"><i>11-7</i>증축 완료 창 — 최고 레벨에 닿았다</a><a href="#c11-8"><i>11-8</i>그 건물에 처음 들름 — 최고 레벨의 뜻</a><a href="#c11-9"><i>11-9</i>증축 판 — 황제 없이 오르는 마지막 증축</a><a href="#c11-10"><i>11-10</i>도시 관리 — Lv10이 되었다</a><a href="#c11-11"><i>11-11</i>도시 관리 — 황제가 없어 막혔다</a><a href="#c11-12"><i>11-12</i>메인 — 황궁으로 오를 채비가 끝났다</a><a href="#c11-13"><i>11-13</i>증축 판 — 고르지 않는 증축</a><a href="#c11-14"><i>11-14</i>도시 관리 — 황궁 완성, 메인으로</a><a href="#c11-15"><i>11-15</i>메인 — 황궁 완성 경하 · 둘러보기 · 나라의 상</a></details><a href="#mn"><i>mn</i>몽골어 화면</a></nav><main id="top"><h1>안내 점검 — 시나리오 11 적용 결과 (2차)</h1><p class="lead">게임에 넣은 뒤 실제 화면을 걸으며 찍었습니다(한국어, 393×852). 그림을 누르면 크게 보이고, 그림 아래 글은 바로 고쳐 쓰실 수 있습니다. 다 보신 뒤 위의 [피드백 복사]를 눌러 대화창에 붙여 주세요.</p><p class="lead"><b>이번에 고친 것</b> — 11-3 · 11-5 · 11-6 · 11-11 · 11-13 · 11-15(카드 머리의 「고침」). 나머지 카드는 지난번 그대로입니다.</p><p class="lead"><b>정하신 대로</b> — ① 짝수 증축을 마친 말은 도시 관리에서 그 자리에(11-4 · 11-10) ② 막힌 조건마다 처음 한 번(11-5) ③ 건물 Lv5의 상은 없음(11-7 · 11-8) ④ 황궁은 둘러보기 + 상(11-15).</p><p class="lead"><b>걸어 보다 고친 것</b> — 증축 직후 「승리가 · 자재가 모자랍니다」가 줄줄이 나와서, 막힌 조건의 말은 한 번 들를 때 하나만, 증축을 마친 말 바로 뒤에는 하지 않게 했습니다.</p><section id="s11"><h2>셋째 증축부터 황궁까지<small>시나리오 11</small></h2><article class="card" id="c11-1" data-s="keep"><header><span class="id">11-1</span><h4>메인 — 증축할 채비가 끝났다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 증축 조건이 다 찼을 때, 증축마다 (이 사진은 Lv3 → 4)</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-1-1.jpg"><img loading="lazy" src="shots/r11-11-1-1.jpg" alt="11-1 1번째 장"></button><textarea data-k="11-1#1" data-o="전하! 도시를 증축할 채비가
+끝났습니다." rows="2" aria-label="11-1 1번째 말풍선 글">전하! 도시를 증축할 채비가
+끝났습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-1-2.jpg"><img loading="lazy" src="shots/r11-11-1-2.jpg" alt="11-1 2번째 장"></button><textarea data-k="11-1#2" data-o="궁궐의 [도시 관리]에서 [증축]을
+누르시면 도시가 커집니다." rows="2" aria-label="11-1 2번째 말풍선 글">궁궐의 [도시 관리]에서 [증축]을
+누르시면 도시가 커집니다.</textarea></li></ul><p class="note">그대로입니다. 둘째 장이 [궁궐]을 빛냅니다.</p><div class="judge" data-j="11-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-1" rows="1" placeholder="메모" aria-label="11-1 메모"></textarea></div></article><article class="card" id="c11-2" data-s="keep"><header><span class="id">11-2</span><h4>궁궐 · 도시 관리 — 말 없이 표지만</h4><span class="st new">게임에 넣음</span></header><p class="meta">셋째 증축부터</p><p class="note">말은 없고 초록 표지만 [도시 관리] → [증축]으로 이끕니다(사진 없음).</p><div class="judge" data-j="11-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-2" rows="1" placeholder="메모" aria-label="11-2 메모"></textarea></div></article><article class="card" id="c11-3" data-s="keep"><header><span class="id">11-3</span><h4>증축 판 — 이번에는 셋 다 마음대로</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv4 증축에서 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-3-1.jpg"><img loading="lazy" src="shots/r11-11-3-1.jpg" alt="11-3 1번째 장"></button><textarea data-k="11-3#1" data-o="이번 증축에는 정해진 건물이 없습니다.
+세 곳을 마음대로 고르소서." rows="2" aria-label="11-3 1번째 말풍선 글">이번 증축에는 정해진 건물이 없습니다.
+세 곳을 마음대로 고르소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-3-2.jpg"><img loading="lazy" src="shots/r11-11-3-2.jpg" alt="11-3 2번째 장"></button><textarea data-k="11-3#2" data-o="다음 진급(Lv5)에는 궁궐이
+다시 꼭 들어갑니다." rows="2" aria-label="11-3 2번째 말풍선 글">다음 진급(Lv5)에는 궁궐이
+다시 꼭 들어갑니다.</textarea></li></ul><p class="note"><b>고침</b> — 두루마리가 줄을 피해 옮겨 가지 않고 내관 머리 바로 위에 섭니다.</p><div class="judge" data-j="11-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-3" rows="1" placeholder="메모" aria-label="11-3 메모"></textarea></div></article><article class="card" id="c11-4" data-s="keep"><header><span class="id">11-4</span><h4>도시 관리 — 짝수 증축을 마쳤다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 증축 완료 창을 닫은 뒤 그 자리에서, 증축마다</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-4-1.jpg"><img loading="lazy" src="shots/r11-11-4-1.jpg" alt="11-4 1번째 장"></button><p class="note">증축 완료 창</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-4-2.jpg"><img loading="lazy" src="shots/r11-11-4-2.jpg" alt="11-4 2번째 장"></button><textarea data-k="11-4#2" data-o="증축을 마쳤습니다!
+이번에 커진 곳은 장터 · 농지 · 대장간입니다." rows="2" aria-label="11-4 2번째 말풍선 글">증축을 마쳤습니다!
+이번에 커진 곳은 장터 · 농지 · 대장간입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-4-3.jpg"><img loading="lazy" src="shots/r11-11-4-3.jpg" alt="11-4 3번째 장"></button><textarea data-k="11-4#3" data-o="장수를 이제 Lv4까지
+올리실 수 있습니다." rows="2" aria-label="11-4 3번째 말풍선 글">장수를 이제 Lv4까지
+올리실 수 있습니다.</textarea></li></ul><p class="note">첫 장이 완료 창의 커진 건물 줄을 빛냅니다. 건물 이름 · 장수 레벨은 실제 값입니다.</p><div class="judge" data-j="11-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-4" rows="1" placeholder="메모" aria-label="11-4 메모"></textarea></div></article><article class="card" id="c11-5" data-s="keep"><header><span class="id">11-5</span><h4>도시 관리 — 증축 조건이 막혔을 때</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 도시 Lv3부터, 막힌 조건마다 처음 한 번, 한 번 들를 때 하나</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-5-1.jpg"><img loading="lazy" src="shots/r11-11-5-1.jpg" alt="11-5 1번째 장"></button><textarea data-k="11-5#1" data-o="증축 조건 중 S·A급 장수가
+아직 모자랍니다." rows="2" aria-label="11-5 1번째 말풍선 글">증축 조건 중 S·A급 장수가
+아직 모자랍니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-5-2.jpg"><img loading="lazy" src="shots/r11-11-5-2.jpg" alt="11-5 2번째 장"></button><textarea data-k="11-5#2" data-o="S·A급 장수는 용병 시장에서
+모집하실 수 있습니다." rows="2" aria-label="11-5 2번째 말풍선 글">S·A급 장수는 용병 시장에서
+모집하실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-5-3.jpg"><img loading="lazy" src="shots/r11-11-5-3.jpg" alt="11-5 3번째 장"></button><textarea data-k="11-5#3" data-o="건축 자재가 아직 모자랍니다.
+장터에서 사시거나 전투에서
+얻으소서." rows="3" aria-label="11-5 3번째 말풍선 글">건축 자재가 아직 모자랍니다.
+장터에서 사시거나 전투에서
+얻으소서.</textarea></li></ul><p class="note"><b>고침</b> — 첫 장 글을 주신 대로 바꿨습니다(열 언어). 이 사진은 S·A급과 건축 자재가 막힌 계정입니다. 첫 방문에 S·A급, 다시 들렀을 때 자재를 말합니다. 각각 막힌 조건 칸을 빛냅니다. 장수 수 · 승리가 막혔을 때의 말도 같은 꼴입니다(사진 없음).</p><div class="judge" data-j="11-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-5" rows="1" placeholder="메모" aria-label="11-5 메모"></textarea></div></article><article class="card" id="c11-6" data-s="keep"><header><span class="id">11-6</span><h4>증축 판 — 최고 레벨 건물은 못 고른다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 최고 레벨 건물이 생긴 뒤 증축 판을 열 때, 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-6-1.jpg"><img loading="lazy" src="shots/r11-11-6-1.jpg" alt="11-6 1번째 장"></button><textarea data-k="11-6#1" data-o="최고 레벨(Lv5)에 이른 건물은
+더 고르실 수 없습니다." rows="2" aria-label="11-6 1번째 말풍선 글">최고 레벨(Lv5)에 이른 건물은
+더 고르실 수 없습니다.</textarea></li></ul><p class="note"><b>고침</b> — 두루마리가 내관 머리 바로 위에 섭니다.</p><div class="judge" data-j="11-6"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-6" rows="1" placeholder="메모" aria-label="11-6 메모"></textarea></div></article><article class="card" id="c11-7" data-s="keep"><header><span class="id">11-7</span><h4>증축 완료 창 — 최고 레벨에 닿았다</h4><span class="st new">게임에 넣음</span></header><p class="meta">(창의 글) · 이번 증축으로 Lv5가 된 건물이 있을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-7-1.jpg"><img loading="lazy" src="shots/r11-11-7-1.jpg" alt="11-7 1번째 장"></button><p class="note">완료 창 — 아래 줄 「○○이 최고 레벨에 이르렀습니다!」 · 그 배지가 금빛으로 숨 쉰다</p></li></ul><p class="note"></p><div class="judge" data-j="11-7"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-7" rows="1" placeholder="메모" aria-label="11-7 메모"></textarea></div></article><article class="card" id="c11-8" data-s="keep"><header><span class="id">11-8</span><h4>그 건물에 처음 들름 — 최고 레벨의 뜻</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>그 건물의 사람</b> · Lv5가 된 뒤 처음 들를 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-8-1.jpg"><img loading="lazy" src="shots/r11-11-8-1.jpg" alt="11-8 1번째 장"></button><textarea data-k="11-8#1" data-o="농지가 다 지어져 시간마다
+군량이 10씩 찹니다." rows="2" aria-label="11-8 1번째 말풍선 글">농지가 다 지어져 시간마다
+군량이 10씩 찹니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-8-2.jpg"><img loading="lazy" src="shots/r11-11-8-2.jpg" alt="11-8 2번째 장"></button><textarea data-k="11-8#2" data-o="이제 도적떼가 5명씩 옵니다.
+든든하시려면 보초병도
+5명을 세워 두소서." rows="3" aria-label="11-8 2번째 말풍선 글">이제 도적떼가 5명씩 옵니다.
+든든하시려면 보초병도
+5명을 세워 두소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-8-3.jpg"><img loading="lazy" src="shots/r11-11-8-3.jpg" alt="11-8 3번째 장"></button><textarea data-k="11-8#3" data-o="병영이 다 지어져 군량을
+100까지 쌓아 두실 수 있습니다." rows="2" aria-label="11-8 3번째 말풍선 글">병영이 다 지어져 군량을
+100까지 쌓아 두실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-8-4.jpg"><img loading="lazy" src="shots/r11-11-8-4.jpg" alt="11-8 4번째 장"></button><textarea data-k="11-8#4" data-o="대장간이 다 지어져 모든 병기를
+만드실 수 있습니다." rows="2" aria-label="11-8 4번째 말풍선 글">대장간이 다 지어져 모든 병기를
+만드실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-8-5.jpg"><img loading="lazy" src="shots/r11-11-8-5.jpg" alt="11-8 5번째 장"></button><textarea data-k="11-8#5" data-o="[제조하기]를 눌러 보십시오." rows="1" aria-label="11-8 5번째 말풍선 글">[제조하기]를 눌러 보십시오.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-8-6.jpg"><img loading="lazy" src="shots/r11-11-8-6.jpg" alt="11-8 6번째 장"></button><textarea data-k="11-8#6" data-o="병원이 다 지어져 입원실
+5칸이 모두 열렸습니다." rows="2" aria-label="11-8 6번째 말풍선 글">병원이 다 지어져 입원실
+5칸이 모두 열렸습니다.</textarea></li></ul><p class="note">농지 · 병영 · 대장간 · 병원의 사진입니다. 궁궐 · 장터 · 태학도 같은 꼴입니다. 둘러보기 중이면 「커졌다」 대신 이 말을 합니다.</p><div class="judge" data-j="11-8"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-8" rows="1" placeholder="메모" aria-label="11-8 메모"></textarea></div></article><article class="card" id="c11-9" data-s="keep"><header><span class="id">11-9</span><h4>증축 판 — 황제 없이 오르는 마지막 증축</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv10 증축에서 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-9-1.jpg"><img loading="lazy" src="shots/r11-11-9-1.jpg" alt="11-9 1번째 장"></button><textarea data-k="11-9#1" data-o="황제 없이 오르실 수 있는
+마지막 증축입니다." rows="2" aria-label="11-9 1번째 말풍선 글">황제 없이 오르실 수 있는
+마지막 증축입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-9-2.jpg"><img loading="lazy" src="shots/r11-11-9-2.jpg" alt="11-9 2번째 장"></button><textarea data-k="11-9#2" data-o="그 다음 황궁(Lv11)은
+황제를 모셔야 오르실 수 있습니다." rows="2" aria-label="11-9 2번째 말풍선 글">그 다음 황궁(Lv11)은
+황제를 모셔야 오르실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-9-3.jpg"><img loading="lazy" src="shots/r11-11-9-3.jpg" alt="11-9 3번째 장"></button><textarea data-k="11-9#3" data-o="최고 레벨(Lv5)에 이른 건물은
+더 고르실 수 없습니다." rows="2" aria-label="11-9 3번째 말풍선 글">최고 레벨(Lv5)에 이른 건물은
+더 고르실 수 없습니다.</textarea></li></ul><p class="note">셋째 장은 최고 레벨 건물이 처음 생긴 계정이라 11-6이 이어진 것입니다.</p><div class="judge" data-j="11-9"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-9" rows="1" placeholder="메모" aria-label="11-9 메모"></textarea></div></article><article class="card" id="c11-10" data-s="keep"><header><span class="id">11-10</span><h4>도시 관리 — Lv10이 되었다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv10 증축 뒤 그 자리에서</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-10-1.jpg"><img loading="lazy" src="shots/r11-11-10-1.jpg" alt="11-10 1번째 장"></button><p class="note">증축 완료 창</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-10-2.jpg"><img loading="lazy" src="shots/r11-11-10-2.jpg" alt="11-10 2번째 장"></button><textarea data-k="11-10#2" data-o="증축을 마쳤습니다!
+이번에 커진 곳은 병영 · 장터 · 태학입니다." rows="2" aria-label="11-10 2번째 말풍선 글">증축을 마쳤습니다!
+이번에 커진 곳은 병영 · 장터 · 태학입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-10-3.jpg"><img loading="lazy" src="shots/r11-11-10-3.jpg" alt="11-10 3번째 장"></button><textarea data-k="11-10#3" data-o="전하! 도시가 Lv10에 이르렀습니다.
+황제 없이 오를 수 있는 끝입니다." rows="2" aria-label="11-10 3번째 말풍선 글">전하! 도시가 Lv10에 이르렀습니다.
+황제 없이 오를 수 있는 끝입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-10-4.jpg"><img loading="lazy" src="shots/r11-11-10-4.jpg" alt="11-10 4번째 장"></button><textarea data-k="11-10#4" data-o="헌제를 모시면 도시를
+황궁으로 올리실 수 있습니다.
+헌제는 용병 시장에서 만나실 수 있습니다." rows="3" aria-label="11-10 4번째 말풍선 글">헌제를 모시면 도시를
+황궁으로 올리실 수 있습니다.
+헌제는 용병 시장에서 만나실 수 있습니다.</textarea></li></ul><p class="note">셋째 장은 헌제가 없을 때의 글입니다. 헌제가 있으면 「건축 자재 50을 모으시면 황궁으로」가 나옵니다.</p><div class="judge" data-j="11-10"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-10" rows="1" placeholder="메모" aria-label="11-10 메모"></textarea></div></article><article class="card" id="c11-11" data-s="keep"><header><span class="id">11-11</span><h4>도시 관리 — 황제가 없어 막혔다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv10에서 헌제 없이 들를 때, 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-11-1.jpg"><img loading="lazy" src="shots/r11-11-11-1.jpg" alt="11-11 1번째 장"></button><textarea data-k="11-11#1" data-o="황궁으로 오르는 조건은
+황제를 모시는 것 하나입니다." rows="2" aria-label="11-11 1번째 말풍선 글">황궁으로 오르는 조건은
+황제를 모시는 것 하나입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-11-2.jpg"><img loading="lazy" src="shots/r11-11-11-2.jpg" alt="11-11 2번째 장"></button><textarea data-k="11-11#2" data-o="헌제를 모시면 메인에서
+다시 알려 드리겠습니다." rows="2" aria-label="11-11 2번째 말풍선 글">헌제를 모시면 메인에서
+다시 알려 드리겠습니다.</textarea></li></ul><p class="note"><b>고침</b> — 주신 Lv11 배지를 붙였습니다(위 판의 「Lv10 → Lv11」 · 증축 판 제목 · 완료 창). 첫 장은 받은 글 그대로입니다. 실제로는 건축 자재 50도 들고, 그 조건은 조건 칸에 함께 보입니다.</p><div class="judge" data-j="11-11"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-11" rows="1" placeholder="메모" aria-label="11-11 메모"></textarea></div></article><article class="card" id="c11-12" data-s="keep"><header><span class="id">11-12</span><h4>메인 — 황궁으로 오를 채비가 끝났다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 헌제가 있고 자재 50이 찼을 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-12-1.jpg"><img loading="lazy" src="shots/r11-11-12-1.jpg" alt="11-12 1번째 장"></button><textarea data-k="11-12#1" data-o="전하! 황궁으로 오를 채비가
+모두 끝났습니다." rows="2" aria-label="11-12 1번째 말풍선 글">전하! 황궁으로 오를 채비가
+모두 끝났습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-12-2.jpg"><img loading="lazy" src="shots/r11-11-12-2.jpg" alt="11-12 2번째 장"></button><textarea data-k="11-12#2" data-o="궁궐의 [도시 관리]에서 [증축]을
+누르소서. 마지막 증축입니다." rows="2" aria-label="11-12 2번째 말풍선 글">궁궐의 [도시 관리]에서 [증축]을
+누르소서. 마지막 증축입니다.</textarea></li></ul><p class="note"></p><div class="judge" data-j="11-12"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-12" rows="1" placeholder="메모" aria-label="11-12 메모"></textarea></div></article><article class="card" id="c11-13" data-s="keep"><header><span class="id">11-13</span><h4>증축 판 — 고르지 않는 증축</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv11 증축</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-13-1.jpg"><img loading="lazy" src="shots/r11-11-13-1.jpg" alt="11-13 1번째 장"></button><textarea data-k="11-13#1" data-o="이번 증축은 고르지 않습니다.
+모든 건물이 최고 레벨이 됩니다." rows="2" aria-label="11-13 1번째 말풍선 글">이번 증축은 고르지 않습니다.
+모든 건물이 최고 레벨이 됩니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-13-2.jpg"><img loading="lazy" src="shots/r11-11-13-2.jpg" alt="11-13 2번째 장"></button><textarea data-k="11-13#2" data-o="[증축한다]를 누르소서." rows="1" aria-label="11-13 2번째 말풍선 글">[증축한다]를 누르소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-13-3.jpg"><img loading="lazy" src="shots/r11-11-13-3.jpg" alt="11-13 3번째 장"></button><p class="note">황궁 증축 판</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-13-4.jpg"><img loading="lazy" src="shots/r11-11-13-4.jpg" alt="11-13 4번째 장"></button><p class="note">완료 창 (몽골어 화면)</p></li></ul><p class="note"><b>고침 · 다시 찍음</b> — 가운데 판은 다른 증축과 같은 꼴이고, 고르는 줄 없이 일곱 건물을 모두 Lv5로 보여 줍니다. [증축한다] · [그만둔다]는 아래 명령 판 그대로이고, 「모든 건물이 최대 레벨이 됩니다」 줄은 지웠습니다. 첫 장의 두루마리도 내관 머리 위에 섭니다.</p><div class="judge" data-j="11-13"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-13" rows="1" placeholder="메모" aria-label="11-13 메모"></textarea></div></article><article class="card" id="c11-14" data-s="keep"><header><span class="id">11-14</span><h4>도시 관리 — 황궁 완성, 메인으로</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv11 증축 뒤</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-14-1.jpg"><img loading="lazy" src="shots/r11-11-14-1.jpg" alt="11-14 1번째 장"></button><textarea data-k="11-14#1" data-o="황궁이 완성되었습니다!
+메인 화면에서 경하드리고자
+합니다. [도시로] 나가시지요." rows="3" aria-label="11-14 1번째 말풍선 글">황궁이 완성되었습니다!
+메인 화면에서 경하드리고자
+합니다. [도시로] 나가시지요.</textarea></li></ul><p class="note">[도시로]만 빛납니다.</p><div class="judge" data-j="11-14"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-14" rows="1" placeholder="메모" aria-label="11-14 메모"></textarea></div></article><article class="card" id="c11-15" data-s="keep"><header><span class="id">11-15</span><h4>메인 — 황궁 완성 경하 · 둘러보기 · 나라의 상</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv11 증축 뒤 처음, 그다음 커진 곳을 다 들른 뒤</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-1.jpg"><img loading="lazy" src="shots/r11-11-15-1.jpg" alt="11-15 1번째 장"></button><textarea data-k="11-15#1" data-o="전하! 황궁이 완성되었습니다.
+천하가 이 도시를 우러릅니다." rows="2" aria-label="11-15 1번째 말풍선 글">전하! 황궁이 완성되었습니다.
+천하가 이 도시를 우러릅니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-2.jpg"><img loading="lazy" src="shots/r11-11-15-2.jpg" alt="11-15 2번째 장"></button><textarea data-k="11-15#2" data-o="이제 모든 건물이 최고 레벨이고,
+더 오를 증축은 없습니다." rows="2" aria-label="11-15 2번째 말풍선 글">이제 모든 건물이 최고 레벨이고,
+더 오를 증축은 없습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-3.jpg"><img loading="lazy" src="shots/r11-11-15-3.jpg" alt="11-15 3번째 장"></button><textarea data-k="11-15#3" data-o="이번 증축으로 커진 곳은
+농지 · 병원 · 대장간입니다." rows="2" aria-label="11-15 3번째 말풍선 글">이번 증축으로 커진 곳은
+농지 · 병원 · 대장간입니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-4.jpg"><img loading="lazy" src="shots/r11-11-15-4.jpg" alt="11-15 4번째 장"></button><textarea data-k="11-15#4" data-o="커진 곳을 한 번씩 다 둘러보시면
+나라에서 헌제의 장수 카드 1장을
+상으로 내린다 하옵니다." rows="3" aria-label="11-15 4번째 말풍선 글">커진 곳을 한 번씩 다 둘러보시면
+나라에서 헌제의 장수 카드 1장을
+상으로 내린다 하옵니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-5.jpg"><img loading="lazy" src="shots/r11-11-15-5.jpg" alt="11-15 5번째 장"></button><textarea data-k="11-15#5" data-o="앞으로는 전투 · 컬렉션에서
+천하에 이름을 떨치소서." rows="2" aria-label="11-15 5번째 말풍선 글">앞으로는 전투 · 컬렉션에서
+천하에 이름을 떨치소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-6.jpg"><img loading="lazy" src="shots/r11-11-15-6.jpg" alt="11-15 6번째 장"></button><textarea data-k="11-15#6" data-o="전하! 내정을 돌보시느라
+노고가 많으셨습니다." rows="2" aria-label="11-15 6번째 말풍선 글">전하! 내정을 돌보시느라
+노고가 많으셨습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-7.jpg"><img loading="lazy" src="shots/r11-11-15-7.jpg" alt="11-15 7번째 장"></button><textarea data-k="11-15#7" data-o="나라에서 헌제의 장수 카드 1장을
+상으로 보내왔습니다.
+우편함을 눌러 받으소서." rows="3" aria-label="11-15 7번째 말풍선 글">나라에서 헌제의 장수 카드 1장을
+상으로 보내왔습니다.
+우편함을 눌러 받으소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/r11-11-15-8.jpg"><img loading="lazy" src="shots/r11-11-15-8.jpg" alt="11-15 8번째 장"></button><p class="note">받기 전의 우편 — 헌제 카드 ×1</p></li></ul><p class="note"><b>고침 · 다시 찍음</b> — 상을 <b>헌제의 장수 카드 1장</b>으로 바꿨습니다(넷째 장 · 나라의 상 둘째 장 · 우편, 열 언어). 받으면 헌제 카드가 1장 늘어나는 것까지 확인했습니다. 우편의 카드 칸은 다른 카드 보상처럼 카드 뒷면 그림이고, 이름(헌제)은 칸에 손을 올리면 보입니다.</p><div class="judge" data-j="11-15"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="11-15" rows="1" placeholder="메모" aria-label="11-15 메모"></textarea></div></article></section><section id="mn"><h2>몽골어 화면<small>가장 긴 언어 — 세 줄 안에 드는지</small></h2><div class="mnbox"><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/r11-mn-1.jpg"><img loading="lazy" src="shots/r11-mn-1.jpg" alt="몽골어 1"></button><p class="note">11-4</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-mn-2.jpg"><img loading="lazy" src="shots/r11-mn-2.jpg" alt="몽골어 2"></button><p class="note">11-5 (고치기 전 글)</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-mn-3.jpg"><img loading="lazy" src="shots/r11-mn-3.jpg" alt="몽골어 3"></button><p class="note">11-10</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-mn-4.jpg"><img loading="lazy" src="shots/r11-mn-4.jpg" alt="몽골어 4"></button><p class="note">11-8</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-mn-5.jpg"><img loading="lazy" src="shots/r11-mn-5.jpg" alt="몽골어 5"></button><p class="note">11-13</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-mn-6.jpg"><img loading="lazy" src="shots/r11-mn-6.jpg" alt="몽골어 6"></button><p class="note">11-13</p></li><li class="fr"><button class="pic" data-zoom="shots/r11-mn-7.jpg"><img loading="lazy" src="shots/r11-mn-7.jpg" alt="몽골어 7"></button><p class="note">11-15</p></li></ul></div></section></main></div>
+<div id="zoom" hidden><button data-z="-1" aria-label="앞 그림">‹</button><img alt=""><button data-z="1" aria-label="다음 그림">›</button></div>
+<script>
+const KEY='samchess-guide-board-11r2',$=(s,r=document)=>[...r.querySelectorAll(s)];
+let st={j:{},t:{},m:{},d:{}};try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let filter='all';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}paint()};
+function paint(){
+  $('.judge').forEach(j=>{const v=st.j[j.dataset.j];$('button',j).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+    const a=document.querySelector(`nav a[href="#${j.closest('.card').id}"]`);if(a)a.className=v||''});
+  document.getElementById('prog').textContent=`${Object.keys(st.j).length} / 15`;
+  $('.card').forEach(c=>{const v=st.j[c.querySelector('.judge').dataset.j];c.hidden=!(filter==='all'||filter===c.dataset.s||(filter==='todo'&&!v)||(filter==='fix'&&v==='fix')||(filter==='chg'&&c.dataset.new))});
+  $('h3').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.matches('.card')){if(!n.hidden)any=true;n=n.nextElementSibling}h.hidden=!any});
+  $('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+$('textarea[data-k]').forEach(t=>{if(t.dataset.k in st.t)t.value=st.t[t.dataset.k];const mark=()=>t.classList.toggle('dirty',t.value!==t.dataset.o);mark();
+  t.oninput=()=>{if(t.value===t.dataset.o)delete st.t[t.dataset.k];else st.t[t.dataset.k]=t.value;mark();save()}});
+$('textarea[data-m]').forEach(t=>{t.value=st.m[t.dataset.m]||'';t.oninput=()=>{if(t.value.trim())st.m[t.dataset.m]=t.value;else delete st.m[t.dataset.m];save()}});
+const pics=()=>$('[data-zoom]').filter(b=>b.offsetParent),z=document.getElementById('zoom');let zi=0;
+const show=i=>{const p=pics();zi=(i+p.length)%p.length;z.querySelector('img').src=p[zi].dataset.zoom;z.hidden=false};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');
+  if(b?.dataset.zoom)return show(pics().indexOf(b));
+  if(b?.dataset.z)return show(zi+Number(b.dataset.z));
+  if(ev.target.closest('#zoom')){z.hidden=true;return}
+  if(b?.dataset.f){filter=b.dataset.f;return paint()}
+  if(b?.dataset.v){const k=b.parentElement.dataset.j;if(st.j[k]===b.dataset.v)delete st.j[k];else st.j[k]=b.dataset.v;return save()}
+});
+document.addEventListener('keydown',ev=>{if(z.hidden)return;if(ev.key==='Escape')z.hidden=true;if(ev.key==='ArrowLeft')show(zi-1);if(ev.key==='ArrowRight')show(zi+1)});
+function report(){
+  const o=['[시나리오 11 적용 결과 피드백]'];
+  $('.dec').forEach(d=>{const n=d.dataset.d,m=st.m['정함 '+n];if(m)o.push(`정해진 것 ${n} ${d.querySelector('h4').textContent.replace(/^\d+\. /,'')}: ${m}`)});
+  const ok=[];
+  $('.card').forEach(c=>{const k=c.querySelector('.judge').dataset.j,v=st.j[k],m=st.m[k],ed=$('textarea[data-k]',c).filter(t=>t.value!==t.dataset.o);
+    if(v==='ok'&&!m&&!ed.length)return ok.push(k);if(!v&&!m&&!ed.length)return;
+    o.push(`\n${k} ${c.querySelector('h4').textContent} — ${v==='ok'?'좋다':v==='fix'?'고칠 것':'판정 없음'}`);if(m)o.push('  메모: '+m);
+    ed.forEach(t=>o.push(`  ${t.dataset.k.split('#')[1]}장 → ${t.value.trim()?t.value.replace(/\n/g,' / '):'(지운다)'}`))});
+  if(ok.length)o.push('\n좋다: '+ok.join(', '));return o.join('\n');
+}
+document.getElementById('copy').onclick=async ev=>{const t=report();let done=true;try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();done=document.execCommand('copy');a.remove()}
+  ev.target.textContent=done?'복사했습니다':'복사하지 못했습니다';setTimeout(()=>ev.target.textContent='피드백 복사',1800)};
+paint();
+</script></body></html>

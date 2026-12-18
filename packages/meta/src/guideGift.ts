@@ -8,6 +8,7 @@
  * | `firstRaid` | 첫 도적떼(`RaidState.first`)를 치렀다 — 이겼든 졌든 | 철조망 3개 |
  * | `firstForge` | 대장간의 첫 제조를 마치고 축하까지 봤다 | 금화 2 — Lv1 병기 하나 값이다 |
  * | `cityTour` · `cityTour5` · `cityTour7` · `cityTour9` | 진급 증축(도시 Lv3 · 5 · 7 · 9)으로 커진 곳을 다 둘러봤다(`cityGrown.ts`) | 자재 10 · 철조망 10 · 태학 초기화 무료 1회 · 대장간 초기화 무료 1회 — 「나라에서 내리는 상」(2026-12-18 기획자) |
+ * | `cityTour11` | 황궁(도시 Lv11)으로 커진 곳을 다 둘러봤다 | 헌제의 장수 카드 1장 (시나리오 11) |
  *
  * - **보내는 것은 서버다**(`server-api/src/guideGift.ts`) — 우편 한 통을 넣고 여기 `recordGuideGift`로 그 번호를 계정에 적는다. 한 트랜잭션이라 두 번 안 간다.
  * - **받는 것은 우편의 길 그대로다**(`claimMail`) — 받으면 그 줄에 `claimed`가 선다. 우편함의 기록(`mailbox`)은 30일 뒤 걷히므로 그것을 보지 않는다.
@@ -33,7 +34,7 @@ export const WIRE_GIFT = 3;
 export const FORGE_GIFT_GOLD = 2;
 
 /** 선물의 이름 전부 — 화면과 되접기가 이 목록을 훑는다 */
-export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid', 'firstForge', 'cityTour', 'cityTour5', 'cityTour7', 'cityTour9'] as const satisfies readonly GuideGiftKind[];
+export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid', 'firstForge', 'cityTour', 'cityTour5', 'cityTour7', 'cityTour9', 'cityTour11'] as const satisfies readonly GuideGiftKind[];
 
 export interface GuideGiftDue { kind: GuideGiftKind; reward: MailReward; officer?: OfficerId; level?: number }
 

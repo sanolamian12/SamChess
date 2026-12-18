@@ -3615,11 +3615,21 @@ button.lv-tactic-row {
 }
 /* 증축 고르기 위에 뜬 건물 한 장 — 강화 판 가리개(55)보다 위 */
 .modal-back.cty-peek-back { z-index: 60; }
-.cty-up-allmax { text-align: center; color: #f0c674; font-weight: 700; margin: .3rem 0 .4rem; word-break: keep-all; }
+/* 황궁 증축 — 고르지 않는 목록: 모두 최고 레벨이라 회색으로 죽이지 않는다 */
+.cty-up-row.top { color: #f5dca0; cursor: default; }
+.cty-up-row.top .ic img, .cty-up-row.top .lv .bld-badge > img { filter: none; }
+.cty-up-row.top .bld-glow { display: revert; }
 /* 완료 팝업의 함께 오른 건물 — 「(그림) 이름 [Lv]」 한 줄씩. 줄은 강화 완료와 같은 붓 획(`.lvd-row`, 옥색 획) — 2026-11-23 기획자 */
 .cty-done .cty-done-blds { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; margin: .1rem 0 .2rem; align-self: stretch; }
 .cty-done .cty-done-bldrow { --lvd-stroke: url(ui/era-stroke-b-5.png); gap: .35rem; font-weight: 700; }
 .cty-done .cty-done-bldrow .bld-badge { height: 1.9rem; }
+/* 이번 증축으로 최고 레벨(Lv5)에 닿은 건물 — 그 배지가 금빛으로 숨 쉬고, 아래에 한 줄 (시나리오 11, 2026-12-18 기획자) */
+.cty-done .cty-done-bldrow[data-max="1"] .bld-badge { animation: cty-max-glow 1.6s ease-in-out infinite; }
+@keyframes cty-max-glow {
+  0%, 100% { filter: drop-shadow(0 0 .15rem #ffe08a88); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 .55rem #ffd75a) brightness(1.18); transform: scale(1.12); }
+}
+.cty-done .cty-done-max { color: #ffe08a; font-weight: 700; text-shadow: 0 0 .4rem #f0c67488; text-align: center; }
 /* 모드 두 줄 + 총합. 총합만 도드라지게 — 41쪽 목업이 아래에 따로 뒀다 */
 
 /* ── 도시 관리 · 건물 관리 — 랭킹과 같은 화풍으로 리스킨 (2026-09-04) ──────

@@ -562,6 +562,9 @@ LEVEL_BADGE_H = 120
 # 가운데에 오게 위아래를 투명하게 채운다 — 화면은 높이로 그려도 폭이 같고, 줄 간격은 가장 높은 장에 맞춰진다.
 # 옛 120px 높이 그림에서 바꾸며 화면의 배지 높이를 150 / 120 = 1.25배로 올렸다(`style.css`의 `.lv-badge` 규칙들 · `.city-badge > img`). 건물 배지(bld-*)는 옛 법(전체 높이 120) 그대로.
 LEVEL_BADGE_W = 98
+# 도시 Lv11(황궁) 배지 (2026-12-18 기획자) — 장수 레벨은 10까지라 열 장 판에 없다. 한 장으로 와서 같은 법(폭 98px · 몸통 가운데)으로 자르고
+# 캔버스 높이를 열 장과 같게 위아래로 채운다 → `public/icons/level/lv-11.png`. 쓰는 곳은 도시 레벨 배지뿐(`CityLevelBadge`)
+LEVEL11_BADGE_SRC = TUTORIAL_ICON_SRC / "레벨 11.png"
 
 # 건물 레벨 배지 (2026-11-19 기획자) — 한 장에 5 × 1, Lv1 ~ Lv5(건물 최대 레벨). 장수 레벨 배지와 같은 법으로 자른다
 # → `public/icons/level/bld-{1..5}.png`, 화면은 `screens/LevelBadge.tsx`의 `BuildingLevelBadge`
@@ -1459,6 +1462,20 @@ def main() -> int:
             made_icons.append((f"level/lv-{k}", im))
     else:
         skipped += LEVEL_BADGE_COUNT
+    lv11 = OUT_ICONS / "level" / "lv-11.png"
+    if not LEVEL11_BADGE_SRC.exists():
+        missing.append(f"new/{LEVEL11_BADGE_SRC.name}")
+    elif not up_to_date(lv11, LEVEL11_BADGE_SRC) or not up_to_date(lv11, LEVEL_BADGE_SRC):
+        (im,) = build_level_badges(LEVEL11_BADGE_SRC, count=1, rows=1, width=LEVEL_BADGE_W)
+        h = Image.open(OUT_ICONS / "level" / "lv-10.png").height
+        if im.height > h:
+            raise SystemExit(f"레벨 11 배지: 높이 {im.height}px가 열 장의 {h}px보다 크다")
+        canvas = Image.new("RGBA", (im.width, h), (0, 0, 0, 0))
+        canvas.paste(im, (0, (h - im.height) // 2))
+        canvas.save(lv11)
+        made_icons.append(("level/lv-11", canvas))
+    else:
+        skipped += 1
 
     # ── 장수 상세의 그림 · 능력치 판 — 등록 칸을 돌려 4 : 6 ──
     if not SLOT_CARD_SRC.exists():

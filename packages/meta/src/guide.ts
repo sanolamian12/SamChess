@@ -82,8 +82,9 @@
  * 순수 함수다. 시계 · 난수를 들이지 않는다.
  */
 
-import { buildingLevel, canUpgradeCity, forcedUpgradePicks, hasEmperor, PALACE_FORCED_LEVELS } from './city.ts';
-import { cityGrown, grownGuideOf, grownOpen } from './cityGrown.ts';
+import { buildingLevel, canUpgradeCity, forcedUpgradePicks, hasEmperor, MAX_CITY_LEVEL, PALACE_FORCED_LEVELS, upgradeChecklist } from './city.ts';
+import type { UpgradeCheck } from './city.ts';
+import { buildingMaxed, cityGrown, grownGuideOf, grownOpen, PROMOTION_LEVELS, upgradeGrown } from './cityGrown.ts';
 import { guideGiftDue, guideGiftWaiting, tourGiftWaiting } from './guideGift.ts';
 import { firstRaidWaiting, guardsOf, raidActive, raidAutoForecast } from './raid.ts';
 import { collectionOf, collectionRows } from './collection.ts';
@@ -108,7 +109,7 @@ import type { PlayerProfile } from './types.ts';
  */
 export const FIRST_SQUAD_SIZE = 3;
 
-export const CITY_GUIDE_LEVELS = [2, 3, 5, 7, 9] as const;
+export const CITY_GUIDE_LEVELS = [2, 3, 5, 7, 9, 11] as const;
 export type CityGuideLevel = typeof CITY_GUIDE_LEVELS[number];
 
 export const GUIDE_IDS = [
@@ -192,6 +193,11 @@ export const GUIDE_IDS = [
   'grown.palace', 'grown.barracks', 'grown.market', 'grown.academy', 'grown.farm', 'grown.forge', 'hospital.ward', 'grown.gift',
   // 진급 Lv5 · 7 · 9에서 병원이 커졌을 때 (2026-12-18)
   'grown.hospital',
+  // 시나리오 11 — 셋째 증축부터 · 최고 레벨 건물 · 마지막 증축 · 황궁 (2026-12-18 기획자)
+  'upgrade.free', 'upgrade.maxed', 'upgrade.last', 'upgrade.top',
+  'city.grew', 'city.top', 'city.noEmperor', 'city.needTop', 'city.needOfficers', 'city.needWins', 'city.needMaterials',
+  'city.readyTop', 'city.crowned',
+  'max.palace', 'max.barracks', 'max.market', 'max.academy', 'max.farm', 'max.hospital', 'max.forge',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -213,7 +219,7 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'wire.gift',
   'town.forge', 'town.academy', 'town.market', 'main.market', 'market.toReset', 'forge.first', 'craft.gift', 'main.craft', 'market.toForged',
   'research.done', 'main.research', 'officers.research', 'academy.nobody', 'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more',
-  'city.promoted', 'grown.gift',
+  'city.promoted', 'grown.gift', 'city.crowned',
 ]);
 
 /**
@@ -236,7 +242,7 @@ export type GuideScreen = typeof GUIDE_SCREENS[number];
 
 export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'main.intro': 'main', emperor: 'main', 'roster.all': 'main', 'roster.late': 'main',
-  'city.lv2': 'main', 'city.lv3': 'main', 'city.lv5': 'main', 'city.lv7': 'main', 'city.lv9': 'main',
+  'city.lv2': 'main', 'city.lv3': 'main', 'city.lv5': 'main', 'city.lv7': 'main', 'city.lv9': 'main', 'city.lv11': 'main',
   'town.open': 'main', 'town.enter': 'main',
   'barracks.intro': 'barracks', 'barracks.sortieOpen': 'barracks',
   'tutorial.list': 'tutorial',
@@ -294,6 +300,11 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'grown.palace': 'palace', 'grown.barracks': 'barracks', 'grown.market': 'market',
   'grown.academy': 'building', 'grown.farm': 'building', 'grown.forge': 'building', 'hospital.ward': 'hospitalWard', 'grown.gift': 'main',
   'grown.hospital': 'building',
+  'upgrade.free': 'cityUpgrade', 'upgrade.maxed': 'cityUpgrade', 'upgrade.last': 'cityUpgrade', 'upgrade.top': 'cityUpgrade',
+  'city.grew': 'city', 'city.top': 'city', 'city.noEmperor': 'city', 'city.needTop': 'city', 'city.needOfficers': 'city',
+  'city.needWins': 'city', 'city.needMaterials': 'city', 'city.readyTop': 'main', 'city.crowned': 'city',
+  'max.palace': 'palace', 'max.barracks': 'barracks', 'max.market': 'market', 'max.academy': 'building', 'max.farm': 'building',
+  'max.hospital': 'building', 'max.forge': 'building',
 };
 
 /**
@@ -467,7 +478,7 @@ export const policyLesson = (profile: PlayerProfile): boolean =>
  * 그동안 옷 · 호칭은 앞 단 그대로다(`guideRankLevel`)
  */
 export function promotionPending(profile: PlayerProfile): number | null {
-  const lv = [...PALACE_FORCED_LEVELS].reverse().find((l) => l <= profile.cityLevel);
+  const lv = [...PROMOTION_LEVELS].reverse().find((l) => l <= profile.cityLevel);
   return lv !== undefined && !guideSeen(profile, `city.lv${lv}` as GuideId) ? lv : null;
 }
 
@@ -480,12 +491,44 @@ export const guideRankLevel = (profile: PlayerProfile): number => {
   return p === null ? profile.cityLevel : p - 1;
 };
 
-/** 새로 커진 그 건물에 처음 들렀다 — 한 마디. 진급 축하를 들은 뒤에만(`cityGrown.ts`) */
-const grownStep = (profile: PlayerProfile, b: 'palace' | 'barracks' | 'market' | 'academy' | 'farm' | 'forge' | 'hospital'): GuideId | null => {
-  if (!grownOpen(profile) || !cityGrown(profile).includes(b)) return null;
-  // 새로 지은 병원은 첫 방문의 소개(`building.hospital`)가 그 몫이다
-  const id = grownGuideOf(profile, b);
-  return id.startsWith('grown.') ? once(profile, id as GuideId) : null;
+/** 도시 관리에서 「메인으로 나가시지요」를 들었다 — 황궁이면 경하의 말 */
+const promotionHeard = (profile: PlayerProfile): boolean =>
+  guideSeen(profile, promotionPending(profile) === MAX_CITY_LEVEL ? 'city.crowned' : 'city.promoted');
+
+/** 막힌 조건 → 그 조건을 채우는 곳을 말하는 안내 (시나리오 11) */
+const BLOCKED_STEP: Record<UpgradeCheck['kind'], GuideId> = {
+  emperor: 'city.noEmperor', topOfficers: 'city.needTop', officers: 'city.needOfficers', wins: 'city.needWins', materials: 'city.needMaterials',
+};
+
+/**
+ * **증축 조건이 막혔다 — 조건마다 처음 한 번** (2026-12-18 기획자, 시나리오 11). 셋째 증축(Lv3 → 4)부터 — 그 앞은 첫 증축 · 둘째 증축의 길이 말한다.
+ * 한 방문에 하나, 표의 차례대로(황제 → 장수 → S·A급 → 승리 → 자재). 황제는 Lv10 증축의 말(`city.top`)을 들은 뒤에
+ */
+function blockedStep(profile: PlayerProfile): GuideId | null {
+  if (profile.cityLevel < 3 || tourActive(profile)) return null;
+  for (const c of upgradeChecklist(profile)?.checks ?? []) {
+    if (c.ok) continue;
+    if (c.kind === 'emperor' && !guideSeen(profile, 'city.top')) continue;
+    const step = once(profile, BLOCKED_STEP[c.kind]);
+    if (step) return step;
+  }
+  return null;
+}
+
+type GrownBuilding = 'palace' | 'barracks' | 'market' | 'academy' | 'farm' | 'forge' | 'hospital';
+const GROWN_BUILDINGS: readonly GrownBuilding[] = ['palace', 'barracks', 'market', 'academy', 'farm', 'forge', 'hospital'];
+
+/**
+ * 새로 커진 그 건물에 처음 들렀다 — 한 마디. 진급 축하를 들은 뒤에만(`cityGrown.ts`). 이번에 최고 레벨이 됐으면 그 뜻(`max.*`)이 그 몫이다.
+ * **둘러보기가 없는 증축(Lv4 · 6 · 8 · 10)으로 최고 레벨이 된 건물**도 처음 들르면 `max.*`를 한 번 (시나리오 11) — 진급 축하를 기다리는 동안은 안 선다
+ */
+const grownStep = (profile: PlayerProfile, b: GrownBuilding): GuideId | null => {
+  if (grownOpen(profile) && cityGrown(profile).includes(b)) {
+    // 새로 지은 병원은 첫 방문의 소개(`building.hospital`)가 그 몫이다
+    const id = grownGuideOf(profile, b);
+    return id.startsWith('grown.') || id.startsWith('max.') ? once(profile, id as GuideId) : null;
+  }
+  return buildingMaxed(profile, b) && promotionPending(profile) === null ? once(profile, `max.${b}`) : null;
 };
 
 /** 첫 도적떼에 세운 보초병이 이긴다고 보는가 — 아무도 안 세웠으면 `null` */
@@ -590,7 +633,7 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
       return defenseLead(profile) ? 'defenseBtn' : giftInMail(profile) ? 'mail' : townNext(profile) ? 'gate'
         : !quest && !growthCue(profile) && villageNext(profile) ? 'gate' : null;
     // 첫 증축이 끝났다 — 메인에서 다음 선물이 기다린다 · 첫 강화를 마쳤다 — 메인에서 마을로
-    case 'city': return (heard('city.upgraded') && levelLesson(profile) === 'send') || (promotionPending(profile) !== null && heard('city.promoted')) ? 'homeBtn' : null;
+    case 'city': return (heard('city.upgraded') && levelLesson(profile) === 'send') || (promotionPending(profile) !== null && promotionHeard(profile)) ? 'homeBtn' : null;
     case 'building': {
       if (ctx.building === 'forge' || ctx.building === 'academy') return workshopCue(profile, ctx.building);
       // 첫 병원 — 소개를 들었으면 입원실을 한 번 열어 볼 때까지 (2026-12-18 기획자)
@@ -628,7 +671,7 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
       return carriedAny(profile) ? (heard('storage.given') ? 'storeHeld' : null) : heard('storage.item') ? 'storeItem' : null;
     case 'storagePick': return itemLesson(profile) && heard('storage.pick') ? 'pickFree' : null;
     // 막 진급했다 — 메인의 축하로 (2026-12-18)
-    case 'palace': return promotionPending(profile) !== null && heard('city.promoted') ? 'homeBtn'
+    case 'palace': return promotionPending(profile) !== null && promotionHeard(profile) ? 'homeBtn'
       : quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' || quest === 'level' || quest === 'research' ? 'officersDoor'
       : townDue(profile) ? 'homeBtn'
       : quest === 'full' && heard('palace.full') ? 'cityDoor' : null;
@@ -870,8 +913,15 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     case 'levelUp': return ctx.lesson && guideQuest(profile) === 'level' ? once(profile, 'levelUp.pick') : null;
     // 증축 고르기 판 — 첫 증축에서 건물 일곱을 하나씩 소개한다 (2026-12-17 기획자)
     // 둘째 증축(진급 레벨로) — 궁궐은 정해져 있고 나머지는 마음대로 (2026-12-18 기획자)
-    case 'cityUpgrade': return profile.cityLevel === 1 ? once(profile, 'upgrade.pick')
-      : PALACE_FORCED_LEVELS.includes(profile.cityLevel + 1) && forcedUpgradePicks(profile).length > 0 ? once(profile, 'upgrade.palace') : null;
+    // 셋째 증축(Lv4)은 정해진 건물이 없다 · 마지막 일반 증축(Lv10) · 황궁(Lv11)은 고르지 않는다 · 최고 레벨 건물은 못 고른다 (시나리오 11)
+    case 'cityUpgrade': {
+      const to = profile.cityLevel + 1;
+      if (profile.cityLevel === 1) return once(profile, 'upgrade.pick');
+      if (to >= MAX_CITY_LEVEL) return once(profile, 'upgrade.top');
+      const forced = PALACE_FORCED_LEVELS.includes(to) && forcedUpgradePicks(profile).length > 0 ? once(profile, 'upgrade.palace') : null;
+      return forced ?? (to === 4 ? once(profile, 'upgrade.free') : null) ?? (to === MAX_CITY_LEVEL - 1 ? once(profile, 'upgrade.last') : null)
+        ?? (GROWN_BUILDINGS.some((b) => buildingMaxed(profile, b)) ? once(profile, 'upgrade.maxed') : null);
+    }
     case 'hospitalWard': return guideSeen(profile, 'building.hospital') ? once(profile, 'hospital.ward') : null;
     // 첫 도적떼 (2026-12-17 기획자) — 빈 자리를 누르라 → 이 장수가 좋다 → 나가서 싸우라
     case 'farmGuards': {
@@ -1003,13 +1053,22 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (tourActive(profile) && !guideSeen(profile, 'city.intro')) return 'city.intro';
       // 첫 증축을 마쳤다 — 메인에서 다음 선물이 기다린다 (2026-12-17 기획자)
       if (levelLesson(profile) === 'send') return once(profile, 'city.upgraded');
-      // 진급 레벨로 올랐다 — 메인에서 진급을 축하드리고자 한다 (2026-12-18 기획자)
-      if (promotionPending(profile) !== null) return once(profile, 'city.promoted');
+      // 진급 레벨로 올랐다 — 메인에서 진급을 축하드리고자 한다 (2026-12-18 기획자). 황궁이면 경하
+      const promo = promotionPending(profile);
+      if (promo !== null) return once(profile, promo === MAX_CITY_LEVEL ? 'city.crowned' : 'city.promoted');
+      // 진급이 아닌 증축을 마쳤다 — 그 자리에서 커진 곳과 장수 레벨 상한을. Lv10은 「황제 없이 오를 수 있는 끝」 (시나리오 11)
+      if (upgradeGrown(profile).length > 0 && !PROMOTION_LEVELS.includes(profile.cityLevel)) {
+        const grew = once(profile, profile.cityLevel === MAX_CITY_LEVEL - 1 ? 'city.top' : 'city.grew');
+        if (grew) return grew;
+      }
       if (guideQuest(profile) === 'full' && guideSeen(profile, 'palace.full')) return 'city.full';
       if (growthCue(profile)) return once(profile, 'city.upgrade');
       // 증축 조건을 아직 못 채웠다 — 무엇을 어디서 채우는지 (2026-11-14). 조건이 이미 찼으면 위의 길이 말한다
       if (!tourActive(profile) && canUpgradeCity(profile).ok) return null;
       if (!guideSeen(profile, 'city.intro')) return 'city.intro';
+      // 셋째 증축부터 — 막힌 조건마다 처음 한 번, 어디서 채우는지 (시나리오 11)
+      const blocked = blockedStep(profile);
+      if (blocked) return blocked;
       // 건물 설명까지 봤으면 [도시로]를 가르친다 (2026-12-16)
       return tourActive(profile) && guideSeen(profile, 'city.building') ? once(profile, 'city.home') : null;
     }
@@ -1117,6 +1176,8 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   if (profile.guideGifts?.firstWin?.claimed && profile.cityLevel === 1 && canUpgradeCity(profile).ok && !guideSeen(profile, 'city.giftGo')) return 'city.giftGo';
   // 증축할 채비가 끝났다 — **증축마다 한 번**(2026-11-14 기획자, 10-23의 「처음 한 번」을 뒤집음). 증축하면 `applyCityUpgrade`가
   // 들은 기록에서 이것을 지운다 — 다음 레벨의 조건이 차면 다시 나온다
+  // 황궁으로 오르는 증축은 그 말로 (시나리오 11)
+  if (profile.cityLevel === MAX_CITY_LEVEL - 1) return canUpgradeCity(profile).ok ? once(profile, 'city.readyTop') : null;
   if (!guideSeen(profile, 'city.ready') && canUpgradeCity(profile).ok) return 'city.ready';
   return null;
 }
@@ -1219,6 +1280,7 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'city.lv5': { chapter: 'main', topic: 'rank2' },
   'city.lv7': { chapter: 'main', topic: 'rank2' },
   'city.lv9': { chapter: 'main', topic: 'rank3' },
+  'city.lv11': { chapter: 'main', topic: 'rank3' },
   'town.open': { chapter: 'main', topic: 'town' },
   'town.enter': { chapter: 'main', topic: 'town' },
   emperor: { chapter: 'main', topic: 'emperor' },
@@ -1302,6 +1364,12 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'grown.academy': { chapter: 'academy' }, 'grown.farm': { chapter: 'farm' }, 'grown.forge': { chapter: 'forge' },
   'hospital.ward': { chapter: 'hospital' }, 'grown.gift': { chapter: 'main', topic: 'rank1' },
   'grown.hospital': { chapter: 'hospital' },
+  'upgrade.free': { chapter: 'palace' }, 'upgrade.maxed': { chapter: 'palace' }, 'upgrade.last': { chapter: 'palace' }, 'upgrade.top': { chapter: 'palace' },
+  'city.grew': { chapter: 'palace' }, 'city.top': { chapter: 'palace' }, 'city.noEmperor': { chapter: 'palace' },
+  'city.needTop': { chapter: 'palace' }, 'city.needOfficers': { chapter: 'palace' }, 'city.needWins': { chapter: 'palace' }, 'city.needMaterials': { chapter: 'palace' },
+  'city.readyTop': { chapter: 'main', topic: 'ready' }, 'city.crowned': { chapter: 'palace' },
+  'max.palace': { chapter: 'palace' }, 'max.barracks': { chapter: 'barracks' }, 'max.market': { chapter: 'market' }, 'max.academy': { chapter: 'academy' },
+  'max.farm': { chapter: 'farm' }, 'max.hospital': { chapter: 'hospital' }, 'max.forge': { chapter: 'forge' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

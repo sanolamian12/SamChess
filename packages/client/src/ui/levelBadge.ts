@@ -4,9 +4,12 @@
  */
 export const LEVEL_BADGE_MAX = 10;
 
-export function levelBadgeUrl(level: number): string {
-  return `icons/level/lv-${Math.max(1, Math.min(LEVEL_BADGE_MAX, Math.round(level)))}.png`;
+export function levelBadgeUrl(level: number, max: number = LEVEL_BADGE_MAX): string {
+  return `icons/level/lv-${Math.max(1, Math.min(max, Math.round(level)))}.png`;
 }
+
+/** 도시 레벨 배지는 황궁(Lv11)까지 — `lv-11.png`는 도시에만 있다(2026-12-18 기획자, 원본 `assets/icons/new/레벨 11.png`) */
+export const CITY_BADGE_MAX = 11;
 
 /** DOM으로 그리는 화면(전투)용 — 숫자는 `data-level`로 싣는다(검사는 그림이 아니라 속성으로 본다) */
 export function levelBadgeImg(level: number, className = ''): HTMLImageElement {

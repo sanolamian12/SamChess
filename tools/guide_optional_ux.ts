@@ -41,7 +41,9 @@ const MINE = new Set<GuideId>(GUIDE_IDS.filter((id) =>
   /^(main\.(injury|register|complete|items)|emperor|.*\.emperor|merc\.|collection\.(register|card|complete)|board\.(collection|complete)|market\.bought|storage\.|officers\.items|card\.items?|card\.itemHeld|held\.|items\.end|main\.(defeat|defense|full)|grain\.|goods\.|defense\.|war\.|palace\.full|city\.full)/.test(id)
   || /^(result\.gift|city\.(gift|giftGo|upgrade|upgraded|lv2)|palace\.(upgrade|level)|upgrade\.pick|level\.gift|main\.level|officers\.level|card\.level|card\.leveled|levelUp\.pick|town\.|raid\.|wire\.|building\.farm)/.test(id)
   || /^(building\.(forge|academy)|forge\.|academy\.|main\.(market|craft|research)|market\.to(Reset|Forged)|craft\.|items\.forged|research\.|(officers|card)\.research|(barracks|squads|squadEdit)\.policy|garrison\.(more|tactic|skill)$)/.test(id)
-  || /^(upgrade\.palace|city\.(promoted|lv3)|grown\.|hospital\.|building\.hospital)/.test(id)));
+  || /^(upgrade\.palace|city\.(promoted|lv3)|grown\.|hospital\.|building\.hospital)/.test(id)
+  // 시나리오 11 (2026-12-18)
+  || /^(upgrade\.(free|maxed|last|top)|city\.(readyTop|grew|top|noEmperor|need\w+|crowned|lv11)|max\.)/.test(id)));
 
 const email = `guide-opt-${randomUUID()}@samchess.test`;
 const password = randomUUID();
@@ -193,7 +195,9 @@ const cardOnly = COLLECTIONS.find((c) => c.slots.length > 1 && c.slots.every((s)
 const stage = async (): Promise<void> => {
   // 축하 무대 — 걷힐 때까지 눌러 넘긴다
   await page.waitForSelector('.cel-back', { timeout: 20_000 });
-  await page.waitForTimeout(2_500);
+  // 여는 연출(황궁은 용머리가 내려와 길다)이 끝나 판이 선 뒤에 찍는다
+  await page.waitForSelector('.cel-back[data-phase="show"]', { timeout: 20_000 }).catch(() => undefined);
+  await page.waitForTimeout(1_500);
   await shot('stage');
   if (await page.$('.stw[data-guide][data-phase="in"]')) problems.push('축하가 걷히기 전에 안내가 섰다');
   for (let i = 0; i < 30 && (await page.$('.cel-back')); i++) {
@@ -206,6 +210,44 @@ const stage = async (): Promise<void> => {
 /** 앞 시나리오의 선물은 다 받았다 */
 const EARLIER_GIFTS = Object.fromEntries((['firstWin', 'levelUp', 'firstRaid', 'firstForge'] as const).map((k) => [k, { at: Date.now() - 86_400_000, mail: 0, claimed: true }])) as PlayerProfile['guideGifts'];
 const TRIED_WORKSHOPS = GUIDE_IDS.filter((id) => /^(goods\.reset|items\.forged|building\.(forge|academy|farm)|forge\.|academy\.|craft\.|research\.|main\.(market|craft|research)|market\.to(Reset|Forged))/.test(id));
+/**
+ * 시나리오 11의 도시 — 레벨 · 건물 · 장수 수(그중 S·A급) · 승리 · 자재. 앞 진급의 축하 · 둘러보기 · 선물은 끝났다
+ */
+const SA = OFFICERS.filter((o) => o.grade === 'S' || o.grade === 'A').map((o) => o.id);
+const LOW = OFFICERS.filter((o) => ['B', 'C', 'D'].includes(o.grade)).map((o) => o.id);
+const s11City = (p: PlayerProfile, cityLevel: number, buildings: PlayerProfile['buildings'], officers: number, top: number, wins: number, materials: number, ...more: GuideId[]): PlayerProfile => {
+  const have = Object.keys(p.roster);
+  const haveTop = have.filter((id) => SA.includes(id)).length;
+  const base = { ...p, roster: Object.fromEntries(Object.entries(p.roster).filter(([id]) => !SA.includes(id) || haveTop <= top)) } as PlayerProfile;
+  const left = Object.keys(base.roster);
+  const addTop = SA.filter((id) => !left.includes(id)).slice(0, Math.max(0, top - left.filter((id) => SA.includes(id)).length));
+  const addLow = LOW.filter((id) => !left.includes(id)).slice(0, Math.max(0, officers - left.length - addTop.length));
+  const lvs = [2, 3, 5, 7, 9].filter((l) => l <= cityLevel);
+  return quietRaid(withGarrisons({
+    ...own(base, [...addTop, ...addLow], 0), cityLevel, battleWins: wins, materials, grain: 20, grainAt: Date.now(), buildings,
+    guideGifts: { ...EARLIER_GIFTS, ...Object.fromEntries((['cityTour', 'cityTour5', 'cityTour7', 'cityTour9'] as const).map((k) => [k, { at: Date.now() - 86_400_000, mail: 0, claimed: true }])) },
+    grownTour: { level: cityLevel - 1, ids: [] },
+    guide: { seen: [...base.guide!.seen.filter((id) => !/^city\.lv/.test(id) && id !== 'city.ready'), ...lvs.map((l) => `city.lv${l}` as GuideId), 'city.promoted', 'city.gift', 'city.giftGo', 'city.upgraded',
+      'upgrade.pick', 'level.gift', 'card.leveled', 'palace.upgrade', 'city.upgrade', 'building.hospital', 'hospital.ward',
+      ...GUIDE_IDS.filter((id) => /^(town|raid|wire|grown)\./.test(id)), ...TRIED_WORKSHOPS, ...more] },
+  } as PlayerProfile));
+};
+/** 메인 → 궁궐 → 도시 관리 → 증축 판에서 셋을 골라 증축 → 축하 → 도시 관리의 말 */
+const upgradeWalk = async (picks: readonly string[], doneShot = 'done'): Promise<void> => {
+  await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(5_000);
+  await follow(); await drain(5_000);
+  await follow(); await drain(6_000);
+  await shot('picker');
+  for (const b of picks) await click(`.cty-up-row[data-building="${b}"]`);
+  await follow('upgradeConfirm');
+  await page.waitForSelector('.cel-back', { timeout: 20_000 });
+  await page.waitForTimeout(4_000);
+  await shot(doneShot);
+  const maxLine = await page.evaluate(() => document.querySelector('[data-field="doneMax"]')?.textContent ?? null);
+  if (maxLine) console.log(`   완료 창: ${maxLine}`);
+  await stage();
+  await drain(8_000);
+};
 const RUNS: Record<string, () => Promise<void>> = {
   // 시나리오 4 ~ 6 (2026-12-17) — 첫 승리 뒤의 메인에서 첫 도적떼까지
   async growth() {
@@ -568,6 +610,83 @@ const RUNS: Record<string, () => Promise<void>> = {
     const end = (await getProfile(uid))!;
     if (!end.guideGifts?.cityTour5?.claimed) fail('Lv5 둘러보기 선물을 못 받았다');
     if ((end.raidWire ?? 0) < 10) fail(`철조망 ${end.raidWire}`);
+  },
+  // ── 시나리오 11 (2026-12-18 기획자) — 셋째 증축 · 막힌 조건 · 최고 레벨 건물 · 마지막 증축 · 황궁 ──
+  async lv4() {
+    await enter((p) => s11City(p, 3, { palace: 2, barracks: 2, market: 1, academy: 1, farm: 1, forge: 1, hospital: 1 }, 40, 5, 12, 30));
+    await drain(8_000);
+    await upgradeWalk(['market', 'farm', 'forge']);
+    told('city.ready', 'upgrade.free', 'city.grew');
+    if ((await getProfile(uid))!.cityLevel !== 4) fail('Lv4가 안 됐다');
+  },
+  async blocked() {
+    await enter((p) => s11City(p, 4, { palace: 3, barracks: 2, market: 2, academy: 2, farm: 2, forge: 2, hospital: 1 }, 45, 3, 25, 0));
+    await drain(5_000);
+    for (let i = 0; i < 2; i++) {
+      await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(3_000);
+      await click('[data-action="city"]'); await drain(6_000); await shot(`blocked-${i}`);
+      await toMain(); await drain(3_000);
+    }
+    told('city.needTop', 'city.needMaterials');
+  },
+  async maxed() {
+    // 농지가 이번 증축으로 Lv5 — 완료 창의 한 줄 · 빛나는 배지, 마을의 농지에서 그 뜻
+    await enter((p) => s11City(p, 5, { palace: 3, barracks: 2, market: 2, academy: 2, farm: 4, forge: 2, hospital: 2 }, 65, 8, 35, 40));
+    await drain(8_000);
+    await upgradeWalk(['farm', 'market', 'academy'], 'done-max');
+    await toMain(); await drain(3_000);
+    await page.locator('.city-gate .city-arrow').click({ force: true }); await page.waitForTimeout(6_000); await drain(3_000);
+    await page.click('.city-hot[data-place="farm"]', { force: true }); await drain(6_000); await shot('max-farm');
+    told('city.ready', 'city.grew', 'max.farm');
+  },
+  async maxedPick() {
+    // 다 지은 건물이 있는 증축 판 — 궁궐이 정해진 진급(Lv7)이라 그 말은 들었다
+    await enter((p) => s11City(p, 6, { palace: 3, barracks: 3, market: 3, academy: 3, farm: 5, forge: 2, hospital: 2 }, 85, 10, 45, 40, 'upgrade.palace', 'max.farm'));
+    await drain(8_000);
+    await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(5_000);
+    await follow(); await drain(5_000);
+    await follow(); await drain(6_000); await shot('picker-maxed');
+    told('city.ready', 'upgrade.maxed');
+  },
+  async lv10() {
+    await enter((p) => s11City(p, 9, { palace: 5, barracks: 4, market: 4, academy: 4, farm: 4, forge: 3, hospital: 3 }, 145, 16, 110, 60, 'max.palace'));
+    await drain(8_000);
+    await upgradeWalk(['barracks', 'market', 'academy'], 'done-lv10');
+    await toMain(); await drain(3_000);
+    await page.click('.city-hot[data-place="barracks"]', { force: true }); await drain(6_000); await shot('max-barracks'); await toMain(); await drain(3_000);
+    await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(3_000);
+    await click('[data-action="city"]'); await drain(6_000);
+    told('city.ready', 'upgrade.last', 'upgrade.maxed', 'city.top', 'max.barracks', 'city.noEmperor');
+  },
+  async lv11() {
+    const emperor = OFFICERS.find((o) => o.grade === 'E')!.id;
+    await enter((p) => {
+      const c = s11City(p, 10, { palace: 5, barracks: 5, market: 5, academy: 5, farm: 4, forge: 4, hospital: 4 }, 145, 16, 110, 60,
+        'max.palace', 'max.barracks', 'max.market', 'max.academy', 'city.top', 'emperor', 'merc.emperor', 'palace.emperor', 'officers.emperor', 'card.emperor');
+      return own(c, [emperor], 0);
+    });
+    await drain(8_000);
+    await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(5_000);
+    await follow(); await drain(5_000);
+    await follow(); await drain(6_000); await shot('picker-top');
+    await follow('upgradeConfirm');
+    await stage();
+    await drain(8_000);
+    await follow('home'); await page.waitForSelector('.scr-main'); await drain(14_000);
+    await shot('main-lv11');
+    await page.locator('.city-gate .city-arrow').click({ force: true }); await page.waitForTimeout(6_000); await drain(3_000);
+    for (const place of ['farm', 'forge', 'hospital']) {
+      await page.click(`.city-hot[data-place="${place}"]`, { force: true }); await drain(6_000); await shot(`lv11-${place}`); await toMain(); await drain(place === 'hospital' ? 12_000 : 3_000);
+    }
+    const mail = async (): Promise<void> => { for (let i = 0; i < 6 && (i === 0 || (await page.$('[data-modal="mail"]'))); i++) { await follow(); await shot('lv11-mail'); } };
+    await mail();
+    told('city.readyTop', 'upgrade.top', 'city.crowned', 'city.lv11', 'max.farm', 'max.forge', 'max.hospital', 'grown.gift');
+    const end = (await getProfile(uid))!;
+    if (end.cityLevel !== 11) fail(`도시가 Lv${end.cityLevel}`);
+    if (!end.guideGifts?.cityTour11?.claimed) fail('황궁 둘러보기 선물을 못 받았다');
+    // 나라의 상 = 헌제의 장수 카드 한 장(2026-12-18 기획자) — 심을 때 0장
+    if ((end.cards[emperor] ?? 0) !== 1) fail(`헌제 카드 ${end.cards[emperor] ?? 0}장`);
+    console.log(`   헌제 카드: ${end.cards[emperor]}장`);
   },
   // 하루 첫 승리의 전투 아이템 (2026-12-18 기획자) — 이기면 우편(기한 하루), 같은 날 둘째 승리는 없음, 보관함이 차면 못 받는다
   async daily() {

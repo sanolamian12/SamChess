@@ -5,14 +5,15 @@
  * 장수 상세 · 전투의 장수 팝업도 같은 배지다(경로는 `ui/levelBadge.ts` 하나). 원본은 `assets/icons/new/장수 레벨.png`(5 × 2).
  * 크기는 글줄을 따라간다(`em`) — 이름과 같은 줄에 서므로. 숫자는 `data-level`로 싣는다(검사는 그림이 아니라 속성으로 본다).
  */
-import { BUILDING_BADGE_MAX, buildingBadgeUrl, levelBadgeUrl } from '../ui/levelBadge.ts';
+import { BUILDING_BADGE_MAX, buildingBadgeUrl, CITY_BADGE_MAX, levelBadgeUrl } from '../ui/levelBadge.ts';
 import { BlinkGlow } from './BlinkGlow.tsx';
 import { BuildingIcon } from './GameIcon.tsx';
 import { t } from '../i18n/index.ts';
 
-export function LevelBadge({ level, className }: { level: number; className?: string }): React.JSX.Element {
+/** `city` — 도시 레벨이면 Lv11(황궁) 그림까지 쓴다 */
+export function LevelBadge({ level, className, city }: { level: number; className?: string; city?: boolean }): React.JSX.Element {
   return (
-    <img className={`lv-badge${className ? ` ${className}` : ''}`} src={levelBadgeUrl(level)}
+    <img className={`lv-badge${className ? ` ${className}` : ''}`} src={levelBadgeUrl(level, city ? CITY_BADGE_MAX : undefined)}
       alt={`Lv${level}`} title={`Lv${level}`} data-level={level} draggable={false} />
   );
 }
@@ -51,7 +52,7 @@ export function CityLevelBadge({ level }: { level: number }): React.JSX.Element 
   return (
     <span className="bld-badge city-badge" data-level={level} title={`Lv${level}`}>
       <BlinkGlow tone={tone} className="bld-glow" />
-      <img src={levelBadgeUrl(level)} alt={`Lv${level}`} draggable={false} />
+      <img src={levelBadgeUrl(level, CITY_BADGE_MAX)} alt={`Lv${level}`} draggable={false} />
     </span>
   );
 }

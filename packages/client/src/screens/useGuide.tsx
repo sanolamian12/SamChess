@@ -19,6 +19,7 @@ import type { GuideLineOpts } from './guideScript.ts';
 /** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
 const LED: readonly GuideId[] = ['emperor', 'main.items', 'main.register', 'main.complete', 'main.full', 'main.defense', 'main.level', 'main.craft', 'main.research', 'main.market'];
 const MERC: readonly GuideId[] = ['merc.emperor', 'merc.register', 'merc.complete'];
+const BLOCKED: readonly GuideId[] = ['city.noEmperor', 'city.needOfficers', 'city.needTop', 'city.needWins', 'city.needMaterials'];
 const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
   'barracks.prepare': ['barracks.sortieOpen'],
   // 메인 — 「궁궐로 가시지요」 바로 뒤에 다른 곳으로 이끄는 말을 잇지 않는다. 다음에 메인에 왔을 때 선다 (2026-12-17)
@@ -28,6 +29,8 @@ const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
   'main.defense': [...LED, 'main.injury', 'main.defeat'], 'main.defeat': [...LED, 'main.injury'], 'main.full': [...LED, 'main.injury', 'main.defeat'],
   'merc.dup': MERC, 'merc.full': [...MERC, 'merc.dup'],
   'palace.upgrade': ['palace.full'], 'palace.grow': ['palace.full'], 'city.upgrade': ['city.full'], 'city.intro': ['city.full'],
+  // 막힌 조건의 말은 한 방문에 하나 — 증축을 마친 말 바로 뒤에도 잇지 않는다(그때는 조건이 다 새로 비어 있다, 시나리오 11)
+  ...Object.fromEntries(BLOCKED.map((id) => [id, ['city.grew', 'city.top', 'city.intro', ...BLOCKED]])),
 };
 
 /**

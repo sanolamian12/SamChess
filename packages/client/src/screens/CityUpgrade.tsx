@@ -16,6 +16,7 @@ import {
   applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, pendingGuide, upgradeCost, upgradePickCount,
 } from '@samchess/meta';
 import type { BuildingRow, PlayerProfile } from '@samchess/meta';
+import { buildingById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { Say } from './Steward.tsx';
 import { upgradeCityOnServer } from '../meta/city.ts';
@@ -26,14 +27,15 @@ import { BusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
 import { BuildingLevelBadge, CityLevelBadge, LevelBadge } from './LevelBadge.tsx';
 import { BuildingPeek, nextBuilding } from './BuildingPeek.tsx';
-import { LEVEL_BADGE_MAX } from '../ui/levelBadge.ts';
 import { BuildingIcon, GameIcon } from './GameIcon.tsx';
 import { buildingNameText } from './buildingText.ts';
+import { josaOf } from '../ui/eventText.ts';
 import { useGuide } from './useGuide.tsx';
 import { useAllLangLayout } from './useAllLangLayout.ts';
 
 /** 방금 끝난 증축 — 오른 도시 레벨과 함께 오른 건물(서버가 준 계정에서 읽은 새 레벨) */
-interface Done { level: number; built: { id: BuildingId; level: number; isNew: boolean }[]; allMax: boolean }
+/** `max` — 이번 증축으로 최고 레벨에 닿았다(시나리오 11 — 완료 창에 한 줄 · 그 배지가 빛난다). 황궁은 전부라 안 단다 */
+interface Done { level: number; built: { id: BuildingId; level: number; isNew: boolean; max: boolean }[]; allMax: boolean }
 
 export function CityUpgrade({ profile, onChange, cue, onModal }: {
   profile: PlayerProfile;
@@ -83,7 +85,7 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
         onChange(next);
         setDone({
           level: next.cityLevel,
-          built: picks.map((id) => ({ id, level: buildingLevel(next, id), isNew: buildingLevel(profile, id) === 0 })),
+          built: picks.map((id) => ({ id, level: buildingLevel(next, id), isNew: buildingLevel(profile, id) === 0, max: buildingLevel(next, id) >= (buildingById.get(id)?.maxLevel ?? Infinity) })),
           allMax: next.cityLevel >= MAX_CITY_LEVEL,
         });
       } catch (err) {
@@ -154,7 +156,7 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
  * ```
  *
  * [보기]는 **오른 뒤의** 건물 한 장(`BuildingPeek`의 `future` — 지금 형편 줄은 뺀다). 되돌릴 수 없고 값이 나가는 한 수라 한 번 묻는다.
- * 황궁으로 오르는 증축은 고르지 않는다 — 목록 대신 「모든 건물이 최대 레벨이 된다」 한 줄.
+ * 황궁으로 오르는 증축은 고르지 않는다 — 같은 목록에 모든 건물을 최고 레벨로 보여 준다(고르는 줄 · [보기] 없음).
  */
 function UpgradeModal({ profile, cue, onChange, onClose, onConfirm }: {
   /** 첫 증축의 길이면 [증축한다]도 빛난다(2026-11-13 기획자) */
@@ -192,7 +194,16 @@ function UpgradeModal({ profile, cue, onChange, onClose, onConfirm }: {
           <span>{t('city.upgrade')}</span>
         </h3>
         {need === 0 ? (
-          <p className="row cty-up-allmax" data-field="allMax">{t('city.upgrade.allMax')}</p>
+          // 황궁 — 고르지 않는다. 모든 건물이 최고 레벨이 된 모습을 같은 줄 꼴로 보여 준다(2026-12-18 기획자 — 판 모양은 그대로, 안내 글 줄은 없앤다)
+          <div className="cty-up-list" data-field="topList" ref={listRef}>
+            {rows.map((row) => (
+              <div key={row.id} className="cty-up-row top" data-building={row.id}>
+                <span className="ic"><BuildingIcon id={row.id} label={buildingNameText(row.id)} /></span>
+                <span className="lv"><BuildingLevelBadge level={row.maxLevel} /></span>
+                <span className="nm">{buildingNameText(row.id)}</span>
+              </div>
+            ))}
+          </div>
         ) : (
           <>
             <p className="cty-up-head" data-field="pickHead" data-picked={picks.length} data-need={need}>
@@ -252,6 +263,12 @@ function UpgradeModal({ profile, cue, onChange, onClose, onConfirm }: {
   );
 }
 
+/** 「궁궐 · 병영이 최고 레벨에 이르렀습니다!」 — 한국어 조사는 마지막 이름에 맞춘다 */
+function maxLine(ids: readonly BuildingId[]): string {
+  const names = ids.map((id) => buildingNameText(id));
+  return t('city.done.max', { list: names.join(' · '), j: josaOf(names.at(-1) ?? '', '이가') });
+}
+
 /**
  * 증축이 **끝났다** — 축하 팝업 (2026-09-04 지정). 큰 글씨 「도시 Lv3」 아래에 **함께 오른 건물**을 한 줄씩(이름 + 새 레벨 배지,
  * 새로 세운 것도 표시 없이 Lv1 배지만 — 2026-11-23 기획자). 황궁에 닿았으면 「모든 건물이 최대 레벨이 되었다」.
@@ -262,15 +279,15 @@ function UpgradeModal({ profile, cue, onChange, onClose, onConfirm }: {
 function UpgradeDoneModal({ done, onClose }: { done: Done; onClose: () => void }): React.JSX.Element {
   return (
     // 판 · 연출은 공용 축하 판(`Celebrate`, 2026-11-20) — 글만 넘긴다. 크기 · 글자 꼴은 `.cty-done`
-    // 비계 탑 위에 도시 레벨 배지 — 배지는 Lv1~10뿐이라 황궁(Lv11)에서는 글만
+    // 비계 탑 위에 도시 레벨 배지 — 황궁(Lv11)도 제 배지가 있다(2026-12-18)
     <Celebrate modal="upgradeDone" intro="city" className="cty-done" title={t('city.done.title')}
       art={<img className="cel-art-img" src="ui/cel-build.png" alt="" />}
-      badge={done.level <= LEVEL_BADGE_MAX ? <LevelBadge level={done.level} className="cel-badge-img" /> : undefined}
+      badge={<LevelBadge level={done.level} city className="cel-badge-img" />}
       big={t('city.done.level', { lv: done.level })} onClose={onClose}>
       {done.built.length > 0 && (
         <div className="cty-done-blds" data-field="doneBuilt">
           {done.built.map((b) => (
-            <p key={b.id} className="lvd-row cty-done-bldrow" data-building={b.id} data-level={b.level} data-new={b.isNew ? '1' : '0'}>
+            <p key={b.id} className="lvd-row cty-done-bldrow" data-building={b.id} data-level={b.level} data-new={b.isNew ? '1' : '0'} data-max={b.max ? '1' : '0'}>
               <BuildingIcon id={b.id} label={buildingNameText(b.id)} text />
               <BuildingLevelBadge level={b.level} />
             </p>
@@ -278,6 +295,7 @@ function UpgradeDoneModal({ done, onClose }: { done: Done; onClose: () => void }
         </div>
       )}
       {done.allMax && <p className="row dim" data-field="donePalace">{t('city.done.palace')}</p>}
+      {!done.allMax && done.built.some((b) => b.max) && <p className="row cty-done-max" data-field="doneMax">{maxLine(done.built.filter((b) => b.max).map((b) => b.id))}</p>}
     </Celebrate>
   );
 }

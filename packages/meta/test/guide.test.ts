@@ -38,7 +38,8 @@ describe('띄울 차례', () => {
     const p = seen(fresh(), 'main.intro');
     assert.equal(pendingGuide(at(p, 2), 'main', { view: 'core', extended: false }), 'city.lv2');
     assert.equal(pendingGuide(at(p, 4), 'main', { view: 'core', extended: false }), 'city.lv3');
-    assert.equal(pendingGuide(at(p, 11), 'main', { view: 'core', extended: false }), 'city.lv9');
+    assert.equal(pendingGuide(at(p, 10), 'main', { view: 'core', extended: false }), 'city.lv9');
+    assert.equal(pendingGuide(at(p, 11), 'main', { view: 'core', extended: false }), 'city.lv11', '황궁 완성 (시나리오 11)');
   });
 
   it('높은 레벨 안내를 보면 아래 것도 함께 본 것이 된다 — 뒤늦게 Lv2 소식이 오지 않는다', () => {
@@ -1088,7 +1089,7 @@ describe('시나리오 10 — 둘째 증축 · 진급 · 새로 커진 곳 둘�
   it('증축 판 — 진급 레벨로 오르면 궁궐이 정해져 있다는 말(한 번)', () => {
     assert.equal(pendingGuide(lv2(), 'cityUpgrade'), 'upgrade.palace');
     assert.equal(pendingGuide(seen(lv2(), 'upgrade.palace'), 'cityUpgrade'), null);
-    assert.equal(pendingGuide({ ...lv3(), cityLevel: 3 }, 'cityUpgrade'), null, 'Lv4로 오르는 증축은 궁궐이 정해져 있지 않다');
+    assert.equal(pendingGuide({ ...lv3(), cityLevel: 3 }, 'cityUpgrade'), 'upgrade.free', 'Lv4로 오르는 증축은 궁궐이 정해져 있지 않다 — 셋 다 마음대로 (시나리오 11)');
   });
 
   it('진급 — 도시 관리가 메인으로 이끌고, 메인의 축하 전까지 옷 · 호칭은 앞 단', () => {
@@ -1149,7 +1150,89 @@ describe('시나리오 10 — 둘째 증축 · 진급 · 새로 커진 곳 둘�
     assert.equal(guideGiftDue({ ...p, cityLevel: 7, grownTour: { level: 7, ids: ['palace'] } } as PlayerProfile, 1_000), null, '진급 축하(city.lv7)를 듣기 전');
     const at7 = seen({ ...p, cityLevel: 7, grownTour: { level: 7, ids: ['palace'] } } as PlayerProfile, 'city.lv7');
     assert.deepEqual(guideGiftDue(at7, 1_000), { kind: 'cityTour7', reward: { kind: 'academyReset', delta: 1 } });
-    // 증축이 Lv4에서 적은 것은 없다 — 진급 레벨이 아니다
-    assert.equal(applyCityUpgrade({ ...lv4, cityLevel: 3 } as PlayerProfile, 1_000, ['palace', 'forge', 'hospital']).grownTour, undefined);
+    // Lv4는 진급이 아니라 둘러보기는 없지만, 커진 곳은 적는다 — 도시 관리가 말한다 (시나리오 11)
+    const at4 = applyCityUpgrade({ ...lv4, cityLevel: 3 } as PlayerProfile, 1_000, ['palace', 'forge', 'hospital']);
+    assert.deepEqual(at4.grownTour, { level: 4, ids: ['palace', 'hospital', 'forge'] });
+    assert.deepEqual(cityGrown(at4), [], '둘러보기는 진급 레벨에서만');
+  });
+});
+
+describe('시나리오 11 — 셋째 증축부터 · 최고 레벨 건물 · 마지막 증축 · 황궁 (2026-12-18 기획자)', () => {
+  /** 장수를 넉넉히 거느린 도시 — 레벨 · 건물만 바꿔 쓴다 */
+  const city = (cityLevel: number, buildings: Partial<PlayerProfile['buildings']>, ...ids: GuideId[]): PlayerProfile => {
+    const base = fresh();
+    const extra = OFFICERS.filter((o) => !base.roster[o.id as keyof typeof base.roster] && o.grade !== 'E').slice(0, 60);
+    const p = { ...base, cityLevel, materials: 0, battleWins: 999, buildings: { ...base.buildings, ...buildings },
+      roster: { ...base.roster, ...Object.fromEntries(extra.map((o) => [o.id, { ...Object.values(base.roster)[0]!, officer: o.id }])) } } as PlayerProfile;
+    return seen(p, ...TOURED, 'city.lv2', 'card.leveled', 'city.lv3', ...ids);
+  };
+  const mid = { palace: 2, barracks: 2, market: 1, academy: 1, farm: 1, forge: 1, hospital: 1 };
+
+  it('셋째 증축 — 판에서 「셋 다 마음대로」, 마치면 도시 관리가 커진 곳 · 장수 레벨 상한을 (증축마다)', () => {
+    const p = { ...city(3, mid), materials: 999 };
+    assert.equal(pendingGuide(p, 'cityUpgrade'), 'upgrade.free');
+    const up = applyCityUpgrade(p, 1_000, ['market', 'farm', 'forge']);
+    assert.equal(promotionPending(up), null, 'Lv4는 진급이 아니다');
+    assert.equal(pendingGuide(up, 'city'), 'city.grew');
+    assert.equal(guideCue(up, 'city'), null, '메인으로 부르지 않는다');
+    const heard = seen(up, 'city.grew');
+    assert.equal(guideSeen(applyCityUpgrade({ ...heard, cityLevel: 5, materials: 999 } as PlayerProfile, 2_000, ['market', 'farm', 'forge']), 'city.grew'), false, '증축마다 다시');
+    assert.equal(pendingGuide({ ...up, materials: 0, grownTour: { level: 3, ids: ['market'] } } as PlayerProfile, 'city'), 'city.needMaterials', '지난 레벨의 기록이면 말하지 않는다');
+  });
+
+  it('막힌 조건 — 셋째 증축부터 조건마다 처음 한 번, 표의 차례대로', () => {
+    const base = fresh();
+    // S·A급이 모자라고 자재도 모자란 Lv3 — 장수 수 · 승리는 찼다
+    const p = { ...city(3, mid), roster: Object.fromEntries(Object.entries(city(3, mid).roster).filter(([id]) => !['S', 'A'].includes(OFFICERS.find((o) => o.id === id)!.grade))) } as PlayerProfile;
+    assert.ok(Object.keys(p.roster).length >= 30, `${Object.keys(base.roster).length}`);
+    assert.equal(pendingGuide(p, 'city'), 'city.needTop');
+    assert.equal(pendingGuide(seen(p, 'city.needTop'), 'city'), 'city.needMaterials');
+    assert.equal(pendingGuide(seen(p, 'city.needTop', 'city.needMaterials'), 'city'), null);
+    assert.equal(pendingGuide({ ...p, cityLevel: 2 } as PlayerProfile, 'city'), null, '둘째 증축까지는 그 길이 말한다');
+  });
+
+  it('최고 레벨 건물 — 증축 판에서 한 번, 처음 들르면 그 뜻을 한 번(진급 축하를 기다리는 동안은 안 선다)', () => {
+    const p = city(5, { ...mid, farm: 5 }, 'city.lv5', 'upgrade.palace', 'building.farm');
+    assert.equal(pendingGuide(p, 'cityUpgrade'), 'upgrade.maxed');
+    assert.equal(pendingGuide(seen(p, 'upgrade.maxed'), 'cityUpgrade'), null);
+    assert.equal(pendingGuide(p, 'building', { building: 'farm' }), 'max.farm');
+    assert.equal(pendingGuide(seen(p, 'max.farm'), 'building', { building: 'farm' }), null);
+    // 진급 증축으로 다 지었으면 둘러보기의 한 마디가 그 뜻을 말한다 — 「커졌다」와 두 번 말하지 않는다
+    const promo = { ...city(7, { ...mid, palace: 5 }), grownTour: { level: 7, ids: ['palace'] } } as PlayerProfile;
+    assert.equal(pendingGuide(promo, 'palace'), null, '진급 축하 전');
+    const toured = seen(promo, 'city.promoted', 'city.lv7');
+    assert.equal(pendingGuide(toured, 'palace'), 'max.palace');
+    assert.deepEqual(guideGiftDue(seen(toured, 'max.palace'), 1_000), { kind: 'cityTour7', reward: { kind: 'academyReset', delta: 1 } }, '다 둘러봤다');
+  });
+
+  it('마지막 일반 증축(Lv10) — 판에서 「황제 없이 마지막」, 마치면 Lv10의 말, 황제가 없으면 막힌 이유를 다음에', () => {
+    assert.equal(pendingGuide({ ...city(9, mid), materials: 999 }, 'cityUpgrade'), 'upgrade.last');
+    const at10 = { ...city(10, mid, 'city.lv9'), grownTour: { level: 10, ids: ['market', 'farm', 'forge'] } } as PlayerProfile;
+    assert.equal(hasEmperor(at10), false);
+    assert.equal(pendingGuide(at10, 'city'), 'city.top');
+    assert.equal(pendingGuide(seen(at10, 'city.top'), 'city'), 'city.noEmperor');
+    assert.equal(pendingGuide(at10, 'main', { view: 'core' }), null, '황제가 없으면 채비가 끝나지 않는다');
+  });
+
+  it('황궁(Lv11) — 메인의 채비 → 판 → 도시 관리의 경하 → 메인의 축하 → 둘러보기 → 연구 초기화 둘', () => {
+    const emperor = OFFICERS.find((o) => o.grade === 'E')!;
+    const base = city(10, mid, 'city.lv9', 'city.top', 'emperor', 'merc.emperor', 'palace.emperor', 'officers.emperor', 'card.emperor');
+    const ready = { ...base, materials: 999, roster: { ...base.roster, [emperor.id]: { ...Object.values(base.roster)[0]!, officer: emperor.id } } } as PlayerProfile;
+    assert.ok(canUpgradeCity(ready).ok);
+    assert.equal(pendingGuide(ready, 'main', { view: 'core' }), 'city.readyTop');
+    assert.equal(pendingGuide(seen(ready, 'city.readyTop'), 'main', { view: 'core' }), null);
+    assert.equal(pendingGuide(ready, 'cityUpgrade'), 'upgrade.top');
+    const up = applyCityUpgrade(ready, 1_000, []);
+    assert.equal(up.cityLevel, 11);
+    assert.equal(promotionPending(up), 11);
+    assert.equal(stewardTier(guideRankLevel(up)), stewardTier(11), '옷은 이미 끝 단');
+    assert.equal(pendingGuide(up, 'city'), 'city.crowned');
+    assert.equal(guideCue(seen(up, 'city.crowned'), 'city'), 'homeBtn');
+    assert.equal(pendingGuide(seen(up, 'city.crowned'), 'main', { view: 'core' }), 'city.lv11');
+    let p = seen(up, 'city.crowned', 'city.lv11');
+    assert.deepEqual(cityGrown(p), up.grownTour!.ids);
+    assert.equal(pendingGuide(p, 'palace'), 'max.palace');
+    p = seen(p, ...up.grownTour!.ids.map((b) => (b === 'hospital' && guideSeen(p, 'building.hospital') ? 'max.hospital' : `max.${b}`) as GuideId));
+    assert.deepEqual(guideGiftDue(p, 1_000), { kind: 'cityTour11', reward: { kind: 'cards', officer: 'heon-je', delta: 1 } });
   });
 });
