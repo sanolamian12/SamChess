@@ -56,6 +56,7 @@ import { combatantById, skillById, tacticById } from '@samchess/data';
 import { advanceTime, apply, validate } from './battle.ts';
 import { aimingSpec } from './effects.ts';
 import { policyTurn, type TurnStep } from './policy.ts';
+import { gameTurn } from './gameAi.ts';
 import { autoDuel, chooseChallenge } from './duelAi.ts';
 import { attackCells, getPiece, legalMoves } from './pieces.ts';
 import {
@@ -95,6 +96,9 @@ export function takeTurn(state: BattleState, opts: { duels?: boolean; onStep?: T
   }
   const unitId = state.activeUnit;
   const side = controllingSide(state, state.units[unitId]!);
+  // 게임용 AI가 실린 진영(AI 대전 · 공성전의 안 건드린 수비군 · 도적, 2026-12-18)은 그 성향이 둔다
+  const style = state.ai?.[side];
+  if (style && !state.units[unitId]!.control) return gameTurn(state, style, opts);
   // 방침이 실린 진영(공성전의 수비군)은 방침이 둔다 — 조종당한 장수는 아래의 「가까운 적」 그대로다
   if (state.policy?.[side] && !state.units[unitId]!.control) return policyTurn(state, opts.onStep);
 
@@ -310,7 +314,7 @@ function watchOf(state: BattleState, side: Side, keeper: UnitId): Watch {
 }
 
 /** 이 칸에 서면 다음 차례에 칠 수 있는 적의 수 — King이 설 자리를 고를 때 쓴다 */
-function exposure(state: BattleState, side: Side, mover: UnitId, at: Vec2): number {
+export function exposure(state: BattleState, side: Side, mover: UnitId, at: Vec2): number {
   const probe = { ...state, units: { ...state.units, [mover]: { ...state.units[mover]!, pos: at } } };
   return aliveUnits(probe)
     .filter((u) => u.side !== side)
@@ -331,7 +335,7 @@ function safeFrom(state: BattleState, side: Side, mover: UnitId): (p: Vec2) => b
  * 3v3 자동 대전 2000판에서 북군이 54.8%였다. 그래서 「제 진영 쪽(뒤)」을 먼저, 그다음 x 순으로 가른다
  * (x는 위아래 뒤집기에 그대로라 대칭이다). 음수면 `a`가 낫다.
  */
-function tieBreak(side: Side, a: Vec2, b: Vec2): number {
+export function tieBreak(side: Side, a: Vec2, b: Vec2): number {
   const back = (p: Vec2): number => (side === 'P1' ? -p.y : p.y);
   return back(a) - back(b) || a.x - b.x;
 }

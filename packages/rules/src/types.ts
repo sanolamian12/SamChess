@@ -484,6 +484,12 @@ export type BattleMode = '3v3' | '5v5';
  */
 export type BattleScenario = 'raid' | 'tutorial' | 'siege';
 
+/**
+ * 게임용 AI의 성향 (2026-12-18 기획자, `gameAi.ts`) — 방어형 · 공격형 · 도적. 판에 실린 진영의 AI 차례는 `gameTurn()`이 둔다.
+ * 없으면 기본 AI(밸런스 측정용 기준 AI)다.
+ */
+export type GameAiStyle = 'defensive' | 'offensive' | 'raid';
+
 // ═══════════════════════════════════════════════════════════════
 // 수비군 방침 (GDD §8.8 「단계 6에서 정한 것」, 2026-10-30)
 // ═══════════════════════════════════════════════════════════════
@@ -559,6 +565,11 @@ export interface DefensePolicy {
   routes?: Partial<Record<PieceType, PolicyRoute>>;
   tactics: TacticRule[];
   skills: SkillRule[];
+  /**
+   * **방침을 안 건드린 수비군** (2026-12-18 기획자) — 성 주인이 수비군 설정을 한 번도 저장하지 않았으면 meta가 단다(`resolvePolicy`).
+   * 그러면 방침 대신 게임용 AI(방어형 · 공격형, 판의 시드로 — `gameAiStyleFor`)가 둔다. 판은 그대로 수성전 판이다
+   */
+  auto?: true;
 }
 
 /**
@@ -674,6 +685,8 @@ export interface BattleState {
   readonly mode?: BattleMode;
   /** 대전이 아닌 판 (`BattleScenario`). 없으면 대전이다 */
   readonly scenario?: BattleScenario;
+  /** 진영의 게임용 AI 성향 (`BattleConfig.ai`, `gameAi.ts`) — 있는 진영의 AI 차례는 `gameTurn()`이 둔다(방침보다 먼저). 판 안에서 안 바뀐다 */
+  readonly ai?: Partial<Record<Side, GameAiStyle>>;
   /** 튜토리얼 판의 목표 (`ScenarioSetup.goals`). 없으면 대전과 같은 승패뿐이다 */
   readonly goals?: ScenarioGoals;
   /** 대결을 켠 튜토리얼 판 (`ScenarioSetup.duels`) — 읽는 자리는 `duelRulesOn()` 하나다 */
@@ -1148,6 +1161,8 @@ export interface BattleConfig {
   setup?: ScenarioSetup;
   /** AI 방침 — 공성전(`siege`)의 수비군(북군)만. 없으면 기본 AI다 */
   policy?: Partial<Record<Side, DefensePolicy>>;
+  /** 게임용 AI 성향 (2026-12-18) — 있으면 방침 · 기본 AI 대신 `gameTurn()`이 둔다 */
+  ai?: Partial<Record<Side, GameAiStyle>>;
   /** 도적떼 판에 철조망을 친다 (2026-12-14) — `scenario: 'raid'`일 때만 읽는다. 줄은 `RAID_WIRE_ROW` */
   wire?: boolean;
 }

@@ -13,7 +13,7 @@ import type { BuildingId } from '@samchess/data';
 import type { GuideProgress } from './guide.ts';
 import type { Milestones } from './milestone.ts';
 import type {
-  DefensePolicy, DefenseStance, Grade, InjuryHit, Intent, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2, Wounds,
+  DefensePolicy, DefenseStance, GameAiStyle, Grade, InjuryHit, Intent, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2, Wounds,
 } from '@samchess/rules';
 
 // ── 전적 (저장 형식 v3, 2026-08-18 · pptx 40쪽) ─────────────────
@@ -759,6 +759,11 @@ export interface AiBattleState {
    * 그새 벌에서 사라졌거나 이미 깼으면 그대로. 공성전 갈래면 `policy`가 실려 수성전 판(성채)이다.
    */
   ladder?: { kind: LadderKind; stage: number; policy?: DefensePolicy };
+  /**
+   * 상대 AI의 성향 (2026-12-18 기획자, `@samchess/rules`의 `gameAi.ts`) — 상대를 고른 순간 판의 시드로 정한다(`gameAiStyleFor`, 방어형 · 공격형 반반).
+   * AI 대전 · AI 단계전만. 공성전의 수비군은 그 방침(`defender.policy` — 안 건드렸으면 `auto`)이 정한다. 없는 옛 판은 기본 AI 그대로
+   */
+  aiStyle?: GameAiStyle;
   /** 아래는 싸우기 시작한 뒤에만 있다 */
   startedAt?: number;
   /** 내 명단 — 시작 시각의 부상 · 개량 · 컬렉션이 실린 값 */

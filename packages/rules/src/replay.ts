@@ -28,12 +28,13 @@
 
 import { advanceTime, apply, createBattle, validate } from './battle.ts';
 import { takeTurn } from './ai.ts';
+import { gameAiDeploy, gameAiStyleFor } from './gameAi.ts';
 import { duelAiIntent, revealWithSeed } from './duelAi.ts';
 import { controllingSide, other } from './state.ts';
 import { mergeWounds } from './wounds.ts';
 import type { Wounds } from './wounds.ts';
 import type {
-  BattleMode, BattleScenario, BattleState, DefensePolicy, Intent, OfficerId, RosterEntry, Side, UnitId, Vec2,
+  BattleMode, BattleScenario, BattleState, DefensePolicy, GameAiStyle, Intent, OfficerId, RosterEntry, Side, UnitId, Vec2,
 } from './types.ts';
 
 export interface ReplayInput {
@@ -55,6 +56,11 @@ export interface ReplayInput {
   aiDeploy?: { unit: UnitId; pos: Vec2 }[] | null;
   /** AI 쪽 방침 — 공성전 수비군(GDD §8.8 단계 6). 없으면 기본 AI다 */
   aiPolicy?: DefensePolicy;
+  /**
+   * AI 쪽 게임용 AI 성향 (2026-12-18, `gameAi.ts`) — AI 대전 · 도적떼가 판을 고른 순간에 굳힌 값. 없고 `aiPolicy.auto`면
+   * 판의 시드로 고른다(`gameAiStyleFor`). 둘 다 없으면 방침 · 기본 AI다(옛 판 · 옛 방어 기록은 그대로)
+   */
+  aiStyle?: GameAiStyle;
   /** 도적떼 판의 철조망 (2026-12-14, `BattleConfig.wire`) — 판을 연 그대로 다시 연다 */
   wire?: boolean;
   /** 사람이 낸 의도. 순서 그대로 — 로컬 전투에서 실제로 눌린 순서다 */
@@ -97,10 +103,12 @@ export function replayPrefix(input: ReplayInput): ReplayResult {
  * 이것을 불러야 재생과 같은 판이 선다(`@samchess/meta`의 `aiBattleState`).
  */
 export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleState {
-  const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy, wire } = input;
+  const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy, aiStyle, wire } = input;
+  const style = aiStyle ?? (aiPolicy?.auto ? gameAiStyleFor(seed) : undefined);
   let state = createBattle({
     matchId, seed, rosters, ...(mode ? { mode } : {}), ...(scenario ? { scenario } : {}),
     ...(aiPolicy ? { policy: { [other(humanSide)]: aiPolicy } } : {}),
+    ...(style ? { ai: { [other(humanSide)]: style } } : {}),
     ...(wire ? { wire: true } : {}),
   });
   if (deploy && validate(state, humanSide, { t: 'deploy', placements: deploy }).ok) {
@@ -109,6 +117,12 @@ export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleStat
   const aiSide = other(humanSide);
   if (aiDeploy && validate(state, aiSide, { t: 'deploy', placements: aiDeploy }).ok) {
     state = apply(state, aiSide, { t: 'deploy', placements: aiDeploy }).state;
+  } else if (style) {
+    // 게임용 AI — 저장된 배치가 없으면(AI 대전 · AI 단계전) King을 처음부터 제 자리에(`gameAiDeploy`)
+    const placements = gameAiDeploy(state, aiSide, style);
+    if (placements && validate(state, aiSide, { t: 'deploy', placements }).ok) {
+      state = apply(state, aiSide, { t: 'deploy', placements }).state;
+    }
   }
   return state;
 }

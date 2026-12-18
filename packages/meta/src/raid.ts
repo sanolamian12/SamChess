@@ -27,7 +27,7 @@
  */
 
 import { RAID } from '@samchess/data';
-import { GUARD_SIDE, banditRoster, raidMode, replayPrefix } from '@samchess/rules';
+import { BANDIT_SIDE, GUARD_SIDE, banditRoster, raidMode, replayPrefix } from '@samchess/rules';
 import type { BattleConfig, BattleState, InjuryHit, Intent, OfficerId, Side } from '@samchess/rules';
 import { unitSumPower } from './power.ts';
 import { applyInjuries, buildingLevel, recoverBenched } from './city.ts';
@@ -547,6 +547,8 @@ export function raidBattleConfig(profile: PlayerProfile): BattleConfig & { human
     seed,
     mode: raidMode(guards.length),
     scenario: 'raid',
+    // 도적은 게임용 AI의 도적 걸음(2026-12-18 기획자) — King은 파수꾼 King으로, 나머지는 그 앞에서 함께 내려온다
+    ai: { [BANDIT_SIDE]: 'raid' },
     ...(wire ? { wire: true } : {}),
     rosters: { P1: toRosterEntries(profile, guards, startedAt), P2: banditRoster(raid.bandits) },
     humanSide: GUARD_SIDE,
@@ -577,6 +579,7 @@ export function resumeRaidConfig({ humanSide, ...config }: RaidSetup['config'], 
   return replayPrefix({
     matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
     humanSide, rosters: config.rosters, deploy: null, humanIntents: intents, ...(config.wire ? { wire: true } : {}),
+    ...(config.ai?.[BANDIT_SIDE] ? { aiStyle: config.ai[BANDIT_SIDE] } : {}),
   });
 }
 

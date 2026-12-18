@@ -756,6 +756,8 @@ function readAiBattle(raw: unknown): AiBattleState | undefined {
   if (Array.isArray(raw.intents)) out.intents = raw.intents.filter((i): i is Intent => isRecord(i) && typeof i.t === 'string') as Intent[];
   if (raw.settledAt !== undefined) out.settledAt = Math.floor(num(raw.settledAt, 0));
   if (raw.cutBy === 'maintenance' || raw.cutBy === 'crash') out.cutBy = raw.cutBy;
+  // 게임용 AI의 성향(2026-12-18) — 여기 없으면 읽을 때마다 버려져 판이 기본 AI로 재생되어 갈린다
+  if (raw.aiStyle === 'defensive' || raw.aiStyle === 'offensive') out.aiStyle = raw.aiStyle;
   // 공성전(2026-10-27) — **여기 없으면 읽을 때마다 버려져** 판이 평범한 AI 대전으로 정산된다(방어 기록도 안 남는다)
   const d = raw.defender;
   if (isRecord(d) && typeof d.uid === 'string' && typeof d.cityName === 'string' && typeof d.squadName === 'string') {

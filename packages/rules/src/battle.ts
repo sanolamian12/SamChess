@@ -285,6 +285,7 @@ export function createBattle(config: BattleConfig): BattleState {
     ...(setup?.goals ? { goals: setup.goals } : {}),
     ...(duels ? { duels: true as const } : {}),
     ...(config.policy ? { policy: config.policy } : {}),
+    ...(config.ai ? { ai: config.ai } : {}),
     ...(raid && config.wire ? { wireRow: RAID_WIRE_ROW } : {}),
     // 튜토리얼에는 배치 · 정찰이 없다 — 자리가 정해져 있어 곧장 시간이 흐른다(데모 판과 같은 시작)
     phase: setup ? 'running' : 'deploy',

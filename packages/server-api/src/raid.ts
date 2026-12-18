@@ -128,6 +128,7 @@ export async function settleRaidAction(uid: string, humanIntents: readonly Inten
     const replay = replayLocalMatch({
       matchId: config.matchId, ...(config.mode ? { mode: config.mode } : {}), scenario: 'raid', seed: config.seed,
       humanSide, rosters: config.rosters, deploy: null, humanIntents, ...(config.wire ? { wire: true } : {}),
+      ...(config.ai?.P2 ? { aiStyle: config.ai.P2 } : {}),
     });
     if (!replay.ok) {
       console.error(`[raid] 재생 실패 — uid=${uid} reason=${replay.reason}`);

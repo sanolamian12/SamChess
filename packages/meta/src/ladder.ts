@@ -21,7 +21,7 @@
  *
  * meta는 시계 · 난수를 안 읽는다 — 시드는 인자로 받는다.
  */
-import { hash32 } from '@samchess/rules';
+import { gameAiStyleFor, hash32 } from '@samchess/rules';
 import type { OfficerId } from '@samchess/rules';
 // `aiBattle.ts`의 정산이 이 모듈을 부르므로 거기서는 타입만 가져온다(모듈 고리)
 import type { AiFail } from './aiBattle.ts';
@@ -157,6 +157,7 @@ export function matchLadder(profile: PlayerProfile, kind: LadderKind, stage: num
     status: 'matched', seed: seed >>> 0, picks, squadId: squad.id,
     foe: { entries: foe.entries, power: foe.power },
     ladder: { kind, stage, ...(foe.policy ? { policy: foe.policy } : {}) },
+    aiStyle: gameAiStyleFor(seed),
   };
   return { ok: true, profile: { ...next, aiBattle: ai }, ai };
 }

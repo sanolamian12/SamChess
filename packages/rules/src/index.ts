@@ -10,6 +10,7 @@ export * from './battle.ts';
 export * from './effects.ts';
 export * from './scripts.ts';
 export * from './ai.ts';
+export * from './gameAi.ts';
 // 일기토 · 설전 AI (GDD §3.11) — 신청 · 수락 · 도망 판단과 측정용 가중치
 export * from './duelAi.ts';
 export * from './replay.ts';

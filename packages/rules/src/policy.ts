@@ -734,7 +734,7 @@ export function chooseRuleTactic(
 // ═══════════════════════════════════════════════════════════════
 
 /** 이 진영이 지키는 성채의 칸들 — 수성전의 성채(`fort.side`가 이 진영). 없으면 빈 목록 */
-function castleOf(state: BattleState, side: Side): Vec2[] {
+export function castleOf(state: BattleState, side: Side): Vec2[] {
   return state.terrain.filter((t) => t.fort?.side === side).map((t) => t.pos);
 }
 

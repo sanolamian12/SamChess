@@ -165,6 +165,8 @@ export function resolvePolicy(profile: PlayerProfile, squad: Squad): DefensePoli
     ...(p.routes ? { routes: p.routes } : {}),
     tactics: p.tactics.filter((r) => tacticRuleUsable(profile, squad, r)),
     skills: p.skills.filter((r) => skillRuleUsable(squad, r)),
+    // 수비군 설정을 한 번도 저장하지 않았다 — 방침 대신 게임용 AI(방어형 · 공격형, 판의 시드로)가 둔다(2026-12-18 기획자)
+    ...(squad.policy ? {} : { auto: true as const }),
   };
 }
 

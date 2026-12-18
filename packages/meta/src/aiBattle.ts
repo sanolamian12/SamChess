@@ -21,7 +21,7 @@
  *
  * meta는 시계 · 난수를 안 읽는다 — 시각과 시드는 인자로 받는다(패를 뽑는 함수도).
  */
-import { REFEREE_INTENTS, countInjuries, countKills, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
+import { REFEREE_INTENTS, countInjuries, countKills, gameAiStyleFor, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
 import type { BattleState, DuelPick, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
 import { makeAiOpponent } from './match.ts';
 import { rosterPower } from './power.ts';
@@ -79,7 +79,7 @@ export function matchAiBattle(
   const ai: AiBattleState = {
     status: 'matched', seed: seed >>> 0,
     picks: picks.map((p) => ({ piece: p.piece, officer: p.officer })),
-    squadId, foe: { entries: foe.entries, power: foe.power },
+    squadId, foe: { entries: foe.entries, power: foe.power }, aiStyle: gameAiStyleFor(seed),
   };
   return { ok: true, profile: { ...profile, aiBattle: ai }, ai };
 }
@@ -160,6 +160,8 @@ function replayInput(ai: AiBattleState, intents: readonly Intent[]) {
     rosters: { P1: ai.entries ?? [], P2: ai.foe.entries }, deploy: ai.deploy ?? null,
     // 공성전 — 수비군의 북군 프리셋을 판에 깐다(어긋나면 기본 배치)
     aiDeploy: ai.defender?.deploy ?? null, humanIntents: intents,
+    // 게임용 AI(2026-12-18) — AI 대전 · AI 단계전의 상대 성향. 공성전 수비군은 방침의 `auto`가 정한다(`openReplay`)
+    ...(ai.aiStyle ? { aiStyle: ai.aiStyle } : {}),
     // 수성전(단계 6) — 방침이 실린 공성전은 성채 판에서 방침대로 둔다. 방침이 없는 옛 판은 그때 규칙 그대로.
     // AI 단계전의 공성전 갈래(2026-12-01)도 같은 판 — 상대는 기본 방침이다
     ...((ai.defender?.policy ?? ai.ladder?.policy)
