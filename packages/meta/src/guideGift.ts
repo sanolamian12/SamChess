@@ -7,6 +7,7 @@
  * | `levelUp` | 도시 Lv2 | 거느린 S급 장수의 카드 3장 — S급 튜토리얼을 했든 안 했든 같고, 이것만으로 바로 강화할 수 있다 |
  * | `firstRaid` | 첫 도적떼(`RaidState.first`)를 치렀다 — 이겼든 졌든 | 철조망 3개 |
  * | `firstForge` | 대장간의 첫 제조를 마치고 축하까지 봤다 | 금화 2 — Lv1 병기 하나 값이다 |
+ * | `cityTour` · `cityTour5` · `cityTour7` · `cityTour9` | 진급 증축(도시 Lv3 · 5 · 7 · 9)으로 커진 곳을 다 둘러봤다(`cityGrown.ts`) | 자재 10 · 철조망 10 · 태학 초기화 무료 1회 · 대장간 초기화 무료 1회 — 「나라에서 내리는 상」(2026-12-18 기획자) |
  *
  * - **보내는 것은 서버다**(`server-api/src/guideGift.ts`) — 우편 한 통을 넣고 여기 `recordGuideGift`로 그 번호를 계정에 적는다. 한 트랜잭션이라 두 번 안 간다.
  * - **받는 것은 우편의 길 그대로다**(`claimMail`) — 받으면 그 줄에 `claimed`가 선다. 우편함의 기록(`mailbox`)은 30일 뒤 걷히므로 그것을 보지 않는다.
@@ -17,6 +18,7 @@
 import { officerById } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import { upgradeChecklist } from './city.ts';
+import { CITY_TOUR_KINDS, cityTourGift, grownAllVisited } from './cityGrown.ts';
 import { forgeOf } from './forge.ts';
 import { MAIL_TTL_MS } from './mail.ts';
 import type { MailReward } from './mail.ts';
@@ -31,9 +33,13 @@ export const WIRE_GIFT = 3;
 export const FORGE_GIFT_GOLD = 2;
 
 /** 선물의 이름 전부 — 화면과 되접기가 이 목록을 훑는다 */
-export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid', 'firstForge'] as const satisfies readonly GuideGiftKind[];
+export const GUIDE_GIFT_KINDS = ['firstWin', 'levelUp', 'firstRaid', 'firstForge', 'cityTour', 'cityTour5', 'cityTour7', 'cityTour9'] as const satisfies readonly GuideGiftKind[];
 
 export interface GuideGiftDue { kind: GuideGiftKind; reward: MailReward; officer?: OfficerId; level?: number }
+
+/** 둘러보기 선물 가운데 보냈고 안 받은 것 — 없으면 `null` */
+export const tourGiftWaiting = (profile: PlayerProfile): GuideGiftKind | null =>
+  CITY_TOUR_KINDS.find((k) => guideGiftWaiting(profile, k)) ?? null;
 
 /** 보냈고 아직 안 받았다 — 메인의 우편 단추가 빛난다 */
 export const guideGiftWaiting = (profile: PlayerProfile, kind: GuideGiftKind): boolean => {
@@ -77,6 +83,12 @@ export function guideGiftDue(profile: PlayerProfile, nowMs?: number): GuideGiftD
   const gold = profile.guideGifts?.firstForge;
   const made = forge.done.length === 1 && !forge.notice?.length;
   if ((gold || made) && unsent(gold, nowMs)) return { kind: 'firstForge', reward: { kind: 'gold', delta: FORGE_GIFT_GOLD } };
+  // 진급 증축으로 커진 곳을 다 둘러봤다 — 「들렀다」는 안내를 들은 기록이라 클라이언트 소유다. 진급 레벨마다 한 번(`cityGrown.ts`)
+  const tourGift = cityTourGift(profile);
+  if (tourGift) {
+    const tour = profile.guideGifts?.[tourGift.kind];
+    if ((tour || grownAllVisited(profile)) && unsent(tour, nowMs)) return tourGift;
+  }
   return null;
 }
 

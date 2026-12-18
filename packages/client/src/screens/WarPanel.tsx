@@ -23,11 +23,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  WAR_POLL_MS, attackSquadOf, grainCost, guideHonor, squadGrainCost, isWarOpen, markGuideSeen, pendingGuide, rewardTier, stewardTier, warAttackView, winPoints,
+  WAR_POLL_MS, attackSquadOf, grainCost, squadGrainCost, isWarOpen, markGuideSeen, pendingGuide, rewardTier, warAttackView, winPoints,
 } from '@samchess/meta';
 import type { MatchOpponent, PlayerProfile, Squad, WarView } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
-import { guideLines, guidesEnabled } from './guideScript.ts';
+import { guideLines, guidesEnabled, guideTierOf } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 import { connectWarBattle } from '../battle/online.ts';
 import type { OnlineTransport } from '../battle/online.ts';
@@ -247,7 +247,7 @@ export function WarInbox({ initial, profile, onChange, at, onBattle, onClose, on
     if (profile.raid?.status === 'pending') { setAskRaid(true); return; }
     void reply(true);
   };
-  const tier = stewardTier(profile.cityLevel);
+  const tier = guideTierOf(profile);
   // 말풍선의 끝은 **고정된 함수**로 — `Steward`는 `onDone`이 바뀌면 닫는 타이머를 다시 건다. App은 자주 다시 그려서(도적떼 시계 등)
   // 매번 새 함수를 넘기면 끝 알림이 영영 안 닫혀 다음 선전포고까지 막았다
   const closeRef = useRef(onClose);
@@ -278,7 +278,7 @@ export function WarInbox({ initial, profile, onChange, at, onBattle, onClose, on
     if (firstCall) {
       return (
         <Steward
-          key={`first-${war.id}`} id="war.call" tier={tier} honor={guideHonor(profile)} lines={guideLines('war.call', profile)} delayMs={300}
+          key={`first-${war.id}`} id="war.call" tier={tier} honor={guideTierOf(profile)} lines={guideLines('war.call', profile)} delayMs={300}
           onRead={() => onChange(markGuideSeen(profile, 'war.call'))} onDone={callDone}
         />
       );

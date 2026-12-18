@@ -12,6 +12,12 @@ import type { GuideGiftDue, GuideGiftKind, MailText, PlayerProfile } from '@samc
 import { mutateProfile } from './profileStore.ts';
 import { pool } from './db.ts';
 
+/** 둘러보기 선물의 제목 */
+const STATE_REWARD: MailText = {
+  ko: '나라에서 내리는 상', en: 'A reward from the realm', es_419: 'Recompensa del reino', it: 'Un premio dal regno',
+  ja: '国から賜る褒美', mn: 'Улсаас олгох шагнал', pt_BR: 'Recompensa do reino', pt_PT: 'Recompensa do reino', zh_Hans: '朝廷赏赐', zh_Hant: '朝廷賞賜',
+};
+
 // 선물 우편은 본문 없이 보상만 보인다 — 할 말은 문관이 한다 (2026-12-17 · 18 기획자)
 const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
   firstWin: {
@@ -58,6 +64,11 @@ const LETTER: Record<GuideGiftKind, { title: MailText; body: MailText }> = {
     },
     body: { ko: '' },
   },
+  // 진급 증축(Lv3 · 5 · 7 · 9)으로 커진 곳을 다 둘러봤다 — 제목은 「나라에서 내리는 상」 하나 (2026-12-18 기획자)
+  cityTour: { title: STATE_REWARD, body: { ko: '' } },
+  cityTour5: { title: STATE_REWARD, body: { ko: '' } },
+  cityTour7: { title: STATE_REWARD, body: { ko: '' } },
+  cityTour9: { title: STATE_REWARD, body: { ko: '' } },
 };
 
 /** 지금 보낼 선물이 있으면 보낸다 — 고친 계정(없으면 그대로), 계정이 없으면 `null` */

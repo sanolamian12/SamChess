@@ -39,6 +39,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
    */
   const EXPECTED = [
     'grain', 'grainAt', 'materials', 'buildings', 'hospitalBusy',
+    // 무료 연구 초기화 · 하루 첫 승리 아이템의 날 · 진급 증축으로 커진 건물(2026-12-18) — 우편 · 정산 · 증축이 적는다
+    'freeResets', 'dailyWinDay', 'grownTour',
     // 대장간 연구(2026-11-28) — 연구 · 취소 · 축하 확인이 서버 경로다. 진열대가 곧 「무엇을 살 수 있나」다
     'forge',
     // 금화와 가챠 배열(2026-09-14, A1) — 로컬 가챠·도시 이름·재설계가 `PUT`으로 금화를 적을 수 있었다
@@ -103,6 +105,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       mailbox: [{ id: 7, exp: T0 + 1, claimed: true }],
       ladder: { field: { stage: 2, foes: [{ town: 'ye', entries: [], power: 900 }] } },
       guideGifts: { firstWin: { at: T0, mail: 4, claimed: true } },
+      freeResets: { academy: 1 }, dailyWinDay: '2026-12-18', grownTour: { level: 3, ids: ['palace'] },
     };
     const greedy: PlayerProfile = {
       ...current,
@@ -123,6 +126,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       // 막아 낸 횟수를 불린다 — 보초병 배치 화면의 머리 줄에 뜬다
       raidWins: 9999,
       raidWire: 99,
+      // 무료 초기화를 불리고, 오늘의 첫 승리를 안 받은 척하고, 둘러볼 곳을 줄여 상을 빨리 받으려 한다 (2026-12-18)
+      freeResets: { academy: 99, forge: 99 }, dailyWinDay: '2000-01-01', grownTour: { level: 3, ids: [] },
       // 태학 연구를 1시간 기다리지 않고 「끝났다」로 적는다 — 개량형으로 싸운다
       academy: { done: [{ level: 1, tactic: 'jeung-pok-plus' as TacticId, doneAt: 0 }] },
       // 금화를 안 쓰고 아이템을 채워 넣는다 — 보관함 상한을 넘겨 쌓는다

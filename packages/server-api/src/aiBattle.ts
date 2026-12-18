@@ -25,6 +25,7 @@ import type { Intent } from '@samchess/rules';
 import { pool } from './db.ts';
 import { appendFight } from './fightLog.ts';
 import { mutateProfile } from './profileStore.ts';
+import { dailyWinStep, insertDailyWinMail } from './dailyWin.ts';
 import { logDefense } from './siege.ts';
 
 export type AiAction<T> =
@@ -126,6 +127,7 @@ export async function settleAiAction(uid: string, humanIntents: readonly Intent[
   Promise<AiAction<{ profile: PlayerProfile; rewards: BattleRewards }>> {
   const now = Date.now();
   let settled: SettledAi | null = null;
+  let daily: string | null = null;
   return mutateProfile<AiAction<{ profile: PlayerProfile; rewards: BattleRewards }>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
     const r = settleAiBattleIntents(profile, humanIntents, now);
@@ -134,12 +136,17 @@ export async function settleAiAction(uid: string, humanIntents: readonly Intent[
       return { next: null, value: rejected(r) };
     }
     settled = r.settled;
-    return { next: r.profile, value: { ok: true, profile: r.profile, rewards: r.rewards } };
+    // 하루 첫 승리의 전투 아이템(2026-12-18) — AI 대전 · 공성전
+    const won = dailyWinStep(r.profile, r.settled.result === 'win', now);
+    daily = won?.item ?? null;
+    const next = won?.profile ?? r.profile;
+    return { next, value: { ok: true, profile: next, rewards: r.rewards } };
   }, {
     // 공성전이면 방어 기록을 **같은 트랜잭션에서** 덧붙인다(GDD §8.8) — 정산과 기록이 갈리지 않는다
     onWrite: async (tx, _prev, next) => {
       const s = settled as SettledAi | null;
       if (s) await logDefense(tx, uid, next, s.ai, s.result, s.intents, 'settled');
+      if (daily) await insertDailyWinMail(tx, uid, daily);
     },
   });
 }

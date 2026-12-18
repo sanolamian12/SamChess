@@ -67,6 +67,8 @@ export const SERVER_OWNED_FIELDS = [
   'surplusCards',
   // 도적떼 — 출몰·정산이 서버 시계로만 일어난다 (GDD §5.11). `farmGuards`는 클라이언트 것이다
   'raid', 'raidWins', 'raidWire',
+  // 무료 연구 초기화 · 하루 첫 승리 아이템을 보낸 날 · 진급 증축으로 커진 건물 (2026-12-18)
+  'freeResets', 'dailyWinDay', 'grownTour',
   // 태학 연구 — 전투의 책략을 바꾼다 (GDD §5.12). `POST /academy/*`만 바꾼다
   'academy',
   // 시장 아이템 — 금화로 산다 (GDD §6.5). `marketCarry`(누가 들고 갈지)는

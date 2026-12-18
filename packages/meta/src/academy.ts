@@ -46,6 +46,7 @@ import {
 import type { TacticData } from '@samchess/data';
 import type { TacticId } from '@samchess/rules';
 import { buildingLevel } from './city.ts';
+import { freeResetsOf, payReset } from './freeReset.ts';
 import { cityBonus, shortenMs } from './cityBonus.ts';
 import { tacticsOf } from './profile.ts';
 import type { AcademyState, MetaResult, PlayerProfile, ReasonParams } from './types.ts';
@@ -280,7 +281,7 @@ export function canResetAcademy(profile: PlayerProfile): MetaResult {
     // 태학이 없으면 그 말이 먼저다 — 「되돌릴 연구가 없다」보다 까닭이 분명하다(2026-11-25 기획자, 장터 내관이 말한다)
     return academyLevel(profile) < 1 ? no('태학을 아직 짓지 않으셨습니다', 'notBuilt') : no('되돌릴 연구가 없습니다', 'nothing');
   }
-  if (profile.gold < ACADEMY_RESET_GOLD) {
+  if (freeResetsOf(profile, 'academy') === 0 && profile.gold < ACADEMY_RESET_GOLD) {
     return no(`금화가 부족합니다 — ${profile.gold}/${ACADEMY_RESET_GOLD}`, 'gold', { have: profile.gold, need: ACADEMY_RESET_GOLD });
   }
   return { ok: true };
@@ -299,7 +300,7 @@ export function applyResetAcademy(profile: PlayerProfile): PlayerProfile {
   // 「태학 레벨까지」로 두면 안 해 본 레벨의 대기까지 10냥으로 건너뛸 수 있었다
   const earned = academyOf(profile).done.length;
   return {
-    ...profile, gold: profile.gold - ACADEMY_RESET_GOLD,
+    ...payReset(profile, 'academy', ACADEMY_RESET_GOLD),
     academy: earned > 0 ? { done: [], instantUntil: earned } : { done: [] },
   };
 }

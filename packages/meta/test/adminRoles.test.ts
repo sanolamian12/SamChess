@@ -19,7 +19,7 @@ import {
 } from '../src/index.ts';
 import type { Adjustment, CsUsage } from '../src/index.ts';
 
-const none: CsUsage = { gold: 0, grain: 0, materials: 0, cards: 0, item: 0, equipment: 0, wire: 0 };
+const none: CsUsage = { gold: 0, grain: 0, materials: 0, cards: 0, item: 0, equipment: 0, wire: 0, academyReset: 0, forgeReset: 0 };
 const used = (u: Partial<CsUsage>): CsUsage => ({ ...none, ...u });
 
 describe('권한 표', () => {
@@ -65,8 +65,8 @@ describe('본문을 보고 권한을 정한다', () => {
 
 describe('CS 상한', () => {
   it('한 번 상한은 관리자의 1/10(내림, 최소 1), 하루는 × 5 — 기획 표 그대로', () => {
-    assert.deepEqual(CS_LIMITS, { gold: 10_000, grain: 10_000, materials: 1_000, cards: 10, item: 9, equipment: 1, wire: 9 });
-    assert.deepEqual(CS_DAILY_LIMITS, { gold: 50_000, grain: 50_000, materials: 5_000, cards: 50, item: 45, equipment: 5, wire: 45 });
+    assert.deepEqual(CS_LIMITS, { gold: 10_000, grain: 10_000, materials: 1_000, cards: 10, item: 9, equipment: 1, wire: 9, academyReset: 1, forgeReset: 1 });
+    assert.deepEqual(CS_DAILY_LIMITS, { gold: 50_000, grain: 50_000, materials: 5_000, cards: 50, item: 45, equipment: 5, wire: 45, academyReset: 5, forgeReset: 5 });
     for (const k of Object.keys(ADJUST_LIMITS) as (keyof CsUsage)[]) assert.equal(CS_DAILY_LIMITS[k], CS_LIMITS[k] * CS_DAILY_FACTOR);
   });
 

@@ -491,7 +491,8 @@ export function GuideReplay({ shelves, titleOf, onPick, onClose, initial }: {
  * - **빤한 것은 말하지 않는다** — 이름 변경 판에서 같은 이름이라 [변경한다]가 막힌 것처럼, 그 판에 들어온 까닭으로 알 수 있는 것은
  *   부르는 쪽이 `text`를 `null`로 둔다(단추만 막는다).
  */
-/** 지금 계정의 도시 레벨 — `App`이 계정을 받을 때마다 적는다(`setSayLevel`). 계정을 안 받는 화면(장수 카드 · 로그인)의 `Say`가 이것으로 옷을 고른다 */
+/** 지금 계정의 도시 레벨 — `App`이 계정을 받을 때마다 적는다(`setSayLevel`). 계정을 안 받는 화면(장수 카드 · 로그인)의 `Say`가 이것으로 옷을 고른다.
+ * 옷의 레벨(`rankLevel`)이라 진급 축하를 듣기 전에는 앞 단이다 — `Say`에 넘긴 도시 레벨도 이 값을 넘지 않는다 (2026-12-18) */
 let sayLevel = 1;
 export const setSayLevel = (level: number): void => { sayLevel = level; };
 
@@ -553,7 +554,7 @@ export function Say({ text, who = 'steward', level, name, code, repeat = false }
   return (
     <Steward
       key={shown.seq}
-      tier={stewardTierOf(level ?? sayLevel)}
+      tier={stewardTierOf(Math.min(level ?? sayLevel, sayLevel))}
       speaker={who}
       say={name}
       sayCode={code}

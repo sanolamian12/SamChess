@@ -7,6 +7,7 @@ import { applyBattleResult } from '@samchess/meta';
 import type { BattleOutcome, BattleRewards, PlayerProfile } from '@samchess/meta';
 import { carriedOf, settleCarried } from '@samchess/meta';
 import { readBan } from './ban.ts';
+import { dailyWinStep, insertDailyWinMail } from './dailyWin.ts';
 import { mutateProfile } from './profileStore.ts';
 
 export type SettleResult =
@@ -20,17 +21,25 @@ export async function settleOutcome(
   // 온라인 대전은 재접속 · 좌석 예약이 `onAuth`를 다시 안 불러 끝까지 돌고, 끝나면 `/internal/battle-result`(서버 간
   // 비밀)로 여기 온다. 판은 끝까지 두되 반영은 여기서 거절한다 — 대전 서버는 실패를 로그로만 남긴다(`economy.ts`).
   if (await readBan(uid)) return { ok: false, status: 403, reason: 'account_banned' };
+  // 하루 첫 승리의 전투 아이템(2026-12-18) — 날을 적는 것과 우편이 같은 트랜잭션이다
+  let daily: string | null = null;
   return mutateProfile<SettleResult>(uid, (profile) => {
+    daily = null;
     if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
     try {
       const applied = applyBattleResult(profile, outcome, seed);
       // **판이 끝났다 — 들고 나간 것을 내려놓는다** (2026-09-23, GDD §6.5).
       // 액티브든 패시브든 **참전 자체가 소모**라 돌아오는 것이 없다. 그래서
       // 「누가 썼나」를 여기까지 나를 필요도 없다 — 규칙 쪽에서 닫았다(`settleCarried` 주석).
-      const next = settleCarried(applied.profile, true, carriedOf(outcome.opponent));
+      const carried = settleCarried(applied.profile, true, carriedOf(outcome.opponent));
+      const won = dailyWinStep(carried, outcome.result === 'win', outcome.at);
+      daily = won?.item ?? null;
+      const next = won?.profile ?? carried;
       return { next, value: { ok: true, profile: next, rewards: applied.rewards } };
     } catch (e) {
       return { next: null, value: { ok: false, status: 400, reason: e instanceof Error ? e.message : 'invalid outcome' } };
     }
+  }, {
+    onWrite: async (tx) => { if (daily) await insertDailyWinMail(tx, uid, daily); },
   });
 }

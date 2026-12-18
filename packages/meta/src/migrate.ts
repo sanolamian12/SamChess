@@ -171,6 +171,12 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   if (Number.isSafeInteger(raw.raidWins) && (raw.raidWins as number) > 0) profile.raidWins = raw.raidWins as number;
   // 철조망(2026-12-14) — 더해지기만 해서 버전을 안 올린다. **여기 없으면 읽을 때마다 산 것이 사라진다**
   if (Number.isSafeInteger(raw.raidWire) && (raw.raidWire as number) > 0) profile.raidWire = raw.raidWire as number;
+  // 무료 연구 초기화 · 하루 첫 승리 · 진급 증축으로 커진 건물(2026-12-18) — **여기 없으면 읽을 때마다 버려진다**
+  const free = readFreeResets(raw.freeResets);
+  if (free) profile.freeResets = free;
+  if (typeof raw.dailyWinDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyWinDay)) profile.dailyWinDay = raw.dailyWinDay;
+  const tour = readGrownTour(raw.grownTour);
+  if (tour) profile.grownTour = tour;
   // AI 대전(2026-10-15) — **여기 없으면 서버가 읽을 때마다 버려 같은 판을 다시 정산할 수 있게 된다**
   const aiBattle = readAiBattle(raw.aiBattle);
   // v8 이하의 판은 옛 칸으로 싸우던 판 — 부대가 버려졌으니 부대 없이 나간 판(`null`)이다
@@ -1034,3 +1040,22 @@ const num = (v: unknown, fallback: number): number =>
 
 const clampInt = (v: number, lo: number, hi: number): number =>
   Math.min(hi, Math.max(lo, Math.floor(v)));
+
+/** 무료 연구 초기화 — 양의 정수만 남긴다 */
+function readFreeResets(raw: unknown): PlayerProfile['freeResets'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: NonNullable<PlayerProfile['freeResets']> = {};
+  for (const k of ['academy', 'forge'] as const) if (Number.isSafeInteger(r[k]) && (r[k] as number) > 0) out[k] = r[k] as number;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** 진급 증축으로 커진 건물 — 아는 건물만 */
+function readGrownTour(raw: unknown): PlayerProfile['grownTour'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as { level?: unknown; ids?: unknown };
+  if (!Number.isInteger(r.level) || !Array.isArray(r.ids)) return undefined;
+  const known = new Set<string>(BUILDINGS.map((b) => b.id));
+  const ids = r.ids.filter((id): id is BuildingId => typeof id === 'string' && known.has(id));
+  return { level: r.level as number, ids };
+}

@@ -63,7 +63,7 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
+import { CITY_TOUR_KINDS, buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
@@ -75,7 +75,7 @@ import { formatCountdown } from './raidText.ts';
 import type { ExtBuildingId, PlaceId } from './backdrop.ts';
 import { CreditsLayer, ScreenChrome } from './ScreenChrome.tsx';
 import { CityPan } from './CityPan.tsx';
-import { guidesEnabled } from './guideScript.ts';
+import { guidesEnabled, guideTierOf } from './guideScript.ts';
 import { useDefenseNews } from './HeadTools.tsx';
 import { useCue, useGuide } from './useGuide.tsx';
 import { useGuideGift } from './useGuideGift.ts';
@@ -89,7 +89,6 @@ import { Steward } from './Steward.tsx';
 import { WarSticker } from './WarPanel.tsx';
 import { forgeCallKeys, markForgeCalled } from './forgeSeen.ts';
 import { academyCallKeys, markAcademyCalled } from './academySeen.ts';
-import { stewardTier } from '@samchess/meta';
 
 /** 그림(`main-*.jpg`)의 실제 픽셀 크기. `preserveAspectRatio`가 `cover`와 같은
     규칙으로 자르려면 SVG `viewBox`가 이 크기와 같아야 한다. */
@@ -368,7 +367,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   // 안내의 선물 (2026-12-17 기획자) — 첫 증축의 자재 · 첫 강화의 S급 카드 · 첫 도적떼의 철조망. 메인에 오면 서버에 보내 달라고 하고 우편으로 온다.
   // 그 뒤의 말(`city.gift` · `level.gift` · `wire.gift`)이 우편함을 가리킨다. 철조망만 마을에서도 보낸다
   const due = guidesEnabled() && !nextTourStop(profile) ? guideGiftDue(profile, Date.now())?.kind ?? null : null;
-  const giftFailed = useGuideGift(profile, onChange, at === 'core' || due === 'firstRaid' ? due : null);
+  const giftFailed = useGuideGift(profile, onChange, at === 'core' || due === 'firstRaid' || (due !== null && CITY_TOUR_KINDS.includes(due)) ? due : null);
   // [마을로]는 첫 강화를 마친 뒤에 보인다 (2026-12-17 기획자). 선물을 못 보냈으면(서버가 안 닿는다) 감추지 않는다 — 길이 막힌다
   const held = guidesEnabled() && !giftFailed && townHeld(profile);
 
@@ -700,7 +699,7 @@ export function ForgeCall({ profile }: { profile: PlayerProfile }): React.JSX.El
   return (
     <Steward
       key={calling.join('|')}
-      tier={stewardTier(profile.cityLevel)}
+      tier={guideTierOf(profile)}
       speaker="blacksmith"
       say="forgeReady"
       waitPopups
@@ -729,7 +728,7 @@ export function AcademyCall({ profile }: { profile: PlayerProfile }): React.JSX.
   return (
     <Steward
       key={calling.join('|')}
-      tier={stewardTier(profile.cityLevel)}
+      tier={guideTierOf(profile)}
       speaker="school"
       say="academyReady"
       waitPopups

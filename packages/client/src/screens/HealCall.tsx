@@ -7,8 +7,9 @@
  * 치료 중이던 장수가 다시 다친 채(치료가 무효가 된 경우)로 바뀌었으면 말하지 않는다. 같은 순간 끝난 장수들은 한 말에 이름을 잇는다.
  */
 
+import { guideTierOf } from './guideScript.ts';
 import { useEffect, useState } from 'react';
-import { isHealing, isInjured, stewardTier } from '@samchess/meta';
+import { isHealing, isInjured } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import type { PlayerProfile } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
@@ -46,7 +47,7 @@ export function HealCall({ profile }: { profile: PlayerProfile }): React.JSX.Ele
   return (
     <Steward
       key={head.join('|')}
-      tier={stewardTier(profile.cityLevel)}
+      tier={guideTierOf(profile)}
       speaker="doctor"
       say="healDone"
       waitPopups

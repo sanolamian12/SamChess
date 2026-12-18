@@ -36,6 +36,8 @@ import type { BattlePhase, OfficerId, Side } from '@samchess/rules';
 export type Adjustment =
   /** `wire`는 철조망(`PlayerProfile.raidWire`) — 안내의 첫 도적떼 선물이 우편으로 준다 (2026-12-17) */
   | { kind: 'gold' | 'grain' | 'materials' | 'wire'; delta: number }
+  /** 무료 연구 초기화(`PlayerProfile.freeResets`) — 도시 Lv7 · Lv9 둘러보기 선물이 우편으로 준다 (2026-12-18) */
+  | { kind: 'academyReset' | 'forgeReset'; delta: number }
   | { kind: 'cards'; officer: string; delta: number }
   | { kind: 'item'; item: string; delta: number }
   /**
@@ -58,7 +60,7 @@ export const AI_BATTLES_MAX = 100;
 
 /** 한 번에 움직일 수 있는 양 — 오타 하나(0을 셋 더 친 것)가 경제를 흔들지 않게 */
 export const ADJUST_LIMITS = {
-  gold: 100_000, grain: 100_000, materials: 10_000, cards: 100, item: 99, equipment: 10, wire: 99,
+  gold: 100_000, grain: 100_000, materials: 10_000, cards: 100, item: 99, equipment: 10, wire: 99, academyReset: 10, forgeReset: 10,
 } as const;
 
 const equipmentById = new Map(EQUIPMENT.map((e) => [e.id, e]));
@@ -133,7 +135,7 @@ export function parseAdjustment(body: unknown): Adjustment | string {
       ? v as number : null;
 
   switch (b['kind']) {
-    case 'gold': case 'grain': case 'materials': case 'wire': {
+    case 'gold': case 'grain': case 'materials': case 'wire': case 'academyReset': case 'forgeReset': {
       const delta = int(b['delta'], ADJUST_LIMITS[b['kind']], true);
       return delta === null ? `delta는 0이 아닌 정수 · 절댓값 ${ADJUST_LIMITS[b['kind']]} 이하` : { kind: b['kind'], delta };
     }
@@ -191,6 +193,15 @@ export function applyAdjustment(profile: PlayerProfile, adj: Adjustment, nowMs: 
       const next = raidWireOf(profile) + adj.delta;
       if (next < 0) throw new Error(`철조망이 모자라다 — 지금 ${raidWireOf(profile)}, 거두려는 양 ${-adj.delta}`);
       return { ...profile, raidWire: next };
+    }
+    case 'academyReset': case 'forgeReset': {
+      const key = adj.kind === 'academyReset' ? 'academy' : 'forge';
+      const next = (profile.freeResets?.[key] ?? 0) + adj.delta;
+      if (next < 0) throw new Error(`무료 연구 초기화가 모자라다 — 지금 ${profile.freeResets?.[key] ?? 0}`);
+      const { [key]: _drop, ...others } = profile.freeResets ?? {};
+      const free = next > 0 ? { ...others, [key]: next } : others;
+      const { freeResets: _old, ...rest } = profile;
+      return Object.keys(free).length > 0 ? { ...rest, freeResets: free } : rest;
     }
     case 'grain': {
       const next = profile.grain + adj.delta;
@@ -480,6 +491,7 @@ export const CS_DAILY_LIMITS = Object.fromEntries(CS_LIMIT_KINDS.map((k) => [k, 
 
 export const CS_LIMIT_LABELS: Record<CsLimitKind, string> = {
   gold: '금화', grain: '군량', materials: '건축 자재', cards: '장수 카드', item: '시장 아이템', equipment: '병기', wire: '철조망',
+  academyReset: '태학 연구 초기화(무료)', forgeReset: '대장간 연구 초기화(무료)',
 };
 
 const zeroUsage = (): CsUsage => Object.fromEntries(CS_LIMIT_KINDS.map((k) => [k, 0])) as CsUsage;

@@ -32,6 +32,7 @@ import { applyAdjustment, parseAdjustment } from './admin.ts';
 import type { Adjustment } from './admin.ts';
 import { grainCap } from './city.ts';
 import { claimGuideGift } from './guideGift.ts';
+import { marketCapacity, marketOwnedCount } from './market.ts';
 import { ownedOfficers, poolSeatsFree } from './profile.ts';
 import type { MailboxEntry, MetaResult, PlayerProfile } from './types.ts';
 
@@ -211,6 +212,20 @@ export function mailSeatCheck(profile: PlayerProfile, mail: Mail): Extract<MetaR
 }
 
 /**
+ * 우편의 **전투 아이템 · 병기**가 장터 보관함에 들어갈 자리가 있는가 (2026-12-18 기획자 — 하루 첫 승리의 아이템). 없으면 [받기]가
+ * 막히고 「보관함의 물건을 써서 자리를 비워 달라」고 한다 — 우편은 그대로 남는다(만료는 제때). 화면의 [받기]도 이것을 본다.
+ */
+export function mailRoomCheck(profile: PlayerProfile, mail: Mail): Extract<MetaResult, { ok: false }> | { ok: true } {
+  const need = mail.rewards.reduce((n, r) => n + (r.kind === 'item' ? r.delta : r.kind === 'equipmentGrant' ? r.count : 0), 0);
+  if (need <= 0) return { ok: true };
+  const free = Math.max(0, marketCapacity(profile) - marketOwnedCount(profile));
+  if (need > free) {
+    return { ok: false, reason: `보관함에 자리가 모자랍니다 — ${free}/${need}칸`, code: 'mail.noRoom', params: { free, need } };
+  }
+  return { ok: true };
+}
+
+/**
  * 받는다 — 보상을 계정에 넣고 「받았다」를 적는다. **`profile`은 서버 시계로 정산된 값이어야 한다**(군량 상한이
  * 정산된 군량 위에서 서야 한다 — `mutateProfile`이 그렇게 넘긴다).
  *
@@ -226,6 +241,8 @@ export function claimMail(profile: PlayerProfile, mail: Mail, nowMs: number):
   // 새 장수의 카드는 궁궐에 빈자리가 있어야 받는다 (2026-11-24 기획자) — 못 받으면 우편은 그대로 남는다(만료는 제때)
   const seat = mailSeatCheck(profile, mail);
   if (!seat.ok) return seat;
+  const room = mailRoomCheck(profile, mail);
+  if (!room.ok) return room;
 
   const grainLost = mailGrainLoss(profile, mail);
   let next = profile;

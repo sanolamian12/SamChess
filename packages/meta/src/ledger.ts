@@ -41,11 +41,11 @@ import type { Adjustment } from './admin.ts';
  */
 export type LedgerGroup =
   | 'gold' | 'grain' | 'materials' | 'cityLevel'
-  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire';
+  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset';
 
 export const LEDGER_GROUPS: readonly LedgerGroup[] = [
   'gold', 'grain', 'materials', 'cityLevel',
-  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire',
+  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset',
 ];
 
 /** 감시하는 값 — 평평한 표. 0인 칸은 없다(없는 것과 0을 같게 본다) */
@@ -69,6 +69,9 @@ export function ledgerValues(p: PlayerProfile): LedgerValues {
   put('cityLevel', p.cityLevel);
   put('surplus', p.surplusCards);
   put('wire', p.raidWire);
+  // 무료 연구 초기화(2026-12-18) — 우편 · 관리자 지급으로만 는다
+  put('reset.academy', p.freeResets?.academy);
+  put('reset.forge', p.freeResets?.forge);
   for (const [id, n] of Object.entries(p.cards ?? {})) put(`cards.${id}`, n);
   for (const [id, inst] of Object.entries(p.roster ?? {})) {
     put(`pool.${id}`, 1);

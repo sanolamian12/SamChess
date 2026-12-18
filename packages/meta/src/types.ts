@@ -373,6 +373,21 @@ export interface PlayerProfile {
    */
   raidWire?: number;
   /**
+   * **무료 연구 초기화** (2026-12-18 기획자 — 도시 Lv7 · Lv9 둘러보기 선물) — 있으면 태학 · 대장간의 [연구 초기화]가 금화 대신 이것을 하나 쓴다.
+   * **서버 소유다**(`SERVER_OWNED_FIELDS`) — 우편 · 관리자 지급으로만 는다.
+   */
+  freeResets?: { academy?: number; forge?: number };
+  /**
+   * **하루 첫 승리의 전투 아이템을 보낸 날** (2026-12-18 기획자, `dailyWin.ts`) — `raidDay`의 날짜. 같은 날에는 다시 안 보낸다.
+   * **서버 소유다** — 정산이 적는다.
+   */
+  dailyWinDay?: string;
+  /**
+   * **이번 진급 증축(도시 Lv3 · 5 · 7 · 9)으로 커진 건물** (2026-12-18 기획자, `cityGrown.ts`) — 증축이 고른 건물을 적어 둔다.
+   * 다음 증축이면 `level`이 도시 레벨과 어긋나 저절로 닫힌다. **서버 소유다** — 증축이 적는다.
+   */
+  grownTour?: { level: number; ids: BuildingId[] };
+  /**
    * **진행 중인 AI 대전** (2026-10-15) — 끊겨도 같은 자리에서 이어 두고, 같은 판을 두 번 정산하지 못하게 한다.
    * 없으면 서버에 적힌 AI 대전이 없다. **서버 소유다**(`SERVER_OWNED_FIELDS`) — `aiBattle.ts` 머리말.
    */
@@ -460,7 +475,7 @@ export interface ForgeState {
 /** 도적떼의 걸음. 앞의 둘이 「살아 있는」 상태다 (`raidActive()`) */
 export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'surrendered';
 
-export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge';
+export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge' | 'cityTour' | 'cityTour5' | 'cityTour7' | 'cityTour9';
 /** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
 export interface GuideGift { at: number; mail: number; claimed?: true; officer?: OfficerId; level?: number }
 

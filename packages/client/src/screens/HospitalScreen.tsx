@@ -45,8 +45,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
   freeRooms, hospitalRooms, hospitalWards,
-  isHealing, isInjured, buildingLevel,
+  isHealing, isInjured, buildingLevel, guideCue, pendingGuide,
 } from '@samchess/meta';
+import { useCue, useGuide } from './useGuide.tsx';
+import { cueSelect } from './guideScript.ts';
 import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { CityActionRejected, healOnServer } from '../meta/city.ts';
@@ -68,9 +70,9 @@ import { OfficerDetailModal } from './OfficerDetail.tsx';
 import { OfficerPickModal } from './OfficerListScreen.tsx';
 import { HeadPanel } from './HeadPanel.tsx';
 import { stripBackArrow } from './RankingCommon.tsx';
+import { offlineSay } from '../meta/storage.ts';
 
 /** 입원실 줄은 늘 다섯 — 병원 최고 Lv5 = 치료실 다섯. 못 연 줄은 「레벨 N 해금」으로 가린다(농지 보초병 배치와 같은 결) */
-import { offlineSay } from '../meta/storage.ts';
 const ROWS = 5;
 
 /** 다시 그리는 주기 — 표기가 분 단위라 초마다 그릴 까닭이 없다. 판정엔 안 쓴다 */
@@ -133,6 +135,13 @@ export function HospitalScreen({ profile, onBack, onChange }: {
       }
     })();
   };
+
+  // 의원의 말 — 병원 · 입원실 두 걸음마다 다르다 (2026-12-18 기획자, 첫 병원). 고르기 · 장수 상세가 떠 있으면 기다린다
+  const guideAt = admitView ? 'hospitalWard' as const : 'building' as const;
+  const guideCtx = { building: 'hospital' };
+  const guide = useGuide(profile, onChange, pendingGuide(profile, guideAt, guideCtx), `hospital-${guideAt}`, {}, picking || cardOf !== null || busy);
+  const cue = picking || cardOf ? null : guideCue(profile, guideAt, guideCtx);
+  useCue(cue, cueSelect(profile, cue));
 
   /** 입원 — 서버가 방을 잡는다(고르기 판은 고르는 순간 닫혔다) */
   const admit = (id: OfficerId): void => run(() => healOnServer(id));
@@ -297,6 +306,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
         <OfficerDetailModal profile={profile} officer={cardOf} onChange={onChange} onClose={() => setCardOf(null)} />
       )}
 
+      {guide.node}
       <BusyVeil busy={busy} scene="hospital" />
     </ScreenChrome>
   );

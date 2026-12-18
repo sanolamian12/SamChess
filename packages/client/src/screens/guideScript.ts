@@ -11,10 +11,12 @@
  */
 
 import {
-  BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, guideHonor,
+  BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour,
   officerLevelCap, poolCap, WAR_ANSWER_MS,
   FORGE_GIFT_GOLD, firstForged, researchLesson, forgeOf, forgeResearchMs, academyOf, researchMs, skillsTabOpen, tacticsTabOpen,
+  ROOM_CYCLE_MS, cityGrown, hospitalRooms, tourGiftWaiting, CITY_TOUR_GIFTS, DAILY_WIN_CITY_LEVEL, freeRooms, grainCap, guideRankLevel, isHealing, isInjured, stewardTier,
 } from '@samchess/meta';
+import type { BuildingId } from '@samchess/data';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
 import { OFFICERS, itemById, skillById } from '@samchess/data';
 import { pickOfficerNameById, pickTacticNameById } from '../i18n/story.ts';
@@ -178,6 +180,12 @@ export const SPOT_SELECTOR = {
   forgedItem: '',
   researchRow: '',
   knownTactic: '',
+  // 시나리오 10 · 새로 커진 곳 · 첫 병원 (2026-12-18) — 증축 판의 [증축한다] · 농지의 시간당 군량 · 병원의 현황 칸 · 입원실
+  farmRate: '.frm-rate',
+  admitDoor: '[data-action="admit"]',
+  hospStatus: '.hsp-status .bst-side',
+  wardHead: '.hsp-head',
+  wardBed: first('.hsp-wrow[data-state="empty"]'),
 } as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
 
@@ -230,14 +238,42 @@ const upgradeRow = (...ids: string[]): string => ids.map((b) => `.cty-up-row[dat
 
 const honorOf = (honor: GuideHonor): string => t(`guide.honor.${honor}` as StringKey);
 
+/**
+ * **옷 · 호칭의 도시 레벨** (2026-12-18 기획자) — 진급 축하를 메인에서 듣기 전에는 앞 단(`guideRankLevel`). 안내가 꺼진 자동화 브라우저는
+ * 축하를 안 들으므로 도시 레벨 그대로다
+ */
+export const rankLevel = (profile: PlayerProfile): number => (guidesEnabled() ? guideRankLevel(profile) : profile.cityLevel);
+/** 이 안내에 설 옷의 단 — 진급 축하(`city.lvN`)는 바로 그 새 옷으로 말한다 */
+export const guideTierOf = (profile: PlayerProfile, id?: GuideId): GuideHonor => {
+  const promo = id ? /^city\.lv(\d+)$/.exec(id) : null;
+  return stewardTier(promo ? Math.max(Number(promo[1]), rankLevel(profile)) : rankLevel(profile));
+};
+
+/** 이번 증축으로 커진 곳의 이름 — 데이터의 건물 차례로 「 · 」 */
+const grownNames = (ids: readonly BuildingId[]): string => ids.map((b) => t(`place.${b}` as StringKey)).join(' · ');
+/** 메인에서 커진 곳을 비춘다 — 성 안 건물의 자리, 마을의 것이 있으면 [마을로]도 */
+const grownSelect = (ids: readonly BuildingId[]): string => [
+  ...ids.filter((b) => !(GUIDE_BUILDINGS as readonly string[]).includes(b)).map((b) => `.city-hot[data-place="${b}"]`),
+  ...(ids.some((b) => (GUIDE_BUILDINGS as readonly string[]).includes(b)) ? [SPOT_SELECTOR.gate] : []),
+].join(', ');
+
 /** 안내 하나의 마디들 — 계정 값(호칭 · 도시 이름 · 레벨 상한)을 넣어 지금 언어로 만든다 */
 export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineOpts = {}): GuideLine[] {
-  const honor = honorOf(guideHonor(profile));
+  const honor = honorOf(guideTierOf(profile, id));
   /** 이끄는 마디 — 다시 듣기에는 빠진다. `tour`는 둘러보는 중에만 */
   const go = (...lines: GuideLine[]): GuideLine[] => (opts.replay ? [] : lines);
   const tour = (...lines: GuideLine[]): GuideLine[] => (opts.tour && !opts.replay ? lines : []);
   const toBack: GuideLine = { text: t('guide.nav.back'), spot: 'backBtn' };
   const toCity: GuideLine = { text: t('guide.nav.city'), spot: 'homeBtn' };
+  /** 진급의 둘러보기 — 커진 곳을 짚고, 다 둘러보면 나라에서 내릴 상을 미리 말한다(다음 증축을 하면 닫히므로) */
+  const tourLines = (lv: number): GuideLine[] => {
+    const grown = cityGrown(profile);
+    if (grown.length === 0 || !CITY_TOUR_GIFTS[lv]) return [];
+    return [
+      { text: t('guide.city.lv3.grown', { list: grownNames(grown) }), ...(opts.replay ? {} : { spot: 'built' as const, select: grownSelect(grown) }) },
+      { text: t(`guide.city.tour.${lv}` as StringKey) },
+    ];
+  };
   switch (id) {
     case 'main.intro':
       return [
@@ -411,7 +447,9 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         { text: t('guide.city.lv2.1', { honor }) },
         { text: t('guide.city.lv2.2'), ...(opts.replay ? {} : { spot: 'cityLv' as const }) },
       ];
+    // 둘째 증축의 진급 (2026-12-18 기획자) — 새 옷으로 진급을 알리고, 이번에 커진 곳을 둘러보시면 상이 있다
     case 'city.lv3':
+      return [{ text: t('guide.city.promote.3') }, ...tourLines(3)];
     case 'city.lv5':
     case 'city.lv7':
     case 'city.lv9': {
@@ -423,7 +461,8 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         { text: t('guide.city.grow', { lv: officerLevelCap(profile) }), spot: 'palace' },
       ];
       if (id === 'city.lv9') lines.push({ text: t('guide.city.lv9.emperor') });
-      return lines;
+      // 진급 증축마다 커진 곳 둘러보기와 그 상 (2026-12-18 기획자)
+      return [...lines, ...tourLines(lv)];
     }
     case 'town.open':
       return [{ text: t('guide.town.open.1'), spot: 'gate' }];
@@ -484,6 +523,53 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         ...UPGRADE_TALK.map((b): GuideLine => ({ text: t(`guide.upgrade.pick.${b}` as StringKey), ...(opts.replay ? {} : { spot: 'upgradeRow' as const, select: upgradeRow(b === 'farm2' ? 'farm' : b), ...(b.startsWith('farm') ? { home: true } : {}) }) })),
         ...go({ text: t('guide.upgrade.pick.go'), spot: 'upgradeRow', select: upgradeRow('farm', 'forge', 'academy') }),
       ];
+    // ── 시나리오 10 — 둘째 증축 · 새로 커진 곳 둘러보기 · 첫 병원 (2026-12-18 기획자) ──
+    case 'upgrade.palace':
+      return [
+        { text: t('guide.upgrade.palace.1'), ...(opts.replay ? {} : { spot: 'upgradeRow' as const, select: upgradeRow('palace') }) },
+        { text: t('guide.upgrade.palace.2', { n: UPGRADE_PICKS - 1 }), ...(opts.replay ? {} : { spot: 'upgradeRow' as const, select: '.cty-up-row:not([data-forced]):not([data-maxed="1"]) .nm' }) },
+      ];
+    case 'city.promoted':
+      return [{ text: t('guide.city.promoted.1'), spot: 'homeBtn' }];
+    case 'grown.palace':
+      return [
+        { text: t('guide.grown.palace.1', { n: poolCap(profile) }), spot: 'poolMark' },
+        { text: t('guide.grown.palace.2', { lv: officerLevelCap(profile) }), spot: 'officersDoor' },
+      ];
+    case 'grown.barracks':
+      // 하루 첫 승리의 전투 아이템은 도시 Lv3부터 — 그 둘러보기에서만 알린다 (2026-12-18 기획자)
+      return [
+        { text: t('guide.grown.barracks.1', { n: grainCap(profile) }), spot: 'barGrain' },
+        ...(profile.cityLevel === DAILY_WIN_CITY_LEVEL ? [{ text: t('guide.grown.barracks.2') }, { text: t('guide.grown.barracks.3') }] : []),
+      ];
+    case 'grown.market':
+      return [{ text: t('guide.grown.market.1') }, ...go({ text: t('guide.grown.market.2'), spot: 'itemsDoor' })];
+    case 'grown.academy':
+    case 'grown.forge':
+      return [{ text: t(`guide.${id}.1`) }, ...go({ text: t(id === 'grown.forge' ? 'guide.building.forge.3' : 'guide.building.academy.3'), spot: 'researchDoor' })];
+    case 'grown.farm': {
+      const n = buildingLevel(profile, 'farm');
+      return [{ text: t('guide.grown.farm.1', { n: grainPerHour(profile) }), spot: 'farmRate' }, { text: t('guide.grown.farm.2', { n }), spot: 'guardsOpen' }];
+    }
+    case 'grown.hospital':
+      return [{ text: t('guide.grown.hospital.1', { n: hospitalRooms(profile) }) }];
+    case 'hospital.ward': {
+      const now = Date.now();
+      const waiting = Object.values(profile.roster).some((o) => isInjured(o, now) && !isHealing(o, now));
+      const bed = freeRooms(profile, now) > 0 && !opts.replay ? { spot: 'wardBed' as const } : {};
+      return [
+        { text: t('guide.hospital.ward.1'), ...(opts.replay ? {} : { spot: 'wardHead' as const }) },
+        { text: t('guide.hospital.ward.2', { n: HEAL_MS / 60_000, m: (ROOM_CYCLE_MS - HEAL_MS) / 60_000 }) },
+        { text: t(waiting ? 'guide.hospital.ward.admit' : 'guide.hospital.ward.later'), ...bed },
+      ];
+    }
+    case 'grown.gift': {
+      // 와 있는 상 — 다시 듣기에서는 지금 레벨의 것
+      const kind = tourGiftWaiting(profile);
+      const lv = Number(Object.entries(CITY_TOUR_GIFTS).find(([, g]) => g.kind === kind)?.[0] ?? profile.cityLevel);
+      const key = CITY_TOUR_GIFTS[lv] ? `guide.grown.gift.${lv}` : 'guide.grown.gift.3';
+      return [{ text: t('guide.grown.gift.1', { honor }) }, { text: t(key as StringKey), spot: 'mail' }];
+    }
     case 'city.upgraded':
       return [{ text: t('guide.city.upgraded.1'), spot: 'homeBtn' }];
     case 'level.gift':
@@ -569,8 +655,14 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         { text: t('guide.building.farm.2'), spot: 'guardsDoor' },
         { text: t('guide.building.farm.3') },
       ];
+    // 첫 병원 (2026-12-18 기획자) — 무엇을 하는 곳 · 위 판의 두 칸 · 저절로 안 낫는다 · [입원시키기]
     case 'building.hospital':
-      return [{ text: t('guide.building.hospital.1') }, { text: t('guide.building.hospital.2', { n: HEAL_MS / 60_000 }) }];
+      return [
+        { text: t('guide.building.hospital.1') },
+        { text: t('guide.building.hospital.panel'), ...(opts.replay ? {} : { spot: 'hospStatus' as const }) },
+        { text: t('guide.building.hospital.2') },
+        ...go({ text: t('guide.building.hospital.go'), spot: 'admitDoor' }),
+      ];
     // ── 시나리오 7 ~ 9 — 첫 대장간 · 첫 태학 · 장터의 초기화 (2026-12-17 기획자) ──
     case 'building.forge':
     case 'building.academy':
@@ -845,7 +937,7 @@ export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
   'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
   'card.emperor', 'collection.cardRegister', 'collection.cardComplete', 'storage.pick', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
   'defense.list', 'war.call', 'war.inbox',
-  'upgrade.pick', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick', 'card.research',
+  'upgrade.pick', 'upgrade.palace', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick', 'card.research',
 ]);
 
 /** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */

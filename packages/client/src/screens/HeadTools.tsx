@@ -14,7 +14,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, defenseHeld, garrisonOf, guideHonor, guideShelves, markGuideSeen, pendingGuide, stewardTier } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, defenseHeld, garrisonOf, guideShelves, markGuideSeen, pendingGuide } from '@samchess/meta';
 import type { DefenseReplayData, DefenseRow, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
 import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
@@ -25,7 +25,7 @@ import { t } from '../i18n/index.ts';
 import { DefenseModal } from './DefenseModal.tsx';
 import { MailModal } from './MailModal.tsx';
 import { GuideReplay, Steward } from './Steward.tsx';
-import { guideLines, guideTitle, guidesEnabled } from './guideScript.ts';
+import { guideLines, guideTitle, guidesEnabled, guideTierOf } from './guideScript.ts';
 import { useGuide } from './useGuide.tsx';
 
 /** `ScreenChrome`이 머리 줄 기어 왼쪽에 세울 단추들 — 없으면(`null`) 안 세운다 */
@@ -72,7 +72,8 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     void loadMail().then((m) => { if (alive) setMails(m); });
     return () => { alive = false; };
   // 안내의 선물을 막 보냈으면 그 우편이 목록에 있게 (2026-12-17)
-  }, [signedIn, refreshKey, ...GUIDE_GIFT_KINDS.map((k) => profile?.guideGifts?.[k]?.mail)]);
+  // 하루 첫 승리의 아이템도 — 정산이 날을 적으면 그 우편이 와 있다 (2026-12-18)
+  }, [signedIn, refreshKey, profile?.dailyWinDay, ...GUIDE_GIFT_KINDS.map((k) => profile?.guideGifts?.[k]?.mail)]);
   // 단추가 사라지는 화면으로 옮기면 떠 있던 팝업도 접는다
   useEffect(() => { if (!on) { setMailOpen(false); setReplayOpen(false); } }, [on]);
   const unread = mails?.filter((m) => !m.read).length ?? 0;
@@ -172,8 +173,8 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
         <Steward
           key={`${replayId}-replay`}
           id={replayId}
-          tier={stewardTier(profile.cityLevel)}
-          honor={guideHonor(profile)}
+          tier={guideTierOf(profile)}
+          honor={guideTierOf(profile)}
           lines={guideLines(replayId, profile, { replay: true })}
           delayMs={150}
           onRead={() => { /* 다시 듣기는 「들었다」를 다시 적지 않는다 */ }}

@@ -65,6 +65,12 @@
  * ④ 첫 증축    result.gift → city.gift(우편) → city.giftGo → palace.upgrade → city.upgrade → upgrade.pick(건물 일곱 소개 · 농지 · 대장간 · 태학) → city.upgraded
  * ⑤ 첫 강화    city.lv2 → level.gift(우편) → main.level → palace.level → officers.level → card.level → levelUp.pick → card.leveled
  * ⑥ 마을       town.open([마을로]는 ⑤가 끝나야 선다 — `townHeld`) → town.enter → raid.first → raid.guard → raid.pick → raid.ready → raid.go → raid.auto → raid.after → wire.gift(메인 — 철조망 우편)
+ *
+ * **시나리오 10 — 둘째 증축(Lv2 → Lv3)** (2026-12-18 기획자)
+ * ⑩ city.ready → palace.upgrade → city.upgrade(첫 증축을 마치면 다시 듣게 지운다) → upgrade.palace(궁궐은 Lv3 · 5 · 7 · 9마다 정해져 있다 · 나머지 둘은 마음대로)
+ *    → city.promoted(도시 관리 — 메인에서 진급을 축하드린다) → city.lv3(메인 — 여기서부터 옷 · 호칭이 바뀐다, `guideRankLevel`)
+ * 새로 커진 곳 둘러보기(`cityGrown.ts`, 진급 Lv3 · 5 · 7 · 9마다) — grown.palace · barracks · market · academy · farm · forge · hospital,
+ *    새로 지은 병원은 building.hospital → hospital.ward. 다 들르면 나라의 상이 우편으로 온다(자재 · 철조망 · 무료 초기화) → grown.gift(메인)
  * ```
  *
  * - **본 것만 저장한다** — `PlayerProfile.guide`. 보상이 없고 건너뛰어 얻는 것도 없어 **클라이언트 소유**다
@@ -76,8 +82,9 @@
  * 순수 함수다. 시계 · 난수를 들이지 않는다.
  */
 
-import { buildingLevel, canUpgradeCity, hasEmperor } from './city.ts';
-import { guideGiftDue, guideGiftWaiting } from './guideGift.ts';
+import { buildingLevel, canUpgradeCity, forcedUpgradePicks, hasEmperor, PALACE_FORCED_LEVELS } from './city.ts';
+import { cityGrown, grownGuideOf, grownOpen } from './cityGrown.ts';
+import { guideGiftDue, guideGiftWaiting, tourGiftWaiting } from './guideGift.ts';
 import { firstRaidWaiting, guardsOf, raidActive, raidAutoForecast } from './raid.ts';
 import { collectionOf, collectionRows } from './collection.ts';
 import { allOfficersMilestone, fanOfficerEligible } from './milestone.ts';
@@ -180,6 +187,11 @@ export const GUIDE_IDS = [
   'forge.first', 'craft.gift', 'main.craft', 'market.toForged', 'items.forged',
   'research.done', 'main.research', 'officers.research', 'card.research', 'academy.nobody',
   'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more', 'garrison.tactic', 'garrison.skill',
+  // 시나리오 10 — 둘째 증축과 새로 커진 곳 둘러보기 (2026-12-18 기획자)
+  'upgrade.palace', 'city.promoted',
+  'grown.palace', 'grown.barracks', 'grown.market', 'grown.academy', 'grown.farm', 'grown.forge', 'hospital.ward', 'grown.gift',
+  // 진급 Lv5 · 7 · 9에서 병원이 커졌을 때 (2026-12-18)
+  'grown.hospital',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -201,6 +213,7 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'raid.first', 'raid.guard', 'raid.pick', 'raid.ready', 'raid.weak', 'raid.go', 'raid.auto', 'wire.gift',
   'town.forge', 'town.academy', 'town.market', 'main.market', 'market.toReset', 'forge.first', 'craft.gift', 'main.craft', 'market.toForged',
   'research.done', 'main.research', 'officers.research', 'academy.nobody', 'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more',
+  'city.promoted', 'grown.gift',
 ]);
 
 /**
@@ -216,6 +229,8 @@ export const GUIDE_SCREENS = [
   'cityUpgrade', 'levelUp', 'farmGuards', 'guardPick', 'raidPrep',
   // 대장간 제조실 · 태학의 책략 고르기 (2026-12-17)
   'forgeRoom', 'academyRoom',
+  // 병원의 입원실 (2026-12-18)
+  'hospitalWard',
 ] as const;
 export type GuideScreen = typeof GUIDE_SCREENS[number];
 
@@ -275,6 +290,10 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'research.done': 'main', 'main.research': 'main', 'officers.research': 'officers', 'card.research': 'officerCard', 'academy.nobody': 'building',
   'barracks.policy': 'barracks', 'squads.policy': 'squads', 'squadEdit.policy': 'squadEdit',
   'garrison.more': 'garrison', 'garrison.tactic': 'garrison', 'garrison.skill': 'garrison',
+  'upgrade.palace': 'cityUpgrade', 'city.promoted': 'city',
+  'grown.palace': 'palace', 'grown.barracks': 'barracks', 'grown.market': 'market',
+  'grown.academy': 'building', 'grown.farm': 'building', 'grown.forge': 'building', 'hospital.ward': 'hospitalWard', 'grown.gift': 'main',
+  'grown.hospital': 'building',
 };
 
 /**
@@ -441,6 +460,34 @@ export const policyLesson = (profile: PlayerProfile): boolean =>
   && (!guideSeen(profile, 'garrison.tactic') || !guideSeen(profile, 'garrison.skill'))
   && Object.values(profile.roster).some((o) => o.level >= 2);
 
+// ── 시나리오 10 — 둘째 증축 · 진급 · 새로 커진 곳 (2026-12-18 기획자) ─────────
+
+/**
+ * **막 진급했는데 메인의 축하를 아직 못 들었다** — 그 레벨(3 · 5 · 7 · 9), 아니면 `null`. 증축을 마친 자리에서 「메인으로」 이끌고,
+ * 그동안 옷 · 호칭은 앞 단 그대로다(`guideRankLevel`)
+ */
+export function promotionPending(profile: PlayerProfile): number | null {
+  const lv = [...PALACE_FORCED_LEVELS].reverse().find((l) => l <= profile.cityLevel);
+  return lv !== undefined && !guideSeen(profile, `city.lv${lv}` as GuideId) ? lv : null;
+}
+
+/**
+ * **내관 · 무관의 옷과 호칭에 쓰는 도시 레벨** (2026-12-18 기획자 — 「메인에 나와야 비로소 옷이 바뀌고 호칭도 그때부터」). 진급 축하(`city.lvN`)를
+ * 듣기 전에는 앞 단이다. 안내를 끈 사람은 축하를 안 들으므로 화면이 도시 레벨 그대로 쓴다(`guideScript.ts`의 `rankLevel`)
+ */
+export const guideRankLevel = (profile: PlayerProfile): number => {
+  const p = promotionPending(profile);
+  return p === null ? profile.cityLevel : p - 1;
+};
+
+/** 새로 커진 그 건물에 처음 들렀다 — 한 마디. 진급 축하를 들은 뒤에만(`cityGrown.ts`) */
+const grownStep = (profile: PlayerProfile, b: 'palace' | 'barracks' | 'market' | 'academy' | 'farm' | 'forge' | 'hospital'): GuideId | null => {
+  if (!grownOpen(profile) || !cityGrown(profile).includes(b)) return null;
+  // 새로 지은 병원은 첫 방문의 소개(`building.hospital`)가 그 몫이다
+  const id = grownGuideOf(profile, b);
+  return id.startsWith('grown.') ? once(profile, id as GuideId) : null;
+};
+
 /** 첫 도적떼에 세운 보초병이 이긴다고 보는가 — 아무도 안 세웠으면 `null` */
 const firstGuards = (profile: PlayerProfile): 'strong' | 'weak' | null =>
   guardsOf(profile).length === 0 ? null : raidAutoForecast(profile)?.win ? 'strong' : 'weak';
@@ -506,7 +553,8 @@ export function mainLead(profile: PlayerProfile): 'palace' | 'board' | 'market' 
 
 /** 안내의 선물이 우편에 와 있다 — 첫 증축의 자재 · 첫 강화의 카드 · 첫 도적떼의 철조망 · 첫 제조의 금화 */
 const giftInMail = (profile: PlayerProfile): boolean =>
-  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail' || guideGiftWaiting(profile, 'firstRaid') || guideGiftWaiting(profile, 'firstForge');
+  (profile.cityLevel === 1 && guideGiftWaiting(profile, 'firstWin')) || levelLesson(profile) === 'mail' || guideGiftWaiting(profile, 'firstRaid') || guideGiftWaiting(profile, 'firstForge')
+  || tourGiftWaiting(profile) !== null;
 
 /** [마을로]를 누르라고 했고 아직 안 가 봤다 */
 const townNext = (profile: PlayerProfile): boolean => guideSeen(profile, 'town.open') && !guideSeen(profile, 'town.enter');
@@ -524,7 +572,9 @@ export type GuideCue =
   // 시나리오 4 ~ 6 (2026-12-17)
   | 'mail' | 'gate' | 'farmHot' | 'levelRow' | 'cardLevels' | 'guardsOpen' | 'guardSlot' | 'guardRow' | 'guardsBack' | 'raidOpen' | 'raidFight'
   // 시나리오 7 ~ 9 · 첫 제조 · 첫 연구 · 수성군의 방침 (2026-12-17)
-  | 'forgeHot' | 'academyHot' | 'researchDoor' | 'startBtn' | 'forgedItem' | 'researchRow' | 'defenseDoor' | 'policyNext';
+  | 'forgeHot' | 'academyHot' | 'researchDoor' | 'startBtn' | 'forgedItem' | 'researchRow' | 'defenseDoor' | 'policyNext'
+  // 시나리오 10 · 첫 병원 (2026-12-18)
+  | 'admitDoor';
 
 /** 길 넷의 다음 누를 곳 — 컬렉션 목록의 줄은 안 단다(그 줄은 이미 노랑 · 초록으로 빛나고, 그 색을 방금 설명했다) */
 function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext): GuideCue | null {
@@ -534,14 +584,17 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
     case 'main':
       if (ctx.view === 'ext') return heard('town.enter') && firstRaidWaiting(profile.raid) ? 'farmHot'
         : heard('wire.gift') && guideGiftWaiting(profile, 'firstRaid') ? 'mail'
-          : heard('town.enter') ? extCue(profile, quest) : null;
+          : heard('grown.gift') && tourGiftWaiting(profile) !== null ? 'mail'
+            : heard('town.enter') ? extCue(profile, quest) : null;
       // 길이 없고 증축할 채비도 아니면 마을의 다음 건물로 — 철조망 선물을 성 안에서 받았어도 길이 이어진다
       return defenseLead(profile) ? 'defenseBtn' : giftInMail(profile) ? 'mail' : townNext(profile) ? 'gate'
         : !quest && !growthCue(profile) && villageNext(profile) ? 'gate' : null;
     // 첫 증축이 끝났다 — 메인에서 다음 선물이 기다린다 · 첫 강화를 마쳤다 — 메인에서 마을로
-    case 'city': return heard('city.upgraded') && levelLesson(profile) === 'send' ? 'homeBtn' : null;
+    case 'city': return (heard('city.upgraded') && levelLesson(profile) === 'send') || (promotionPending(profile) !== null && heard('city.promoted')) ? 'homeBtn' : null;
     case 'building': {
       if (ctx.building === 'forge' || ctx.building === 'academy') return workshopCue(profile, ctx.building);
+      // 첫 병원 — 소개를 들었으면 입원실을 한 번 열어 볼 때까지 (2026-12-18 기획자)
+      if (ctx.building === 'hospital') return heard('building.hospital') && !heard('hospital.ward') ? 'admitDoor' : null;
       if (ctx.building !== 'farm' || !firstRaidWaiting(profile.raid) || !heard('raid.first')) return null;
       return firstGuards(profile) === 'strong' ? 'raidOpen' : 'guardsOpen';
     }
@@ -574,7 +627,9 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
       if (!itemLesson(profile)) return quest === 'items' && !heard('main.items') ? 'homeBtn' : null;
       return carriedAny(profile) ? (heard('storage.given') ? 'storeHeld' : null) : heard('storage.item') ? 'storeItem' : null;
     case 'storagePick': return itemLesson(profile) && heard('storage.pick') ? 'pickFree' : null;
-    case 'palace': return quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' || quest === 'level' || quest === 'research' ? 'officersDoor'
+    // 막 진급했다 — 메인의 축하로 (2026-12-18)
+    case 'palace': return promotionPending(profile) !== null && heard('city.promoted') ? 'homeBtn'
+      : quest === 'emperor' ? (heard('palace.emperor') ? 'officersDoor' : null) : quest === 'items' || quest === 'level' || quest === 'research' ? 'officersDoor'
       : townDue(profile) ? 'homeBtn'
       : quest === 'full' && heard('palace.full') ? 'cityDoor' : null;
     case 'officers': return quest === 'emperor' ? (heard('officers.emperor') ? 'emperorRow' : null)
@@ -768,7 +823,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'barracks.sortieOpen')) return 'barracks.sortieOpen';
       // 바로 안 누르고 나갔다가 부대 없이 다시 왔다 — 같은 방문에서는 화면이 거른다(`useGuide`의 `NOT_SAME_VISIT`)
       if (attackSquadOf(profile) === null) return once(profile, 'barracks.prepare');
-      return (policyLesson(profile) ? once(profile, 'barracks.policy') : null) ?? (grainShort(profile) ? once(profile, 'grain.short') : null);
+      return (policyLesson(profile) ? once(profile, 'barracks.policy') : null) ?? grownStep(profile, 'barracks')
+        ?? (grainShort(profile) ? once(profile, 'grain.short') : null);
     }
     case 'siege': return once(profile, 'siege.intro');
     // 장터 안 — 장터 홈의 소개를 들은 뒤에만(같은 화면에서 둘이 겹쳐 서지 않게)
@@ -813,7 +869,10 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
     }
     case 'levelUp': return ctx.lesson && guideQuest(profile) === 'level' ? once(profile, 'levelUp.pick') : null;
     // 증축 고르기 판 — 첫 증축에서 건물 일곱을 하나씩 소개한다 (2026-12-17 기획자)
-    case 'cityUpgrade': return profile.cityLevel === 1 ? once(profile, 'upgrade.pick') : null;
+    // 둘째 증축(진급 레벨로) — 궁궐은 정해져 있고 나머지는 마음대로 (2026-12-18 기획자)
+    case 'cityUpgrade': return profile.cityLevel === 1 ? once(profile, 'upgrade.pick')
+      : PALACE_FORCED_LEVELS.includes(profile.cityLevel + 1) && forcedUpgradePicks(profile).length > 0 ? once(profile, 'upgrade.palace') : null;
+    case 'hospitalWard': return guideSeen(profile, 'building.hospital') ? once(profile, 'hospital.ward') : null;
     // 첫 도적떼 (2026-12-17 기획자) — 빈 자리를 누르라 → 이 장수가 좋다 → 나가서 싸우라
     case 'farmGuards': {
       if (!firstRaidWaiting(profile.raid)) return null;
@@ -841,7 +900,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'market.intro')) return 'market.intro';
       if (!tourActive(profile)) {
         const quest = guideQuest(profile);
-        return quest === 'craft' ? once(profile, 'market.toForged') : quest === 'market' ? once(profile, 'market.toReset') : null;
+        return quest === 'craft' ? once(profile, 'market.toForged') : quest === 'market' ? once(profile, 'market.toReset') : grownStep(profile, 'market');
       }
       const next = TOUR_MARKET.find((id) => !guideSeen(profile, id));
       return next === 'market.merc' ? once(profile, 'market.toMerc') : next === 'market.goods' ? once(profile, 'market.toGoods')
@@ -882,6 +941,9 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (buildingLevel(profile, b as GuideBuilding) <= 0) return null;
       const intro = once(profile, `building.${b as GuideBuilding}`);
       if (intro) return intro;
+      // 이번 증축으로 커진 곳 (2026-12-18 기획자) — 새로 지은 병원은 첫 방문의 소개가 그 몫이다
+      const grown = grownStep(profile, b as 'academy' | 'farm' | 'forge' | 'hospital');
+      if (grown) return grown;
       // 처음 하나를 시작했다 → 처음 하나가 끝났다(축하를 본 뒤) (2026-12-17 기획자)
       if (b === 'forge') {
         const f = forgeOf(profile);
@@ -924,6 +986,10 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (quest === 'items' || quest === 'research') return null;
       if (quest === 'level') return once(profile, 'palace.level');
       if (townHeld(profile)) return null;
+      // 막 진급했다 — 말은 도시 관리가 했다. 메인으로 나갈 때까지 다른 말을 안 섞는다 (2026-12-18)
+      if (promotionPending(profile) !== null) return null;
+      const grown = grownStep(profile, 'palace');
+      if (grown) return grown;
       if (quest === 'full') return once(profile, 'palace.full');
       // 첫 증축의 길 (2026-11-13) — 증축할 채비가 됐으면 [도시 관리]를 누르라고 한 번
       if (growthCue(profile) === 'upgrade') return once(profile, 'palace.upgrade');
@@ -937,6 +1003,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (tourActive(profile) && !guideSeen(profile, 'city.intro')) return 'city.intro';
       // 첫 증축을 마쳤다 — 메인에서 다음 선물이 기다린다 (2026-12-17 기획자)
       if (levelLesson(profile) === 'send') return once(profile, 'city.upgraded');
+      // 진급 레벨로 올랐다 — 메인에서 진급을 축하드리고자 한다 (2026-12-18 기획자)
+      if (promotionPending(profile) !== null) return once(profile, 'city.promoted');
       if (guideQuest(profile) === 'full' && guideSeen(profile, 'palace.full')) return 'city.full';
       if (growthCue(profile)) return once(profile, 'city.upgrade');
       // 증축 조건을 아직 못 채웠다 — 무엇을 어디서 채우는지 (2026-11-14). 조건이 이미 찼으면 위의 길이 말한다
@@ -1002,6 +1070,8 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   if (view === 'ext') {
     if (!guideSeen(profile, 'town.enter')) return 'town.enter';
     if (wire || found) return wire ?? found;
+    // 커진 곳의 마지막은 대개 마을(병원 · 농지 · 대장간 · 태학)이다 — 나라의 금화도 마을에서 말한다 (2026-12-18)
+    if (tourGiftWaiting(profile) !== null && !guideSeen(profile, 'grown.gift')) return 'grown.gift';
     // 다음 건물로 (2026-12-17 기획자) — 성 안에서 기다리는 일이 있으면 [궁성으로]가 빛날 뿐, 다른 곳으로 이끌지 않는다
     if (firstRaidWaiting(profile.raid)) return null;
     const cue = extCue(profile, guideQuest(profile));
@@ -1027,6 +1097,8 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   if (!tourActive(profile) && guideGiftDue(profile)) return null;
   if (wire) return wire;
   if (guideGiftWaiting(profile, 'firstForge') && !guideSeen(profile, 'craft.gift')) return 'craft.gift';
+  // 커진 곳을 다 둘러봤다 — 나라에서 금화가 왔다 (2026-12-18 기획자)
+  if (tourGiftWaiting(profile) !== null) return once(profile, 'grown.gift');
   if (lesson === 'lead' && guideQuest(profile) === 'level' && !guideSeen(profile, 'main.level')) return 'main.level';
   if (extended && !townHeld(profile) && !guideSeen(profile, 'town.open')) return 'town.open';
   // 첫 승리 선물 — 우편으로 보냈다 (2026-12-17 기획자)
@@ -1225,6 +1297,11 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'officers.research': { chapter: 'palace' }, 'card.research': { chapter: 'palace' },
   'barracks.policy': { chapter: 'barracks' }, 'squads.policy': { chapter: 'barracks' }, 'squadEdit.policy': { chapter: 'barracks' },
   'garrison.more': { chapter: 'barracks' }, 'garrison.tactic': { chapter: 'barracks' }, 'garrison.skill': { chapter: 'barracks' },
+  'upgrade.palace': { chapter: 'palace' }, 'city.promoted': { chapter: 'palace' },
+  'grown.palace': { chapter: 'palace' }, 'grown.barracks': { chapter: 'barracks' }, 'grown.market': { chapter: 'market' },
+  'grown.academy': { chapter: 'academy' }, 'grown.farm': { chapter: 'farm' }, 'grown.forge': { chapter: 'forge' },
+  'hospital.ward': { chapter: 'hospital' }, 'grown.gift': { chapter: 'main', topic: 'rank1' },
+  'grown.hospital': { chapter: 'hospital' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

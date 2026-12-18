@@ -10,10 +10,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { guideHonor, markGuideSeen, stewardTier, tourActive } from '@samchess/meta';
+import { markGuideSeen, tourActive } from '@samchess/meta';
 import type { GuideCue, GuideId, PlayerProfile } from '@samchess/meta';
 import { Steward } from './Steward.tsx';
-import { SPOT_SELECTOR, cueSelect, guideLines, guidesEnabled } from './guideScript.ts';
+import { SPOT_SELECTOR, cueSelect, guideLines, guidesEnabled, guideTierOf } from './guideScript.ts';
 import type { GuideLineOpts } from './guideScript.ts';
 
 /** 같은 방문에 앞의 것을 들었으면 안 잇는다 — 「[출진 준비]를 누르십시오」를 듣자마자 같은 말을 또 하지 않게 (2026-12-16) */
@@ -90,8 +90,8 @@ export function useGuide(
     <Steward
       key={`${guide.id}${guide.replay ? '-replay' : ''}`}
       id={guide.id}
-      tier={stewardTier(profile.cityLevel)}
-      honor={guideHonor(profile)}
+      tier={guideTierOf(profile, guide.id)}
+      honor={guideTierOf(profile, guide.id)}
       lines={guideLines(guide.id, profile, { replay: guide.replay, tour: guide.tour, ...opts })}
       delayMs={guide.replay ? 150 : 700}
       onRead={read}

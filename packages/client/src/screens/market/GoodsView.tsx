@@ -36,7 +36,7 @@ import { useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
 import {
-  ACADEMY_RESET_GOLD, CURE_GOLD, FORGE_RESET_GOLD, GRAIN_PACK, MATERIAL_PACK, RAID_WIRE_GOLD, RESPEC_GOLD, academyOf,
+  ACADEMY_RESET_GOLD, CURE_GOLD, freeResetsOf, FORGE_RESET_GOLD, GRAIN_PACK, MATERIAL_PACK, RAID_WIRE_GOLD, RESPEC_GOLD, academyOf,
   canBuyGrain, canBuyMaterials, canBuyRaidWire, canCure, canResetAcademy, canResetForge, canRespec, cardsSpentOn,
   curableOfficers, forgeOf, grainCap, grainPackCost, materialPackCost,
 } from '@samchess/meta';
@@ -94,6 +94,7 @@ type Step =
  * [다시 뽑기 (🪙 × n)]와 같은 짜임이다.
  */
 function OkFor({ gold }: { gold: number }): React.JSX.Element {
+  if (gold === 0) return <span className="mkt-buy-lbl">{t('market.confirm.okFree')}</span>;
   return <span className="mkt-buy-lbl">{t('market.confirm.ok')} (<GoldCost gold={gold} times />)</span>;
 }
 
@@ -178,7 +179,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
       desc: t('market.goods.grain.desc', { n: GRAIN_PACK }),
     },
     {
-      id: 'academyReset', icon: 'market/respec-scroll.png', gold: ACADEMY_RESET_GOLD, can: canResetAcademy(profile),
+      id: 'academyReset', icon: 'market/respec-scroll.png', gold: freeResetsOf(profile, 'academy') > 0 ? 0 : ACADEMY_RESET_GOLD, can: canResetAcademy(profile),
       desc: t('market.goods.academyReset.desc'),
     },
     // 「초심의 서」 (2026-09-25 개명) — 그림도 두루마리에서 책 한 권으로
@@ -187,7 +188,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
     { id: 'cure', icon: 'icons/facility/hosp-admit.png', gold: CURE_GOLD, can: cureAny, desc: t('market.goods.cure.desc') },
     { id: 'wire', icon: 'market/wire.png', gold: RAID_WIRE_GOLD, can: canBuyRaidWire(profile), amount: 1, desc: t('market.goods.wire.desc') },
     {
-      id: 'forgeReset', icon: 'icons/facility/forge-craft.png', gold: FORGE_RESET_GOLD, can: canResetForge(profile),
+      id: 'forgeReset', icon: 'icons/facility/forge-craft.png', gold: freeResetsOf(profile, 'forge') > 0 ? 0 : FORGE_RESET_GOLD, can: canResetForge(profile),
       desc: t('market.goods.forgeReset.desc'),
     },
   ];
@@ -261,7 +262,10 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
         <span className="mkt-good-nm">{t(`market.goods.${g.id}`)}</span>
         {wide && <span className="mkt-good-fx">{g.desc}</span>}
       </span>
-      <span className="mkt-pack-price" data-stroke={GOOD_STROKE[g.id]} data-field="goodCost"><GoldCost gold={g.gold} times /></span>
+      <span className="mkt-pack-price" data-stroke={GOOD_STROKE[g.id]} data-field="goodCost" data-free={g.gold === 0 ? '1' : undefined}>
+        {/* 무료 연구 초기화(도시 Lv7 · Lv9 둘러보기의 상)가 있으면 값 대신 「무료」 (2026-12-18) */}
+        {g.gold === 0 ? <span className="mkt-gold">{t('market.goods.free', { n: g.id === 'academyReset' ? freeResetsOf(profile, 'academy') : freeResetsOf(profile, 'forge') })}</span> : <GoldCost gold={g.gold} times />}
+      </span>
     </button>
   );
   const byId = (id: Good): (typeof goods)[number] => goods.find((g) => g.id === id)!;
@@ -331,7 +335,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
         <ConfirmModal
           title={t('market.goods.academyReset')}
           field="academyAsk"
-          okLabel={<OkFor gold={ACADEMY_RESET_GOLD} />}
+          okLabel={<OkFor gold={byId('academyReset').gold} />}
           disabled={busy}
           onConfirm={() => run(resetAcademyOnServer, () => setStep({ at: 'academyDone' }))}
           onClose={() => setStep(null)}
@@ -353,7 +357,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
         <ConfirmModal
           title={t('market.goods.forgeReset')}
           field="forgeAsk"
-          okLabel={<OkFor gold={FORGE_RESET_GOLD} />}
+          okLabel={<OkFor gold={byId('forgeReset').gold} />}
           disabled={busy}
           onConfirm={() => run(resetForgeOnServer, () => setStep({ at: 'forgeDone' }))}
           onClose={() => setStep(null)}

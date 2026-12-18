@@ -47,6 +47,7 @@ import {
 } from '@samchess/meta';
 import { ScreenGuide } from './useGuide.tsx';
 import { Say, setSayLevel, setSayVisit } from './Steward.tsx';
+import { rankLevel } from './guideScript.ts';
 import type { GuideSpeaker } from './guideScript.ts';
 import { setRankingVisit } from '../meta/ranking.ts';
 import { HeadToolsLayer } from './HeadTools.tsx';
@@ -138,7 +139,8 @@ function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContex
     case 'ranking': return { screen: 'ranking', key: 'ranking' };
     // 산 너머 건물 — 지은 것에 처음 들어갈 때만(강제 입장 없음, 2026-10-23 기획자)
     // 농지는 화면 안의 걸음(현황 · 보초병 배치 · 고르기)마다 다른 말이라 `FarmScreen`이 직접 세운다. 대장간 · 태학도 같다 (2026-12-17)
-    case 'building': return screen.building !== 'hospital' ? null : { screen: 'building', ctx: { building: screen.building }, key: `building-${screen.building}` };
+    // 병원도 병원 · 입원실 두 걸음이라 `HospitalScreen`이 직접 세운다 (2026-12-18)
+    case 'building': return null;
     case 'raidPrep': return { screen: 'raidPrep', key: 'raidPrep' };
     case 'tutorials': return { screen: 'tutorial', key: 'tutorial' };
     case 'squads': return { screen: 'squads', key: 'squads' };
@@ -323,7 +325,7 @@ const SOUND_WAIT_MS = 8_000;
 export function App(): React.JSX.Element {
   const [profile, setProfileState] = useState<PlayerProfile | null>(null);
   // 한 마디 안내(`Say`)의 옷 — 계정을 안 받는 화면(장수 카드 · 로그인)도 지금 도시 레벨의 내관이 선다
-  if (profile) setSayLevel(profile.cityLevel);
+  if (profile) setSayLevel(rankLevel(profile));
   const [screen, setScreen] = useState<Screen>({ name: 'title' });
   // 한 마디 안내는 한 건물 안에서 한 번 — 건물이 바뀌면(메인으로 나가면) 다시 선다(2026-11-23 기획자)
   setSayVisit(sayVisitOf(screen));

@@ -29,7 +29,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { EQUIPMENT, marketItemById } from '@samchess/data';
-import { GUIDE_GIFT_KINDS, mailGrainLoss, mailSeatCheck, mailText } from '@samchess/meta';
+import { GUIDE_GIFT_KINDS, mailGrainLoss, mailRoomCheck, mailSeatCheck, mailText } from '@samchess/meta';
 import type { MailReward, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { claimMailOnServer, readMailOnServer } from '../meta/mail.ts';
@@ -58,6 +58,9 @@ function rewardArt(r: MailReward): string {
   if (r.kind === 'wire') return 'market/wire.png';
   if (r.kind === 'item') return `market-items/${r.item}.png`;
   if (r.kind === 'equipmentGrant') return `blacksmith/${r.equipmentId}.png`;
+  // 무료 연구 초기화 — 장터 [도시 물자]의 그 그림 (2026-12-18)
+  if (r.kind === 'academyReset') return 'market/respec-scroll.png';
+  if (r.kind === 'forgeReset') return 'icons/facility/forge-craft.png';
   return '';
 }
 
@@ -87,6 +90,8 @@ function rewardText(r: MailReward): string {
     case 'grain': return `${t('main.grain')} ${r.delta.toLocaleString()}`;
     case 'materials': return `${t('city.materials')} ${r.delta.toLocaleString()}`;
     case 'wire': return `${t('market.goods.wire')} ×${r.delta}`;
+    case 'academyReset': return `${t('market.goods.academyReset')} ×${r.delta}`;
+    case 'forgeReset': return `${t('market.goods.forgeReset')} ×${r.delta}`;
     case 'cards': return `${pickOfficerNameById(r.officer, r.officer)} ×${r.delta}`;
     case 'item': {
       const item = marketItemById.get(r.item);
@@ -155,6 +160,8 @@ export function MailModal({ profile, mails, onMail, onProfile, onClose }: {
   const onClaim = (mail: MailView): void => {
     // 새 장수 카드가 들 자리가 없으면 서버까지 안 가고 말한다 — 우편은 남는다 (2026-11-24 기획자)
     if (!mailSeatCheck(profile, mail).ok) { setError(t('mail.err.noSeat')); return; }
+    // 아이템이 들 보관함 자리가 없으면 — 「보관함의 물건을 써서 자리를 비워 달라」 (2026-12-18 기획자). 우편은 남는다(기한은 제때)
+    if (!mailRoomCheck(profile, mail).ok) { setError(t('mail.err.noRoom')); return; }
     const loss = mailGrainLoss(profile, mail);
     if (loss > 0) setAskLoss(loss);
     else void claim(mail);

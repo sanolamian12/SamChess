@@ -23,6 +23,7 @@
  */
 
 import { EQUIPMENT, buildingById, equipmentById } from '@samchess/data';
+import { freeResetsOf, payReset } from './freeReset.ts';
 import type { ItemData } from '@samchess/data';
 import { buildingLevel } from './city.ts';
 import { cityBonus, shortenMs } from './cityBonus.ts';
@@ -195,7 +196,7 @@ export function canResetForge(profile: PlayerProfile): MetaResult {
   if (f.done.length === 0 && !f.research) {
     return forgeLevel(profile) < 1 ? no('대장간을 아직 짓지 않으셨습니다', 'notBuilt') : no('되돌릴 연구가 없습니다', 'nothing');
   }
-  if (profile.gold < FORGE_RESET_GOLD) {
+  if (freeResetsOf(profile, 'forge') === 0 && profile.gold < FORGE_RESET_GOLD) {
     return no(`금화가 부족합니다 — ${profile.gold}/${FORGE_RESET_GOLD}`, 'gold', { have: profile.gold, need: FORGE_RESET_GOLD });
   }
   return { ok: true };
@@ -211,7 +212,7 @@ export function applyResetForge(profile: PlayerProfile): PlayerProfile {
   if (!check.ok) rejectWith(check);
   const earned = forgeOf(profile).done.length;
   return {
-    ...profile, gold: profile.gold - FORGE_RESET_GOLD,
+    ...payReset(profile, 'forge', FORGE_RESET_GOLD),
     forge: earned > 0 ? { done: [], instantUntil: earned } : { done: [] },
   };
 }
