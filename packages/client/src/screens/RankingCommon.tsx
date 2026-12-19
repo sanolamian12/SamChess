@@ -676,7 +676,7 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
             </span>
             <span className="lbl">{t('officer.levels')}</span>
           </button>
-          <Say text={levelsNote} name="levelCap" />
+          <Say text={levelsNote} name="levelCap" home />
         </>
       )}
       {action && !action.inLevelsSlot && <ActionButton action={action} />}

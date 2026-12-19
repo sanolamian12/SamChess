@@ -34,7 +34,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useGuide } from './useGuide.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
-  LADDER_SET, attackSquadOf, squadGrainCost, ladderOf, ladderShown, pendingGuide, rewardTier, rosterPower,
+  LADDER_SET, attackSquadOf, guideSeen, squadGrainCost, ladderOf, ladderShown, pendingGuide, rewardTier, rosterPower,
   sumTally, toRosterEntries, winPoints,
 } from '@samchess/meta';
 import type {
@@ -163,6 +163,11 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange
 
   const atk = sumTally(squad?.record ?? {});
   const shown = PAGES[page]!;
+  // 오프라인 전투 쪽을 처음 열 때 (2026-12-18 기획자) — 12-07 화면을 새로 쓰며 끊겼던 것을 다시 잇는다.
+  // 온라인 전투 쪽의 소개(`sortie.intro`)는 `App`의 화면 안내가 이 화면에 들어올 때 띄운다 — 그 말이 끝난 뒤에만
+  const listGuide = useGuide(profile, onChange,
+    shown === 'siege' && !loading && squad && guideSeen(profile, 'sortie.intro') ? pendingGuide(profile, 'siege') : null,
+    'siege', {}, Boolean(foe || war));
 
   /** 그 갈래의 지도 줄 — 사람(가까운 차례)이 먼저, 빈자리는 AI 상대(안 깬 칸 먼저, 벌의 순서) */
   const linesOf = (kind: LadderKind, real: Line[]): Line[] => {
@@ -256,6 +261,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange
       )}
 
       <BusyVeil busy={loading && !war} scene="sortie" />
+      {listGuide.node}
     </ScreenChrome>
   );
 }

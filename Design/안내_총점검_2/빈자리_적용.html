@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>안내 점검 — 총정리 빈자리 적용 결과</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--new:#1f6f5c;--edit:#9a5b00;--keep:#77736a;--warn:#fff4d6}
+*{box-sizing:border-box}html{scroll-padding-top:4.2rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:#23211d;color:#fff;display:flex;gap:.6rem;align-items:center;padding:.6rem 1.2rem;flex-wrap:wrap}
+.top b{margin-right:auto}.top button{background:#3b3832;color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+.top button[aria-pressed=true]{background:#fff;color:#23211d}.top .copy{background:#1f8a70;font-weight:700}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:1.6rem;padding:1.2rem}
+nav{position:sticky;top:4.4rem;align-self:start;max-height:calc(100vh - 5.4rem);overflow:auto;font-size:.86rem}
+nav summary{font-weight:700;padding:.3rem 0;cursor:pointer}nav a{display:flex;gap:.5rem;color:inherit;text-decoration:none;padding:.12rem .3rem;border-radius:4px}
+nav a:hover{background:#e6e1d6}nav i{font-style:normal;color:var(--sub);min-width:3.2rem}nav a.ok i::after{content:" ✓";color:var(--new)}nav a.fix i::after{content:" ✎";color:#b3261e}
+h1{font-size:1.7rem;margin:.2rem 0 .4rem}h2{font-size:1.45rem;margin:3rem 0 .2rem;border-top:3px solid var(--ink);padding-top:.8rem}h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:1.1rem}
+h3{font-size:1rem;margin:1.8rem 0 .5rem;color:var(--sub)}h4{margin:0;font-size:1.08rem}.card[data-new] .id::after{content:" 바뀜";color:#b3261e;font-size:.82rem}.lead{margin:.2rem 0;max-width:46rem}
+.card,.dec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:0 0 .9rem}
+.card header{display:flex;gap:.6rem;align-items:baseline}.id{font-weight:700;color:var(--sub)}
+.st{margin-left:auto;font-size:.82rem;font-weight:700;border:1.5px solid;border-radius:99px;padding:0 .6rem;white-space:nowrap}.st.new{color:var(--new)}.st.edit{color:var(--edit)}.st.keep{color:var(--keep)}
+.meta{margin:.15rem 0 .6rem;color:var(--sub);font-size:.92rem}.meta b{color:var(--ink)}
+.strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.9rem}
+.fr{width:15.5rem}.pic{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#111;cursor:zoom-in}.pic img{display:block;width:100%;aspect-ratio:393/852}
+.pic.none{aspect-ratio:393/852;background:#eceae4;color:var(--sub);display:grid;place-items:center;padding:1rem;text-align:center;font-size:.86rem;cursor:default}
+textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#fdfcfa;resize:vertical;field-sizing:content}
+.fr textarea{margin-top:.4rem;font-size:.92rem;line-height:1.5}textarea.dirty{border-color:#b3261e;background:#fff6f5}
+.fr.chg{background:var(--warn);outline:5px solid var(--warn);border-radius:6px}.was,.why{font-size:.84rem;margin:.3rem 0 0;line-height:1.5}.was{color:var(--sub);white-space:pre-line}.was b{margin-right:.4rem}.why{color:var(--edit)}
+.next{margin:.7rem 0 .4rem;font-weight:600}.next:not(:empty)::before{content:"다음 → ";color:var(--sub)}
+.card details{font-size:.92rem}.card summary{cursor:pointer;color:var(--sub)}.card details li{white-space:pre-line;margin:.3rem 0}.nonow{color:var(--sub);font-size:.92rem;margin:0}
+.note{background:#f4f2ec;border-radius:6px;padding:.5rem .7rem;margin:.6rem 0 0;font-size:.92rem;max-width:52rem}
+.judge{display:flex;gap:.5rem;margin-top:.8rem;align-items:flex-start}.judge button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.35rem .9rem;cursor:pointer;white-space:nowrap}
+.judge button[aria-pressed=true][data-v=ok]{background:var(--new);color:#fff}.judge button[aria-pressed=true][data-v=fix]{background:#b3261e;color:#fff}
+.decs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:.9rem}.dec{margin:0}.dec p{margin:.3rem 0 .5rem;font-size:.94rem}.dec label{display:flex;gap:.5rem;align-items:baseline;padding:.2rem 0;cursor:pointer}.dec em{font-style:normal;font-size:.78rem;font-weight:700;color:var(--new)}.dec small{color:var(--sub)}.dec textarea{margin-top:.4rem}
+[hidden]{display:none!important}
+#zoom{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;gap:1rem;z-index:9}#zoom img{max-height:96vh;max-width:80vw}#zoom button{font-size:2rem;background:none;border:0;color:#fff;cursor:pointer;padding:1rem}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:.8rem}nav{display:none}.decs{grid-template-columns:1fr}.fr{width:calc(50% - .45rem)}.judge{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><b>안내 총점검 <span id="prog"></span></b>
+<button data-f="all" aria-pressed="true">전부</button><button data-f="keep">게임에 넣음</button><button data-f="todo">아직 안 본 것</button><button data-f="fix">고칠 것</button>
+<button class="copy" id="copy">피드백 복사</button></div>
+<div class="wrap"><nav><details open><summary>총정리 빈자리</summary><a href="#cG-1"><i>G-1</i>메인 — 하루 첫 승리의 상이 왔다</a><a href="#cG-2"><i>G-2</i>장수 상세 — 최고 레벨(Lv9)에 이르렀다</a><a href="#cG-3"><i>G-3</i>메인 → 장터 → 용병 시장 — 잉여 카드가 모였다</a><a href="#cG-4"><i>G-4</i>장수 상세 — 도시 레벨에 막혀 못 올린다</a><a href="#cG-5"><i>G-5</i>농지 — 도적단에게 처음 빼앗겼다</a><a href="#cG-6"><i>G-6</i>메인 — 새 S급 장수의 튜토리얼이 열렸다</a><a href="#cG-7"><i>G-7</i>출정 — 오프라인 전투(공성전) 소개</a></details><a href="#mn"><i>mn</i>몽골어 화면</a></nav><main id="top"><h1>안내 점검 — 총정리 빈자리 적용 결과 (2차)</h1><p class="lead">게임에 넣은 뒤 실제 화면을 걸으며 찍었습니다(한국어, 393×852). 그림을 누르면 크게 보이고, 그림 아래 글은 바로 고쳐 쓰실 수 있습니다. 다 보신 뒤 위의 [피드백 복사]를 눌러 대화창에 붙여 주세요.</p><p class="lead"><b>이번에 고친 것</b> — G-4(두루마리 자리) · G-7(둘째 · 셋째 장 글). 나머지는 지난번 그대로입니다.</p><p class="lead"><b>정하신 대로</b> — ① 하루 첫 승리의 상은 첫 상이 왔을 때 메인에서(G-1) ② 최고 레벨 · 잉여 카드 둘 다(G-2 · G-3) ③ 도시 레벨에 막힘(G-4 — 이미 있던 말로) ④ 도적단 첫 약탈(G-5) ⑤ 둘째 증축 조건은 지금처럼 ⑥ 무승부 · 선전포고 거절은 넣지 않음 · 새 S급 장수(G-6) · 공성전 소개 다시 찍음(G-7).</p><section id="gaps"><h2>총정리에서 찾은 빈자리<small>적용 결과</small></h2><article class="card" id="cG-1" data-s="keep"><header><span class="id">G-1</span><h4>메인 — 하루 첫 승리의 상이 왔다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 도시 Lv3부터, 첫 상이 우편으로 온 뒤 메인에서 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-1-1.jpg"><img loading="lazy" src="shots/gap-G-1-1.jpg" alt="G-1 1번째 장"></button><textarea data-k="G-1#1" data-o="장군, 오늘 첫 승리의 상이
+우편으로 왔습니다." rows="2" aria-label="G-1 1번째 말풍선 글">장군, 오늘 첫 승리의 상이
+우편으로 왔습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-1-2.jpg"><img loading="lazy" src="shots/gap-G-1-2.jpg" alt="G-1 2번째 장"></button><textarea data-k="G-1#2" data-o="하루에 한 번, 처음 이기시면 드립니다.
+하루 안에 받지 않으시면 사라지니
+우편함을 눌러 받으소서." rows="3" aria-label="G-1 2번째 말풍선 글">하루에 한 번, 처음 이기시면 드립니다.
+하루 안에 받지 않으시면 사라지니
+우편함을 눌러 받으소서.</textarea></li></ul><p class="note">병영이 커졌을 때 하던 「하루 한 번 상」 두 장은 걷었습니다 — 병영을 안 고른 사람도 이제 이 말을 듣습니다. 둘째 장이 우편함을 빛냅니다. 상 자체는 원래도 도시 Lv3부터 병영 레벨과 상관없이 나오고 있었습니다.</p><div class="judge" data-j="G-1"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-1" rows="1" placeholder="메모" aria-label="G-1 메모"></textarea></div></article><article class="card" id="cG-2" data-s="keep"><header><span class="id">G-2</span><h4>장수 상세 — 최고 레벨(Lv9)에 이르렀다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · Lv9 장수의 상세를 처음 열 때, 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-2-1.jpg"><img loading="lazy" src="shots/gap-G-2-1.jpg" alt="G-2 1번째 장"></button><textarea data-k="G-2#1" data-o="이 장수가 최고 레벨에
+이르렀습니다!" rows="2" aria-label="G-2 1번째 말풍선 글">이 장수가 최고 레벨에
+이르렀습니다!</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-2-2.jpg"><img loading="lazy" src="shots/gap-G-2-2.jpg" alt="G-2 2번째 장"></button><textarea data-k="G-2#2" data-o="이제 이 장수의 카드는 잉여 카드로
+쌓이고, 용병 시장에서 다른 장수의
+카드로 바꾸실 수 있습니다." rows="3" aria-label="G-2 2번째 말풍선 글">이제 이 장수의 카드는 잉여 카드로
+쌓이고, 용병 시장에서 다른 장수의
+카드로 바꾸실 수 있습니다.</textarea></li></ul><p class="note"></p><div class="judge" data-j="G-2"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-2" rows="1" placeholder="메모" aria-label="G-2 메모"></textarea></div></article><article class="card" id="cG-3" data-s="keep"><header><span class="id">G-3</span><h4>메인 → 장터 → 용병 시장 — 잉여 카드가 모였다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 잉여 카드가 A급 한 장 값(5장)만큼 모였을 때, 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-3-1.jpg"><img loading="lazy" src="shots/gap-G-3-1.jpg" alt="G-3 1번째 장"></button><textarea data-k="G-3#1" data-o="장군, 잉여 카드가
+5장 모였습니다." rows="2" aria-label="G-3 1번째 말풍선 글">장군, 잉여 카드가
+5장 모였습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-3-2.jpg"><img loading="lazy" src="shots/gap-G-3-2.jpg" alt="G-3 2번째 장"></button><textarea data-k="G-3#2" data-o="장터의 용병 시장에서 다른 장수의
+카드로 바꾸실 수 있습니다.
+장터로 가시지요." rows="3" aria-label="G-3 2번째 말풍선 글">장터의 용병 시장에서 다른 장수의
+카드로 바꾸실 수 있습니다.
+장터로 가시지요.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-3-3.jpg"><img loading="lazy" src="shots/gap-G-3-3.jpg" alt="G-3 3번째 장"></button><textarea data-k="G-3#3" data-o="[용병 시장]을 누르소서." rows="1" aria-label="G-3 3번째 말풍선 글">[용병 시장]을 누르소서.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-3-4.jpg"><img loading="lazy" src="shots/gap-G-3-4.jpg" alt="G-3 4번째 장"></button><textarea data-k="G-3#4" data-o="잉여 카드가 모였습니다. 여기서
+A급 · S급 장수의 카드로
+바꾸실 수 있습니다." rows="3" aria-label="G-3 4번째 말풍선 글">잉여 카드가 모였습니다. 여기서
+A급 · S급 장수의 카드로
+바꾸실 수 있습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-3-5.jpg"><img loading="lazy" src="shots/gap-G-3-5.jpg" alt="G-3 5번째 장"></button><textarea data-k="G-3#5" data-o="5장이면 A급, 10장이면 S급 카드
+한 장입니다. 받는 장수는 거느리신
+장수 가운데 하나입니다." rows="3" aria-label="G-3 5번째 말풍선 글">5장이면 A급, 10장이면 S급 카드
+한 장입니다. 받는 장수는 거느리신
+장수 가운데 하나입니다.</textarea></li></ul><p class="note">초안의 「10장」은 실제 교환 값과 달라 고쳤습니다 — A급 5장 · S급 10장 · 헌제 20장입니다. 그래서 5장이 모이면 이끕니다. 메인은 장터를, 장터는 [용병 시장]을, 용병 시장은 잉여 카드 교환 칸을 빛냅니다.</p><div class="judge" data-j="G-3"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-3" rows="1" placeholder="메모" aria-label="G-3 메모"></textarea></div></article><article class="card" id="cG-4" data-s="keep"><header><span class="id">G-4</span><h4>장수 상세 — 도시 레벨에 막혀 못 올린다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · (이미 있던 말) 카드는 모였는데 도시 레벨 상한일 때</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-4-1.jpg"><img loading="lazy" src="shots/gap-G-4-1.jpg" alt="G-4 1번째 장"></button><p class="note">이미 있던 내관의 말 — 「도시가 Lv3이라 장수도 Lv3까지만 오릅니다 — 도시를 증축하시면 더 올리실 수 있습니다」</p></li></ul><p class="note"><b>고침</b> — 두루마리가 장수 카드를 피해 옮겨 가지 않고, 늘 서던 자리(내관 머리 바로 위)에 섭니다. 말풍선을 누르면 걷힙니다. <b>새로 넣지 않았습니다.</b> 걸어 보니 이 상황에서 내관이 이미 이 말을 하고 있었습니다(궁궐에 들를 때마다 처음 한 번). 새 안내를 따로 넣으면 같은 말이 두 번 나와서, 넣었던 것을 걷었습니다. 「처음 한 번만」으로 줄이길 원하시면 말씀해 주세요.</p><div class="judge" data-j="G-4"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-4" rows="1" placeholder="메모" aria-label="G-4 메모"></textarea></div></article><article class="card" id="cG-5" data-s="keep"><header><span class="id">G-5</span><h4>농지 — 도적단에게 처음 빼앗겼다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>농부</b> · 도적떼에 지거나 항복해 군량을 빼앗긴 뒤 농지에 처음 들를 때, 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-5-1.jpg"><img loading="lazy" src="shots/gap-G-5-1.jpg" alt="G-5 1번째 장"></button><textarea data-k="G-5#1" data-o="아이고, 도적단에게 군량을
+빼앗겼습니다요. 도적단이 오면
+마감 안에 맞서셔야 합니다요." rows="3" aria-label="G-5 1번째 말풍선 글">아이고, 도적단에게 군량을
+빼앗겼습니다요. 도적단이 오면
+마감 안에 맞서셔야 합니다요.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-5-2.jpg"><img loading="lazy" src="shots/gap-G-5-2.jpg" alt="G-5 2번째 장"></button><textarea data-k="G-5#2" data-o="보초병을 튼튼히 세워 자동 전투로
+막으시거나, 철조망을 치고
+직접 싸우십시오요." rows="3" aria-label="G-5 2번째 말풍선 글">보초병을 튼튼히 세워 자동 전투로
+막으시거나, 철조망을 치고
+직접 싸우십시오요.</textarea></li></ul><p class="note">첫 도적떼(빼앗기지 않는 판)는 세지 않습니다. 둘째 장이 [보초병 배치]를 빛냅니다.</p><div class="judge" data-j="G-5"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-5" rows="1" placeholder="메모" aria-label="G-5 메모"></textarea></div></article><article class="card" id="cG-6" data-s="keep"><header><span class="id">G-6</span><h4>메인 — 새 S급 장수의 튜토리얼이 열렸다</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>내관</b> · 새 S급 장수를 얻을 때마다 메인에서</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-6-1.jpg"><img loading="lazy" src="shots/gap-G-6-1.jpg" alt="G-6 1번째 장"></button><textarea data-k="G-6#1" data-o="장군! 새로 거느리신 S급 장수
+가후 · 관우의 판이 병영 튜토리얼에
+열렸습니다." rows="3" aria-label="G-6 1번째 말풍선 글">장군! 새로 거느리신 S급 장수
+가후 · 관우의 판이 병영 튜토리얼에
+열렸습니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-6-2.jpg"><img loading="lazy" src="shots/gap-G-6-2.jpg" alt="G-6 2번째 장"></button><textarea data-k="G-6#2" data-o="그 판을 처음 마치시면
+그 장수의 카드를 한 장 더
+받으십니다." rows="3" aria-label="G-6 2번째 말풍선 글">그 판을 처음 마치시면
+그 장수의 카드를 한 장 더
+받으십니다.</textarea></li></ul><p class="note">얻을 때마다 그 장수들의 이름을 묶어 말합니다(사진은 둘을 한꺼번에 얻은 계정). 둘째 장이 병영을 빛냅니다. 처음 받은 다섯 장수 가운데 S급은 「튜토리얼 판이 바뀌었다」(출진 준비가 열릴 때)가 이미 말해서 세지 않습니다.</p><div class="judge" data-j="G-6"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-6" rows="1" placeholder="메모" aria-label="G-6 메모"></textarea></div></article><article class="card" id="cG-7" data-s="keep"><header><span class="id">G-7</span><h4>출정 — 오프라인 전투(공성전) 소개</h4><span class="st new">게임에 넣음</span></header><p class="meta"><b>무관</b> · 출정 화면에서 오프라인 전투 쪽을 처음 열 때, 한 번</p><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-G-7-1.jpg"><img loading="lazy" src="shots/gap-G-7-1.jpg" alt="G-7 1번째 장"></button><textarea data-k="G-7#1" data-o="오프라인 전투입니다. 지금 접속하지
+않은 도시를 쳐서 그 도시의
+수비대와 싸웁니다." rows="3" aria-label="G-7 1번째 말풍선 글">오프라인 전투입니다. 지금 접속하지
+않은 도시를 쳐서 그 도시의
+수비대와 싸웁니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-7-2.jpg"><img loading="lazy" src="shots/gap-G-7-2.jpg" alt="G-7 2번째 장"></button><textarea data-k="G-7#2" data-o="수비대는 그 도시의 주인이 정해 둔
+방침대로 성채를 지킵니다." rows="2" aria-label="G-7 2번째 말풍선 글">수비대는 그 도시의 주인이 정해 둔
+방침대로 성채를 지킵니다.</textarea></li><li class="fr"><button class="pic" data-zoom="shots/gap-G-7-3.jpg"><img loading="lazy" src="shots/gap-G-7-3.jpg" alt="G-7 3번째 장"></button><textarea data-k="G-7#3" data-o="한번 이긴 도시는
+「격파」로 남습니다." rows="2" aria-label="G-7 3번째 말풍선 글">한번 이긴 도시는
+「격파」로 남습니다.</textarea></li></ul><p class="note"><b>고침</b> — 둘째 · 셋째 장을 주신 글로 바꿨습니다(열 언어). <b>다시 찍으며 찾은 것</b> — 12-07에 출정 화면을 새로 쓰면서 이 소개만 화면에서 끊겨, 그 뒤로 한 번도 나오지 않고 있었습니다(온라인 전투 쪽 소개는 그대로 나옵니다). 글도 옛 화면(⚠ 표지 · 접속 중 점 · [자동 매칭])을 말하고 있어서, 지금 화면에 맞게 세 장으로 다시 썼습니다(열 언어). 첫 장이 가까운 도시를 빛냅니다.</p><div class="judge" data-j="G-7"><button data-v="ok">좋다</button><button data-v="fix">고칠 것</button><textarea data-m="G-7" rows="1" placeholder="메모" aria-label="G-7 메모"></textarea></div></article></section><section id="mn"><h2>몽골어 화면<small>가장 긴 언어 — 세 줄 안에 드는지</small></h2><div class="mnbox"><ul class="strip"><li class="fr"><button class="pic" data-zoom="shots/gap-mn-1.jpg"><img loading="lazy" src="shots/gap-mn-1.jpg" alt="몽골어 1"></button><p class="note">main.dailyWin.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-2.jpg"><img loading="lazy" src="shots/gap-mn-2.jpg" alt="몽골어 2"></button><p class="note">main.dailyWin.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-3.jpg"><img loading="lazy" src="shots/gap-mn-3.jpg" alt="몽골어 3"></button><p class="note">main.surplus.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-4.jpg"><img loading="lazy" src="shots/gap-mn-4.jpg" alt="몽골어 4"></button><p class="note">main.surplus.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-5.jpg"><img loading="lazy" src="shots/gap-mn-5.jpg" alt="몽골어 5"></button><p class="note">main.sTutorial.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-6.jpg"><img loading="lazy" src="shots/gap-mn-6.jpg" alt="몽골어 6"></button><p class="note">main.sTutorial.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-7.jpg"><img loading="lazy" src="shots/gap-mn-7.jpg" alt="몽골어 7"></button><p class="note">market.toSurplus.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-8.jpg"><img loading="lazy" src="shots/gap-mn-8.jpg" alt="몽골어 8"></button><p class="note">merc.surplus.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-9.jpg"><img loading="lazy" src="shots/gap-mn-9.jpg" alt="몽골어 9"></button><p class="note">merc.surplus.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-10.jpg"><img loading="lazy" src="shots/gap-mn-10.jpg" alt="몽골어 10"></button><p class="note">card.maxed.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-11.jpg"><img loading="lazy" src="shots/gap-mn-11.jpg" alt="몽골어 11"></button><p class="note">card.maxed.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-12.jpg"><img loading="lazy" src="shots/gap-mn-12.jpg" alt="몽골어 12"></button><p class="note">raid.looted.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-13.jpg"><img loading="lazy" src="shots/gap-mn-13.jpg" alt="몽골어 13"></button><p class="note">raid.looted.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-14.jpg"><img loading="lazy" src="shots/gap-mn-14.jpg" alt="몽골어 14"></button><p class="note">capped-say</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-15.jpg"><img loading="lazy" src="shots/gap-mn-15.jpg" alt="몽골어 15"></button><p class="note">siege.intro.1</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-16.jpg"><img loading="lazy" src="shots/gap-mn-16.jpg" alt="몽골어 16"></button><p class="note">siege.intro.2</p></li><li class="fr"><button class="pic" data-zoom="shots/gap-mn-17.jpg"><img loading="lazy" src="shots/gap-mn-17.jpg" alt="몽골어 17"></button><p class="note">siege.intro.3</p></li></ul></div></section></main></div>
+<div id="zoom" hidden><button data-z="-1" aria-label="앞 그림">‹</button><img alt=""><button data-z="1" aria-label="다음 그림">›</button></div>
+<script>
+const KEY='samchess-guide-board-gaps',$=(s,r=document)=>[...r.querySelectorAll(s)];
+let st={j:{},t:{},m:{},d:{}};try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let filter='all';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}paint()};
+function paint(){
+  $('.judge').forEach(j=>{const v=st.j[j.dataset.j];$('button',j).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+    const a=document.querySelector(`nav a[href="#${j.closest('.card').id}"]`);if(a)a.className=v||''});
+  document.getElementById('prog').textContent=`${Object.keys(st.j).length} / 7`;
+  $('.card').forEach(c=>{const v=st.j[c.querySelector('.judge').dataset.j];c.hidden=!(filter==='all'||filter===c.dataset.s||(filter==='todo'&&!v)||(filter==='fix'&&v==='fix')||(filter==='chg'&&c.dataset.new))});
+  $('h3').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.matches('.card')){if(!n.hidden)any=true;n=n.nextElementSibling}h.hidden=!any});
+  $('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+$('textarea[data-k]').forEach(t=>{if(t.dataset.k in st.t)t.value=st.t[t.dataset.k];const mark=()=>t.classList.toggle('dirty',t.value!==t.dataset.o);mark();
+  t.oninput=()=>{if(t.value===t.dataset.o)delete st.t[t.dataset.k];else st.t[t.dataset.k]=t.value;mark();save()}});
+$('textarea[data-m]').forEach(t=>{t.value=st.m[t.dataset.m]||'';t.oninput=()=>{if(t.value.trim())st.m[t.dataset.m]=t.value;else delete st.m[t.dataset.m];save()}});
+const pics=()=>$('[data-zoom]').filter(b=>b.offsetParent),z=document.getElementById('zoom');let zi=0;
+const show=i=>{const p=pics();zi=(i+p.length)%p.length;z.querySelector('img').src=p[zi].dataset.zoom;z.hidden=false};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');
+  if(b?.dataset.zoom)return show(pics().indexOf(b));
+  if(b?.dataset.z)return show(zi+Number(b.dataset.z));
+  if(ev.target.closest('#zoom')){z.hidden=true;return}
+  if(b?.dataset.f){filter=b.dataset.f;return paint()}
+  if(b?.dataset.v){const k=b.parentElement.dataset.j;if(st.j[k]===b.dataset.v)delete st.j[k];else st.j[k]=b.dataset.v;return save()}
+});
+document.addEventListener('keydown',ev=>{if(z.hidden)return;if(ev.key==='Escape')z.hidden=true;if(ev.key==='ArrowLeft')show(zi-1);if(ev.key==='ArrowRight')show(zi+1)});
+function report(){
+  const o=['[총정리 빈자리 적용 결과 피드백]'];
+  $('.dec').forEach(d=>{const n=d.dataset.d,m=st.m['정함 '+n];if(m)o.push(`정해진 것 ${n} ${d.querySelector('h4').textContent.replace(/^\d+\. /,'')}: ${m}`)});
+  const ok=[];
+  $('.card').forEach(c=>{const k=c.querySelector('.judge').dataset.j,v=st.j[k],m=st.m[k],ed=$('textarea[data-k]',c).filter(t=>t.value!==t.dataset.o);
+    if(v==='ok'&&!m&&!ed.length)return ok.push(k);if(!v&&!m&&!ed.length)return;
+    o.push(`\n${k} ${c.querySelector('h4').textContent} — ${v==='ok'?'좋다':v==='fix'?'고칠 것':'판정 없음'}`);if(m)o.push('  메모: '+m);
+    ed.forEach(t=>o.push(`  ${t.dataset.k.split('#')[1]}장 → ${t.value.trim()?t.value.replace(/\n/g,' / '):'(지운다)'}`))});
+  if(ok.length)o.push('\n좋다: '+ok.join(', '));return o.join('\n');
+}
+document.getElementById('copy').onclick=async ev=>{const t=report();let done=true;try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();done=document.execCommand('copy');a.remove()}
+  ev.target.textContent=done?'복사했습니다':'복사하지 못했습니다';setTimeout(()=>ev.target.textContent='피드백 복사',1800)};
+paint();
+</script></body></html>

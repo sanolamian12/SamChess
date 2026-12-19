@@ -42,7 +42,7 @@
  *
  * 첫 판 점검으로 채운 빈자리 (2026-11-14, `history/2026-11-14_내관안내_빈자리점검.md`) — 처음 만나는 화면 · 사건
  * 도시 관리 — 조건이 아직       city.intro          무엇을 하는 곳(증축 · 새 건물 · 건물 올리기) · 장수는 용병 시장 · 전투 보상, 자재는 도시 물자 · 승리
- * 공성전 도시 목록              siege.intro         도시를 고르면 수비군과 · ⚠ 약한 상대 · 접속 중이면 선전포고 · 자동 매칭
+ * 출정 — 오프라인 전투 쪽       siege.intro         접속 안 한 도시의 수비대 · 방침대로 60일 · 빈자리는 AI(이긴 자리는 「격파」) — 화면이 그 쪽을 열 때 직접 부른다(12-18 다시 이음)
  * 장터 — 용병 시장 · 전투 아이템  market.merc · market.items   카드 뽑기 · 카드 정리 / 보관함에서 장수에게 · 들고 나가면 사라진다
  *
  * **도중에 만날 수 있는 일 다섯** (2026-12-17 기획자 — 시나리오 4 앞의 옵셔널 시나리오). 둘러보기가 끝난 뒤에만, 저마다 한 번
@@ -97,7 +97,9 @@ import { garrisonOf } from './garrison.ts';
 import { squadGrainCost } from './roster.ts';
 import { marketOwnedCount } from './market.ts';
 import { attackSquadOf } from './squads.ts';
-import { BASICS_TAB, tutorialStatus } from './tutorial.ts';
+import { BASICS_TAB, S_TUTORIAL_OFFICERS, sTutorialId, tutorialStatus } from './tutorial.ts';
+import { surplusCost, surplusOf } from './surplus.ts';
+import { GROWTH } from '@samchess/data';
 import { buildingById } from '@samchess/data';
 import type { OfficerId, PieceType, TacticId } from '@samchess/rules';
 import type { PlayerProfile } from './types.ts';
@@ -198,6 +200,8 @@ export const GUIDE_IDS = [
   'city.grew', 'city.top', 'city.noEmperor', 'city.needTop', 'city.needOfficers', 'city.needWins', 'city.needMaterials',
   'city.readyTop', 'city.crowned',
   'max.palace', 'max.barracks', 'max.market', 'max.academy', 'max.farm', 'max.hospital', 'max.forge',
+  // 총정리에서 찾은 빈자리 (2026-12-18 기획자) — 하루 첫 승리의 상 · 장수 최고 레벨 · 잉여 카드 · 레벨 상한 · 첫 약탈 · 새 S급의 튜토리얼
+  'main.dailyWin', 'card.maxed', 'main.surplus', 'market.toSurplus', 'merc.surplus', 'raid.looted', 'main.sTutorial',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -220,6 +224,7 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'town.forge', 'town.academy', 'town.market', 'main.market', 'market.toReset', 'forge.first', 'craft.gift', 'main.craft', 'market.toForged',
   'research.done', 'main.research', 'officers.research', 'academy.nobody', 'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more',
   'city.promoted', 'grown.gift', 'city.crowned',
+  'main.surplus', 'market.toSurplus', 'main.sTutorial',
 ]);
 
 /**
@@ -305,6 +310,8 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'city.needWins': 'city', 'city.needMaterials': 'city', 'city.readyTop': 'main', 'city.crowned': 'city',
   'max.palace': 'palace', 'max.barracks': 'barracks', 'max.market': 'market', 'max.academy': 'building', 'max.farm': 'building',
   'max.hospital': 'building', 'max.forge': 'building',
+  'main.dailyWin': 'main', 'card.maxed': 'officerCard', 'main.surplus': 'main', 'market.toSurplus': 'market', 'merc.surplus': 'marketMerc',
+  'raid.looted': 'building', 'main.sTutorial': 'main',
 };
 
 /**
@@ -353,7 +360,7 @@ export function nextTourStop(profile: PlayerProfile): TourStop | null {
  * **지금 이끄는 길 하나** — 화면마다 따로 정하면 메인은 궁궐을, 장터는 대자보를 가리키는 일이 생긴다. 넷 다 저장하지 않고
  * 들은 안내와 계정에서 낸다. 차례는 황제 → 아이템(이미 걷는 중인 길) → 컬렉션 → 궁궐의 빈자리다. 둘러보는 동안은 건물이 잠겨 있어 기다린다.
  */
-export type GuideQuest = 'emperor' | 'level' | 'items' | 'craft' | 'research' | 'market' | 'register' | 'complete' | 'full';
+export type GuideQuest = 'emperor' | 'level' | 'items' | 'craft' | 'research' | 'market' | 'register' | 'complete' | 'full' | 'surplus';
 
 export function guideQuest(profile: PlayerProfile): GuideQuest | null {
   if (tourActive(profile)) return null;
@@ -371,8 +378,36 @@ export function guideQuest(profile: PlayerProfile): GuideQuest | null {
   // 첫 증축의 길(선물 → 궁궐)이 열려 있으면 그것이 먼저다 — 용병 시장에서 이미 「메인으로 가시지요」를 들었을 때만 컬렉션이 앞선다
   if (clx && !(firstGrowthOpen(profile) && (guideSeen(profile, 'city.gift') || !guideSeen(profile, `merc.${clx}`)))) return clx;
   // 용병 시장에서 「궁궐이 커지면 자리가 늘어난다」를 들은 뒤에만 이끈다
-  return poolFull(profile) && guideSeen(profile, 'merc.full') && !guideSeen(profile, 'city.full') ? 'full' : null;
+  if (poolFull(profile) && guideSeen(profile, 'merc.full') && !guideSeen(profile, 'city.full')) return 'full';
+  // 잉여 카드가 처음으로 A급 한 장 값(`surplusCost('A')`)만큼 모였다 — 용병 시장으로 (2026-12-18 기획자)
+  return surplusLesson(profile) ? 'surplus' : null;
 }
+
+/** 잉여 카드가 처음 A급 모집 값만큼 모였고 용병 시장의 말을 아직 안 들었다 */
+const surplusLesson = (profile: PlayerProfile): boolean =>
+  surplusOf(profile) >= surplusCost('A') && !guideSeen(profile, 'merc.surplus');
+
+/**
+ * **새로 거느린 S급 가운데 튜토리얼 소식을 아직 안 전한 장수** (2026-12-18 기획자) — S급을 얻을 때마다 「병영에 그 장수의 판이 열렸다,
+ * 처음 마치면 카드 한 장 더」. 판이 열려 있고(전투 기초를 마쳤다) 아직 안 마친 장수만. 전한 장수는 `guide.sTold`에 적는다 —
+ * [출진 준비]가 열리는 순간(`barracks.sortieOpen`) 이미 거느린 S급은 그 말이 대신했으므로 함께 적는다(`markGuideSeen`)
+ */
+export function sTutorialNews(profile: PlayerProfile): OfficerId[] {
+  if (!guideSeen(profile, 'barracks.sortieOpen')) return [];
+  const told = new Set(profile.guide?.sTold ?? []);
+  return S_TUTORIAL_OFFICERS.filter((o) => !told.has(o) && tutorialStatus(profile, sTutorialId(o)) === 'open');
+}
+
+export const levelMaxed = (profile: PlayerProfile, officer: OfficerId): boolean => (profile.roster[officer]?.level ?? 0) >= GROWTH.maxLevel;
+
+/** 첫 상이 우편으로 왔다 — 하루 첫 승리를 처음 받은 뒤 (2026-12-18 기획자) */
+const dailyWinNews = (profile: PlayerProfile): boolean => profile.dailyWinDay !== undefined && !guideSeen(profile, 'main.dailyWin');
+
+/** 첫 도적단 뒤의 도적떼에 군량을 빼앗겼다 — 처음 한 번 농부가 막는 법을 (2026-12-18 기획자) */
+const lootedNews = (profile: PlayerProfile): boolean => {
+  const r = profile.raid;
+  return !!r && !r.first && (r.status === 'lost' || r.status === 'surrendered') && (r.loot ?? 0) > 0;
+};
 
 /**
  * **첫 강화의 길** (2026-12-17 기획자, 시나리오 5) — 도시 Lv2에서 S급 카드 선물로 시작해 그 장수를 한 번 올리면 끝난다.
@@ -588,7 +623,7 @@ export const itemLesson = (profile: PlayerProfile): boolean =>
 export function mainLead(profile: PlayerProfile): 'palace' | 'board' | 'market' | null {
   if (defenseLead(profile)) return null;
   const quest = guideQuest(profile);
-  if (quest) return quest === 'register' || quest === 'complete' ? 'board' : quest === 'craft' || quest === 'market' ? 'market' : 'palace';
+  if (quest) return quest === 'register' || quest === 'complete' ? 'board' : quest === 'craft' || quest === 'market' || quest === 'surplus' ? 'market' : 'palace';
   // 우편에 선물이 와 있으면 우편 단추가 먼저다 (2026-12-17)
   if (giftInMail(profile) || townNext(profile)) return null;
   return growthCue(profile) ? 'palace' : null;
@@ -643,7 +678,8 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
     }
     case 'forgeRoom': return heard('forge.room') && !triedForge(profile) ? 'startBtn' : null;
     case 'academyRoom': return heard('academy.room') && !triedAcademy(profile) ? 'startBtn' : null;
-    case 'market': return quest === 'craft' && heard('market.toForged') ? 'itemsDoor' : quest === 'market' && heard('market.toReset') ? 'goodsDoor' : null;
+    case 'market': return quest === 'craft' && heard('market.toForged') ? 'itemsDoor' : quest === 'market' && heard('market.toReset') ? 'goodsDoor'
+      : quest === 'surplus' && heard('market.toSurplus') ? 'mercDoor' : null;
     case 'squads': return policyLesson(profile) && heard('squads.policy') ? 'defenseDoor' : null;
     case 'garrison': {
       // 지금 판의 말을 들었으면 아직 안 본 판으로 — 행동 → 책략 → 고유기술
@@ -759,6 +795,8 @@ export const isGuideId = (id: unknown): id is GuideId => typeof id === 'string' 
 /** 본 안내 — 본 순서대로 */
 export interface GuideProgress {
   seen: GuideId[];
+  /** S급 튜토리얼 소식을 전한 장수 (2026-12-18) — `sTutorialNews` */
+  sTold?: OfficerId[];
 }
 
 export const guideSeen = (profile: PlayerProfile, id: GuideId): boolean =>
@@ -780,9 +818,16 @@ export function markGuideSeen(profile: PlayerProfile, id: GuideId): PlayerProfil
   // 첫 강화를 따라 해 봤다 — 궁궐의 소개(증축 · 강화)와 「레벨업할 수 있다」는 같은 이야기다. 농지도 첫 도적떼로 배웠다 (2026-12-17)
   if (id === 'card.leveled') ids.push('palace.grow', 'officer.levelup');
   if (id === 'raid.after') ids.push('building.farm');
+  // S급 튜토리얼 소식 — 들을 때마다 그때의 새 S급을 전한 것으로. [출진 준비]가 열릴 때 거느린 S급은 그 말이 이미 전했다 (2026-12-18)
+  const tell = id === 'main.sTutorial' ? sTutorialNews(profile)
+    : id === 'barracks.sortieOpen' ? S_TUTORIAL_OFFICERS.filter((o) => tutorialStatus(profile, sTutorialId(o)) !== 'hidden') : [];
+  const told = profile.guide?.sTold ?? [];
+  const more = tell.filter((o) => !told.includes(o));
   const fresh = ids.filter((g) => !guideSeen(profile, g));
-  if (fresh.length === 0) return profile;
-  return { ...profile, guide: { seen: [...(profile.guide?.seen ?? []), ...fresh] } };
+  if (fresh.length === 0 && more.length === 0) return profile;
+  const guide: GuideProgress = { ...profile.guide, seen: [...(profile.guide?.seen ?? []), ...fresh] };
+  if (more.length > 0) guide.sTold = [...told, ...more];
+  return { ...profile, guide };
 }
 
 const cityGuideLevelOf = (id: GuideId): CityGuideLevel | null => {
@@ -835,6 +880,10 @@ export interface GuideContext {
   tab?: 'stance' | 'tactic' | 'skill';
   /** 첫 도적떼의 결말을 보고 [확인]을 눌렀다 — 도적단 퇴치 화면만 안다 (2026-12-17) */
   fought?: boolean;
+  /**
+   * 장수 상세 (2026-12-18) — 그 장수가 최고 레벨이다. 도시 레벨에 막힌 것은 안내가 아니라 장수 상세의 내관이 이미 말한다(`levelup.cityCap`)
+   */
+  maxed?: boolean;
 }
 
 /** 방침을 정하는 차례 — 수성군에 있는 기물만 이 차례로 한 걸음씩 (2026-12-16 기획자) */
@@ -879,6 +928,7 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'market.intro')) return null;
       const step = once(profile, 'market.merc') ?? mercStep(profile);
       if (step || tourActive(profile)) return step;
+      if (guideQuest(profile) === 'surplus') return once(profile, 'merc.surplus');
       return (ctx.dup ? once(profile, 'merc.dup') : null) ?? (poolFull(profile) ? once(profile, 'merc.full') : null);
     }
     // 방어 기록 — 「자리를 비운 사이」를 듣고 열었을 때. 선전포고는 `WarInbox`가 남은 시간을 보고 세운다
@@ -904,7 +954,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (ctx.lesson && levelLesson(profile) === 'done') return 'card.leveled';
       if (quest === 'level') return ctx.lesson ? once(profile, 'card.level') : null;
       if (quest === 'research') return ctx.knows ? 'card.research' : null;
-      if (quest !== 'items') return null;
+      // 최고 레벨 — 처음 한 번 (2026-12-18 기획자)
+      if (quest !== 'items') return tourActive(profile) || !ctx.maxed ? null : once(profile, 'card.maxed');
       // 들려 보고 거둬 봤으면 끝 마디 — 거두지 않고 닫았어도
       if (guideSeen(profile, 'held.revoke')) return 'items.end';
       if (!ctx.canHold) return null;
@@ -950,7 +1001,8 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (!guideSeen(profile, 'market.intro')) return 'market.intro';
       if (!tourActive(profile)) {
         const quest = guideQuest(profile);
-        return quest === 'craft' ? once(profile, 'market.toForged') : quest === 'market' ? once(profile, 'market.toReset') : grownStep(profile, 'market');
+        return quest === 'craft' ? once(profile, 'market.toForged') : quest === 'market' ? once(profile, 'market.toReset')
+          : quest === 'surplus' ? once(profile, 'market.toSurplus') : grownStep(profile, 'market');
       }
       const next = TOUR_MARKET.find((id) => !guideSeen(profile, id));
       return next === 'market.merc' ? once(profile, 'market.toMerc') : next === 'market.goods' ? once(profile, 'market.toGoods')
@@ -991,6 +1043,11 @@ export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: G
       if (buildingLevel(profile, b as GuideBuilding) <= 0) return null;
       const intro = once(profile, `building.${b as GuideBuilding}`);
       if (intro) return intro;
+      // 도적떼에 군량을 처음 빼앗겼다 — 막는 법을 (2026-12-18 기획자)
+      if (b === 'farm' && lootedNews(profile)) {
+        const looted = once(profile, 'raid.looted');
+        if (looted) return looted;
+      }
       // 이번 증축으로 커진 곳 (2026-12-18 기획자) — 새로 지은 병원은 첫 방문의 소개가 그 몫이다
       const grown = grownStep(profile, b as 'academy' | 'farm' | 'forge' | 'hospital');
       if (grown) return grown;
@@ -1170,8 +1227,12 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
     if (ctx.lost && !guideSeen(profile, 'main.defeat')) return 'main.defeat';
   }
   if (found) return found;
+  // 하루 첫 승리의 상이 처음 우편으로 왔다 — 하루 기한이라 이끄는 길보다 먼저 (2026-12-18 기획자)
+  if (!tourActive(profile) && dailyWinNews(profile)) return 'main.dailyWin';
   const quest = guideQuest(profile);
   if (quest && quest !== 'emperor' && !guideSeen(profile, `main.${quest}`)) return `main.${quest}`;
+  // 새 S급의 튜토리얼이 열렸다 — 얻을 때마다. 이끄는 길의 한 마디를 들은 뒤에 (2026-12-18 기획자)
+  if (!tourActive(profile) && sTutorialNews(profile).length > 0) return 'main.sTutorial';
   // 첫 승리 선물을 받았다 — 궁궐을 가리킨다
   if (profile.guideGifts?.firstWin?.claimed && profile.cityLevel === 1 && canUpgradeCity(profile).ok && !guideSeen(profile, 'city.giftGo')) return 'city.giftGo';
   // 증축할 채비가 끝났다 — **증축마다 한 번**(2026-11-14 기획자, 10-23의 「처음 한 번」을 뒤집음). 증축하면 `applyCityUpgrade`가
@@ -1237,7 +1298,10 @@ export const stewardTier = (cityLevel: number): StewardTier =>
 export function readGuide(raw: unknown): GuideProgress | undefined {
   if (typeof raw !== 'object' || raw === null || !Array.isArray((raw as { seen?: unknown }).seen)) return undefined;
   const seen = [...new Set((raw as { seen: unknown[] }).seen.filter(isGuideId))];
-  return seen.length > 0 ? { seen } : undefined;
+  const rawTold = (raw as { sTold?: unknown }).sTold;
+  const sTold = Array.isArray(rawTold) ? [...new Set(rawTold.filter((o): o is OfficerId => typeof o === 'string' && (S_TUTORIAL_OFFICERS as readonly string[]).includes(o)))] : undefined;
+  if (seen.length === 0 && !sTold?.length) return undefined;
+  return sTold ? { seen, sTold } : { seen };
 }
 
 /**
@@ -1370,6 +1434,9 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'city.readyTop': { chapter: 'main', topic: 'ready' }, 'city.crowned': { chapter: 'palace' },
   'max.palace': { chapter: 'palace' }, 'max.barracks': { chapter: 'barracks' }, 'max.market': { chapter: 'market' }, 'max.academy': { chapter: 'academy' },
   'max.farm': { chapter: 'farm' }, 'max.hospital': { chapter: 'hospital' }, 'max.forge': { chapter: 'forge' },
+  'main.dailyWin': { chapter: 'main', topic: 'tour' }, 'main.surplus': { chapter: 'main', topic: 'tour' }, 'main.sTutorial': { chapter: 'main', topic: 'tour' },
+  'card.maxed': { chapter: 'palace' },
+  'market.toSurplus': { chapter: 'market' }, 'merc.surplus': { chapter: 'market' }, 'raid.looted': { chapter: 'farm' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

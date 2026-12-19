@@ -12,9 +12,9 @@
 
 import {
   BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour,
-  officerLevelCap, poolCap, WAR_ANSWER_MS,
+  officerLevelCap, poolCap, WAR_ANSWER_MS, sTutorialNews, surplusCost, surplusOf,
   FORGE_GIFT_GOLD, firstForged, researchLesson, forgeOf, forgeResearchMs, academyOf, researchMs, skillsTabOpen, tacticsTabOpen,
-  ROOM_CYCLE_MS, cityGrown, upgradeGrown, hasEmperor, upgradeCost, hospitalRooms, tourGiftWaiting, CITY_TOUR_GIFTS, DAILY_WIN_CITY_LEVEL, freeRooms, grainCap, guideRankLevel, isHealing, isInjured, stewardTier,
+  ROOM_CYCLE_MS, cityGrown, upgradeGrown, hasEmperor, upgradeCost, hospitalRooms, tourGiftWaiting, CITY_TOUR_GIFTS, freeRooms, grainCap, guideRankLevel, isHealing, isInjured, stewardTier,
 } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
 import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
@@ -96,6 +96,8 @@ export const SPOT_SELECTOR = {
   // 장터 홈의 배너 셋 (2026-11-24 — 옛 [상품 구매] 판이 홈으로 올라왔다)
   goldDoor: '[data-action="openGold"]',
   mercDoor: '[data-action="openMerc"]',
+  // 용병 시장의 잉여 카드 칸 (2026-12-18)
+  surplusPacks: '.mkt-surplus[data-grade]',
   goodsDoor: '[data-action="openGoods"]',
   itemsDoor: '[data-action="openItems"]',
   rankingDoor: '[data-action="ranking"]',
@@ -106,8 +108,6 @@ export const SPOT_SELECTOR = {
   upgradeNeeds: '[data-field="conds"]',
   palaceRow: '.cty-bld[data-building="palace"] [data-action="viewBuilding"]',
   peekClose: '[data-action="closeBuilding"]',
-  cityRow: '[data-action="openCity"]',
-  autoMatch: '[data-action="autoMatch"]',
   pullDoor: '[data-action="pull-one"]',
   surplusDoor: '[data-action="surplus-A"]',
   guardsDoor: '.scr-building-farm [data-field="guardList"]',
@@ -583,6 +583,29 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       const kind = id === 'city.needOfficers' ? 'officers' : id === 'city.needWins' ? 'wins' : 'materials';
       return [{ text: t(`guide.${id}.1`), ...(opts.replay ? {} : { spot: 'cond' as const, select: condCell(kind) }) }];
     }
+    // 총정리에서 찾은 빈자리 (2026-12-18 기획자)
+    case 'main.dailyWin':
+      return [{ text: t('guide.main.dailyWin.1', { honor }) }, { text: t('guide.main.dailyWin.2'), spot: 'mail' }];
+    case 'card.maxed':
+      return [{ text: t('guide.card.maxed.1') }, { text: t('guide.card.maxed.2') }];
+    case 'main.surplus':
+      return [{ text: t('guide.main.surplus.1', { honor, n: surplusOf(profile) }) }, { text: t('guide.main.surplus.2'), spot: 'marketHot' }];
+    case 'market.toSurplus':
+      return [{ text: t('guide.market.toSurplus.1'), spot: 'mercDoor' }];
+    case 'merc.surplus':
+      return [
+        { text: t('guide.merc.surplus.1'), ...(opts.replay ? {} : { spot: 'surplusPacks' as const }) },
+        { text: t('guide.merc.surplus.2', { a: surplusCost('A'), s: surplusCost('S') }) },
+      ];
+    case 'raid.looted':
+      return [{ text: t('guide.raid.looted.1') }, { text: t('guide.raid.looted.2'), ...(opts.replay ? {} : { spot: 'guardsOpen' as const }) }];
+    case 'main.sTutorial': {
+      const news = sTutorialNews(profile);
+      return [
+        { text: t('guide.main.sTutorial.1', { honor, list: news.map((o) => pickOfficerNameById(o, o)).join(' · ') }) },
+        { text: t('guide.main.sTutorial.2'), spot: 'barracks' },
+      ];
+    }
     case 'city.crowned':
       return [{ text: t('guide.city.crowned.1'), spot: 'homeBtn' }];
     case 'max.palace':
@@ -608,11 +631,8 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         { text: t('guide.grown.palace.2', { lv: officerLevelCap(profile) }), spot: 'officersDoor' },
       ];
     case 'grown.barracks':
-      // 하루 첫 승리의 전투 아이템은 도시 Lv3부터 — 그 둘러보기에서만 알린다 (2026-12-18 기획자)
-      return [
-        { text: t('guide.grown.barracks.1', { n: grainCap(profile) }), spot: 'barGrain' },
-        ...(profile.cityLevel === DAILY_WIN_CITY_LEVEL ? [{ text: t('guide.grown.barracks.2') }, { text: t('guide.grown.barracks.3') }] : []),
-      ];
+      // 하루 첫 승리의 전투 아이템은 병영과 상관없이 도시 Lv3부터 — 첫 상이 왔을 때 메인에서 알린다(`main.dailyWin`, 2026-12-18 기획자)
+      return [{ text: t('guide.grown.barracks.1', { n: grainCap(profile) }), spot: 'barGrain' }];
     case 'grown.market':
       return [{ text: t('guide.grown.market.1') }, ...go({ text: t('guide.grown.market.2'), spot: 'itemsDoor' })];
     case 'grown.academy':
@@ -931,10 +951,9 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t('guide.city.home.1'), spot: 'homeBtn' }];
     case 'siege.intro':
       return [
-        { text: t('guide.siege.intro.1'), spot: 'cityRow' },
+        { text: t('guide.siege.intro.1'), spot: 'nearFoe' },
         { text: t('guide.siege.intro.2') },
         { text: t('guide.siege.intro.3') },
-        { text: t('guide.siege.intro.4'), spot: 'autoMatch' },
       ];
     case 'market.merc':
       return [
@@ -1014,7 +1033,7 @@ export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
   'officer.card', 'city.building', 'officerPick.intro', 'squadEdit.saveAsk', 'garrison.ask', 'sortie.foe',
   'card.emperor', 'collection.cardRegister', 'collection.cardComplete', 'storage.pick', 'card.items', 'held.pick', 'card.itemHeld', 'held.revoke', 'items.end',
   'defense.list', 'war.call', 'war.inbox',
-  'upgrade.pick', 'upgrade.palace', 'upgrade.free', 'upgrade.maxed', 'upgrade.last', 'upgrade.top', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick', 'card.research',
+  'upgrade.pick', 'upgrade.palace', 'upgrade.free', 'upgrade.maxed', 'upgrade.last', 'upgrade.top', 'card.level', 'levelUp.pick', 'card.leveled', 'raid.pick', 'card.research', 'card.maxed',
 ]);
 
 /** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */

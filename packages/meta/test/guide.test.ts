@@ -9,6 +9,7 @@ import {
   BASICS_TAB, GARRISON_STEPS, GUIDE_STEPS, applyCityUpgrade, applyLevelUp, autoRaid, claimMail, firstRaidWaiting, guardAdvice, guideGiftDue, levelLesson, raidAutoSurrenderAt, raidBlocksSortie, recordGuideGift, setGuards, spawnFirstRaid, syncRaid, townHeld, MAIL_TTL_MS, garrisonMissionPending, guideCue, tourActive, setSquadPolicy, growthCue, migrateProfile, applyRegisterSlot, carryItem, guideQuest, itemLesson, mainLead, uncarryItem, pendingGuide, defenseLead, poolCap, stewardTier, GUIDE_CHAPTERS, GUIDE_MAIN_TOPICS, GUIDE_PLACE, guideShelves,
   academyTopics, applyAckForge, applyAckResearch, applyStartForgeResearch, applyStartResearch, collectForgeResearch, collectResearch, firstForged, forgeCandidates, policyLesson, researchLesson, upgradeDef,
   FORGE_RESEARCH_MS, cityGrown, guideRankLevel, promotionPending,
+  levelMaxed, sTutorialNews, readGuide, S_TUTORIAL_OFFICERS, surplusCost,
 } from '../src/index.ts';
 import type { GuideId, GuideScreen, Mail, PlayerProfile } from '../src/index.ts';
 import { COLLECTIONS, MARKET_ITEMS, OFFICERS } from '@samchess/data';
@@ -1234,5 +1235,68 @@ describe('시나리오 11 — 셋째 증축부터 · 최고 레벨 건물 · 마
     assert.equal(pendingGuide(p, 'palace'), 'max.palace');
     p = seen(p, ...up.grownTour!.ids.map((b) => (b === 'hospital' && guideSeen(p, 'building.hospital') ? 'max.hospital' : `max.${b}`) as GuideId));
     assert.deepEqual(guideGiftDue(p, 1_000), { kind: 'cityTour11', reward: { kind: 'cards', officer: 'heon-je', delta: 1 } });
+  });
+});
+
+describe('총정리에서 찾은 빈자리 (2026-12-18 기획자)', () => {
+  const ready = (): PlayerProfile => {
+    let p = seen(fresh(), ...TOURED, 'city.lv2', 'card.leveled', 'city.lv3');
+    BASICS_TAB.forEach((id) => { p = applyTutorialDone(p, id); });
+    return seen(p, 'barracks.sortieOpen');
+  };
+  const S_NEW = S_TUTORIAL_OFFICERS.find((o) => !fresh().roster[o])!;
+
+  it('하루 첫 승리의 상 — 병영과 상관없이 첫 상이 오면 메인에서 한 번', () => {
+    const p = at(ready(), 3);
+    assert.notEqual(pendingGuide(p, 'main'), 'main.dailyWin');
+    const won = { ...p, dailyWinDay: '2026-12-18' } as PlayerProfile;
+    assert.equal(pendingGuide(won, 'main'), 'main.dailyWin');
+    assert.notEqual(pendingGuide(seen(won, 'main.dailyWin'), 'main'), 'main.dailyWin');
+  });
+
+  it('새 S급 — 얻을 때마다 메인에서, 들은 장수는 다시 안 말한다 · [출진 준비]가 열릴 때 거느린 S급은 이미 전했다', () => {
+    const p = ready();
+    assert.deepEqual(sTutorialNews(p), [], '처음 거느린 S급은 출진 준비의 말이 전했다');
+    const got = { ...p, roster: { ...p.roster, [S_NEW]: { officer: S_NEW, level: 1, growth: [] } } } as PlayerProfile;
+    assert.deepEqual(sTutorialNews(got), [S_NEW]);
+    assert.equal(pendingGuide(got, 'main'), 'main.sTutorial');
+    const told = markGuideSeen(got, 'main.sTutorial');
+    assert.deepEqual(sTutorialNews(told), []);
+    assert.deepEqual(readGuide(JSON.parse(JSON.stringify(told.guide)))?.sTold, told.guide?.sTold, '저장을 지나도 남는다');
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(told)))?.guide?.sTold, told.guide?.sTold);
+    const next = S_TUTORIAL_OFFICERS.find((o) => !told.roster[o])!;
+    const again = { ...told, roster: { ...told.roster, [next]: { officer: next, level: 1, growth: [] } } } as PlayerProfile;
+    assert.equal(pendingGuide(again, 'main'), 'main.sTutorial', '또 얻으면 또');
+    assert.deepEqual(sTutorialNews(applyTutorialDone(got, `s-${S_NEW}`)), [], '이미 마친 판은 말하지 않는다');
+  });
+
+  it('최고 레벨 — 장수 상세에서 처음 한 번', () => {
+    const p = at(ready(), 3);
+    const id = Object.keys(p.roster)[0] as keyof PlayerProfile['roster'];
+    const max = { ...p, roster: { ...p.roster, [id]: { ...p.roster[id]!, level: 9 } } } as PlayerProfile;
+    assert.equal(levelMaxed(max, id), true);
+    assert.equal(pendingGuide(max, 'officerCard', { maxed: true }), 'card.maxed');
+    assert.equal(pendingGuide(seen(max, 'card.maxed'), 'officerCard', { maxed: true }), null);
+  });
+
+  it('잉여 카드 — A급 한 장 값이 모이면 메인 → 장터 → 용병 시장', () => {
+    const p = { ...at(ready(), 3), surplusCards: surplusCost('A') } as PlayerProfile;
+    assert.equal(guideQuest(p), 'surplus');
+    assert.equal(mainLead(p), 'market');
+    assert.equal(pendingGuide(p, 'main'), 'main.surplus');
+    const m = seen(p, 'main.surplus');
+    assert.equal(pendingGuide(m, 'market'), 'market.toSurplus');
+    assert.equal(guideCue(seen(m, 'market.toSurplus'), 'market'), 'mercDoor');
+    assert.equal(pendingGuide(seen(m, 'market.toSurplus'), 'marketMerc'), 'merc.surplus');
+    assert.equal(guideQuest(seen(m, 'market.toSurplus', 'merc.surplus')), null);
+    assert.equal(guideQuest({ ...p, surplusCards: surplusCost('A') - 1 } as PlayerProfile), null);
+  });
+
+  it('도적단의 약탈 — 첫 도적단 뒤에 처음 빼앗기면 농지에서 한 번', () => {
+    const p = seen({ ...at(ready(), 3), buildings: { ...fresh().buildings, farm: 1 } } as PlayerProfile, 'building.farm', 'raid.after');
+    const raid = { day: '2026-12-18', bandits: 1, spawnedAt: 0, grainAtSpawn: 20, status: 'surrendered', loot: 6, settledAt: 1 } as NonNullable<PlayerProfile['raid']>;
+    assert.equal(pendingGuide({ ...p, raid } as PlayerProfile, 'building', { building: 'farm' }), 'raid.looted');
+    assert.equal(pendingGuide({ ...p, raid: { ...raid, loot: 0 } } as PlayerProfile, 'building', { building: 'farm' }), null);
+    assert.equal(pendingGuide({ ...p, raid: { ...raid, status: 'won' } } as PlayerProfile, 'building', { building: 'farm' }), null);
   });
 });

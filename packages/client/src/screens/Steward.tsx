@@ -220,7 +220,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
     const frame = document.getElementById('frame');
     // 한 마디 안내는 가리킬 자리가 없다 — 대신 **떠 있는 팝업을 덮지 않게** 비켜 선다(팝업 위에 서므로 [닫기] 같은 단추를 가렸다, 2026-11-19 war_ux)
     const sayMode = !spot && !!say && phase === 'in';
-    if (!frame || (!spot && !sayMode && !clear)) { setBubbleBottom(null); return; }
+    if (!frame || (!spot && !sayMode && !clear) || (sayMode && stay)) { setBubbleBottom(null); return; }
     if (sayMode) {
       const markSay = (): void => {
         const modals = frame.querySelectorAll('.modal-back .modal, .ofcard');
@@ -519,7 +519,7 @@ export const setSayVisit = (visit: string): void => {
   saidBeforeLang.clear();
 };
 
-export function Say({ text, who = 'steward', level, name, code, repeat = false }: {
+export function Say({ text, who = 'steward', level, name, code, repeat = false, home = false }: {
   /** 할 말 — `null`이면 아무도 안 선다(서 있으면 물러난다) */
   text: string | null | undefined;
   who?: GuideSpeaker;
@@ -531,6 +531,8 @@ export function Say({ text, who = 'steward', level, name, code, repeat = false }
   code?: string | undefined;
   /** 누른 일의 대답 — 같은 건물 안에서도 생길 때마다 선다(`setSayVisit` 참조) */
   repeat?: boolean;
+  /** 팝업을 비켜 서지 않고 늘 서던 자리(내관 머리 위)에 선다 (2026-12-19 기획자 — 장수 상세의 레벨 상한) */
+  home?: boolean;
 }): React.JSX.Element | null {
   const [shown, setShown] = useState<{ text: string; leaving: boolean; seq: number } | null>(null);
   const lang = useLang();
@@ -558,7 +560,7 @@ export function Say({ text, who = 'steward', level, name, code, repeat = false }
       speaker={who}
       say={name}
       sayCode={code}
-      lines={[{ text: shown.text }]}
+      lines={[{ text: shown.text, ...(home ? { home: true } : {}) }]}
       delayMs={120}
       leaving={shown.leaving}
       onRead={said}

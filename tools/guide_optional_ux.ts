@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { REPLAY_VERSION } from '@samchess/rules';
-import { DAILY_WIN_MAIL_TTL_MS, marketCapacity, academyTopics, applyCityUpgrade, effectivePolicy, setSquadPolicy, upgradeDef, BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen, poolCap } from '@samchess/meta';
+import { DAILY_WIN_MAIL_TTL_MS, S_TUTORIAL_OFFICERS, applyLevelUp, cardsToLevelUp, raidDay, surplusCost, marketCapacity, academyTopics, applyCityUpgrade, effectivePolicy, setSquadPolicy, upgradeDef, BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen, poolCap } from '@samchess/meta';
 import type { GuideId, PlayerProfile } from '@samchess/meta';
 import { COLLECTIONS, OFFICERS } from '@samchess/data';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -43,7 +43,9 @@ const MINE = new Set<GuideId>(GUIDE_IDS.filter((id) =>
   || /^(building\.(forge|academy)|forge\.|academy\.|main\.(market|craft|research)|market\.to(Reset|Forged)|craft\.|items\.forged|research\.|(officers|card)\.research|(barracks|squads|squadEdit)\.policy|garrison\.(more|tactic|skill)$)/.test(id)
   || /^(upgrade\.palace|city\.(promoted|lv3)|grown\.|hospital\.|building\.hospital)/.test(id)
   // 시나리오 11 (2026-12-18)
-  || /^(upgrade\.(free|maxed|last|top)|city\.(readyTop|grew|top|noEmperor|need\w+|crowned|lv11)|max\.)/.test(id)));
+  || /^(upgrade\.(free|maxed|last|top)|city\.(readyTop|grew|top|noEmperor|need\w+|crowned|lv11)|max\.)/.test(id)
+  // 총정리의 빈자리 (2026-12-18)
+  || /^(main\.(dailyWin|surplus|sTutorial)|card\.maxed|market\.toSurplus|siege\.intro)$/.test(id)));
 
 const email = `guide-opt-${randomUUID()}@samchess.test`;
 const password = randomUUID();
@@ -137,7 +139,7 @@ async function follow(want?: string): Promise<void> {
   if (want && !pick.name.includes(want)) problems.push(`초록 표지가 ${want}가 아니라 ${pick.name}`);
   console.log(`▷ ${pick.name}`);
   if (pick.main) {
-    const place = /raid-farm/.test(pick.name) ? 'farm' : /next-/.test(pick.name) ? pick.name.slice(pick.name.indexOf('next-') + 5) : /craft|quest-market/.test(pick.name) ? 'market' : /emperor|items|growth|palace|full|level|research/.test(pick.name) ? 'palace' : 'ranking';
+    const place = /raid-farm/.test(pick.name) ? 'farm' : /next-/.test(pick.name) ? pick.name.slice(pick.name.indexOf('next-') + 5) : /craft|quest-market|quest-surplus/.test(pick.name) ? 'market' : /emperor|items|growth|palace|full|level|research/.test(pick.name) ? 'palace' : 'ranking';
     await page.click(`.city-hot[data-place="${place}"]`, { force: true });
     await page.waitForSelector('.scr-main', { state: 'detached', timeout: 10_000 });
   } else await page.click('[data-tour-click]', { force: true });
@@ -148,11 +150,13 @@ const told = (...want: string[]): void => {
   const got = heard.join(' · ');
   if (got !== want.join(' · ')) fail(`안내 차례가 다르다\n  바란 것 ${want.join(' · ')}\n  나온 것 ${got}`);
 };
-const enter = async (f: (p: PlayerProfile) => PlayerProfile): Promise<void> => {
+/** 새 S급 소식(`main.sTutorial`)은 그것을 보는 길(`news`)에서만 — 다른 길이 S급을 심어도 그 말이 끼어들지 않게 */
+const enter = async (f: (p: PlayerProfile) => PlayerProfile, news = false): Promise<void> => {
   await page.waitForTimeout(1_500);
   heard = [];
   await page.goto('about:blank');
-  await saveProfileTrusted(uid, f(clean));
+  const made = f(clean);
+  await saveProfileTrusted(uid, news ? made : { ...made, guide: { ...made.guide!, sTold: [...S_TUTORIAL_OFFICERS] } });
   await page.goto(`${BASE}/?guide=1`, { waitUntil: 'networkidle' });
   await reenter(page);
 };
@@ -712,6 +716,72 @@ const RUNS: Record<string, () => Promise<void>> = {
     if ((await getProfile(uid))!.marketOwned?.['tang-yak'] !== cap((await getProfile(uid))!)) fail('찼는데 받았다');
   },
 
+  // 총정리의 빈자리 (2026-12-18 기획자) — 하루 첫 승리의 상 · 잉여 카드(메인 → 장터 → 용병 시장) · 새 S급
+  async gapsMain() {
+    const sNew = S_TUTORIAL_OFFICERS.find((o) => !(o in clean.roster))!;
+    await enter((p) => quietRaid(withGarrisons({ ...own(p, [sNew], 0), cityLevel: 3, grain: 20, grainAt: Date.now(), guideGifts: EARLIER_GIFTS,
+      dailyWinDay: '2026-12-18', surplusCards: surplusCost('A') } as PlayerProfile)), true);
+    await drain(6_000);
+    await shot('main-after');
+    await follow('surplus'); await drain(5_000);
+    await follow('Merc'); await drain(5_000);
+    told('main.dailyWin', 'main.surplus', 'main.sTutorial', 'market.toSurplus', 'merc.surplus');
+  },
+  // 장수 상세 — 최고 레벨 · 도시 레벨에 막힘
+  async cardGaps() {
+    const ids = Object.keys(clean.roster);
+    const [maxId, capId] = [ids[0]!, ids[1]!];
+    const all = GUIDE_IDS.filter((g) => g !== 'card.maxed');
+    // 레벨은 진짜 레벨업으로(성장 스택이 레벨과 짝이어야 되접기가 안 깎는다) — 잠깐 도시 Lv10에서 올리고 Lv3으로
+    const raise = (p: PlayerProfile, id: string, to: number): PlayerProfile => {
+      let q = { ...p, cityLevel: 10 } as PlayerProfile;
+      for (let lv = 1; lv < to; lv++) {
+        q = { ...q, cards: { ...q.cards, [id]: (q.cards[id as keyof typeof q.cards] ?? 0) + cardsToLevelUp(lv)! } } as PlayerProfile;
+        q = applyLevelUp(q, id as never, 'hp', 'support');
+      }
+      return { ...q, cityLevel: p.cityLevel } as PlayerProfile;
+    };
+    await enter((p) => {
+      const base = { ...p, cityLevel: 3, guideGifts: EARLIER_GIFTS, guide: { seen: all } } as PlayerProfile;
+      const up = raise(raise(base, maxId, 9), capId, 3);
+      return quietRaid(withGarrisons({ ...up, cards: { ...up.cards, [capId]: 99 } } as PlayerProfile));
+    });
+    await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(4_000);
+    await click('[data-action="officers"]'); await drain(4_000);
+    for (const id of [maxId, capId]) {
+      for (let i = 0; i < 8 && !(await page.$(`.ofc-row[data-officer="${id}"]`)); i++) { await click('[data-action="nextPage"]'); }
+      for (let i = 0; i < 8 && !(await page.$(`.ofc-row[data-officer="${id}"]`)); i++) { await click('[data-action="prevPage"]'); }
+      await page.locator(`.ofc-row[data-officer="${id}"]`).first().click({ timeout: 10_000 }); await page.waitForTimeout(1_500); if (id === capId) { await shot('capped-say'); if (!(await page.$('.stw[data-say]'))) problems.push('도시 레벨에 막힌 장수인데 내관의 말이 없다'); } await drain(5_000);
+      await page.locator('[data-action="closeCard"]').first().click({ force: true }).catch(() => undefined); await page.waitForTimeout(1_000);
+    }
+    told('card.maxed');
+  },
+  // 도적단에게 처음 빼앗겼다 — 농지에서 농부가
+  async looted() {
+    await enter((p) => withGarrisons({ ...p, cityLevel: 3, grain: 14, grainAt: Date.now(), guideGifts: EARLIER_GIFTS,
+      guide: { seen: GUIDE_IDS.filter((g) => g !== 'raid.looted') },
+      buildings: { ...p.buildings, farm: 1 },
+      raid: { day: raidDay(Date.now()), bandits: 1, spawnedAt: Date.now() - 3_600_000, grainAtSpawn: 20, status: 'surrendered', loot: 6, settledAt: Date.now() - 3_000_000 } } as PlayerProfile));
+    for (let i = 0; i < 4 && (await page.$('[data-action="raidOk"]')); i++) { await click('[data-action="raidOk"]'); }
+    await drain(3_000);
+    await page.locator('.city-gate .city-arrow').click({ force: true }); await page.waitForTimeout(6_000); await drain(3_000);
+    for (let i = 0; i < 4 && (await page.$('[data-action="raidOk"]')); i++) { await click('[data-action="raidOk"]'); }
+    await page.click('.city-hot[data-place="farm"]', { force: true }); await page.waitForTimeout(1_500);
+    heard = [];
+    await drain(6_000);
+    told('raid.looted');
+  },
+  // 공성전 목록의 첫 말 — 기획자가 화면을 한 번 더 보고 싶다고 (2026-12-18)
+  async siege() {
+    await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20, grainAt: Date.now() })));
+    await page.click('.city-hot[data-place="barracks"]', { force: true }); await drain(3_000);
+    await click('[data-action="prepare"]'); await drain(3_000);
+    await click('[data-action="march"]'); await page.waitForTimeout(2_500); await drain(3_000);
+    heard = [];
+    await click('[data-action="nextPage"]'); await page.waitForTimeout(2_500);
+    await drain(6_000);
+    told('siege.intro');
+  },
   async defeat() {
     await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20 })));
     await page.click('.city-hot[data-place="barracks"]', { force: true });
