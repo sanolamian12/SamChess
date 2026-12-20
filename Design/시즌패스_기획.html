@@ -444,25 +444,21 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 
 <h3>7-5. 첫 시즌(③ 관도 × 스포츠) — Gemini 프롬프트 <small>마감 2027-03-01</small></h3>
 <p><b>같은 틀 + 옷 문장 한 줄</b>이다. 틀은 영어(Gemini의 그림 편집이 영어에서 더 고르다). 참고 그림으로 그 장수의 지금 띠를 꼭 붙인다 — 얼굴 · 무기 · 자세를 거기서 가져오라고 적었으니 무기 이름은 안 적는다(잘못 적으면 무기가 바뀐다). 틀은 모든 갈래에 그대로 쓰고 {OUTFIT}만 갈아 끼운다. 주인공(명단 + 헌제)은 한 사람씩 문장을 쓰고, 나머지는 <b>공통 문장 + 진영 색</b>이다.</p>
-<h4>① 액션 시트 — 틀</h4>
-<pre>[Attach: the current 5-pose action strip of this character as the reference image]
+<h4>① 액션 시트 — 틀 <small>2026-12-20 그림 세션이 고침 — 정본은 <code>tools/build_skin_prompts.py</code>의 <code>FRAME</code> · <code>BG_LINE</code>. 픽셀 아트를 못 박고 · 방향은 「전원 오른쪽」 대신 자세마다 참고 그림 그대로(이동 · 공격은 오른쪽) · 발밑 그림자 · 잔디 없음(그림자는 굽는 도구가 그린다) · 픽셀 크기 대신 5 : 1 띠. 바탕은 마젠타 확정(검정은 어두운 갑옷 · 윤곽이 바탕과 함께 지워진다 — 실측 몸의 31 ~ 35%)</small></h4>
+<pre>Attached image: the current 5-pose action strip of this character — the reference.
 
-Redraw this exact character sheet with a NEW OUTFIT ONLY.
+Redraw this exact pixel-art chibi character sheet with a NEW OUTFIT ONLY.
 
-Keep exactly the same: the chibi proportions (big head, small body), the face, hairstyle, beard,
-skin tone, line weight, coloring style, the weapon he holds, and every one of the five poses —
-same silhouette, same position inside each panel, same size, all facing RIGHT.
-The five panels, left to right: 1 idle stance · 2 walking · 3 attacking with the weapon ·
-4 casting / meditating (gathering energy in place) · 5 getting hit.
+Keep exactly the same: the pixel-art rendering and resolution, the chibi proportions (big head, small body), the face, hairstyle, beard, skin tone, outline thickness, coloring style, the weapon or item the character holds, and every one of the five poses — same silhouette, same position inside each panel, same size.
+Facing: copy the facing of each reference pose exactly — the same body angle and head direction in every panel. Never mirror or flip any pose; the walking and attacking poses face RIGHT as in the reference.
+The five panels, left to right: 1 idle stance · 2 walking · 3 attacking with the weapon · 4 casting / meditating (gathering energy in place) · 5 getting hit.
 
-Change only the clothing to: {OUTFIT}
+Change only the clothing (and headwear, if the outfit calls for it) to: {OUTFIT}
 The outfit should look cute and a little funny, like a holiday event costume in a mobile game.
 No text, no letters, no logos, no real brand names, no national flags.
 
-Layout: one horizontal strip, 1535 × 310 px, five equal panels (307 × 310 each), no borders
-between panels, nothing crossing into a neighbouring panel.
-Background: one flat solid magenta (#FF00FF) everywhere — no gradient, no scenery,
-only a small soft shadow under the feet.</pre>
+Layout: one wide horizontal strip (about 5 : 1), five equal panels side by side, each character centered in its panel with the full body from head to feet, a clear empty gap between panels, nothing crossing into a neighbouring panel, no borders between panels.
+Background: one flat solid pure magenta (#FF00FF) filling the whole image, completely uniform — no gradient, no vignette, no floor, no grass, no ground patch, no shadow under the feet, no scenery, no frame borders, no panel separators, no text. Keep the outline clean and crisp against the magenta, with no glow or haze around the body (magic particles excepted), and use no magenta, hot pink or bright violet anywhere on the character.</pre>
 <h4>{OUTFIT} — 주인공 열넷(③ 명단 13 + 헌제)</h4>
 <table>
 <thead><tr><th>장수</th><th>옷(한국어 뜻)</th><th>{OUTFIT}에 넣을 문장</th></tr></thead>
@@ -492,7 +488,7 @@ matching shorts, sneakers and a sweat headband</pre>
 <tr><td>유비군</td><td class="n">30</td><td><code>forest green</code></td></tr>
 <tr><td>손권군</td><td class="n">31</td><td><code>crimson red</code></td></tr>
 <tr><td>원소군 · 원술군</td><td class="n">33</td><td><code>golden yellow</code></td></tr>
-<tr><td>여포군 · 동탁군</td><td class="n">32</td><td><code>black and purple</code></td></tr>
+<tr><td>여포군 · 동탁군</td><td class="n">32</td><td><code>black and deep purple</code> <small>(12-20 「deep」 — 밝은 보라는 마젠타 바탕과 함께 지워진다)</small></td></tr>
 <tr><td>유장군 · 유표군 · 장로군</td><td class="n">42</td><td><code>teal</code></td></tr>
 <tr><td>그 밖(무소속 · 마등 · 공손찬 · 도겸 · 공융 · 황제)</td><td class="n">41</td><td><code>cream white</code></td></tr>
 </tbody></table>
