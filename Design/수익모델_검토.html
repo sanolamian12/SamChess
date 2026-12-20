@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수익 모델 근본 검토 — 리니지형 금화 결제가 최선인가 (2026-12-19)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--bad:#a1261c;--badbg:#fbe9e7;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}html{scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:1.6rem;padding:1.4rem;max-width:84rem;margin:0 auto}
+nav{position:sticky;top:1rem;align-self:start;font-size:.88rem}
+nav a{display:block;color:inherit;text-decoration:none;padding:.18rem .4rem;border-radius:4px}nav a:hover{background:#e6e1d6}
+nav b{display:block;margin:.2rem .4rem .5rem}
+h1{font-size:1.75rem;margin:.1rem 0 .3rem}
+h2{font-size:1.35rem;margin:2.6rem 0 .7rem;border-top:3px solid var(--ink);padding-top:.8rem}
+h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:.92rem}
+h3{font-size:1.08rem;margin:1.6rem 0 .5rem}
+p,li{max-width:60rem}
+.lead{color:var(--sub);margin:.1rem 0 1rem}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:.9rem;margin:.4rem 0 1rem}
+th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+thead th{background:#ebe7dd}
+td.c{text-align:center}
+code{font:.84em/1.4 Consolas,"D2Coding",monospace;background:#ece8df;padding:.05rem .3rem;border-radius:3px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem;margin:.6rem 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.b{display:inline-block;font-size:.74rem;font-weight:700;border-radius:99px;padding:.05rem .55rem;white-space:nowrap}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.bad{background:var(--badbg);color:var(--bad)}.b.new{background:var(--newbg);color:var(--new)}
+.note{border-left:4px solid var(--warn);background:var(--warnbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.key{border-left:4px solid var(--ok);background:var(--okbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.bad{border-left:4px solid var(--bad);background:var(--badbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.s{font-weight:700;text-align:center;white-space:nowrap}
+.s5{background:#d7ece4}.s4{background:#e6f2ed}.s3{background:#f6f3ea}.s2{background:#fbf1dc}.s1{background:#fbe9e7}
+.dec{counter-reset:d;list-style:none;padding:0}
+.dec>li{counter-increment:d;background:#fff;border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem .8rem 3.2rem;margin:.6rem 0;position:relative;max-width:none}
+.dec>li::before{content:counter(d);position:absolute;left:1rem;top:.75rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.dec .rec{color:var(--ok);font-weight:700}
+.big{font-size:1.15rem;font-weight:700}
+.src li{font-size:.85rem}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static}.grid2,.grid3{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+
+<nav>
+<b>수익 모델 근본 검토</b>
+<a href="#sum">0. 결론 먼저</a>
+<a href="#us">1. 우리 게임은 무엇을 파는 게임인가</a>
+<a href="#map">2. 수익 모델 지도 (10가지)</a>
+<a href="#lineage">3. 리니지형 해부</a>
+<a href="#homescapes">4. Homescapes형 해부</a>
+<a href="#mismatch">5. 우리 게임과 어긋나는 곳</a>
+<a href="#law">6. 규제 · 플랫폼</a>
+<a href="#score">7. 후보 셋 비교</a>
+<a href="#rec">8. 추천안</a>
+<a href="#money">9. 매출 구조 예시</a>
+<a href="#impact">10. 설계 · 코드에 미치는 것</a>
+<a href="#decide">11. 정할 것</a>
+<a href="#src">출처</a>
+</nav>
+
+<main>
+<h1>수익 모델 근본 검토</h1>
+<p class="lead">리니지 2M에서 가져온 「금화 하나 · 결제로만 · 금화로 모집(가챠)과 성장 가속을 산다」가 우리 게임에 최선인지 — 2026-12-19.
+읽는 사람: 기획자. 시장 수치는 조사 자료이고 대부분 업계 보고서 · 기사라 <b>방향을 보는 용도</b>다.</p>
+
+<!-- ───────────────────────────── 0 -->
+<h2 id="sum">0. 결론 먼저</h2>
+
+<div class="key">
+<p class="big">리니지형을 버릴 필요는 없지만, 그것을 「주력」으로 두는 것은 이 게임에 최선이 아니다.</p>
+<p><b>추천: 「시즌 패스 + 월정액」을 주력으로, 지금의 금화 상점(모집 · 군량 · 자재)은 보조로 두는 혼합형</b>(아래 §8 「안 B」).
+결제 기반(주문 · 장부 · Stripe)은 그대로 쓰고, <b>파는 상품의 모양</b>만 바꾼다.</p>
+</div>
+
+<div class="grid3">
+<div class="card"><b>① 리니지형은 「남을 이기는 힘」을 파는데, 우리 매칭은 그 힘을 지운다</b><br>
+우리는 전투력이 비슷한 상대와 붙이고(<code>MATCH_BAND</code>), 랭킹은 이길 확률이 낮았던 판일수록 점수를 많이 준다(<code>winPoints()</code>).
+그래서 돈으로 산 전투력이 「남을 누르는 쾌감」으로 바뀌지 않는다.
+리니지 고액 결제의 동기는 공성 · PK 같은 지배인데, 우리는 공정성을 위해 그 길을 막아 두었다. <b>공정성은 지키고, 파는 물건을 바꾸는 쪽</b>이 맞다.</div>
+<div class="card"><b>② 고액 결제자에 기대는 모델은 사람 수와 꾸준한 새 콘텐츠가 받쳐야 한다</b><br>
+고액 결제자 중심 게임은 결제자 상위 5%가 매출의 약 80%를 낸다(Moloco).
+그 몇 사람을 붙잡으려면 새 장수 · 새 장비 · 한정 이벤트를 쉼 없이 내야 한다.
+1인 개발로는 그 속도를 내기 어렵다. 리니지를 만든 엔씨소프트도 2025년에 「확률형 · 과금 압박을 줄이겠다」고 방향을 틀었다.</div>
+<div class="card"><b>③ 시즌 패스 · 월정액은 우리가 이미 가진 것과 맞물린다</b><br>
+판수 · 승리 · 하루 첫 승리 · 컬렉션 · 증축 같은 진행 축이 이미 있다. 패스는 그것을 「이번 시즌의 길」로 엮어 파는 상품이다.
+월정액은 Stripe가 정기 결제를 기본으로 지원하고, 군량 충전처럼 「매일 받는 몫」과 잘 맞는다.
+보상이 정해져 있는 상품이라 확률 규제(한국 · 호주)도 피한다.</div>
+</div>
+
+<div class="note"><b>「Home escape」:</b> 이 문서는 <b>Homescapes</b>(Playrix — 퍼즐 + 집 꾸미기, 목숨 · 부스터 · 코인 · 선택형 광고 · 시즌 패스)를 가리킨다고 보고 썼다. 다른 게임을 뜻했다면 알려 주면 §4를 고친다.</div>
+
+<!-- ───────────────────────────── 1 -->
+<h2 id="us">1. 우리 게임은 무엇을 파는 게임인가 <small>— 모델을 고르기 전에 볼 것</small></h2>
+
+<table>
+<thead><tr><th style="width:22%">특성</th><th>지금 상태</th><th style="width:32%">수익 모델에 주는 뜻</th></tr></thead>
+<tbody>
+<tr><td>핵심 재미</td><td>짧은 판의 전술 대전(AI 대전 · 사람끼리 · 공성전 · 도적떼) + 장수 260명 수집 · 성장 + 도시 증축</td><td>실력 게임 + 수집 게임 + 시간 관리형 도시. 세 축 모두 돈을 받을 자리가 있다.</td></tr>
+<tr><td>매칭 · 랭킹</td><td>전투력 구간으로 매칭 · 약한 상대를 이기면 보상이 준다 · 랭킹은 승점(이길 확률이 낮았던 승리일수록 높다)</td><td><b>전투력을 사도 랭킹 우위로 바로 바뀌지 않는다.</b> 공정한 대신 「힘을 파는」 모델의 동기가 약해진다.</td></tr>
+<tr><td>공성전</td><td>접속하지 않은 도시를 공격 · 방어 기록이 남음</td><td>전투력 차이가 그대로 드러나는 유일한 자리. 과금 차이가 가장 아프게 느껴지는 곳.</td></tr>
+<tr><td>시간 자원</td><td>군량(시간으로 참, 판의 참가비) · 증축 · 태학 연구 · 대장간 · 치료</td><td>Homescapes의 「목숨」과 같은 구조. <b>편의 · 가속 판매</b>가 자연스럽다.</td></tr>
+<tr><td>모집</td><td>계정마다 섞은 카드 묶음에서 차례로 뽑는다(<code>{seed, drawn}</code> — 언젠가 다 나오는 <b>상자형</b>). 1회 10금 · 3회 25금 · 5회 40금</td><td>뽑기이지만 끝이 있다. 천장(보장)이 구조에 들어 있는 것과 같아서 일반 확률형보다 덜 도박 같다. 다만 법적으로는 여전히 「확률에 돈을 내는 상품」이다.</td></tr>
+<tr><td>금화의 쓰임</td><td>모집 · 군량 묶음 · 자재 묶음 · 전투 아이템(1 ~ 6금) · 치료 1금 · 철조망 1금 · 태학 · 대장간 연구 초기화 10금 · 둔갑천서 10금</td><td>쓸 곳이 넓게 퍼져 있다 — 어떤 상품 구조로 바꿔도 금화를 받을 곳은 이미 있다.</td></tr>
+<tr><td>판매 환경</td><td>웹 먼저 · 열 언어 · 전 세계 · 호주 개인사업자 · Stripe(AUD)</td><td>스토어 수수료 30%가 없다. Stripe는 정기 결제가 기본 기능이다. 세계 판매라 나라마다 다른 확률형 규제를 함께 본다.</td></tr>
+<tr><td>운영 인력</td><td>1인(+ 생성형 도구)</td><td>매주 새 상품 · 이벤트를 내야 돌아가는 모델은 지속하기 어렵다. <b>한 번 만들면 시즌마다 다시 쓰는 구조</b>가 맞다.</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────── 2 -->
+<h2 id="map">2. 수익 모델 지도 <small>— 이런 게임이 돈을 버는 열 가지 길</small></h2>
+<p>실제 게임은 거의 다 이 중 몇 가지를 섞는다. 「적합」 칸은 §1의 특성에 비춘 판단이다.</p>
+
+<table>
+<thead><tr><th style="width:15%">모델</th><th>돈을 받는 방식</th><th style="width:16%">예</th><th style="width:28%">우리 게임에 맞는가</th></tr></thead>
+<tbody>
+<tr><td><b>① 확률형 뽑기(가챠)</b></td><td>재화로 무작위 보상을 산다. 고액 결제자가 원하는 결과가 나올 때까지 산다.</td><td>리니지 2M · 원신 · FGO</td><td><span class="b warn">보조로</span> 장수 수집과 잘 맞고 이미 있다. 단 확률 공개 의무(한국) · 호주 M등급 · 「도박 같다」는 인식이 따른다. 상자형이라 덜하다.</td></tr>
+<tr><td><b>② 능력치 · 성장 직판</b></td><td>강화 재료 · 레벨 · 전투력을 직접 판다.</td><td>리니지 계열 · 방치형</td><td><span class="b bad">비추천</span> 매칭이 전투력을 맞추므로 사는 보람이 작다. 공성전에서는 「돈으로 이긴다」로 읽힌다.</td></tr>
+<tr><td><b>③ 시간 · 편의 판매</b></td><td>기다림을 줄이고 에너지(목숨 · 군량)를 채운다.</td><td>Homescapes · Clash of Clans</td><td><span class="b ok">맞음</span> 군량 · 증축 · 연구 · 치료가 이미 이 구조다. 지금 금화 상점이 하는 일.</td></tr>
+<tr><td><b>④ 시즌 패스(배틀 패스)</b></td><td>시즌(4 ~ 6주)마다 무료 · 유료 보상 길. 플레이하면 칸이 열린다. 유료 칸은 한 번에 산다.</td><td>Marvel Snap($10) · Brawl Stars · Clash Royale</td><td><span class="b ok">잘 맞음</span> 대전 · 출정 · 하루 첫 승리 · 컬렉션이 진행 축이 된다. 보상이 정해져 있어 확률 규제 밖이다. 1인 운영에도 시즌마다 표만 바꾸면 된다.</td></tr>
+<tr><td><b>⑤ 월정액 · 구독</b></td><td>30일 동안 매일 재화 · 혜택(자동 수확 · 대기열 추가 등)을 준다.</td><td>리니지 「아인하사드」 · 중국 게임의 「월카드」 · Chess.com 회원</td><td><span class="b ok">잘 맞음</span> 가장 싸고 가장 많은 사람이 사는 상품. 매달 매출을 예측할 수 있다. Stripe Billing이 정기 결제를 맡는다.</td></tr>
+<tr><td><b>⑥ 꾸미기(코스메틱)</b></td><td>외형만 바꾸는 상품 — 장수 의상 · 판 무늬 · 도시 외관 · 깃발 · 승리 연출.</td><td>Brawl Stars · LoL · Marvel Snap 카드 그림</td><td><span class="b warn">나중에</span> 공정성은 완벽하다. 하지만 그림이 많이 든다(장수 260명). 생성형 도구로 한정판부터.</td></tr>
+<tr><td><b>⑦ 보상형 광고</b></td><td>사용자가 골라서 광고를 보고 작은 보상을 받는다.</td><td>Homescapes(최대 100코인) · 하이브리드 캐주얼</td><td><span class="b warn">나중에</span> 웹에서는 광고 단가가 낮고, 사람이 적을 때는 금액이 작다. 앱 배포 뒤 군량 조금 정도로.</td></tr>
+<tr><td><b>⑧ 처음 한 번 사는 묶음 · 시작 팩</b></td><td>첫 결제 문턱을 낮추는 값싼 묶음. 한 번만 살 수 있다.</td><td>거의 모든 F2P</td><td><span class="b ok">맞음</span> 무과금 → 첫 결제 전환에 가장 효과가 크다. 장수 지정 카드 + 군량 + 금화.</td></tr>
+<tr><td><b>⑨ 유료 게임(구매형) · 확장팩</b></td><td>게임 자체나 새 시나리오를 판다.</td><td>스팀 인디 · 보드게임 앱</td><td><span class="b bad">비추천</span> 사람끼리의 대전은 사람 수가 생명인데, 처음에 값을 받으면 사람이 모이지 않는다. 「후원자 팩」 정도만.</td></tr>
+<tr><td><b>⑩ 웹 직판(D2C) 상점</b></td><td>앱 스토어 밖 웹 상점에서 팔아 스토어 수수료를 피한다. 모델이라기보다 판매 경로.</td><td>Supercell Store · 대형 모바일 게임 다수</td><td><span class="b ok">이미 이 길</span> 우리는 웹이 본진이라 처음부터 직판이다. 앱을 내면 앱 안 결제는 스토어 결제가 의무인 곳이 많다(§6).</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────── 3 -->
+<h2 id="lineage">3. 리니지형 해부 <small>— 무엇을 가져왔고, 그것이 왜 리니지에서는 통했나</small></h2>
+
+<div class="grid2">
+<div class="card"><b>리니지 2M의 돈 버는 구조</b>
+<ul>
+<li>유료 재화 하나(다이아) → 변신 · 마법인형 · 장비 강화 같은 확률형 뽑기 · 합성</li>
+<li>보상 대부분이 <b>전투력</b>이 된다. 전투력은 공성 · 필드 쟁탈 · PK에서 <b>남을 누르는 힘</b>이 된다.</li>
+<li>매출은 극소수 고액 결제자에게 쏠린다. 그 사람들은 「서버 1등」이라는 지위를 산다.</li>
+<li>회사가 쉬지 않고 새 뽑기 · 새 서버 · 이벤트를 내야 돌아간다.</li>
+</ul></div>
+<div class="card"><b>우리가 가져온 것</b>
+<ul>
+<li>금화 하나 · 결제로만 생김(2026-09-25 확정)</li>
+<li>금화로 장수 모집(뽑기) · 시간 단축(군량 · 자재) · 연구 초기화</li>
+<li>상품 = 금화 묶음 여섯(₩3,000 ~ ₩50,000)</li>
+<li>가져오지 <b>않은</b> 것: 전투력이 지배로 바뀌는 길(매칭이 막는다) · 강화 실패 · 합성 · 거래소</li>
+</ul></div>
+</div>
+
+<h3>리니지형의 지금 — 업계는 이미 방향을 틀고 있다</h3>
+<ul>
+<li>엔씨소프트의 2025년 1분기 영업이익은 전년보다 약 80% 줄었고, 3분기 매출도 약 10% 줄었다. 리니지 M 매출은 직전 분기보다 13% 줄었다.</li>
+<li>엔씨소프트 공동대표는 리니지 · 길드워의 <b>과금으로 이기는 요소를 줄여</b> 신뢰를 되찾겠다고 했고, 캐주얼 모바일 게임으로 사업을 넓히는 중이다.</li>
+<li>2021년 리니지 M은 덜 과금해도 아이템을 완성하게 바꿨다가 고액 결제자의 반발로 되돌렸다. 그 뒤 불매 운동이 이어졌다 — <b>고액 결제자에 기댄 모델은 바꾸기도 어렵다.</b></li>
+</ul>
+<div class="note">리니지형은 「한국 · 대만의 성인 MMORPG 이용자 + 수백 명 규모 운영 조직」에서 최적화된 모델이다. 그 조건이 없는 곳에 그대로 옮기면, 위험은 그대로 가져오고 그 위험을 견디게 해 준 조건은 따라오지 않는다.</div>
+
+<!-- ───────────────────────────── 4 -->
+<h2 id="homescapes">4. Homescapes형 해부 <small>— 기획자가 「비슷하다」고 본 쪽</small></h2>
+<div class="grid2">
+<div class="card"><b>Homescapes가 돈을 버는 방식</b>
+<ul>
+<li>퍼즐을 하다 <b>목숨</b>이 떨어지면 기다리거나 코인으로 채운다. 이어하기(5턴 더) · 부스터도 코인으로 산다.</li>
+<li>코인은 판을 깨서도 벌고, 「은행」에서 돈으로도 산다 — <b>무료 · 유료 코인이 섞인다.</b></li>
+<li>광고는 고르는 사람만 본다(영상 하나에 최대 100코인). 판 사이에 강제 광고가 없다.</li>
+<li>시즌 패스: 꾸미기 + 코인 · 부스터.</li>
+<li>분석 글들의 평: 「모든 과금이 결국 목숨을 더 얻거나 덜 잃는 쪽으로 이어진다」.</li>
+</ul></div>
+<div class="card"><b>우리 게임과의 공통점 · 차이</b>
+<ul>
+<li><b>같다:</b> 군량 = 목숨(시간으로 차고 판에 들어갈 때 낸다). 군량 묶음 = 목숨 충전.</li>
+<li><b>같다:</b> 혼자 하는 판(AI 대전 · 도적떼)이 많아 「남에게 진다」는 불만이 적은 자리에서 판다.</li>
+<li><b>다르다:</b> Homescapes는 무료 코인을 많이 뿌린다. 우리는 「금화는 결제로만」이라 <b>무과금 이용자가 금화의 맛을 볼 길이 없다.</b> 첫 결제 문턱이 높아진다.</li>
+<li><b>다르다:</b> Homescapes는 이용자가 수억 명이라 광고 · 소액 결제가 모여 큰돈이 된다. 우리는 처음에 수천 ~ 수만 명이다.</li>
+</ul></div>
+</div>
+<div class="key">Homescapes에서 가져올 만한 것은 <b>「편의를 판다 · 광고는 고르는 사람만 · 시즌 패스」</b> 셋이다. 지금 우리 상점은 앞의 하나만 갖췄다.</div>
+
+<!-- ───────────────────────────── 5 -->
+<h2 id="mismatch">5. 지금 모델이 우리 게임과 어긋나는 곳 <small>— 「최선인가」에 대한 답</small></h2>
+<ol class="dec">
+<li><b>매칭이 「힘을 사는 보람」을 지운다.</b> 금화로 장수를 뽑아 전투력이 오르면 매칭이 더 센 상대를 붙인다. 승률은 그대로이고 랭킹 승점도 기대 승률로 보정된다.
+결제자가 느끼는 변화는 「더 빨리 강해진다」뿐이다. <b>공정성 설계와 리니지형 수익 모델이 서로 반대 방향을 당기고 있다.</b> 둘 중 하나를 고른다면 공정성을 지키는 것이 이 게임의 정체성(체스)에 맞다.</li>
+<li><b>공성전에서만 차이가 드러나고, 거기서는 나쁜 쪽으로 드러난다.</b> 접속하지 않은 도시를 치는 공성전은 전투력이 그대로 승패에 실린다. 무과금 이용자는 방어 기록에서 「돈 쓴 사람에게 털렸다」를 본다 — 이탈 사유가 된다.
+(보상이 상대 세기에 따라 줄어드는 것은 공격하는 쪽 이야기이고, 털린 쪽의 기분은 그대로 남는다.)</li>
+<li><b>가장 싼 상품이 ₩3,000짜리 금화 묶음뿐이다.</b> 처음 사는 사람에게 「금화 35개」는 무엇을 얻는지 보이지 않는다. 시작 팩 · 월정액 · 패스처럼 <b>받는 것이 눈에 보이는 상품</b>이 첫 결제를 연다.</li>
+<li><b>매달 매출을 예측할 수 없다.</b> 금화 충전만 있으면 매출은 새 장수 · 새 이벤트가 나온 달에 몰린다. 1인 운영에서는 「새 것을 낼 때만 돈이 들어오는」 구조가 가장 지치게 한다. 월정액 · 패스는 같은 상품이 매달 다시 팔린다.</li>
+<li><b>확률형이 매출의 주력이면 규제 비용도 주력이 된다.</b> 한국은 확률 공개를 어기면 3배 배상(2025-08부터, 입증 책임은 게임사)이고 매출 3% 과징금 법안도 나와 있다. 호주는 확률형 구매가 있으면 최소 M등급이다.
+상자형이라 공개는 쉽지만, 공개 · 기록 · 문의 대응은 1인에게 고정 비용이다. 주력이 아니면 그 비용이 상대적으로 작다.</li>
+</ol>
+<div class="note"><b>지금 모델이 맞게 한 것도 있다:</b> 금화 하나 · 서버 소유 · 장부 · 「금화는 결제로만」(환불 계산이 단순해진다) · 상자형 모집(끝이 있다) · 편의 판매. 이것들은 그대로 살린다 — 바꿀 것은 <b>무엇을 주력 상품으로 내세우는가</b>다.</div>
+
+<!-- ───────────────────────────── 6 -->
+<h2 id="law">6. 규제 · 플랫폼 <small>— 모델 선택에 직접 걸리는 것만</small></h2>
+<table>
+<thead><tr><th style="width:16%">자리</th><th>내용</th><th style="width:28%">모델에 주는 뜻</th></tr></thead>
+<tbody>
+<tr><td>호주 (사업장)</td><td>2024-09-22부터 확률이 걸린 유료 구매(뽑기)가 있으면 <b>최소 M등급</b>(권고 등급, 판매 제한은 아님) · 「Chance-based in-game purchases」 표시. 모의 도박은 R18+(법적 제한).</td><td>모집이 있으면 M. 막히지는 않는다. 「도박 같은」 연출(슬롯 · 룰렛 모양)은 피한다.</td></tr>
+<tr><td>한국</td><td>확률 공개 의무(2024-03) · 위반 시 최대 3배 배상 · 입증 책임은 게임사(2025-08) · 일정 규모 이상의 해외 게임사는 국내대리인(2025-10) · 매출 3% 과징금 법안(2025-12, 아직 법 아님).</td><td>상자형 모집은 「남은 장 수」를 그대로 보여 주면 공개가 된다. 패스 · 월정액 · 꾸미기는 확률이 없어 해당 없다.</td></tr>
+<tr><td>유럽</td><td>벨기에는 유료 뽑기를 사실상 금지로 해석한다. 다른 나라는 소비자 보호 차원에서 논의 중.</td><td>벨기에만 모집 상점을 끄는 스위치를 둘 수 있게(나라별 상품 표). 패스 · 월정액은 그대로 판다.</td></tr>
+<tr><td>앱 스토어</td><td>앱 안에서 디지털 재화를 팔면 대부분 나라에서 스토어 결제가 의무(15 ~ 30%). 미국은 외부 결제 링크가 허용되지만 2025-12 항소심이 Apple의 수수료 부과를 다시 허용했다.</td><td>웹이 본진인 지금은 Stripe가 맞다. 앱을 낼 때는 <b>앱 = 스토어 결제, 웹 = Stripe</b> 두 길. 상품 표 하나를 둘이 함께 읽게 둔다(어댑터 구조 — 이미 설계에 있음).</td></tr>
+<tr><td>Stripe</td><td>정기 결제(Billing) · 일회 결제 · Managed Payments(Stripe가 판매자 — 「비디오 게임」 지원 품목, 호주 사업장 가능, 심사 있음).</td><td>월정액 · 패스 모두 Stripe 기본 기능으로 된다. 뽑기 상품의 분쟁(차지백) 비율이 높으면 Stripe 심사가 까다로워질 수 있다 — 확인할 것.</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────── 7 -->
+<h2 id="score">7. 후보 셋 비교</h2>
+<div class="grid3">
+<div class="card"><b>안 A — 지금 그대로(리니지형)</b><br>금화 묶음 여섯 + 금화로 모집 · 편의. 이벤트 때 한정 모집.</div>
+<div class="card" style="border:2px solid var(--ok)"><b>안 B — 패스 · 월정액 중심 혼합형</b> <span class="b ok">추천</span><br>월정액 + 시즌 패스 + 시작 팩이 주력. 금화 상점(모집 · 편의)은 그대로 두되 보조. 꾸미기는 나중에.</div>
+<div class="card"><b>안 C — 공정 끝판(꾸미기 · 구독만)</b><br>모집을 돈과 떼고(플레이로만), 꾸미기 · 구독 · 패스(꾸미기 보상)만 판다.</div>
+</div>
+
+<p>점수는 5가 가장 좋음. 근거는 §1 ~ §6.</p>
+<table>
+<thead><tr><th>기준</th><th class="c">A 리니지형</th><th class="c">B 혼합형</th><th class="c">C 공정 끝판</th><th style="width:34%">메모</th></tr></thead>
+<tbody>
+<tr><td>매출 잠재력(사람 수가 적을 때)</td><td class="s s3">3</td><td class="s s4">4</td><td class="s s2">2</td><td>A는 고액 결제자 몇 명이 오면 크지만 안 오면 작다. B는 싼 상품을 많은 사람이 산다. C는 그림이 많이 쌓이기 전에는 팔 것이 적다.</td></tr>
+<tr><td>매출 잠재력(사람 수가 많을 때)</td><td class="s s4">4</td><td class="s s5">5</td><td class="s s3">3</td><td>B는 A의 상점을 그대로 품고 있다 — 고액 결제자는 B에서도 금화 상점에서 쓴다.</td></tr>
+<tr><td>매달 예측 가능성</td><td class="s s2">2</td><td class="s s5">5</td><td class="s s4">4</td><td>월정액 · 시즌 패스는 매달 · 시즌마다 다시 팔린다.</td></tr>
+<tr><td>PvP 공정성 · 신뢰</td><td class="s s2">2</td><td class="s s4">4</td><td class="s s5">5</td><td>B도 모집으로 빨리 강해지는 길은 남지만, 패스 · 월정액 보상을 「모두 얻을 수 있는 것」으로 짜면 무과금과의 차이가 「속도」로 줄어든다.</td></tr>
+<tr><td>규제 · 분쟁 위험</td><td class="s s2">2</td><td class="s s4">4</td><td class="s s5">5</td><td>A는 확률형이 매출의 중심. B · C는 정해진 보상이 중심.</td></tr>
+<tr><td>1인 운영 부담</td><td class="s s2">2</td><td class="s s4">4</td><td class="s s2">2</td><td>A는 새 뽑깃거리를 계속 내야 한다. B는 시즌 표만 바꾼다. C는 꾸미기 그림을 계속 만들어야 한다.</td></tr>
+<tr><td>지금 코드 · 기획 재사용</td><td class="s s5">5</td><td class="s s4">4</td><td class="s s2">2</td><td>B는 패스 진행 · 월정액 지급을 새로 만든다(§10). C는 「금화로 모집」을 걷고 경제를 다시 짜야 한다.</td></tr>
+<tr><td>첫 결제 전환</td><td class="s s2">2</td><td class="s s5">5</td><td class="s s3">3</td><td>몇천 원짜리 월정액 · 시작 팩은 첫 결제 문턱이 가장 낮은 상품이다.</td></tr>
+<tr><td><b>합</b></td><td class="s">22</td><td class="s s5">35</td><td class="s">26</td><td></td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────── 8 -->
+<h2 id="rec">8. 추천안 — 안 B 「패스 · 월정액 중심 혼합형」</h2>
+
+<h3>8-1. 상품 구성 (가격은 자리표시 — 확정 전)</h3>
+<table>
+<thead><tr><th style="width:16%">상품</th><th>내용</th><th style="width:12%">값(예)</th><th style="width:22%">왜</th></tr></thead>
+<tbody>
+<tr><td><b>월정액 「녹봉」</b> <span class="b new">새</span></td><td>30일 동안 매일 접속하면 금화 n개 + 군량. 사는 순간 금화 일부를 바로 준다. 덤으로 군량 상한 +, 치료 대기 줄 +1 같은 <b>편의</b>만(전투력 직접 증가는 없음).</td><td>A$5 ~ 8 / 30일</td><td>가장 많은 사람이 사는 상품. 매일 들어올 까닭이 된다. Stripe 정기 결제(또는 30일권 일회 결제)로.</td></tr>
+<tr><td><b>시즌 패스 「출정록」</b> <span class="b new">새</span></td><td>시즌 6주. 판수 · 승리 · 하루 첫 승리 · 공성 · 도적떼 방어로 칸이 열린다. 무료 길: 군량 · 자재 · 카드 몇 장. 유료 길: <b>장수 지정 카드</b>(고른 등급에서 고르는 카드) · 금화 · 시즌 한정 꾸미기(깃발 · 판 무늬 하나 정도).</td><td>A$10 ~ 15 / 시즌</td><td>보상이 정해져 있어 확률 규제 밖이다. 「많이 플레이하는 사람이 많이 받는」 공정한 상품. 표만 바꾸면 시즌이 바뀐다.</td></tr>
+<tr><td><b>시작 팩</b> <span class="b new">새</span></td><td>계정마다 한 번. B급 장수 지정 1 + 금화 + 군량. 첫 증축 뒤 · 첫 패배 뒤처럼 필요할 때 띄운다(지금 안내 흐름에 자리가 있다).</td><td>A$2 ~ 3</td><td>무과금 → 결제자로 바뀌는 데 가장 효과가 큰 상품.</td></tr>
+<tr><td><b>금화 묶음</b> <span class="b ok">있음</span></td><td>지금의 여섯 그대로(통화만 AUD로). 금화로 모집 · 군량 · 자재 · 아이템 · 초기화.</td><td>A$3 ~ 50</td><td>고액 결제자의 자리. 없애지 않는다.</td></tr>
+<tr><td><b>모집</b> <span class="b ok">있음 · 보조</span></td><td>상자형 그대로 + 「남은 장 수」를 화면에 보이게(공개 의무를 구조로 만족). 벨기에 등 막는 나라는 끄는 스위치.</td><td>금화</td><td>수집 재미의 중심이라 남긴다. 다만 매출의 주인공으로 광고하지 않는다.</td></tr>
+<tr><td><b>꾸미기</b> <span class="b warn">나중</span></td><td>판 무늬 · 깃발 · 승리 연출 · 장수 의상. 처음에는 패스 보상으로만, 그림이 쌓이면 상점에.</td><td>—</td><td>공정성 최고. 그림 제작 속도에 맞춘다.</td></tr>
+<tr><td><b>보상형 광고</b> <span class="b warn">나중</span></td><td>앱 배포 뒤 「광고 보고 군량 조금」 하루 몇 번.</td><td>—</td><td>웹에서는 단가가 낮다.</td></tr>
+</tbody></table>
+
+<h3>8-2. 지키는 원칙</h3>
+<ul>
+<li><b>「금화는 결제로만」은 그대로</b> — 월정액 · 패스로 들어오는 금화도 결제로 산 것이다. 환불 계산이 단순하게 유지된다.</li>
+<li><b>돈으로 사는 것은 「속도 · 편의 · 꾸미기 · 고르는 권리」</b>까지. 판 안의 능력치를 무과금이 영영 못 얻는 상품은 만들지 않는다(패스의 유료 장수 카드도 모집 · 전투로 얻는 같은 카드).</li>
+<li><b>공성전의 체감 격차를 줄인다</b>(별도 기획): 방어 기록에 상대 전투력을 함께 보이고, 크게 차이 나는 상대에게 털렸을 때는 약탈량을 줄이는 등. 과금 모델과 짝으로 보는 숙제.</li>
+<li><b>확률은 연출로 부풀리지 않는다</b> — 슬롯 · 룰렛 모양 연출을 쓰지 않는다(호주 「모의 도박」 R18+ 해석을 피한다).</li>
+</ul>
+
+<!-- ───────────────────────────── 9 -->
+<h2 id="money">9. 매출 구조 예시 <small>— 숫자가 아니라 「모양」을 보는 표</small></h2>
+<div class="bad">아래 숫자는 <b>모두 가정</b>이다. 실측이 아니고 예측도 아니다. 「어느 모델이 몇 사람에 기대는가」를 보이려고 같은 이용자 수에 두 모델을 얹어 본 것이다. 업계 자료로는 하루 결제 전환율이 약 1%(전략 장르 상위는 2.5%까지), 고액 결제 중심 게임은 결제자 상위 5%가 매출의 약 80%를 낸다.</div>
+<table>
+<thead><tr><th>가정: 월 이용자 10,000명</th><th>안 A (금화 묶음만)</th><th>안 B (혼합형)</th></tr></thead>
+<tbody>
+<tr><td>결제하는 사람</td><td>월 2% = 200명</td><td>월정액 4% = 400명 · 패스 3% = 300명 · 금화 묶음 1.5% = 150명 (겹침 있음)</td></tr>
+<tr><td>그 사람들이 내는 돈</td><td>평균 A$60 — 상위 10명이 절반</td><td>월정액 A$6 · 패스 A$12(6주를 한 달로 환산 약 A$8) · 금화 묶음 평균 A$50</td></tr>
+<tr><td>한 달 매출</td><td>약 A$12,000 — <b>상위 10명이 빠지면 절반</b></td><td>2,400 + 2,400 + 7,500 = 약 A$12,300 — <b>상위 10명이 빠져도 약 2/3 남음</b></td></tr>
+<tr><td>뜻</td><td colspan="2">합계가 비슷해도 B는 <b>바닥이 두껍다.</b> 고액 결제자가 오면 B도 금화 묶음 줄에서 A만큼 번다. 사람이 적은 초기에는 바닥의 두께가 곧 생존이다.</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────── 10 -->
+<h2 id="impact">10. 설계 · 코드에 미치는 것 <small>— 앞 설계안(결제연동_설계안.html)과의 관계</small></h2>
+<table>
+<thead><tr><th style="width:22%">자리</th><th>안 B로 가면</th></tr></thead>
+<tbody>
+<tr><td>결제 기반</td><td><span class="b ok">그대로</span> 주문 표 · 장부(<code>account_ledger</code>) · 한 트랜잭션 지급(<code>mutateProfile</code> + <code>onWrite</code>) · 관리자 과금 탭. 결제사는 토스가 아니라 <b>Stripe</b>(12-19 결정)로 앞 설계안의 어댑터 자리만 바꾼다.</td></tr>
+<tr><td>상품 표</td><td>「금화 묶음」만이 아니라 <b>상품 종류</b>(금화 · 월정액 · 패스 · 시작 팩)를 갖는 표. 지급 함수가 상품마다 다르다(<code>grantProduct()</code>). 나라별로 켜고 끄는 칸(모집 상점 · 벨기에).</td></tr>
+<tr><td>월정액</td><td>계정에 <code>stipend: { until, lastClaimAt }</code> — <b>시간으로 차는 값</b>이라 군량 충전과 같은 규칙(자투리 · 상한 · 되감긴 시계)을 따른다. 매일 지급은 정산(<code>syncAtServer</code>)이 낸다. Stripe 정기 결제면 갱신 웹훅 · 해지 · 결제 실패를 받는다(30일권 일회 결제로 시작하면 이 부분이 없다 — 첫 단계 추천).</td></tr>
+<tr><td>시즌 패스</td><td>시즌 표(기간 · 칸마다 필요한 점수 · 무료/유료 보상) + 계정의 <code>pass: { season, points, claimed[], premium }</code>. 점수는 정산이 판 결과에서 더한다(전적처럼 <b>한 자리에서만</b> 센다). 화면은 장터 또는 병영에 새 판 하나.</td></tr>
+<tr><td>시작 팩</td><td>상품 표 한 줄 + 「한 번만」 표시. 띄우는 때는 안내 흐름(<code>guide.ts</code>)에 한 장.</td></tr>
+<tr><td>모집 공개</td><td>상자형이라 「남은 장 수(등급별)」를 보여 주는 화면 한 줄. 확률 공개 의무를 구조로 만족한다.</td></tr>
+<tr><td>관리자</td><td>과금 탭에 상품 종류 칸 · 월정액 상태 · 패스 진행. 환불 시 월정액은 남은 날짜만큼 · 패스는 받은 보상만큼 거두는 규칙.</td></tr>
+</tbody></table>
+<div class="key"><b>순서 제안:</b> ① 결제 기반 + 금화 묶음(앞 설계안 P0 ~ P2, 결제사는 Stripe) → ② 시작 팩 · 30일 월정액(일회 결제 30일권) → ③ 시즌 패스 → ④ 꾸미기 · 광고(앱 배포 뒤). ①은 어느 모델로 가도 필요한 공사라 지금 시작해도 버리는 것이 없다.</div>
+
+<!-- ───────────────────────────── 11 -->
+<h2 id="decide">11. 정할 것 (기획자)</h2>
+<ol class="dec">
+<li><b>주력 모델</b> — A(지금 그대로) / <span class="rec">B(패스 · 월정액 중심 혼합형) — 추천</span> / C(꾸미기 · 구독만)</li>
+<li><b>월정액의 혜택 범위</b> — <span class="rec">금화 + 군량 + 편의만(전투력 직접 증가 없음) — 추천</span> / 경험치 · 보상 증가까지</li>
+<li><b>시즌 길이</b> — 4주 / <span class="rec">6주 — 추천</span>(1인 운영 · 열 언어 번역 주기에 맞춤) / 8주</li>
+<li><b>패스 유료 보상에 「장수 지정 카드」를 넣는가</b> — <span class="rec">넣는다(같은 카드를 플레이로도 얻으니 공정성은 「속도」 차이) — 추천</span> / 꾸미기만</li>
+<li><b>공성전 격차 완화를 과금 모델과 함께 다룰 것인가</b> — <span class="rec">예, 별도 기획 세션 — 추천</span> / 지금은 그대로</li>
+<li><b>가격 통화</b> — AUD 하나 / 나라별 통화(Stripe가 바꿔 보여 줌) — 12-19 문서 §6에서 이어짐</li>
+<li><b>앞 설계안(결제연동_설계안.html)</b> — <span class="rec">결제사를 Stripe로 바꾸고 상품 종류를 넣어 고쳐 쓴다 — 추천</span> / 새로 쓴다</li>
+</ol>
+
+<!-- ───────────────────────────── src -->
+<h2 id="src">출처 <small>— 2026-12-19 검색</small></h2>
+<ul class="src">
+<li>엔씨소프트 2025 실적 · 방향: <a href="https://www.asiae.co.kr/en/article/2025051410261761129">아시아경제 — 1분기 영업이익 80% 감소</a> · <a href="https://finance.yahoo.com/news/ncsoft-corp-xkrx-036570-q3-070040877.html">Yahoo Finance — 3분기 실적 발표</a> · <a href="https://www.tweaktown.com/news/110443/lineage-guild-wars-dev-ncsoft-promises-to-ease-pay-to-win-microtransactions-while-investing-big-into-casual-mobile-games/index.html">TweakTown — 과금 요소 완화 약속</a> · <a href="https://www.asiae.co.kr/en/article/2021090407033248784">아시아경제 — 2021 리니지 M 반발</a> · <a href="https://www.gamemeca.com/en/mv.php?gid=1766041">게임메카 — 엔씨 부진</a></li>
+<li>Homescapes: <a href="https://www.pocketgamer.biz/how-does-homescapes-monetise/">PocketGamer.biz — How does Homescapes monetise</a> · <a href="https://www.blog.udonis.co/mobile-marketing/mobile-games/homescapes-monetization">Udonis</a> · <a href="https://phoena.substack.com/p/game-digest-4-homescapes-my-home">Phoena</a> · <a href="https://www.gamezebo.com/walkthroughs/how-to-earn-coins-in-homescapes/">Gamezebo</a></li>
+<li>호주 등급: <a href="https://www.classification.gov.au/about-us/media-and-news/news/new-classifications-for-gambling-content-video-games">Australian Classification — 2024-09-22 새 기준</a> · <a href="https://corrs.com.au/insights/mandatory-minimum-classifications-for-computer-games-with-gambling-like-content">Corrs Chambers Westgarth</a></li>
+<li>한국 확률형: <a href="https://www.asiae.co.kr/en/article/2025012111373991578">아시아경제 — 2025-08 3배 배상</a> · <a href="https://www.legal500.com/developments/thought-leadership/punitive-damages-and-other-special-legal-provisions-for-litigation-concerning-probability-based-game-items/">Legal 500 (법무법인 화우)</a> · <a href="https://respawn.outlookindia.com/amp/story/gaming/gaming-news/south-korea-proposes-revenue-based-fines-for-loot-box-violations">Outlook Respawn — 매출 기반 과징금 법안</a> · <a href="https://chambers.com/practice-guides/guides/gaming-law-2025/south-korea">Chambers Gaming Law 2025</a></li>
+<li>시장 동향 · 웹 직판: <a href="https://gamedevreports.substack.com/p/appmagic-mobile-games-monetization">AppMagic 2025 Monetization Report</a> · <a href="https://xsolla.com/blog/the-xsolla-report-vol-10-2026-d2c-is-reshaping-monetization">Xsolla Report Vol.10</a> · <a href="https://www.pocketgamer.biz/how-much-direct-to-consumer-revenue-are-mobile-games-publishers-making">PocketGamer.biz — D2C 매출</a> · <a href="https://www.gamerefinery.com/what-to-expect-from-the-mobile-gaming-industry-in-2025/">GameRefinery 2025</a></li>
+<li>시즌 패스 · PvP 사례: <a href="https://www.gamespot.com/articles/marvel-snaps-microtransactions-are-all-over-the-place/1100-6510978/">GameSpot — Marvel Snap</a> · <a href="https://www.axios.com/2022/11/10/marvel-snap-ben-brode-interview">Axios — Ben Brode 인터뷰</a> · <a href="https://shacknews.com/article/131503/marvel-snap-to-reevaluate-nexus-events-following-backlash">Shacknews — Nexus Events 반발</a> · <a href="https://www.deconstructoroffun.com/blog/why-removing-loot-boxes-in-brawlstars-failed">Deconstructor of Fun — Brawl Stars 상자 제거</a> · <a href="https://mobilegamer.biz/supercell-explains-brawl-stars-big-comeback-from-an-all-time-low-to-8-8x-revenue/">Mobilegamer — Brawl Stars 반등</a> · <a href="https://gamerefinery.com/the-mobile-games-moving-away-from-gacha">GameRefinery — 가챠를 떠나는 게임들</a></li>
+<li>결제 전환 · 고액 결제자: <a href="https://blog.playio.co/arppu-mobile-games">Playio — ARPPU · 전환율</a> · <a href="https://www.moloco.com/mobile-gaming-trends">Moloco</a> · <a href="https://gamesbeat.com/in-mobile-games-60-of-revenues-come-from-0-23-of-players/">GamesBeat — 0.23%가 60%</a></li>
+<li>앱 스토어 외부 결제: <a href="https://www.macrumors.com/2025/12/11/apple-app-store-fees-external-payment-links/">MacRumors — 2025-12 항소심</a> · <a href="https://techcrunch.com/2025/05/02/apple-changes-us-app-store-rules-to-let-apps-redirect-users-to-their-own-websites-for-payments">TechCrunch — 2025-05 미국 규칙 변경</a></li>
+</ul>
+<p class="lead">법 · 세무 내용은 방향을 잡기 위한 조사다. 확정 전에 호주 세무사 · 한국 게임 법률 자문을 받는다.</p>
+</main></div></body></html>

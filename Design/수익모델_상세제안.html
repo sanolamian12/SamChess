@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수익 모델 상세 제안 — 녹봉 · 시대 시즌 패스 · 화면 · 관리자 (2026-12-19)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--bad:#a1261c;--badbg:#fbe9e7;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}html{scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:1.6rem;padding:1.4rem;max-width:86rem;margin:0 auto}
+nav{position:sticky;top:1rem;align-self:start;font-size:.86rem;max-height:calc(100vh - 2rem);overflow:auto}
+nav a{display:block;color:inherit;text-decoration:none;padding:.16rem .4rem;border-radius:4px}nav a:hover{background:#e6e1d6}
+nav b{display:block;margin:.2rem .4rem .5rem}
+h1{font-size:1.75rem;margin:.1rem 0 .3rem}
+h2{font-size:1.35rem;margin:2.6rem 0 .7rem;border-top:3px solid var(--ink);padding-top:.8rem}
+h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:.92rem}
+h3{font-size:1.08rem;margin:1.6rem 0 .5rem}
+p,li{max-width:62rem}
+.lead{color:var(--sub);margin:.1rem 0 1rem}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:.88rem;margin:.4rem 0 1rem}
+th,td{border:1px solid var(--line);padding:.42rem .55rem;text-align:left;vertical-align:top}
+thead th{background:#ebe7dd}
+td.c,th.c{text-align:center}
+code{font:.84em/1.4 Consolas,"D2Coding",monospace;background:#ece8df;padding:.05rem .3rem;border-radius:3px}
+pre{background:#23211d;color:#f0ede6;padding:.9rem 1rem;border-radius:8px;white-space:pre-wrap;font:.82rem/1.55 Consolas,"D2Coding",monospace}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem;margin:.6rem 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem}
+.b{display:inline-block;font-size:.74rem;font-weight:700;border-radius:99px;padding:.05rem .55rem;white-space:nowrap}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.bad{background:var(--badbg);color:var(--bad)}.b.new{background:var(--newbg);color:var(--new)}
+.note{border-left:4px solid var(--warn);background:var(--warnbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.key{border-left:4px solid var(--ok);background:var(--okbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.bad{border-left:4px solid var(--bad);background:var(--badbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.dec{counter-reset:d;list-style:none;padding:0}
+.dec>li{counter-increment:d;background:#fff;border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem .8rem 3.2rem;margin:.6rem 0;position:relative;max-width:none}
+.dec>li::before{content:counter(d);position:absolute;left:1rem;top:.75rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.dec .rec{color:var(--ok);font-weight:700}
+.big{font-size:1.15rem;font-weight:700}
+.pay{background:#fff4e0}.wall{background:#fbe9e7}.free{background:#eef6f1}
+.stage td:first-child{font-weight:700;white-space:nowrap}
+.era td:first-child{font-weight:700;white-space:nowrap}
+.bar{display:inline-block;height:.7rem;background:var(--ok);border-radius:2px;vertical-align:middle}
+.bar.r{background:var(--bad)}.bar.w{background:#c8902a}
+.small{font-size:.84rem;color:var(--sub)}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none}.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+
+<nav>
+<b>수익 모델 상세 제안</b>
+<a href="#sum">0. 한 장 요약</a>
+<a href="#decided">1. 정해진 것</a>
+<a href="#journey">2. 여정 지도 — 첫 실행부터 Lv11까지</a>
+<a href="#walls">3. 돈이 꼭 필요해지는 곳</a>
+<a href="#farm">4. 녹봉 × 농지 — 원안 검토</a>
+<a href="#stipend">5. 녹봉(월정액) 상품</a>
+<a href="#pass">6. 시대 시즌 패스</a>
+<a href="#skin">7. 의상(스킨) · 명절</a>
+<a href="#starter">8. 첫 결제 묶음</a>
+<a href="#screens">9. 화면마다 들어갈 자리</a>
+<a href="#admin">10. 관리자 화면</a>
+<a href="#persona">11. 이용자 넷의 경험</a>
+<a href="#build">12. 만드는 순서 · 세션 나누기</a>
+<a href="#prompts">13. 새 세션 프롬프트</a>
+<a href="#decide">14. 정할 것</a>
+</nav>
+
+<main>
+<h1>수익 모델 상세 제안</h1>
+<p class="lead">앞 문서(<a href="수익모델_검토.html">수익모델_검토.html</a>)의 안 B를 이 게임에 맞춰 구체화했다 — 2026-12-19.
+읽는 사람: 기획자. 숫자는 지금 코드 · 생성 데이터(<code>packages/data/generated/*.json</code>)에서 읽었고, 「추정」이라고 적은 것은 규칙에서 셈한 값이다(시뮬레이션은 안 돌렸다).</p>
+
+<!-- ───────────── 0 -->
+<h2 id="sum">0. 한 장 요약</h2>
+<div class="grid2">
+<div class="card"><b>지금 게임을 걸어 보고 알게 된 것</b>
+<ol>
+<li><b>이미 「결제가 꼭 필요한 벽」이 하나 있다 — 도시 Lv5 → 6.</b> Lv6 증축에 S·A급 6명이 필요한데, 무과금으로 모을 수 있는 S·A는 <b>4명</b>이다(시작 2 + 튜토리얼 2). 전투 보상은 B ~ D뿐이고, 잉여 카드 교환은 장수가 Lv9여야 생기는데 장수 Lv9는 도시 Lv9부터다. → 지금은 <b>모집(금화) 말고는 넘을 길이 없다.</b> 이 벽을 의도한 「첫 결제 지점」으로 다듬을지가 첫 결정이다(§3).</li>
+<li><b>군량이 하루 판수를 정한다.</b> 5명 부대는 판마다 5를 내고 이기면 1 ~ 2를 돌려받아 판당 약 3.5가 든다. 농지 Lv1이면 하루 약 14판, Lv5면 약 69판.</li>
+<li><b>자재가 숨은 속도 조절기다.</b> Lv9까지 225가 필요한데 무과금 수입은 대부분 「센 상대에게 이긴 판 +1」이다. 증축 조건(누적 80승)을 채워도 자재는 그보다 늦게 찬다(추정 — §3).</li>
+<li><b>컬렉션 120개가 가장 깊은 결제 자리다.</b> 카드 칸이 404개, 장수 139명의 <b>여분 카드</b>를 먹는다 — 「특정 장수의 카드」를 원하게 만드는 장치이고, 시대별로 묶여 있다. <b>시대 시즌 패스의 지정 카드와 정확히 맞물린다.</b></li>
+<li>관리자는 계정 · 지급 · 감사 · 장부 · 이상 징후가 튼튼하다. 빈 곳은 결제 표 · 구독 상태 · 시즌 설정 · 매출 판 · 「구독자에게만」 같은 묶음 우편이다.</li>
+</ol></div>
+<div class="card"><b>제안</b>
+<ol>
+<li><b>녹봉(월정액)</b> — 기획자 원안 「녹봉이 들어와야 농지가 돈다」를 살리되, 무과금이 아예 멈추지 않게 <b>개간기(가입 14일) + 비구독 농지 1/시간 + 매월 1일 창고 채움</b>으로 다듬는다(§4). 녹봉 = 농지 제 속도 + 매일 금화.</li>
+<li><b>시대 시즌 패스</b> — 컬렉션의 시대 8개 × 6주 = 48주 + 명절 4주 = <b>한 해 한 바퀴</b>. 시즌마다 그 시대의 S · A · B 장수 12명 안팎을 「시대 명단」으로 두고, 그 명단 카드 · 시장에 없는 시대 보물 · 시대 의상을 보상으로(§6).</li>
+<li><b>명장 초빙 묶음</b> — Lv5 → 6 벽 바로 앞에서 내관이 권하는 한 번짜리 묶음(A급 지정 카드 2장 + 금화). 패스 무료 길 끝에도 A급 지정 카드 1장을 두어 <b>「돈을 내면 지금, 안 내면 6주 뒤」</b>로 벽을 「속도」로 바꾼다(§3 · §8).</li>
+<li><b>의상</b> — 장수 그림 경로가 <code>artKey()</code> 한 함수에 모여 있어 끼울 자리가 이미 있다. 명절은 <b>설 · 단오 · 칠석 · 중추절 · 세밑</b>을 권한다. ANZAC은 호주 법(「Anzac」 낱말의 상업 사용 허가제)과 추모일 성격 때문에 피한다(§7).</li>
+<li>기획 덩어리 셋은 <b>전용 세션</b>으로 뗀다 — ① 시즌 패스 상세 기획 ② 공성전 격차 완화 ③ 결제 기반 구현(Stripe). 프롬프트는 §13.</li>
+</ol></div>
+</div>
+
+<!-- ───────────── 1 -->
+<h2 id="decided">1. 정해진 것 <small>— 2026-12-19 기획자</small></h2>
+<table>
+<thead><tr><th style="width:24%">항목</th><th>결정</th></tr></thead>
+<tbody>
+<tr><td>주력 모델</td><td><b>안 B</b> — 패스 · 월정액 중심 혼합형. 금화 상점(모집 · 군량 · 자재 · 아이템)은 보조로 남김</td></tr>
+<tr><td>월정액</td><td>금화를 함께 준다. <b>월정액이 있어야 농지가 돈다</b>는 방향(세부는 §4에서 다듬어 다시 결정)</td></tr>
+<tr><td>시즌 길이</td><td><b>6주</b> — 거의 달마다 기획이 이어진다</td></tr>
+<tr><td>패스 유료 보상</td><td><b>장수 지정 카드</b> 넣음</td></tr>
+<tr><td>시즌 주제(기획자 착상)</td><td>컬렉션의 시대로 나눔(황건적의 난 · 군웅할거 · 삼국정립 …), 그 시대 주요 S · A · B급 조합의 지정 인원 + 보너스 상품, 상점에 없는 한정 아이템, 기념일 의상</td></tr>
+<tr><td>공성전 격차 완화</td><td>과금 모델과 짝으로, <b>별도 세션</b>에서 기획</td></tr>
+<tr><td>가격 통화</td><td>앞 문서 안에 동의(AUD 기준, 나라별 표시는 Stripe에 맡기는 쪽 — 구현 때 확정)</td></tr>
+<tr><td>앞 설계안</td><td>결제사를 <b>Stripe</b>로 바꾸고 상품 종류를 넣어 고쳐 쓴다</td></tr>
+</tbody></table>
+
+<!-- ───────────── 2 -->
+<h2 id="journey">2. 여정 지도 — 첫 실행부터 황궁까지</h2>
+<p>안내 200개(말풍선 411장, <code>Design/안내_총점검_2/전체안내_총정리.html</code>)의 10단계에 <b>자원 압박 · 지금 돈 쓸 자리 · 새 상품이 들어갈 자리</b>를 겹쳤다.
+<span class="b ok">초록</span> = 무과금으로 막힘 없음 · <span class="b warn">노랑</span> = 돈이 빠르게 해 줌 · <span class="b bad">빨강</span> = 지금은 돈 없이 못 넘음.</p>
+
+<table class="stage">
+<thead><tr><th style="width:12%">단계</th><th style="width:22%">무엇을 하나 · 안내</th><th style="width:20%">자원 압박</th><th style="width:18%">지금 돈 쓸 자리</th><th>새 상품이 들어갈 자리</th></tr></thead>
+<tbody>
+<tr class="free"><td>① 첫 접속<br>Lv1</td><td>오프닝 → 성 둘러보기(궁궐 · 장터 · 대자보 · 병영). 장터에서 「금화 충전」 문을 처음 본다(<code>market.gold</code>)</td><td>없음. 군량 20(상한), 금화 0</td><td>금화 충전 문 소개만</td><td>장터 투어에서 <b>녹봉 · 시즌 패스 판도 함께 소개</b>(문만 보여 주고 권하지 않음). 첫날 결제 권유는 넣지 않는다.</td></tr>
+<tr class="free"><td>② 튜토리얼 다섯</td><td>기본 셋 · 일기토 · 설전. 깰 때마다 새 장수 D → C → B → A → S, 군량 · 자재 +1</td><td>없음(참가비 없음)</td><td>—</td><td>—</td></tr>
+<tr class="free"><td>③ 첫 출진 · 첫 승리</td><td>공격대(3명) · 배치 · 수비대 · 방침 → 출정 → 첫 승리 선물</td><td>군량이 처음 줄어든다. 농지 없음 = 시간당 1</td><td>—</td><td>결과 화면에 <b>패스 점수 +n</b>이 처음 뜬다(패스는 무료 길만으로도 받는다)</td></tr>
+<tr class="free"><td>④ 첫 증축<br>Lv1 → 2</td><td>자재 10을 우편으로 받아 증축 — 농지 · 대장간 · 태학이 생긴다</td><td>장수 10명 · 1승 · 자재 10</td><td>—</td><td><b>농지가 생기는 순간 = 녹봉을 소개할 자리.</b> 개간기(§4) 동안은 무료로 제 속도로 돈다 — 농부가 「지금은 관에서 개간을 도와주는 중」이라고 말한다</td></tr>
+<tr class="free"><td>⑤ 첫 강화 · 도적떼<br>Lv2</td><td>S급 카드 3장 선물 → 레벨업 · 마을 · 첫 도적단 · 철조망 3</td><td>카드(레벨업) · 하루 한 번 도적떼</td><td>철조망(1금) · 요양(1금)</td><td>—</td></tr>
+<tr class="pay"><td>⑥ 대장간 · 태학<br>Lv2</td><td>첫 연구 · 금화 2 선물 · 초기화 · 수비 방침</td><td>연구 초기화 10금</td><td>초기화 · 전투 아이템</td><td>첫 금화 2개는 「금화를 써 보는」 경험. 여기서 <b>첫 결제 묶음</b>을 띄우기엔 이르다</td></tr>
+<tr class="pay"><td>⑦ 둘째 증축 · 진급<br>Lv3</td><td>장군 칭호 · 커진 곳 둘러보기 · 자재 10 선물. <b>하루 첫 승리 상</b> 시작</td><td>장수 20명 · 5승 · 자재 15</td><td>자재 묶음 · 군량 묶음</td><td><b>개간기 끝 무렵.</b> 「개간 지원이 곧 끝난다」 농부 한 마디 → 녹봉 소개. 하루 첫 승리가 패스 점수의 큰 줄이 된다</td></tr>
+<tr class="pay"><td>⑧ Lv4 · 5</td><td>S·A 3 → 4명 요구 · 대장군 칭호</td><td>장수 30 → 40명 · 10 → 20승 · 자재 20 → 25</td><td>모집(새 장수를 빨리)</td><td>컬렉션이 본격적으로 보이기 시작 — <b>이번 시대 컬렉션</b> 표시</td></tr>
+<tr class="wall"><td>⑨ Lv5 → 6 벽</td><td>증축 판의 조건 줄이 막힘 → 내관 <code>city.needTop</code></td><td><b>S·A 6명 필요, 무과금은 4명이 끝</b></td><td>모집뿐</td><td><b>명장 초빙 묶음</b>(§8)을 내관이 그 자리에서 권한다. 패스 무료 길 끝의 A급 지정 카드가 「기다리는 길」</td></tr>
+<tr class="pay"><td>⑩ Lv6 ~ 9</td><td>승상 → 전하 · 장수 Lv 상한이 도시 레벨을 따라 오름</td><td>S·A 6 → 12명 · 장수 60 → 120명 · 30 → 80승 · 자재 30 → 50</td><td>모집 · 자재 · 레벨업 카드</td><td>시즌 패스 유료 길(지정 카드)이 가장 값어치 있는 구간</td></tr>
+<tr class="pay"><td>⑪ Lv10 · 황궁</td><td>S·A 15명 · 헌제가 있어야 Lv11</td><td>헌제(E급, 모집 0.8%)</td><td>모집 · 잉여 카드(E 20장)</td><td>시즌 「열전」에 헌제 관련 보상 · 황궁 의상</td></tr>
+<tr class="pay"><td>⑫ 끝판 — 컬렉션</td><td>120개 · 19,300점 · 컬렉션 랭킹</td><td>여분 카드(장수 139명)</td><td>모집 · 잉여 교환</td><td><b>시대 시즌 패스의 본무대.</b> 그 시대 컬렉션을 채우는 카드가 그 시즌 보상</td></tr>
+</tbody></table>
+
+<!-- ───────────── 3 -->
+<h2 id="walls">3. 돈이 꼭 필요해지는 곳 <small>— 「반드시 과금」 지점 분석</small></h2>
+
+<h3>3-1. 단단한 벽 — S·A급 장수 수</h3>
+<table>
+<thead><tr><th>증축</th><th class="c">Lv4</th><th class="c">Lv5</th><th class="c">Lv6</th><th class="c">Lv7</th><th class="c">Lv8</th><th class="c">Lv9</th><th class="c">Lv10</th></tr></thead>
+<tbody>
+<tr><td>필요한 S·A</td><td class="c">3</td><td class="c">4</td><td class="c"><b>6</b></td><td class="c">8</td><td class="c">10</td><td class="c">12</td><td class="c">15</td></tr>
+<tr><td>무과금 최대</td><td class="c">4</td><td class="c">4</td><td class="c wall">4</td><td class="c wall">4</td><td class="c wall">4</td><td class="c wall">4</td><td class="c wall">4</td></tr>
+</tbody></table>
+<ul>
+<li>무과금 S·A 출처: 시작 장수 S 1 · A 1(<code>profile.ts</code>) + 튜토리얼 A 1 · S 1(<code>tutorial.ts</code>). 전투 보상 카드는 B ~ D뿐(<code>rewards.ts</code> <code>WIN_CARDS</code>), 우편 선물은 이미 가진 S의 카드.</li>
+<li>모집 상자: S 23.8% · A 31.7% · B 43.7% · E 0.8%. 처음에는 거의 다 새 장수라 <b>S·A 두 명은 모집 4번 안팎</b>(약 40금 · ₩3,500 안팎). Lv9의 12명까지 가도 수십 번 — <b>값은 싸고, 문은 단단하다.</b></li>
+<li>판단: 「값이 싼 단단한 벽」은 첫 결제를 만드는 좋은 지점이다. 다만 <b>영영 못 넘는 벽</b>이면 무과금이 Lv5에서 그만두고, 사람끼리 대전 · 공성전의 상대 풀이 마른다. → <b>패스 무료 길로 「6주에 A 한 명」</b>이 열리게 하자는 것이 제안이다(§6-4). 돈은 시간을 사는 것이 된다.</li>
+</ul>
+
+<h3>3-2. 부드러운 벽 — 자재 (추정)</h3>
+<p>Lv9까지 자재 225. 무과금 수입: 센 상대에게 이긴 판 +1(AI 상대는 언제나 「센 상대」), 튜토리얼 처음 깸 +1씩, 선물 20(첫 승리 10 · Lv3 둘러보기 10).
+누적 80승을 채우면 자재는 대략 80 + 튜토리얼 · 선물 30 안팎 = 약 110 → <b>Lv9까지 100 남짓 모자라</b> 그만큼 더 이기거나(판수 약 2배) 금화 100(₩8,000 안팎)으로 산다.
+지는 판은 자재가 0이라 실제로는 더 걸린다. → 자재는 <b>군량과 묶여</b> 하루 판수가 곧 성장 속도다. 녹봉(농지 제 속도)의 값어치가 여기서 나온다.</p>
+
+<h3>3-3. 시간 압박 — 군량</h3>
+<table>
+<thead><tr><th>농지</th><th class="c">시간당</th><th class="c">하루</th><th class="c">하루 판수(5명, 판당 약 3.5)</th><th>막대</th></tr></thead>
+<tbody>
+<tr><td>없음</td><td class="c">1</td><td class="c">24</td><td class="c">약 7</td><td><span class="bar" style="width:7%"></span></td></tr>
+<tr><td>Lv1</td><td class="c">2</td><td class="c">48</td><td class="c">약 14</td><td><span class="bar" style="width:14%"></span></td></tr>
+<tr><td>Lv2</td><td class="c">4</td><td class="c">96</td><td class="c">약 27</td><td><span class="bar" style="width:27%"></span></td></tr>
+<tr><td>Lv3</td><td class="c">6</td><td class="c">144</td><td class="c">약 41</td><td><span class="bar" style="width:41%"></span></td></tr>
+<tr><td>Lv5</td><td class="c">10</td><td class="c">240</td><td class="c">약 69</td><td><span class="bar" style="width:69%"></span></td></tr>
+</tbody></table>
+<p class="small">창고(병영) 20 ~ 100. 3명 부대는 이기면 판당 1만 들어 판수가 두 배 가까이 된다. 도적떼는 참가비가 없다.</p>
+
+<h3>3-4. 깊은 자리 — 컬렉션</h3>
+<p>컬렉션 120개 · 카드 칸 404 · 장수 139명(S 30명 전부 · A 34 · B 29 · C 31 · D 14 · 헌제). 칸은 <b>여분 카드를 먹고 되돌릴 수 없다.</b>
+「이 장수의 카드가 한 장 더」가 끝없이 생기는 구조라 고액 결제자는 여기에 쓴다. 상자형 모집은 원하는 장수를 고를 수 없으니 <b>「지정 카드」가 가장 값어치 있는 보상</b>이 된다 — 시즌 패스의 핵심 보상으로 정한 이유다.</p>
+
+<!-- ───────────── 4 -->
+<h2 id="farm">4. 녹봉 × 농지 — 기획자 원안 검토</h2>
+<div class="card"><b>원안</b>: 녹봉(월정액)을 내기 전까지 농지가 일하지 않는다(시간당 회복 없음). 매달 1일에 창고(군량 상한)만큼 채워 준다. 녹봉을 낸 사람은 농지가 돈다. 녹봉에 금화도 준다.</div>
+
+<h3>4-1. 원안을 숫자로 걸어 보면</h3>
+<table>
+<thead><tr><th>시점</th><th class="c">창고(상한)</th><th class="c">한 달 판수(5명)</th><th class="c">한 달 승리(50%)</th><th>다음 증축까지 필요한 누적 승</th></tr></thead>
+<tbody>
+<tr><td>Lv1 ~ 2 (병영 Lv1)</td><td class="c">20</td><td class="c">약 6</td><td class="c">약 3</td><td>Lv3까지 5승 — <b>두 달</b></td></tr>
+<tr><td>병영 Lv2</td><td class="c">40</td><td class="c">약 11</td><td class="c">약 6</td><td>Lv4까지 10승 — 한두 달</td></tr>
+<tr><td>병영 Lv3</td><td class="c">60</td><td class="c">약 17</td><td class="c">약 9</td><td>Lv5까지 20승</td></tr>
+<tr><td>병영 Lv5</td><td class="c">100</td><td class="c">약 29</td><td class="c">약 15</td><td>Lv9까지 80승 — <b>반년 넘게</b></td></tr>
+</tbody></table>
+<div class="bad">
+<b>원안 그대로면 무과금은 「한 달에 한 저녁」 게임이 된다.</b> 둘째 날부터 할 수 있는 것이 튜토리얼 · 도적떼 · 둘러보기뿐이다. 걱정하신 「초기 유입」이 바로 여기서 무너진다:
+<ul>
+<li>처음 온 사람은 게임이 재미있는지 알기 전에 막힌다 — 녹봉을 낼 까닭(재미)을 아직 못 느꼈다.</li>
+<li>사람끼리 대전 · 선전포고 · 공성전은 <b>상대가 있어야</b> 돈다. 무과금이 판을 못 뛰면 녹봉을 낸 사람도 상대를 못 찾는다 — 무과금은 「결제자의 상대」라는 몫을 한다.</li>
+<li>도적떼는 농지 레벨만큼 와서 군량의 30%까지 털어 간다 — 회복이 없는 창고에서 털리면 한 달 몫이 사라진다.</li>
+<li>지금 GDD §5.4가 「농지가 없어도 느릴 뿐 숫자로 잠그지 않는다」(<code>absent: 1</code>)로 정해 둔 원칙과도 부딪친다.</li>
+</ul></div>
+
+<h3>4-2. 다듬은 안 — 「녹봉이 들어와야 농지가 제대로 돈다」 <span class="b ok">추천</span></h3>
+<p>원안의 뼈대(녹봉 = 농지가 돈다 · 매달 창고 채움 · 금화)는 그대로 두고, 무과금이 <b>느리지만 멈추지는 않게</b> 바닥 둘을 깐다.</p>
+<table>
+<thead><tr><th style="width:20%"></th><th>개간기<br><span class="small">가입부터 14일</span></th><th>녹봉 없음</th><th>녹봉 있음</th></tr></thead>
+<tbody>
+<tr><td>농지 속도</td><td>농지 레벨대로(2 ~ 10/시간)</td><td><b>1/시간</b> — 「일꾼 없는 농지」(지금 농지가 없을 때 값)</td><td>농지 레벨대로(2 ~ 10/시간)</td></tr>
+<tr><td>매월 1일</td><td colspan="2">창고 상한까지 채움(원안) — 「관에서 내려 주는 구휼미」</td><td>창고 상한까지 채움</td></tr>
+<tr><td>하루 판수(5명)</td><td>약 14 ~ 69</td><td><b>약 7</b> + 매월 채움</td><td>약 14 ~ 69</td></tr>
+<tr><td>도적떼</td><td colspan="3">그대로(농지 레벨만큼). 녹봉 없음일 때 털리는 비율을 낮출지는 공성전 세션과 함께 본다</td></tr>
+<tr><td>금화</td><td>—</td><td>—</td><td>사는 순간 + 매일(§5)</td></tr>
+</tbody></table>
+<ul>
+<li><b>개간기 14일</b>은 그 사이 Lv3 ~ 4에 닿는 길이다(하루 판수 14 ~ 27이면 누적 10승을 넉넉히 넘는다). 「재미를 알게 된 뒤에 녹봉을 만난다」.</li>
+<li><b>녹봉 없음 1/시간</b>이면 하루 7판 — 가볍게 하는 사람에게는 충분하고, 매일 진득하게 하는 사람에게는 모자라다. 녹봉 가치는 농지 Lv3이면 <b>6배</b>, Lv5면 <b>10배</b>라 분명하다.</li>
+<li>다른 길: 개간기를 「14일」 대신 <b>「도시 Lv4까지」</b>로 잡을 수 있다(진도에 맞춘 문). 날짜가 단순해서 14일을 권한다.</li>
+<li>더 세게 가고 싶으면 「녹봉 없음 = 0/시간(원안) + <b>매주</b> 창고 채움」도 고를 수 있다 — 한 달 6판이 한 주 6판이 된다. §14에서 고른다.</li>
+</ul>
+
+<h3>4-3. 규칙을 넣을 자리(구현 메모)</h3>
+<ul>
+<li>농지 속도는 <code>grainPerHour()</code> 한 곳(<code>meta/src/city.ts</code>)이다 — 녹봉 · 개간기를 여기서 본다. 화면 · 서버가 같은 함수를 지나니 어긋날 곳이 없다.</li>
+<li><b>요율이 바뀌는 순간에는 먼저 정산한다</b>(CLAUDE.md의 군량 규칙) — 녹봉이 시작 · 끝나는 시각, 개간기가 끝나는 시각에 <code>syncGrain</code>을 그 시각까지 먼저 돌린다. 안 하면 끝난 녹봉의 속도로 몇 시간이 더 차거나, 산 녹봉이 지난 시간에까지 거꾸로 붙는다.</li>
+<li>매월 채움은 「달이 바뀐 뒤 처음 정산할 때」 한 번(<code>stipend.refilledMonth</code>). 날의 경계는 도적떼와 같은 자리(<code>raidDay</code>, 지금 KST)를 쓰되, 세계 출시라 <b>UTC로 옮길지</b> 결정 필요.</li>
+<li>장부는 시간 충전을 일부러 안 적는다 — 매월 채움은 <b>출처가 있는 지급</b>이니 <code>ACTION_SOURCES</code>에 새 출처(<code>stipend:refill</code>)로 적는다.</li>
+</ul>
+
+<!-- ───────────── 5 -->
+<h2 id="stipend">5. 녹봉(월정액) 상품</h2>
+<table>
+<thead><tr><th style="width:22%">항목</th><th>제안</th><th style="width:30%">까닭</th></tr></thead>
+<tbody>
+<tr><td>이름</td><td><b>녹봉(祿俸)</b> — 「관에서 받는 봉급」. 받는 사람 = 주공(도시의 주인)</td><td>세계관 안의 말. 「구독」이라는 단어를 화면에 안 쓴다</td></tr>
+<tr><td>기간 · 결제</td><td><b>30일권 일회 결제</b>로 시작 → 나중에 Stripe 정기 결제로</td><td>일회 결제면 갱신 · 해지 · 결제 실패 처리가 없다. 첫 단계가 가벼워진다</td></tr>
+<tr><td>값(예)</td><td>A$6.99 / 30일</td><td>금화 묶음 ₩10,000 ≈ 130금과 견줘 「녹봉이 두 배 가까이 이득」이 보이게</td></tr>
+<tr><td>사는 순간</td><td>금화 30 + 창고를 상한까지</td><td>산 그 자리에서 받는 것이 보인다</td></tr>
+<tr><td>매일</td><td>금화 4 × 30일 = 120 — 그날 처음 들어오면 <b>우편</b>으로(우편 자리 · 30일 만료 규칙 그대로)</td><td>매일 들어올 까닭. 안 들어온 날 몫은 사라진다(이것이 월정액의 표준)</td></tr>
+<tr><td>농지</td><td>농지 레벨대로 돈다(§4)</td><td>녹봉의 몸통</td></tr>
+<tr><td>표시</td><td>도시 이름 옆 작은 인장 · 농지 현황판에 「녹봉 n일 남음」</td><td>남이 봐도 「이 도시는 녹봉을 받는다」 — 꾸미기 효과. 전투력은 안 바뀐다</td></tr>
+<tr><td>넣지 않는 것</td><td>전투 능력치 · 보상 증가 · 매칭 우대</td><td>앞 문서 §8-2 원칙(돈은 속도 · 편의 · 꾸미기 · 고르는 권리까지)</td></tr>
+<tr><td>환불</td><td>남은 날짜만큼 거두는 규칙 + 받은 금화는 장부에서 거둠(모자라면 미회수 금화 — 앞 설계안 §11 ③)</td><td>Stripe 분쟁 대비</td></tr>
+</tbody></table>
+<p class="small">금화 「결제로만」 원칙은 그대로다 — 녹봉으로 받는 금화도 결제로 산 것이다.</p>
+
+<!-- ───────────── 6 -->
+<h2 id="pass">6. 시대 시즌 패스 「출정록」</h2>
+
+<h3>6-1. 한 해 달력 — 시대 여덟 + 명절</h3>
+<p>컬렉션 120개는 이미 <code>era</code>로 8갈래다. 6주 × 8 = 48주, 남는 4주는 <b>명절 짧은 시즌</b>(의상 · 이벤트)으로 쓰면 한 해가 한 바퀴 돈다. 두 해째에는 같은 시대를 <b>다른 장수 묶음</b>으로 다시 연다(컬렉션이 많은 시대부터).</p>
+
+<table class="era">
+<thead><tr><th style="width:13%">시즌</th><th style="width:7%">컬렉션</th><th style="width:28%">시대 명단 후보(S · A · B 중심)</th><th style="width:22%">대표 컬렉션</th><th>시대 보물(시장에 없음) · 의상 착상</th></tr></thead>
+<tbody>
+<tr><td>1 황건적의 난 · 반동탁<br><span class="small">184 ~ 192</span></td><td class="c">13</td><td>유비 · 관우 · 장비 · 조조 · 손견 · 여포(S) · 동탁(A) · 헌제(E) …</td><td>도원결의 · 황건적 토벌 · 호뢰관 삼영전여포</td><td>「태평청령도」류의 황건 보물 · 유비 삼형제 의용군 의상</td></tr>
+<tr><td>2 군웅할거<br><span class="small">192 ~ 199</span></td><td class="c">18</td><td>여포 · 조조 · 장료 · 순욱 · 서황(S) · 진궁(B) · 고순(C) …</td><td>헌제의 동귀 · 인중여포 마중적토</td><td>방천화극 장식 · 여포 · 초선 의상</td></tr>
+<tr><td>3 관도<br><span class="small">200 ~ 207</span></td><td class="c">11</td><td>조조 · 관우(S) · 안량 · 문추(A) · 원소 …</td><td>오관참육장 · 관도대전</td><td>오소 군량 창고 테마 — <b>군량 관련 보물</b>(시즌 한정 군량 보급)</td></tr>
+<tr><td>4 형주 · 적벽<br><span class="small">201 ~ 209</span></td><td class="c">21</td><td>제갈량 · 주유 · 조조(S) · 황개(A) …</td><td>삼고초려 · 박망파 · 적벽대전 · 초선차전</td><td>동남풍 · 화공 보물 · 제갈량 학창의 의상</td></tr>
+<tr><td>5 삼국 정립<br><span class="small">209 ~ 219</span></td><td class="c">21</td><td>장료 · 손권 · 감녕 · 황충(S) · 하후연 · 법정(A) …</td><td>합비 소요진 · 정군산 · 계륵</td><td>정군산 깃발 · 오(吳) 수군 의상</td></tr>
+<tr><td>6 이릉 · 남정<br><span class="small">220 ~ 225</span></td><td class="c">10</td><td>육손 · 유비(S) · 마량(A) · 황권 · 주연(B) …</td><td>이릉대전 · 출사표 · 칠보시</td><td>칠종칠금 테마 · 남만 의상</td></tr>
+<tr><td>7 북벌<br><span class="small">227 ~ 234</span></td><td class="c">12</td><td>제갈량 · 사마의 · 강유(S) · 위연(A) · 마대(B) …</td><td>오장원 · 공성계</td><td>목우유마 계열 보물 · 공명 「공성계」 거문고</td></tr>
+<tr><td>8 열전<br><span class="small">시대 밖</span></td><td class="c">14</td><td>오호대장군 · 동오 4대 도독 · 위의 모사들</td><td>오호대장군 · 빛나는 네 사람(헌제)</td><td>한 해의 마무리 시즌 — 지난 시즌 보상 다시 받기 · 헌제 관련 보상</td></tr>
+</tbody></table>
+<p class="small">명단은 <code>collections.json</code>의 시대별 컬렉션에 실제로 쓰인 장수에서 뽑는다. 위 이름은 각 시대 대표 컬렉션에서 읽은 예시 — 확정 명단은 시즌 기획 세션(§13 ①)의 일.</p>
+
+<h3>6-2. 기획자 착상 「지정 인원」을 규칙으로</h3>
+<ul>
+<li><b>시대 명단</b> = 그 시즌의 장수 12명 안팎(S 3 · A 4 · B 5 정도). 시대 컬렉션을 채우는 데 필요한 장수가 중심.</li>
+<li><b>시대 부대</b> = 공격대에 시대 명단 장수가 3명 이상이면 그 판의 <b>패스 점수 ×1.5</b>. 전투 능력치는 안 바꾼다(매칭 · 공정성 유지 — 점수만).</li>
+<li>시대 명단 장수로 이기면 「시대 공적」 칸이 따로 차서, 끝까지 채우면 <b>시대 장수 지정 카드</b>를 하나 더.</li>
+<li>이번 시대 컬렉션을 완성하면 패스 점수 큰 몫(+컬렉션 등급만큼).</li>
+</ul>
+
+<h3>6-3. 점수가 들어오는 줄 — 「한 자리에서만 센다」</h3>
+<table>
+<thead><tr><th>한 일</th><th class="c">점수(예)</th><th>세는 자리</th></tr></thead>
+<tbody>
+<tr><td>판을 뛴다(AI · 공성 · 야전)</td><td class="c">5</td><td rowspan="3">정산(<code>settleOutcome</code> · <code>applyBattleResult</code>) — 전적과 같은 자리. 따로 세면 어긋나도 화면은 말이 없다</td></tr>
+<tr><td>이긴다</td><td class="c">+10</td></tr>
+<tr><td>시대 부대로 뛰었다</td><td class="c">×1.5</td></tr>
+<tr><td>하루 첫 승리</td><td class="c">+30</td><td><code>dailyWin</code>(이미 있음)</td></tr>
+<tr><td>도적떼를 막았다</td><td class="c">+15</td><td>도적떼 정산</td></tr>
+<tr><td>이번 시대 컬렉션 완성</td><td class="c">+50 ~ 300</td><td>컬렉션 등록(<code>applyRegisterSlot</code>)</td></tr>
+<tr><td>증축 · 진급</td><td class="c">+50</td><td>증축(<code>applyCityUpgrade</code>)</td></tr>
+</tbody></table>
+<p class="small">하루 상한(예: 300점)을 둬 「몰아서 하는 사람」과 「매일 조금 하는 사람」이 엇비슷하게 끝에 닿게 한다. 6주 = 42일, 칸 30개 × 칸당 300 ≈ 9,000점이면 하루 약 215점 — 녹봉 없음(하루 7판)도 하루 첫 승리를 챙기면 끝 칸 근처에 닿는다. 숫자는 시즌 세션이 시뮬레이션으로 맞춘다.</p>
+
+<h3>6-4. 보상 — 무료 길 · 유료 길</h3>
+<table>
+<thead><tr><th style="width:16%"></th><th>무료 길(누구나)</th><th>유료 길(시즌 패스 A$12.99 예)</th></tr></thead>
+<tbody>
+<tr><td>칸 30개에 흩어 둠</td><td>군량 · 자재 · 시대 명단 B ~ D 카드 · 철조망 · 연구 초기화</td><td>시대 명단 <b>S · A 지정 카드</b>(고르는 카드) · 금화(패스값의 일부, 다음 패스를 사기 쉽게) · 시대 보물 · 전투 아이템 묶음</td></tr>
+<tr><td>끝 칸</td><td><b>A급 지정 카드 1장</b> — Lv5 → 6 벽을 「6주에 한 명」으로 여는 무료 길</td><td>시대 의상 1벌 · 시대 깃발(공성 · 대전 판에 보이는 꾸미기)</td></tr>
+<tr><td>끝을 넘어서</td><td>—</td><td>점수가 더 차면 칸마다 금화 · 카드 반복</td></tr>
+</tbody></table>
+<ul>
+<li><b>지정 카드는 「고르는 카드」</b> — 받으면 그 시대 명단에서 장수 하나를 고른다(우편의 카드 지급과 같은 길이라 관리자 · 장부 · 지급 대조가 이미 아는 모양).</li>
+<li><b>시대 보물(시장에 없는 아이템)</b> — 전투 아이템 꼴(한 판에 들고 나가 쓰면 사라짐)로 두면 엔진 · 장터 · 낱개 추적표(<code>market_items</code>)가 그대로 받는다. 효과는 기존 아이템의 변형 정도로(새 엔진 규칙을 만들면 일이 커진다). 관리자 낱개 추적의 출처에 <code>pass</code>를 더한다.</li>
+<li>유료 길은 시즌 중 언제 사도 <b>이미 지난 칸의 유료 보상도 받는다</b>(표준 관행 — 늦게 산 사람도 손해 없음).</li>
+</ul>
+
+<!-- ───────────── 7 -->
+<h2 id="skin">7. 의상(스킨) · 명절</h2>
+<h3>7-1. 기술 — 끼울 자리가 이미 하나로 모여 있다</h3>
+<p>장수 그림 경로는 전부 <code>artKey(officerId)</code>(<code>client/src/ui/art.ts</code>)를 지난다(도적 다섯이 그림 한 벌을 나눠 쓰는 것도 이 함수). 의상은 <code>artKey(officerId, skin)</code>로 넓혀 <code>{장수id}@{의상id}</code> 파일을 찾게 하면 된다.
+한 의상이 갖춰야 할 그림: 판 위 타일(<code>portraits</code>) · 수묵 초상(<code>battle</code>) · 행동 시트(<code>actions</code> · <code>-hd</code>) · 꼬마 애니(<code>anims</code> · <code>-hd</code>) · 얼굴 띠(<code>faces</code>) — <b>장수 하나당 다섯 갈래</b>. 그림 굽는 도구는 이미 있다(<code>build_portraits.py</code> · <code>build_action_sheets.py</code> · <code>npm run anims</code>).</p>
+<ul>
+<li>계정에 <code>skins: { owned: [], worn: {장수id: 의상id} }</code>. 남에게도 보이므로 온라인 명단 · 방어 기록 리플레이에 「입은 의상」이 실려야 한다(전투 판정과는 무관 — 리플레이 버전에 안 묶인다).</li>
+<li>그림이 없으면 원래 그림으로 물러난다(지금 <code>hasArt</code>의 물러나기와 같은 결).</li>
+<li>첫 시즌에는 <b>시즌마다 1 ~ 3명</b>만. 장수 260명 전부에 의상을 만드는 계획은 세우지 않는다.</li>
+</ul>
+
+<h3>7-2. 명절 달력 — 세계관에 맞는 것</h3>
+<table>
+<thead><tr><th>때</th><th>명절</th><th>착상</th></tr></thead>
+<tbody>
+<tr><td>1 ~ 2월</td><td><b>설 · 춘절</b></td><td>붉은 설빔 의상 · 폭죽 승리 연출 — 한 · 중 · 화교권 모두에 닿는 가장 큰 자리</td></tr>
+<tr><td>5 ~ 6월</td><td>단오</td><td>용선 · 쑥 — 오(吳) 수군 장수 의상</td></tr>
+<tr><td>7 ~ 8월</td><td>칠석</td><td>견우직녀 — 초선 · 대교 · 소교 의상</td></tr>
+<tr><td>9 ~ 10월</td><td><b>중추절(추석)</b></td><td>달 · 월병 — 군량 보너스 이벤트(구휼미)와 짝</td></tr>
+<tr><td>12월</td><td>세밑 · 새해</td><td>한 해 결산 — 「열전」 시즌과 겹쳐 지난 의상 다시 팔기</td></tr>
+</tbody></table>
+<div class="note"><b>ANZAC · 국군의 날은 피하기를 권한다.</b>
+<ul>
+<li>호주는 「Anzac」이라는 낱말을 장사에 쓰려면 정부(보훈부 장관) 허가가 필요한 법이 있다(Protection of Word 'Anzac' — 세부는 확인 필요). 4월 25일은 전몰자 추모일이라 유료 의상과 엮으면 반발이 클 수 있다.</li>
+<li>국군의 날도 군 기념일이라 결이 비슷하다. 크리스마스는 할 수 있지만 삼국 세계관과 거리가 있다 — 「세밑」으로 받는다.</li>
+<li>호주 시장을 겨냥한 날이 필요하면 <b>호주의 여름 방학(12 ~ 1월)</b> · <b>음력설</b>(호주의 큰 축제이기도 하다)이 안전하다.</li>
+</ul></div>
+
+<!-- ───────────── 8 -->
+<h2 id="starter">8. 첫 결제 묶음 — 「명장 초빙」</h2>
+<table>
+<thead><tr><th style="width:18%">항목</th><th>제안</th></tr></thead>
+<tbody>
+<tr><td>뜨는 때</td><td>도시 증축 판에서 <b>S·A 조건이 처음 막힐 때</b>(지금 내관의 <code>city.needTop</code> 안내가 서는 그 순간) — 보통 Lv5 → 6. 계정마다 한 번만 살 수 있다</td></tr>
+<tr><td>안</td><td>A급 지정 카드 2장(고르는 카드 — A 40명 중) + 금화 30 + 자재 20</td></tr>
+<tr><td>값(예)</td><td>A$2.99 — 「모자란 두 명」이 정확히 채워지는 값</td></tr>
+<tr><td>말하는 사람</td><td>내관: 「주공, 명장을 모시려면 예를 갖춰야 합니다…」 — 판 위 안내 줄을 새로 만들지 않고 <b><code>Say</code> 말풍선</b>(CLAUDE.md 규칙). 단추는 장터 금화 충전 판의 묶음 칸으로 이어진다</td></tr>
+<tr><td>안 사면</td><td>내관이 「시즌 출정록 끝에 명장 한 분이 오십니다」로 무료 길을 알려 준다(벽이 아니라 속도)</td></tr>
+</tbody></table>
+
+<!-- ───────────── 9 -->
+<h2 id="screens">9. 화면마다 들어갈 자리</h2>
+<table>
+<thead><tr><th style="width:17%">화면</th><th>지금</th><th>더할 것</th></tr></thead>
+<tbody>
+<tr><td><b>장터 · 금화 충전</b></td><td>금화 묶음 여섯(개발용 지급) · <code>GoldCelebrate</code></td><td>판을 <b>네 칸</b>으로: 녹봉 · 출정록(시즌 패스) · 금화 · 묶음(명장 초빙 · 명절). 스크롤 금지라 칸 전환(꺾쇠 <code>PageArrow</code>). 결제 내역은 판 바닥 줄 하나</td></tr>
+<tr><td><b>메인</b></td><td>우편함 · 도움말 · 설정 · 건물</td><td>상단 판에 <b>출정록 인장</b>(이번 시대 이름 · 칸 n/30). 누르면 패스 판. 녹봉 인장은 도시 이름 옆</td></tr>
+<tr><td><b>출정록 판</b> <span class="b new">새</span></td><td>—</td><td>새 화면 하나: 시대 그림 · 칸 30(쪽 넘김) · 무료/유료 두 줄 · 시대 명단 12명(누르면 장수 상세) · 남은 날. 안내는 시즌 첫 진입에 문관 한 마디</td></tr>
+<tr><td><b>농지 현황판</b></td><td>시간당 · 보초병</td><td>윗줄 오른쪽에 「녹봉 n일」 또는 「일꾼이 쉰다 — 1/시간」. 농부가 처음 한 번 사정을 말한다(<code>Say</code>)</td></tr>
+<tr><td><b>병영 · 출정</b></td><td>참가비 · 군량 모자람 안내(<code>grain short</code>)</td><td>군량이 모자랄 때 농부의 말에 녹봉 · 군량 묶음 두 길. 공격대에 시대 명단 3명이면 「시대 부대 ×1.5」 표시</td></tr>
+<tr><td><b>전투 결과</b></td><td>보상 칸</td><td>「출정록 +n」 한 줄(칸이 넘어가면 작은 연출). 축하 연출 규칙(<code>loadGate</code>) 그대로</td></tr>
+<tr><td><b>대자보 · 컬렉션</b></td><td>120개 · 시대 정렬 있음</td><td>이번 시대 컬렉션에 「이번 시즌」 표지 · 채우면 패스 점수를 미리 보여 줌</td></tr>
+<tr><td><b>궁궐 · 장수 상세</b></td><td>[아이템] · [레벨/스킬 관리]</td><td>[의상] 단추(가진 의상이 있을 때만). 장수 일람에서 의상 입은 장수에 작은 표지</td></tr>
+<tr><td><b>도시 관리 · 증축</b></td><td>조건 줄 · 내관 <code>city.need*</code></td><td>S·A 막힘에 명장 초빙(§8)</td></tr>
+<tr><td><b>우편</b></td><td>30일 만료 · 관리자 · 안내 선물</td><td>녹봉 매일 금화 · 패스 보상 받기는 패스 판에서(우편을 넘치게 하지 않음)</td></tr>
+</tbody></table>
+<div class="note">메모리 규칙: <b>안내 문구 전면 재작성은 UI가 끝난 뒤 별도 세션</b>이고, 화면 리뉴얼은 캡처를 보며 하나씩 정한다. 위 표는 「자리」만 정한 것이다.</div>
+
+<!-- ───────────── 10 -->
+<h2 id="admin">10. 관리자 화면 — 있는 것 · 더할 것</h2>
+<table>
+<thead><tr><th style="width:18%">갈래</th><th style="width:35%">지금 있는 것</th><th>더할 것</th></tr></thead>
+<tbody>
+<tr><td>계정 상세 · 과금 탭</td><td>계약 <code>AdminPayments</code> · 화면 <code>PaymentsTab</code>(「결제 연동 전」), 서버는 <code>null</code></td><td>주문 표를 읽어 채움. 줄에 <b>상품 종류</b>(금화 · 녹봉 · 패스 · 묶음 · 의상) · 기간 칸. 결제사 목록에 <code>stripe</code></td></tr>
+<tr><td>계정 상세 · 새 탭 「녹봉 · 출정록」</td><td>—</td><td>녹봉 남은 날 · 받은 날 수 · 개간기 끝 · 이번 시즌 점수 · 받은 칸 · 유료 여부 · 가진 의상</td></tr>
+<tr><td>환불 · 다시 묻기</td><td>표시 칸만</td><td>[결제사에 다시 묻기] · [환불] — 상품마다 거두는 규칙(녹봉 남은 날 · 패스 받은 칸 · 금화 미회수). 권한 <code>payments.view</code> · <code>payments.refund</code>, 감사 이름 <code>payment.recheck</code> · <code>payment.refund</code></td></tr>
+<tr><td>대시보드</td><td>가입 · 활성 · 판수 · 도시 레벨 분포 · 경제 합계</td><td><b>매출 판</b>: 일 · 주 · 월 매출(AUD) · 상품별 · 결제자 수 · 녹봉 유지 수 · 패스 구매율 · 첫 결제까지 걸린 날 · <b>Lv5 → 6 벽에 머문 계정 수</b>(벽이 너무 단단한지 보는 눈)</td></tr>
+<tr><td>시즌 설정</td><td>없음(<code>game_settings</code>는 문턱 하나뿐 · 시간 창은 점검 예약 <code>outages</code>뿐)</td><td>새 메뉴 「시즌」: 시즌 표(시작 · 끝 · 시대 · 명단 · 칸 표)를 <b>코드의 상수로 두고 관리자는 읽기만</b> 시작(엑셀 안 봄 규칙 · 데이터는 코드). 나중에 편집. 점검 예약과 같은 「미리 알리기」 띠</td></tr>
+<tr><td>우편</td><td>전체 · 한 사람</td><td><b>묶음 우편</b>: 녹봉 받는 사람 · 이번 시즌 유료 길 · 나라 — 장애 보상 · 사과 금을 「산 사람에게만」 보낼 때</td></tr>
+<tr><td>장부 · 이상 징후</td><td><code>ACTION_SOURCES</code> · 지급 대조 · 징후 8갈래</td><td>새 출처(<code>pay:*</code> · <code>stipend:*</code> · <code>pass:claim</code> · <code>skin</code>) · 감시 값에 녹봉 · 패스 · 의상 · 징후 <code>payment</code>(받은 금화 ≠ 결제 · 환불 뒤 금화 소진)</td></tr>
+<tr><td>나라별</td><td>없음(우편 언어만)</td><td>결제 시 Stripe가 주는 나라를 주문에 적음 → 「모집 상점 끄기」(벨기에 등)를 나라별로</td></tr>
+<tr><td>게임 데이터</td><td>읽기 전용 표</td><td>시즌 · 시대 명단 · 의상 목록 · 상품 표</td></tr>
+</tbody></table>
+<p class="small">관리자 일의 순서는 인수인계서(<code>../SamChessAdmin/docs/본체_인수인계.md</code>) §4 그대로 — 계약(<code>admin/types.ts</code>) → 서버 → 화면, 권한은 세 군데(<code>ADMIN_PERMISSIONS</code> · <code>ROLE_PERMISSIONS</code> · <code>PERMISSION_LABELS</code>), <code>npm run typecheck:admin</code>.</p>
+
+<!-- ───────────── 11 -->
+<h2 id="persona">11. 이용자 넷의 경험 <small>— §4-2 다듬은 안 기준, 추정</small></h2>
+<div class="grid4">
+<div class="card"><b>무과금</b><br>
+· 개간기 14일에 Lv3 ~ 4<br>
+· 그 뒤 하루 약 7판, 매월 1일 창고 가득<br>
+· Lv5에서 S·A 벽 → <b>패스 무료 길 끝(6주)에 A 1명</b> → 두 시즌이면 Lv6<br>
+· 공성전 · 대전의 상대로 남는다<br>
+<span class="b warn">느리지만 떠나지 않을 만큼</span></div>
+<div class="card"><b>녹봉만(월 A$7)</b><br>
+· 농지 제 속도 → 하루 14 ~ 69판<br>
+· 매달 금화 150 → 모집 15번 안팎<br>
+· Lv6 벽을 녹봉 금화로 넘음<br>
+· Lv9까지 몇 달<br>
+<span class="b ok">핵심 고객 — 가장 많아야 할 층</span></div>
+<div class="card"><b>녹봉 + 패스(월 약 A$16)</b><br>
+· 시즌마다 시대 S · A 지정 카드<br>
+· 그 시대 컬렉션을 몰아서 채움<br>
+· 시대 의상 · 깃발<br>
+<span class="b ok">시즌을 따라 사는 층</span></div>
+<div class="card"><b>고액</b><br>
+· 위 + 금화 묶음으로 모집 · 자재<br>
+· 컬렉션 랭킹 · 도시화 랭킹 상위<br>
+· 매칭이 전투력을 맞추므로 <b>전투 랭킹은 돈으로 못 산다</b><br>
+<span class="b warn">공성전 격차 — 별도 세션</span></div>
+</div>
+
+<!-- ───────────── 12 -->
+<h2 id="build">12. 만드는 순서 · 세션 나누기</h2>
+<table>
+<thead><tr><th style="width:6%">#</th><th style="width:24%">덩어리</th><th>내용</th><th style="width:18%">어디서</th></tr></thead>
+<tbody>
+<tr><td class="c">1</td><td><b>결제 기반 · 금화 묶음</b></td><td>앞 설계안을 Stripe로 고쳐 씀 — 주문 · 상품 종류가 있는 상품 표 · 한 트랜잭션 지급 · 웹훅 · 관리자 과금 탭 채우기 · 가짜 결제사로 끝까지 시험</td><td>구현 세션(§13 ③)</td></tr>
+<tr><td class="c">2</td><td><b>녹봉 · 개간기 · 농지 규칙</b></td><td>§4 · §5 — <code>grainPerHour</code> · 매월 채움 · 매일 금화 우편 · 농지 현황판 · 관리자 탭</td><td>1 다음, 구현 세션</td></tr>
+<tr><td class="c">3</td><td><b>명장 초빙 묶음</b></td><td>§8 — 한 번만 · 지정 카드 · 내관 <code>Say</code></td><td>2와 함께</td></tr>
+<tr><td class="c">4</td><td><b>시즌 패스 상세 기획</b></td><td>시대별 명단 · 칸 표 · 점수 시뮬레이션 · 시대 보물 효과 · 첫 시즌 의상 후보</td><td><b>전용 기획 세션</b>(§13 ①)</td></tr>
+<tr><td class="c">5</td><td>시즌 패스 구현</td><td>패스 상태 · 정산의 점수 · 출정록 판 · 관리자 「시즌」 · 보상 받기</td><td>4 뒤 구현 세션</td></tr>
+<tr><td class="c">6</td><td><b>공성전 격차 완화</b></td><td>과금과 짝 — 방어 기록 · 약탈량 · 녹봉 없음일 때 도적떼</td><td><b>전용 기획 세션</b>(§13 ②)</td></tr>
+<tr><td class="c">7</td><td>의상</td><td><code>artKey</code> 넓히기 · 그림 굽기 · 장수 상세 [의상] · 리플레이에 실기</td><td>그림이 준비되면</td></tr>
+</tbody></table>
+<div class="key">1 ~ 3은 이 문서와 앞 설계안으로 바로 들어갈 수 있다. 4 · 6은 결정할 것이 많아 전용 세션이 낫다 — 그 세션은 이 문서를 읽고 시작한다.</div>
+
+<!-- ───────────── 13 -->
+<h2 id="prompts">13. 새 세션 프롬프트</h2>
+
+<h3>① 시대 시즌 패스 상세 기획</h3>
+<pre>SamChess 저장소에서 「시대 시즌 패스(출정록)」 상세 기획을 해 줘. 코드는 고치지 않고 기획 문서만 만든다.
+
+먼저 읽을 것: HANDOFF.md · Design/수익모델_상세제안.html(§6 시즌 패스, §3 벽, §4 녹봉) · Design/수익모델_검토.html · Design/컬렉션_기획.md · packages/data/generated/collections.json(era 8갈래, 120개) · packages/meta/src/rewards.ts · dailyWin.ts · collection.ts.
+
+정해진 것(2026-12-19 기획자): 안 B(패스 · 월정액 중심), 시즌 6주, 컬렉션의 시대로 시즌을 나눔(8 시대 × 6주 + 명절 4주 = 한 해), 유료 보상에 장수 지정 카드, 시장에 없는 한정 아이템, 기념일 의상. 전투 능력치를 돈으로 파는 보상은 넣지 않는다.
+
+할 일:
+1. 시대마다 「시대 명단」 12명 안팎(S·A·B) — collections.json에서 그 시대 컬렉션에 실제로 쓰인 장수로, 이유와 함께.
+2. 칸 30개의 무료/유료 보상 표(시대마다 같은 틀 + 시대 몫만 바뀌게), 끝 칸 무료 A급 지정 카드.
+3. 점수 표 · 하루 상한 — 녹봉 없음(하루 약 7판) · 녹봉(하루 14~69판) 이용자가 6주에 어디까지 가는지 간단한 시뮬레이션(node 스크립트로 셈해 근거를 남김).
+4. 시대 보물: 기존 전투 아이템(marketItems.json)의 변형으로 시대마다 하나, 효과는 Effect DSL로 적을 수 있는 범위.
+5. 첫 시즌(황건적의 난) 의상 후보 1~3명과 그림 프롬프트 초안.
+6. 결과는 Design/시즌패스_기획.html(표 중심)로, 기획자가 정할 것 목록을 끝에.</pre>
+
+<h3>② 공성전 격차 완화 (과금 모델과 짝)</h3>
+<pre>SamChess 저장소에서 「공성전 격차 완화」를 기획해 줘. 코드는 고치지 않고 기획 문서만.
+
+배경: 2026-12-19 수익 모델을 안 B(녹봉 월정액 · 시대 시즌 패스 중심)로 정했다(Design/수익모델_검토.html, Design/수익모델_상세제안.html). 매칭은 전투력 구간으로 공정하지만, 접속하지 않은 도시를 치는 공성전은 전투력 차이가 그대로 승패에 실려 무과금이 「돈 쓴 사람에게 털렸다」를 방어 기록에서 본다. 녹봉 없는 계정은 농지가 1/시간이라 도적떼 약탈(lootPct 30)도 더 아프다.
+
+먼저 읽을 것: HANDOFF.md · GDD §8.8(공성전) · packages/meta/src/siege.ts · war.ts · raid.ts · server-api/src/defense.ts · 방어 기록 화면(Design/방어기록_화면) · CLAUDE.md의 공성전 · 수성전 항목.
+
+할 일: 지금 공성전의 상대 고르기(같은 레벨 · 위 레벨) · 보상 · 약탈 · 방어 기록을 정리하고, 격차를 줄이는 안 3~4개(예: 전투력 차가 크면 약탈 · 보상 감소, 방어 기록에 상대 전투력, 털린 뒤 보호 시간, 수성 성공 보상)를 장단점 · 악용 가능성 · 구현 자리와 함께 비교해 Design/공성전_격차완화.html로. 돈으로 이기는 느낌을 줄이되 결제자가 손해를 느끼지 않는 쪽. 끝에 기획자가 정할 것.</pre>
+
+<h3>③ 결제 기반 구현 (Stripe)</h3>
+<pre>SamChess 저장소에서 결제 기반을 구현해 줘(트랙 9d).
+
+먼저 읽을 것: HANDOFF.md · CLAUDE.md · Design/결제연동_설계안.html(결제사는 토스로 적혀 있지만 Stripe로 바꾼다 — history/2026-12-19_사업자_호주_Stripe.md) · Design/수익모델_상세제안.html §5 · §8 · §10 · ../SamChessAdmin/docs/본체_인수인계.md.
+
+범위(첫 단계): 상품 표(종류: gold · stipend · starter · pass · skin — 이번엔 gold만 팔고 나머지는 자리만) · payment_orders(RLS) · PaymentProvider 어댑터(Fake + Stripe Checkout, 웹훅 서명 확인) · mutateProfile + onWrite 한 트랜잭션 지급 · ACTION_SOURCES/장부 ref pay:{orderId} · 장터 금화 충전 판을 실제 결제로(개발용 지급 걷기) · 관리자 과금 탭 채우기(provider에 stripe, 상품 종류 칸) · 회귀(같은 주문 두 번 지급 안 됨 — 막는 장치를 지우면 떨어지는지 확인). Stripe API · 웹훅 규칙은 착수할 때 Stripe 문서에서 확인한다. 운영 값은 .env에 넣지 않는다.</pre>
+
+<!-- ───────────── 14 -->
+<h2 id="decide">14. 정할 것</h2>
+<div class="key"><b>2026-12-20 기획자 결정</b>
+<ol>
+<li>녹봉 × 농지: 다듬은 안</li>
+<li>개간기: 가입 14일</li>
+<li>Lv5 → 6 벽: 그대로 둔다. 첫 결제 지점과 시즌 패스를 완료하면 받는 A급 1장으로 넘는다</li>
+<li>날의 경계: UTC</li>
+<li>녹봉: 30일권 1회 결제</li>
+<li>명절 달력(§7): 채택하지 않는다. 현 시대 기념일 의상으로 가고, 그림은 미리 많이 만든다. 세부는 ① 세션이 인터뷰한다</li>
+<li>①②③은 모두 별도 세션으로 돌리고, 이 세션은 마스터가 된다</li>
+</ol>
+진도의 정본은 <code>docs/수익모델/로드맵.md</code>다. 아래는 결정 전에 제안했던 선택지다.</div>
+<ol class="dec">
+<li><b>녹봉 × 농지</b> — <span class="rec">다듬은 안: 개간기 14일 + 녹봉 없음 1/시간 + 매월 창고 채움 — 추천</span> / 원안: 녹봉 없음 0/시간 + 매월 채움 / 중간: 0/시간 + <b>매주</b> 채움</li>
+<li><b>개간기의 길이</b> — <span class="rec">가입 14일 — 추천</span> / 도시 Lv4까지</li>
+<li><b>Lv5 → 6 S·A 벽</b> — <span class="rec">그대로 두고 첫 결제 지점으로 + 패스 무료 길 끝 A급 1장 — 추천</span> / 무과금도 넘게 숫자를 낮춤 / 완전한 결제 벽으로 둠</li>
+<li><b>날의 경계</b>(매월 채움 · 하루 첫 승리 · 도적떼) — 지금 KST 그대로 / <span class="rec">세계 출시라 UTC로 — 추천(도적떼 · 하루 첫 승리도 함께 옮김)</span></li>
+<li><b>녹봉 결제 방식</b> — <span class="rec">30일권 일회 결제로 시작 — 추천</span> / 처음부터 자동 갱신</li>
+<li><b>명절 달력</b> — <span class="rec">설 · 단오 · 칠석 · 중추절 · 세밑 — 추천(ANZAC · 국군의 날 제외)</span> / 다른 날 더하기</li>
+<li><b>전용 세션</b> — ① 시즌 패스 기획 ② 공성전 격차 ③ 결제 기반 구현 — 셋 다 띄울지, ③은 이 세션에서 이어 할지</li>
+</ol>
+
+<p class="small">확인 못 한 것: 「Anzac」 낱말 사용 허가 법의 세부 · 벨기에 확률형 해석 · Stripe의 디지털 재화 · 정기 결제 조건 — 확정 전에 원문으로 확인한다. 숫자 가운데 「추정」은 규칙에서 셈한 값이고 시뮬레이션은 시즌 기획 세션의 일이다.</p>
+</main></div></body></html>
