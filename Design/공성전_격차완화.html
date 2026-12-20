@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공성전 격차 완화 — 과금 모델(안 B)과 짝 (2026-12-20)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--bad:#a1261c;--badbg:#fbe9e7;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}html{scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+.wrap{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:1.6rem;padding:1.4rem;max-width:86rem;margin:0 auto}
+nav{position:sticky;top:1rem;align-self:start;font-size:.86rem;max-height:calc(100vh - 2rem);overflow:auto}
+nav a{display:block;color:inherit;text-decoration:none;padding:.16rem .4rem;border-radius:4px}nav a:hover{background:#e6e1d6}
+nav b{display:block;margin:.2rem .4rem .5rem}
+h1{font-size:1.75rem;margin:.1rem 0 .3rem}
+h2{font-size:1.35rem;margin:2.6rem 0 .7rem;border-top:3px solid var(--ink);padding-top:.8rem}
+h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:.92rem}
+h3{font-size:1.08rem;margin:1.6rem 0 .5rem}
+p,li{max-width:62rem}
+.lead{color:var(--sub);margin:.1rem 0 1rem}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:.88rem;margin:.4rem 0 1rem}
+th,td{border:1px solid var(--line);padding:.42rem .55rem;text-align:left;vertical-align:top}
+thead th{background:#ebe7dd}
+td.c,th.c{text-align:center}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+code{font:.84em/1.4 Consolas,"D2Coding",monospace;background:#ece8df;padding:.05rem .3rem;border-radius:3px}
+pre{background:#23211d;color:#f0ede6;padding:.9rem 1rem;border-radius:8px;white-space:pre-wrap;font:.82rem/1.55 Consolas,"D2Coding",monospace}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem;margin:.6rem 0}
+.card h3{margin-top:.2rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.b{display:inline-block;font-size:.74rem;font-weight:700;border-radius:99px;padding:.05rem .55rem;white-space:nowrap}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.bad{background:var(--badbg);color:var(--bad)}.b.new{background:var(--newbg);color:var(--new)}
+.note{border-left:4px solid var(--warn);background:var(--warnbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.key{border-left:4px solid var(--ok);background:var(--okbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.bad{border-left:4px solid var(--bad);background:var(--badbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.dec{counter-reset:d;list-style:none;padding:0}
+.dec>li{counter-increment:d;background:#fff;border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem .8rem 3.2rem;margin:.6rem 0;position:relative;max-width:none}
+.dec>li::before{content:counter(d);position:absolute;left:1rem;top:.75rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.dec .rec{color:var(--ok);font-weight:700}
+.small{font-size:.84rem;color:var(--sub)}
+.pros li::marker{content:"＋ ";color:var(--ok)}.cons li::marker{content:"－ ";color:var(--bad)}
+.rec-row{background:#eef6f1}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none}.grid2{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+
+<nav>
+<b>공성전 격차 완화</b>
+<a href="#sum">0. 한 장 요약</a>
+<a href="#now">1. 지금 규칙</a>
+<a href="#size">2. 격차는 얼마나 큰가</a>
+<a href="#pain">3. 아픔이 생기는 자리</a>
+<a href="#p0">4. 원칙 0 — 공성전은 빼앗지 않는다</a>
+<a href="#a">5. 안 A — 기록을 공정하게 읽히게</a>
+<a href="#b">6. 안 B — 약한 도시 사냥에 상을 주지 않는다</a>
+<a href="#c">7. 안 C — 같은 도시는 하루 한 번</a>
+<a href="#d">8. 안 D — 막아 내면 상</a>
+<a href="#e">9. 안 E — 도적떼 약탈 상한</a>
+<a href="#cmp">10. 한눈 비교</a>
+<a href="#no">11. 검토하고 버린 것</a>
+<a href="#plan">12. 추천 묶음 · 구현 순서</a>
+<a href="#decide">13. 정할 것 → 결정</a>
+<a href="#art">14. 중과부적 그림 프롬프트</a>
+</nav>
+
+<main>
+<h1>공성전 격차 완화</h1>
+<p class="lead">과금 모델 안 B(녹봉 · 시대 시즌 패스)와 짝 · 트랙 ② 기획 · 2026-12-20 · 코드는 안 고쳤다. 진도의 정본은 <code>docs/수익모델/로드맵.md</code>.<br>
+근거: GDD §6.4 · §8.8, <code>meta/src/siege.ts</code> · <code>rewards.ts</code> · <code>raid.ts</code> · <code>dailyWin.ts</code> · <code>power.ts</code>, <code>server-api/src/siege.ts</code> · <code>defense.ts</code>, <code>history/2026-12-17f</code> · <code>12-17i</code>(수성 기록 화면), <code>Design/수익모델_상세제안.html</code> §4 · §6.</p>
+
+<div class="key"><b>기획자 결정 (2026-12-20)</b> — §13에 하나씩 적었다. 요약:
+원칙 0 예 · A 「중과부적」 문턱 <b>80%</b>(그림은 §14 프롬프트) · B ① 세션에 넘김, 하루 첫 승리 그대로 · C 하루 1번 · 모든 판 ·
+D <b>막아 낸 판 하나에 군량 1, 날(UTC)이 바뀐 뒤 한꺼번에 우편</b> · E 8시간 상한, ④에 실음 · [추천] 정렬은 <b>내 공격대와 전투력이 가까운 순</b> · 순서 ④ 다음, ⑥ 전.
+아래 §5 ~ §12의 본문은 결정에 맞춰 고쳤다(고친 자리에 <span class="b new">결정</span> 표지).</div>
+
+<!-- ───────────────────────────────── 0 -->
+<h2 id="sum">0. 한 장 요약</h2>
+
+<div class="bad"><b>전제를 하나 바로잡는다.</b> 공성전은 지금 <b>방어자에게서 아무것도 빼앗지 않는다</b> — 「약탈 없음 · 보상 없음 · 기록만」(GDD §8.8, 2026-10-27 확정).
+그래서 무과금이 겪는 「털렸다」는 군량 · 카드를 잃는 것이 아니라 <b>수성 기록에 뜨는 「부러진 무기」 그림과 메인의 「n번 공격받아 m번 막았습니다」</b>다.
+실제로 군량을 잃는 곳은 <b>도적떼</b>(AI, 사람과 무관)뿐이다.</div>
+
+<p>그렇다면 격차가 아픈 자리는 셋이다.</p>
+<ol>
+<li><b>기록의 읽힘</b> — 수성 기록 줄은 적의 전투력만 보이고(12-17에 우리 전투력을 뺐다) 결말 그림은 「졌다」 하나뿐이라, <b>이길 수 없던 판</b>과 <b>질 만해서 진 판</b>이 똑같이 보인다.</li>
+<li><b>거듭 맞기</b> — 공성전은 잠그지 않는다. 녹봉이 군량을 늘리면 결제자가 하루에 칠 수 있는 판이 약 10배(시간당 10 대 1)라, 같은 약한 도시가 같은 강자에게 하루에 여러 번 뚫릴 수 있다.</li>
+<li><b>앞으로 생길 사냥 유인</b> — 지금은 약한 도시를 이겨도 보상이 깎이고 승점도 적어 사냥할 까닭이 없다. 그런데 <b>시즌 패스 점수 초안(상세제안 §6-3 「이긴다 +10」)과 하루 첫 승리</b>는 상대가 센지 묻지 않는다 — 패스가 붙는 날 <b>「가장 이기기 쉬운 도시 = 가장 점수 효율이 좋은 도시」</b>가 되고, 그 도시가 무과금이다.</li>
+</ol>
+
+<div class="key"><b>추천</b> — <b>원칙 0</b>(공성전에 약탈을 들이지 않는다, 지금 그대로) 위에
+<b>안 A</b>(수성 기록에 격차를 보인다 · 「중과부적」) + <b>안 B</b>(패스의 승리 점수를 승점에 비례 — ① 패스 세션에 넘긴다) + <b>안 C</b>(같은 공격자는 같은 도시를 하루 한 번)를 먼저,
+<b>안 D</b>(막아 내면 우편으로 군량 조금 — 참가비보다 작게)를 그다음, 도적떼는 <b>안 E</b>(약탈 상한 = 시간당 군량 × 8시간)로.<br>
+결제자가 잃는 것은 「같은 약한 도시를 하루 두 번 치기」 하나뿐이다. 센 상대를 이기는 보상 · 승점 · 패스 점수는 그대로고, 결제자는 상위 도전 · AI 단계전에서 언제나 센 상대를 찾는다.</div>
+
+<!-- ───────────────────────────────── 1 -->
+<h2 id="now">1. 지금 규칙 <small>— 코드 기준(2026-12-20)</small></h2>
+
+<table>
+<thead><tr><th style="width:9rem">자리</th><th>규칙</th><th style="width:17rem">코드</th></tr></thead>
+<tbody>
+<tr><td><b>상대 고르기</b></td><td>[추천] = <b>내 도시 레벨과 같은</b> 도시, 수비군 전투력 높은 순(같은 레벨 안에서 접속 중이 위) · [상위 도전] = <b>더 높은</b> 레벨, 가까운 레벨부터 · <b>낮은 레벨은 목록에 없고</b> <code>/siege/match</code>도 거절(<code>siege.lowerCity</code>) · 한 번에 30곳 · 접속 중인 도시는 공성전 불가(선전포고만) · <b>잠그지 않는다</b> — 같은 수비군을 여럿이 · 몇 번이고 친다</td><td><code>meta/siege.ts</code> <code>pickSiegeRows</code> · <code>server-api/src/siege.ts</code> <code>listSiegeTargets</code> · <code>matchSiegeAction</code></td></tr>
+<tr><td><b>참가비</b></td><td>공격자가 인원만큼 군량(3 ~ 5). 방어자는 안 낸다</td><td><code>/battle/ai-start</code></td></tr>
+<tr><td><b>공격자 보상</b></td><td>센 상대(상대 ≥ 나 − <code>MATCH_BAND</code> 20) 승 = 자재 1 · 군량 2 · 카드 한 장(B ~ D) / <b>약한 상대 승 = 군량 1 · 카드 한 장</b> / 무 · 패는 더 적다. <b>센 상대를 더 세게 이겨도 더 안 준다</b>(상위 도전도 같은 줄). 화면이 고를 때 「약한 상대 — 보상이 줄어듭니다」를 미리 띄운다</td><td><code>rewards.ts</code> <code>rewardTier</code> · <code>economy.json battleRewards</code></td></tr>
+<tr><td><b>승점(랭킹)</b></td><td>이긴 판마다 <code>100 × (1 − 내 예상 승률)</code> — 대등 50, 예상 승률 81%면 19</td><td><code>winPoints</code></td></tr>
+<tr><td><b>하루 첫 승리</b></td><td>도시 Lv3부터, AI 대전 · 공성전 · 선전포고의 그날 첫 승리에 전투 아이템 하나(우편) — <b>상대가 센지 묻지 않는다</b></td><td><code>dailyWin.ts</code></td></tr>
+<tr><td><b>누적 승리</b></td><td>증축 조건. 공성전 승리도 센다 — 상대를 묻지 않는다</td><td><code>battleWins</code></td></tr>
+<tr><td><b>방어자</b></td><td><b>약탈 없음 · 보상 없음 · 부상 없음 · 아이템 안 씀</b>. <code>defense_log</code>에 한 줄(공격자 도시 · 양쪽 전투력 · 결말 · 다시 보기 재료) — 공격자의 계정을 쓰는 트랜잭션 안에서, 방어자 행은 안 잡는다. 랭킹 점수에 안 넣는다</td><td><code>logDefense</code> · GDD §8.8</td></tr>
+<tr><td><b>수성 기록 화면</b></td><td>머리 줄의 방패 단추 → 팝업. 한 줄 = 공격한 도시 · 끝난 시각 · <b>적의 전투력</b> · 결말 그림(막아 냄 · 적 이탈 / 뚫림 / 무승부) · 눈(다시 보기). 우리 전투력 · 합계는 12-17에 뺐다(합계는 병영 수성군 줄). 자리를 비운 사이 공격받았으면 메인 안내 <code>main.defense</code>「몇 번 · 얼마나 막았나」</td><td><code>DefenseModal.tsx</code> · <code>defense.ts</code> · <code>guide.ts</code></td></tr>
+<tr><td><b>수성전 판</b></td><td>북군 성채 3×3 · 60일 버티면 수비 승 · 수비 방침 AI. AI 대 AI로 대등하면 Lv5 이상 공격자 5 ~ 15% — <b>수비가 크게 유리</b>(공격 AI가 제 군량고를 안 지킨 위쪽 한계라 사람 전적은 더 볼 일)</td><td>GDD §8.8 단계 6 · §11</td></tr>
+<tr><td><b>도적떼</b>(참고)</td><td>하루 첫 접속에 농지 레벨만큼 도적. 지면 · 항복하면 <b>출몰 순간 군량 × 30%</b>(컬렉션으로 깎임). 사람과 무관하지만, 녹봉 없음(개간기 뒤 시간당 1)이면 회복이 느려 더 아프다</td><td><code>raid.ts</code> <code>raidLoot</code></td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────────── 2 -->
+<h2 id="size">2. 격차는 얼마나 큰가 <small>— 같은 도시 레벨 안</small></h2>
+<p>도시 레벨이 장수 레벨 상한이라 <b>같은 레벨 안의 차이는 등급(S · A · B · C · D)에서 온다</b> — 그리고 새 S · A는 가챠(금화)로만 들어온다. 5명 부대의 전투력(<code>rosterPower</code>, 시드 200개의 가운데 값):</p>
+
+<table>
+<thead><tr><th>장수 레벨</th><th class="n">S 5명</th><th class="n">A 5명</th><th class="n">B 5명</th><th class="n">C·D 5명</th><th class="n">D 5명</th><th class="n" style="background:#eef6f1">무과금 예<br><span class="small">A1 · B2 · C2</span></th><th class="n" style="background:#fff4e0">결제자 예<br><span class="small">S3 · A2</span></th><th class="n">결제자의 예상 승률</th></tr></thead>
+<tbody>
+<tr><td>Lv1</td><td class="n">943</td><td class="n">848</td><td class="n">753</td><td class="n">695</td><td class="n">622</td><td class="n">766</td><td class="n">908</td><td class="n">81%</td></tr>
+<tr><td>Lv3</td><td class="n">1019</td><td class="n">925</td><td class="n">830</td><td class="n">772</td><td class="n">699</td><td class="n">843</td><td class="n">985</td><td class="n">81%</td></tr>
+<tr><td>Lv5</td><td class="n">1133</td><td class="n">1039</td><td class="n">944</td><td class="n">886</td><td class="n">813</td><td class="n">957</td><td class="n">1099</td><td class="n">81%</td></tr>
+<tr><td>Lv7</td><td class="n">1185</td><td class="n">1091</td><td class="n">996</td><td class="n">937</td><td class="n">864</td><td class="n">1009</td><td class="n">1151</td><td class="n">81%</td></tr>
+<tr><td>Lv9</td><td class="n">1262</td><td class="n">1168</td><td class="n">1073</td><td class="n">1014</td><td class="n">941</td><td class="n">1086</td><td class="n">1228</td><td class="n">81%</td></tr>
+</tbody></table>
+<p class="small">셈: 이 세션의 일회용 스크립트(능력 선택은 hp · mp · at 돌려 가며, 책략은 레벨마다 시드로). 예상 승률은 <code>winChance</code>(야전에서 적합한 눈금 — 격차 100 = 73%). 수성전은 수비가 유리해 실제로는 더 낮을 수 있다.</p>
+
+<div class="note">읽는 법 — 같은 레벨 안에서 <b>결제자 예와 무과금 예의 차는 약 140</b>(승률 81%)이고, 레벨이 올라도 차는 그대로다. S 5명 대 D 5명은 약 320(96%).
+이 차는 <code>MATCH_BAND</code>(20)의 일곱 배라 <b>결제자가 무과금을 치면 언제나 「약한 상대」 줄</b> — 지금도 결제자에게 무과금 도시는 보상이 적은 상대다.
+<b>격차 자체를 줄이는 것은 이 문서의 일이 아니다</b>(전투 능력치를 돈으로 파는 보상은 없다 — 결정 5. 남은 격차는 가챠의 S · A다).</div>
+
+<!-- ───────────────────────────────── 3 -->
+<h2 id="pain">3. 아픔이 생기는 자리</h2>
+<table>
+<thead><tr><th style="width:13rem">자리</th><th>무과금이 보는 것</th><th style="width:18rem">과금과의 짝</th><th style="width:6rem">맡는 안</th></tr></thead>
+<tbody>
+<tr><td>수성 기록 한 줄</td><td>「적 전투력 1099 · 부러진 무기」 — 내가 957이었다는 것, 이길 수 없던 판이었다는 것이 안 보인다. 지면 내 방침 · 배치 탓으로 읽힌다</td><td>S · A는 가챠로만 → 격차 = 지출</td><td>A</td></tr>
+<tr><td>메인 안내 <code>main.defense</code></td><td>「자리를 비운 사이 5번 공격받아 1번 막았습니다」</td><td>공격 횟수가 결제자에게 몰린다(아래)</td><td>A · C · D</td></tr>
+<tr><td>거듭 맞기</td><td>같은 도시 이름이 기록에 다섯 줄</td><td>참가비가 횟수를 묶는데 녹봉이 군량을 늘린다 — 녹봉 농지 Lv5는 하루 군량 240(5인 공격 약 48판), 녹봉 없음은 24(약 5판)</td><td>C</td></tr>
+<tr><td>패스 · 하루 첫 승리</td><td>(아직 없음) 패스가 붙으면 결제자가 이기기 쉬운 도시를 골라 점수를 모은다</td><td><b>패스 유료 길은 결제자가 산다</b> — 점수를 많이 모을수록 유료 칸이 열린다</td><td>B</td></tr>
+<tr><td>공격자인 무과금</td><td>[추천] 맨 위가 같은 레벨의 결제자들(전투력 높은 순)</td><td>—</td><td>(작음, §11)</td></tr>
+<tr><td>도적떼</td><td>창고 60에서 18을 빼앗긴다 = <b>18시간치 농사</b>(녹봉 없음 시간당 1)</td><td>녹봉 = 농지 속도 → 같은 30%가 녹봉 없음에 몇 배 더 아프다</td><td>E</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────────── 4 -->
+<h2 id="p0">4. 원칙 0 — 공성전은 빼앗지 않는다 <span class="b ok">지금 그대로 · 명시만</span></h2>
+<p>프롬프트의 예시 「전투력 차가 크면 약탈 · 보상 감소」의 앞 절반은 <b>약탈이 없으니 이미 0</b>이다. 이것이 격차 완화의 가장 큰 장치이고, 지켜야 할 것은 <b>앞으로도 약탈을 들이지 않는 것</b>이다.</p>
+<ul>
+<li>공성전에 약탈이 들어오면 「돈 쓴 사람에게 털렸다」가 감정이 아니라 <b>장부</b>가 된다 — 리니지형 지배 구조로 가는 문이고, 상세제안 · 검토서가 피한 길이다.</li>
+<li>약탈이 없어서 <b>잠그지 않아도 되고</b>(여럿이 동시에 쳐도 잃는 사람이 없다), 방어자 행을 안 잡아 서버가 단순하다(GDD §8.8). 약탈을 들이면 이 둘이 함께 무너진다.</li>
+<li>GDD §8.8 「방어자 — 약탈 없음」 줄 옆에 <b>「수익 모델과 짝으로 유지 결정(2026-12-xx)」</b>을 적어, 나중 기획이 「공성전이 밋밋하니 약탈을」로 되돌리지 않게 한다.</li>
+</ul>
+
+<!-- ───────────────────────────────── 5 -->
+<h2 id="a">5. 안 A — 기록을 공정하게 읽히게 <span class="b ok">추천 · 작음</span></h2>
+<div class="card">
+<p><b>무엇</b> — 수성 기록에 <b>격차</b>를 보이고, 격차가 큰 패배를 따로 부른다.</p>
+<ul>
+<li><b>「중과부적」</b> <span class="b new">결정</span>: 공격자의 예상 승률이 <b>80% 이상</b>(전투력 차 약 139 이상 = <code>100 × ln 4</code>, <code>winChance</code>)이었던 판. §2의 결제자 예(격차 142)가 막 넘는 자리다. 상수 하나(<code>OUTMATCHED_CHANCE</code>)를 meta <code>defense.ts</code>에 둔다 — 화면 · 서버 · 안내가 같은 함수(<code>outmatched(row)</code>)를 부른다.</li>
+<li><b>한 줄</b>: 적의 전투력 숫자 밑에 작게 <b>「우리보다 +142」</b>(우리가 더 세면 안 적는다). 중과부적으로 뚫린 판은 결말 그림을 「부러진 무기」 대신 <b>「중과부적」 그림</b>(방패에 화살 여럿 — 새 그림 하나)으로. 12-17에 뺀 우리 전투력 칸을 되살리지 않고 숫자 하나로 끝낸다.</li>
+<li><b>메인 안내</b> <code>main.defense</code>: 「5번 공격받아 1번 막았습니다」 → 중과부적이 섞였으면 「그중 셋은 훨씬 강한 군대였습니다」 한 줄. 막아 낸 판이 중과부적이었으면 「훨씬 강한 군대를 막아 냈습니다!」로 띄운다(가장 기분 좋은 소식을 앞에).</li>
+<li><b>병영 수성군 줄</b>: 「막은 판 n」 옆에 「강적을 막은 판 m」(선택).</li>
+</ul>
+<div class="grid2">
+<div><b>장점</b><ul class="pros">
+<li>이미 있는 값만 쓴다 — <code>defense_log</code>가 <code>attacker_power</code> · <code>defender_power</code>를 판마다 적어 두어 <b>옛 기록에도 바로 선다</b>. 표 · 서버 쓰기 바뀜 없음</li>
+<li>「내 방침이 나빠서」가 아니라 「상대가 훨씬 셌다」로 읽힌다 — 이탈 사유인 자책 · 억울함을 줄인다</li>
+<li>강적을 막은 판이 <b>자랑거리</b>가 된다(수성전은 수비가 유리해 실제로 자주 일어난다)</li>
+</ul></div>
+<div><b>단점</b><ul class="cons">
+<li>격차를 <b>눈에 띄게</b> 만든다 — 「돈 쓴 사람이 친다」를 더 또렷이 보이는 면도 있다. 그래서 숫자만 두고 「과금」이란 말은 어디에도 안 쓴다</li>
+<li>12-17i에 기획자가 정리한 줄에 글자가 하나 는다 — 열 언어 · 최소사양에서 줄이 넘치지 않는지 다시 본다</li>
+</ul></div>
+</div>
+<p><b>악용</b> — 없음(보여 주기만). <b>결제자 체감</b> — 없음(결제자의 화면은 안 바뀐다. 결제자가 진 판에도 같은 규칙).</p>
+<p><b>구현 자리</b> — meta <code>defense.ts</code>(<code>OUTMATCHED_CHANCE</code> · <code>outmatched()</code>) · <code>server-api/src/defense.ts</code>(<code>unseenDefense</code>에 중과부적 수) · <code>client/src/screens/DefenseModal.tsx</code>(<code>RESULT_ICON</code> · 격차 줄) · <code>guide.ts</code>의 <code>main.defense</code> 글 갈래 · 문구 열 언어 · 그림 하나(<code>build_ui.py</code>) · 확인 <code>tools/defense_ux.ts</code> · <code>ONLY=defense look:guideOptional</code>. 관리자: 「공성전 기록」 탭에 같은 표지(선택).</p>
+</div>
+
+<!-- ───────────────────────────────── 6 -->
+<h2 id="b">6. 안 B — 약한 도시 사냥에 상을 주지 않는다 <span class="b ok">추천 · ① 패스 세션과</span></h2>
+<div class="card">
+<p><b>무엇</b> — 「이겼다」에 붙는 새 보상을 <b>상대가 얼마나 셌는가에 비례</b>시킨다. 지금 보상표 · 승점이 이미 그렇게 짜여 있으니(약한 상대는 줄이 깎이고 승점이 적다) <b>새로 붙는 것들이 그 규칙을 따르게</b> 하는 것이다.</p>
+<table>
+<thead><tr><th>새로 붙는 것</th><th>초안</th><th>제안</th></tr></thead>
+<tbody>
+<tr class="rec-row"><td><b>패스 「이긴다」</b>(상세제안 §6-3)</td><td>+10 고정</td><td><b><code>winPoints ÷ 5</code></b> — 대등 10, 상대가 셀수록 최대 20, 예상 승률 81%의 약한 도시면 4. 판을 뛴 +5 · 하루 첫 승리 +30은 그대로. 승점과 <b>같은 함수</b>라 따로 셈하지 않는다</td></tr>
+<tr><td><b>하루 첫 승리</b>(있음)</td><td>상대 무관</td><td>그대로 두기를 추천 — 하루 한 번뿐이라 사냥 유인이 작고, 이미 안내 총정리(12-19)에 실렸다. 정 막으려면 「약한 상대 승리는 세지 않는다」(<code>rewardTier</code>) 한 줄</td></tr>
+<tr><td><b>시대 부대 ×1.5</b>(초안)</td><td>점수 배수</td><td>그대로 — 곱해지는 바탕이 비례가 되면 함께 따라온다</td></tr>
+<tr><td><b>누적 승리</b>(증축 조건, 있음)</td><td>상대 무관</td><td>그대로 — 바꾸면 증축 속도 시뮬레이션(2026-09-14)을 다시 돌려야 하고, 무과금도 같은 길을 쓴다</td></tr>
+</tbody></table>
+<div class="grid2">
+<div><b>장점</b><ul class="pros">
+<li><b>사냥 유인을 생기기 전에 없앤다</b> — 이 문서에서 가장 값싼 안(아직 만들지 않은 표의 숫자 하나)</li>
+<li>결제자는 손해가 없다 — 대등한 상대 · 센 상대에게서는 같거나 더 받는다. 같은 레벨에 센 상대가 없는 최상위 결제자도 <b>상위 도전 · AI 단계전</b>(언제나 제 전투력에 맞춘 상대)이 있다</li>
+<li>「강적에게 덤빈 판이 점수가 크다」는 무과금에게 유리한 쪽으로 기운다 — 무과금이 결제자를 이기면 20점</li>
+</ul></div>
+<div><b>단점</b><ul class="cons">
+<li>이기기만 하면 되는 단순한 패스보다 셈이 하나 는다 — 패스 판에 「강적일수록 점수가 큽니다」를 말해야 한다</li>
+<li>패스 진도 예측(① 세션의 6주 시뮬레이션)에 상대 분포 가정이 들어간다</li>
+</ul></div>
+</div>
+<p><b>악용</b> — 「일부러 약한 공격대로 나가 상대를 센 쪽으로 만들기」는 자기가 질 확률을 사는 것이라 이득이 없다(지면 0). 짜고 지는 친구 수비군으로 20점을 모으는 것은 <b>안 C</b>(하루 한 번)가 묶는다. 이미 GDD §12의 「승점 담합」과 같은 꼴이다.</p>
+<p><b>구현 자리</b> — 지금은 없음. ① 세션의 <code>Design/시즌패스_기획.html</code> 점수 표에 반영하고, ⑥ 패스 구현이 정산(<code>settleOutcome</code> · <code>applyBattleResult</code>)에서 <code>winPoints(outcome.power)</code>를 그대로 읽는다.</p>
+</div>
+
+<!-- ───────────────────────────────── 7 -->
+<h2 id="c">7. 안 C — 같은 도시는 하루 한 번 <span class="b ok">추천 · 작음</span></h2>
+<div class="card">
+<p><b>무엇</b> — <b>한 공격자는 같은 도시를 하루(UTC 날, 결정 12)에 한 번</b>만 공성전으로 친다. 이긴 판 · 진 판 · 버려 둔 판 모두 한 번이다. 목록에서는 오늘 친 도시의 줄을 흐리게 하고 「오늘 이미 공격함」, 누르면 상세는 보이되 [전투준비]가 꺼진다. 선전포고(야전)는 상대가 받아야 성립하므로 제외.</p>
+<p class="small">더 센 꼴 「뚫린 도시는 n시간 보호」는 §11에서 버렸다 — 빼앗기는 것이 없으니 보호막이 지키는 것이 기록 한 줄뿐이고, 출시 초기에 목록을 마르게 한다.</p>
+<div class="grid2">
+<div><b>장점</b><ul class="pros">
+<li>「같은 도시 이름이 기록에 다섯 줄」이 없어진다 — 녹봉이 늘린 군량이 <b>한 사람에게 몰리지 않고 여러 도시로 흩어진다</b></li>
+<li>GDD §12에 열려 있는 <b>「승점 담합」</b>(부계정이 친구 수비군을 되풀이해 이겨 판마다 88점)을 함께 닫는다 — 그 항목이 제안한 「같은 상대에게서 하루 첫 승만」보다 단순하다</li>
+<li>공격자에게도 정직하다 — 다시 쳐도 같은 수비군 · 같은 방침이라 같은 판의 되풀이일 뿐이다</li>
+</ul></div>
+<div><b>단점</b><ul class="cons">
+<li>출시 초기에 같은 레벨 도시가 몇 곳 없으면 칠 곳이 빨리 마른다 → 그때는 [자동 매칭] · AI 단계전으로 이끈다(이미 있는 길). 관리자 「시스템」에 「오늘 막힌 공격 수」를 보이면 숫자를 풀지 판단할 수 있다</li>
+<li>진 판을 바로 다시 두고 싶은 공격자(방침을 읽어 냈다)는 다음 날까지 기다린다 — 그래서 <b>한 번이 아니라 두 번</b>도 고를 만하다(§13)</li>
+</ul></div>
+</div>
+<p><b>악용</b> — 부계정을 여럿 만들면 우회된다(계정마다 참가비 · 수비군 · 튜토리얼이 들어 비싸다). <b>결제자 체감</b> — 「약한 도시 하나를 하루에 여러 번」만 막힌다. 그 판은 이미 약한 상대 줄이라 잃는 보상이 거의 없다.</p>
+<p><b>구현 자리</b> — meta <code>siege.ts</code>(<code>SIEGE_REPEAT_PER_DAY = 1</code> · 판정 함수, 날은 ④가 UTC로 옮길 그 날 함수) · <code>server-api/src/siege.ts</code>: <code>matchSiegeAction</code>이 <code>defense_log</code>에서 (공격자, 방어자, 오늘)을 세어 409 <code>siege.againToday</code>, <code>listSiegeTargets</code>가 줄마다 <code>foughtToday</code> · 색인 <code>defense_log (attacker_id, at desc)</code>(→ <code>db:migrate</code> · 운영 <code>:prod</code>) · 화면 <code>SiegeScreen</code> 줄 · 상세 · 문구 열 언어 · 확인 <code>smoke:siege-ux</code>(두 번째 공격이 거절되는가 — <b>막는 줄을 지우면 떨어지는지</b> 본다).</p>
+</div>
+
+<!-- ───────────────────────────────── 8 -->
+<h2 id="d">8. 안 D — 막아 내면 상 <span class="b new">다음 · 중간</span></h2>
+<div class="card" style="border:2px solid var(--new)">
+<h3>결정된 꼴 <span class="b new">결정</span></h3>
+<ul>
+<li><b>막아 낸 판 하나 = 군량 1</b> — 공격자가 셌든 약했든 같다. 막아 냄 · 적 이탈(60분 방치) 둘 다 센다. 뚫린 판 · 무승부는 0.</li>
+<li><b>하루(UTC) 동안 센다 → 날이 바뀐 뒤 우편 한 통</b>: 「어제 n번 막아 냈습니다 — 군량 n」. 보내는 때는 날이 바뀐 뒤 그 방어자의 <b>첫 접속</b>(계정 읽기 · 접속 핑)이다 — 밤새 도는 배치 작업이 없다.</li>
+<li><b>하루 상한 없음</b>. 짜고 지기는 「상 1 &lt; 가장 싼 참가비 3」으로 언제나 손해이고, 안 C(같은 공격자는 하루 한 번)가 한 사람이 몰아주는 수를 묶는다. 받을 때 창고가 차 있으면 넘는 몫은 버려진다(우편의 지금 규칙 — 받기 전 확인창이 보여 준다).</li>
+<li><b>세션이 정한 기본값</b>(바꾸려면 말씀): 며칠 안 들어왔으면 <b>안 받은 날의 몫을 모두 한 통</b>으로(전날 몫만 주면 쉬는 사람이 잃는다) · 우편 기한 <b>7일</b> · 이 규칙이 들어간 날 <b>뒤의 판부터</b>(옛 기록에 소급하지 않는다) · 수성 패스 점수는 ① 세션에 맡긴다.</li>
+</ul>
+<p><b>구현 자리</b>(아래 원안의 「정산 트랜잭션 안에서 우편」을 대신한다) — <code>defense_log</code>에 칸 <code>rewarded_at</code>(→ <code>db:migrate</code> · 운영 <code>:prod</code>) · 방어자의 첫 접속에서 한 트랜잭션으로
+<code>update defense_log set rewarded_at = now() where defender_id = $1 and winner = 'P2' and at &lt; 오늘 0시(UTC) and rewarded_at is null and at &gt;= 도입 시각 returning id</code> → 돌아온 줄 수만큼 군량 우편 한 통(<code>sent_by = 'siege:held'</code>).
+조건부 갱신이라 두 요청이 겹쳐도 한 번만 나간다(결제의 <code>grantOrder()</code>와 같은 꼴 — <b>막는 조건을 지우면 두 통이 나가는지</b> 회귀로 본다). 방어자의 계정 행은 안 잡는다.
+<code>GRANT_SOURCES</code>(지급 대조) · 관계 회귀 <code>SIEGE_HELD_INVARIANTS</code>(상 &lt; 참가비) · 메인 안내 <code>main.defense</code>에 「군량 n을 얻었습니다」 · 문구 열 언어 · 관리자 인수인계서(우편 출처 이름).</p>
+<p class="small">아래는 처음 제안(판마다 2/1 · 하루 3판)이다 — 비교를 위해 남겨 둔다.</p>
+</div>
+<div class="card">
+<p><b>무엇</b> — 수비군이 막아 내면(수비 승 · 공격자 이탈) 방어자에게 <b>우편으로 작은 상</b>. 공격받는 일이 「잃는 일」에서 <b>「들어오는 일」</b>로 바뀐다 — 결제자가 무과금을 많이 칠수록 무과금의 우편함이 찬다.</p>
+<table>
+<thead><tr><th>막아 낸 판</th><th>군량</th><th>패스 점수(⑥ 뒤)</th></tr></thead>
+<tbody>
+<tr><td>공격자가 같거나 더 셌다(공격자 ≥ 나 − 20)</td><td class="n">2</td><td class="n">+15</td></tr>
+<tr><td>공격자가 약했다</td><td class="n">1</td><td class="n">+5</td></tr>
+<tr><td colspan="3">하루 상한 <b>3판</b> · 우편 기한 3일 · 뚫린 판은 없음. 받을 때 창고 상한을 넘으면 넘는 몫은 버린다(우편의 지금 규칙)</td></tr>
+</tbody></table>
+<div class="note"><b>지켜야 할 관계</b>(회귀로 고정) — <b>막아 낸 상의 군량 &lt; 가장 싼 참가비(3)</b>. 그래야 친구의 부계정이 일부러 져서 상을 몰아줘도 두 계정을 합치면 언제나 손해다. <code>TIMING_INVARIANTS</code>처럼 <code>SIEGE_HELD_INVARIANTS</code>로 적는다.</div>
+<div class="grid2">
+<div><b>장점</b><ul class="pros">
+<li>격차가 큰 판일수록 수비가 유리한 수성전에서 <b>강적이 오는 것이 반가운 일</b>이 된다 — 안 A의 「강적을 막아 냈다」와 짝</li>
+<li>방어자 행을 안 잡는다 — 우편 표에 한 줄 넣는 것은 하루 첫 승리(<code>insertDailyWinMail</code>)가 이미 하는 일이고 <b>공격자의 정산 트랜잭션 안</b>에서 된다</li>
+<li>결제자도 똑같이 받는다 — 결제자의 수비군이 막아 내는 판이 더 많으니 오히려 조금 더</li>
+</ul></div>
+<div><b>단점</b><ul class="cons">
+<li>「방어자 — 보상 없음」(GDD §8.8)을 뒤집는다 — 경제에 새 수입원이 하나 는다. 하루 최대 6 군량이라 녹봉 없음의 하루 24에 비하면 작지만, 시간당 1인 계정에게는 체감이 있다(의도한 바)</li>
+<li>우편 · 장부 · 지급 대조 · 관리자 화면까지 닿아 A · C보다 크다</li>
+<li>하루 상한을 세는 동안 두 공격자가 동시에 정산하면 한 판 넘칠 수 있다 — 방어자 uid로 advisory lock을 걸거나, 「한 판 넘침」을 받아들인다</li>
+</ul></div>
+</div>
+<p><b>악용</b> — 짜고 지기: 위 관계로 손해. 버려 둔 판(60분 방치)도 수비 승이라 상이 나가지만 참가비는 이미 냈다 — 같은 관계로 막힌다. 패스 점수 몰아주기: 하루 3판 × 15 = 45로 하루 상한(초안 300)의 일부에 묶이고, 안 C가 「같은 친구에게서 하루 한 번」으로 더 묶는다.</p>
+<p><b>구현 자리</b> — 정산(<code>aiBattle.ts</code> <code>settleAiAction</code>의 <code>onWrite</code>)과 방치 기록(<code>logAbandonedSiege</code>)에서 <code>logDefense</code> 뒤 우편 한 줄(<code>sent_by = 'siege:held'</code>) · 하루 상한은 그 우편 수로 셈 · meta에 상 표 · <code>GRANT_SOURCES</code>(지급 대조) · 메인 안내 <code>main.defense</code>에 「군량 n을 얻었습니다」 · GDD §8.8 · 관리자 인수인계서(우편 출처 이름) · 회귀(관계 · 상한 · 뚫린 판은 없음).</p>
+</div>
+
+<!-- ───────────────────────────────── 9 -->
+<h2 id="e">9. 안 E — 도적떼 약탈 상한 <span class="b ok">추천 · ④와 함께</span></h2>
+<div class="card">
+<p><b>무엇</b> — 약탈량에 상한을 하나 더: <b>출몰 순간 시간당 군량 × 8시간</b>. 지금 식 <code>min(지금 군량, 출몰 시 군량 × 30% × 남은 도적 / 출몰한 도적)</code>에 <code>min(…, 시간당 군량 × 8)</code>을 얹는다. 「몇 시간치 농사를 잃었나」로 모두에게 같은 아픔이 된다.</p>
+<table>
+<thead><tr><th>계정</th><th class="n">시간당</th><th class="n">출몰 시 군량</th><th class="n">지금(30%)</th><th class="n">상한(×8)</th><th class="n">새 약탈</th></tr></thead>
+<tbody>
+<tr><td>녹봉 없음 · 개간기 뒤 · 병영 Lv3(매월 채움)</td><td class="n">1</td><td class="n">60</td><td class="n">18</td><td class="n">8</td><td class="n"><b>8</b></td></tr>
+<tr><td>녹봉 없음 · 군량 적음</td><td class="n">1</td><td class="n">20</td><td class="n">6</td><td class="n">8</td><td class="n">6</td></tr>
+<tr><td>개간기 · 농지 Lv3</td><td class="n">6</td><td class="n">60</td><td class="n">18</td><td class="n">48</td><td class="n">18</td></tr>
+<tr><td>녹봉 · 농지 Lv5 · 병영 Lv5</td><td class="n">10</td><td class="n">100</td><td class="n">30</td><td class="n">80</td><td class="n">30</td></tr>
+</tbody></table>
+<div class="grid2">
+<div><b>장점</b><ul class="pros">
+<li><b>녹봉 없음만 덜 아프고 결제자 · 개간기는 그대로</b> — 「돈 내면 덜 털린다」가 아니라 「회복이 느리면 덜 빼앗는다」라 결제자가 손해로 느낄 자리가 없다</li>
+<li>「녹봉이냐 아니냐」를 묻지 않는다 — ④가 정할 <code>grainPerHour</code>를 읽기만 하므로 녹봉 규칙이 바뀌어도 따라온다</li>
+<li>도적떼 알림 · 자동 전투 예측이 같은 <code>raidLoot</code>를 지나 저절로 맞는다</li>
+</ul></div>
+<div><b>단점</b><ul class="cons">
+<li>녹봉 없음에게 도적떼가 덜 무서워진다 — 「막아야 한다」는 긴장이 준다(그래도 8시간치는 크다)</li>
+<li>컬렉션 「약탈률 −n%p」의 값어치가 녹봉 없음에게는 줄어든다(상한이 먼저 걸리므로)</li>
+</ul></div>
+</div>
+<p><b>대안</b> — 「녹봉 없음 · 개간기 뒤면 약탈률 15%」. 단순하지만 계정 상태로 규칙이 갈리고, 녹봉이 끝나는 날 약탈이 두 배가 되는 문턱이 생긴다. 상한 쪽을 추천.</p>
+<p><b>악용</b> — 녹봉을 일부러 끊어 약탈을 줄이는 것은 얻는 것(몇 군량)보다 잃는 것(농지 속도)이 크다. <b>구현 자리</b> — meta <code>raid.ts</code> <code>raidLoot</code>(+ 상수 <code>RAID_LOOT_HOURS</code>), 출몰 순간의 요율을 <code>RaidState</code>에 굳힌다(<code>grainAtSpawn</code>과 같은 까닭 — 10분 사이 증축으로 바뀌면 안 된다). <b>새 필드이니 <code>migrateProfile()</code>에도</b>(CLAUDE.md). 도적떼 판 · 농지 현황판 문구 「8시간치」. ④(녹봉 · 농지) 구현 세션에 함께 싣는 것이 자연스럽다.</p>
+</div>
+
+<!-- ───────────────────────────────── 10 -->
+<h2 id="cmp">10. 한눈 비교</h2>
+<table>
+<thead><tr><th>안</th><th>줄이는 아픔</th><th>결제자 체감</th><th>악용</th><th>크기</th><th>DB · 배포</th><th>추천</th></tr></thead>
+<tbody>
+<tr class="rec-row"><td><b>0</b> 약탈 없음 유지</td><td>물질 손실 전부</td><td>없음(지금 그대로)</td><td>—</td><td>문서 한 줄</td><td>—</td><td>예</td></tr>
+<tr class="rec-row"><td><b>A</b> 기록의 격차 · 중과부적</td><td>자책 · 억울함</td><td>없음</td><td>없음</td><td>작음(화면 · 안내 · 그림 1)</td><td>없음</td><td>예, 먼저</td></tr>
+<tr class="rec-row"><td><b>B</b> 패스 승리 점수 = 승점 비례</td><td>앞으로 생길 사냥 유인</td><td>없음(강적에게는 더)</td><td>C가 묶음</td><td>숫자 하나(① · ⑥)</td><td>없음</td><td>예, ①에 넘김</td></tr>
+<tr class="rec-row"><td><b>C</b> 같은 도시 하루 한 번</td><td>거듭 맞기 · 승점 담합</td><td>작음(약한 도시 반복만)</td><td>부계정(비쌈)</td><td>작음</td><td>색인 하나 · <code>db:migrate</code></td><td>예, 먼저</td></tr>
+<tr><td><b>D</b> 막아 내면 상(우편)</td><td>「잃기만 한다」</td><td>없음(결제자도 받음)</td><td>참가비 &gt; 상으로 손해</td><td>중간(우편 · 장부 · 관리자)</td><td>없음(우편 표 그대로)</td><td>예, 다음</td></tr>
+<tr class="rec-row"><td><b>E</b> 도적떼 상한 ×8시간</td><td>녹봉 없음의 약탈</td><td>없음</td><td>없음</td><td>작음</td><td>계정 필드 하나(되접기)</td><td>예, ④와</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────────── 11 -->
+<h2 id="no">11. 검토하고 버린 것</h2>
+<table>
+<thead><tr><th style="width:15rem">안</th><th>버린 까닭</th></tr></thead>
+<tbody>
+<tr><td>격차만큼 약탈 · 보상 감소</td><td>약탈은 이미 없다. 보상은 이미 <code>rewardTier</code>로 약한 상대를 깎는다 — 한 단계를 더 나누면(「아주 약한 상대」) 보상표가 여섯 줄이 되는데 얻는 것이 적다. 대신 새 보상(패스)을 비례로(안 B)</td></tr>
+<tr><td>격차가 크면 수비군 보강(성채 회복 · 능력치 보정)</td><td>판 결과를 직접 흔든다 — 결제자가 「돈 쓴 만큼 안 이긴다」를 느끼고(결정 5의 반대 방향 위반), 엔진 · 재생 · <code>ENGINE_REVISION</code>까지 닿는다. 수성전은 이미 수비 유리</td></tr>
+<tr><td>전투력 구간 밖은 목록에서 빼기</td><td>상위 도전(무과금이 결제자에게 덤비는 길)까지 끊긴다. 출시 초기 목록이 마른다. B · C로 유인을 없애면 막을 까닭이 없다</td></tr>
+<tr><td>뚫린 도시 n시간 보호막</td><td>빼앗기는 것이 없어 보호막이 지키는 것이 기록 한 줄뿐. 목록이 마른다. C가 「같은 사람에게 거듭」만 정확히 막는다. <b>약탈을 들이는 날이 오면</b> 다시 본다</td></tr>
+<tr><td>방어 기록에서 패배를 숨기기</td><td>정직하지 않다 — 다시 보기 · 병영 합계와 어긋나고, 기획자가 12-17에 결말 그림을 일부러 세웠다. A가 숨기지 않고 맥락을 준다</td></tr>
+<tr><td>[추천] 정렬을 「나와 가까운 전투력 순」으로 <span class="b new">결정 — 채택</span></td><td>기획자가 고름. 무과금 공격자의 맨 위에 결제자가 아니라 <b>비슷한 도시</b>가 서고, 결제자의 맨 위에는 다른 결제자가 선다 — 「약한 도시가 눈앞에」도 함께 준다.
+<b>자</b>: 내 <b>공격대</b>의 전투력(시각 없는 값, 목록의 수비군 전투력과 같은 눈금 — 서버가 계정에서 낸다, 클라가 대지 않는다).
+<b>순서</b>: [추천] = 접속 중 먼저 → <code>|수비군 − 내 공격대|</code> 작은 순 → 도시 이름 / [상위 도전] = 가까운 레벨 → 접속 중 → 같은 차이 순.
+<b>구현</b>: meta <code>pickSiegeRows(rows, tab, myLevel, myPower)</code> · <code>server-api/src/siege.ts</code>의 SQL도 <code>order by abs(d.power − $3)</code>로(지금 <code>power desc</code>로 200줄을 자르므로 그대로 두면 가까운 도시가 잘린다) · GDD §8.8 「추천」 줄 · 회귀(정렬을 되돌리면 떨어지는가)</td></tr>
+</tbody></table>
+
+<!-- ───────────────────────────────── 12 -->
+<h2 id="plan">12. 추천 묶음 · 구현 순서 <small>— 트랙 ⑧</small></h2>
+<table>
+<thead><tr><th>단계</th><th>내용</th><th>앞서야 할 것</th><th>검사</th></tr></thead>
+<tbody>
+<tr><td><b>⑧-1</b> <span class="b new">결정</span></td><td>원칙 0 문서화 · <b>A</b>(중과부적 80% · 격차 줄 · 안내 · 그림 §14) · <b>C</b>(하루 한 번 · 모든 판) · <b>[추천] 가까운 전투력 순</b></td><td>④ 다음, ⑥ 전(결정 8). 중과부적 그림</td><td><code>npm test</code> · typecheck · <code>typecheck:admin</code> · <code>smoke:siege-ux</code> · <code>tools/defense_ux.ts</code> · <code>look:guideOptional</code>(<code>ONLY=defense</code>, 열 언어 중 몽골어)</td></tr>
+<tr><td><b>⑧-2</b> <span class="b new">결정</span></td><td><b>D</b>(막아 낸 판 × 군량 1, 날이 바뀐 뒤 첫 접속에 우편 한 통 · <code>defense_log.rewarded_at</code>) · 관리자 지급 대조 · 인수인계서. ⑧-1과 한 세션에 묶어도 된다</td><td>⑧-1 · 날의 경계 UTC(④)</td><td>위 + <code>smoke:admin</code> · 관계 회귀(상 &lt; 참가비)</td></tr>
+<tr><td>(④에 실림)</td><td><b>E</b> 도적떼 약탈 상한</td><td>④의 <code>grainPerHour</code></td><td><code>raid</code> 회귀 · <code>smoke:raid</code></td></tr>
+<tr><td>(①→⑥에 실림)</td><td><b>B</b> 패스 승리 점수 = <code>winPoints ÷ 5</code> · D의 수성 패스 점수</td><td>① 결정</td><td>⑥의 점수 회귀</td></tr>
+</tbody></table>
+<div class="note">출시 뒤 관찰할 것 — 수성전 공격자 승률을 <b>격차 구간별로</b>(관리자 「공성전 기록」에 이미 양쪽 전투력이 있다). 중과부적 판에서도 수비가 자주 버틴다면 안 A의 「강적을 막아 냈다」가 가장 큰 위로가 되고, 거의 다 뚫린다면 D의 값을 다시 본다.</div>
+
+<!-- ───────────────────────────────── 13 -->
+<h2 id="decide">13. 정할 것 <small>— 기획자에게</small></h2>
+<ol class="dec">
+<li><b>원칙 0</b> — 공성전에 약탈을 앞으로도 들이지 않는다. <span class="rec">결정: 예</span></li>
+<li><b>안 A 「중과부적」의 문턱</b> — <span class="rec">결정: 공격자 예상 승률 80%(격차 약 139)</span> · 「우리보다 +n」 한 줄 · 중과부적 그림은 기획자가 만든다(§14 프롬프트).</li>
+<li><b>안 B</b> — <span class="rec">결정: 패스 「이긴다」 = <code>winPoints ÷ 5</code>를 ① 세션에 넘김 · 하루 첫 승리는 그대로</span></li>
+<li><b>안 C</b> — <span class="rec">결정: 같은 공격자 → 같은 도시 하루 1번 · 모든 판(버려 둔 판 포함)</span></li>
+<li><b>안 D</b> — <span class="rec">결정: 막아 낸 판 하나 = 군량 1. 하루(UTC) 동안 세어 날이 바뀐 뒤 우편으로</span> · 하루 상한 없음 · 세션 기본값(안 받은 날 몫은 모아서 한 통 · 기한 7일 · 도입일 뒤 판부터)은 §8 — 바꾸려면 말씀.</li>
+<li><b>안 E</b> — <span class="rec">결정: 시간당 군량 × 8시간 상한 · ④에 실음</span></li>
+<li><b>[추천] 정렬</b> — <span class="rec">결정: 내 공격대와 전투력이 가까운 순</span>(§11의 표에 순서 · 구현 자리).</li>
+<li><b>순서</b> — <span class="rec">결정: ④ 다음, ⑥ 전</span></li>
+</ol>
+
+<!-- ───────────────────────────────── 14 -->
+<h2 id="art">14. 「중과부적」 결말 그림 — 생성 프롬프트</h2>
+<p>수성 기록 한 줄의 결말 칸에 서는 둥근 메달이다. 옆에 「막아 냄」(<code>rec-win</code> — 금테 · 양피지 · 먹선의 기병과 창병)과 「뚫림」(<code>out-wipe-badge</code> — 금테 · 짙은 바탕 · 부러진 무기 더미)이 선다.
+<b>패배지만 부끄럽지 않은 패배</b>로 읽혀야 한다 — 「뚫림」보다 밝고 「막아 냄」보다 무겁게.</p>
+<table>
+<thead><tr><th style="width:9rem">항목</th><th>값</th></tr></thead>
+<tbody>
+<tr><td>원본 자리</td><td><code>assets/icons/ui/record/ic_rec_outmatched.png</code> → <code>npm run ui</code> → <code>icons/record/rec-outmatched.png</code>(128²)</td></tr>
+<tr><td>원본 크기</td><td>정사각 1024 이상(원본들은 256²로 들어와 있다) · 메달 바깥은 투명</td></tr>
+<tr><td>화면 크기</td><td>한 줄 높이 안 — 최소사양에서 약 2rem(30px 안팎). 작게 봐도 「작은 성 하나 · 큰 군세」가 읽혀야 한다</td></tr>
+</tbody></table>
+<pre>[한국어]
+삼국시대 전략 게임의 둥근 결말 메달 아이콘. 두꺼운 금테 원형 테두리, 정사각 캔버스, 메달 바깥은 투명 배경.
+메달 안: 빛바랜 양피지 바탕 위 동양 수묵 담채. 가운데 아래에 작고 단단한 성문 하나와 그 위에 꽂힌 깃발 하나,
+성문 앞에 방패를 든 병사 둘이 버티고 있다. 위쪽과 양옆에는 성을 에워싼 거대한 군세 — 겹겹의 창 숲과 수많은 깃발이
+먹 번짐으로 화면 가장자리를 가득 채운다. 성문에는 화살이 여러 대 박혀 있지만 성문은 아직 서 있다.
+색: 양피지 베이지와 먹색이 바탕, 적 군세 쪽에 붉은 기 몇 개, 성 쪽 깃발은 푸른색 하나. 어둡지 않게, 비장하지만 품위 있게.
+글자 · 숫자 · 로고 없음. 작은 크기(30px)에서도 「작은 성 대 큰 군세」의 실루엣이 읽히도록 대비를 크게.
+같은 묶음의 「막아 냄」 메달(양피지 · 먹선 기병과 창병)과 같은 화풍 · 같은 금테.
+
+[English]
+Round outcome medal icon for a Three Kingdoms strategy game. Thick polished gold circular rim, square canvas, transparent outside the medal.
+Inside: East Asian ink-wash with light color on faded parchment. Bottom center: one small sturdy fortress gate with a single banner,
+two shield-bearing soldiers holding firm in front of it. Filling the top and both sides: a vast besieging army — layered forests of spears
+and countless banners rendered as spreading ink washes pressing in from the edges. Several arrows are stuck in the gate, but the gate still stands.
+Palette: parchment beige and ink black, a few red banners on the enemy side, one blue banner on the fortress. Not dark — solemn but dignified.
+No text, numbers or logos. Strong silhouette contrast so "small fortress vs. huge army" reads even at 30 px.
+Same art style and same gold rim as the companion "held" medal (parchment, ink-line cavalry and spearman).</pre>
+<p class="small">받으면 <code>assets/icons/ui/record/</code>에 넣고 말씀만 — ⑧-1 세션이 <code>npm run ui</code>로 굽고 <code>RESULT_ICON</code>에 「중과부적으로 뚫림」을 이어 붙인다. 셋을 나란히 30px로 찍어 구별되는지 본다.</p>
+
+<p class="small">이 문서는 기획만 한다 — 코드는 안 고쳤다. 결정이 나면 ⑧ 구현 세션이 GDD §8.8 · §6.4 · §5.11을 함께 고친다(GDD가 낡아 어긋난 적이 두 번 있다 — 수치의 정본은 코드 · 데이터).</p>
+</main>
+</div></body></html>
