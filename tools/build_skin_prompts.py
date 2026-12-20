@@ -62,6 +62,19 @@ BG_LINE = ("Background: one flat solid pure magenta (#FF00FF) filling the whole 
            "with no glow or haze around the body (magic particles excepted), and use no magenta, hot pink or "
            "bright violet anywhere on the character.")
 
+# ───────────────────────────── 갈래 id ─────────────────────────────
+# 그림 규약의 정본(⑦ 의상 세션이 계정 · artKey에 쓴다 — Design/시즌패스_그림_인계.md §8).
+# 차례 = 옷장 2 × 4의 둘째 칸부터(첫 칸은 기본 옷, 기획 문서 §7-1). 폴더 이름(사람이 보는 것) → id(코드 · 파일 이름).
+SKIN_IDS = {
+    "새해한복": "newyear",
+    "밸런타인": "valentine",
+    "스포츠": "sports",
+    "근로자의날": "labor",
+    "여름휴가": "summer",
+    "수능": "exam",
+    "크리스마스": "winter",
+}
+
 # ───────────────────────────── 진영 색 ─────────────────────────────
 # 문서 §7-5 표. 모든 갈래가 같이 쓴다 — 판 위에서 같은 진영이 한눈에 묶인다.
 FACTION_COLOR = {
@@ -99,7 +112,6 @@ neighbouring panel, no borders between panels.
 
 SKINS = {
     "스포츠": {
-        "slug": "sports",
         "title": "스포츠(월드컵 · WBC · NBA)",
         "due": "2027-03-01",
         "season": "③ 관도 × 스포츠 (2027-04-01)",
@@ -202,6 +214,7 @@ def main() -> int:
     a = ap.parse_args()
 
     skin = SKINS[a.skin]
+    assert a.skin in SKIN_IDS, f"갈래 id 표(SKIN_IDS)에 없는 갈래: {a.skin}"
     officers = json.loads(OFFICERS.read_text(encoding="utf-8"))
     names = {o["name"] for o in officers}
     stray = sorted(set(skin["heroes"]) - names)
@@ -233,7 +246,7 @@ def main() -> int:
     order = list(skin["heroes"])
     data.sort(key=lambda d: (0, order.index(d["name"])) if d["hero"] else (1, 0))
 
-    meta = {"skin": a.skin, "title": skin["title"], "due": skin["due"], "season": skin["season"],
+    meta = {"skin": a.skin, "id": SKIN_IDS[a.skin], "title": skin["title"], "due": skin["due"], "season": skin["season"],
             "common": skin["common"], "colors": sorted({(v[1], v[0]) for v in FACTION_COLOR.values()} | {OTHER_COLOR[::-1]})}
     page = (PAGE.read_text(encoding="utf-8")
             .replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
