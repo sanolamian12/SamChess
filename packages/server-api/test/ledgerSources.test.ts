@@ -11,10 +11,10 @@ import { ACTION_SOURCES, DEV_SOURCES } from '@samchess/meta';
 
 const routesIn = (file: string): string[] => {
   const src = readFileSync(new URL(file, import.meta.url), 'utf8');
-  return [...src.matchAll(/app\.(get|post|put|delete)\('([^']+)'/g)].map((m) => `${m[1]!.toUpperCase()} ${m[2]}`);
+  return [...src.matchAll(/\b(?:app|root)\.(get|post|put|delete)\('([^']+)'/g)].map((m) => `${m[1]!.toUpperCase()} ${m[2]}`);
 };
 
-const ROUTES = [...routesIn('../src/routes.ts'), ...routesIn('../src/admin/routes.ts')];
+const ROUTES = [...routesIn('../src/routes.ts'), ...routesIn('../src/pay/routes.ts'), ...routesIn('../src/admin/routes.ts')];
 const WRITES = ROUTES.filter((r) => !r.startsWith('GET '));
 
 describe('늘릴 수 있는 길 — 라우트 목록과 같은가', () => {

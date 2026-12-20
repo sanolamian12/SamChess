@@ -442,7 +442,6 @@ export interface CityLevelDef {
 
 /** economy.json. GDD §6 */
 export interface EconomyConfig {
-  goldPacks: readonly { gold: number; krw: number }[];
   grainPerGold: number;      // 20
   materialsPerGold: number;  // 1
   /** 상점 가챠에 등장하는 등급 — "계정별 유한 랜덤 어레이" 모델(C·D 제외) */

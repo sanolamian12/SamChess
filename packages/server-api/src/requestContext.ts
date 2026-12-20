@@ -42,3 +42,17 @@ export function setContextUid(uid: string): void {
   const ctx = store.getStore();
   if (ctx) ctx.uid = uid;
 }
+
+/**
+ * 이 요청이 무엇의 짝인가를 적는다 — 결제 지급(`pay:{주문}`, 2026-12-20 `pay/grant.ts`). 요청 밖(도구 · 스모크)에서 부르면
+ * 그 일 하나만의 맥락을 연다(`withRef`) — 그래야 장부 줄에 `ref`가 남는다.
+ */
+export function setContextRef(ref: string): boolean {
+  const ctx = store.getStore();
+  if (!ctx) return false;
+  ctx.ref = ref;
+  return true;
+}
+
+/** 요청 밖에서 이름을 붙인 맥락으로 돈다 — 출처(`source`)가 `tool`이 되지 않게(맞추기 작업 · 스모크) */
+export const withContext = <T>(source: string, fn: () => Promise<T>): Promise<T> => store.run({ source }, fn);

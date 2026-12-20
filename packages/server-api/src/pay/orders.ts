@@ -1,0 +1,71 @@
+/**
+ * **결제 주문 표** (2026-12-20, `sql/schema.sql`의 `payment_orders` · `payment_events`) — 읽고 쓰는 일만. 지급은 `grant.ts`.
+ *
+ * 주문은 **서버가 상품 표(meta `PRODUCTS`)에서** 금액 · 금화를 정해 적는다 — 그 뒤 상품 표가 바뀌어도 이 주문은 적힌 값 그대로다.
+ */
+import { randomBytes } from 'node:crypto';
+import { PAY_OPEN_ORDERS_PER_HOUR } from '@samchess/meta';
+import type { Product } from '@samchess/meta';
+import { pool } from '../db.ts';
+import type { OrderRow, PaymentProvider } from './provider.ts';
+
+const COLS = 'order_id, uid, product_id, kind, gold, currency, amount::float8 as amount, provider, provider_tx_id, status, fail_code, test';
+
+/** 주문 번호 — `sc_` + 24자. 결제사 규칙(영숫자 · `_`, 6 ~ 64자) 안 */
+export const newOrderId = (): string => `sc_${randomBytes(12).toString('hex')}`;
+
+/** 주문을 만든다 — 한 시간에 확정 안 된 주문이 너무 많으면 `null` */
+export async function insertOrder(uid: string, product: Product, provider: PaymentProvider): Promise<OrderRow | null> {
+  const open = await pool.query<{ n: string }>(
+    `select count(*) as n from payment_orders where uid = $1 and status = 'created' and created_at > now() - interval '1 hour'`, [uid]);
+  if (Number(open.rows[0]!.n) >= PAY_OPEN_ORDERS_PER_HOUR) return null;
+  const r = await pool.query<OrderRow>(
+    `insert into payment_orders (order_id, uid, product_id, kind, gold, currency, amount, provider, status, test)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, 'created', $9) returning ${COLS}`,
+    [newOrderId(), uid, product.id, product.kind, product.gold, product.price.currency, product.price.amount, provider.id, provider.test],
+  );
+  return r.rows[0]!;
+}
+
+export async function readOrder(orderId: string): Promise<OrderRow | null> {
+  const r = await pool.query<OrderRow>(`select ${COLS} from payment_orders where order_id = $1`, [orderId]);
+  return r.rows[0] ?? null;
+}
+
+export async function readOrderByTx(provider: string, txId: string): Promise<OrderRow | null> {
+  const r = await pool.query<OrderRow>(`select ${COLS} from payment_orders where provider = $1 and provider_tx_id = $2`, [provider, txId]);
+  return r.rows[0] ?? null;
+}
+
+/** 결제사의 증표를 단다 — 한 증표는 한 주문에만(고유 인덱스가 거절한다) */
+export async function setTxId(orderId: string, txId: string): Promise<void> {
+  await pool.query(`update payment_orders set provider_tx_id = $2 where order_id = $1 and provider_tx_id is null`, [orderId, txId]);
+}
+
+/** 실패 · 만료 — 아직 `created`인 주문만. 늦게 온 승인은 `failed`에서도 지급된다(`grant.ts`) */
+export async function failOrder(orderId: string, code: string): Promise<void> {
+  await pool.query(`update payment_orders set status = 'failed', fail_code = $2 where order_id = $1 and status = 'created'`, [orderId, code]);
+}
+
+/** 보류 — 결제사가 말한 금액 · 통화가 주문과 다르다. 상태는 그대로 두고 까닭만 적는다(관리자가 본다) */
+export async function holdOrder(orderId: string, code: string): Promise<void> {
+  await pool.query(`update payment_orders set fail_code = $2 where order_id = $1 and status in ('created', 'failed')`, [orderId, code]);
+}
+
+/**
+ * 결제사가 보낸 것 · 우리가 물은 것을 남긴다 — 덧붙이기만. 같은 웹훅 사건(`event_id`)은 한 줄만(재전송).
+ * **실패해도 결제 흐름을 막지 않는다** — 기록은 사람이 보려는 것이고, 지급의 한 번만은 주문 상태가 지킨다.
+ */
+export async function recordPayEvent(e: {
+  provider: string; eventId: string | null; orderId: string | null; kind: 'webhook' | 'confirm' | 'checkout'; body: unknown; outcome: string;
+}): Promise<void> {
+  try {
+    await pool.query(
+      `insert into payment_events (provider, event_id, order_id, kind, body, outcome) values ($1, $2, $3, $4, $5, $6)
+       on conflict do nothing`,
+      [e.provider, e.eventId, e.orderId, e.kind, JSON.stringify(e.body ?? null), e.outcome],
+    );
+  } catch (err) {
+    console.error(`[pay] 사건 기록 실패 — ${e.kind} ${e.orderId ?? ''}`, err);
+  }
+}

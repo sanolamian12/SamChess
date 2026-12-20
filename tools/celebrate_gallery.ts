@@ -6,7 +6,7 @@
  * 언어마다 같은 계정을 다시 심고 아홉 장을 찍는다(최소사양 휴대폰 iPhone 15 — `minSpec.ts`, 2배 해상도):
  * 레벨업 고르기(지원) · 고르기(환술 + MP) · 강화 완료 · 도시 증축 완료 · 건설 완료(대장간) · 증축 완료(장터) · 제작 완료 · 연구 완료 · 금화 구매 완료.
  * 끝에 `index.html`(언어 탭 · ←/→로 넘김 · 눌러 크게)을 만든다.
- * 금화 구매는 결제 전이라 개발용 지급이 꺼진 서버에서는 안 눌린다 — 브라우저에서 `/dev/status` · `/dev/grant`만 흉내 낸다(금화 +10).
+ * 금화 구매 완료는 **결제창에서 돌아온 길**로 띄운다(2026-12-20 결제) — `/?pay=ok&order=gallery`로 들어오고, 브라우저에서 `/pay/confirm`만 흉내 낸다(금화 +10).
  * 필요: Vite(5173) · 게임 API(8787). 계정은 끝에 지운다.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -61,13 +61,12 @@ const page = await browser.newPage({ viewport: MIN_SPEC_PORTRAIT, deviceScaleFac
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
-// 금화 구매 — 개발용 지급을 켠 서버처럼 답한다(CORS 머리 함께)
+// 금화 구매 — 결제가 확정된 서버처럼 답한다(CORS 머리 함께). 결제창에서 돌아온 길(`?pay=ok`)이 이것을 부른다
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' };
-await page.route('**/dev/status', (r) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ grants: true }) }));
-await page.route('**/dev/grant', async (r) => {
+await page.route('**/pay/confirm', async (r) => {
   if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   const p = (await getProfile(u.uid))!;
-  return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ ...p, gold: p.gold + 10 }) });
+  return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ status: 'granted', gold: 10, profile: { ...p, gold: p.gold + 10 } }) });
 });
 
 const shot = (lang: string, name: string) => page.screenshot({ path: join(OUT, `${lang}-${name}.jpg`), type: 'jpeg', quality: 84 });
@@ -136,11 +135,7 @@ try {
     await celebrate(lang, 'forgeNotice', 'forge', 'ackDone');
 
     // 8. 금화 구매 완료
-    await home(page);
-    await page.click('[data-place="market"]', { force: true });
-    await page.click('[data-action="openGold"]');
-    await page.waitForSelector('.mkt-pack[data-pack="0"]:not([disabled])', { timeout: 8_000 });
-    await page.click('.mkt-pack[data-pack="0"]');
+    await page.goto(`${BASE}/?pay=ok&order=gallery`, { waitUntil: 'networkidle' });
     await celebrate(lang, 'goldDone', 'gold');
 
     // 9. 연구 완료 — 끝난 연구를 심고 새로 고치면 메인에서 뜬다

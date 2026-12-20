@@ -1,0 +1,74 @@
+/**
+ * **결제사 어댑터** (2026-12-20, 수익 모델 트랙 ③) — 결제사가 바뀌어도 주문 → 지급 흐름은 그대로이고, 바뀌는 것은 이 뒤의 어댑터와
+ * 화면이 결제창으로 가는 주소뿐이다. 지금은 둘 — 가짜(`fake.ts`, 개발 · 회귀 · 스모크) · Stripe Checkout(`stripe.ts`, 웹).
+ *
+ * **어댑터는 결제사가 말한 사실만 돌려준다** — 지급할지는 `grant.ts`의 `settleOrder()`가 주문(서버가 표에서 정한 금액)과 맞춰 본 뒤 정한다.
+ * 웹훅의 몸통도 믿지 않는다 — 서명을 확인하고 「어느 결제를 다시 물을지」만 꺼낸 뒤 `lookup()`으로 결제사에 직접 묻는다.
+ *
+ * 이 파일은 DB를 import하지 않는다 — 회귀가 어댑터를 그대로 부른다.
+ */
+import type { PayOrderStatus, PayProviderId, ProductKind } from '@samchess/meta';
+
+/** `payment_orders` 한 줄(쓰는 칸만) */
+export interface OrderRow {
+  order_id: string;
+  uid: string;
+  product_id: string;
+  kind: ProductKind;
+  gold: number;
+  currency: string;
+  amount: number;
+  provider: PayProviderId;
+  provider_tx_id: string | null;
+  status: PayOrderStatus;
+  fail_code: string | null;
+  test: boolean;
+}
+
+/**
+ * 결제사가 말한 결제 — `paid`(돈이 들어왔다) · `pending`(아직 — 창이 열려 있거나 늦게 확정되는 결제 수단) · `failed`(만료 · 실패).
+ * `amount`는 **세금 · 할인 전** 상품 값(정수 최소 단위), `currency`는 결제사가 적은 그대로.
+ */
+export interface ProviderPayment {
+  status: 'paid' | 'pending' | 'failed';
+  /** 결제사가 기억하는 우리 주문 번호 — 결제를 만들 때 넣은 것 */
+  orderId: string | null;
+  currency: string;
+  amount: number;
+  /** `failed`일 때 까닭(`expired` · 결제사 코드) */
+  failCode?: string;
+  /** 결제사 응답 원문 — `payment_events`에 남긴다 */
+  raw: unknown;
+}
+
+/** 웹훅에서 꺼낸 것 — 서명이 맞을 때만. `txId`가 `null`이면 결제와 무관한 사건(받기만 하고 넘긴다) */
+export interface WebhookNotice {
+  eventId: string | null;
+  type: string;
+  txId: string | null;
+  body: unknown;
+}
+
+export interface CheckoutUrls {
+  /** 결제가 끝나면 돌아올 화면 주소 */
+  success: string;
+  /** 결제창을 닫으면 돌아올 화면 주소 */
+  cancel: string;
+  /** 게임 API 자신의 주소 — 가짜 결제창이 여기 붙는다 */
+  self: string;
+}
+
+export interface PaymentProvider {
+  readonly id: PayProviderId;
+  /** 시험 결제인가(가짜 · 시험 키) — 주문에 적어 매출 합에서 뺀다 */
+  readonly test: boolean;
+  /** 결제창을 만든다 — 결제사의 증표(`txId`, Stripe면 Checkout 세션 id)와 화면이 갈 주소 */
+  checkout(order: OrderRow, urls: CheckoutUrls, locale: string | null): Promise<{ txId: string; url: string }>;
+  /** 결제사에 다시 묻는다 — 주문의 증표로 */
+  lookup(order: OrderRow): Promise<ProviderPayment>;
+  /** 웹훅 — 서명이 틀리면 `null` */
+  parseWebhook(headers: Record<string, string | string[] | undefined>, rawBody: string, nowMs: number): WebhookNotice | null;
+}
+
+/** 결제사가 잠깐 안 받는다 — 주문은 그대로 두고 화면에 「지금 결제할 수 없다」 */
+export class ProviderUnavailable extends Error {}

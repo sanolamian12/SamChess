@@ -574,3 +574,58 @@ create table if not exists fight_log (
 );
 
 alter table fight_log enable row level security;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 결제 주문 · 결제사 사건 (2026-12-20, `src/pay/`, 설계 `Design/결제연동_설계안.html` §5)
+-- ─────────────────────────────────────────────────────────────────────
+--
+-- **주문 한 줄 = 결제 한 번.** 금액은 서버가 상품 표(meta `payment.ts`)에서 정해 적는다 — 화면이 보낸 금액은 안 믿는다.
+-- 상태는 created → granted(금화 지급과 **한 트랜잭션** — `pay/grant.ts`) · failed(결제창 만료 · 실패) · refunded(뒤 단계).
+-- **두 번 지급은 DB가 막는다** — 지급은 `status in ('created','failed')`인 줄만 바꾸는 조건부 갱신이고 0줄이면 금화까지 되감는다.
+-- 한 결제사 증표(Stripe Checkout 세션)는 한 주문에만 — `(provider, provider_tx_id)` 고유.
+-- 결제한 계정을 지워도 주문은 남는다(세무 · 분쟁) — `auth.users`에 걸지 않는다.
+
+create table if not exists payment_orders (
+  order_id text primary key,
+  uid uuid not null,
+  product_id text not null,
+  kind text not null check (kind in ('gold', 'stipend', 'starter', 'pass', 'skin')),
+  gold integer not null,
+  currency text not null,
+  amount bigint not null,
+  krw bigint,
+  provider text not null,
+  provider_tx_id text,
+  status text not null check (status in ('created', 'granted', 'refunded', 'failed')),
+  fail_code text,
+  test boolean not null,
+  created_at timestamptz not null default now(),
+  granted_at timestamptz,
+  refunded_at timestamptz,
+  refunded_krw bigint
+);
+
+create unique index if not exists payment_orders_tx on payment_orders (provider, provider_tx_id);
+create index if not exists payment_orders_uid on payment_orders (uid, created_at desc);
+create index if not exists payment_orders_open on payment_orders (status, created_at) where status = 'created';
+
+alter table payment_orders enable row level security;
+
+-- 결제사가 보낸 것(웹훅) · 우리가 물은 것(확정)의 기록 — 덧붙이기만. 같은 웹훅 사건은 한 번만 처리한다(`event_id` 고유).
+-- 「돈은 나갔는데 금화가 없다」를 관리자가 찾는 자리다.
+
+create table if not exists payment_events (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  provider text not null,
+  event_id text,
+  order_id text references payment_orders(order_id),
+  kind text not null,
+  body jsonb not null,
+  outcome text
+);
+
+create unique index if not exists payment_events_dedupe on payment_events (provider, event_id) where event_id is not null;
+create index if not exists payment_events_order on payment_events (order_id, at desc);
+
+alter table payment_events enable row level security;

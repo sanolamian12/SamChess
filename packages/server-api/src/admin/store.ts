@@ -20,7 +20,7 @@ import {
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
 import type {
-  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
+  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPayments, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
 } from './types.ts';
 
 /** 시험 계정 — 스모크 · 확인 도구가 만드는 주소. 목록에서 가려 보이게 표시만 한다 */
@@ -162,9 +162,64 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
     held: (await defenseSummary(uid)).held,
     // 누적 승리 — 증축 조건과 같은 함수(2026-11-23, AI 대전 결과 등록이 올린다)
     battleWins: profile ? battleWinsOf(profile) : 0,
-    // 결제 연동 전 — 결제 주문 표가 생기면 여기서 채운다(확정 · 환불 뺀 합, KRW는 주문에 적어 둔 결제 시점 금액의 합). `AdminPayments` 머리말
-    payments: null,
+    // 누적 결제 — 결제 주문 표에서(2026-12-20). 확정 · 환불 뺀 합, KRW는 주문에 적어 둔 결제 시점 금액의 합, 시험 결제는 합에서 뺀다
+    payments: await readPayments(uid),
     city: profile ? { upgrade: upgradeChecklist(profile), buildCityLevel: BUILD_CITY_LEVEL } : null,
+  };
+}
+
+// ── 누적 결제 (2026-12-20) ────────────────────────────────────
+//
+// `payment_orders`(본체 `src/pay/`)를 읽기만 한다. 합 · 건수 · 마지막 결제는 **시험 결제를 뺀** 확정 주문(`granted` · `refunded`)에서,
+// 표는 최근 50건 전부. 주문 표가 없는 DB(운영에서 `db:migrate:prod` 전)면 `null` — 화면이 「연동 전」을 띄운다.
+
+const PAYMENT_ROWS = 50;
+
+async function readPayments(uid: string): Promise<AdminPayments | null> {
+  let rows;
+  try {
+    rows = (await pool.query<{
+      order_id: string; created_at: Date; granted_at: Date | null; product_id: string; kind: ProductKind; gold: number; currency: string;
+      amount: number; krw: number | null; provider: PayProviderId; provider_tx_id: string | null; status: AdminPaymentRow['status'];
+      fail_code: string | null; refunded_at: Date | null; refunded_krw: number | null; test: boolean;
+    }>(
+      `select order_id, created_at, granted_at, product_id, kind, gold, currency, amount::float8 as amount, krw::float8 as krw, provider,
+              provider_tx_id, status, fail_code, refunded_at, refunded_krw::float8 as refunded_krw, test
+         from payment_orders where uid = $1 order by created_at desc`, [uid])).rows;
+  } catch (e) {
+    if ((e as { code?: string }).code === '42P01') return null;   // 표가 없다
+    throw e;
+  }
+  const real = rows.filter((r) => !r.test && (r.status === 'granted' || r.status === 'refunded'));
+  const kept = real.filter((r) => r.status === 'granted');
+  const byCurrency = new Map<string, number>();
+  for (const r of kept) byCurrency.set(r.currency, (byCurrency.get(r.currency) ?? 0) + r.amount);
+  const last = real.reduce<Date | null>((m, r) => (r.granted_at && (!m || r.granted_at > m) ? r.granted_at : m), null);
+  return {
+    krw: kept.reduce((n, r) => n + (r.krw ?? 0), 0),
+    byCurrency: [...byCurrency].map(([currency, amount]) => ({ currency, amount })),
+    count: kept.length,
+    lastAt: last?.toISOString() ?? null,
+    refundedKrw: real.reduce((n, r) => n + (r.refunded_krw ?? 0), 0),
+    testCount: rows.filter((r) => r.test && (r.status === 'granted' || r.status === 'refunded')).length,
+    recent: rows.slice(0, PAYMENT_ROWS).map((r) => ({
+      orderId: r.order_id,
+      createdAt: r.created_at.toISOString(),
+      paidAt: r.granted_at?.toISOString() ?? null,
+      pack: r.product_id,
+      gold: r.gold,
+      kind: r.kind,
+      currency: r.currency,
+      amount: r.amount,
+      krw: r.krw,
+      provider: r.provider,
+      providerTxId: r.provider_tx_id,
+      status: r.status,
+      failCode: r.fail_code,
+      refundedAt: r.refunded_at?.toISOString() ?? null,
+      refundedKrw: r.refunded_krw,
+      test: r.test,
+    })),
   };
 }
 

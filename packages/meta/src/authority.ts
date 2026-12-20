@@ -37,7 +37,7 @@ import type { PlayerProfile } from './types.ts';
  * | `buildings` | `POST /city/upgrade` (증축이 고른 건물을 함께 올린다, 2026-11-23) |
  * | `hospitalBusy` | `POST /city/heal` |
  * | `forge` | `POST /forge/research` · `/forge/cancel` · `/forge/ack` · 거두기는 `syncCity()` (2026-11-28 대장간 연구) |
- * | `gold` | `POST /market/gacha` · `/city/rename` · `/officer/respec` · `/market/materials` · `/market/item` · `/academy/reset` · `/dev/grant` |
+ * | `gold` | `POST /market/gacha` · `/city/rename` · `/officer/respec` · `/market/materials` · `/market/item` · `/academy/reset` · `/dev/grant` · 결제 확정 `POST /pay/confirm` · `/pay/webhook/:provider` (2026-12-20) |
  * | `gachaPool` | `POST /market/gacha` — 유한 배열의 시드·소비 수 |
  * | `surplusCards` | 가챠 · 전투 정산 · 레벨업(Lv9의 남은 몫)이 쌓고 `POST /market/surplus`가 쓴다 (2026-11-24) |
  * | `cityName` · `cityNameChangedAt` | 첫 저장(도시 생성) · `POST /city/rename` |

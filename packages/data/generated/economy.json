@@ -1,18 +1,4 @@
 {
-  "goldPacks": [
-    {
-      "gold": 10,
-      "krw": 1000
-    },
-    {
-      "gold": 60,
-      "krw": 5000
-    },
-    {
-      "gold": 120,
-      "krw": 10000
-    }
-  ],
   "grainPerGold": 20,
   "materialsPerGold": 1,
   "gachaGrades": [

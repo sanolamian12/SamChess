@@ -11,6 +11,7 @@
  * 화면이 같은 값을 적고 `satisfies`로 이 타입에 묶어, 본체가 값을 바꾸면 화면의 typecheck가 깨진다(2026-10-22).
  * 리터럴이 될 수 없는 값(엑셀에서 오는 분 · 계정마다 다른 마감)은 응답에 **시각으로** 싣는다(`UserDetail.autoResolveAt`).
  */
+import type { PayProviderId, ProductKind } from '@samchess/meta';
 import type {
   BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
 } from '@samchess/data';
@@ -27,6 +28,8 @@ export type {
 };
 // 이상 징후의 이름표 — 화면이 `Record<…>`로 묶는다(2026-11-12)
 export type { InvariantCode, LedgerGroup } from '@samchess/meta';
+// 결제 — 상품 종류 · 결제사 이름표(2026-12-20, meta `payment.ts`). 화면이 `Record<ProductKind, …>`로 묶는다
+export type { PayProviderId, ProductKind } from '@samchess/meta';
 
 /** 한 번에 걸 수 있는 가장 긴 정지(일) = 화면의 「영구」 — 리터럴 `36500` */
 export type BanDaysMax = typeof BAN_DAYS_MAX;
@@ -223,8 +226,8 @@ export interface UserDetail {
    */
   battleWins: number;
   /**
-   * 누적 결제(2026-11-13) — **결제 연동 전이라 언제나 `null`**이다(결제 기록 표가 아직 없다, `history/2026-09-25_현금결제연동_1차검토.md`).
-   * 화면은 `null`이면 「연동 전」을 띄운다. 결제 주문 표가 생기면 `readUser()` 한 곳에서 채운다.
+   * 누적 결제(2026-11-13 틀 · 2026-12-20 채움) — 결제 주문 표(`payment_orders`)에서 `readUser()` 한 곳이 낸다.
+   * `null`은 **주문 표가 아직 없는 DB**(운영에서 `db:migrate:prod` 전)일 때뿐이다 — 화면은 그때 「연동 전」을 띄운다.
    */
   payments: AdminPayments | null;
   /**
@@ -249,7 +252,10 @@ export interface AdminCityStatus {
  * 그 순간의 환율)을 함께 적어 두고 그 합을 낸다. 볼 때 오늘 환율로 바꾸지 않는다 — 같은 계정의 숫자가 날마다 흔들리고 매출 · 환불 계산과 어긋난다.
  */
 export interface AdminPayments {
-  /** KRW 환산 합(원) — 결제 시점에 적어 둔 주문별 KRW 금액의 합, 환불 뺌 */
+  /**
+   * KRW 환산 합(원) — 결제 시점에 적어 둔 주문별 KRW 금액의 합, 환불 뺌. **시험 결제(가짜 결제사 · 시험 키)는 합 · 건수 · 마지막 결제에서 뺀다**(2026-12-20).
+   * 원화가 아닌 결제는 아직 KRW를 안 적는다(기준 통화는 기획자 물음 — 본체 `docs/수익모델/로드맵.md` §5) — 그 결제는 `byCurrency`에만 보인다
+   */
   krw: number;
   /** 원래 통화별 합 — `currency`는 ISO 4217(`KRW` · `USD` · `AUD` …), `amount`는 그 통화의 최소 단위 */
   byCurrency: { currency: string; amount: number }[];
@@ -259,29 +265,42 @@ export interface AdminPayments {
   lastAt: string | null;
   /** 환불된 KRW 환산 합(원) — `krw`에서 이미 뺀 값 */
   refundedKrw: number;
-  /** 결제 내역 — 최근 것부터(「과금」 탭의 표). 확정 · 환불 · 실패를 다 싣는다 */
+  /** 시험 결제로 확정된 건수 — 합에서 뺀 것(개발 DB는 전부 이것이다) */
+  testCount: number;
+  /** 결제 내역 — 최근 50건(「과금」 탭의 표). 확정 · 환불 · 실패 · 아직 결제 안 한 주문을 다 싣는다 */
   recent: AdminPaymentRow[];
 }
 
-/** 결제 주문 한 줄 — 「과금」 탭의 표(2026-11-13, 결제 연동 전이라 아직 아무도 채우지 않는다) */
+/** 결제 주문 한 줄 — 「과금」 탭의 표(2026-11-13 틀 · 2026-12-20 `payment_orders` 한 줄) */
 export interface AdminPaymentRow {
   /** 우리 주문 번호 */
   orderId: string;
   /** 주문을 만든 시각 · 결제가 확정된 시각(아직이면 `null`) */
   createdAt: string;
   paidAt: string | null;
-  /** 금화 팩 id · 그 팩이 준 금화 */
+  /** 상품 id(meta `PRODUCTS` — `gold130` …) · 그 주문이 준(줄) 금화 */
   pack: string;
   gold: number;
+  /** 상품 종류 — `gold` · `stipend` · `starter` · `pass` · `skin`(지금 파는 것은 `gold`뿐, 2026-12-20) */
+  kind: ProductKind;
   /** 원래 통화(ISO 4217)와 그 최소 단위 금액 */
   currency: string;
   amount: number;
   /** 결제 시점에 고정한 KRW 금액(원) — 확정 전이면 `null` */
   krw: number | null;
-  /** 결제사(`toss` · `xsolla` · `google` · `apple` …)와 그쪽 거래 번호 */
-  provider: string;
+  /** 결제사(`fake` 가짜 · `stripe` Stripe Checkout, 2026-12-20)와 그쪽 증표(Stripe면 Checkout 세션 id `cs_…`) */
+  provider: PayProviderId;
   providerTxId: string | null;
+  /**
+   * 상태 — `paid`(결제됨 · 지급 전)는 DB에 머무는 상태가 아니다(지급과 확인이 한 트랜잭션). 지금은 아무도 안 낸다 —
+   * Stripe는 결제창을 만들 때 증표가 달려 「증표가 있다」로 결제됨을 가를 수 없어서다. 지급 전에 멈춘 주문은 `failCode`로 본다
+   */
   status: 'created' | 'paid' | 'granted' | 'refunded' | 'failed';
+  /**
+   * 까닭 — 실패면 `expired`(결제창 만료) · `checkout`(결제창을 못 만듦) · 결제사 코드, **아직 `created`인데 있으면 보류**
+   * (`mismatch:amount` · `mismatch:currency` · `mismatch:orderId` — 결제사가 말한 결제가 주문과 달라 지급하지 않았다)
+   */
+  failCode: string | null;
   /** 환불 시각 · 환불된 KRW — 없으면 `null` */
   refundedAt: string | null;
   refundedKrw: number | null;

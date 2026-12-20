@@ -61,7 +61,7 @@ async function post(path: string, body: unknown): Promise<PlayerProfile | null> 
  * 안 닿았으면 **그 칸이 빠진 계정이 돌아와 덮인다.** 「건물 관리」 안내를 듣고 곧장 [짓기]를 누르면 「들었다」가 사라졌다
  * (`tools/growth_ux.ts`가 잡았다). 계정 저장 큐와 같은 차례에 서는 것이다 — AI 대전 정산 전의 `drain()`과 같은 결.
  */
-async function send(path: string, body: unknown): Promise<unknown | null> {
+export async function send(path: string, body: unknown): Promise<unknown | null> {
   await pendingSave();
   let res: Response;
   try {

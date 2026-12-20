@@ -1,0 +1,168 @@
+/**
+ * **결제 라우트** (2026-12-20, 수익 모델 트랙 ③ · 설계안 §6-2) — 게임 API 안에 붙는다(새 Fastify 앱을 안 띄운다 — 요청 맥락 · 버거움 · 트래픽 훅이 이미 걸려 있다).
+ *
+ * | 길 | 하는 일 | 장부 |
+ * |---|---|---|
+ * | `GET /pay/config` | 결제를 받는가 · 결제사 · 시험인가(화면이 금화 카드를 켤지) | — |
+ * | `POST /pay/order` | 주문 만들기 → 결제창 주소. 금액은 상품 표에서 | 계정 안 바꿈 |
+ * | `POST /pay/confirm` | 돌아온 화면이 「내 주문 어떻게 됐나」 — 결제사에 직접 물어 지급 | 금화 |
+ * | `POST /pay/webhook/:provider` | 결제사의 알림 — 서명 확인 → 결제사에 다시 물어 지급 | 금화 |
+ * | `GET · POST /pay/fake/:orderId` | 가짜 결제창(개발 — 가짜 결제사일 때만) | 계정 안 바꿈 |
+ *
+ * **결제에는 로컬 폴백이 없다** — 화면은 서버에 못 닿으면 단추를 막고 말한다. **확정 · 웹훅은 점검 · 버거움 중에도 받는다**(돈이 이미 빠진
+ * 사람을 돌려보내지 않는다 — `overload.ts`의 층 4). 새 주문만 점검 30분 전부터 막는다.
+ * 돌아온 사람을 입장 대기열에서 빼 줄 필요는 없다 — Stripe Checkout은 결제창에서 이미 돈을 받고 돌아오며, 화면이 늦게 와도 웹훅이 지급한다.
+ */
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { PRODUCTS, maintenanceGate, onSale, productById } from '@samchess/meta';
+import { verifyToken } from '../auth.ts';
+import { outagesNow } from '../maintenance.ts';
+import { activeProvider, isFake } from './config.ts';
+import { fakeCheckoutPage } from './fake.ts';
+import { settleOrder } from './grant.ts';
+import { getProfile } from '../profileStore.ts';
+import type { SettleOutcome } from './grant.ts';
+import { failOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
+import { ProviderUnavailable } from './provider.ts';
+
+const refuse = (reply: FastifyReply, code: string, reason: string, params?: Record<string, number>) =>
+  reply.code(400).send({ error: reason, code, ...(params ? { params } : {}) });
+
+/** 확정 · 웹훅의 응답 — 화면이 읽는 모양 */
+function outcomeBody(o: SettleOutcome): Record<string, unknown> {
+  switch (o.kind) {
+    case 'granted': return { status: 'granted', gold: o.gold, profile: o.profile };
+    case 'already': return { status: 'granted', gold: o.gold, already: true, ...(o.profile ? { profile: o.profile } : {}) };
+    case 'pending': return { status: 'pending' };
+    case 'failed': return { status: 'failed', code: o.code };
+    case 'held': return { status: 'held' };
+    case 'noProfile': return { status: 'held' };
+  }
+}
+
+/** 화면이 돌아올 주소 — 운영은 정해 둔 게임 주소, 개발은 요청을 보낸 화면 */
+function webOrigin(origin: string | undefined): string | null {
+  const fixed = process.env['SAMCHESS_WEB_ORIGIN'];
+  if (fixed) return fixed.replace(/\/$/, '');
+  return origin && /^https?:\/\/[^/]+$/.test(origin) ? origin : null;
+}
+
+export function registerPayRoutes(root: FastifyInstance): void {
+  root.get('/pay/config', async () => {
+    const p = activeProvider();
+    return { enabled: p !== null, provider: p?.id ?? null, test: p?.test ?? false, products: PRODUCTS.filter((x) => onSale(x)).map((x) => x.id) };
+  });
+
+  root.post('/pay/order', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (req.body ?? {}) as { product?: unknown; locale?: unknown };
+    const product = typeof b.product === 'string' ? productById(b.product) : undefined;
+    if (!onSale(product)) return refuse(reply, 'pay.notOnSale', '지금 팔지 않는 상품입니다');
+    const provider = activeProvider();
+    if (!provider) return refuse(reply, 'pay.unavailable', '지금은 결제할 수 없습니다');
+    const gate = maintenanceGate(outagesNow(), Date.now());
+    if (!gate.ok) return refuse(reply, 'pay.maintenance', '곧 점검이 있어 지금은 결제할 수 없습니다', { min: Number(gate.params?.['min'] ?? 0) });
+    const origin = webOrigin(req.headers.origin);
+    if (!origin) return reply.code(400).send({ error: 'origin' });
+
+    const order = await insertOrder(user.uid, product, provider);
+    if (!order) return refuse(reply, 'pay.tooMany', '결제를 마치지 않은 주문이 많습니다. 잠시 뒤에 다시 해 주세요');
+    const q = `order=${encodeURIComponent(order.order_id)}`;
+    const self = `${req.protocol}://${req.headers.host ?? 'localhost'}`;
+    try {
+      const { txId, url } = await provider.checkout(order, { success: `${origin}/?pay=ok&${q}`, cancel: `${origin}/?pay=cancel&${q}`, self },
+        typeof b.locale === 'string' ? b.locale : null);
+      await setTxId(order.order_id, txId);
+      await recordPayEvent({ provider: provider.id, eventId: null, orderId: order.order_id, kind: 'checkout', body: { txId }, outcome: 'created' });
+      return { orderId: order.order_id, url };
+    } catch (e) {
+      if (!(e instanceof ProviderUnavailable)) throw e;
+      req.log.error(e, `[pay] 결제창을 못 만들었다 — ${order.order_id}`);
+      await failOrder(order.order_id, 'checkout');
+      await recordPayEvent({ provider: provider.id, eventId: null, orderId: order.order_id, kind: 'checkout', body: { error: e.message }, outcome: 'error:checkout' });
+      return refuse(reply, 'pay.unavailable', '지금은 결제할 수 없습니다');
+    }
+  });
+
+  root.post('/pay/confirm', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const orderId = (req.body as { order?: unknown } | null)?.order;
+    const order = typeof orderId === 'string' ? await readOrder(orderId) : null;
+    // 남의 주문은 「없다」와 같게 — 있는지 없는지도 알려 주지 않는다
+    if (!order || order.uid !== user.uid) return reply.code(404).send({ error: 'no order' });
+    // 이미 지급됐으면 결제사에 다시 묻지 않는다 — 같은 응답(멱등)
+    if (order.status === 'granted') return outcomeBody({ kind: 'already', profile: await getProfile(user.uid), gold: order.gold });
+    const provider = activeProvider();
+    if (!provider || provider.id !== order.provider) return outcomeBody({ kind: 'pending' });
+    let paid;
+    try {
+      paid = await provider.lookup(order);
+    } catch (e) {
+      if (!(e instanceof ProviderUnavailable)) throw e;
+      // 결제사가 잠깐 안 받는다 — 웹훅이 뒤에 지급한다. 화면은 「확인 중」
+      return { status: 'pending' };
+    }
+    const out = await settleOrder(order, paid);
+    await recordPayEvent({ provider: provider.id, eventId: null, orderId: order.order_id, kind: 'confirm', body: paid.raw, outcome: out.kind });
+    return outcomeBody(out);
+  });
+
+  // 웹훅 — 서명을 몸통 **원문**으로 확인해야 해서 JSON 파서를 이 범위에서만 「글자 그대로」로 바꾼다
+  root.register(async (app) => {
+    app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => done(null, body));
+    app.post('/pay/webhook/:provider', async (req, reply) => {
+      const which = (req.params as { provider: string }).provider;
+      const provider = activeProvider();
+      if (!provider || provider.id !== which) return reply.code(404).send({ error: 'no provider' });
+      const raw = typeof req.body === 'string' ? req.body : '';
+      let notice;
+      try {
+        notice = provider.parseWebhook(req.headers, raw, Date.now());
+      } catch {
+        notice = null;
+      }
+      // 서명이 틀렸다 — 결제사는 다시 보내지 않아도 된다(위조 · 낡은 비밀)
+      if (!notice) return reply.code(400).send({ error: 'signature' });
+      const order = notice.txId ? await readOrderByTx(provider.id, notice.txId) : null;
+      if (!order) {
+        await recordPayEvent({ provider: provider.id, eventId: notice.eventId, orderId: null, kind: 'webhook', body: notice.body, outcome: 'noop' });
+        return { received: true };
+      }
+      // 몸통은 안 믿는다 — 결제사에 다시 묻는다. 못 물으면 500 → 결제사가 다시 보낸다
+      const paid = await provider.lookup(order);
+      const out = await settleOrder(order, paid);
+      await recordPayEvent({ provider: provider.id, eventId: notice.eventId, orderId: order.order_id, kind: 'webhook', body: notice.body, outcome: out.kind });
+      return { received: true, status: out.kind };
+    });
+  });
+
+  // ── 가짜 결제창 (개발) ───────────────────────────────────────
+  root.get('/pay/fake/:orderId', async (req, reply) => {
+    const p = activeProvider();
+    const id = (req.params as { orderId: string }).orderId;
+    const s = isFake(p) ? p.session(id) : undefined;
+    if (!s) return reply.code(404).send({ error: 'no fake session' });
+    return reply.type('text/html; charset=utf-8').send(fakeCheckoutPage(id, s));
+  });
+
+  root.post('/pay/fake/:orderId', async (req, reply) => {
+    const p = activeProvider();
+    if (!isFake(p)) return reply.code(404).send({ error: 'no fake provider' });
+    const id = (req.params as { orderId: string }).orderId;
+    const b = (req.body ?? {}) as { action?: unknown; amount?: unknown };
+    const amount = typeof b.amount === 'number' && Number.isInteger(b.amount) ? b.amount : undefined;
+    const redirect = b.action === 'pay' ? p.pay(id, amount) : b.action === 'fail' ? p.fail(id) : p.cancelUrl(id);
+    if (!redirect) return reply.code(409).send({ error: '이미 끝난 결제창이다' });
+    return { redirect };
+  });
+}
+
+/** 관리자 · 도구가 주문 하나를 다시 마무리한다(결제사에 다시 묻고 지급) — 지금은 스모크만 */
+export async function recheckOrder(orderId: string): Promise<SettleOutcome | null> {
+  const order = await readOrder(orderId);
+  const provider = activeProvider();
+  if (!order || !provider || provider.id !== order.provider) return null;
+  return settleOrder(order, await provider.lookup(order));
+}

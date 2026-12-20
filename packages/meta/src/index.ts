@@ -49,6 +49,7 @@ export * from './mail.ts';
 export * from './system.ts';
 export * from './entry.ts';
 export * from './maintenance.ts';
+export * from './payment.ts';
 export * from './admin.ts';
 export * from './ledger.ts';
 export * from './adminRename.ts';

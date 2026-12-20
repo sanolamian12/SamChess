@@ -192,6 +192,12 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 장수 — 레벨업은 카드를 쓰고, 재설계는 쓴 카드를 돌려준다
   'POST /officer/levelup': ['level', 'surplus'],
   'POST /officer/respec': ['cards'],
+  // 결제 (2026-12-20, `server-api/src/pay/`) — 금화가 결제로 늘어나는 길은 확정 · 웹훅 둘이고, 둘 다 같은 `grantOrder()`를 부른다.
+  // 장부 줄의 `ref`는 `pay:{주문}`이다. 주문 만들기 · 가짜 결제창의 [결제하기]는 계정을 안 바꾼다
+  'POST /pay/order': [],
+  'POST /pay/confirm': ['gold'],
+  'POST /pay/webhook/:provider': ['gold'],
+  'POST /pay/fake/:orderId': [],
   // 개발용 — 운영에서 이 길로 바뀌면 언제나 징후다(`DEV_SOURCES`)
   'POST /dev/grant': ANY,
   // 서버 사이 — 대전 서버(Colyseus)가 부른다. 환불은 군량 · 들고 나간 아이템을 돌려준다

@@ -216,23 +216,14 @@ try {
   if (goldBtn.off > 2 || Math.abs(goldBtn.icLeft - goldBtn.inset) > 2 || goldBtn.sub) fail(`[금화 충전] — 글자 가운데에서 ${goldBtn.off.toFixed(1)}px · 아이콘 왼쪽 ${goldBtn.icLeft.toFixed(1)}px · 설명 ${goldBtn.sub}`);
   ok(`배너 셋 + [금화 충전] — 글자 가운데(±${goldBtn.off.toFixed(1)}px) · 아이콘 왼쪽(${goldBtn.icLeft.toFixed(0)}px)`);
 
-  step('금화 구매 — 상품 카드를 누르면 「구매 완료」 축하 화면(2026-11-20, 결제 전에는 개발용 지급이 켜졌을 때만)');
+  // 누르면 결제사 결제창으로 페이지를 떠난다(2026-12-20 결제) — 결제 → 돌아옴 → 축하의 한 바퀴는 결제 쪽 도구가 본다
+  // (서버는 `npm run smoke:pay`, 화면의 「구매 완료」는 `tools/celebrate_gallery.ts`가 돌아온 길로 띄운다). 여기서는 카드가 상품 표 그대로인지만
+  step('금화 충전 — 상품 카드 여섯이 상품 표(meta PRODUCTS) 그대로, 결제를 받는 서버면 눌린다');
   await page.click('[data-action="openGold"]');
   await page.waitForSelector('.mkt-pack[data-pack="0"]', { timeout: 5_000 });
-  if (await page.isEnabled('.mkt-pack[data-pack="0"]')) {
-    const before = Number(await page.getAttribute('[data-field="goldStatus"] [data-field="gold"]', 'data-gold'));
-    const packGold = Number(await page.getAttribute('.mkt-pack[data-pack="0"]', 'data-gold'));
-    await page.click('.mkt-pack[data-pack="0"]');
-    await page.waitForSelector('[data-modal="goldDone"]', { timeout: 8_000 });
-    await page.waitForTimeout(1_500);   // 섬광 · 주머니 쾅이 끝난 뒤
-    await shot('gold-done');
-    const got = Number(await page.getAttribute('[data-modal="goldDone"] [data-gold]', 'data-gold'));
-    const have = Number(await page.getAttribute('[data-modal="goldDone"] [data-field="goldHave"]', 'data-gold'));
-    if (got !== packGold || have !== before + packGold) fail(`구매 완료 — 받은 ${got}(상품 ${packGold}) · 보유 ${before} → ${have}`);
-    await page.click('[data-modal="goldDone"] [data-action="doneOk"]');
-    await page.waitForSelector('.cel-back[data-leaving]', { state: 'detached', timeout: 5_000 });
-    ok(`금화 ${packGold} → 「구매 완료」 · 보유 ${before} → ${have} · 화면을 눌러 닫힘`);
-  } else ok('개발용 지급이 꺼진 서버 — 금화 상품은 눌리지 않는다(결제 전)');
+  const packs = await page.$$eval('.mkt-pack[data-product]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
+  if (packs.join(' ') !== 'gold35:3000 gold60:5000 gold130:10000 gold280:20000 gold450:30000 gold800:50000') fail(`금화 카드 — ${packs.join(' ')}`);
+  ok(`금화 카드 여섯 — ${(await page.isEnabled('.mkt-pack[data-pack="0"]')) ? '결제를 받는 서버(눌린다)' : '결제를 안 받는 서버(꺼짐)'}`);
   await page.click('[data-action="backHome"]');
   await page.waitForSelector('[data-banner="goods"]', { timeout: 5_000 });
 

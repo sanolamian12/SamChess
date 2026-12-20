@@ -31,7 +31,11 @@ import {
 import type { GuideScreen, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
-import { devGrantOnServer, devGrantsEnabled } from '../meta/city.ts';
+import { PRODUCTS } from '@samchess/meta';
+import { clearPayReturn, confirmOrder, createOrder, payConfig } from '../meta/pay.ts';
+import type { PayReturn } from '../meta/pay.ts';
+import { errorText } from '../i18n/reason.ts';
+import { offlineSay } from '../meta/storage.ts';
 import { Celebrate } from './Celebrate.tsx';
 import { BusyVeil } from './BusyVeil.tsx';
 import { placeBackdrop } from './backdrop.ts';
@@ -67,34 +71,38 @@ const TITLE: Record<View, string> = {
 };
 
 /**
- * 금화 상품 여섯 — 싼 것부터, 한 줄에 셋씩 두 줄 (2026-11-13 기획자, 값은 2026-12-07 기획자 — ₩3,000 35 · ₩5,000 60 · ₩10,000 130 ·
- * ₩20,000 280 · ₩30,000 450 · ₩50,000 800). 그림은 **자리마다** 받은 주머니 여섯을 그대로 쓴다(`art` — `market/pack-{원래 금화}.png`,
+ * 금화 상품 여섯의 **그림 · 붓 획** — 싼 것부터, 한 줄에 셋씩 두 줄 (2026-11-13 기획자). 가격 · 금화는 상품 표(meta `PRODUCTS`)에서 읽는다
+ * (2026-12-20 결제 — 서버가 주문 금액을 그 표에서 정한다. 값은 2026-12-07 기획자). 그림은 **자리마다** 받은 주머니 여섯을 그대로 쓴다(`art` — `market/pack-{원래 금화}.png`,
  * `tools/build_market.py`의 `GOLD_PACKS` ← `assets/icons/new/pack-{금화}-{가격}KRW`; 그림 이름의 수는 옛 값이라 지금 상품과 다르다).
  * 가격 띠의 붓 획은 컬렉션 시대 칩과 같은 그림(`ui/era-stroke-b-{n}.png`, `tools/build_ui.py`의 `ERA_STROKE_COLORS`) —
  * 옥색 · 청회색 · 쪽빛 · 짙은 자주 · 녹슨 갈색 · 주홍(금은 금빛 글자가 묻혀 뺐다).
- *
- * ⚠ **임시로 화면에 적어 둔 표다.** 정본은 `economy.json`의 `goldPacks`인데 아직 옛 셋(10 · 60 · 120)뿐이다 —
- * 결제를 붙일 때 이 여섯 줄을 그쪽으로 옮기고 여기를 `ECONOMY.goldPacks`로 되돌린다.
  */
-const GOLD_SHOP = [
-  { gold: 35, krw: 3000, stroke: 5, art: 10 },
-  { gold: 60, krw: 5000, stroke: 3, art: 35 },
-  { gold: 130, krw: 10000, stroke: 7, art: 70 },
-  { gold: 280, krw: 20000, stroke: 6, art: 150 },
-  { gold: 450, krw: 30000, stroke: 2, art: 320 },
-  { gold: 800, krw: 50000, stroke: 4, art: 500 },
-] as const;
-/** 가격 — 환율은 아직 안 따진다. 원화 그대로 「₩1,000」(언어와 무관하게 같은 꼴) */
-const krwText = (krw: number): string => `₩${krw.toLocaleString('en-US')}`;
+const PACK_LOOK: Record<string, { stroke: number; art: number }> = {
+  gold35: { stroke: 5, art: 10 },
+  gold60: { stroke: 3, art: 35 },
+  gold130: { stroke: 7, art: 70 },
+  gold280: { stroke: 6, art: 150 },
+  gold450: { stroke: 2, art: 320 },
+  gold800: { stroke: 4, art: 500 },
+};
+const GOLD_SHOP = PRODUCTS.filter((p) => p.kind === 'gold').map((p) => ({ ...p, ...(PACK_LOOK[p.id] ?? { stroke: 5, art: 10 }) }));
+/**
+ * 가격 — 기준 통화 그대로(언어와 무관하게 같은 꼴, 원화면 「₩1,000」). 나라 통화로 바꿔 보여 주는 것은 결제사의 결제창이 한다
+ * (Stripe Adaptive Pricing) — 화면이 환율을 셈하면 결제 금액과 갈린다
+ */
+const priceText = (p: { currency: string; amount: number }): string =>
+  p.currency === 'KRW' ? `₩${p.amount.toLocaleString('en-US')}` : `${p.currency} ${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 
-export function MarketScreen({ profile, onBack, onChange }: {
+export function MarketScreen({ profile, onBack, onChange, payReturn }: {
   profile: PlayerProfile;
   /** 「도시로」 */
   onBack: () => void;
   onChange: (next: PlayerProfile) => void;
+  /** 결제창에서 돌아왔다(2026-12-20) — 금화 충전 판으로 열고 그 주문을 확정한다 */
+  payReturn?: PayReturn | null;
 }): React.JSX.Element {
   useLang();
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>(payReturn ? 'gold' : 'home');
   const { busy, note, setNote, run } = useServerCall(onChange);
   /** 방금 받은 금화 — 「구매 완료」 축하 화면을 띄운다(금화 구매만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
   const [bought, setBought] = useState<number | null>(null);
@@ -119,11 +127,60 @@ export function MarketScreen({ profile, onBack, onChange }: {
 
   /** 팝업이 뜰 자리 — 화면(`.scr`) 그 자체(`market/parts.tsx`의 `Layer` 참조) */
   const [layer, setLayer] = useState<HTMLElement | null>(null);
-  /** 금화 상품 카드는 결제가 붙기 전까지 **`SAMCHESS_DEV_GRANTS=1`일 때만** 눌린다(그 금화를 개발용 지급으로 준다) */
-  const [devOpen, setDevOpen] = useState(false);
+  /**
+   * 금화 상품 카드는 **서버가 결제를 받을 때만** 눌린다 (2026-12-20 — 그전에는 개발용 지급이 켜졌을 때만 눌려 그 금화를 지급했다).
+   * 개발 서버는 가짜 결제사(`server-api/src/pay/fake.ts`)로 같은 흐름을 지난다
+   */
+  const [payOpen, setPayOpen] = useState(false);
   useEffect(() => {
     let alive = true;
-    void devGrantsEnabled().then((on) => { if (alive) setDevOpen(on); });
+    void payConfig().then((c) => { if (alive) setPayOpen(c.enabled); });
+    return () => { alive = false; };
+  }, []);
+  /** 결제창으로 가는 중 · 돌아와 확정하는 중 — 가리개를 띄우고 카드를 막는다 */
+  const [paying, setPaying] = useState(false);
+  const buy = (productId: string): void => {
+    if (paying || busy) return;
+    setPaying(true);
+    setNote(null);
+    void createOrder(productId).then((o) => {
+      // 결제사 결제창으로 — 이 페이지를 떠난다. 돌아오면 앱이 처음부터 뜨고 `payReturn`으로 이 판에 온다
+      if (o) { window.location.assign(o.url); return; }
+      setNote(offlineSay());
+      setPaying(false);
+    }, (e: unknown) => { setNote(errorText(e)); setPaying(false); });
+  };
+  /**
+   * 결제창에서 돌아왔다 — 서버에 「내 주문 어떻게 됐나」. 결제사가 아직 확정 전이면(늦게 확정되는 결제 수단 · 웹훅이 먼저 못 옴)
+   * 몇 번 더 묻고, 그래도 아직이면 「확인 중」이라고 말한다(웹훅이 뒤에 지급한다). 창을 닫고 온 것은 말하지 않는다(빤한 것)
+   */
+  useEffect(() => {
+    if (!payReturn?.ok) { clearPayReturn(); return; }
+    const { orderId } = payReturn;
+    clearPayReturn();
+    let alive = true;
+    setPaying(true);
+    void (async () => {
+      try {
+        for (let i = 0; i < 5 && alive; i++) {
+          const r = await confirmOrder(orderId);
+          if (!alive) return;
+          if (!r) { setNote(offlineSay()); return; }
+          if (r.status === 'granted') {
+            if (r.profile) onChange(r.profile);
+            setBought(r.gold);
+            return;
+          }
+          if (r.status !== 'pending') { setNote(t(r.status === 'failed' ? 'say.pay.failed' : 'say.pay.held')); return; }
+          await new Promise((res) => setTimeout(res, 2_000));
+        }
+        if (alive) setNote(t('say.pay.pending'));
+      } catch (e) {
+        if (alive) setNote(errorText(e));
+      } finally {
+        if (alive) setPaying(false);
+      }
+    })();
     return () => { alive = false; };
   }, []);
 
@@ -178,14 +235,14 @@ export function MarketScreen({ profile, onBack, onChange }: {
                 {GOLD_SHOP.map((pack, i) => {
                   const { stroke } = pack;
                   return (
-                    // 결제가 붙기 전에는 **개발용 지급이 켜진 환경에서만** 눌린다 — 그 금화를 지급하고 「구매 완료」 축하 화면(2026-11-20 기획자).
-                    // 결제가 붙으면 결제 성공 자리에서 같은 `setBought`를 부른다
-                    <button key={pack.gold} type="button" className="mkt-pack" data-pack={i} data-gold={pack.gold} data-krw={pack.krw}
-                      data-action="buyGold" disabled={!devOpen || busy}
-                      onClick={() => run(() => devGrantOnServer({ gold: pack.gold }), () => setBought(pack.gold))}>
+                    // 누르면 결제사 결제창으로 간다(2026-12-20) — 돌아와 결제가 확정되면 「구매 완료」 축하 화면(2026-11-20 기획자)
+                    <button key={pack.id} type="button" className="mkt-pack" data-pack={i} data-product={pack.id} data-gold={pack.gold}
+                      data-currency={pack.price.currency} data-amount={pack.price.amount}
+                      data-action="buyGold" disabled={!payOpen || busy || paying}
+                      onClick={() => buy(pack.id)}>
                       <img className="mkt-pack-art" src={`market/pack-${pack.art}.png`} alt="" />
                       <span className="mkt-pack-name"><GameIcon name="res-gold" label={t('market.gold')} />{pack.gold}</span>
-                      <span className="mkt-pack-price" data-stroke={stroke}>{krwText(pack.krw)}</span>
+                      <span className="mkt-pack-price" data-stroke={stroke}>{priceText(pack.price)}</span>
                     </button>
                   );
                 })}
@@ -218,7 +275,7 @@ export function MarketScreen({ profile, onBack, onChange }: {
 
       </LayerContext.Provider>
 
-      <BusyVeil busy={busy} scene="market" />
+      <BusyVeil busy={busy || paying} scene="market" />
     </ScreenChrome>
   );
 }

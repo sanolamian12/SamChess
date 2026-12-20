@@ -41,6 +41,7 @@ import { enterAction, leaveAction } from './entry.ts';
 import { BUSY, busyReply, staleWhenBusy } from './overload.ts';
 import { closeFee, endWarFees, markFee, refundOrphans, warSeatOf } from './warFees.ts';
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
+import { registerPayRoutes } from './pay/routes.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
 } from './war.ts';
@@ -55,6 +56,9 @@ const refusal = (r: { reason: string; code?: string | undefined; params?: Reason
 export function registerRoutes(app: FastifyInstance): void {
   // 정지된 계정 → 403 account_banned (`verifyToken`이 던진다, `ban.ts`)
   registerBanReply(app);
+
+  // 결제 — 주문 · 확정 · 웹훅 · 가짜 결제창 (2026-12-20, `pay/routes.ts`)
+  registerPayRoutes(app);
 
   app.get('/profile', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);

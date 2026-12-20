@@ -80,7 +80,8 @@
     "look:gacha": "node --experimental-strip-types --env-file=.env tools/gacha_ux.ts",
     "look:battles": "node --experimental-strip-types --env-file=.env tools/battles_ux.ts",
     "look:system": "node --experimental-strip-types --env-file=.env tools/system_ux.ts",
-    "smoke:admin": "node --experimental-strip-types --env-file=.env tools/smoke_admin.ts"
+    "smoke:admin": "node --experimental-strip-types --env-file=.env tools/smoke_admin.ts",
+    "smoke:pay": "node --experimental-strip-types --env-file=.env tools/smoke_pay.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

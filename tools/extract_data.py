@@ -1282,11 +1282,8 @@ SKILL_SCRIPTS: dict[str, str] = {
 # ────────────────────────────────────────────────────────────────
 
 ECONOMY = {
-    "goldPacks": [
-        {"gold": 10, "krw": 1000},
-        {"gold": 60, "krw": 5000},
-        {"gold": 120, "krw": 10000},
-    ],
+    # 금화 꾸러미(옛 `goldPacks` — 10 · 60 · 120냥)는 2026-12-20에 걷었다. 상품 표의 정본은 `packages/meta/src/payment.ts`의 `PRODUCTS`
+    # (결제 서버가 주문 금액을 거기서 정한다 — 수익 모델 트랙 ③)
     "grainPerGold": 20,
     "materialsPerGold": 1,
     # 상점 가챠 — "계정별 유한 랜덤 어레이" (history/2026-08-21_트랙9_가격정책_초안.md §4).

@@ -1,0 +1,156 @@
+/**
+ * 결제 어댑터 — Stripe 웹훅 서명 · 세션 해석 · 결제창 몸통 · 부팅 검사 · 가짜 결제창 (2026-12-20, `src/pay/`).
+ * DB가 필요한 것(두 번 지급 막기 · 한 트랜잭션)은 `npm run smoke:pay`가 진짜 Postgres로 본다.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createHmac } from 'node:crypto';
+import {
+  STRIPE_SIGNATURE_TOLERANCE_S, checkoutForm, sessionToPayment, signStripePayload, stripeConfigFrom, stripeLocale, stripeNotice, stripeProvider,
+  verifyStripeSignature,
+} from '../src/pay/stripe.ts';
+import { payProblems, payProviderChoice } from '../src/pay/config.ts';
+import { FAKE_WEBHOOK_SECRET, fakeProvider } from '../src/pay/fake.ts';
+import type { OrderRow } from '../src/pay/provider.ts';
+
+const SECRET = 'whsec_test_secret';
+const NOW = Date.UTC(2026, 11, 20, 0, 0, 0);
+const BODY = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', data: { object: { id: 'cs_test_1', object: 'checkout.session' } } });
+
+const order = (over: Partial<OrderRow> = {}): OrderRow => ({
+  order_id: 'sc_abc', uid: '00000000-0000-0000-0000-000000000000', product_id: 'gold130', kind: 'gold', gold: 130,
+  currency: 'KRW', amount: 10_000, provider: 'stripe', provider_tx_id: 'cs_test_1', status: 'created', fail_code: null, test: true, ...over,
+});
+
+describe('Stripe 웹훅 서명', () => {
+  it('맞는 서명은 받는다', () => {
+    assert.equal(verifyStripeSignature(signStripePayload(BODY, SECRET, NOW), BODY, SECRET, NOW), true);
+  });
+  it('몸통이 한 글자라도 다르면 · 비밀이 다르면 거절', () => {
+    const h = signStripePayload(BODY, SECRET, NOW);
+    assert.equal(verifyStripeSignature(h, BODY.replace('cs_test_1', 'cs_test_2'), SECRET, NOW), false);
+    assert.equal(verifyStripeSignature(h, BODY, 'whsec_other', NOW), false);
+  });
+  it('5분보다 오래된 서명(재전송 공격)은 거절, 5분 안은 받는다', () => {
+    const h = signStripePayload(BODY, SECRET, NOW);
+    assert.equal(verifyStripeSignature(h, BODY, SECRET, NOW + (STRIPE_SIGNATURE_TOLERANCE_S + 1) * 1000), false);
+    assert.equal(verifyStripeSignature(h, BODY, SECRET, NOW + (STRIPE_SIGNATURE_TOLERANCE_S - 1) * 1000), true);
+  });
+  it('v1이 여럿이면(비밀을 바꾸는 중) 하나만 맞아도 · 칸 순서와 모르는 칸(v0)에 기대지 않는다', () => {
+    const t = Math.floor(NOW / 1000);
+    const good = createHmac('sha256', SECRET).update(`${t}.${BODY}`).digest('hex');
+    assert.equal(verifyStripeSignature(`v0=dead,v1=${'0'.repeat(64)},v1=${good},t=${t}`, BODY, SECRET, NOW), true);
+  });
+  it('머리가 없거나 · t가 없거나 · v1이 없으면 거절', () => {
+    assert.equal(verifyStripeSignature(undefined, BODY, SECRET, NOW), false);
+    assert.equal(verifyStripeSignature('v1=abc', BODY, SECRET, NOW), false);
+    assert.equal(verifyStripeSignature(`t=${Math.floor(NOW / 1000)}`, BODY, SECRET, NOW), false);
+  });
+  it('어댑터 — 서명이 틀리면 null, 맞으면 세션 id만 꺼낸다', () => {
+    const p = stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET })!);
+    assert.equal(p.parseWebhook({ 'stripe-signature': 't=1,v1=00' }, BODY, NOW), null);
+    const n = p.parseWebhook({ 'stripe-signature': signStripePayload(BODY, SECRET, NOW) }, BODY, NOW);
+    assert.deepEqual({ eventId: n?.eventId, type: n?.type, txId: n?.txId }, { eventId: 'evt_1', type: 'checkout.session.completed', txId: 'cs_test_1' });
+    // 결제와 무관한 사건은 받기만 한다
+    assert.equal(stripeNotice(JSON.stringify({ id: 'evt_2', type: 'charge.refunded', data: { object: { id: 'ch_1', object: 'charge' } } })).txId, null);
+  });
+});
+
+describe('Checkout 세션 → 결제', () => {
+  it('complete + paid = 결제됨, 금액은 세금 전(amount_subtotal), 통화는 대문자로', () => {
+    const p = sessionToPayment({ status: 'complete', payment_status: 'paid', amount_subtotal: 10_000, currency: 'krw', client_reference_id: 'sc_abc' });
+    assert.deepEqual({ s: p.status, a: p.amount, c: p.currency, o: p.orderId }, { s: 'paid', a: 10_000, c: 'KRW', o: 'sc_abc' });
+  });
+  it('complete + unpaid(늦게 확정되는 결제 수단) · open = 아직', () => {
+    assert.equal(sessionToPayment({ status: 'complete', payment_status: 'unpaid' }).status, 'pending');
+    assert.equal(sessionToPayment({ status: 'open', payment_status: 'unpaid' }).status, 'pending');
+  });
+  it('expired = 실패(만료)', () => {
+    const p = sessionToPayment({ status: 'expired', payment_status: 'unpaid' });
+    assert.deepEqual([p.status, p.failCode], ['failed', 'expired']);
+  });
+});
+
+describe('결제창 몸통', () => {
+  const urls = { success: 'https://game/?pay=ok', cancel: 'https://game/?pay=cancel', self: 'https://api' };
+  it('금액 · 통화는 주문의 것, 주문 번호를 결제사에 맡긴다, 30분 넘게 열어 둔다', () => {
+    const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x' })!;
+    const f = checkoutForm(cfg, order(), urls, 'ko', NOW);
+    assert.equal(f.get('mode'), 'payment');
+    assert.equal(f.get('line_items[0][price_data][currency]'), 'krw');
+    assert.equal(f.get('line_items[0][price_data][unit_amount]'), '10000');
+    assert.equal(f.get('client_reference_id'), 'sc_abc');
+    assert.equal(f.get('locale'), 'ko');
+    assert.ok(Number(f.get('expires_at')) - NOW / 1000 > 30 * 60);
+    assert.equal(f.get('managed_payments[enabled]'), null);
+  });
+  it('Managed Payments · 미리 만든 Price id', () => {
+    const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_MANAGED_PAYMENTS: '1', STRIPE_PRICES: '{"gold130":"price_123"}' })!;
+    const f = checkoutForm(cfg, order(), urls, 'mn', NOW);
+    assert.equal(f.get('managed_payments[enabled]'), 'true');
+    assert.equal(f.get('line_items[0][price]'), 'price_123');
+    assert.equal(f.get('line_items[0][price_data][unit_amount]'), null);
+    // 몽골어는 Stripe 목록에 없다 — 브라우저 언어로
+    assert.equal(f.get('locale'), 'auto');
+  });
+  it('게임 언어 → 결제창 언어', () => {
+    assert.deepEqual(['ko', 'pt_BR', 'zh_Hant', 'mn', null].map(stripeLocale), ['ko', 'pt-BR', 'zh-TW', 'auto', 'auto']);
+  });
+  it('시험 키면 시험 결제', () => {
+    assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x' })!).test, true);
+    assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_live_x' })!).test, false);
+    assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'rk_test_x' })!).test, true);
+  });
+});
+
+describe('어느 결제사로 뜨나 · 운영에서 안 뜨는 설정', () => {
+  it('비우면 개발은 가짜, 운영은 꺼짐', () => {
+    assert.equal(payProviderChoice({}), 'fake');
+    assert.equal(payProviderChoice({ SAMCHESS_ENV: 'production' }), 'off');
+    assert.equal(payProviderChoice({ SAMCHESS_PAY_PROVIDER: 'toss' }), null);
+  });
+  it('운영에서 가짜 결제사면 안 뜬다', () => {
+    assert.equal(payProblems({ SAMCHESS_ENV: 'production', SAMCHESS_PAY_PROVIDER: 'fake' }).length, 1);
+    assert.deepEqual(payProblems({ SAMCHESS_PAY_PROVIDER: 'fake' }), []);
+  });
+  it('Stripe — 키 · 웹훅 비밀이 없으면 안 뜬다', () => {
+    assert.equal(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe' }).length, 1);
+    assert.equal(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x' }).length, 1);
+    assert.deepEqual(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET }), []);
+  });
+  it('운영에서 Stripe 시험 키는 따로 허락해야 뜬다', () => {
+    const base = { SAMCHESS_ENV: 'production', SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_WEBHOOK_SECRET: SECRET };
+    assert.equal(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x' }).length, 1);
+    assert.deepEqual(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x', SAMCHESS_PAY_TEST_OK: '1' }), []);
+    assert.deepEqual(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_live_x' }), []);
+  });
+});
+
+describe('가짜 결제사', () => {
+  const urls = { success: 'http://g/?pay=ok', cancel: 'http://g/?pay=cancel', self: 'http://api' };
+  it('결제창 → [결제하기] → 결제됨, 두 번은 못 누른다', async () => {
+    const p = fakeProvider();
+    const { url, txId } = await p.checkout(order({ provider: 'fake' }), urls, null);
+    assert.equal(url, 'http://api/pay/fake/sc_abc');
+    assert.equal((await p.lookup(order({ provider: 'fake', provider_tx_id: txId }))).status, 'pending');
+    assert.equal(p.pay('sc_abc'), urls.success);
+    assert.equal(p.pay('sc_abc'), null);
+    const paid = await p.lookup(order({ provider: 'fake' }));
+    assert.deepEqual([paid.status, paid.amount, paid.orderId], ['paid', 10_000, 'sc_abc']);
+  });
+  it('금액을 바꿔 결제(위조 흉내) · 실패', async () => {
+    const p = fakeProvider();
+    await p.checkout(order({ provider: 'fake' }), urls, null);
+    p.pay('sc_abc', 1_000);
+    assert.equal((await p.lookup(order({ provider: 'fake' }))).amount, 1_000);
+    const q = fakeProvider();
+    await q.checkout(order({ provider: 'fake' }), urls, null);
+    assert.equal(q.fail('sc_abc'), urls.cancel);
+    assert.equal((await q.lookup(order({ provider: 'fake' }))).status, 'failed');
+  });
+  it('웹훅은 Stripe와 같은 서명으로', () => {
+    const p = fakeProvider();
+    assert.equal(p.parseWebhook({ 'stripe-signature': signStripePayload(BODY, SECRET, NOW) }, BODY, NOW), null);
+    assert.equal(p.parseWebhook({ 'stripe-signature': signStripePayload(BODY, FAKE_WEBHOOK_SECRET, NOW) }, BODY, NOW)?.txId, 'cs_test_1');
+  });
+});
