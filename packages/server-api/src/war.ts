@@ -27,6 +27,7 @@ import { pool } from './db.ts';
 import { BEGIN } from './dbOptions.ts';
 import { getProfile } from './profileStore.ts';
 import { maintenanceNotice } from './maintenance.ts';
+import { deliverStipendGold } from './stipendMail.ts';
 
 export type WarAction<T> =
   | ({ ok: true } & T)
@@ -142,6 +143,8 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
       [uid, new Date(nowMs), busy, tutorial, SEAT_HOLD_MS / 1000],
     );
     const seated = r.rows[0]?.seated ?? false;
+    // 녹봉 매일 금화(2026-12-20, `stipendMail.ts`) — 그날 처음 본 순간 우편 한 통. 못 보내도 핑은 그대로(다음 핑이 다시 본다)
+    await deliverStipendGold(uid, nowMs).catch((e: unknown) => console.warn('녹봉 우편 실패 — 다음 핑에', e instanceof Error ? e.message : e));
     return { war: await deliveredWar(uid, busy, nowMs), seated, maintenance: maintenanceNotice(nowMs) };
   } catch (e) {
     console.warn('접속 핑 처리 실패 — 게임은 그대로', e instanceof Error ? e.message : e);

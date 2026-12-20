@@ -222,8 +222,16 @@ try {
   await page.click('[data-action="openGold"]');
   await page.waitForSelector('.mkt-pack[data-pack="0"]', { timeout: 5_000 });
   const packs = await page.$$eval('.mkt-pack[data-product]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
-  if (packs.join(' ') !== 'gold35:3000 gold60:5000 gold130:10000 gold280:20000 gold450:30000 gold800:50000') fail(`금화 카드 — ${packs.join(' ')}`);
+  // USD 센트(2026-12-20 결정 21)
+  if (packs.join(' ') !== 'gold35:199 gold60:349 gold130:699 gold280:1399 gold450:2099 gold800:3499') fail(`금화 카드 — ${packs.join(' ')}`);
   ok(`금화 카드 여섯 — ${(await page.isEnabled('.mkt-pack[data-pack="0"]')) ? '결제를 받는 서버(눌린다)' : '결제를 안 받는 서버(꺼짐)'}`);
+  // 둘째 쪽 — 녹봉 · 명장 초빙(2026-12-20 ④⑤)
+  await page.click('.mkt-charge .page-arrow[data-dir="next"]');
+  await page.waitForSelector('.mkt-offer[data-product="stipend30"]', { timeout: 5_000 });
+  const offers = await page.$$eval('.mkt-offer[data-product]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
+  if (offers.join(' ') !== 'stipend30:499 starter:199') fail(`녹봉 · 명장 초빙 카드 — ${offers.join(' ')}`);
+  await shot('gold-offers');
+  ok('둘째 쪽 — 녹봉 US$4.99 · 명장 초빙 US$1.99');
   await page.click('[data-action="backHome"]');
   await page.waitForSelector('[data-banner="goods"]', { timeout: 5_000 });
 

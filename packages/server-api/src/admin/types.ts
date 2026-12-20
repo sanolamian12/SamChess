@@ -83,7 +83,7 @@ export interface AdminUser {
 
 /**
  * `GET /admin/me` — 화면은 `permissions`로 단추를 감추거나 잠근다(**막는 것은 서버다**).
- * `cs`는 주는 양에 상한이 걸리는 역할일 때만 — 한 번 상한 · 하루 상한 · 오늘(KST) 이미 준 양(지급 + 우편 보상).
+ * `cs`는 주는 양에 상한이 걸리는 역할일 때만 — 한 번 상한 · 하루 상한 · 오늘(UTC) 이미 준 양(지급 + 우편 보상).
  */
 export interface AdminMe extends AdminUser {
   permissions: AdminPermission[];
@@ -118,7 +118,7 @@ export interface Stats {
 }
 
 /**
- * `GET /admin/stats/trend?days=30`(7 ~ 90) — 시험 계정 제외, 하루는 KST. 대전 수와 그날 대전한 계정 수는 대전 이력(계정당 최근 200판)에서,
+ * `GET /admin/stats/trend?days=30`(7 ~ 90) — 시험 계정 제외, 하루는 UTC. 대전 수와 그날 대전한 계정 수는 대전 이력(계정당 최근 200판)에서,
  * **일별 접속자(`actives`)는 게임 API의 접속 기록(`daily_active`, 2026-10-22~)**에서 센다.
  */
 export interface Trend {
@@ -231,10 +231,37 @@ export interface UserDetail {
    */
   payments: AdminPayments | null;
   /**
+   * 녹봉 · 개간기 · 명장 초빙(2026-12-20, 수익 모델 ④⑤ — 본체 meta `stipend.ts`). 게임과 같은 함수가 낸 값이라 화면이 「14일 · 30일」을 다시 적지 않는다.
+   * 도시를 안 만들었으면 `null`
+   */
+  stipend: AdminStipendStatus | null;
+  /**
    * 도시 — 증축 조건 · 건물을 짓는 도시 레벨(2026-11-13, 「도시」 탭 — 남은 건설 기회는 2026-11-23에 없어졌다). 게임과 같은 함수(`upgradeChecklist`)가
    * 낸 값이라 화면이 규칙을 다시 짓지 않는다. 도시를 안 만들었으면 `null`
    */
   city: AdminCityStatus | null;
+}
+
+/** `UserDetail.stipend` — 시각은 전부 ms */
+export interface AdminStipendStatus {
+  /** 농지가 왜 그 속도인가 — `reclaim` 개간기 · `stipend` 녹봉 · `idle` 일꾼이 쉰다(시간당 1) */
+  farmMode: 'reclaim' | 'stipend' | 'idle';
+  /** 지금 시간당 군량(게임의 `grainPerHour`) · 농지가 제대로 돌 때의 값(`farmRate`) */
+  grainPerHour: number;
+  farmRate: number;
+  /** 가입 시각(첫 정산이 찍는다) · 개간기 끝 — 아직 안 찍혔으면 `null` */
+  joinedAt: number | null;
+  reclaimEndsAt: number | null;
+  /** 녹봉 끝 시각(한 번도 안 샀으면 `null`) · 남은 날 · 산 30일권 수 · 매일 금화를 마지막으로 받은 날(UTC) */
+  until: number | null;
+  daysLeft: number;
+  passes: number;
+  goldDay: string | null;
+  /** 매월 채움을 한 달(UTC `YYYY-MM`) */
+  refillMonth: string | null;
+  /** 명장 초빙을 받은 시각(안 받았으면 `null`) · 남은 지정권(등급 → 수) */
+  starterAt: number | null;
+  pickTickets: Partial<Record<'S' | 'A' | 'B' | 'C' | 'D' | 'E', number>>;
 }
 
 /** `UserDetail.city` */
@@ -246,25 +273,26 @@ export interface AdminCityStatus {
 }
 
 /**
- * 한 계정의 누적 결제 — 결제가 **확정되어 금화가 들어간** 주문만, 환불은 뺀다. 금액은 전부 **정수 최소 단위**(원 · 센트).
+ * 한 계정의 누적 결제 — 결제가 **확정되어 금화가 들어간** 주문만, 환불은 뺀다. 금액은 전부 **정수 최소 단위**(센트).
  *
- * **KRW 환산은 결제 시점에 고정한다** (2026-11-13 기획자 확정) — 주문마다 결제가 확정되는 순간의 KRW 금액(결제사가 준 정산 금액, 없으면
- * 그 순간의 환율)을 함께 적어 두고 그 합을 낸다. 볼 때 오늘 환율로 바꾸지 않는다 — 같은 계정의 숫자가 날마다 흔들리고 매출 · 환불 계산과 어긋난다.
+ * **환산 통화는 AUD(정산 통화)이고 결제 시점에 고정한다** (2026-11-13 기획자 확정 · 2026-12-20 결정 22 — 그전 KRW) — 주문마다 결제가 확정되는 순간
+ * 결제사가 우리 계좌 통화로 바꾼 금액(Stripe 잔액 거래의 `amount`, 수수료 전)을 함께 적어 두고 그 합을 낸다. 볼 때 오늘 환율로 바꾸지 않는다 —
+ * 같은 계정의 숫자가 날마다 흔들리고 매출 · 환불 계산과 어긋난다.
  */
 export interface AdminPayments {
   /**
-   * KRW 환산 합(원) — 결제 시점에 적어 둔 주문별 KRW 금액의 합, 환불 뺌. **시험 결제(가짜 결제사 · 시험 키)는 합 · 건수 · 마지막 결제에서 뺀다**(2026-12-20).
-   * 원화가 아닌 결제는 아직 KRW를 안 적는다(기준 통화는 기획자 물음 — 본체 `docs/수익모델/로드맵.md` §5) — 그 결제는 `byCurrency`에만 보인다
+   * AUD 환산 합(센트) — 결제 시점에 적어 둔 주문별 AUD 금액의 합, 환불 뺌. **시험 결제(가짜 결제사 · 시험 키)는 합 · 건수 · 마지막 결제에서 뺀다**(2026-12-20).
+   * 결제사가 AUD 금액을 아직 안 준 주문은 합에서 빠진다(`byCurrency`에는 보인다)
    */
-  krw: number;
+  aud: number;
   /** 원래 통화별 합 — `currency`는 ISO 4217(`KRW` · `USD` · `AUD` …), `amount`는 그 통화의 최소 단위 */
   byCurrency: { currency: string; amount: number }[];
   /** 확정된 결제 건수(환불된 것 빼고) */
   count: number;
   /** 마지막 결제 시각 — 없으면 `null` */
   lastAt: string | null;
-  /** 환불된 KRW 환산 합(원) — `krw`에서 이미 뺀 값 */
-  refundedKrw: number;
+  /** 환불된 AUD 환산 합(센트) — `aud`에서 이미 뺀 값 */
+  refundedAud: number;
   /** 시험 결제로 확정된 건수 — 합에서 뺀 것(개발 DB는 전부 이것이다) */
   testCount: number;
   /** 결제 내역 — 최근 50건(「과금」 탭의 표). 확정 · 환불 · 실패 · 아직 결제 안 한 주문을 다 싣는다 */
@@ -281,13 +309,15 @@ export interface AdminPaymentRow {
   /** 상품 id(meta `PRODUCTS` — `gold130` …) · 그 주문이 준(줄) 금화 */
   pack: string;
   gold: number;
-  /** 상품 종류 — `gold` · `stipend` · `starter` · `pass` · `skin`(지금 파는 것은 `gold`뿐, 2026-12-20) */
+  /** 상품 종류 — `gold` · `stipend` · `starter` · `pass` · `skin`(지금 파는 것은 `gold` · `stipend` · `starter`, 2026-12-20) */
   kind: ProductKind;
   /** 원래 통화(ISO 4217)와 그 최소 단위 금액 */
   currency: string;
   amount: number;
-  /** 결제 시점에 고정한 KRW 금액(원) — 확정 전이면 `null` */
-  krw: number | null;
+  /** 결제 시점에 고정한 AUD 금액(센트) — 확정 전이거나 결제사가 아직 안 줬으면 `null` */
+  aud: number | null;
+  /** 그 결제의 환율(원래 통화 1 = AUD 몇) — 결제사의 잔액 거래 값. AUD 결제 · 아직 모름이면 `null` */
+  fxRate: number | null;
   /** 결제사(`fake` 가짜 · `stripe` Stripe Checkout, 2026-12-20)와 그쪽 증표(Stripe면 Checkout 세션 id `cs_…`) */
   provider: PayProviderId;
   providerTxId: string | null;
@@ -301,9 +331,9 @@ export interface AdminPaymentRow {
    * (`mismatch:amount` · `mismatch:currency` · `mismatch:orderId` — 결제사가 말한 결제가 주문과 달라 지급하지 않았다)
    */
   failCode: string | null;
-  /** 환불 시각 · 환불된 KRW — 없으면 `null` */
+  /** 환불 시각 · 환불된 AUD(센트) — 없으면 `null` */
   refundedAt: string | null;
-  refundedKrw: number | null;
+  refundedAud: number | null;
   /** 시험 결제(결제사 시험 키) */
   test: boolean;
 }

@@ -378,10 +378,29 @@ export interface PlayerProfile {
    */
   freeResets?: { academy?: number; forge?: number };
   /**
-   * **하루 첫 승리의 전투 아이템을 보낸 날** (2026-12-18 기획자, `dailyWin.ts`) — `raidDay`의 날짜. 같은 날에는 다시 안 보낸다.
+   * **하루 첫 승리의 전투 아이템을 보낸 날** (2026-12-18 기획자, `dailyWin.ts`) — `gameDay`(UTC)의 날짜. 같은 날에는 다시 안 보낸다.
    * **서버 소유다** — 정산이 적는다.
    */
   dailyWinDay?: string;
+  /**
+   * **가입 시각** (2026-12-20, 수익 모델 결정 10 — `stipend.ts`) — 개간기(14일)의 기준. 서버의 첫 정산이 찍는다(meta는 시계를 안 읽는다).
+   * **서버 소유다** — 앞당겨 고치면 개간기가 늘어난다.
+   */
+  joinedAt?: number;
+  /** **매월 채움을 한 달** — UTC `YYYY-MM`(`gameMonth`). 정산이 적는다. **서버 소유다** */
+  refillMonth?: string;
+  /**
+   * **녹봉** (2026-12-20, 결정 9 · 13 · 24) — `until`까지 농지가 제 속도이고, 그날 첫 정산에 금화 3(`goldDay`가 받은 날).
+   * `passes`는 산 30일권 수(관리자 화면). 없으면 한 번도 안 샀다. **서버 소유다** — 결제 확정만 늘린다.
+   */
+  stipend?: StipendState;
+  /** **명장 초빙을 받은 시각** (2026-12-20, 결정 11 · 25) — 계정당 한 번. **서버 소유다** */
+  starterAt?: number;
+  /**
+   * **지정권** — 등급마다 남은 수. 쓰면 그 등급의 장수를 골라 카드 한 장(`POST /market/pick`). 명장 초빙이 A 둘을 준다.
+   * **서버 소유다** — 결제 · 지정만 바꾼다.
+   */
+  pickTickets?: Partial<Record<Grade, number>>;
   /**
    * **지난 증축으로 커진 건물** (2026-12-18 기획자, `cityGrown.ts`) — 증축이 고른 건물을 적어 둔다. 진급(Lv3 · 5 · 7 · 9 · 11)이면 둘러보기가,
    * 아니면 도시 관리의 한 마디(`city.grew`)가 읽는다(시나리오 11 — 그 전에는 진급 증축만 적었다).
@@ -481,8 +500,18 @@ export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge' 
 /** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
 export interface GuideGift { at: number; mail: number; claimed?: true; officer?: OfficerId; level?: number }
 
+/** 녹봉 (`stipend.ts`) */
+export interface StipendState {
+  /** 끝나는 시각 */
+  until: number;
+  /** 녹봉 매일 금화를 받은 날 — UTC `YYYY-MM-DD` */
+  goldDay?: string;
+  /** 산 30일권 수 */
+  passes: number;
+}
+
 export interface RaidState {
-  /** KST 날짜 `YYYY-MM-DD` — 하루 한 번의 열쇠 (`raidDay()`) */
+  /** UTC 날짜 `YYYY-MM-DD` — 하루 한 번의 열쇠 (`gameDay()`, 2026-12-20 — 그전 KST) */
   day: string;
   /** 출몰 시 농지 레벨 = 도적 수. **출몰 순간에 굳는다** — 그 뒤 농지를 올려도 그대로다 */
   bandits: number;
@@ -490,6 +519,11 @@ export interface RaidState {
   spawnedAt: number;
   /** 약탈의 기준 군량 — 출몰 순간의 값. 그 뒤 참가비로 써 버려 약탈을 피하는 길을 막는다 */
   grainAtSpawn: number;
+  /**
+   * **출몰 순간의 시간당 군량** (2026-12-20, 공성전 격차 완화 결정 20 E) — 약탈 상한 = 이 값 × 8시간(`RAID_LOOT_HOURS`).
+   * 없으면(이 칸이 생기기 전의 도적떼) 상한이 없다 — 옛 식 그대로.
+   */
+  rateAtSpawn?: number;
   status: RaidStatus;
   /**
    * **농지를 처음 지은 날의 도적떼** (2026-12-17 기획자) — 안내를 따라 치르는 첫 싸움이라 기다리는 동안 마감이 없고 출정도 안 막는다.

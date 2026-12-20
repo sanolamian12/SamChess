@@ -30,7 +30,7 @@ import { RAID } from '@samchess/data';
 import { BANDIT_SIDE, GUARD_SIDE, banditRoster, raidMode, replayPrefix } from '@samchess/rules';
 import type { BattleConfig, BattleState, InjuryHit, Intent, OfficerId, Side } from '@samchess/rules';
 import { unitSumPower } from './power.ts';
-import { applyInjuries, buildingLevel, recoverBenched } from './city.ts';
+import { applyInjuries, buildingLevel, grainPerHour, recoverBenched } from './city.ts';
 import { cityBonus } from './cityBonus.ts';
 import { injuriesAfterShield, settleCarried } from './market.ts';
 import { grantBattleRewards, rewardSpecOf } from './rewards.ts';
@@ -42,6 +42,7 @@ import type { Cut } from './maintenance.ts';
 import type { Outage } from './maintenance.ts';
 import type { MetaResult, PlayerProfile, RaidState, RosterPick, ReasonParams, SquadCell } from './types.ts';
 import { rejectWith } from './reject.ts';
+import { gameDay } from './day.ts';
 
 const MS_PER_MIN = 60_000;
 
@@ -57,18 +58,16 @@ export const RAID_LOOT_PCT = RAID.lootPct;
 export const RAID_WIN_REWARD: RewardKey = 'weakWin';
 export const raidWinReward = (): RewardSpec => rewardSpecOf(RAID_WIN_REWARD, 'raid');
 
-const DAY_OFFSET_MS = RAID.dayUtcOffsetHours * 3_600_000;
-
 const no = (reason: string, code: string, params?: ReasonParams): MetaResult =>
   ({ ok: false, reason, code, ...(params ? { params } : {}) });
 
 // ── 날짜 · 상태 ───────────────────────────────────────────────
 
 /**
- * 「오늘」— KST 날짜 `YYYY-MM-DD`. **시각을 받는다** — `new Date(ms)`는 시계를 읽지 않는다.
- * 계정마다 경계가 다르면 서버가 날짜를 둘 다 계산해야 해서 하나로 둔다.
+ * 「오늘」— **UTC** 날짜 `YYYY-MM-DD` (2026-12-20, 수익 모델 결정 12 — 그전에는 KST). 날을 셈하는 함수는 `day.ts`의 `gameDay` 하나이고
+ * 이 이름은 그것을 가리킬 뿐이다(도구 · 옛 자리가 이 이름으로 부른다). 계정마다 경계가 다르면 서버가 날짜를 둘 다 계산해야 해서 하나로 둔다.
  */
-export const raidDay = (nowMs: number): string => new Date(nowMs + DAY_OFFSET_MS).toISOString().slice(0, 10);
+export const raidDay = gameDay;
 
 /** 아직 끝나지 않은 도적떼 — 출정이 막히고 메인에 [전투하기]가 뜨는 동안 */
 export const raidActive = (raid: RaidState | undefined): boolean =>
@@ -126,13 +125,27 @@ export function raidLastCall(profile: PlayerProfile, raid: RaidState, nowMs: num
  *
  * **기준은 출몰 순간의 군량이다** — 10분 동안 참가비로 써 버려 약탈을 줄이는 길을
  * 막는다. 그 사이 더 찬 군량은 안 잃는다. 지금 가진 것보다 많이 빼앗을 수는 없다.
+ *
+ * **상한 — 출몰 순간 시간당 군량 × 8시간** (2026-12-20, 공성전 격차 완화 결정 20 E · `Design/공성전_격차완화.html` §13). 녹봉이 없어 농지가 1/시간인
+ * 도시가 매월 채운 창고를 한 번에 털리지 않게 — 「일꾼이 8시간 일한 몫」까지만 빼앗는다. 남은 도적의 비율은 상한을 건 뒤에 건다.
+ * 출몰 순간의 요율(`rateAtSpawn`)이 없는 옛 도적떼는 상한이 없다.
  */
 export function raidLoot(profile: PlayerProfile, raid: RaidState, grainNow: number, bandits: number): number {
   if (raid.bandits <= 0) return 0;
   const n = Math.max(0, Math.min(bandits, raid.bandits));
   const pct = raidLootPct(profile, raid);
-  return Math.max(0, Math.min(grainNow, Math.floor((raid.grainAtSpawn * pct * n) / (100 * raid.bandits))));
+  // 100배 단위로 셈한다(약탈률이 정수 %라 부동소수가 안 끼게)
+  const full = raid.grainAtSpawn * pct;
+  const capped = raid.rateAtSpawn !== undefined ? Math.min(full, raid.rateAtSpawn * RAID_LOOT_HOURS * 100) : full;
+  return Math.max(0, Math.min(grainNow, Math.floor((capped * n) / (100 * raid.bandits))));
 }
+
+/** 약탈 상한 — 출몰 순간 시간당 군량의 이 시간치 (결정 20 E). 화면의 「8시간치」 */
+export const RAID_LOOT_HOURS = 8;
+
+/** 이 도적떼가 빼앗을 수 있는 가장 많은 군량 — 상한이 없으면 `null`. 농지 화면이 말한다 */
+export const raidLootCap = (raid: RaidState): number | null =>
+  raid.rateAtSpawn !== undefined ? Math.floor(raid.rateAtSpawn * RAID_LOOT_HOURS) : null;
 
 /** 도적떼가 출정을 막는가 — 막으면 병영 [출정하기]·AI 참가비·온라인 대기열이 거절한다 */
 export function raidBlocksSortie(profile: PlayerProfile): MetaResult {
@@ -320,7 +333,7 @@ export function syncRaid(
   if (opts.spawn && maintenanceBlocking(outages, now) === null && !raidActive(next.raid) && !settledToday && next.raid?.day !== raidDay(now) && guardSlots(next) > 0) {
     next = {
       ...next,
-      raid: { day: raidDay(now), bandits: guardSlots(next), spawnedAt: now, grainAtSpawn: next.grain, status: 'pending' },
+      raid: { day: raidDay(now), bandits: guardSlots(next), spawnedAt: now, grainAtSpawn: next.grain, rateAtSpawn: grainPerHour(next, now), status: 'pending' },
     };
   }
   return next;
@@ -335,7 +348,7 @@ export function spawnFirstRaid(profile: PlayerProfile, nowMs: number): PlayerPro
   const now = Math.floor(nowMs);
   return {
     ...profile,
-    raid: { day: raidDay(now), bandits: guardSlots(profile), spawnedAt: now, grainAtSpawn: profile.grain, status: 'pending', first: true },
+    raid: { day: raidDay(now), bandits: guardSlots(profile), spawnedAt: now, grainAtSpawn: profile.grain, rateAtSpawn: grainPerHour(profile, now), status: 'pending', first: true },
   };
 }
 

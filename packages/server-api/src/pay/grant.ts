@@ -1,5 +1,5 @@
 /**
- * **금화가 결제로 늘어나는 유일한 자리** (2026-12-20, 설계안 §6-3) — 확정 라우트(돌아온 화면) · 웹훅이 같은 `settleOrder()`를 부른다
+ * **결제로 계정이 바뀌는 유일한 자리**(금화 꾸러미 · 녹봉 · 명장 초빙) (2026-12-20, 설계안 §6-3) — 확정 라우트(돌아온 화면) · 웹훅이 같은 `settleOrder()`를 부른다
  * (정산이 `syncAtServer()` 하나를 지나는 것과 같은 결).
  *
  * **한 트랜잭션** — 계정의 금화(`mutateProfile`의 `fn`)와 주문 상태(`onWrite`)를 함께 바꾼다. 주문 상태 바꾸기는
@@ -13,7 +13,7 @@ import { grantProduct, paymentMismatch, productById } from '@samchess/meta';
 import type { PayOrderStatus, PlayerProfile, Product } from '@samchess/meta';
 import { getProfile, mutateProfile } from '../profileStore.ts';
 import { setContextRef } from '../requestContext.ts';
-import { failOrder, holdOrder } from './orders.ts';
+import { failOrder, holdOrder, readOrder, refuseOrder } from './orders.ts';
 import type { OrderRow, ProviderPayment } from './provider.ts';
 
 /** 지급할 수 있는 주문 상태 — `failed`에서도(만료로 적었는데 결제사가 늦게 승인을 알려 왔다) */
@@ -32,6 +32,11 @@ export type SettleOutcome =
   | { kind: 'noProfile' };
 
 class AlreadySettled extends Error {}
+/** 결제는 됐는데 이 계정이 받을 수 없는 상품(`GrantResult`의 거절) — 계정은 안 바꾸고 주문을 `failed`로 */
+class Refused extends Error {
+  readonly code: string;
+  constructor(code: string) { super(code); this.code = code; }
+}
 
 /** 주문이 받은 상품 — 주문을 만든 순간의 금화 그대로(상품 표가 바뀌어도) */
 function productOfOrder(order: OrderRow): Product {
@@ -39,8 +44,18 @@ function productOfOrder(order: OrderRow): Product {
   return { id: order.product_id, kind: order.kind, gold: order.gold, price: now?.price ?? { currency: order.currency, amount: order.amount } };
 }
 
-/** 결제 시점에 고정하는 KRW — 원화 결제면 그 금액, 다른 통화면 아직 비운다(기준 통화는 기획자 물음, 로드맵 §5) */
-const krwOf = (order: OrderRow): number | null => (order.currency.toUpperCase() === 'KRW' ? order.amount : null);
+/**
+ * 결제 시점에 고정하는 **AUD**(정산 통화, 2026-12-20 결정 22) — 결제사가 이 결제를 우리 계좌 통화로 바꾼 금액(`ProviderPayment.settle`).
+ * 그 값이 없으면(결제사가 아직 안 정했다) AUD 결제는 그 금액, 아니면 비운다 — 볼 때 오늘 환율로 다시 셈하지 않는다(2026-11-13 기획자)
+ */
+export function audOf(order: Pick<OrderRow, 'currency' | 'amount'>, paid: Pick<ProviderPayment, 'settle'> | null): number | null {
+  if (paid?.settle && paid.settle.currency.toUpperCase() === 'AUD') return paid.settle.amount;
+  return order.currency.toUpperCase() === 'AUD' ? order.amount : null;
+}
+
+/** 그 결제의 환율(결제 통화 1 = AUD 몇) — 결제사가 준 값만. 같은 통화면 `null` */
+export const fxRateOf = (paid: Pick<ProviderPayment, 'settle'> | null): number | null =>
+  paid?.settle && paid.settle.currency.toUpperCase() === 'AUD' && typeof paid.settle.rate === 'number' ? paid.settle.rate : null;
 
 /**
  * 결제사가 말한 결제로 주문을 마무리한다. `paid`는 **결제사에 직접 물은 값**이어야 한다(웹훅 몸통 · 화면이 보낸 값이 아니라).
@@ -63,24 +78,27 @@ export async function settleOrder(order: OrderRow, paid: ProviderPayment): Promi
     console.error(`[pay] 주문 ${order.order_id} — 결제사가 말한 ${bad}가 주문과 다르다. 지급하지 않고 보류한다`, { paid: paid.raw });
     return { kind: 'held', field: bad };
   }
-  return grantOrder(order);
+  return grantOrder(order, paid);
 }
 
 /** 금화 지급 + 주문 상태 — 한 트랜잭션. 결제가 확인된 뒤에만 부른다(`settleOrder`) */
-export async function grantOrder(order: OrderRow): Promise<SettleOutcome> {
+export async function grantOrder(order: OrderRow, paid: ProviderPayment | null = null): Promise<SettleOutcome> {
   setContextRef(`pay:${order.order_id}`);
   const product = productOfOrder(order);
   try {
     const profile = await mutateProfile<PlayerProfile | null>(order.uid, (cur) => {
       if (!cur) return { next: null, value: null };
-      const next = grantProduct(cur, product);
-      return { next, value: next };
+      // 녹봉은 지금부터(또는 남은 끝에) 30일 — `mutateProfile`이 이 순간까지 군량을 먼저 정산했다(요율이 바뀌는 순간)
+      // 명장 초빙을 이미 받았으면 거절 — 이 행 잠금 안에서 보므로 동시에 확정된 두 주문 중 뒤의 것이 여기 온다
+      const got = grantProduct(cur, product, Date.now());
+      if (!got.ok) throw new Refused(got.code);
+      return { next: got.profile, value: got.profile };
     }, {
       onWrite: async (tx) => {
         const r = await tx.query(
-          `update payment_orders set status = 'granted', granted_at = now(), krw = $2, fail_code = null
+          `update payment_orders set status = 'granted', granted_at = now(), aud = $2, fx_rate = $4, fail_code = null
             where order_id = $1 and status = any($3::text[])`,
-          [order.order_id, krwOf(order), GRANTABLE_FROM],
+          [order.order_id, audOf(order, paid), GRANTABLE_FROM, fxRateOf(paid)],
         );
         // 0줄 — 다른 요청(웹훅 · 다시 누른 확정)이 먼저 지급했다. 던져서 이 금화를 되감는다
         if (r.rowCount !== 1) throw new AlreadySettled();
@@ -93,6 +111,15 @@ export async function grantOrder(order: OrderRow): Promise<SettleOutcome> {
     return { kind: 'granted', profile, gold: order.gold };
   } catch (e) {
     if (e instanceof AlreadySettled) return { kind: 'already', profile: await getProfile(order.uid), gold: order.gold };
+    if (e instanceof Refused) {
+      // 이 주문이 바로 그 「이미 받은」 것일 수 있다 — 같은 주문의 웹훅이 먼저 지급하고 커밋한 뒤 이 확정이 잠금을 얻었다.
+      // 그러면 거절이 아니라 「이미 지급」이다(2026-12-20 smoke:pay가 잡았다). 다른 주문 때문에 거절된 것이면 이 주문은 앞으로도 지급될 수 없다
+      const now = await readOrder(order.order_id);
+      if (now?.status === 'granted') return { kind: 'already', profile: await getProfile(order.uid), gold: order.gold };
+      await refuseOrder(order.order_id, e.code);
+      console.error(`[pay] 주문 ${order.order_id} — 결제는 됐는데 이 계정은 받을 수 없다(${e.code}). failed로 둔다 — 환불 대상`);
+      return { kind: 'failed', code: e.code };
+    }
     throw e;
   }
 }

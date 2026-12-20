@@ -39,6 +39,5 @@
   "lootPct": 30,
   "responseMinutes": 10,
   "lastCallMinutes": 1,
-  "abandonMinutes": 60,
-  "dayUtcOffsetHours": 9
+  "abandonMinutes": 60
 }

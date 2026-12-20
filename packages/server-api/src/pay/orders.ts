@@ -43,6 +43,22 @@ export async function setTxId(orderId: string, txId: string): Promise<void> {
 }
 
 /** 실패 · 만료 — 아직 `created`인 주문만. 늦게 온 승인은 `failed`에서도 지급된다(`grant.ts`) */
+/** 이 계정이 지난 `minutes`분 안에 연(아직 안 끝난) 같은 종류의 주문이 있나 — 명장 초빙의 보조 막음(결제창 둘 열기) */
+export async function hasOpenOrder(uid: string, kind: string, minutes: number): Promise<boolean> {
+  const r = await pool.query(
+    `select 1 from payment_orders where uid = $1 and kind = $2 and status = 'created'
+       and created_at > now() - make_interval(mins => $3) limit 1`, [uid, kind, minutes]);
+  return (r.rowCount ?? 0) > 0;
+}
+
+/**
+ * **결제는 됐는데 이 계정이 받을 수 없다** — 명장 초빙을 이미 받았다(`once`). 주문을 `failed`로 두고 까닭을 적는다(환불 대상 — 관리자 「과금」 탭).
+ * 만료로 `failed`였다가 늦게 결제된 주문도 같다
+ */
+export async function refuseOrder(orderId: string, code: string): Promise<void> {
+  await pool.query(`update payment_orders set status = 'failed', fail_code = $2 where order_id = $1 and status in ('created', 'failed')`, [orderId, code]);
+}
+
 export async function failOrder(orderId: string, code: string): Promise<void> {
   await pool.query(`update payment_orders set status = 'failed', fail_code = $2 where order_id = $1 and status = 'created'`, [orderId, code]);
 }

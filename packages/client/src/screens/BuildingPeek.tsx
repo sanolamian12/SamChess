@@ -4,7 +4,7 @@
  */
 
 import {
-  academyOf, academyTopics, buildingRows, forgeQuota, forgeShelf, grainPerHour, researchedWeapons, hospitalRooms, poolUsed, researchTopics,
+  academyOf, academyTopics, buildingRows, forgeQuota, forgeShelf, farmRate, researchedWeapons, hospitalRooms, poolUsed, researchTopics,
 } from '@samchess/meta';
 import { EQUIPMENT, marketItemsForMarket } from '@samchess/data';
 import type { BuildingRow, PlayerProfile } from '@samchess/meta';
@@ -121,7 +121,7 @@ function peekLinesAll(profile: PlayerProfile, row: BuildingRow, future: boolean)
     default: {
       const can = buildingCanText(row);
       const status = buildingStatusText(profile, row);
-      const more = status !== can && (row.id !== 'farm' || grainPerHour(profile) !== (row.effect?.now ?? 0));
+      const more = status !== can && (row.id !== 'farm' || farmRate(profile) !== (row.effect?.now ?? 0));
       return more ? [{ field: 'can', body: can }, { field: 'status', body: status }] : [{ field: 'can', body: can }];
     }
   }

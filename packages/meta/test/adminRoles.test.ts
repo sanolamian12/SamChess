@@ -8,7 +8,7 @@
  *  - **CS 한 번 상한은 `ADJUST_LIMITS`의 1/10** — 정확히 상한은 통과, 상한 + 1은 거절
  *  - **하루 합계는 한 번 × 5이고 지급과 우편 보상이 함께 쓴다** — 감사 로그 줄에서 센다
  *  - **우편 한 통의 같은 종류 줄들은 합쳐서 잰다** — 장수를 바꿔 줄을 나눠도 한 번 상한을 못 넘는다
- *  - **하루 경계는 KST 자정**(`raidDay`와 같다)
+ *  - **하루 경계는 UTC 자정**(`gameDay`와 같다 — 2026-12-20, 그전은 KST)
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -139,12 +139,12 @@ describe('하루 합계는 감사 로그에서 — 지급과 우편 보상이 �
   });
 });
 
-describe('CS 하루의 경계는 KST 자정', () => {
-  it('raidDay와 같은 날의 00:00 KST(= 전날 15:00Z)', () => {
-    const at = Date.parse('2026-10-21T14:59:59Z'); // KST 23:59:59
+describe('CS 하루의 경계는 UTC 자정 (2026-12-20 결정 23)', () => {
+  it('raidDay와 같은 날의 00:00Z', () => {
+    const at = Date.parse('2026-10-21T23:59:59Z');
     assert.equal(raidDay(at), '2026-10-21');
-    assert.equal(csDayStartMs(at), Date.parse('2026-10-20T15:00:00Z'));
-    const next = Date.parse('2026-10-21T15:00:00Z'); // KST 다음 날 00:00
+    assert.equal(csDayStartMs(at), Date.parse('2026-10-21T00:00:00Z'));
+    const next = Date.parse('2026-10-22T00:00:00Z');
     assert.equal(csDayStartMs(next), next);
   });
 });

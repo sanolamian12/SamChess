@@ -15,12 +15,12 @@ import { defenseSummary } from '../defense.ts';
 import { deleteMaintenance, insertMaintenance, refreshOutages } from '../maintenance.ts';
 import {
   ADMIN_ROLES, MAIL_TTL_MS, adminPlayStatus, aiAbandonAt, poolCap, defenseResultOf, applyForceRenameCity, changedProfileFields, forceRenameMail, normalizeCityName, csCheck, csDayStartMs, csUsageFromAudit, hasPermission, injuryHealsAt, injuryPenaltyOf, isGrantCapped,
-  isInjured, migrateProfile, raidAutoSurrenderAt, MAINTENANCE_LEAD_MS, roleForbiddenMessage, BUILD_CITY_LEVEL, upgradeChecklist, battleWinsOf,
+  isInjured, migrateProfile, raidAutoSurrenderAt, MAINTENANCE_LEAD_MS, roleForbiddenMessage, BUILD_CITY_LEVEL, upgradeChecklist, battleWinsOf, farmMode, farmRate, grainPerHour, reclaimEndsAt, stipendDaysLeft, stipendUntil, GAME_DAY_TZ,
 } from '@samchess/meta';
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
 import type {
-  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPayments, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
+  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPayments, AdminStipendStatus, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
 } from './types.ts';
 
 /** 시험 계정 — 스모크 · 확인 도구가 만드는 주소. 목록에서 가려 보이게 표시만 한다 */
@@ -162,9 +162,29 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
     held: (await defenseSummary(uid)).held,
     // 누적 승리 — 증축 조건과 같은 함수(2026-11-23, AI 대전 결과 등록이 올린다)
     battleWins: profile ? battleWinsOf(profile) : 0,
-    // 누적 결제 — 결제 주문 표에서(2026-12-20). 확정 · 환불 뺀 합, KRW는 주문에 적어 둔 결제 시점 금액의 합, 시험 결제는 합에서 뺀다
+    // 누적 결제 — 결제 주문 표에서(2026-12-20). 확정 · 환불 뺀 합, AUD는 주문에 적어 둔 결제 시점 금액의 합(2026-12-20 결정 22 — 그전 KRW), 시험 결제는 합에서 뺀다
     payments: await readPayments(uid),
+    stipend: profile ? stipendStatus(profile, now) : null,
     city: profile ? { upgrade: upgradeChecklist(profile), buildCityLevel: BUILD_CITY_LEVEL } : null,
+  };
+}
+
+// ── 녹봉 · 개간기 · 명장 초빙 (2026-12-20, 수익 모델 ④⑤) — 게임과 같은 함수(meta `stipend.ts` · `grainPerHour`) ──
+
+function stipendStatus(p: PlayerProfile, now: number): AdminStipendStatus {
+  return {
+    farmMode: farmMode(p, now),
+    grainPerHour: grainPerHour(p, now),
+    farmRate: farmRate(p),
+    joinedAt: p.joinedAt ?? null,
+    reclaimEndsAt: reclaimEndsAt(p),
+    until: stipendUntil(p),
+    daysLeft: stipendDaysLeft(p, now),
+    passes: p.stipend?.passes ?? 0,
+    goldDay: p.stipend?.goldDay ?? null,
+    refillMonth: p.refillMonth ?? null,
+    starterAt: p.starterAt ?? null,
+    pickTickets: { ...(p.pickTickets ?? {}) },
   };
 }
 
@@ -180,11 +200,11 @@ async function readPayments(uid: string): Promise<AdminPayments | null> {
   try {
     rows = (await pool.query<{
       order_id: string; created_at: Date; granted_at: Date | null; product_id: string; kind: ProductKind; gold: number; currency: string;
-      amount: number; krw: number | null; provider: PayProviderId; provider_tx_id: string | null; status: AdminPaymentRow['status'];
-      fail_code: string | null; refunded_at: Date | null; refunded_krw: number | null; test: boolean;
+      amount: number; aud: number | null; fx_rate: number | null; provider: PayProviderId; provider_tx_id: string | null; status: AdminPaymentRow['status'];
+      fail_code: string | null; refunded_at: Date | null; refunded_aud: number | null; test: boolean;
     }>(
-      `select order_id, created_at, granted_at, product_id, kind, gold, currency, amount::float8 as amount, krw::float8 as krw, provider,
-              provider_tx_id, status, fail_code, refunded_at, refunded_krw::float8 as refunded_krw, test
+      `select order_id, created_at, granted_at, product_id, kind, gold, currency, amount::float8 as amount, aud::float8 as aud, fx_rate, provider,
+              provider_tx_id, status, fail_code, refunded_at, refunded_aud::float8 as refunded_aud, test
          from payment_orders where uid = $1 order by created_at desc`, [uid])).rows;
   } catch (e) {
     if ((e as { code?: string }).code === '42P01') return null;   // 표가 없다
@@ -196,11 +216,11 @@ async function readPayments(uid: string): Promise<AdminPayments | null> {
   for (const r of kept) byCurrency.set(r.currency, (byCurrency.get(r.currency) ?? 0) + r.amount);
   const last = real.reduce<Date | null>((m, r) => (r.granted_at && (!m || r.granted_at > m) ? r.granted_at : m), null);
   return {
-    krw: kept.reduce((n, r) => n + (r.krw ?? 0), 0),
+    aud: kept.reduce((n, r) => n + (r.aud ?? 0), 0),
     byCurrency: [...byCurrency].map(([currency, amount]) => ({ currency, amount })),
     count: kept.length,
     lastAt: last?.toISOString() ?? null,
-    refundedKrw: real.reduce((n, r) => n + (r.refunded_krw ?? 0), 0),
+    refundedAud: real.reduce((n, r) => n + (r.refunded_aud ?? 0), 0),
     testCount: rows.filter((r) => r.test && (r.status === 'granted' || r.status === 'refunded')).length,
     recent: rows.slice(0, PAYMENT_ROWS).map((r) => ({
       orderId: r.order_id,
@@ -211,13 +231,14 @@ async function readPayments(uid: string): Promise<AdminPayments | null> {
       kind: r.kind,
       currency: r.currency,
       amount: r.amount,
-      krw: r.krw,
+      aud: r.aud,
+      fxRate: r.fx_rate,
       provider: r.provider,
       providerTxId: r.provider_tx_id,
       status: r.status,
       failCode: r.fail_code,
       refundedAt: r.refunded_at?.toISOString() ?? null,
-      refundedKrw: r.refunded_krw,
+      refundedAud: r.refunded_aud,
       test: r.test,
     })),
   };
@@ -303,7 +324,7 @@ export type AuditedResult =
 
 // ── CS 하루 합계 (2026-10-21c) ────────────────────────────────
 //
-// **따로 세는 표를 두지 않는다** — 감사 로그가 이미 정본이다. 오늘(KST) 그 사람이 **CS 자격으로** 남긴 `adjust.*` · `mail.send`의
+// **따로 세는 표를 두지 않는다** — 감사 로그가 이미 정본이다. 오늘(UTC) 그 사람이 **CS 자격으로** 남긴 `adjust.*` · `mail.send`의
 // 주는 양을 더한다(셈은 `csUsageFromAudit`). 관리자였던 시간에 준 것은 세지 않는다.
 //
 // **세기 전에 그 CS의 요청을 줄 세운다**(`pg_advisory_xact_lock`) — 안 잠그면 동시에 들어온 두 요청이 같은 「오늘 양」을 읽고 둘 다
@@ -556,8 +577,8 @@ export async function listAuditAdmins(): Promise<string[]> {
 
 // ── 전체 집계 ─────────────────────────────────────────────────
 
-/** 하루의 경계 — 게임의 「하루」(도적떼 · 랭킹)와 같은 KST */
-const DAY_TZ = 'Asia/Seoul';
+/** 하루의 경계 — 게임의 「하루」(도적떼 · 하루 첫 승리 · 녹봉, meta `day.ts`)와 같은 UTC (2026-12-20 결정 12 — 그전 KST) */
+const DAY_TZ = GAME_DAY_TZ;
 /** 시험 계정을 뺀다 — 이메일이 없는 계정(소셜 · 익명)은 실계정이다 */
 const REAL = `coalesce(u.email, '') not like '%@samchess.test'`;
 
@@ -591,7 +612,7 @@ export async function readStats(): Promise<Stats> {
 // ── 추이 ──────────────────────────────────────────────────────
 
 /**
- * 최근 `days`일의 추이 — 시험 계정 제외, 하루는 KST.
+ * 최근 `days`일의 추이 — 시험 계정 제외, 하루는 UTC.
  *
  * **접속 기록은 없다.** Supabase가 남기는 것은 계정마다 「마지막 로그인」 하나뿐이라 일별 접속자는 셀 수 없다 —
  * 대신 계정마다 남는 대전 이력(`matches[]`, 계정당 최근 `MATCH_LOG_CAP`=200판)으로 일별 대전 수와 그날 대전한

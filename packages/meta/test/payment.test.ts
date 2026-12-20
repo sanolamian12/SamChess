@@ -9,6 +9,18 @@ import {
   onSale, paymentMismatch, productById, unexpectedIncreases,
 } from '../src/index.ts';
 import type { Product } from '../src/index.ts';
+import { STARTER_GOLD, STIPEND_GOLD_NOW, STIPEND_MS, canBuyProduct } from '../src/index.ts';
+import type { PlayerProfile } from '../src/index.ts';
+
+/** 지급 — 받았으면 계정, 거절이면 던진다(시험의 편의) */
+const granted = (p: PlayerProfile, id: string, at: number): PlayerProfile => {
+  const r = grantProduct(p, productById(id)!, at);
+  if (!r.ok) throw new Error(`거절 ${r.code}`);
+  return r.profile;
+};
+
+const T0 = Date.UTC(2027, 0, 10, 12);
+const DAY = 86_400_000;
 
 describe('상품 표', () => {
   it('id는 고유 · 가격은 양의 정수(최소 단위) · 종류는 아는 것', () => {
@@ -22,25 +34,38 @@ describe('상품 표', () => {
     }
   });
 
-  it('금화 꾸러미 여섯은 2026-12-07 기획자 값 그대로', () => {
-    assert.deepEqual(PRODUCTS.map((p) => [p.gold, p.price.amount]), [[35, 3000], [60, 5000], [130, 10000], [280, 20000], [450, 30000], [800, 50000]]);
+  it('금화 꾸러미 여섯은 USD — 2026-12-20 결정 21 값 그대로', () => {
+    const gold = PRODUCTS.filter((p) => p.kind === 'gold');
+    assert.deepEqual(gold.map((p) => [p.gold, p.price.currency, p.price.amount]),
+      [[35, 'USD', 199], [60, 'USD', 349], [130, 'USD', 699], [280, 'USD', 1_399], [450, 'USD', 2_099], [800, 'USD', 3_499]]);
   });
 
-  it('비쌀수록 금화도 많고 냥당 값은 싸진다(단조)', () => {
-    for (let i = 1; i < PRODUCTS.length; i++) {
-      const a = PRODUCTS[i - 1]!, b = PRODUCTS[i]!;
+  it('녹봉 30일권 US$4.99 · 명장 초빙 US$1.99 (결정 24 · 25) — 표의 금화는 규칙 상수와 같다', () => {
+    const s = productById('stipend30')!, st = productById('starter')!;
+    assert.deepEqual([s.kind, s.price.currency, s.price.amount, s.gold], ['stipend', 'USD', 499, STIPEND_GOLD_NOW]);
+    assert.deepEqual([st.kind, st.price.currency, st.price.amount, st.gold], ['starter', 'USD', 199, STARTER_GOLD]);
+  });
+
+  it('비쌀수록 금화도 많고 냥당 값은 싸진다(단조) — 금화 꾸러미', () => {
+    const gold = PRODUCTS.filter((p) => p.kind === 'gold');
+    // ⚠ 결정 21의 USD 값에서 60냥(US$3.49 = 냥당 5.82¢)은 35냥(US$1.99 = 5.69¢)보다 냥당 비싸다 — 원화 표(83.3원 < 85.7원)에서는 아니었다.
+    // 기획자에게 물어 둔 자리(로드맵 §5). 값이 바뀌면 이 예외를 지운다 — 지우지 않으면 아래 단언이 「예외가 이제 필요 없다」고 떨어진다
+    const KNOWN = new Set(['gold60']);
+    for (let i = 1; i < gold.length; i++) {
+      const a = gold[i - 1]!, b = gold[i]!;
       assert.ok(b.price.amount > a.price.amount && b.gold > a.gold);
-      assert.ok(b.price.amount / b.gold < a.price.amount / a.gold, `${b.id}의 냥당 값`);
+      const cheaper = b.price.amount / b.gold < a.price.amount / a.gold;
+      assert.equal(cheaper, !KNOWN.has(b.id), `${b.id}의 냥당 값`);
     }
   });
 
-  it('지금 파는 것은 금화뿐 — 나머지 종류는 자리만', () => {
-    assert.deepEqual(ON_SALE_KINDS, ['gold']);
+  it('지금 파는 것은 금화 · 녹봉 · 명장 초빙 — 패스 · 의상은 자리만', () => {
+    assert.deepEqual(ON_SALE_KINDS, ['gold', 'stipend', 'starter']);
     assert.ok(PRODUCTS.every((p) => onSale(p)));
     assert.equal(onSale(productById('없는상품')), false);
-    const stipend: Product = { id: 'stipend30', kind: 'stipend', gold: 0, price: { currency: 'KRW', amount: 9900 } };
-    assert.equal(onSale(stipend), false);
-    assert.throws(() => grantProduct(createProfile('결제', 1), stipend), /아직 팔지 않는/);
+    const pass: Product = { id: 'pass', kind: 'pass', gold: 0, price: { currency: 'USD', amount: 699 } };
+    assert.equal(onSale(pass), false);
+    assert.throws(() => grantProduct(createProfile('결제', 1), pass, T0), /아직 팔지 않는/);
   });
 
   it('결제창은 Stripe가 받는 범위(30분 ~ 24시간)', () => {
@@ -51,9 +76,33 @@ describe('상품 표', () => {
 describe('지급', () => {
   it('금화 꾸러미 하나 = 그 금화만큼, 다른 칸은 그대로', () => {
     const p = createProfile('결제', 1);
-    const next = grantProduct(p, productById('gold130')!);
+    const next = granted(p, 'gold130', T0);
     assert.equal(next.gold, p.gold + 130);
     assert.deepEqual(ledgerDelta(ledgerValues(p), ledgerValues(next)), { gold: 130 });
+  });
+
+  it('녹봉 — 금화 30 + 30일, 남아 있으면 이어 붙는다', () => {
+    const p = createProfile('결제', 1);
+    const a = granted(p, 'stipend30', T0);
+    assert.equal(a.gold, p.gold + 30);
+    assert.equal(a.stipend?.until, T0 + STIPEND_MS);
+    const b = granted(a, 'stipend30', T0 + DAY);
+    assert.equal(b.stipend?.until, T0 + 2 * STIPEND_MS, '남은 29일 뒤에 30일');
+    assert.equal(b.stipend?.passes, 2);
+  });
+
+  it('명장 초빙 — 지정권 A 2 · 금화 30 · 자재 20, 두 번째는 사기 전에 막고 지급에서도 거절(once)', () => {
+    const p = createProfile('결제', 1);
+    const starter = productById('starter')!;
+    assert.equal(canBuyProduct(p, starter).ok, true);
+    const a = granted(p, 'starter', T0);
+    assert.deepEqual(ledgerDelta(ledgerValues(p), ledgerValues(a)), { gold: 30, materials: 20, 'ticket.A': 2 });
+    assert.equal(a.starterAt, T0);
+    const no = canBuyProduct(a, starter);
+    assert.equal(no.ok, false);
+    assert.equal(!no.ok && no.code, 'pay.once');
+    assert.deepEqual(grantProduct(a, starter, T0 + 1), { ok: false, code: 'once' });
+    assert.equal(canBuyProduct(a, productById('stipend30')!).ok, true, '녹봉은 몇 번이고');
   });
 
   it('장부 — 금화는 결제 확정 · 웹훅으로만 늘 수 있고, 주문 만들기는 아무것도 못 늘린다', () => {
@@ -64,6 +113,10 @@ describe('지급', () => {
     assert.deepEqual(unexpectedIncreases(d, ACTION_SOURCES['POST /pay/fake/:orderId']!), ['gold']);
     // 결제 길이 금화 말고 다른 것(카드 · 장수)을 늘리면 징후다
     assert.deepEqual(unexpectedIncreases({ 'cards.jo-un': 1 }, ACTION_SOURCES['POST /pay/confirm']!), ['cards']);
+    // 명장 초빙 — 자재 · 지정권은 결제 길이 늘릴 수 있다. 카드는 지정권을 쓰는 길(`/market/pick`)에서만
+    assert.deepEqual(unexpectedIncreases({ materials: 20, 'ticket.A': 2 }, ACTION_SOURCES['POST /pay/confirm']!), []);
+    assert.deepEqual(unexpectedIncreases({ 'cards.jo-un': 1 }, ACTION_SOURCES['POST /market/pick']!), []);
+    assert.deepEqual(unexpectedIncreases({ 'ticket.A': 1 }, ACTION_SOURCES['POST /market/pick']!), ['ticket']);
   });
 });
 

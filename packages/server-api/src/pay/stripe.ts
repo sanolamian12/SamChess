@@ -6,7 +6,9 @@
  * - 세션 만들기 `POST /v1/checkout/sessions`(form-encoded) — `mode` · `line_items` · `success_url` · `cancel_url` · `client_reference_id`(200자) ·
  *   `metadata` · `expires_at`(만든 뒤 30분 ~ 24시간) · `locale`(`auto` 가능, 몽골어 `mn`은 목록에 없다 → `auto`).
  * - 다시 묻기 `GET /v1/checkout/sessions/{id}` — `status`(open · complete · expired) · `payment_status`(paid · unpaid · no_payment_required) ·
- *   `amount_subtotal` · `currency` · `client_reference_id`.
+ *   `amount_subtotal` · `currency` · `client_reference_id`. `expand[]=payment_intent.latest_charge.balance_transaction`이면
+ *   잔액 거래의 `amount` · `currency`(우리 계좌 통화 — AUD, 결제 순간 환율로 바꾼 금액, 수수료 전)가 따라온다 — 관리자 「누적 결제」의 AUD(결정 22).
+ *   잔액 거래는 결제 직후 잠깐 비어 있을 수 있다(그때는 AUD를 비우고 지급한다). ※ 2026-12-20 문서 확인이 아니라 API 모양에서 짠 것 — 시험 키로 확인할 것
  * - 웹훅 서명 — 머리 `Stripe-Signature: t=…,v1=…`(v1이 여럿일 수 있다 — 비밀을 바꾸는 동안), 서명할 글은 `{t}.{몸통 원문}`,
  *   HMAC-SHA256(엔드포인트의 `whsec_…`), 시각 허용 5분, 상수 시간 비교. 같은 사건이 두 번 올 수 있고 순서도 보장하지 않는다.
  * - 지급은 웹훅 · 돌아온 화면 둘 다에서 같은 함수를 부르고 멱등이어야 한다(`checkout.session.completed` ·
@@ -66,17 +68,31 @@ export function signStripePayload(rawBody: string, secret: string, nowMs: number
 /** Checkout 세션 → 결제사가 말한 결제. 순수 함수 */
 export function sessionToPayment(s: {
   status?: string; payment_status?: string; amount_subtotal?: number | null; currency?: string | null; client_reference_id?: string | null;
+  payment_intent?: unknown;
 }): ProviderPayment {
   const paid = s.status === 'complete' && (s.payment_status === 'paid' || s.payment_status === 'no_payment_required');
   const failed = s.status === 'expired';
+  const settle = paid ? settleOf(s.payment_intent) : null;
   return {
     status: paid ? 'paid' : failed ? 'failed' : 'pending',
     orderId: s.client_reference_id ?? null,
     currency: (s.currency ?? '').toUpperCase(),
     amount: typeof s.amount_subtotal === 'number' ? s.amount_subtotal : -1,
     ...(failed ? { failCode: 'expired' } : {}),
+    ...(settle ? { settle } : {}),
     raw: s,
   };
+}
+
+/** 펼친 결제 의도 → 잔액 거래의 금액 · 통화. 안 펼쳐졌거나(문자열 id) 아직 없으면 `null` */
+function settleOf(pi: unknown): { currency: string; amount: number; rate?: number } | null {
+  const charge = (pi as { latest_charge?: unknown } | null | undefined)?.latest_charge;
+  const bt = (charge as { balance_transaction?: unknown } | null | undefined)?.balance_transaction as
+    { amount?: unknown; currency?: unknown; exchange_rate?: unknown } | null | undefined;
+  if (!bt || typeof bt !== 'object' || typeof bt.amount !== 'number' || typeof bt.currency !== 'string') return null;
+  // 환율 — 결제 통화와 정산 통화가 같으면 Stripe가 `null`을 준다
+  const rate = typeof bt.exchange_rate === 'number' && bt.exchange_rate > 0 ? bt.exchange_rate : undefined;
+  return { currency: bt.currency.toUpperCase(), amount: bt.amount, ...(rate !== undefined ? { rate } : {}) };
 }
 
 /** 이 게임의 언어 → Stripe 결제창 언어. 목록에 없으면 `auto`(브라우저 언어) */
@@ -86,7 +102,7 @@ const LOCALES: Record<string, string> = {
 export const stripeLocale = (lang: string | null): string => (lang && LOCALES[lang]) || 'auto';
 
 /** 결제사가 다룰 이름 — 결제창에 보인다(언어와 무관하게 같은 꼴) */
-const lineName = (order: OrderRow): string => (order.kind === 'gold' ? `SamChess Gold ×${order.gold}` : `SamChess ${order.product_id}`);
+const lineName = (order: OrderRow): string => (order.kind === 'gold' ? `SamChess Gold ×${order.gold}` : order.kind === 'stipend' ? 'SamChess Stipend (30 days)' : order.kind === 'starter' ? 'SamChess Starter Pack' : `SamChess ${order.product_id}`);
 
 export interface StripeConfig {
   secretKey: string;
@@ -180,7 +196,8 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
     },
     async lookup(order) {
       if (!order.provider_tx_id) return { status: 'pending', orderId: order.order_id, currency: order.currency, amount: order.amount, raw: null };
-      const s = await call(`/checkout/sessions/${encodeURIComponent(order.provider_tx_id)}`, { method: 'GET', headers: headers() });
+      const s = await call(`/checkout/sessions/${encodeURIComponent(order.provider_tx_id)}?expand[]=payment_intent.latest_charge.balance_transaction`,
+        { method: 'GET', headers: headers() });
       return sessionToPayment(s as Parameters<typeof sessionToPayment>[0]);
     },
     parseWebhook(h, rawBody, nowMs) {

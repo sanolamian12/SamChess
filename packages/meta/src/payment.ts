@@ -7,19 +7,22 @@
  * **상품 표의 정본은 여기다** — 화면(장터 금화 충전 판)은 `id`에 그림 · 붓 획만 붙이고 가격 · 금화는 이 표에서 읽는다.
  * 서버가 주문을 만들 때도 이 표에서 금액을 정한다 — 화면이 보낸 금액은 안 믿는다. 옛 `economy.json`의 `goldPacks`(10 · 60 · 120냥)는 걷었다.
  *
- * 상품 종류는 다섯 — `gold`(금화 꾸러미) · `stipend`(녹봉 30일권, 로드맵 결정 13) · `starter`(명장 초빙 묶음, 결정 11) · `pass`(시대 시즌 패스) ·
- * `skin`(의상). **지금 파는 것은 `gold`뿐**이고 나머지는 자리만 있다 — 표에 줄이 없고 `grantProduct()`가 받지 않는다.
+ * 상품 종류는 다섯 — `gold`(금화 꾸러미) · `stipend`(녹봉 30일권, 로드맵 결정 13 · 24) · `starter`(명장 초빙 묶음, 결정 11 · 25) · `pass`(시대 시즌 패스) ·
+ * `skin`(의상). **지금 파는 것은 `gold` · `stipend` · `starter`**(2026-12-20 ④⑤)이고 나머지는 자리만 있다 — 표에 줄이 없고 `grantProduct()`가 받지 않는다.
+ *
+ * **기준 통화는 USD 하나**(2026-12-20 결정 21) — 나라 통화로 보여 주는 것은 결제사(Stripe Adaptive Pricing)가 한다.
  *
  * 값은 리터럴로 적는다 — 관리자 화면이 `ProductKind` · `PayProviderId`를 타입으로 읽는다(`AdminPaymentRow`).
  */
-import type { PlayerProfile } from './types.ts';
+import type { MetaResult, PlayerProfile } from './types.ts';
+import { STARTER_GOLD, STIPEND_GOLD_NOW, grantStarter, grantStipend, starterTaken } from './stipend.ts';
 
 /** 상품 종류 — 관리자 「과금」 탭의 「종류」 칸 */
 export const PRODUCT_KINDS = ['gold', 'stipend', 'starter', 'pass', 'skin'] as const;
 export type ProductKind = typeof PRODUCT_KINDS[number];
 
 /** 지금 파는 종류 — 늘리면 `grantProduct()`에 그 갈래를 함께 적는다(안 적으면 회귀가 떨어진다) */
-export const ON_SALE_KINDS: readonly ProductKind[] = ['gold'];
+export const ON_SALE_KINDS: readonly ProductKind[] = ['gold', 'stipend', 'starter'];
 
 /**
  * 결제사 — `fake`는 개발 · 회귀용 가짜 결제창(운영에서는 서버가 안 뜬다), `stripe`는 Stripe Checkout(웹).
@@ -35,26 +38,28 @@ export interface Product {
   /** 주문 · 장부 · 관리자 화면에 남는 이름 — 한 번 판 id는 바꾸지 않는다(옛 주문이 가리킨다) */
   id: string;
   kind: ProductKind;
-  /** 주는 금화 (`gold` 상품) */
+  /** 사는 순간 주는 금화 — 금화 꾸러미 · 녹봉(30) · 명장 초빙(30). 주문에 적혀 「몇 냥짜리 주문이었나」가 남는다 */
   gold: number;
   /**
-   * 기준 가격 — 지금은 원화(2026-12-07 기획자 값). 해외 손님에게는 결제사가 그 나라 통화로 바꿔 보여 준다(Stripe Adaptive Pricing —
-   * 대시보드에서 켠다). 그때도 주문 · 결제사 응답의 금액은 이 기준 통화로 온다. 기준 통화를 USD로 바꿀지는 기획자 물음(로드맵 §5)
+   * 기준 가격 — **USD**(2026-12-20 결정 21 — 그전은 원화, 2026-12-07 기획자 값). 해외 손님에게는 결제사가 그 나라 통화로 바꿔 보여 준다
+   * (Stripe Adaptive Pricing — 대시보드에서 켠다). 그때도 주문 · 결제사 응답의 금액은 이 기준 통화로 온다
    */
   price: Price;
 }
 
 /**
- * 금화 꾸러미 여섯 — 싼 것부터 (값은 2026-12-07 기획자, 그때는 화면 `MarketScreen.tsx`의 `GOLD_SHOP`에 임시로 있었다).
- * 「보너스 +N%」 글자는 안 넣는다(설계안 §11-⑥ 추천).
+ * 금화 꾸러미 여섯 — 싼 것부터 (금화 양은 2026-12-07 기획자, 값은 2026-12-20 결정 21의 USD). 녹봉 · 명장 초빙(결정 24 · 25).
+ * 「보너스 +N%」 글자는 안 넣는다(설계안 §11-⑥ 추천). 녹봉 · 명장 초빙의 나머지 내용(30일 · 매일 금화 · 지정권 · 자재)은 `stipend.ts`의 상수다.
  */
 export const PRODUCTS = [
-  { id: 'gold35', kind: 'gold', gold: 35, price: { currency: 'KRW', amount: 3_000 } },
-  { id: 'gold60', kind: 'gold', gold: 60, price: { currency: 'KRW', amount: 5_000 } },
-  { id: 'gold130', kind: 'gold', gold: 130, price: { currency: 'KRW', amount: 10_000 } },
-  { id: 'gold280', kind: 'gold', gold: 280, price: { currency: 'KRW', amount: 20_000 } },
-  { id: 'gold450', kind: 'gold', gold: 450, price: { currency: 'KRW', amount: 30_000 } },
-  { id: 'gold800', kind: 'gold', gold: 800, price: { currency: 'KRW', amount: 50_000 } },
+  { id: 'gold35', kind: 'gold', gold: 35, price: { currency: 'USD', amount: 199 } },
+  { id: 'gold60', kind: 'gold', gold: 60, price: { currency: 'USD', amount: 349 } },
+  { id: 'gold130', kind: 'gold', gold: 130, price: { currency: 'USD', amount: 699 } },
+  { id: 'gold280', kind: 'gold', gold: 280, price: { currency: 'USD', amount: 1_399 } },
+  { id: 'gold450', kind: 'gold', gold: 450, price: { currency: 'USD', amount: 2_099 } },
+  { id: 'gold800', kind: 'gold', gold: 800, price: { currency: 'USD', amount: 3_499 } },
+  { id: 'stipend30', kind: 'stipend', gold: STIPEND_GOLD_NOW, price: { currency: 'USD', amount: 499 } },
+  { id: 'starter', kind: 'starter', gold: STARTER_GOLD, price: { currency: 'USD', amount: 199 } },
 ] as const satisfies readonly Product[];
 
 export type ProductId = typeof PRODUCTS[number]['id'];
@@ -66,6 +71,21 @@ export const productById = (id: string): Product | undefined => BY_ID.get(id);
 
 /** 지금 살 수 있는 상품인가 — 표에 있고 파는 종류 */
 export const onSale = (p: Product | undefined): p is Product => p !== undefined && ON_SALE_KINDS.includes(p.kind);
+
+/**
+ * **이 계정이 이 상품을 지금 살 수 있나** — 주문을 만들 때 서버가 본다(`POST /pay/order`, 보조 — 30분 안에 연 명장 초빙 주문은 서버가 표에서 본다).
+ * 명장 초빙은 계정당 한 번. 결제창이 둘 열려 둘 다 결제되면 두 번째 지급을 `grantProduct()`가 거절한다(주문은 `failed` + `once` — 환불 대상).
+ */
+export function canBuyProduct(profile: PlayerProfile, p: Product): MetaResult {
+  if (p.kind === 'starter' && starterTaken(profile)) return { ok: false, reason: '명장 초빙은 한 번만 받을 수 있습니다', code: 'pay.once' };
+  return { ok: true };
+}
+
+/** 명장 초빙 주문을 연 뒤 이만큼은 같은 계정의 새 명장 초빙 주문을 받지 않는다(결제창 유효 시간과 같다) */
+export const STARTER_ORDER_HOLD_MINUTES = 30;
+
+/** 지급의 결과 — 받았거나, 이 계정은 받을 수 없다(`once` — 명장 초빙을 이미 받았다). 거절이면 계정은 그대로이고 주문은 `failed` */
+export type GrantResult = { ok: true; profile: PlayerProfile } | { ok: false; code: 'once' };
 
 /**
  * 한 계정이 **확정하지 않은 주문**을 한 시간에 몇 개까지 만들 수 있나 — 주문만 만들고 결제창을 닫는 것을 되풀이해 표를 채우지 못하게.
@@ -83,10 +103,17 @@ export const PAY_CHECKOUT_MINUTES = 30;
  * **상품을 계정에 넣는다** — 결제가 확정된 주문 하나에 한 번. 순수 함수다(같은 트랜잭션의 주문 상태는 서버가 바꾼다).
  * 파는 종류가 아니면 던진다 — 표에 없는 상품이 결제됐다는 것은 서버 쪽 잘못이고, 던지면 지급이 되감겨 주문이 그대로 남는다(관리자가 본다).
  */
-export function grantProduct(profile: PlayerProfile, product: Product): PlayerProfile {
+export function grantProduct(profile: PlayerProfile, product: Product, nowMs: number): GrantResult {
   switch (product.kind) {
     case 'gold':
-      return { ...profile, gold: profile.gold + product.gold };
+      return { ok: true, profile: { ...profile, gold: profile.gold + product.gold } };
+    // 녹봉 · 명장 초빙의 금화는 상품 표(= 주문)의 `gold`가 아니라 규칙의 상수 — 둘은 같은 값이고 회귀가 맞춘다
+    case 'stipend':
+      return { ok: true, profile: grantStipend(profile, nowMs) };
+    case 'starter':
+      // 계정당 한 번 — 서버는 이것을 `mutateProfile`의 행 잠금 안에서 부른다(동시에 확정된 두 주문 중 뒤의 것이 여기서 거절된다)
+      if (starterTaken(profile)) return { ok: false, code: 'once' };
+      return { ok: true, profile: grantStarter(profile, nowMs) };
     default:
       throw new Error(`아직 팔지 않는 상품 종류다 — ${product.kind} (${product.id})`);
   }

@@ -14,7 +14,7 @@
  * 돌아온 사람을 입장 대기열에서 빼 줄 필요는 없다 — Stripe Checkout은 결제창에서 이미 돈을 받고 돌아오며, 화면이 늦게 와도 웹훅이 지급한다.
  */
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { PRODUCTS, maintenanceGate, onSale, productById } from '@samchess/meta';
+import { PRODUCTS, STARTER_ORDER_HOLD_MINUTES, canBuyProduct, maintenanceGate, onSale, productById } from '@samchess/meta';
 import { verifyToken } from '../auth.ts';
 import { outagesNow } from '../maintenance.ts';
 import { activeProvider, isFake } from './config.ts';
@@ -22,7 +22,7 @@ import { fakeCheckoutPage } from './fake.ts';
 import { settleOrder } from './grant.ts';
 import { getProfile } from '../profileStore.ts';
 import type { SettleOutcome } from './grant.ts';
-import { failOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
+import { failOrder, hasOpenOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
 import { ProviderUnavailable } from './provider.ts';
 
 const refuse = (reply: FastifyReply, code: string, reason: string, params?: Record<string, number>) =>
@@ -66,6 +66,15 @@ export function registerPayRoutes(root: FastifyInstance): void {
     const origin = webOrigin(req.headers.origin);
     if (!origin) return reply.code(400).send({ error: 'origin' });
 
+    // 명장 초빙은 계정당 한 번(2026-12-20) — 결제창을 열기 전에 막는다(받았거나 30분 안에 연 주문이 있다). 보조일 뿐이다 —
+    // 그래도 둘이 다 결제되면 두 번째 지급이 거절되어 `failed once`(`grant.ts`)
+    const profile = await getProfile(user.uid);
+    if (!profile) return reply.code(404).send({ error: 'no profile' });
+    const can = canBuyProduct(profile, product);
+    if (!can.ok) return refuse(reply, can.code ?? 'pay.notOnSale', can.reason);
+    if (product.kind === 'starter' && await hasOpenOrder(user.uid, 'starter', STARTER_ORDER_HOLD_MINUTES)) {
+      return refuse(reply, 'pay.once', '명장 초빙은 한 번만 받을 수 있습니다');
+    }
     const order = await insertOrder(user.uid, product, provider);
     if (!order) return refuse(reply, 'pay.tooMany', '결제를 마치지 않은 주문이 많습니다. 잠시 뒤에 다시 해 주세요');
     const q = `order=${encodeURIComponent(order.order_id)}`;

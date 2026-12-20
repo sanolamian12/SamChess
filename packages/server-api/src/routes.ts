@@ -638,6 +638,17 @@ export function registerRoutes(app: FastifyInstance): void {
     return r.profile;
   });
 
+  /** 지정권 쓰기 (2026-12-20, 명장 초빙) — 고른 장수의 카드 한 장. 처음 얻는 장수면 궁궐로(빈자리가 없으면 `officer.noSeat`) */
+  app.post('/market/pick', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = req.body as Partial<{ officer: string }>;
+    if (typeof b.officer !== 'string' || !officerById.has(b.officer as OfficerId)) return reply.code(400).send({ error: 'invalid body' });
+    const r = await applyAccountAction(user.uid, { kind: 'pickCard', officer: b.officer as OfficerId });
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return r.profile;
+  });
+
   /**
    * 시장 아이템 한 개 사기 (2026-09-23, GDD §6.5).
    *

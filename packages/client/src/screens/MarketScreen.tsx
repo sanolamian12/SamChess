@@ -31,7 +31,9 @@ import {
 import type { GuideScreen, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
-import { PRODUCTS } from '@samchess/meta';
+import { PRODUCTS, pickGrades } from '@samchess/meta';
+import { OfferCards, PickModal, nameOf } from './market/OfferView.tsx';
+import { PageArrow } from './PageArrow.tsx';
 import { clearPayReturn, confirmOrder, createOrder, payConfig } from '../meta/pay.ts';
 import type { PayReturn } from '../meta/pay.ts';
 import { errorText } from '../i18n/reason.ts';
@@ -91,7 +93,10 @@ const GOLD_SHOP = PRODUCTS.filter((p) => p.kind === 'gold').map((p) => ({ ...p, 
  * (Stripe Adaptive Pricing) — 화면이 환율을 셈하면 결제 금액과 갈린다
  */
 const priceText = (p: { currency: string; amount: number }): string =>
-  p.currency === 'KRW' ? `₩${p.amount.toLocaleString('en-US')}` : `${p.currency} ${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+  p.currency === 'KRW' ? `₩${p.amount.toLocaleString('en-US')}`
+    // 기준 통화 USD(2026-12-20 결정 21) — 「US$1.99」
+    : p.currency === 'USD' ? `US$${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+    : `${p.currency} ${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 
 export function MarketScreen({ profile, onBack, onChange, payReturn }: {
   profile: PlayerProfile;
@@ -139,6 +144,10 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
   }, []);
   /** 결제창으로 가는 중 · 돌아와 확정하는 중 — 가리개를 띄우고 카드를 막는다 */
   const [paying, setPaying] = useState(false);
+  /** 금화 충전 판의 쪽 — 0 금화 꾸러미 · 1 녹봉 · 명장 초빙(2026-12-20). 지정권이 남아 있으면 둘째 쪽부터 */
+  const [goldPage, setGoldPage] = useState(() => (pickGrades(profile).length > 0 ? 1 : 0));
+  /** 지정권으로 장수 고르기 팝업 */
+  const [picking, setPicking] = useState(false);
   const buy = (productId: string): void => {
     if (paying || busy) return;
     setPaying(true);
@@ -230,8 +239,14 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
           <>
             {/* 판 안 제목 · 「결제 연동 전」 줄은 걷었다(2026-11-13 기획자 — 제목은 위 명패가 이미 말한다).
                 상품 셋은 카드 — 주머니 그림 · 상품명([금화] 10) · 가격 띠(붓 획 위 금빛 글자). 결제가 붙기 전이라 누르는 자리는 없다 */}
-            <section className="place-panel mkt-list mkt-charge">
-              <div className="mkt-packs">
+            <section className="place-panel mkt-list mkt-charge" data-page={goldPage}>
+              {/* 쪽 둘 — 금화 꾸러미 여섯 | 녹봉 · 명장 초빙(2026-12-20). 쪽 넘김은 판 가운데 위아래 꺾쇠(`PageArrow`) */}
+              <PageArrow dir="prev" show disabled={goldPage <= 0} onClick={() => setGoldPage(0)} />
+              {goldPage === 1 && (
+                <OfferCards profile={profile} priceText={priceText} disabled={!payOpen || busy || paying} onBuy={buy}
+                  onPick={() => setPicking(true)} />
+              )}
+              {goldPage === 0 && <div className="mkt-packs">
                 {GOLD_SHOP.map((pack, i) => {
                   const { stroke } = pack;
                   return (
@@ -246,11 +261,20 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
+              <PageArrow dir="next" show disabled={goldPage >= 1} onClick={() => setGoldPage(1)} />
             </section>
             <BackPanel onBack={up} />
+            {picking && (
+              <PickModal profile={profile} run={run} onClose={() => setPicking(false)}
+                onDone={(officer) => { setPicking(false); setNote(t('say.pick.done', { name: nameOf(officer) })); }} />
+            )}
             {/* 화면(`.scr`) 맨 위 층으로 — 판 안에 두면 어둠이 제목 줄까지 못 덮는다 */}
-            {bought !== null && <Layer><GoldCelebrate gold={bought} have={profile.gold} onClose={() => setBought(null)} /></Layer>}
+            {bought !== null && <Layer><GoldCelebrate gold={bought} have={profile.gold} onClose={() => {
+              setBought(null);
+              // 명장 초빙을 받았으면 곧장 장수 고르기로(지정권이 남아 있다)
+              if (pickGrades(profile).length > 0) { setGoldPage(1); setPicking(true); }
+            }} /></Layer>}
           </>
         )}
 

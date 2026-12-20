@@ -217,6 +217,10 @@ export const buyGrainOnServer = (): Promise<PlayerProfile | null> =>
 export const cureOnServer = (officer: OfficerId): Promise<PlayerProfile | null> =>
   post('/market/cure', { officer });
 
+/** 지정권으로 고른 장수의 카드 한 장 (2026-12-20, 명장 초빙). 지정권이 서버 소유라 못 닿으면 물러나지 않는다 */
+export const pickCardOnServer = (officer: OfficerId): Promise<PlayerProfile | null> =>
+  post('/market/pick', { officer });
+
 /** 철조망 하나 사기 (2026-12-14) — 금화 1. 재고(`raidWire`)가 서버 소유다 */
 export const buyWireOnServer = (): Promise<PlayerProfile | null> =>
   post('/market/wire', {});

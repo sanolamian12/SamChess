@@ -61,6 +61,21 @@ describe('Checkout 세션 → 결제', () => {
     const p = sessionToPayment({ status: 'complete', payment_status: 'paid', amount_subtotal: 10_000, currency: 'krw', client_reference_id: 'sc_abc' });
     assert.deepEqual({ s: p.status, a: p.amount, c: p.currency, o: p.orderId }, { s: 'paid', a: 10_000, c: 'KRW', o: 'sc_abc' });
   });
+  it('정산 금액(AUD) · 환율은 펼친 잔액 거래에서 — 결제 시점에 고정 (2026-12-20 결정 22)', () => {
+    const bt = { amount: 1_074, currency: 'aud', exchange_rate: 1.5366, fee: 62, net: 1_012 };
+    const p = sessionToPayment({
+      status: 'complete', payment_status: 'paid', amount_subtotal: 699, currency: 'usd', client_reference_id: 'sc_abc',
+      payment_intent: { id: 'pi_1', latest_charge: { id: 'ch_1', balance_transaction: bt } },
+    });
+    assert.deepEqual(p.settle, { currency: 'AUD', amount: 1_074, rate: 1.5366 });
+    // 같은 통화면 Stripe는 환율을 `null`로 준다 · 안 펼쳐졌으면(문자열 id) 정산 금액이 없다 — 지급은 그대로, 관리자 합에서만 빠진다
+    const same = sessionToPayment({ status: 'complete', payment_status: 'paid', amount_subtotal: 999, currency: 'aud', client_reference_id: 'sc_abc',
+      payment_intent: { latest_charge: { balance_transaction: { amount: 999, currency: 'aud', exchange_rate: null } } } });
+    assert.deepEqual(same.settle, { currency: 'AUD', amount: 999 });
+    const flat = sessionToPayment({ status: 'complete', payment_status: 'paid', amount_subtotal: 699, currency: 'usd', client_reference_id: 'sc_abc', payment_intent: 'pi_1' });
+    assert.equal(flat.settle, undefined);
+    assert.equal(flat.status, 'paid');
+  });
   it('complete + unpaid(늦게 확정되는 결제 수단) · open = 아직', () => {
     assert.equal(sessionToPayment({ status: 'complete', payment_status: 'unpaid' }).status, 'pending');
     assert.equal(sessionToPayment({ status: 'open', payment_status: 'unpaid' }).status, 'pending');

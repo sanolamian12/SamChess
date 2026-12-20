@@ -63,7 +63,7 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { CITY_TOUR_KINDS, buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
+import { CITY_TOUR_KINDS, buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, stipendActive, stipendDaysLeft, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
@@ -574,6 +574,11 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
       <div className="city">
         <div className="city-head">
           <h1 className="title" data-field="cityName">{profile.cityName}</h1>
+          {/* 녹봉 인장 — 녹봉이 있는 동안 이름 옆에 「祿」 붉은 도장(2026-12-20, 상세제안 §9). 전투력은 안 바뀐다 — 꾸미기 */}
+          {stipendActive(profile, Date.now()) && (
+            <span className="city-stipend" data-field="stipendSeal" title={t('main.stipend', { n: stipendDaysLeft(profile, Date.now()) })}
+              aria-label={t('main.stipend', { n: stipendDaysLeft(profile, Date.now()) })}>祿</span>
+          )}
           {/* 이름 바로 오른쪽 — [이름 변경] 둥근 배지(2026-11-19 기획자, 궁궐 현황판에서 옮겼다) */}
           <CityRenameButton profile={profile} onChange={onChange} />
         </div>

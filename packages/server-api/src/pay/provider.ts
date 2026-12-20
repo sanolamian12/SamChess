@@ -37,6 +37,11 @@ export interface ProviderPayment {
   amount: number;
   /** `failed`일 때 까닭(`expired` · 결제사 코드) */
   failCode?: string;
+  /**
+   * **정산 통화로 들어온 금액** (2026-12-20, 수익 모델 결정 22) — 결제사가 이 결제를 우리 계좌 통화(AUD)로 바꾼 금액(정수 최소 단위, 수수료 전).
+   * 결제한 순간의 환율로 결제사가 정한 값이라 그대로 적어 고정한다. 결제사가 아직 안 정했으면 없다(관리자 합에서 빠진다)
+   */
+  settle?: { currency: string; amount: number; rate?: number };
   /** 결제사 응답 원문 — `payment_events`에 남긴다 */
   raw: unknown;
 }

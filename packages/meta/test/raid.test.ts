@@ -12,11 +12,11 @@ import {
   REWARD_TABLE, grantBattleRewards, guardsOf, guardsTakenBy, initialBuildings, migrateProfile, newInstance, officerDuty, raidActive,
   raidAbandonRemainingMs, raidAbandoned, raidBattleConfig, raidBlocksSortie, raidDay, raidIntentsOf, raidLastCall, raidLoot,
   raidAutoForecast, raidRemainingMs, resumeRaidState, setGuards, settleRaid, startRaid, startsWithRaidIntents, surrenderRaid, syncRaid,
-  updateSquad, validateGuards,
+  updateSquad, validateGuards, gameDay, grainPerHour, RAID_LOOT_HOURS, raidLootCap,
 } from '../src/index.ts';
 import type { PlayerProfile, RaidState, RosterPick } from '../src/index.ts';
 
-/** 2026-09-21 12:00 KST */
+/** 2026-09-21 03:00 UTC */
 const T0 = Date.UTC(2026, 8, 21, 3, 0, 0);
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -40,18 +40,20 @@ function city(farm: number, over: Partial<PlayerProfile> = {}): PlayerProfile {
 const spawned = (farm: number, over: Partial<PlayerProfile> = {}): PlayerProfile =>
   syncRaid(city(farm, over), T0, { spawn: true });
 
-describe('하루 — KST 0시가 경계다', () => {
-  it('UTC 14:59는 전날, 15:00은 다음 날', () => {
-    assert.equal(raidDay(Date.UTC(2026, 8, 20, 14, 59, 59)), '2026-09-20');
-    assert.equal(raidDay(Date.UTC(2026, 8, 20, 15, 0, 0)), '2026-09-21');
+describe('하루 — UTC 0시가 경계다 (2026-12-20 결정 23, 그전은 KST)', () => {
+  it('23:59:59Z는 그날, 00:00Z는 다음 날 — 하루 함수는 `gameDay` 하나', () => {
+    assert.equal(raidDay(Date.UTC(2026, 8, 20, 23, 59, 59)), '2026-09-20');
+    assert.equal(raidDay(Date.UTC(2026, 8, 21, 0, 0, 0)), '2026-09-21');
+    assert.equal(raidDay(Date.UTC(2026, 8, 20, 15, 0, 0)), '2026-09-20', '옛 KST 경계(15:00Z)는 이제 경계가 아니다');
     assert.equal(raidDay(T0), '2026-09-21');
+    assert.equal(raidDay, gameDay);
   });
 });
 
 describe('출몰', () => {
   it('농지가 있으면 오늘 처음 들어올 때 농지 레벨만큼 온다 — 기준 군량은 그때의 값', () => {
     const p = spawned(3);
-    assert.deepEqual(p.raid, { day: '2026-09-21', bandits: 3, spawnedAt: T0, grainAtSpawn: 40, status: 'pending' });
+    assert.deepEqual(p.raid, { day: '2026-09-21', bandits: 3, spawnedAt: T0, grainAtSpawn: 40, rateAtSpawn: grainPerHour(p, T0), status: 'pending' });
     assert.equal(raidActive(p.raid), true);
   });
 
@@ -137,6 +139,29 @@ describe('약탈의 기준 — 출몰 순간의 군량', () => {
     for (let grain = 0; grain <= 100; grain += 7) {
       for (let alive = 0; alive <= 5; alive++) assert.ok(raidLoot(NO_COLLECTION, r, grain, 5) >= raidLoot(NO_COLLECTION, r, grain, alive));
     }
+  });
+
+  it('상한 — 출몰 순간 시간당 군량의 8시간치(결정 20 E). 녹봉이 끊겨 시간당 1이면 많아야 8', () => {
+    assert.equal(RAID_LOOT_HOURS, 8);
+    const big: RaidState = { ...r, grainAtSpawn: 200 };                 // 30%면 60
+    assert.equal(raidLoot(NO_COLLECTION, big, 200, 5), 60, '요율이 안 굳은 옛 판은 상한이 없다');
+    assert.equal(raidLootCap(big), null);
+    const idle: RaidState = { ...big, rateAtSpawn: 1 };
+    assert.equal(raidLootCap(idle), 8);
+    assert.equal(raidLoot(NO_COLLECTION, idle, 200, 5), 8);
+    assert.equal(raidLoot(NO_COLLECTION, idle, 200, 2), 3, '살아 남은 수만큼 — floor(8 × 2/5)');
+    const farm: RaidState = { ...big, rateAtSpawn: 10 };                 // 80 > 60
+    assert.equal(raidLoot(NO_COLLECTION, farm, 200, 5), 60, '상한보다 적으면 원래 공식 그대로');
+    const odd: RaidState = { ...big, rateAtSpawn: 2.3 };                 // 18.4
+    assert.equal(raidLoot(NO_COLLECTION, odd, 200, 5), 18);
+  });
+
+  it('출몰 순간의 요율을 굳힌다 — 그 뒤 녹봉이 끊겨도 상한은 그대로', () => {
+    const p = spawned(5);
+    assert.equal(p.raid!.rateAtSpawn, grainPerHour(p, T0));
+    const lapsed = { ...p, joinedAt: T0 - 30 * DAY };                   // 개간기가 이미 끝난 계정
+    assert.equal(grainPerHour(lapsed, T0), 1);
+    assert.equal(raidLootCap(lapsed.raid!), Math.floor(p.raid!.rateAtSpawn! * 8));
   });
 });
 

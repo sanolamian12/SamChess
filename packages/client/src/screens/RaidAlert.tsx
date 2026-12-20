@@ -19,7 +19,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NPC_OFFICERS } from '@samchess/data';
-import { RAID_ABANDON_MS, guardsOf, raidAbandoned, raidLoot, raidRemainingMs, raidWinReward } from '@samchess/meta';
+import { RAID_ABANDON_MS, RAID_LOOT_HOURS, guardsOf, raidAbandoned, raidLoot, raidLootCap, raidRemainingMs, raidWinReward } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { t, tParts } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -225,6 +225,8 @@ export function RaidAlert({ kind, profile, nowMs, onToFarm, onClose }: {
   if (!raid) return null;
   // 항복하면 잃는 군량 — 서버가 항복을 정산할 때 부르는 것과 **같은 함수**다
   const loss = raidLoot(profile, raid, profile.grain, raid.bandits);
+  /** 약탈 상한 — 출몰 순간 시간당 군량 × 8시간(2026-12-20 결정 20 E). 손실 칸에 올리면 「많아야 8시간치」 */
+  const lootCap = raidLootCap(raid);
   const left = formatCountdown(raidRemainingMs(profile, raid, nowMs));
 
   return (
@@ -282,7 +284,8 @@ export function RaidAlert({ kind, profile, nowMs, onToFarm, onClose }: {
               </div>
               <div className="raid-info-line">
                 <dt>{t('raid.alert.k.loss')}</dt>
-                <dd data-field="loss" data-loss={loss} className="loss">
+                <dd data-field="loss" data-loss={loss} data-cap={lootCap ?? undefined} className="loss"
+                  title={lootCap === null ? undefined : t('raid.alert.lootCap', { h: RAID_LOOT_HOURS, n: lootCap })}>
                   <img className="raid-grain" src="market/grain.png" alt={t('main.grain')} title={t('main.grain')} />
                   <span className="raid-loss-n">−{loss}</span>
                   <span className="raid-rate" data-field="rate">

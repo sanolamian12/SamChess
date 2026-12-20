@@ -553,7 +553,6 @@ export interface RaidData {
   responseMinutes: number;
   lastCallMinutes: number;
   abandonMinutes: number;
-  dayUtcOffsetHours: number;
 }
 export const RAID = raidJson as unknown as RaidData;
 

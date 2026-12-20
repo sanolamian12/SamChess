@@ -45,6 +45,7 @@ import { cityBonus, shortenMs } from './cityBonus.ts';
 import { ownedOfficers } from './profile.ts';
 import type { MetaResult, OfficerInstance, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
+import { farmWorks, nextRateEdge, syncStipend } from './stipend.ts';
 
 /** 한 시간. 생산량이 「시간당」이라 눈금의 단위가 이것이다 */
 export const MS_PER_HOUR = 3_600_000;
@@ -220,11 +221,34 @@ export const poolCap = (profile: PlayerProfile): number => buildingEffect(profil
 export const grainCap = (profile: PlayerProfile): number =>
   buildingEffect(profile, 'barracks') + cityBonus(profile, 'grainCap');
 /**
- * 시간당 군량 ← **농지** (없어도 1) × 컬렉션(`grainRate`, +n%). 컬렉션이 있으면 소수다(10 → 11.5).
+ * **농지가 제대로 돌 때** 시간당 군량 ← **농지** (없어도 1) × 컬렉션(`grainRate`, +n%). 컬렉션이 있으면 소수다(10 → 11.5).
  * 컬렉션의 판정 시각은 「지금」이다 — 완성하는 순간 `applyRegisterSlot`이 먼저 정산한다(`cityBonus.ts`).
+ *
+ * 이것은 **농지의 값**이다(건물 설명 · 「농지를 올리니 시간당 n」) — 실제로 차는 속도는 `grainPerHour(profile, atMs)`가 낸다.
  */
-export const grainPerHour = (profile: PlayerProfile): number =>
+export const farmRate = (profile: PlayerProfile): number =>
   (buildingEffect(profile, 'farm') * (100 + cityBonus(profile, 'grainRate'))) / 100;
+
+/**
+ * **일꾼이 쉬는 농지**의 시간당 군량 — 「농지가 없을 때 값」(`absent`, 1) × 컬렉션 (2026-12-20, 수익 모델 결정 9).
+ * 개간기가 끝났고 녹봉이 없으면 농지 레벨과 무관하게 이 값이다.
+ */
+export const idleGrainRate = (profile: PlayerProfile): number =>
+  (buildingValue('farm', 0) * (100 + cityBonus(profile, 'grainRate'))) / 100;
+
+/**
+ * **시각 `atMs`에 실제로 차는 시간당 군량** (2026-12-20, 수익 모델 결정 9 · 10 — `stipend.ts`).
+ *
+ * | 때 | 속도 |
+ * |---|---|
+ * | 개간기(가입 뒤 14일) · 녹봉이 있는 동안 | 농지 레벨대로(`farmRate`, 2 ~ 10) |
+ * | 그 밖 | 1(`idleGrainRate`) |
+ *
+ * **요율을 정하는 자리는 여기 하나다** — 화면(농지 현황판)과 서버(정산)가 같은 함수를 지난다. 시각을 받는 것은 요율이 바뀌는 때
+ * (개간기 끝 · 녹봉 끝)가 있어서다 — `syncGrain`이 그 경계에서 끊어 셈한다.
+ */
+export const grainPerHour = (profile: PlayerProfile, atMs: number): number =>
+  (farmWorks(profile, atMs) ? farmRate(profile) : idleGrainRate(profile));
 /** 병원 치료 room 수 ← **병원** (없으면 0) */
 export const hospitalRooms = (profile: PlayerProfile): number =>
   buildingEffect(profile, 'hospital');
@@ -239,7 +263,7 @@ export const researchTopics = (profile: PlayerProfile): number =>
  * 군량 1이 차는 데 걸리는 시간(ms). **정수로 반올림한다** — 농지 값(2 · 4 · … · 10)으로는 나누어떨어지지만
  * 컬렉션 요율이 붙으면(2.1) 소수가 되고, 그러면 `grainAt += earned × step`이 소수 시각을 저장한다.
  */
-export const grainStepMs = (profile: PlayerProfile): number => Math.round(MS_PER_HOUR / grainPerHour(profile));
+export const grainStepMs = (profile: PlayerProfile, atMs: number): number => Math.round(MS_PER_HOUR / grainPerHour(profile, atMs));
 
 // ── 군량 시간 충전 (GDD §5.6) ──────────────────────────────────
 
@@ -280,15 +304,28 @@ export function syncGrain(profile: PlayerProfile, nowMs: number): PlayerProfile 
   // 첫 정산 — 시각만 남기고 지나간다 (위 4번)
   if (profile.grainAt <= 0) return { ...profile, grainAt: now };
 
-  const step = grainStepMs(profile);
-  const earned = Math.floor((now - profile.grainAt) / step);
-  if (earned <= 0) return profile;   // 아직 한 톨도 안 됐거나, 시계가 뒤로 갔다 (위 3번)
-
-  return {
-    ...profile,
-    grain: Math.min(grainCap(profile), profile.grain + earned),
-    grainAt: profile.grainAt + earned * step,
-  };
+  /*
+   * 5. **요율이 바뀌는 때(개간기 끝 · 녹봉 끝)에서 끊어 셈한다** (2026-12-20). 한 번에 셈하면 끝난 녹봉의 속도로 몇 시간이 더 차거나,
+   *    산 녹봉이 지난 시간에 거꾸로 붙는다. 경계를 넘는 그 한 번만 자투리(한 걸음 미만)를 버리고 경계에서 다시 센다.
+   *    녹봉이 **시작**하는 때는 경계가 아니다 — 사는 요청이 `mutateProfile()` 안에서 그 순간까지 먼저 정산한 뒤 녹봉을 적는다.
+   */
+  const cap = grainCap(profile);
+  let grain = profile.grain;
+  let at = profile.grainAt;
+  for (;;) {
+    const edge = nextRateEdge(profile, at);
+    const end = Math.min(now, edge);
+    const step = grainStepMs(profile, at);
+    const earned = Math.floor((end - at) / step);
+    if (earned > 0) {   // 아직 한 톨도 안 됐거나, 시계가 뒤로 갔으면 0 (위 3번)
+      grain = Math.min(cap, grain + earned);
+      at += earned * step;
+    }
+    if (edge > now) break;
+    at = edge;
+  }
+  if (at === profile.grainAt && grain === profile.grain) return profile;
+  return { ...profile, grain, grainAt: at };
 }
 
 // ── 부상과 치료 (GDD §5.7, 2026-09-04 신설 · 2026-12-14 기획자 개편) ────────────
@@ -554,6 +591,8 @@ export function syncCity(profile: PlayerProfile, nowMs: number): PlayerProfile {
   const now = Math.floor(nowMs);
   if (!Number.isFinite(now) || now <= 0) return profile;
   let next = syncGrain(profile, now);
+  // 가입 시각 · 매월 채움 · 녹봉 매일 금화 — 군량을 지금까지 정산한 **뒤에**(채움이 그 값 위에 선다, `stipend.ts`)
+  next = syncStipend(next, now);
 
   // 나은 장수의 부상 자국을 지운다. **판정(`isInjured`)은 이미 나은 것으로 보므로
   // 이 정리가 늦어도 규칙은 옳다** — 저장을 덜 하기 위한 청소일 뿐이다.

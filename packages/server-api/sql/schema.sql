@@ -121,9 +121,9 @@ insert into mail_claims (uid, mail_id)
 
 -- ── 일별 접속 (2026-10-22) ───────────────────────────────────────────────
 --
--- **계정마다 하루(KST)에 한 줄.** 게임 API가 계정을 읽을 때(`GET /profile`) 그날 첫 번만 넣는다(`src/activity.ts`) — 관리자
+-- **계정마다 하루(UTC — 2026-12-20, 그전 KST)에 한 줄.** 게임 API가 계정을 읽을 때(`GET /profile`) 그날 첫 번만 넣는다(`src/activity.ts`) — 관리자
 -- 대시보드의 「일별 접속자」가 센다. Supabase는 계정마다 마지막 로그인 하나만 남겨 그것만으로는 날마다 셀 수 없었다.
--- 하루 경계는 `raidDay()`(KST 자정, CS 하루 상한과 같은 날)이고 서버가 적는다. 계정이 지워지면 줄도 함께 지워진다.
+-- 하루 경계는 `gameDay()`(UTC 자정, CS 하루 상한과 같은 날)이고 서버가 적는다. 계정이 지워지면 줄도 함께 지워진다.
 -- 보관 기한은 두지 않는다 — 한 줄이 작고(날짜 + uid) 하루에 접속자 수만큼만 는다.
 
 create table if not exists daily_active (
@@ -604,6 +604,15 @@ create table if not exists payment_orders (
   refunded_at timestamptz,
   refunded_krw bigint
 );
+
+-- 정산 통화 AUD (2026-12-20, 수익 모델 결정 22) — 결제사가 결제 순간 환율로 우리 계좌 통화로 바꾼 금액(센트)을 적어 고정한다.
+-- 옛 `krw` · `refunded_krw` 칸은 남겨 둔다(원화 기준이던 동안의 주문 — 개발 DB뿐, 아무도 안 읽는다)
+alter table payment_orders add column if not exists aud bigint;
+alter table payment_orders add column if not exists refunded_aud bigint;
+-- 그 결제의 환율(결제 통화 1 = AUD 몇) — Stripe 잔액 거래의 `exchange_rate`. 같은 통화(AUD 결제)면 비어 있다
+alter table payment_orders add column if not exists fx_rate double precision;
+-- 명장 초빙은 계정당 한 번(2026-12-20, 결정 25) — 본체는 계정의 `starterAt`을 행 잠금 안에서 보고, 이 인덱스는 그 밑의 받침이다
+create unique index if not exists payment_orders_starter_once on payment_orders (uid) where kind = 'starter' and status = 'granted';
 
 create unique index if not exists payment_orders_tx on payment_orders (provider, provider_tx_id);
 create index if not exists payment_orders_uid on payment_orders (uid, created_at desc);

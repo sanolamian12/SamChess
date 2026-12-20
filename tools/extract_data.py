@@ -1373,8 +1373,6 @@ RAID = {
     "lastCallMinutes": 1,
     # [지금 전투] 뒤에 결과가 이만큼 안 오면 항복으로 정산한다 — 지는 판을 끊어도 이득이 없다
     "abandonMinutes": 60,
-    # 「하루」의 경계 — KST 0시
-    "dayUtcOffsetHours": 9,
 }
 
 

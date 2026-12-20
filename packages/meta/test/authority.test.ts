@@ -81,6 +81,8 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     'ladder',
     // 안내가 보낸 선물(2026-12-17) — `POST /guide/gift`와 우편 받기만 적는다. 지우면 또 받는다
     'guideGifts',
+    // 녹봉 · 개간기 · 매월 채움 · 명장 초빙(2026-12-20) — 정산 · 결제 확정 · 지정권 쓰기만 바꾼다. 우기면 녹봉 · 지정권이 거저 생긴다
+    'joinedAt', 'refillMonth', 'stipend', 'starterAt', 'pickTickets',
   ];
 
   it('서버 소유 목록이 이것뿐이다 — 늘거나 줄면 여기서 먼저 걸린다', () => {
@@ -106,6 +108,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       ladder: { field: { stage: 2, foes: [{ town: 'ye', entries: [], power: 900 }] } },
       guideGifts: { firstWin: { at: T0, mail: 4, claimed: true } },
       freeResets: { academy: 1 }, dailyWinDay: '2026-12-18', grownTour: { level: 3, ids: ['palace'] },
+      joinedAt: T0, refillMonth: '2026-09', stipend: { until: T0 + 1, passes: 1 }, starterAt: T0, pickTickets: { A: 1 },
     };
     const greedy: PlayerProfile = {
       ...current,
@@ -158,6 +161,9 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       battleWins: 999,
       // AI 상대를 약하게 · 격파로 적는다 — 쉬운 상대로 거저 이긴다(2026-12-01 → 12-07)
       ladder: { field: { stage: 40, foes: [{ town: 'ye', entries: [], power: 0, beaten: true }] } },
+      // 가입을 늦춰 개간기를 늘리고, 매월 채움을 다시 받고, 녹봉 · 지정권을 지어낸다(2026-12-20)
+      joinedAt: Date.UTC(2099, 0), refillMonth: '2000-01', stipend: { until: Date.UTC(2099, 0), passes: 9 },
+      starterAt: 1, pickTickets: { S: 9, A: 9 },
     };
     const saved = guardServerOwned(greedy, current);
     for (const key of EXPECTED as (keyof PlayerProfile)[]) {

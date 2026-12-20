@@ -162,7 +162,7 @@ try {
   await seed((p) => ({ ...p, cityLevel: 2, grain: 40, buildings: { ...p.buildings, barracks: 2, farm: 2 } }));
   const spawned = await until(row, (p) => p.raid?.status === 'pending', '서버에 도적떼가 출몰');
   if (spawned.raid!.bandits !== 2) await fail(`도적 수가 농지 레벨이 아니다 — ${spawned.raid!.bandits}`);
-  if (spawned.raid!.day !== raidDay(Date.now())) await fail(`출몰 날짜가 오늘(KST)이 아니다 — ${spawned.raid!.day}`);
+  if (spawned.raid!.day !== raidDay(Date.now())) await fail(`출몰 날짜가 오늘(UTC)이 아니다 — ${spawned.raid!.day}`);
   ok(`서버 — 도적 ${spawned.raid!.bandits}명, 기준 군량 ${spawned.raid!.grainAtSpawn}`);
 
   await page.waitForSelector('[data-modal="raidAlert"][data-kind="first"]', { timeout: 5_000 })

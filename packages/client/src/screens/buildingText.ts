@@ -35,7 +35,7 @@
  */
 
 import {
-  academyOf, forgeQuota, grainCap, researchedWeapons, grainPerHour, hospitalRooms, poolCap, poolUsed, researchTopics,
+  academyOf, forgeQuota, grainCap, researchedWeapons, farmRate, hospitalRooms, poolCap, poolUsed, researchTopics,
 } from '@samchess/meta';
 import { EQUIPMENT } from '@samchess/data';
 import type { BuildingId, CollectionCityKey } from '@samchess/data';
@@ -125,7 +125,7 @@ export function buildingStatusText(profile: PlayerProfile, row: BuildingRow): st
     case 'barracks':
       return t('city.bld.grain', { have: profile.grain, max: grainCap(profile) });
     case 'farm':
-      return t('city.bld.farm', { n: grainPerHour(profile) });
+      return t('city.bld.farm', { n: farmRate(profile) });
     case 'hospital':
       return t('city.bld.hospital', { n: hospitalRooms(profile) });
     case 'market':

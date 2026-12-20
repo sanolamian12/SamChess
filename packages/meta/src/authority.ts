@@ -44,6 +44,8 @@ import type { PlayerProfile } from './types.ts';
  * | `academy` | `POST /academy/research` · `/academy/cancel` · `/academy/ack` · `/academy/reset` · 거두기는 `syncCity()` |
  * | `cityLevel` | `POST /city/upgrade` |
  * | `record` · `matches` · `matchSeq` | 전투 정산(`settleOutcome` · AI 재생 · 공성전 · 온라인 · 방치 정산) |
+ * | `joinedAt` · `refillMonth` · `stipend` | 서버의 정산(`syncStipend` — 가입 시각 · 매월 채움 · 녹봉 매일 금화) · 결제 확정(녹봉 30일권) |
+ * | `starterAt` · `pickTickets` | 결제 확정(명장 초빙) · `POST /market/pick`(지정권을 쓴다) |
  *
  * **`cityLevel` · `record` · `matches` · `matchSeq`는 2026-11-12에 옮겨 왔다** — 목록에 없어서 **아무 저장으로나** 도시 레벨을 11로,
  * 전적을 50전 50승 · 승점 99,999로 적을 수 있었다(개발 DB에서 재현). 도시 레벨은 장수 레벨 상한 · 건설 조건을, 전적의 승점은 랭킹을 정한다.
@@ -93,6 +95,8 @@ export const SERVER_OWNED_FIELDS = [
   'guideGifts',
   // 이룬 일 — 서버의 계정 쓰기만 적는다(2026-11-12, `milestone.ts`). 클라이언트가 적으면 팬 장수 순번 · 보유 상한을 자칭한다
   'milestones',
+  // 가입 시각 · 매월 채움 · 녹봉 · 명장 초빙 · 지정권 (2026-12-20, `stipend.ts`) — 정산 · 결제 확정 · `POST /market/pick`만 바꾼다
+  'joinedAt', 'refillMonth', 'stipend', 'starterAt', 'pickTickets',
 ] as const satisfies readonly (keyof PlayerProfile)[];
 
 /**

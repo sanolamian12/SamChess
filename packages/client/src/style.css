@@ -3905,6 +3905,31 @@ button.lv-tactic-row {
    가격 띠는 컬렉션 시대 칩과 같은 붓 획(`ui/era-stroke-b-{n}.png`)을 9분할로 깔고 금빛 글자 — 싼 것부터 옥색 · 쪽빛 · 짙은 자주.
    그림이 없으면(`public/`은 git에 없다) 글자 칸에만 같은 색 바탕이 깔린다(시대 칩과 같은 대비책) */
 .mkt-packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }   /* 여섯이면 셋씩 두 줄 */
+/* 금화 충전 판의 쪽 둘(2026-12-20) — 꺾쇠가 판 위아래에 걸친다 */
+.mkt-charge { position: relative; }
+.mkt-body-flow[data-view="gold"] .page-arrow-row { z-index: 10; }
+/* 둘째 쪽 — 녹봉 · 명장 초빙 두 장(금화 꾸러미와 같은 종이 카드). 붉은 도장 + 이름 + 내용 + 상태 + 가격 띠 */
+.mkt-offers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.mkt-offer { justify-content: space-between; min-height: 13.4rem; }
+.mkt-offer-seal {
+  display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; flex: none;
+  border: 3px solid #f3d9b0; border-radius: .4rem; background: #a5261b; color: #fbe9c8;
+  font-size: 1.9rem; font-weight: 900; line-height: 1; box-shadow: 0 .1rem .3rem #0007; transform: rotate(-6deg);
+}
+.mkt-offer-desc { font-size: .9rem; font-weight: 700; color: #3a2210; line-height: 1.3; }
+.mkt-offer-state { font-size: .9rem; font-weight: 800; color: #7a4f12; }
+button.mkt-pack.mkt-offer[data-locked] { filter: grayscale(1) drop-shadow(0 2px 3px #3a240f66); opacity: .6; cursor: not-allowed; }
+.mkt-pick-open { margin-top: .5rem; }
+/* 지정권으로 장수 고르기 — 네 칸 × 두 줄, 쪽 넘김은 꺾쇠 */
+.mkt-pick { width: min(92%, 34rem); }
+.mkt-pick-list { position: relative; margin: 1.1rem 0; }
+.mkt-pick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }   /* 휴대폰 폭에서 이름이 들도록 셋 (2026-12-20 몽골어 확인) */
+.mkt-pick-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 0; padding: .3rem .2rem;
+  border: 1px solid #3a2c1e40; border-radius: .4rem; background: #fff7e633; cursor: pointer;
+}
+.mkt-pick-name { max-width: 100%; min-height: 2.5em; font-size: .9rem; font-weight: 700; line-height: 1.25; color: #f3e3c3; text-align: center; overflow-wrap: anywhere; }
+.mkt-pick-owned { position: absolute; top: .2rem; right: .2rem; font-size: .9rem; font-weight: 800; color: #2f7f6e; }
 /* 카드 바탕 = 대자보 종이 한 장(`ui/panel-board-paper.png` ← `assets/icons/ui/대자보 패널.jpg`, 960×1305 — 컬렉션 목록 판 · 우편과 같은 그림,
    2026-11-13 기획자). 카드는 거의 정사각이라 통째로 늘리면 찢긴 끝이 늘어진다 — 덱 목록(`.cfx-pop`)처럼 9분할로 귀퉁이(핀 구멍)와
    가장자리는 두고 가운데만 늘린다. 종이 바깥의 투명 띠 · 찢긴 끝을 피해 안쪽 여백을 둔다 */
@@ -8869,6 +8894,11 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .frm-raid dd[data-tone="cleared"] .gic img { height: 1.74em; }
 /* 시간당 군량 — 「🌾 +2/시간」. 아이콘은 출정하기의 `.srt-grain`과 같은 그림 */
 .frm-rate { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
+/* 시간당 군량 + 그 아래 「개간기 n일 · 녹봉 n일 · 일꾼이 쉰다」 (2026-12-20, 수익 모델 ④) — 쉬는 농지는 붉은 갈색, 녹봉은 금빛 */
+.frm-rate-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem; min-width: 0; }
+.frm-mode { max-width: 100%; font-size: .9rem; font-weight: 700; color: #5b4630; text-align: center; overflow-wrap: anywhere; }   /* 긴 언어는 두 줄로 — 판 밖으로 안 민다 */
+.frm-mode[data-mode="stipend"] { color: #8a6412; }
+.frm-mode[data-mode="idle"] { color: #8a3a22; }
 /* 1.3배 (2026-09-25 둘째 지정 — 1.25em → 1.625em) */
 .frm-rate-icon { height: 2.1125em; width: auto; flex: none; margin: -.25em 0; }   /* 1.3배(2026-12-13 기획자, 1.625em → 2.1125em) — 줄 높이는 그대로 */
 /*
@@ -9259,6 +9289,12 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    두루마리 축이 안 눌린다. 이름이 길면 이름 쪽이 말줄임으로 줄어든다 */
 .scr-main .city-head { display: flex; align-items: center; gap: .5rem; }
 .scr-main .city-head .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 녹봉 인장 (2026-12-20) — 이름 옆 붉은 도장 「祿」. 그림이 오면 갈아 끼운다 */
+.scr-main .city-head .city-stipend {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
+  border: 2px solid #f3d9b0; border-radius: .3rem; background: #a5261b; color: #fbe9c8;
+  font-size: 1.05rem; font-weight: 900; line-height: 1; box-shadow: 0 .1rem .3rem #0008; transform: rotate(-6deg);
+}
 /* 도적떼 단추는 통계 줄의 오른쪽 끝 — 위 끝을 도시 Lv 줄(첫 줄)에 맞춘다 (2026-11-20 기획자, 옛 자리는 이름 오른쪽) */
 .scr-main .city-row { display: flex; align-items: flex-start; gap: .5rem; }
 .scr-main .city-row .city-alerts { margin-left: auto; }

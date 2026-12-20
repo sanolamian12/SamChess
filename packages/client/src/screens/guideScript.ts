@@ -11,7 +11,7 @@
  */
 
 import {
-  BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour,
+  BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, farmRate,
   officerLevelCap, poolCap, WAR_ANSWER_MS, sTutorialNews, surplusCost, surplusOf,
   FORGE_GIFT_GOLD, firstForged, researchLesson, forgeOf, forgeResearchMs, academyOf, researchMs, skillsTabOpen, tacticsTabOpen,
   ROOM_CYCLE_MS, cityGrown, upgradeGrown, hasEmperor, upgradeCost, hospitalRooms, tourGiftWaiting, CITY_TOUR_GIFTS, freeRooms, grainCap, guideRankLevel, isHealing, isInjured, stewardTier,
@@ -381,7 +381,7 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       const farm = buildingLevel(profile, 'farm') > 0;
       return [
         { text: t('guide.grain.short.1'), spot: 'barGrain' },
-        { text: farm ? t('guide.grain.short.2farm', { n: grainPerHour(profile) }) : t('guide.grain.short.2'), spot: 'barGrain' },
+        { text: farm ? t('guide.grain.short.2farm', { n: grainPerHour(profile, Date.now()) }) : t('guide.grain.short.2'), spot: 'barGrain' },
         { text: t('guide.grain.short.3') },
       ];
     }
@@ -616,7 +616,7 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
     case 'max.hospital':
     case 'max.forge': {
       const b = id.slice('max.'.length) as BuildingId;
-      const n = b === 'palace' ? poolCap(profile) : b === 'barracks' ? grainCap(profile) : b === 'farm' ? grainPerHour(profile) : b === 'hospital' ? hospitalRooms(profile) : 0;
+      const n = b === 'palace' ? poolCap(profile) : b === 'barracks' ? grainCap(profile) : b === 'farm' ? farmRate(profile) : b === 'hospital' ? hospitalRooms(profile) : 0;
       const lines: GuideLine[] = [{ text: t(`guide.${id}.1`, { n }) }];
       // 궁궐 — 진급 둘러보기에서 다 지었으면 장수 레벨 상한도(「커졌다」의 둘째 마디)
       if (b === 'palace' && cityGrown(profile).includes('palace')) lines.push({ text: t(MAX_TALK.palace, { lv: officerLevelCap(profile) }), spot: 'officersDoor' });
@@ -640,7 +640,7 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       return [{ text: t(`guide.${id}.1`) }, ...go({ text: t(id === 'grown.forge' ? 'guide.building.forge.3' : 'guide.building.academy.3'), spot: 'researchDoor' })];
     case 'grown.farm': {
       const n = buildingLevel(profile, 'farm');
-      return [{ text: t('guide.grown.farm.1', { n: grainPerHour(profile) }), spot: 'farmRate' }, { text: t('guide.grown.farm.2', { n }), spot: 'guardsOpen' }];
+      return [{ text: t('guide.grown.farm.1', { n: farmRate(profile) }), spot: 'farmRate' }, { text: t('guide.grown.farm.2', { n }), spot: 'guardsOpen' }];
     }
     case 'grown.hospital':
       return [{ text: t('guide.grown.hospital.1', { n: hospitalRooms(profile) }) }];

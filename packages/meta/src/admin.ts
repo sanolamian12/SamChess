@@ -18,13 +18,14 @@
  * **계정의 권위 자리(meta)에 둔다** — 서버(`server-api/src/admin/`)는 이 함수를 잠긴 행 위에서 부를 뿐이다.
  * 처음(2026-10-20)에는 기존 파일을 못 고치는 사정으로 server-api 안에 있었다.
  */
-import { EQUIPMENT, ITEMS, RAID, buildingById, officerById } from '@samchess/data';
+import { EQUIPMENT, ITEMS, buildingById, officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { academyOf } from './academy.ts';
 import { fightingAi, forfeitAiBattle } from './aiBattle.ts';
 import { BUILD_CITY_LEVEL, HEAL_MS, ROOM_CYCLE_MS, buildingLevel, grainCap, healMsOf, healedInstance, injuryHealsAt, isInjured, syncCity } from './city.ts';
 import { carriedCount, inPlayOf, isCarriedBattle, marketHeldCount, settleCarried } from './market.ts';
-import { raidActive, raidDay, raidWireOf, surrenderRaid } from './raid.ts';
+import { raidActive, raidWireOf, surrenderRaid } from './raid.ts';
+import { gameDayStartMs } from './day.ts';
 import { addCard } from './profile.ts';
 import { battleWinsOf } from './wins.ts';
 import { garrisonOf } from './garrison.ts';
@@ -475,7 +476,7 @@ export const mailPermission = (draft: { targetUid: string | null }): AdminPermis
 
 // ── CS 상한 ──
 //
-// 한 번 상한은 관리자(`ADJUST_LIMITS`)의 1/10(내림, 최소 1), 하루(KST) 합계는 한 번 × `CS_DAILY_FACTOR`.
+// 한 번 상한은 관리자(`ADJUST_LIMITS`)의 1/10(내림, 최소 1), 하루(UTC) 합계는 한 번 × `CS_DAILY_FACTOR`.
 // **「한 번」은 요청 하나다** — 우편 한 통에 장수 카드 줄이 여럿이면 그 합으로 잰다(줄을 나눠 넘기지 못하게, `6b1951e`와 같은 구멍).
 // **지급과 우편 보상은 같은 하루 합계를 나눠 쓴다** — 합계는 감사 로그(`adjust.*`의 주는 쪽 · `mail.send`의 `rewards`)에서 센다.
 
@@ -562,9 +563,8 @@ export function csCheck(grants: readonly Adjustment[], usedToday: CsUsage): CsCh
   return { ok: true };
 }
 
-/** CS 하루의 시작 — 게임의 「하루」(`raidDay`, KST)와 같은 경계. 날짜 셈을 두 벌 적지 않는다 */
-export const csDayStartMs = (nowMs: number): number =>
-  Date.parse(`${raidDay(nowMs)}T00:00:00Z`) - RAID.dayUtcOffsetHours * 3_600_000;
+/** CS 하루의 시작 — 게임의 「하루」(`gameDay`, UTC — 2026-12-20 그전 KST)와 같은 경계. 날짜 셈을 두 벌 적지 않는다 */
+export const csDayStartMs = (nowMs: number): number => gameDayStartMs(nowMs);
 
 // ── 계정 상세가 보여 주는 진행 상태 (2026-10-31) ─────────────────
 //

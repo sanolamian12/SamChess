@@ -175,6 +175,15 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   const free = readFreeResets(raw.freeResets);
   if (free) profile.freeResets = free;
   if (typeof raw.dailyWinDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyWinDay)) profile.dailyWinDay = raw.dailyWinDay;
+  // 가입 시각 · 매월 채움 · 녹봉 · 명장 초빙 · 지정권(2026-12-20, `stipend.ts`) — **여기 없으면 읽을 때마다 버려져** 녹봉이 사라지고
+  // 개간기 · 명장 초빙이 다시 열린다
+  if (Number.isSafeInteger(raw.joinedAt) && (raw.joinedAt as number) > 0) profile.joinedAt = raw.joinedAt as number;
+  if (typeof raw.refillMonth === 'string' && /^\d{4}-\d{2}$/.test(raw.refillMonth)) profile.refillMonth = raw.refillMonth;
+  const stipend = readStipend(raw.stipend);
+  if (stipend) profile.stipend = stipend;
+  if (Number.isSafeInteger(raw.starterAt) && (raw.starterAt as number) > 0) profile.starterAt = raw.starterAt as number;
+  const tickets = readPickTickets(raw.pickTickets);
+  if (tickets) profile.pickTickets = tickets;
   const tour = readGrownTour(raw.grownTour);
   if (tour) profile.grownTour = tour;
   // AI 대전(2026-10-15) — **여기 없으면 서버가 읽을 때마다 버려 같은 판을 다시 정산할 수 있게 된다**
@@ -839,6 +848,9 @@ function readRaid(raw: unknown): RaidState | undefined {
   const out: RaidState = {
     day, bandits, spawnedAt: Math.floor(spawnedAt), grainAtSpawn: Math.floor(grainAtSpawn), status: status as RaidStatus,
   };
+  // 출몰 순간의 시간당 군량(2026-12-20, 약탈 상한) — 없으면 옛 도적떼(상한 없음)
+  const rate = num(raw.rateAtSpawn, NaN);
+  if (Number.isFinite(rate) && rate > 0) out.rateAtSpawn = rate;
   const b = raw.battle;
   if (isRecord(b) && Array.isArray(b.guards)) {
     const seed = num(b.seed, NaN);
@@ -1051,6 +1063,27 @@ function readFreeResets(raw: unknown): PlayerProfile['freeResets'] {
   const r = raw as Record<string, unknown>;
   const out: NonNullable<PlayerProfile['freeResets']> = {};
   for (const k of ['academy', 'forge'] as const) if (Number.isSafeInteger(r[k]) && (r[k] as number) > 0) out[k] = r[k] as number;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** 녹봉 — 끝 시각이 있어야 한다 */
+function readStipend(raw: unknown): PlayerProfile['stipend'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!Number.isSafeInteger(r.until) || (r.until as number) <= 0) return undefined;
+  const passes = Number.isSafeInteger(r.passes) && (r.passes as number) > 0 ? r.passes as number : 1;
+  return {
+    until: r.until as number, passes,
+    ...(typeof r.goldDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.goldDay) ? { goldDay: r.goldDay } : {}),
+  };
+}
+
+/** 지정권 — 아는 등급의 양의 정수만 */
+function readPickTickets(raw: unknown): PlayerProfile['pickTickets'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: NonNullable<PlayerProfile['pickTickets']> = {};
+  for (const g of ['S', 'A', 'B', 'C', 'D', 'E'] as const) if (Number.isSafeInteger(r[g]) && (r[g] as number) > 0) out[g] = r[g] as number;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

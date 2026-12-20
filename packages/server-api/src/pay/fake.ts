@@ -48,6 +48,7 @@ export function fakeProvider(): FakeProvider {
         status: s.status === 'paid' ? 'paid' : s.status === 'failed' ? 'failed' : 'pending',
         orderId: s.orderId, currency: s.currency, amount: s.amount,
         ...(s.status === 'failed' ? { failCode: 'fake_declined' } : {}),
+        ...(s.status === 'paid' ? { settle: fakeSettle(s.currency, s.amount) } : {}),
         raw: { ...s, urls: undefined },
       };
     },
@@ -75,6 +76,17 @@ export function fakeProvider(): FakeProvider {
   };
 }
 
+/**
+ * 가짜 정산 금액 — AUD로 바꾼 척(고정 환율, 개발용). 진짜는 Stripe의 잔액 거래(`balance_transaction`)가 정한다.
+ * 스모크가 「결제 시점에 고정한 AUD」가 주문에 적히는지 본다
+ */
+export const FAKE_AUD_PER: Readonly<Record<string, number>> = { AUD: 1, USD: 1.5, KRW: 0.11 };
+export function fakeSettle(currency: string, amount: number): { currency: string; amount: number; rate?: number } {
+  const c = currency.toUpperCase();
+  const rate = FAKE_AUD_PER[c] ?? 1;
+  return { currency: 'AUD', amount: Math.round(amount * rate), ...(c !== 'AUD' ? { rate } : {}) };
+}
+
 /** 가짜 결제창 — 단추 셋. 한국어만(개발용) */
 export function fakeCheckoutPage(orderId: string, s: Readonly<FakeSession>): string {
   const esc = (v: string): string => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -84,7 +96,7 @@ main{background:#fff;padding:24px 28px;border-radius:12px;box-shadow:0 2px 12px 
 p{margin:6px 0}.row{display:flex;gap:8px;margin-top:16px}button{flex:1;padding:10px;font:inherit;font-weight:700;border-radius:8px;border:1px solid #888;cursor:pointer}
 #pay{background:#2b6;color:#fff;border-color:#2b6}</style></head><body><main>
 <h1>가짜 결제창 <small>(개발용 — 돈이 안 나간다)</small></h1>
-<p>주문 <code>${esc(orderId)}</code></p><p>금액 <b data-amount="${s.amount}">${esc(s.currency)} ${s.amount.toLocaleString('en-US')}</b></p>
+<p>주문 <code>${esc(orderId)}</code></p><p>금액 <b data-amount="${s.amount}">${esc(s.currency)} ${s.currency.toUpperCase() === 'KRW' ? s.amount.toLocaleString('en-US') : (s.amount / 100).toFixed(2)}</b></p>
 <div class="row"><button id="pay" data-action="fakePay">결제하기</button><button id="fail" data-action="fakeFail">실패</button><button id="close" data-action="fakeClose">창 닫기</button></div>
 </main><script>
 const go=async(action)=>{const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});

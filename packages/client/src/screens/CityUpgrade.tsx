@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, pendingGuide, upgradeCost, upgradePickCount,
+  applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, pendingGuide, starterTaken, upgradeCost, upgradeOfficerNeeds, upgradePickCount,
 } from '@samchess/meta';
 import type { BuildingRow, PlayerProfile } from '@samchess/meta';
 import { buildingById } from '@samchess/data';
@@ -57,6 +57,12 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
 
   const cost = upgradeCost(profile.cityLevel);
   const can = canUpgradeCity(profile);
+  /**
+   * S · A 조건이 막혔고 명장 초빙을 아직 안 받았다 — 내관이 한 번 권한다(2026-12-20, 수익 모델 결정 11 · ⑤ — 보통 Lv5 → 6).
+   * 판 위 안내 줄을 새로 만들지 않고 말풍선(`Say`)으로, 한 건물 안에서는 한 번
+   */
+  const top = upgradeOfficerNeeds(profile)?.top;
+  const offerStarter = !!top && top.need > 0 && top.have < top.need && !starterTaken(profile);
 
   /*
    * 팝업 · 가리개는 **화면(`.scr`)에** 띄운다 — 단추가 바닥 명령 판 안에 있어 그 자리에 그리면 판을 기준으로 앉아 화면 가운데에서
@@ -124,6 +130,7 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
         * 모자란 조건은 위의 증축 조건 칸이 붉게 보여 주고, 무엇을 하는 곳인지 · 어디서 채우는지는 대본 안내(`city.intro`)가 말한다
         */}
       <Say text={refused} level={profile.cityLevel} name="refused" repeat />
+      {!refused && <Say text={offerStarter ? t('say.starter.offer') : null} level={profile.cityLevel} name="starterOffer" />}
 
       {layer(<>
         {asking && cost !== null && (

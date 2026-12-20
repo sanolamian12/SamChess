@@ -103,9 +103,9 @@ describe('군량 — 상한 · 충전 요율', () => {
   it('충전 요율은 농지 값 × (100 + n)% · 한 톨 시간은 정수 ms', () => {
     const farm = base({ grain: 0, buildings: { ...base().buildings, farm: 1, barracks: 5 } });
     const p = done(farm, cityOf('grainRate'));          // +15%
-    assert.equal(grainPerHour(p), 2.3);
-    assert.equal(grainStepMs(p), Math.round(MS_PER_HOUR / 2.3));
-    assert.ok(Number.isInteger(grainStepMs(done(farm, [one('grainRate')]))), '2.1이어도 정수');
+    assert.equal(grainPerHour(p, T0), 2.3);
+    assert.equal(grainStepMs(p, T0), Math.round(MS_PER_HOUR / 2.3));
+    assert.ok(Number.isInteger(grainStepMs(done(farm, [one('grainRate')]), T0)), '2.1이어도 정수');
     const after = syncGrain(p, T0 + 10 * MS_PER_HOUR);
     assert.equal(after.grain, 23);
     assert.ok(Number.isInteger(after.grainAt), '정산 시각이 소수가 되지 않는다');

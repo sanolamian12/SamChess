@@ -41,11 +41,11 @@ import type { Adjustment } from './admin.ts';
  */
 export type LedgerGroup =
   | 'gold' | 'grain' | 'materials' | 'cityLevel'
-  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset';
+  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset' | 'ticket';
 
 export const LEDGER_GROUPS: readonly LedgerGroup[] = [
   'gold', 'grain', 'materials', 'cityLevel',
-  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset',
+  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset', 'ticket',
 ];
 
 /** 감시하는 값 — 평평한 표. 0인 칸은 없다(없는 것과 0을 같게 본다) */
@@ -72,6 +72,8 @@ export function ledgerValues(p: PlayerProfile): LedgerValues {
   // 무료 연구 초기화(2026-12-18) — 우편 · 관리자 지급으로만 는다
   put('reset.academy', p.freeResets?.academy);
   put('reset.forge', p.freeResets?.forge);
+  // 지정권(2026-12-20, 명장 초빙) — 결제 확정으로만 는다
+  for (const [g, n] of Object.entries(p.pickTickets ?? {})) put(`ticket.${g}`, n);
   for (const [id, n] of Object.entries(p.cards ?? {})) put(`cards.${id}`, n);
   for (const [id, inst] of Object.entries(p.roster ?? {})) {
     put(`pool.${id}`, 1);
@@ -117,6 +119,9 @@ export const increasedGroups = (delta: Readonly<Record<string, number>>): Set<Le
 
 /** 전투가 주는 것 — 군량 · 재료 · 카드(처음 받은 장수는 풀에 든다 · Lv9 장수의 카드는 잉여 카드) · 이긴 판의 승점. **금화는 없다** */
 const BATTLE: readonly LedgerGroup[] = ['grain', 'materials', 'cards', 'pool', 'record', 'surplus'];
+/** 결제 확정이 늘리는 것 — 금화(꾸러미 · 녹봉 · 명장 초빙) · 자재 · 지정권(명장 초빙) */
+const PAY: readonly LedgerGroup[] = ['gold', 'materials', 'ticket'];
+
 /** 아무것이나 — 관리자 지급 · 개발용 지급 · 우편 보상 */
 const ANY: readonly LedgerGroup[] = LEDGER_GROUPS;
 
@@ -132,6 +137,7 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 계정 — 저장은 서버 소유 칸을 버린다(`guardServerOwned`). 새 계정은 따로 본다(`creationViolations`)
   'PUT /profile': [],
   'DELETE /profile': [],
+  // 핑 — 녹봉 매일 금화 우편의 날을 적는다(2026-12-20, `stipendMail.ts`). 금화는 우편 받기에서 늘어 여기는 아무것도 못 늘린다
   'POST /presence': [],
   'POST /enter': [],
   'POST /leave': [],
@@ -183,6 +189,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 요양 — 금화를 내고 부상을 푼다(늘리는 감시 값이 없다) · 철조망 — 금화를 내고 철조망 하나 (2026-12-14)
   'POST /market/cure': [],
   'POST /market/wire': ['wire'],
+  // 지정권 쓰기 (2026-12-20, 명장 초빙) — 고른 장수의 카드(처음이면 궁궐로, Lv9면 잉여 카드)
+  'POST /market/pick': ['cards', 'pool', 'surplus'],
   'POST /market/item': ['market'],
   'POST /market/items': ['market'],
   // 가챠 — Lv9 장수의 카드는 잉여 카드 (2026-11-24)
@@ -195,8 +203,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 결제 (2026-12-20, `server-api/src/pay/`) — 금화가 결제로 늘어나는 길은 확정 · 웹훅 둘이고, 둘 다 같은 `grantOrder()`를 부른다.
   // 장부 줄의 `ref`는 `pay:{주문}`이다. 주문 만들기 · 가짜 결제창의 [결제하기]는 계정을 안 바꾼다
   'POST /pay/order': [],
-  'POST /pay/confirm': ['gold'],
-  'POST /pay/webhook/:provider': ['gold'],
+  // 녹봉 · 명장 초빙(2026-12-20) — 금화 + 명장 초빙의 자재 · 지정권
+  'POST /pay/confirm': PAY,
+  'POST /pay/webhook/:provider': PAY,
   'POST /pay/fake/:orderId': [],
   // 개발용 — 운영에서 이 길로 바뀌면 언제나 징후다(`DEV_SOURCES`)
   'POST /dev/grant': ANY,
@@ -237,6 +246,7 @@ export const DEV_SOURCES: readonly string[] = ['POST /dev/grant'];
  */
 export function syncAllowed(before: PlayerProfile, after: PlayerProfile): Set<LedgerGroup> {
   const ok = new Set<LedgerGroup>(['grain']);
+  // 매월 채움(2026-12-20, `stipend.ts`)은 군량이라 위 줄이 덮는다. 녹봉 매일 금화는 정산이 아니라 우편이다
   const aiSettled = before.aiBattle?.status === 'fighting' && after.aiBattle?.status !== 'fighting';
   const raidSettled = JSON.stringify(before.raid ?? null) !== JSON.stringify(after.raid ?? null);
   if (aiSettled || raidSettled) for (const g of [...BATTLE, 'market'] as LedgerGroup[]) ok.add(g);

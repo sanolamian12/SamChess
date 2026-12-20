@@ -79,8 +79,8 @@ function fillPool(p: PlayerProfile, n: number, grades: readonly string[]): Playe
 describe('군량 시간 충전 (GDD §5)', () => {
   it('Lv1은 한 시간에 하나 — 정확히 한 시간이 지나야 들어온다', () => {
     const p = city({ grain: 5 });
-    assert.equal(grainPerHour(p), 1);
-    assert.equal(grainStepMs(p), MS_PER_HOUR, '농지가 없으면 한 시간에 하나');
+    assert.equal(grainPerHour(p, T0), 1);
+    assert.equal(grainStepMs(p, T0), MS_PER_HOUR, '농지가 없으면 한 시간에 하나');
 
     assert.equal(syncGrain(p, T0 + MS_PER_HOUR - 1).grain, 5, '59분 59초에는 아직 없다');
     assert.equal(syncGrain(p, T0 + MS_PER_HOUR).grain, 6);
@@ -146,14 +146,14 @@ describe('군량 시간 충전 (GDD §5)', () => {
 
   it('**농지**가 빨라지게 한다 — Lv5는 6분에 하나 (도시 레벨이 아니다 ★)', () => {
     const farm = city({ grain: 0, buildings: { ...city().buildings, farm: 5, barracks: 5 } });
-    assert.equal(grainPerHour(farm), 10);
-    assert.equal(grainStepMs(farm), MS_PER_HOUR / 10);
+    assert.equal(grainPerHour(farm, T0), 10);
+    assert.equal(grainStepMs(farm, T0), MS_PER_HOUR / 10);
     assert.equal(syncGrain(farm, T0 + MS_PER_HOUR).grain, 10);
     assert.equal(syncGrain(farm, T0 + MS_PER_HOUR / 10).grain, 1);
 
     // **도시 레벨만 올려서는 한 톨도 안 빨라진다** — 2026-09-04에 갈린 자리다
     const cityOnly = city({ grain: 0, cityLevel: MAX_CITY_LEVEL });
-    assert.equal(grainPerHour(cityOnly), 1);
+    assert.equal(grainPerHour(cityOnly, T0), 1);
   });
 });
 
@@ -725,6 +725,7 @@ describe('부상과 치료 (GDD §5.7)', () => {
     const [a] = anyone(p, 1);
     p = applyInjuries(p, [{ officer: a!, wounds: { overkill: true } }], T0);
     p = applyHeal(p, a!, T0);
+    p = syncCity(p, T0);   // 첫 정산 — 가입 시각 · 이번 달을 찍는다(2026-12-20)
 
     assert.equal(syncCity(p, T0), p, '아무 일도 없으면 같은 객체 — 분마다 저장하지 않게');
 
@@ -749,7 +750,7 @@ describe('되접기', () => {
     assert.equal(buildingLevel(fresh, 'palace'), 1, '기본 셋은 처음부터 있다');
     assert.equal(buildingLevel(fresh, 'farm'), 0, '추가 넷은 지어야 생긴다');
     assert.equal(hospitalRooms(fresh), 0, '병원이 없으면 room도 없다');
-    assert.equal(grainPerHour(fresh), 1, '농지가 없어도 시간당 1은 찬다');
+    assert.equal(grainPerHour(fresh, T0), 1, '농지가 없어도 시간당 1은 찬다');
   });
 
   it('음수·쓰레기 시각은 0이다 — 미래 시각은 그대로 둔다(손해 보는 방향이라 안전)', () => {
