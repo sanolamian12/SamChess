@@ -59,6 +59,7 @@ npm run look:online  # 온라인 눈 확인 — 계정 둘 · 브라우저 둘�
 npm run admin-api    # 관리자 API (http://localhost:8788) — 화면은 별도 저장소 ../SamChessAdmin
 npm run typecheck:admin  # 관리자 화면의 typecheck — 관리자 계약 · PlayerProfile · 우편 계약을 바꾼 뒤
 npm run smoke:admin  # 관리자 스모크 — 권한 · 검색 · 조정 · 감사 로그 (진짜 Supabase)
+npm run smoke:pay    # 결제 스모크 — 가짜 결제사로 주문 → 확정 둘 + 웹훅 하나 동시 → 금화 한 번 · 금액 위조 · 서명 (진짜 Supabase · 앱은 제 안에서 띄운다 · 표가 없으면 먼저 db:migrate)
 npm run look:battles # 관리자 「전투」 눈 확인 — 다섯 갈래의 판을 세워 API · 화면(5174 · 8788 · 게임 API · 대전 서버 필요)
 npm run look:gacha   # 관리자 「가챠」 눈 확인 — 진짜 가챠로 「관리자가 본 다음 한 장 = 실제」(5174 · 8788 · 게임 API 필요)
 npm run look:growth  # 첫 증축의 길 눈 확인 — 안내를 켜고 메인 → 궁궐 → 도시 관리 → 증축(건물 셋 고르기)(5173 · 게임 API 필요)
