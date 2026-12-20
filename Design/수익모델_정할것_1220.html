@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>수익 모델 — 정할 것 · 세션 메시지 (2026-12-20)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:980px;margin:0 auto;padding:1.5rem 1.2rem 6rem}
+h1{font-size:1.5rem;margin:.2rem 0 .3rem}
+h2{font-size:1.15rem;margin:2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:.8rem 0}
+.card h3{margin:0 0 .4rem;font-size:1.02rem}
+.why{color:var(--sub);font-size:.9rem;margin:.2rem 0 .6rem}
+label.opt{display:block;padding:.35rem .5rem;border-radius:6px;cursor:pointer}
+label.opt:hover{background:#f6f4ef}
+label.opt input{margin-right:.45rem}
+.rec{color:var(--ok);font-weight:700;font-size:.85rem;margin-left:.3rem}
+textarea{width:100%;min-height:2.6rem;margin-top:.5rem;font:inherit;padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;resize:vertical}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:.4rem 0}
+th,td{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
+th{background:#f6f4ef}
+td.n{text-align:right}
+.note{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+.fact{background:var(--newbg);color:var(--new);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+pre{white-space:pre-wrap;background:#faf8f4;border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;font:13.5px/1.6 "Pretendard","Malgun Gothic",monospace;margin:.4rem 0}
+button{font:inherit;font-weight:700;border:0;border-radius:7px;padding:.45rem .9rem;cursor:pointer;background:var(--ok);color:#fff}
+button.ghost{background:#e8e4da;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#23211dee;color:#fff;padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:center;z-index:5}
+#bar span{font-size:.9rem}
+.who{display:inline-block;background:var(--newbg);color:var(--new);font-weight:700;border-radius:5px;padding:.05rem .45rem;font-size:.85rem}
+</style></head>
+<body><main>
+<h1>수익 모델 — 정할 것 · 세션 메시지</h1>
+<p class="sub">2026-12-20 마스터 세션. 진도는 <code>docs/수익모델/로드맵.md</code>(커밋 189e9591).
+고르고 의견을 적은 뒤 아래 [고른 것 모두 복사]를 눌러 마스터 세션에 붙여 넣어 주세요. 고른 것은 이 브라우저에만 남습니다.</p>
+
+<h2>A. 정할 것</h2>
+
+<div class="card" data-q="D1 금화 꾸러미의 기준 통화">
+<h3>D1. 금화 꾸러미의 기준 통화</h3>
+<p class="why">지금 상품 표(<code>meta/payment.ts</code>)는 원화입니다(₩3,000 ~ ₩50,000). 세계 출시이고 사업자가 호주라, 기준 하나를 정하면 Stripe가 나라 통화로 보여 줍니다(Adaptive Pricing).</p>
+<label class="opt"><input type="radio" name="D1" value="USD 기준 — 아래 보기 값">USD 하나를 기준으로 (아래 보기 값)<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D1" value="원화 그대로">원화 그대로</label>
+<label class="opt"><input type="radio" name="D1" value="AUD 기준">AUD 기준</label>
+<table><thead><tr><th>상품</th><th class="n">지금(원)</th><th class="n">USD 보기</th></tr></thead><tbody>
+<tr><td>금화 35</td><td class="n">3,000</td><td class="n">1.99</td></tr>
+<tr><td>금화 60</td><td class="n">5,000</td><td class="n">3.49</td></tr>
+<tr><td>금화 130 · 시즌 패스</td><td class="n">10,000</td><td class="n">6.99</td></tr>
+<tr><td>금화 280</td><td class="n">20,000</td><td class="n">13.99</td></tr>
+<tr><td>금화 450</td><td class="n">30,000</td><td class="n">20.99</td></tr>
+<tr><td>금화 800</td><td class="n">50,000</td><td class="n">34.99</td></tr>
+</tbody></table>
+<p class="why">원 ÷ 1,400을 끝자리 .99로 내린 값입니다. 녹봉 · 명장 초빙 값은 D4 · D5에 있습니다.</p>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D2 관리자 「누적 결제」의 기준 통화">
+<h3>D2. 관리자 「누적 결제」의 기준 통화</h3>
+<p class="why">관리자 화면에서 한 사람이 쓴 돈을 합칠 때의 통화입니다. 결제한 순간의 환율로 고정해 적습니다(2026-11-13 결정).</p>
+<label class="opt"><input type="radio" name="D2" value="AUD(정산 통화)">AUD — 통장에 실제로 들어오는 통화<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D2" value="USD">USD — D1의 기준 통화와 같게</label>
+<label class="opt"><input type="radio" name="D2" value="KRW 그대로">원화 그대로</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D3 Stripe Managed Payments · 시험 키">
+<h3>D3. Stripe Managed Payments 신청 · 시험 키</h3>
+<p class="why">Managed Payments를 쓰면 Stripe가 판매자가 되어 나라마다의 세금(GST · VAT)을 맡아 줍니다. 수수료는 그만큼 더 듭니다.
+그와 별개로 <b>시험 키가 있어야</b> 진짜 결제창과 한 번 주고받아 볼 수 있습니다(③-2). 지금까지 흐름은 가짜 결제사로만 확인했습니다.</p>
+<label class="opt"><input type="radio" name="D3" value="Managed Payments 신청 + 시험 키 발급">Managed Payments 신청 + 시험 키 발급<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D3" value="시험 키만 — Managed Payments는 안 함(세금 직접)">시험 키만 · Managed Payments는 안 함(세금은 직접)</label>
+<label class="opt"><input type="radio" name="D3" value="둘 다 나중에">둘 다 나중에</label>
+<div class="note">키는 채팅에 붙여 넣지 말고 <code>.env</code>에 직접 넣어 주세요: <code>SAMCHESS_PAY_PROVIDER=stripe</code> · <code>STRIPE_SECRET_KEY=sk_test_…</code> · <code>STRIPE_WEBHOOK_SECRET=whsec_…</code>(로컬은 Stripe CLI <code>stripe listen --forward-to localhost:8787/pay/webhook/stripe</code>가 줍니다). 넣었다고만 알려 주시면 됩니다.</div>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D4 녹봉 30일권의 값 · 금화">
+<h3>D4. 녹봉 30일권의 값 · 금화</h3>
+<p class="why">상세제안의 보기는 A$6.99이고, 산 날 금화 30에 매일 4를 줘서 한 달에 150입니다. 농지는 제 속도로 돕니다.</p>
+<div class="fact">알아 둘 것: 시즌 패스가 금화 130입니다. <b>보기대로면 녹봉 한 달 금화(150)로 패스를 살 수 있습니다</b> — 녹봉 이용자는 패스를 따로 결제하지 않게 됩니다.</div>
+<label class="opt"><input type="radio" name="D4" value="US$4.99 · 산 날 30 + 매일 3(월 120)">US$4.99 · 산 날 30 + 매일 3 = 월 120 — 패스에 조금 모자람<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D4" value="보기 그대로 · 산 날 30 + 매일 4(월 150)">보기 그대로 · 산 날 30 + 매일 4 = 월 150 — 녹봉이 곧 패스</label>
+<label class="opt"><input type="radio" name="D4" value="금화 적게 · 산 날 30 + 매일 2(월 90)">금화 적게 · 산 날 30 + 매일 2 = 월 90</label>
+<textarea placeholder="의견 · 다른 값"></textarea></div>
+
+<div class="card" data-q="D5 명장 초빙 묶음의 값 · 내용">
+<h3>D5. 명장 초빙 묶음의 값 · 내용</h3>
+<p class="why">계정당 한 번 삽니다. 도시 Lv5 → 6에서 S · A가 모자랄 때 내관이 권합니다. 상세제안의 보기는 A$2.99이고, A급 지정 카드 2장 · 금화 30 · 자재 20이 들어 있습니다.</p>
+<label class="opt"><input type="radio" name="D5" value="US$1.99 · A급 지정 2 + 금화 30 + 자재 20">US$1.99 · A급 지정 2 + 금화 30 + 자재 20<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D5" value="US$2.99 · 같은 내용">US$2.99 · 같은 내용</label>
+<label class="opt"><input type="radio" name="D5" value="내용을 바꿈">내용을 바꿈 (의견에)</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D6 3명 부대의 군량">
+<h3>D6. 3명 부대의 군량</h3>
+<p class="why">참가비는 인원 수입니다. 그래서 녹봉 없이도 5명 부대는 하루 약 7판, <b>3명 부대는 약 17판</b>을 뛸 수 있습니다(① 시뮬레이션).
+① 문서는 「추천대로」로 남겼고 ④에서 마스터가 보기로 했습니다.</p>
+<label class="opt"><input type="radio" name="D6" value="그대로 둔다">그대로 둔다 — 3명 부대는 약해서 지기 쉽고, 패스 점수의 하루 상한(150)이 판 수의 이점을 막는다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D6" value="참가비 하한 4">참가비의 하한을 4로</label>
+<label class="opt"><input type="radio" name="D6" value="다르게">다르게 (의견에)</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D7 남의 의상이 보이는가">
+<h3>D7. 남의 의상이 보이는가 (⑦)</h3>
+<p class="why">내 장수에 입힌 의상이 상대 화면 · 방어 기록 리플레이에서도 보일까요?</p>
+<label class="opt"><input type="radio" name="D7" value="상대 화면 · 리플레이에도 보인다">상대 화면과 리플레이에도 보인다 — 남이 입은 옷을 봐야 갖고 싶어진다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D7" value="내 화면에서만">내 화면에서만</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D8 구현 순서 · ④⑤ 띄우기">
+<h3>D8. 구현 순서 · 지금 ④⑤ 띄우기</h3>
+<p class="why">④⑤ 녹봉 · 개간기 · UTC · 명장 초빙 → ⑧ 공성전 격차 완화 → ⑥ 시즌 패스(출시 2027-02-24 전) → ⑦ 의상(첫 그림 2027-03-01) 순서입니다. 같은 작업 트리를 쓰므로 구현 세션은 하나씩 엽니다.</p>
+<label class="opt"><input type="radio" name="D8" value="이 순서로 · ④⑤ 지금 띄움">이 순서로 · ④⑤를 지금 띄운다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D8" value="D1~D5 답을 먼저 넣고 띄움">D1 ~ D5의 답을 로드맵에 넣은 뒤 띄운다</label>
+<label class="opt"><input type="radio" name="D8" value="다르게">다르게 (의견에)</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="D9 push">
+<h3>D9. push</h3>
+<p class="why">본체는 이미 push되어 있습니다(그림 세션이 e2ef509f를 올리며 앞의 커밋까지 함께 올라갔습니다). 남은 것은 <b>관리자 저장소의 ③ 「과금 탭 채움」(3229321) 하나</b>입니다 — 본체의 결제 계약을 읽으므로 본체가 먼저 올라간 지금 올려도 순서가 맞습니다.</p>
+<label class="opt"><input type="radio" name="D9" value="지금 push — 본체 → 관리자">관리자 3229321을 지금 push — 마스터가 한다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="D9" value="나중에">나중에</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="그 밖의 의견">
+<h3>그 밖의 의견</h3>
+<textarea placeholder="자유롭게" style="min-height:4rem"></textarea></div>
+
+<h2>B. 세션에 보낼 메시지</h2>
+<p class="sub">각 세션에 그대로 붙여 넣으면 됩니다. 결정 판(A)의 답은 마스터가 받아 로드맵에 넣으니, 세션에는 보내지 않아도 됩니다.</p>
+
+<div class="card"><h3><span class="who">①</span> 시대 시즌 패스 상세 기획</h3>
+<pre id="m1">마스터 세션에서 왔다. ①의 보고를 접었다(커밋 189e9591).
+- 로드맵 §1 결정 4를 「의상 달력의 한 해 여덟 시즌(2 ~ 8주)」으로, 결정 6을 「열전 없음 · 일곱 시대 순환」으로 고쳤다. 결정 16 ~ 18(출시 · 첫 시즌 · 출정록 · 의상)을 더했고, §5의 ① 물음은 닫았다.
+- ⑥ 시즌 패스 · ⑦ 의상 구현 프롬프트를 로드맵 §7에 적었다. 순서는 ④⑤ → ⑧ → ⑥ → ⑦이다.
+- 3명 부대 군량은 기획자에게 다시 물었다(마스터 결정 판).
+
+부탁:
+1. 로드맵 §7의 「⑥」 · 「⑦」 프롬프트를 읽고 너의 문서(§8 구현 메모 · §9 결정 · §9-1)와 어긋나거나 빠진 것을 답으로 알려 줘. 로드맵은 직접 고치지 말고 마스터가 고친다.
+2. 파생된 「시즌패스 그림」 세션이 원본 폴더 · 파일 이름 · 갈래 id를 정하면 그것이 ⑦의 정본이 된다. 너의 문서 §7-5와 다르게 될 수 있으니, 문서 §7에 「그림 규약은 그림 세션의 기록을 따른다」 한 줄을 넣어 줘.
+그 뒤 할 일이 없으면 닫아도 된다.</pre>
+<button type="button" data-copy="m1">복사</button></div>
+
+<div class="card"><h3><span class="who">②</span> 공성전 격차 완화</h3>
+<pre id="m2">마스터 세션에서 왔다. ②의 보고를 접었다(커밋 189e9591).
+- 로드맵 §1에 결정 19(원칙 0 — 공성전은 빼앗지 않는다)와 20(격차 완화 여덟)을 더했다.
+- 안 E(도적떼 약탈 상한)는 로드맵 §7 「④⑤」 프롬프트 5번에 실었다.
+- ⑧ 프롬프트는 네 초안을 거의 그대로 로드맵 §7 「⑧」에 옮겼다. 순서는 ④⑤ → ⑧ → ⑥이다.
+- HANDOFF §2 · §7에 원칙 0과 기획 문서 자리를 접었다. 중과부적 그림은 기획자를 기다린다.
+
+부탁: 로드맵 §7의 「⑧」과 「④⑤」 5번이 네 의도와 맞는지 봐 줘. 특히 정렬 SQL, rewarded_at 조건, RaidState에 굳히는 요율을 봐 줘. 어긋나면 답으로 알려 주고, 로드맵은 마스터가 고친다. 그 뒤 할 일이 없으면 닫아도 된다.</pre>
+<button type="button" data-copy="m2">복사</button></div>
+
+<div class="card"><h3><span class="who">③</span> 결제 기반 구현</h3>
+<pre id="m3">마스터 세션에서 왔다. ③의 보고를 접었다(커밋 189e9591).
+- HANDOFF §2 표 · §7 · 확인 명령에 smoke:pay를 넣었고, CLAUDE.md 명령 블록에도 넣었다.
+- docs/배포_체크리스트.md에 결제 표 둘(A-1), .env.production의 Stripe 키 · 웹훅 비밀, 대시보드의 웹훅 사건 넷 · Adaptive Pricing · Managed Payments를 넣었다.
+- 물음 셋은 기획자에게 올렸다: 기준 통화(추천 USD), 누적 결제 통화(추천 AUD), Managed Payments · 시험 키. 녹봉 · 명장 초빙의 값도 함께 올렸다.
+- 다음 구현은 ④⑤(녹봉 · 개간기 · UTC · 명장 초빙)다. 프롬프트는 로드맵 §7 「④⑤」에 있다.
+
+부탁:
+1. 「④⑤」 프롬프트의 4 · 7 · 10번(stipend 30일 이어 붙이기 · starter 계정당 한 번 · smoke:pay 확장)이 네가 깐 구조(grantProduct · ON_SALE_KINDS · grantOrder)와 맞는지 봐 줘. 「한 번만」을 무엇으로 막는 게 맞는지도 알려 줘. 로드맵은 마스터가 고친다.
+2. 본체는 이미 push됐다(그림 세션이 e2ef509f를 올리며 함께). 관리자 3229321은 기획자 결정(D9)을 기다린다 — 네가 push하지 마.
+3. 기획자가 Stripe 시험 키를 .env에 넣으면 ③-2(진짜 결제창 왕복: 결제 · 창 닫기 · 만료)는 이 세션이 이어 하는 게 가장 빠르다. 키가 올 때까지 기다리거나, 닫을 거면 닫는다고 알려 줘.</pre>
+<button type="button" data-copy="m3">복사</button></div>
+
+<div class="card"><h3><span class="who">①-그림</span> 시즌패스 그림</h3>
+<pre id="m4">마스터 세션(수익 모델 트랙 전체를 드는 세션)에서 왔다. 처음 인사한다. 네 인계 문서 Design/시즌패스_그림_인계.md(e2ef509f)를 봤고, ⑦ 프롬프트의 읽을 것에 넣었다.
+
+진도의 정본은 docs/수익모델/로드맵.md다. 읽을 곳:
+- §1 결정 4(의상 달력 여덟 시즌) · 16(출시 2027-02-24 · 첫 시즌 04-01 스포츠) · 18(의상 — 260명 전원 · 일곱 갈래 · 판 위 꼬마 · 액션 시트에만 · 기획자가 시즌 한 달 전 Gemini로 · 첫 마감 2027-03-01 스포츠 260벌)
+- §4 세션의 약속(로드맵은 §3 · §6의 제 줄만 · 커밋은 제 파일만 · 직전에 git diff --stat)
+- §7 「⑦ 의상」 — 이 그림을 받아 게임에 넣을 구현 세션의 프롬프트
+
+부탁:
+1. 네가 정하는 그림 규약이 ⑦의 정본이 된다. 인계 문서의 「먼저 확인할 것 여섯」이 정해지면 그 문서(또는 history/)에 적어 줘:
+   - 원본 폴더 · 파일 이름
+   - 갈래 id 일곱
+   - 진영 색
+   - 장수 id 표기
+   - 굽는 도구에 넘길 인자
+   ⑦ 프롬프트는 게임 쪽 이름을 {장수id}@{갈래}로 가정한다. 다르면 알려 줘.
+2. 지금 어디까지 왔고, 2027-03-01 스포츠 260벌을 어떻게 나눠 만들지 알려 줘.
+3. 로드맵 §6에 「12-20 ①-그림」 한 줄을 더해 줘. 다른 줄은 마스터가 고친다.
+그림 파일(assets/)은 git에 없다. 문서 · 도구만 커밋한다.</pre>
+<button type="button" data-copy="m4">복사</button></div>
+
+</main>
+<div id="bar"><span id="cnt">고른 것 0 / 9</span><button id="copyAll" type="button">고른 것 모두 복사</button><button id="clr" class="ghost" type="button">지우기</button></div>
+<script>
+(() => {
+  const KEY = 'samchess-rev-decide-1220';
+  const cards = [...document.querySelectorAll('.card[data-q]')];
+  const save = () => {
+    const st = cards.map(c => ({ r: (c.querySelector('input:checked') || {}).value || '', t: c.querySelector('textarea').value }));
+    localStorage.setItem(KEY, JSON.stringify(st)); count();
+  };
+  const count = () => {
+    const n = cards.filter(c => c.querySelector('input:checked')).length;
+    document.getElementById('cnt').textContent = `고른 것 ${n} / 9`;
+  };
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || '[]');
+    cards.forEach((c, i) => { const s = st[i]; if (!s) return;
+      c.querySelectorAll('input').forEach(x => { if (x.value === s.r) x.checked = true; });
+      c.querySelector('textarea').value = s.t || ''; });
+  } catch (e) {}
+  count();
+  document.addEventListener('input', save); document.addEventListener('change', save);
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok; }
+  }
+  const flash = (b, ok) => { const o = b.textContent; b.textContent = ok ? '복사됨' : '실패'; setTimeout(() => b.textContent = o, 1200); };
+  document.getElementById('copyAll').onclick = async e => {
+    const lines = ['[수익 모델 정할 것 — 2026-12-20 답]'];
+    cards.forEach(c => {
+      const r = (c.querySelector('input:checked') || {}).value || '';
+      const t = c.querySelector('textarea').value.trim();
+      if (!r && !t) return;
+      lines.push(`- ${c.dataset.q}: ${r || '(고르지 않음)'}${t ? ' / 의견: ' + t : ''}`);
+    });
+    flash(e.target, await copy(lines.join('\n')));
+  };
+  document.getElementById('clr').onclick = () => { if (!confirm('고른 것과 의견을 지울까요?')) return;
+    localStorage.removeItem(KEY); cards.forEach(c => { c.querySelectorAll('input').forEach(x => x.checked = false); c.querySelector('textarea').value = ''; }); count(); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () =>
+    flash(b, await copy(document.getElementById(b.dataset.copy).textContent)));
+})();
+</script>
+</body></html>
