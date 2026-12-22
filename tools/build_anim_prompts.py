@@ -3,6 +3,11 @@
 """꼬마 장수 애니메이션 보완 — 장수 260명의 Gemini 프롬프트와 참고 그림을 만든다 (2판, 2026-11-16).
 
     python tools/build_anim_prompts.py [--only 관우] [--no-ref]
+    python tools/build_anim_prompts.py --skin sports [--only 관우]   # 시즌 의상(2026-12-22) → assets/Skins/{폴더}/꼬마/
+
+**시즌 의상**(`--skin {갈래id}`, 규약 `Design/시즌패스_그림_인계.md` §8): 요청 다섯의 틀은 그대로이고 **참고 그림만** 구운 의상 시트
+(`assets/Skins/{폴더}/구움/actions-hd/{id}@{갈래id}.webp` ← `build_action_sheets.py --skin`)에서 딴다. 그 시트가 있는 장수만 판에 오른다.
+`style()`의 「same outfit」은 그대로 맞다 — 참고 그림이 이미 새 옷이다. 도적은 의상이 없다.
 
 | 입력 | 쓰임 |
 |---|---|
@@ -305,8 +310,8 @@ def on_black(img: Image.Image) -> Image.Image:
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
 
 
-def ref_images(oid: str) -> dict[str, Image.Image]:
-    sheet = Image.open(HD / f"{oid}.webp").convert("RGBA")
+def ref_images(oid: str, hd: Path = HD) -> dict[str, Image.Image]:
+    sheet = Image.open(hd / f"{oid}.webp").convert("RGBA")
     out = {"sheet": on_black(sheet)}
     for k, cells in CROPS.items():
         strip = Image.new("RGBA", (CELL * len(cells), CELL))
@@ -330,9 +335,20 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="이 장수 이름만 참고 그림을 다시 굽는다")
     ap.add_argument("--no-ref", action="store_true", help="참고 그림을 다시 굽지 않는다")
+    ap.add_argument("--skin", metavar="갈래id", help="시즌 의상 — 구운 의상 시트로 assets/Skins/{폴더}/꼬마/에 판을 만든다")
     a = ap.parse_args()
 
+    global OUT
+    hd, tail, port = HD, "", 5180
     officers = json.loads(OFFICERS.read_text(encoding="utf-8")) + EXTRA
+    if a.skin:
+        from build_skin_prompts import SKIN_IDS   # 갈래 id의 정본
+        folder = {v: k for k, v in SKIN_IDS.items()}.get(a.skin)
+        if folder is None:
+            print(f"모르는 갈래 id: {a.skin} · 있는 것: {', '.join(SKIN_IDS.values())}", file=sys.stderr)
+            return 1
+        skin = ROOT / "assets" / "Skins" / folder
+        hd, tail, port, OUT = skin / "구움" / "actions-hd", "@" + a.skin, 5182, skin / "꼬마"
     scale = stand_scale()
     with TABLE.open(encoding="utf-8", newline="") as f:
         rd = csv.reader(f, delimiter="\t")
@@ -343,6 +359,12 @@ def main() -> int:
     if missing or extra:
         print(f"표와 장수 명단이 어긋난다 — 표에 없음 {missing} · 명단에 없음 {extra}", file=sys.stderr)
         return 1
+    if a.skin:   # 표는 전원으로 맞춰 본 뒤, 구운 의상 시트가 있는 장수만 남긴다(도적은 의상이 없다)
+        officers = [o for o in officers if o["id"] not in {e["id"] for e in EXTRA}
+                    and (hd / f"{o['id']}{tail}.webp").is_file()]
+        if not officers:
+            print(f"구운 의상 시트가 없다 · 먼저 python tools/build_action_sheets.py --skin {a.skin} ({hd})", file=sys.stderr)
+            return 1
 
     (OUT / "ref").mkdir(parents=True, exist_ok=True)
     (OUT / "raw").mkdir(parents=True, exist_ok=True)
@@ -359,7 +381,7 @@ def main() -> int:
                      "fall": SPECIAL_FALL.get(o["name"], FALL_KO[fall_kind(o["grade"])]), "req": reqs})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
-        for k, im in ref_images(o["id"]).items():
+        for k, im in ref_images(o["id"] + tail, hd).items():
             im.save(OUT / "ref" / (f"{o['name']}.png" if k == "sheet" else f"{o['name']}_{k}.png"))
         n += 1
     (OUT / "README.md").write_text(README, encoding="utf-8")
@@ -367,7 +389,12 @@ def main() -> int:
         "/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     (OUT / "index.html").write_text(page, encoding="utf-8")
     # 더블클릭으로 작업판을 띄우는 단추(그림 복사는 http에서만 된다 — tools/serve_anim_page.py)
-    (OUT / "열기.bat").write_bytes("@echo off\r\ncd /d %~dp0..\\..\r\npython tools\\serve_anim_page.py\r\npause\r\n".encode())
+    if a.skin:
+        rel = OUT.relative_to(ROOT).as_posix().replace("/", "\\")
+        (OUT / "열기.bat").write_bytes(f"@echo off\r\ncd /d %~dp0..\\..\\..\\..\r\npython tools\\serve_anim_page.py --dir {rel} --port {port}\r\npause\r\n"
+                                     .encode("cp949"))
+    else:
+        (OUT / "열기.bat").write_bytes("@echo off\r\ncd /d %~dp0..\\..\r\npython tools\\serve_anim_page.py\r\npause\r\n".encode())
     print(f"참고 그림 {n}장 · 프롬프트 {len(data)}명 × {len(REQUESTS)}요청 → {OUT}")
     return 0
 

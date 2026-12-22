@@ -3,6 +3,14 @@
 """CharsAction/ 의 5칸 액션 띠를 웹용 스프라이트시트로 굽는다.
 
     python tools/build_action_sheets.py [--size 110] [--force] [--only 관우] [--sheet 대조.png]
+    python tools/build_action_sheets.py --skin sports [--new] [--sheet 대조.png]   # 시즌 의상(2026-12-22)
+    python tools/build_action_sheets.py --skin sports --archive                    # 원본/ → 반영됨/
+
+**시즌 의상**(`--skin {갈래id}`, id 표는 `build_skin_prompts.py`의 `SKIN_IDS`, 규약은 `Design/시즌패스_그림_인계.md` §8):
+원본 `assets/Skins/{폴더}/원본/{이름}` → `반영됨/`(같은 이름이면 원본/이 이긴다) → `{장수id}@{갈래id}.png · .webp`.
+결과 자리는 ⑦ 의상 세션이 정할 때까지 `assets/Skins/{폴더}/구움/actions(-hd)/`(`ACTIONS_OUT`이 있으면 그쪽).
+**아래의 장수별 손 보정 표는 열쇠가 `{이름}@{갈래id}`라 지금 그림의 보정이 의상 그림에 안 걸린다** — 의상 그림에
+보정이 필요하면 그 열쇠로 적는다. 도적은 의상이 없다.
 
 | 원본 | 출력 |
 |---|---|
@@ -836,19 +844,20 @@ GRASS_KEEP_ENCLOSED = os.environ.get("ACTIONS_GRASS_HOLES") != "0"   # 대조판
 GRASS_HOLES_SKIP = {"유기"}   # 대조판에서 지금 그림이 낫다고 고른 장수(2026-12-03 기획자)
 
 
-def build_one(path: Path, sizes: tuple[int, ...]) -> tuple[list[Image.Image], bool, str | None]:
+def build_one(path: Path, sizes: tuple[int, ...], key: str | None = None) -> tuple[list[Image.Image], bool, str | None]:
     """칸 크기마다 한 장씩. 배경 제거·몸통 찾기·잔디 제거는 **한 번만** 한다 —
     크기별로 따로 돌리면 시간이 배로 들고, 판단이 같으니 결과도 같다."""
+    key = key or path.stem   # 장수별 손 보정 표의 열쇠 — 의상 그림은 `{이름}@{갈래id}`라 지금 그림의 보정이 안 걸린다
     rgb, alpha, from_jpg = load(path)
     alpha, _ = strip_dividers(alpha, rgb)
-    if path.stem in EDGE_CUT:
+    if key in EDGE_CUT:
         alpha = alpha.copy()
-        e = EDGE_CUT[path.stem]
+        e = EDGE_CUT[key]
         alpha[:, :e] = alpha[:, -e:] = alpha[:e] = alpha[-e:] = 0
-    if path.stem in HAZE_DROP:
+    if key in HAZE_DROP:
         alpha = drop_haze(alpha)
-    if path.stem in FRINGE_WIDE:
-        rgb, alpha = defringe_wide(rgb, alpha, FRINGE_WIDE[path.stem])
+    if key in FRINGE_WIDE:
+        rgb, alpha = defringe_wide(rgb, alpha, FRINGE_WIDE[key])
     rgb, _ = defringe(rgb, alpha)
     h, w = alpha.shape
     bodies = find_bodies(alpha)
@@ -862,29 +871,29 @@ def build_one(path: Path, sizes: tuple[int, ...]) -> tuple[list[Image.Image], bo
         mine = owner == k
         fg = (alpha > 8) & mine
         cell_rgb, cell_alpha = rgb, alpha
-        if k in GROUND_CUT.get(path.stem, {}):
-            fg = cut_boxes(fg, GROUND_CUT[path.stem][k])
-        if k in GROUND_PATCH.get(path.stem, {}):
-            cell_rgb, fg = patch_boxes(rgb, fg, GROUND_PATCH[path.stem][k])
-        if path.stem not in GRASS_FREE and k in GRASS_CELLS.get(path.stem, range(FRAMES)):
-            kept = strip_ground(cell_rgb, fg, body["foot"], GRASS_TOP.get(path.stem), GRASS_GR_FOR.get(path.stem),
-                                 GRASS_GB_FOR.get(path.stem))
-            if GRASS_KEEP_ENCLOSED and path.stem not in GRASS_HOLES_SKIP:
+        if k in GROUND_CUT.get(key, {}):
+            fg = cut_boxes(fg, GROUND_CUT[key][k])
+        if k in GROUND_PATCH.get(key, {}):
+            cell_rgb, fg = patch_boxes(rgb, fg, GROUND_PATCH[key][k])
+        if key not in GRASS_FREE and k in GRASS_CELLS.get(key, range(FRAMES)):
+            kept = strip_ground(cell_rgb, fg, body["foot"], GRASS_TOP.get(key), GRASS_GR_FOR.get(key),
+                                 GRASS_GB_FOR.get(key))
+            if GRASS_KEEP_ENCLOSED and key not in GRASS_HOLES_SKIP:
                 # 남은 몸에 둘러싸인 자리는 잔디일 수 없다 — 초록 옷단을 깎아 생긴 구멍을 되돌린다(검토 문서 J, 2026-12-03:
                 # 진궁 · 공융 · 진손 … 22명 35칸. 김선은 `GRASS_FREE`로 막았던 같은 일)
                 shut = ndimage.binary_fill_holes(ndimage.binary_closing(kept, EIGHT, iterations=2))
                 kept |= fg & ~kept & shut
             fg = kept
-        if path.stem in SAND_DROP:
-            fg = drop_sand(cell_rgb, fg, SAND_DROP[path.stem])
-        if k in HOLE_FILL.get(path.stem, {}):
-            cell_rgb, fg, cell_alpha = fill_holes(cell_rgb, fg, alpha, HOLE_FILL[path.stem][k])
-        if k in HOLE_FILL_NEAR.get(path.stem, {}):
-            cell_rgb, fg, cell_alpha = fill_holes(cell_rgb, fg, cell_alpha, HOLE_FILL_NEAR[path.stem][k], near=True)
-        if k in HOLE_FILL_LOW.get(path.stem, {}):
-            cell_rgb, fg, cell_alpha = fill_holes(cell_rgb, fg, cell_alpha, HOLE_FILL_LOW[path.stem][k], near=True, low=True)
-        if k in HOLE_BOX.get(path.stem, {}):
-            cell_rgb, fg, cell_alpha = fill_box_holes(cell_rgb, fg, cell_alpha, HOLE_BOX[path.stem][k])
+        if key in SAND_DROP:
+            fg = drop_sand(cell_rgb, fg, SAND_DROP[key])
+        if k in HOLE_FILL.get(key, {}):
+            cell_rgb, fg, cell_alpha = fill_holes(cell_rgb, fg, alpha, HOLE_FILL[key][k])
+        if k in HOLE_FILL_NEAR.get(key, {}):
+            cell_rgb, fg, cell_alpha = fill_holes(cell_rgb, fg, cell_alpha, HOLE_FILL_NEAR[key][k], near=True)
+        if k in HOLE_FILL_LOW.get(key, {}):
+            cell_rgb, fg, cell_alpha = fill_holes(cell_rgb, fg, cell_alpha, HOLE_FILL_LOW[key][k], near=True, low=True)
+        if k in HOLE_BOX.get(key, {}):
+            cell_rgb, fg, cell_alpha = fill_box_holes(cell_rgb, fg, cell_alpha, HOLE_BOX[key][k])
         # 잔디를 걷으면 거기 맞닿아 있던 몸 가장자리가 투명 곁이 된다 — 그 자리의 분홍 테두리를 한 번 더 고친다
         frame_rgb, _ = defringe(cell_rgb, np.where(fg, cell_alpha, 0.0))
 
@@ -908,6 +917,30 @@ def save_hd(sheet: Image.Image, dst: Path) -> None:
     sheet.save(dst, "WEBP", quality=HD_QUALITY, alpha_quality=100, method=6)
 
 
+def archive_skin(skin: Path) -> int:
+    """원본/ → 반영됨/. 같은 이름이 이미 있으면 옛 것은 반영됨/_교체됨/{이름}_{시각}으로 비켜 둔다(지우지 않는다)."""
+    import shutil
+    import time
+    src, dst = skin / "원본", skin / "반영됨"
+    old = dst / "_교체됨"
+    moved = 0
+    for p in sorted(src.iterdir()) if src.is_dir() else []:
+        if p.suffix.lower() not in EXTS:
+            continue
+        dst.mkdir(parents=True, exist_ok=True)
+        for q in dst.glob(glob_escape(p.stem) + ".*"):
+            old.mkdir(exist_ok=True)
+            shutil.move(str(q), str(old / f"{q.stem}_{time.strftime('%Y%m%d-%H%M%S')}{q.suffix}"))
+        shutil.move(str(p), str(dst / p.name))
+        moved += 1
+    print(f"{moved}장을 {dst}로 옮겼다")
+    return 0
+
+
+def glob_escape(s: str) -> str:
+    return "".join(f"[{c}]" if c in "*?[" else c for c in s)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="액션 띠 → 웹용 스프라이트시트")
@@ -917,9 +950,28 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="저장하지 않고 진단만")
     ap.add_argument("--sheet", type=Path, help="대조용 큰 시트를 이 경로에 저장한다")
     ap.add_argument("--sheet-max", type=int, default=30, help="대조 시트에 넣을 장수")
+    ap.add_argument("--skin", metavar="갈래id", help="시즌 의상 — assets/Skins/{폴더}/원본 → 반영됨을 {장수id}@{갈래id}로 굽는다")
+    ap.add_argument("--new", action="store_true", help="(--skin) 원본/(받은 편지함)에 든 것만")
+    ap.add_argument("--archive", action="store_true", help="(--skin) 원본/의 그림을 반영됨/으로 옮겨 비운다(굽지 않는다)")
     args = ap.parse_args()
 
-    if not SRC.is_dir():
+    global SRC, OUT, OUT_HD
+    skin = suffix = None
+    if args.skin:
+        from build_skin_prompts import SKIN_IDS   # 갈래 id의 정본
+        folder = {v: k for k, v in SKIN_IDS.items()}.get(args.skin)
+        if folder is None:
+            print(f"모르는 갈래 id: {args.skin} · 있는 것: {', '.join(SKIN_IDS.values())}", file=sys.stderr)
+            return 1
+        skin, suffix = ROOT / "assets" / "Skins" / folder, "@" + args.skin
+        if args.archive:
+            return archive_skin(skin)
+        SRC = skin / "원본"
+        # 결과 자리는 ⑦ 의상 세션이 정할 때까지 갈래 폴더 안(구움/) — ACTIONS_OUT이 있으면 그쪽
+        if not os.environ.get("ACTIONS_OUT"):
+            OUT, OUT_HD = skin / "구움" / "actions", skin / "구움" / "actions-hd"
+
+    if not SRC.is_dir() and not skin:
         print(f"원본을 찾을 수 없다: {SRC}", file=sys.stderr)
         return 1
     if not OFFICERS.is_file():
@@ -929,13 +981,18 @@ def main() -> int:
     by_name = {o["name"]: o["id"] for o in json.loads(OFFICERS.read_text(encoding="utf-8"))}
 
     best: dict[str, Path] = {}
-    for p in sorted(SRC.iterdir()):
-        if p.suffix.lower() not in EXTS:
-            continue
-        stem = unicodedata.normalize("NFC", p.stem)
-        cur = best.get(stem)
-        if cur is None or EXTS.index(p.suffix.lower()) < EXTS.index(cur.suffix.lower()):
-            best[stem] = p
+    # 의상은 원본/(받은 편지함) → 반영됨/ 차례로 찾는다 — 같은 이름이면 원본/이 이긴다(꼬마 애니와 같은 방식)
+    dirs = [SRC] if not skin or args.new else [SRC, skin / "반영됨"]
+    for d in reversed(dirs):
+        found: dict[str, Path] = {}
+        for p in sorted(d.iterdir()) if d.is_dir() else []:
+            if p.suffix.lower() not in EXTS:
+                continue
+            stem = unicodedata.normalize("NFC", p.stem)
+            cur = found.get(stem)
+            if cur is None or EXTS.index(p.suffix.lower()) < EXTS.index(cur.suffix.lower()):
+                found[stem] = p
+        best.update(found)
     files = [best[k] for k in sorted(best)]
     if args.only:
         files = [p for p in files if any(s in p.stem for s in args.only)]
@@ -947,13 +1004,15 @@ def main() -> int:
         OUT_HD.mkdir(parents=True, exist_ok=True)
     sizes = (args.size, HD_SIZE)
 
+    tail = suffix or ""      # 의상이면 결과 이름이 {장수id}@{갈래id}
+
     def done(oid: str) -> bool:
         """둘 다 있어야 건너뛴다 — 큰 시트가 나중에 생겨 110²만 있는 사람이 흔하다"""
-        return (OUT / f"{oid}.png").is_file() and (OUT_HD / f"{oid}.webp").is_file()
+        return (OUT / f"{oid}{tail}.png").is_file() and (OUT_HD / f"{oid}{tail}.webp").is_file()
 
     def write(oid: str, pair: list[Image.Image]) -> None:
-        pair[0].save(OUT / f"{oid}.png", optimize=True)
-        save_hd(pair[1], OUT_HD / f"{oid}.webp")
+        pair[0].save(OUT / f"{oid}{tail}.png", optimize=True)
+        save_hd(pair[1], OUT_HD / f"{oid}{tail}.webp")
 
     made = skipped = 0
     kinds = {True: 0, False: 0}
@@ -971,7 +1030,7 @@ def main() -> int:
             skipped += 1
             continue
 
-        pair, from_jpg, err = build_one(path, sizes)
+        pair, from_jpg, err = build_one(path, sizes, f"{name}{tail}" if skin else None)
         kinds[from_jpg] += 1
         if err:
             failed.append((name, err))
@@ -984,7 +1043,7 @@ def main() -> int:
 
     # 도적떼(GDD §5.11) — 한 벌을 다섯이 함께 쓴다. 원본과 이름은 `raid.json`이 정한다
     spec = OFFICERS.parent / "raid.json"
-    if spec.is_file() and not args.only:
+    if spec.is_file() and not args.only and not skin:     # 도적은 의상이 없다(2026-12-20 기획자)
         art = json.loads(spec.read_text(encoding="utf-8"))["art"]
         src = ROOT / "assets" / art["action"]
         if src.is_file() and (args.force or args.dry_run or not done(art["id"])):
@@ -998,7 +1057,7 @@ def main() -> int:
     total = sum(p.stat().st_size for p in OUT.glob("*.png")) if OUT.is_dir() else 0
     total_hd = sum(p.stat().st_size for p in OUT_HD.glob("*.webp")) if OUT_HD.is_dir() else 0
     # 합계는 **장수 몫만** 센다 — 도적떼 한 벌이 섞이면 「260/260」이 거짓이 된다
-    have = len([p for p in OUT.glob("*.png") if p.stem in set(by_name.values())]) if OUT.is_dir() else 0
+    have = len([p for p in OUT.glob("*.png") if p.stem in {v + tail for v in by_name.values()}]) if OUT.is_dir() else 0
     print(f"출력 → {OUT}")
     print(f"  · 액션 시트 {args.size}²×{FRAMES} — 생성 {made}장, 기존 {skipped}장, "
           f"합계 {have}/{len(by_name)}명 ({total / 1024 / 1024:.1f}MB)")
