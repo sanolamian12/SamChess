@@ -194,6 +194,8 @@ EVENT_HISTORY = ("The outfit should look cute and a little funny, like a histori
 # 고구려 장수의 차림(2026-12-26 기획자 — 드라마 「문무」 사진 셋): 목 가리개 · 털 망토 · 멜빵 · 금 장식 줄 · 금판 허리띠
 GOGURYEO_GEAR = 'a tall, stiff, rounded neck guard that stands up high around the back and sides of the neck like a flared collar, a shaggy black fur mantle over the shoulders, leather shoulder straps (suspenders) running down over the chest armor, a vertical row of round gold medallion studs down the chest, and a wide leather belt set with round gold plaques'
 GOGURYEO_GEAR_KO = '높이 선 둥근 목 가리개 · 어깨의 검은 털 망토 · 가슴 위로 내려오는 가죽 멜빵 · 가슴 한가운데 둥근 금 장식 줄 · 둥근 금판 박은 넓은 가죽 허리띠'
+# 고구려 문관의 차림(2026-12-26 기획자 — 무덤 벽화 묘주 그림): 넓은 소매 두루마기 · 짙은 선 · 체크 허리띠 · 그물 관모
+GOGURYEO_OFFICIAL = "a Goguryeo court official's outfit from the old tomb murals, clearly different from the reference outfit, with no armor at all: a long robe with very wide sleeves and a crossed collar, broad contrasting dark trim on the collar, cuffs and hem, a woven belt with a small checkered pattern tied at the waist with long hanging ends, and a tall black lacquered gauze cap whose top is a stiff black mesh crown, a net-like openwork crest rising high above the head"
 
 SKINS = {
     # ── ① 평행 삼국 ──
@@ -231,9 +233,9 @@ SKINS = {
             "장료": ("고구려 — 개마 무사(머리부터 발끝까지 검은 무쇠 찰갑 + 같은 색 깃 투구)",
                      "a Goguryeo heavy cavalry warrior's outfit: heavy lamellar armor of dark charcoal-black iron from head "
                      "to toe (never bright silver) with a matching dark iron plumed helmet, " + GOGURYEO_GEAR + ", looking fast and fearless"),
-            "곽가": ("고구려 — 무덤 벽화의 점무늬 저고리 귀족 · 술잔",
-                     "a Goguryeo nobleman's polka-dot jacket and wide trousers from the old tomb murals, a feather "
-                     "tucked into his small hat, holding a wine cup with a relaxed grin"),
+            "곽가": ("고구려 귀족 — 벽화의 점무늬 저고리 · 그물 관모 · 털부채(태성리) · 술잔",
+                     "a Goguryeo nobleman from the old tomb murals: a polka-dot jacket and wide trousers, a tall black gauze cap "
+                     "with a stiff black mesh crown, a round fur-tipped fan in one hand and a wine cup in the other, relaxed grin"),
             "하후돈": ("고구려 장군 — 검은 무쇠 찰갑 · 목 가리개 · 털 망토 · 멜빵 · 금판 허리띠 · 안대 그대로",
                      "a fearsome Goguryeo general's outfit: heavy lamellar armor of dark charcoal-black iron (never bright "
                      "silver) with a matching dark iron rounded helmet with lamellar neck flaps and a tall black plume, "
@@ -243,13 +245,15 @@ SKINS = {
                      "chest puffed out"),
             "문추": ("고구려 — 검은 무쇠 갑옷 + 같은 색 투구에 긴 꿩 깃",
                      "heavy Goguryeo armor of dark charcoal-black iron (never bright silver), " + GOGURYEO_GEAR + ", with a matching dark iron helmet topped by very tall pheasant feathers, looking eager for a fight"),
-            "전풍": ("고구려 문관 — 「내 말을 들었어야지」 죽간",
-                     "a Goguryeo scholar-official's robe and a tall gauze hat, holding a bamboo scroll of "
+            "전풍": ("고구려 문관(수산리) — 문관 차림 · 뒤로 높이 선 관모와 턱끈 · 「내 말을 들었어야지」 죽간",
+                     GOGURYEO_OFFICIAL + ", his cap with a tall stiff back flap tied under the chin with long red cords, holding a bamboo scroll of "
                      "advice that nobody listened to"),
-            "저수": ("고구려 책사 — 강 건너는 길을 그린 작은 지도 · 걱정",
-                     "a Goguryeo strategist's long robe, holding a small map of a river crossing, looking worried"),
-            "심배": ("고구려 조정 관리 — 옥 허리띠 · 장부",
-                     "a stiff Goguryeo court official's robe with a jade belt, clutching a thick ledger"),
+            "저수": ("고구려 책사(쌍영총) — 문관 차림 · 세로 줄무늬 두루마기 · 겹깃 · 강 건너는 길 지도 · 걱정",
+                     GOGURYEO_OFFICIAL + ", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar, "
+                     "holding a small map of a river crossing, looking worried"),
+            "심배": ("고구려 조정 관리(감신총) — 문관 차림 · 어깨 숄 · 앞에 드리운 주름 앞치마 · 두꺼운 장부",
+                     GOGURYEO_OFFICIAL + ", a scarf-like shawl around the shoulders and a pleated front panel hanging from the belt, "
+                     "clutching a thick ledger with a stiff face"),
             "곽도": ("고구려 벽화의 춤꾼 — 너무 신나게",
                      "a Goguryeo dancer's polka-dot outfit from the tomb murals, long sleeves flying, "
                      "dancing a little too eagerly"),
@@ -259,9 +263,9 @@ SKINS = {
             "원소": ("고구려 왕 — 화려한 두루마기 · 불꽃 장식 금관 · 턱이 높다",
                      "a Goguryeo king's grand robe and a tall golden crown-hat with flame-shaped ornaments, "
                      "chin held very high"),
-            "허유": ("한쪽은 노랑 한쪽은 남색 두루마기 — 편을 바꾸는 중(두 색이 농담이라 색 규칙의 예외)",
-                     "a Goguryeo official's robe that is golden yellow on one side and navy blue on the other, split down "
-                     "the middle — he is switching sides (this split robe is the one exception to the color rule)"),
+            "허유": ("고구려 문관 — 문관 차림 · 한쪽은 노랑 한쪽은 남색(편을 바꾸는 중, 색 규칙의 예외)",
+                     GOGURYEO_OFFICIAL + ", but the robe is golden yellow on one side and navy blue on the other, split down the middle — he "
+                     "is switching sides (this split robe is the one exception to the color rule)"),
             "헌제": ("신라 어린 왕 — 너무 큰 금관 · 비단",
                      "a Silla boy king's outfit: a silk robe and a golden Silla crown with dangling jade "
                      "ornaments that is much too big for him"),
