@@ -1,6 +1,6 @@
-// 시대 시즌 패스(출정록) 기획의 근거 셈 — 2026-12-20 ① 시즌 패스 기획 세션 (기획자 피드백 2차 반영판)
+// 시대 시즌 패스(출정록) 기획의 근거 셈 — 2026-12-20 ① 시즌 패스 기획 세션 (12-25 5차 — 의상 틀 다시 짜기 반영판)
 //
-//   node Design/시즌패스_기획_셈.mjs              # 명단 검증 + 시즌 길이(2 · 4 · 8주)마다 시뮬레이션
+//   node Design/시즌패스_기획_셈.mjs              # 명단 검증 + 달력 · 순환 검사 + 4주 시즌 시뮬레이션
 //   node Design/시즌패스_기획_셈.mjs --per 60     # 칸 점수 = 주 수 × 60 으로 바꿔 본다(기본 50)
 //   node Design/시즌패스_기획_셈.mjs --cap 200    # 하루 판 점수 상한(기본 150)
 //   node Design/시즌패스_기획_셈.mjs --noweekly   # 주간 과제를 끈다
@@ -23,24 +23,35 @@ const byId = new Map(OFFICERS.map((o) => [o.id, o]));
 
 // ════════════════════════════════════════════════════════════════
 // 1. 시즌 · 시대 명단 — 문서 §2 · §3의 표와 같아야 한다
-//    기획자 12-20 2차: 열전을 없애고 그 장수를 일곱 시대로 흩는다 · 한 장수는 한 시대에만
-//    시즌 여덟(의상 달력)에 시대 일곱이 끊기지 않고 돈다 → 해마다 짝이 한 칸씩 밀린다
+//    기획자 12-25 5차: 한 해 일곱 자리 = 오늘의 날 넷(해마다 같은 날) + 평행 삼국 셋(봄 · 초여름 · 가을).
+//    수능 · 근로자의 날은 뺐다. 스포츠는 큰 대회가 있는 해에만 그해 여름휴가 자리를 대신한다.
+//    시대 일곱 × 자리 일곱이라 그냥 이으면 해마다 같은 짝이 된다 → 해마다 한 칸 민다(eraAt)
 // ════════════════════════════════════════════════════════════════
-const SEASONS = [ // 한 해의 자리 여덟 — 차례는 달력 차례
-  { slot: 1, mon: '1월', skin: '새해 · 한복', weeks: 4 },
-  { slot: 2, mon: '2월', skin: '밸런타인 · 화이트데이', weeks: 4 },
-  { slot: 3, mon: '4월', skin: '스포츠 행사철', weeks: 2 },
-  { slot: 4, mon: '5월', skin: '근로자의 날', weeks: 4 },
-  { slot: 5, mon: '6월', skin: '여름휴가', weeks: 8 },
-  { slot: 6, mon: '9월', skin: '스포츠 행사철(둘째)', weeks: 4 },
-  { slot: 7, mon: '10월', skin: '수능', weeks: 4 },
-  { slot: 8, mon: '12월', skin: '겨울휴가 · 크리스마스', weeks: 4 },
+const D = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
+const SEASONS = [ // 한 해의 자리 일곱 — 달력 차례. open/close는 그해 날짜(UTC, 닫는 날 포함)
+  { slot: 1, mon: '2월', skin: '밸런타인 · 화이트데이', strand: '날', open: (y) => D(y, 2, 14), close: (y) => D(y, 3, 14) },
+  { slot: 2, mon: '4월', skin: '평행 삼국 — 한국 삼국(고구려 · 백제 · 신라)', strand: '역사', open: (y) => D(y, 4, 4), close: (y) => D(y, 5, 1) },
+  { slot: 3, mon: '5월', skin: '평행 삼국 — 세 왕국 전쟁(잉글랜드 · 스코틀랜드 · 아일랜드)', strand: '역사', open: (y) => D(y, 5, 23), close: (y) => D(y, 6, 19) },
+  { slot: 4, mon: '7월', skin: '여름휴가', strand: '날', open: (y) => D(y, 7, 11), close: (y) => D(y, 8, 7) },
+  { slot: 5, mon: '9월', skin: '한가위 · 한복', strand: '날', open: (y) => D(y, 9, 5), close: (y) => D(y, 10, 3) },
+  { slot: 6, mon: '10월', skin: '평행 삼국 — 전국 세 영걸(오다 · 도요토미 · 도쿠가와)', strand: '역사', open: (y) => D(y, 10, 18), close: (y) => D(y, 11, 14) },
+  { slot: 7, mon: '12월', skin: '크리스마스 · 연말연시', strand: '날', open: (y) => D(y, 12, 6), close: (y) => D(y + 1, 1, 2) },
 ];
-const LAUNCH = { year: 2027, slot: 3, era: 3 }; // 2027-02-24 출시 → 첫 시즌은 2027-04-01 ③ 관도 × 스포츠(출시 뒤 5주는 예고). 2027-02 칸은 비고 나머지 순환은 같다
-/** 그 해 그 자리의 시대 — 출시 시즌부터 하나씩 끊기지 않고 ① ~ ⑦을 돈다. 출시 전이면 0 */
+/** 큰 대회가 있는 해 — 그해 여름휴가 자리(4)를 스포츠가 대신하고 날짜를 대회에 맞춘다(5차 물음 5). 2030은 대회 날짜가 굳으면 다시 본다 */
+const SPORTS_YEARS = {
+  2028: { why: '유로 2028(6 ~ 7월) · LA 올림픽(7/14 ~ 7/30)', open: D(2028, 7, 4), close: D(2028, 7, 31) },
+  2030: { why: '월드컵 2030(6 ~ 7월, 스페인 · 포르투갈 · 모로코)', open: D(2030, 7, 4), close: D(2030, 7, 31) },
+};
+function seasonAt(year, slot) {
+  const s = SEASONS[slot - 1];
+  const sp = slot === 4 && SPORTS_YEARS[year];
+  return sp ? { ...s, skin: '스포츠 — 특별 대회', strand: '대회', open: () => sp.open, close: () => sp.close } : s;
+}
+const LAUNCH = { year: 2027, slot: 2, era: 3 }; // 2027-02-24 출시 → 첫 시즌은 2027-04-04 ③ 관도 × 한국 삼국(출시 뒤 5주 반은 예고). 2027 밸런타인은 출시 전이라 없다
+/** 그 해 그 자리의 시대 — 해마다 한 칸 민다: (자리 + 해 − 출시 해 + 1) mod 7 + 1. 출시 전이면 0 */
 function eraAt(year, slot) {
-  const g = (year - LAUNCH.year) * 8 + (slot - LAUNCH.slot); // 출시 시즌이 0
-  return g < 0 ? 0 : ((LAUNCH.era - 1 + g) % 7) + 1;
+  if (year < LAUNCH.year || (year === LAUNCH.year && slot < LAUNCH.slot)) return 0;
+  return ((slot + (year - LAUNCH.year) + (LAUNCH.era - 1 - LAUNCH.slot)) % 7 + 7) % 7 + 1;
 }
 const ROSTERS = {
   1: { S: ['조조', '장비', '손견'], A: ['동탁', '화웅', '정보'], B: ['원술', '조홍', '유표', '괴월'], C: ['공손찬'], D: ['서영'] },
@@ -187,13 +198,30 @@ for (const [era, r] of Object.entries(ROSTERS)) {
 }
 console.log(`명단 사람 수 ${total} (겹침 없음 — 셈이 확인) · S급 30명 중 빠진 장수: ${missing.length ? missing.join(' ') : '없음'}`);
 
-console.log('\n── 1-2. 시대 ↔ 시즌 순환 — 출시 ' + LAUNCH.year + '년 ' + SEASONS[LAUNCH.slot - 1].mon + ' (해 | ' + SEASONS.map((x) => x.mon).join(' ') + ') ──');
+console.log('\n── 1-2. 달력 — 시즌 날짜 · 앞의 쉼(2주 이상이어야 한다) ──');
+const day = 864e5, fmt = (t) => `${t.getUTCMonth() + 1}/${t.getUTCDate()}`;
+for (let y = LAUNCH.year; y < LAUNCH.year + 8; y++) {
+  let prevClose = SEASONS[6].close(y - 1);
+  const row = [];
+  for (const x of SEASONS) {
+    const s = seasonAt(y, x.slot), o = s.open(y), c = s.close(y);
+    const len = Math.round((c - o) / day) + 1, gap = Math.round((o - prevClose) / day) - 1;
+    if (gap < 14) throw new Error(`${y} 자리 ${x.slot}의 앞 쉼이 ${gap}일 — 2주가 안 된다`);
+    prevClose = c;
+    const e = eraAt(y, x.slot);
+    row.push(`${s.strand === '대회' ? '[스포츠] ' : ''}${fmt(o)}~${fmt(c)}(${len}일·쉼${gap}${e ? '·' + e : ''})`);
+  }
+  console.log(`${y} | ${row.join(' ')}`);
+}
+console.log('\n── 1-3. 시대 ↔ 자리 순환 (해 | ' + SEASONS.map((x) => x.mon).join(' ') + ') ──');
 for (let y = LAUNCH.year; y < LAUNCH.year + 8; y++) console.log(`${y} | ` + SEASONS.map((x) => eraAt(y, x.slot) || '-').join('  '));
-const seen = {}; // 시대마다 일곱 해 동안 만나는 의상 자리
-for (let y = LAUNCH.year; y < LAUNCH.year + 8; y++) for (const x of SEASONS) { const e = eraAt(y, x.slot); const g = (y - LAUNCH.year) * 8 + x.slot - LAUNCH.slot; if (e && g < 56) (seen[e] ??= []).push(x.slot); }
-console.log('처음 56시즌(7년)에 시대마다 만나는 자리: ' + Object.entries(seen).map(([e, a]) => `${e}:${[...new Set(a)].length}자리/${a.length}번`).join(' '));
+const met = {}; // 2028 ~ 2034(일곱 해)에 시대마다 만나는 자리
+for (let y = 2028; y < 2035; y++) for (const x of SEASONS) (met[eraAt(y, x.slot)] ??= new Set()).add(x.slot);
+const full = Object.values(met).every((v) => v.size === 7);
+console.log('2028 ~ 2034에 시대마다 만나는 자리 수: ' + Object.entries(met).map(([e, v]) => `${e}:${v.size}`).join(' ') + (full ? ' — 모두 일곱 자리' : ' — ⚠ 빠진 자리가 있다'));
+if (!full) throw new Error('순환이 일곱 해에 모든 자리를 지나지 않는다');
 
-const lens = [...new Set(SEASONS.map((s) => s.weeks))].sort((a, b) => a - b);
+const lens = [4]; // 5차: 시즌은 모두 4주 안팎(28 ~ 30일)
 console.log(`\n── 2. 시뮬레이션 — 칸 ${SLOTS} · 칸 점수 = 주 수 × ${PER_WEEK} · 하루 상한 ${PTS.dailyCap} · 주간 과제 ${WEEKLY ? '있음' : '없음'} (400번 가운데값) ──`);
 const f = (d, days) => (d === 999 ? '못 닿음' : `${d}일(${Math.round((d / days) * 100)}%)`);
 for (const w of lens) {

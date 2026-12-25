@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시즌 패스 — 의상 틀 다시 짜기 결정판 (2026-12-25)</title>
+<style>
+:root{--bg:#f3f1ec;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--bad:#a1261c;--badbg:#fbe9e7;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:76rem;margin:0 auto;padding:1.4rem 1.4rem 6rem}
+h1{font-size:1.7rem;margin:.1rem 0 .3rem}
+h2{font-size:1.3rem;margin:2.4rem 0 .7rem;border-top:3px solid var(--ink);padding-top:.8rem}
+h2 small{font-weight:500;margin-left:.6rem;color:var(--sub);font-size:.9rem}
+h3{font-size:1.05rem;margin:1.4rem 0 .5rem}
+.lead{color:var(--sub);margin:.1rem 0 1rem}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:.86rem;margin:.4rem 0 1rem}
+th,td{border:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}
+thead th{background:#ebe7dd}
+td.c,th.c{text-align:center}
+tr.weak td{background:#f6f4ee;color:var(--sub)}
+tr.fix td{background:#eef3fb}
+code{font:.84em/1.4 Consolas,"D2Coding",monospace;background:#ece8df;padding:.05rem .3rem;border-radius:3px}
+.b{display:inline-block;font-size:.72rem;font-weight:700;border-radius:99px;padding:.05rem .5rem;white-space:nowrap}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.bad{background:var(--badbg);color:var(--bad)}.b.new{background:var(--newbg);color:var(--new)}
+.note{border-left:4px solid var(--warn);background:var(--warnbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.key{border-left:4px solid var(--ok);background:var(--okbg);padding:.6rem .9rem;border-radius:0 8px 8px 0;margin:.8rem 0}
+.small{font-size:.84rem;color:var(--sub)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}
+.card h4{margin:0 0 .3rem;font-size:1rem}
+.q{background:#fff;border:1px solid var(--line);border-radius:12px;padding:1rem 1.2rem;margin:1rem 0}
+.q>h3{margin:.1rem 0 .3rem}
+.q .why{color:var(--sub);font-size:.88rem;margin:0 0 .6rem}
+.opt{display:grid;grid-template-columns:1.4rem 1fr;gap:.5rem;align-items:start;border:1.5px solid var(--line);border-radius:10px;padding:.55rem .8rem;margin:.4rem 0;cursor:pointer;background:#fcfbf8}
+.opt:hover{border-color:#b9b2a3}
+.opt input{margin-top:.3rem;width:1.05rem;height:1.05rem}
+.opt.on{border-color:var(--new);background:var(--newbg)}
+.opt .d{font-size:.86rem;color:#4a463e;margin-top:.15rem}
+.q textarea{width:100%;min-height:3.4rem;resize:vertical;font:inherit;font-size:.9rem;padding:.5rem .6rem;border:1.5px dashed #9fb3d6;border-radius:8px;background:#f7f9fd;margin-top:.4rem}
+.q textarea:focus{outline:none;border-style:solid;border-color:var(--new);background:#fff}
+.q label.cm{display:block;font-size:.8rem;font-weight:700;color:var(--new);margin-top:.6rem}
+#bar{position:fixed;right:1.2rem;bottom:1.2rem;z-index:50;display:flex;gap:.5rem;align-items:center;background:#23211d;color:#fff;padding:.55rem .7rem .55rem 1rem;border-radius:99px;box-shadow:0 4px 18px rgba(0,0,0,.25);font-size:.9rem}
+#bar button{font:inherit;font-weight:700;border:0;border-radius:99px;padding:.4rem .9rem;cursor:pointer;background:#fff;color:#23211d}
+#bar button.ghost{background:transparent;color:#ccc;font-weight:500}
+#bar .ok{color:#8fe0b8}
+@media (max-width:900px){.grid3{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+
+<h1>의상 틀 다시 짜기 <span class="b warn">정할 것</span></h1>
+<p class="lead">2026-12-25 ① 시즌 패스 세션. 읽는 사람: 기획자.
+기획자 지시(12-25): 고구려 · 신라 · 백제 / 임진왜란(명 · 조선 · 일본) / 이 게임이 지원하는 언어의 나라들에서 「셋이 겨룬 때」(동서양 모두) / 지금 생각해 둔 날들 / 스포츠는 큰 대회가 맞는 해에만 / 수능 · 근로자의 날은 넣는 게 옳은지 다시 본다.
+지원 언어 열(<code>i18n/index.ts</code> <code>LANGS</code>): 한국어 · English · Español(라틴아메리카) · Italiano · 日本語 · Монгол · Português(브라질 · 포르투갈) · 简体 · 繁體.
+고른 뒤 오른쪽 아래 <b>[고른 것 모두 복사]</b>로 이 대화에 붙여 주세요(브라우저에 남습니다).</p>
+
+<div class="key"><b>추천 한 줄</b> — 의상을 <b>세 줄기</b>로 나눈다.
+<b>① 평행 삼국</b>(다른 나라 역사의 「셋이 겨룬 때」 — 위 · 촉 · 오가 그 세 나라의 옷을 입는다) ·
+<b>② 오늘의 날</b>(밸런타인 · 여름휴가 · 한가위 · 크리스마스 — 해마다 같은 날) ·
+<b>③ 특별 대회</b>(스포츠 — 큰 대회가 있는 해에만, 그 기간에).
+한 해 일곱 자리 = <b>날 넷은 해마다 고정 + 셋은 평행 삼국이 돌아가며</b>. 수능 · 근로자의 날은 <b>시즌에서 뺀다</b>(§3).</div>
+
+<!-- ───────────── 세 줄기 -->
+<h2>1. 세 줄기</h2>
+<div class="grid3">
+<div class="card"><h4>① 평행 삼국 <span class="b new">새것</span></h4>
+<p class="small" style="margin:0">「그때 그 나라에도 삼국이 있었다」. 삼국지 장수들이 다른 시대 · 다른 나라의 세 세력 옷을 입는다 — <b>진영(위 · 촉 · 오 · 그 밖)을 그 셋에 짝지어</b> 판 위에서 편이 한눈에 갈린다. 역사 게임의 결이라 「진지하지 않게 · 귀엽게」는 그대로. 해마다 셋씩 돌아가며 선다.</p></div>
+<div class="card"><h4>② 오늘의 날</h4>
+<p class="small" style="margin:0">지금 생각해 둔 것 중 날이 뚜렷하고 세계에서 통하는 넷 — <b>밸런타인 · 화이트데이 · 여름휴가 · 한가위 한복 · 크리스마스 연말연시</b>. 해마다 같은 날에 같은 옷(그림 한 번 · 해마다 다시 씀).</p></div>
+<div class="card"><h4>③ 특별 대회</h4>
+<p class="small" style="margin:0">스포츠는 해마다 세우지 않는다. <b>세계적인 대회가 있는 해에 그 기간</b>에만 — 대회 이름 · 로고는 안 쓰고(상표) 「축구 유니폼」 꼴. 그림은 한 번 그려 두고 다음 대회 때 다시 꺼낸다.</p></div>
+</div>
+
+<!-- ───────────── 평행 삼국 후보 -->
+<h2>2. 평행 삼국 후보 <small>지원 언어의 나라에서 — 위 · 촉 · 오 짝은 제안</small></h2>
+<table>
+<thead><tr><th>언어</th><th>때</th><th>세 세력</th><th>위 · 촉 · 오 짝(제안)</th><th>어울림</th><th>주의</th></tr></thead>
+<tbody>
+<tr><td>한국어</td><td><b>삼국 시대</b><br>~ 668</td><td>고구려 · 백제 · 신라</td><td>위 = <b>고구려</b>(북방 대국 · 개마 무사) · 촉 = <b>백제</b>(서남 · 문화) · 오 = <b>신라</b>(동남 · 화랑)</td><td><span class="b ok">아주 좋음</span> 기획자가 짚은 것. 갑옷 · 관모가 지금 그림 결과 가깝다</td><td>—</td></tr>
+<tr><td>한국어 · 日本語 · 中文</td><td><b>임진왜란</b><br>1592 ~ 1598</td><td>조선 · 명 · 일본</td><td>위 = <b>명</b>(대국) · 촉 = <b>조선</b>(의병 · 수군) · 오 = <b>일본</b>(바다 건너온 세력)</td><td><span class="b ok">좋음</span> 세 언어가 한꺼번에 닿는다. 조선 수군 · 의병 · 사무라이 갑옷이 그림으로 또렷하다</td><td>한국 · 일본 사이 아픈 전쟁이다 — <b>옷만 빌리고 이야기(침략 · 승패)는 안 싣는다</b>. 일본 쪽을 「악역」으로 그리지 않는다</td></tr>
+<tr><td>日本語</td><td><b>전국 시대 · 세 영걸</b><br>1560 ~ 1600</td><td>오다 · 도요토미 · 도쿠가와</td><td>위 = <b>오다 노부나가</b>(난세의 간웅 — 일본에서도 조조와 자주 견준다) · 촉 = <b>도요토미 히데요시</b>(맨손에서 일어남) · 오 = <b>도쿠가와 이에야스</b>(참고 기다려 끝에 남음)</td><td><span class="b ok">좋음</span> 나라가 아니라 세 사람이지만 「셋이 천하를 다툰」 꼴이 삼국지와 가장 닮았다</td><td>임진왜란과 갑옷이 비슷하다 — 둘 다 고르면 같은 해에 안 둔다</td></tr>
+<tr><td>English</td><td><b>세 왕국 전쟁</b><br>1639 ~ 1651</td><td>잉글랜드 · 스코틀랜드 · 아일랜드</td><td>위 = <b>잉글랜드</b>(깃털 모자 기사 · 철모 의회군) · 촉 = <b>스코틀랜드</b>(타탄 · 킬트) · 오 = <b>아일랜드</b></td><td><span class="b ok">아주 좋음</span> 영어 역사가 스스로 「Three Kingdoms」라 부르는 때. 옷이 귀엽게 잘 나온다</td><td>종교 갈등의 전쟁 — 십자가 · 종교 휘장은 빼고 옷만</td></tr>
+<tr><td>Italiano</td><td><b>로마 3세기의 위기</b><br>260 ~ 274</td><td>로마 · 갈리아 제국 · 팔미라 제국</td><td>위 = <b>로마</b>(정통 제국 · 군단병) · 촉 = <b>팔미라</b>(여왕 제노비아의 동방) · 오 = <b>갈리아</b>(서쪽 끝)</td><td><span class="b ok">아주 좋음</span> <b>삼국지와 같은 때(3세기)</b> — 「같은 해 서쪽에서도 제국이 셋으로 갈렸다」는 이야기가 그대로 예고 글이 된다</td><td>—</td></tr>
+<tr><td>Português<br>(Español)</td><td><b>이베리아 세 왕국</b><br>15세기</td><td>포르투갈 · 카스티야 · 아라곤</td><td>위 = <b>카스티야</b> · 촉 = <b>아라곤</b> · 오 = <b>포르투갈</b>(바다 — 대항해)</td><td><span class="b warn">보통</span> 포르투갈 · 스페인 · 브라질(포르투갈 항해의 끝)에 닿는다. 기사 · 선장 옷</td><td>셋의 옷이 서로 닮아 진영 색으로 갈라야 한다</td></tr>
+<tr><td>Español<br>(라틴아메리카)</td><td><b>아즈텍 삼국 동맹</b><br>1428 ~ 1521</td><td>테노치티틀란 · 텍스코코 · 틀라코판</td><td>위 = <b>테노치티틀란</b> · 촉 = <b>텍스코코</b>(시인 왕 네사우알코요틀) · 오 = <b>틀라코판</b></td><td><span class="b warn">보통</span> 멕시코에 닿는다. 「겨룬 셋」이 아니라 <b>「손잡은 셋」</b>이라 거꾸로 재미있다. 재규어 · 독수리 전사 옷이 화려하다</td><td>살아 있는 원주민 문화의 옷 — 희화 · 제물 그림은 피하고 깃털 · 문양을 존중해 그린다</td></tr>
+<tr class="weak"><td>Монгол</td><td>몽골 제국의 칸국들<br>13 ~ 14세기</td><td>킵차크 · 차가타이 · 일 · 원(넷)</td><td>셋이 아니라 넷</td><td><span class="b bad">약함</span> 「셋」이 맞는 때가 없다. 17세기 할하의 세 칸(투시예투 · 자삭투 · 세첸)은 너무 알려지지 않았다</td><td>몽골은 ② 오늘의 날(차강 사르 · 나담 — 나담은 7월 씨름 · 말 · 활 축제라 ③ 특별 대회와도 맞는다)로 닿는 편이 낫다</td></tr>
+<tr class="weak"><td>中文</td><td>삼가분진(한 · 조 · 위)<br>기원전 403</td><td>한 · 조 · 위</td><td>—</td><td><span class="b bad">약함</span> 위 · 촉 · 오가 이미 본편이다. 중국 · 대만은 임진왜란(명)으로 닿는다</td><td>—</td></tr>
+<tr class="weak"><td>한국어</td><td>후삼국<br>892 ~ 936</td><td>후고구려(태봉) · 후백제 · 신라</td><td>—</td><td><span class="b warn">보통</span> 삼국 시대와 옷이 거의 같다 — 따로 세우기보다 삼국 시대의 「두 번째 해」 예고 이야기로</td><td>—</td></tr>
+</tbody></table>
+<p class="small">「그 밖」 진영(원소 · 여포 · 동탁 · 유표 …)은 셋 중 가장 가까운 쪽 옷 + 지금 진영 색, 또는 그 시대의 「제4 세력」(삼국 시대의 가야 · 임진왜란의 의병 · 세 왕국 전쟁의 웨일스 …) — 물음 3.</p>
+
+<!-- ───────────── 수능 · 근로자 -->
+<h2>3. 수능 · 근로자의 날 — 넣는 것이 옳은가</h2>
+<table>
+<thead><tr><th></th><th>어울리나</th><th>옳은가</th><th>추천</th></tr></thead>
+<tbody>
+<tr><td><b>수능</b></td><td>한국에만 있는 시험이다. 열 언어 중 아홉의 이용자에게는 뜻이 없다. 교복은 재미있지만 「시험 날에 닫히는 시즌」은 한국 밖에서 읽히지 않는다.</td><td><b>수험생(대개 미성년)이 가장 긴장한 4주</b>에 유료 패스 · 모집(의상이 모집으로 열린다 — 확률형)을 붙여 판다. 「수능 날까지 달려라」로 읽히면 공부할 때 게임을 부르는 꼴이고, 미성년 · 확률형의 결이 겹쳐 문제가 되기 쉽다.</td><td><span class="b bad">시즌에서 뺀다</span> 교복 의상이 아까우면 날 없는 「학당」 갈래로 나중에. 수능 날에는 판매 없이 「수험생 응원」 우편 한 통 정도.</td></tr>
+<tr><td><b>근로자의 날</b></td><td>5/1의 뜻이 나라마다 다르다 — 유럽 · 남미에서는 노동 운동 · 집회의 날, 중국은 5 · 1 연휴, 미국 · 캐나다의 노동절은 9월, 일본은 공휴일이 아니다(골든위크와 겹칠 뿐).</td><td>지금 짠 의상 · 아이템(야근 · 부장님 회식 · 결재 서류 더미 · 법인카드)은 <b>직장 문화를 비트는 유머</b>다. 노동권을 기리는 날에 붙여 유료로 팔면 그날을 가볍게 다루는 것으로 읽힐 수 있다.</td><td><span class="b bad">시즌에서 뺀다</span> 회사원 옷 · 아이템 넷은 보관 — 날 없는 「현대 직업」 갈래로 나중에 쓸 수 있다.</td></tr>
+</tbody></table>
+
+<!-- ───────────── 특별 대회 -->
+<h2>4. 특별 대회 — 앞으로의 큰 대회 <small>날짜는 바뀔 수 있다</small></h2>
+<table>
+<thead><tr><th>해</th><th>대회</th><th>때</th><th>닿는 언어</th><th>시즌으로</th></tr></thead>
+<tbody>
+<tr><td>2027</td><td>여자 월드컵(브라질)</td><td>6/24 ~ 7/25</td><td>pt_BR</td><td><span class="b warn">보통</span> 여름휴가 자리와 겹친다</td></tr>
+<tr><td>2028</td><td>유로 2028(영국 · 아일랜드)</td><td>6월 ~ 7월</td><td>en</td><td rowspan="2"><span class="b ok">좋음</span> 6 ~ 7월에 두 대회가 몰린다 — 여름에 「스포츠」 시즌 하나</td></tr>
+<tr><td>2028</td><td>하계 올림픽(로스앤젤레스)</td><td>7/14 ~ 7/30</td><td>모두</td></tr>
+<tr><td>2030</td><td>동계 올림픽(프랑스 알프스)</td><td>2/8 ~ 2/24</td><td>모두</td><td><span class="b warn">보통</span> 밸런타인 자리와 겹친다 — 겨울 옷 갈래가 하나 더 든다</td></tr>
+<tr><td>2030</td><td>월드컵(스페인 · 포르투갈 · 모로코, 남미 개막전)</td><td>6월 ~ 7월</td><td>es_419 · pt · it · 모두</td><td><span class="b ok">아주 좋음</span> 지원 언어의 나라가 가장 많이 닿는다</td></tr>
+</tbody></table>
+<p class="small">출처 — 대회 달력: <a href="https://www.topendsports.com/events/calendar-2027.htm">Topend Sports 2027</a> · <a href="https://topendsports.com/events/calendar-2028.htm">2028</a> · <a href="https://www.topendsports.com/events/calendar-2029.htm">2029+</a>, 여자 월드컵 날짜: <a href="https://inside.fifa.com/en/news/fifa-womens-world-cup-brazil-2027-dates-confirmed">FIFA</a>. 월드 베이스볼 클래식의 다음 대회 해는 이번에 확인하지 못했다.</p>
+
+<!-- ───────────── 한 해 틀 -->
+<h2>5. 한 해 틀 — 일곱 자리 <small>지난 판의 날짜 뼈대 그대로 · 시즌 4주 · 쉼 2주 이상</small></h2>
+<table>
+<thead><tr><th class="c">#</th><th>자리</th><th>날짜(해마다)</th><th>줄기</th><th>2027(출시 2/24)</th><th>2028</th></tr></thead>
+<tbody>
+<tr class="fix"><td class="c">1</td><td>밸런타인 · 화이트데이</td><td>2/14 ~ 3/14</td><td>② 날</td><td>— (출시 전)</td><td>밸런타인</td></tr>
+<tr><td class="c">2</td><td>봄 — 평행 삼국</td><td>4/4 ~ 5/1</td><td>① 역사</td><td><b>첫 시즌</b> — 평행 삼국 하나(물음 6)</td><td>평행 삼국</td></tr>
+<tr><td class="c">3</td><td>초여름 — 평행 삼국</td><td>5/23 ~ 6/19</td><td>① 역사</td><td>평행 삼국</td><td>평행 삼국</td></tr>
+<tr class="fix"><td class="c">4</td><td>여름휴가</td><td>7/11 ~ 8/7</td><td>② 날 · <b>대회 해엔 ③</b></td><td>여름휴가</td><td><b>스포츠</b>(유로 · 올림픽 — 날짜를 대회에 맞춰 옮김)</td></tr>
+<tr class="fix"><td class="c">5</td><td>한가위 · 한복</td><td>9/5 ~ 10/3</td><td>② 날</td><td>한가위</td><td>한가위</td></tr>
+<tr><td class="c">6</td><td>가을 — 평행 삼국</td><td>10/18 ~ 11/14</td><td>① 역사</td><td>평행 삼국</td><td>평행 삼국</td></tr>
+<tr class="fix"><td class="c">7</td><td>크리스마스 · 연말연시</td><td>12/6 ~ 1/2</td><td>② 날</td><td>크리스마스</td><td>크리스마스</td></tr>
+</tbody></table>
+<ul class="small">
+<li>쉼은 3/15 ~ 4/3(20일) · 5/2 ~ 5/22(21) · 6/20 ~ 7/10(21) · 8/8 ~ 9/4(28) · 10/4 ~ 10/17(14) · 11/15 ~ 12/5(21) · 1/3 ~ 2/13(42 — 겨울 긴 쉼). 쉼은 모두 다음 시즌 홍보.</li>
+<li>평행 삼국이 일곱이면 한 해에 셋씩 — 2년 반이면 한 바퀴. 처음 선 해에 그림 260벌, 그 뒤로는 다시 꺼낸다.</li>
+<li>대회 해에는 여름휴가가 빠지고 그 자리가 스포츠가 된다(그해만). 여름휴가를 지키려면 평행 삼국 자리 하나를 대신하게 할 수도 있다(물음 5).</li>
+<li>주인공(시대 일곱 명단 순환)은 의상과 따로 돈다 — 지난 판의 「해마다 한 칸 민다」 그대로.</li>
+</ul>
+
+<h3>5-1. 바뀌는 것</h3>
+<table>
+<thead><tr><th>무엇</th><th>지금</th><th>새 틀</th></tr></thead>
+<tbody>
+<tr><td>의상 갈래 수</td><td>일곱(고정)</td><td>날 넷 + 평행 삼국 고른 것(4 ~ 7) + 스포츠 1 = <b>9 ~ 12</b>, 앞으로 늘 수 있다</td></tr>
+<tr><td>옷장</td><td>2 × 4 한 판</td><td>한 판에 안 든다 — <b>두 쪽</b>(① 평행 삼국 · ②③ 오늘의 날)을 꺾쇠로(물음 7)</td></tr>
+<tr><td>그림</td><td>첫 해 1,820벌</td><td>시즌마다 새 갈래면 260벌 — 첫 3년쯤은 해마다 새 갈래 셋 이상. 첫 마감은 2027-03-04(첫 평행 삼국)</td></tr>
+<tr><td>그림 세션</td><td>스포츠 작업판 멈춤 · 새해 한복 시험 그림 셋</td><td>스포츠 작업판은 2028 여름까지 보관 · 한복 그림은 한가위에 · 다음 일은 첫 평행 삼국의 공통 문장(진영 = 세 나라)</td></tr>
+<tr><td>시즌 아이템</td><td>28종(7 × 4)</td><td>갈래마다 넷 그대로 — 평행 삼국은 그 시대 물건(고구려 각궁 · 거북선 모형 · 홍차 · 킬트 핀 · 로마 동전 · 카카오 콩 …), 수능 · 근로자 여덟은 보관</td></tr>
+<tr><td>로드맵</td><td>결정 4 · 6 · 16 · 18</td><td>다 바뀐다 — 정해지면 바꿀 말을 적어 마스터에게</td></tr>
+</tbody></table>
+
+<!-- ───────────── 물음 -->
+<h2>6. 고르기 <small>추천을 맨 위에 두었다</small></h2>
+
+<div class="q" data-q="q1">
+<h3>물음 1. 세 줄기 틀</h3>
+<label class="opt"><input type="radio" name="q1" value="받음 — 평행 삼국 · 오늘의 날 · 특별 대회"><div><b>받음 — ① 평행 삼국 · ② 오늘의 날 · ③ 특별 대회 <span class="b ok">추천</span></b></div></label>
+<label class="opt"><input type="radio" name="q1" value="고쳐서(의견에)"><div><b>고쳐서 — 의견에</b></div></label>
+<label class="cm">✎ 의견</label><textarea data-c="q1"></textarea>
+</div>
+
+<div class="q" data-q="q2">
+<h3>물음 2. 평행 삼국 — 넣을 것을 모두 고른다 <span class="b new">여럿 고르기</span></h3>
+<p class="why">§2 표. 추천 = 앞의 다섯(한국 삼국 · 임진왜란 · 세 왕국 전쟁 · 로마 3세기 · 전국 세 영걸).</p>
+<label class="opt"><input type="checkbox" name="q2" value="한국 삼국(고구려 · 백제 · 신라)"><div><b>한국 삼국 — 고구려 · 백제 · 신라 <span class="b ok">추천</span></b></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="임진왜란(조선 · 명 · 일본)"><div><b>임진왜란 — 조선 · 명 · 일본 <span class="b ok">추천</span></b><div class="d">옷만 빌리고 이야기는 안 싣는다.</div></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="세 왕국 전쟁(잉글랜드 · 스코틀랜드 · 아일랜드)"><div><b>세 왕국 전쟁 — 잉글랜드 · 스코틀랜드 · 아일랜드 <span class="b ok">추천</span></b></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="로마 3세기의 위기(로마 · 갈리아 · 팔미라)"><div><b>로마 3세기의 위기 — 로마 · 갈리아 · 팔미라 <span class="b ok">추천</span></b><div class="d">삼국지와 같은 때.</div></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="전국 세 영걸(오다 · 도요토미 · 도쿠가와)"><div><b>전국 세 영걸 — 오다 · 도요토미 · 도쿠가와 <span class="b ok">추천</span></b><div class="d">임진왜란과 같은 해에는 안 둔다.</div></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="이베리아 세 왕국(포르투갈 · 카스티야 · 아라곤)"><div><b>이베리아 세 왕국 — 포르투갈 · 카스티야 · 아라곤</b></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="아즈텍 삼국 동맹(테노치티틀란 · 텍스코코 · 틀라코판)"><div><b>아즈텍 삼국 동맹 — 테노치티틀란 · 텍스코코 · 틀라코판</b><div class="d">원주민 문화의 옷이라 조심해서 그린다.</div></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="몽골(칸국들 · 할하 세 칸)"><div><b>몽골 — 칸국들 · 할하 세 칸</b><div class="d">「셋」이 약하다. 몽골은 오늘의 날(나담)로 닿는 편을 추천.</div></div></label>
+<label class="opt"><input type="checkbox" name="q2" value="후삼국(후고구려 · 후백제 · 신라)"><div><b>후삼국 — 후고구려 · 후백제 · 신라</b><div class="d">한국 삼국과 옷이 거의 같다.</div></div></label>
+<label class="cm">✎ 의견(빠진 후보 · 짝 고침)</label><textarea data-c="q2"></textarea>
+</div>
+
+<div class="q" data-q="q3">
+<h3>물음 3. 옷을 입히는 법</h3>
+<p class="why">평행 삼국 한 갈래에서 260명이 무엇을 입나.</p>
+<label class="opt"><input type="radio" name="q3" value="진영 짝 — 위 · 촉 · 오가 세 나라 옷, 그 밖은 가까운 쪽 + 진영 색"><div><b>진영 짝 — 위 · 촉 · 오가 세 나라 옷, 그 밖은 가까운 쪽 + 지금 진영 색 <span class="b ok">추천</span></b><div class="d">판 위에서 편이 갈리고, 공통 문장이 세 벌(+ 진영 색)이라 그림 세션의 절차가 그대로 선다.</div></div></label>
+<label class="opt"><input type="radio" name="q3" value="진영 짝 + 그 밖은 그 시대의 제4 세력"><div><b>진영 짝 + 「그 밖」은 그 시대의 제4 세력</b><div class="d">가야 · 의병 · 웨일스 … 재미는 크지만 갈래마다 넷째 옷을 찾아야 한다.</div></div></label>
+<label class="opt"><input type="radio" name="q3" value="시대 옷 한 벌을 모두 + 진영 색"><div><b>시대 옷 한 벌을 모두 — 진영 색만 다르게</b><div class="d">가장 싸지만 「셋이 겨룬 때」의 맛이 빠진다.</div></div></label>
+<label class="cm">✎ 의견</label><textarea data-c="q3"></textarea>
+</div>
+
+<div class="q" data-q="q4">
+<h3>물음 4. 수능 · 근로자의 날</h3>
+<p class="why">§3.</p>
+<label class="opt"><input type="radio" name="q4" value="둘 다 시즌에서 뺀다(의상 · 아이템은 보관)"><div><b>둘 다 시즌에서 뺀다 — 의상 · 아이템 생각은 보관 <span class="b ok">추천</span></b><div class="d">교복은 「학당」, 회사원은 「현대 직업」 — 날 없는 갈래로 나중에 쓸 수 있다.</div></div></label>
+<label class="opt"><input type="radio" name="q4" value="수능만 뺀다"><div><b>수능만 뺀다 — 근로자의 날은 남긴다</b></div></label>
+<label class="opt"><input type="radio" name="q4" value="근로자의 날만 뺀다"><div><b>근로자의 날만 뺀다 — 수능은 남긴다</b></div></label>
+<label class="opt"><input type="radio" name="q4" value="둘 다 남긴다"><div><b>둘 다 남긴다</b></div></label>
+<label class="cm">✎ 의견</label><textarea data-c="q4"></textarea>
+</div>
+
+<div class="q" data-q="q5">
+<h3>물음 5. 특별 대회가 있는 해</h3>
+<p class="why">§4 · §5. 2028(유로 · 올림픽) · 2030(월드컵)이 먼저 닿는다.</p>
+<label class="opt"><input type="radio" name="q5" value="그해 여름휴가 자리를 스포츠가 대신(날짜는 대회에 맞춤)"><div><b>그해 여름휴가 자리를 스포츠가 대신 — 날짜는 대회에 맞춘다 <span class="b ok">추천</span></b><div class="d">큰 대회가 6 ~ 7월에 몰린다. 한 해 일곱 자리 그대로.</div></div></label>
+<label class="opt"><input type="radio" name="q5" value="그해 평행 삼국 자리 하나를 스포츠가 대신"><div><b>그해 평행 삼국 자리 하나를 대신 — 여름휴가는 지킨다</b><div class="d">초여름 자리(5/23 ~ 6/19)를 대회 날짜로 옮긴다.</div></div></label>
+<label class="opt"><input type="radio" name="q5" value="여덟째 자리로 덧붙인다(그해만)"><div><b>여덟째 자리로 덧붙인다 — 그해만</b><div class="d">쉼 하나가 2주 밑으로 준다.</div></div></label>
+<label class="cm">✎ 의견</label><textarea data-c="q5"></textarea>
+</div>
+
+<div class="q" data-q="q6">
+<h3>물음 6. 첫 시즌(2027-04-04)의 평행 삼국</h3>
+<p class="why">그림 마감 2027-03-04(약 10주). 주인공은 ③ 관도.</p>
+<label class="opt"><input type="radio" name="q6" value="한국 삼국"><div><b>한국 삼국 — 고구려 · 백제 · 신라 <span class="b ok">추천</span></b><div class="d">지금 그림(동아시아 갑옷)과 가장 가까워 첫 260벌이 안전하다. 만든 나라의 이야기로 연다.</div></div></label>
+<label class="opt"><input type="radio" name="q6" value="로마 3세기의 위기"><div><b>로마 3세기의 위기</b><div class="d">「같은 때 서쪽의 삼국」 — 세계 출시의 첫 인상으로 가장 신선하다. 옷이 지금 그림과 가장 멀어 시험 그림을 먼저 본다.</div></div></label>
+<label class="opt"><input type="radio" name="q6" value="세 왕국 전쟁"><div><b>세 왕국 전쟁</b><div class="d">영어권 첫 인상. 킬트 · 깃털 모자가 귀엽다.</div></div></label>
+<label class="opt"><input type="radio" name="q6" value="임진왜란"><div><b>임진왜란</b><div class="d">한 · 중 · 일 세 언어. 다만 첫 시즌으로는 무게가 있다.</div></div></label>
+<label class="cm">✎ 의견</label><textarea data-c="q6"></textarea>
+</div>
+
+<div class="q" data-q="q7">
+<h3>물음 7. 옷장</h3>
+<p class="why">갈래가 9 ~ 12로 늘고 앞으로도 는다. 스크롤 없음 · 0.9rem 하한.</p>
+<label class="opt"><input type="radio" name="q7" value="두 쪽 — 평행 삼국 · 오늘의 날, 꺾쇠로 넘김"><div><b>두 쪽 — 평행 삼국 / 오늘의 날, 꺾쇠로 넘김 <span class="b ok">추천</span></b><div class="d">쪽마다 2 × 4(첫 칸 기본 옷). 갈래가 늘면 쪽이 는다.</div></div></label>
+<label class="opt"><input type="radio" name="q7" value="한 판 4 × 4"><div><b>한 판 4 × 4</b><div class="d">열다섯 갈래까지. 칸이 작아져 꼬마가 잘 안 보인다.</div></div></label>
+<label class="cm">✎ 의견</label><textarea data-c="q7"></textarea>
+</div>
+
+<h2>7. 그 밖의 의견</h2>
+<div class="q" data-q="etc" style="border-style:dashed">
+<label class="cm" style="margin-top:0">✎ 그 밖의 의견</label><textarea data-c="etc"></textarea>
+</div>
+
+</main>
+
+<div id="bar"><span id="cnt">고른 것 0 / 7</span><button id="copy" type="button">고른 것 모두 복사</button><button id="clear" class="ghost" type="button">지우기</button></div>
+
+<script>
+(function () {
+  const KEY = 'samchess-seasonpass-skinframe-v1';
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  const save = () => localStorage.setItem(KEY, JSON.stringify(saved));
+  const qs = [...document.querySelectorAll('.q[data-q]')];
+  const ids = ['q1','q2','q3','q4','q5','q6','q7'];
+  for (const q of qs) {
+    const id = q.dataset.q;
+    for (const r of q.querySelectorAll('input')) {
+      if (r.type === 'radio') {
+        if (saved[id + ':pick'] === r.value) r.checked = true;
+        r.addEventListener('change', () => { saved[id + ':pick'] = r.value; save(); paint(); });
+      } else {
+        if ((saved[id + ':picks'] || []).includes(r.value)) r.checked = true;
+        r.addEventListener('change', () => {
+          saved[id + ':picks'] = [...q.querySelectorAll('input:checked')].map((x) => x.value); save(); paint();
+        });
+      }
+    }
+    const t = q.querySelector('textarea');
+    if (t) { t.value = saved[id + ':note'] || ''; t.addEventListener('input', () => { saved[id + ':note'] = t.value; save(); paint(); }); }
+  }
+  const cnt = document.getElementById('cnt');
+  const picked = (id) => saved[id + ':pick'] ? [saved[id + ':pick']] : (saved[id + ':picks'] || []);
+  function paint() {
+    for (const q of qs) for (const o of q.querySelectorAll('.opt')) o.classList.toggle('on', o.querySelector('input').checked);
+    cnt.textContent = '고른 것 ' + ids.filter((k) => picked(k).length).length + ' / 7';
+  }
+  paint();
+  function collect() {
+    const lines = ['[시즌패스 의상 틀 결정판 — ' + new Date().toISOString().slice(0, 10) + ']', ''];
+    for (const q of qs) {
+      const id = q.dataset.q;
+      const title = (q.querySelector('h3')?.childNodes[0]?.textContent || '그 밖의 의견').trim();
+      const p = picked(id), n = (saved[id + ':note'] || '').trim();
+      if (!p.length && !n) continue;
+      lines.push('## ' + title);
+      if (p.length) lines.push('고른 것: ' + p.join(' / '));
+      if (n) lines.push('의견: ' + n);
+      lines.push('');
+    }
+    return lines.length > 2 ? lines.join('\n') : '';
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    }
+  }
+  document.getElementById('copy').addEventListener('click', async () => {
+    const text = collect();
+    if (!text) { cnt.textContent = '고른 것이 없습니다'; setTimeout(paint, 1500); return; }
+    const ok = await copy(text);
+    cnt.innerHTML = ok ? '<span class="ok">복사했습니다 ✓</span>' : '복사 실패 — 직접 선택해 주세요';
+    setTimeout(paint, 1800);
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    if (!confirm('고른 것과 의견을 모두 지울까요?')) return;
+    for (const k of Object.keys(saved)) delete saved[k];
+    save();
+    for (const r of document.querySelectorAll('input')) r.checked = false;
+    for (const t of document.querySelectorAll('textarea')) t.value = '';
+    paint();
+  });
+})();
+</script>
+</body></html>
