@@ -78,6 +78,23 @@ BG_ORDER = ("magenta", "green")
 # 어두운 보라는 마젠타에서 덜 지워진다(보라 6% · 진분홍 30%) — 초록과 함께 든 옷이면 그 보라는 마젠타 쪽에 진다
 WEAK_KILL = ("deep purple", "dark purple")
 BG_FORCE: dict[str, str] = {}   # {"갈래 폴더/장수 이름": "green"} — 낱말 판정을 덮는 손 표
+# 12-25 색 규칙(망토 · 속옷은 원래 그림의 색 그대로, `COLOR_RULE`) 뒤로는 옷 색의 일부가 **참고 그림**에서 온다 —
+# 낱말만 보면 원래 옷에 보라가 섞인 장수(하후돈 9.9% · 동탁 7.1% · 조조 5.8% …)가 마젠타 바탕에 선다. 그래서
+# 참고 그림의 몸 픽셀 중 선명한(채도 > .45 · 명도 > .35) 마젠타 쪽(색상 270 ~ 340°) · 초록 쪽(85 ~ 160°) 비율도 본다.
+REF_KILL_PCT = 3.0    # 이 비율(%) 이상이면 그 바탕을 못 쓴다 — 260명 중 마젠타 쪽 27명 · 둘 다 4명(12-25 실측)
+REF_HUES = {"magenta": (270, 340), "green": (85, 160)}
+
+
+def ref_hue_pct(oid: str) -> dict[str, float]:
+    """참고 그림(지금 액션 시트) 몸 픽셀 중 바탕마다 지워질 만한 선명한 색의 비율(%)"""
+    import numpy as np
+    im = Image.open(HD / f"{oid}.webp").convert("RGBA")
+    a = np.asarray(im)
+    body = a[..., 3] > 127
+    hsv = np.asarray(im.convert("RGB").convert("HSV")).astype(float)[body]
+    h, sat, val = hsv[:, 0] * 360 / 255, hsv[:, 1] / 255, hsv[:, 2] / 255
+    vivid = (sat > .45) & (val > .35)
+    return {k: float((vivid & (h >= lo) & (h <= hi)).mean() * 100) for k, (lo, hi) in REF_HUES.items()}
 
 
 def _has(text: str, words) -> bool:
@@ -87,13 +104,13 @@ def _has(text: str, words) -> bool:
     return any(w in t for w in words)
 
 
-def bg_of(skin_name: str, name: str, outfit_en: str) -> tuple[str, bool]:
-    """(바탕 열쇠, 맞는 바탕이 없는가) — 앞의 바탕부터 그 옷을 안 지우는 첫 바탕"""
+def bg_of(skin_name: str, name: str, outfit_en: str, ref_pct: dict[str, float] | None = None) -> tuple[str, bool]:
+    """(바탕 열쇠, 맞는 바탕이 없는가) — 앞의 바탕부터 그 옷(문장의 낱말 + 참고 그림의 색)을 안 지우는 첫 바탕"""
     forced = BG_FORCE.get(f"{skin_name}/{name}")
     if forced:
         return forced, False
     for k in BG_ORDER:
-        if not _has(outfit_en, BACKGROUNDS[k]["kills"]):
+        if not _has(outfit_en, BACKGROUNDS[k]["kills"]) and (ref_pct or {}).get(k, 0) < REF_KILL_PCT:
             return k, False
     return BG_ORDER[0], True
 
@@ -150,12 +167,19 @@ The five panels, left to right: 1 idle stance · 2 walking · 3 attacking with t
 4 casting / meditating (gathering energy in place) · 5 getting hit.
 
 Change only the clothing (and headwear, if the outfit calls for it) to: {OUTFIT}
-{EVENT}
+{COLORS}{EVENT}
 
 Layout: one wide horizontal strip (about 5 : 1), five equal panels side by side, each character centered in \
 its panel with the full body from head to feet, a clear empty gap between panels, nothing crossing into a \
 neighbouring panel, no borders between panels.
 {BG}"""
+
+# 색 규칙(12-25 기획자, 관우 첫 그림을 보고) — ① 투구와 갑옷은 한 벌의 같은 색(Gemini가 속옷을 투구 색에 맞추고
+# 갑옷은 따로 칠했다) ② 망토 · 갑옷 안의 옷은 원래 캐릭터의 색 그대로(관우: 초록 → 보라로 바뀌었다). 그래서 이 줄을 쓰는 갈래의
+# 문장은 갑옷 · 옷에 색 낱말을 안 적는다 — 진영 색은 원래 그림이 이미 지니고 있다. 날 · 대회 갈래(옷을 통째로 갈아입는다)는 안 쓴다.
+COLOR_RULE = ("Colors: the cape or cloak and the clothes worn under the armor keep exactly the colors of the reference "
+              "character. The helmet (or hat) and the armor are one matching set — the armor is exactly the same color "
+              "as the helmet. Do not repaint the clothes to match the helmet.\n")
 
 # 날 · 대회 갈래의 이벤트 줄(§7-5 틀 그대로)과 평행 삼국의 줄(12-25 — 실재 민족의 옷이라 우스움은 몸짓 · 소품에서,
 # 국기 · 종교 휘장 · 실제 가문 문장은 그리지 않는다, history 2026-12-25 §3)
@@ -173,57 +197,59 @@ SKINS = {
         "due": "2027-03-04",
         "season": "③ 관도 × 한국 삼국 (2027-04-04 첫 시즌)",
         "event": EVENT_HISTORY,
+        "color_rule": True,   # 12-25 — 갑옷 = 투구 색, 망토 · 속옷은 원래 그림 색. 문장에 옷 색을 안 적는다({COLOR} 안 씀)
         # 나라마다 공통 문장 한 벌(기획 문서 §7-6). 신라의 꽃은 분홍 — 그 72명은 초록 바탕으로 받는다(12-25 두 바탕, 그 전에는 흰 꽃이었다)
         "nations": {
-            "wei": ("고구려", "a Goguryeo warrior's outfit: {COLOR} lamellar armor over a polka-dot jacket and wide trousers "
-                              "tied at the ankles, a small hat with two tall feathers",
-                    "{COLOR} 찰갑 · 점무늬 저고리 · 발목 묶은 바지 · 깃털 두 개 꽂은 모자"),
-            "shu": ("백제", "a Baekje noble's outfit: a {COLOR} silk robe with wide sleeves over light lamellar armor, "
-                            "a hat with a small silver flower ornament",
-                    "{COLOR} 넓은 소매 비단 두루마기 · 가벼운 찰갑 · 은꽃 관식 모자"),
-            "wu": ("신라", "a Silla hwarang youth's outfit: a {COLOR} silk robe with a sash, a hat with dangling golden "
+            "wei": ("고구려", "a Goguryeo warrior's outfit: lamellar armor with a matching helmet topped by two tall "
+                              "feathers, over a polka-dot jacket and wide trousers tied at the ankles",
+                    "찰갑 + 같은 색 투구(깃털 둘) · 점무늬 저고리 · 발목 묶은 바지"),
+            "shu": ("백제", "a Baekje noble's outfit: a silk robe with wide sleeves over light lamellar armor, "
+                            "with a matching helmet bearing a small silver flower ornament",
+                    "넓은 소매 비단 두루마기 · 가벼운 찰갑 + 같은 색 투구(은꽃 관식)"),
+            "wu": ("신라", "a Silla hwarang youth's outfit: a silk robe with a sash, a hat with dangling golden "
                            "leaf ornaments, and a small pink flower tucked behind one ear",
-                   "{COLOR} 비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 분홍 꽃(화랑)"),
+                   "비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 분홍 꽃(화랑)"),
         },
-        # 주인공 = ③ 관도 13 + 헌제 (기획 문서 §7-6, 5차)
+        # 주인공 = ③ 관도 13 + 헌제 (기획 문서 §7-6, 5차). 12-25 색 규칙으로 옷 색 낱말을 걷었다 — 허유만 두 색이 농담이라 남긴다
         "heroes": {
-            "관우": ("백제 — 자줏빛 비단 전포 · 은꽃 관식 투구 · 긴 수염 그대로",
-                     "a Baekje general's outfit: a deep purple silk battle robe over forest green lamellar armor, a helmet "
-                     "with a small silver flower ornament, his very long beard flowing proudly"),
-            "장료": ("고구려 — 개마 무사(머리부터 발끝까지 찰갑)",
-                     "a Goguryeo heavy cavalry warrior's outfit: navy blue lamellar armor from head to toe and a plumed "
+            "관우": ("백제 — 비단 전포 · 찰갑 + 같은 색 은꽃 관식 투구 · 긴 수염 그대로",
+                     "a Baekje general's outfit: a silk battle robe over lamellar armor with a matching helmet bearing a "
+                     "small silver flower ornament, his very long beard flowing proudly"),
+            "장료": ("고구려 — 개마 무사(머리부터 발끝까지 찰갑 + 같은 색 깃 투구)",
+                     "a Goguryeo heavy cavalry warrior's outfit: lamellar armor from head to toe with a matching plumed "
                      "helmet, looking fast and fearless"),
             "곽가": ("고구려 — 무덤 벽화의 점무늬 저고리 귀족 · 술잔",
-                     "a Goguryeo nobleman's navy polka-dot jacket and wide trousers from the old tomb murals, a feather "
+                     "a Goguryeo nobleman's polka-dot jacket and wide trousers from the old tomb murals, a feather "
                      "tucked into his small hat, holding a wine cup with a relaxed grin"),
             "하후돈": ("고구려 — 수렵도의 사냥꾼 · 깃털 두 개 꽂은 모자 · 안대 그대로",
-                     "a Goguryeo hunter's outfit from the old hunting murals: a fitted navy jacket, wide trousers tied at "
+                     "a Goguryeo hunter's outfit from the old hunting murals: a fitted jacket, wide trousers tied at "
                      "the ankles, a hat with two tall feathers, his eyepatch kept"),
-            "안량": ("고구려 — 노란 찰갑 · 등에 둥근 방패",
-                     "golden yellow Goguryeo lamellar armor with a big round shield strapped to his back, chest puffed out"),
-            "문추": ("고구려 — 노란 갑옷 · 투구에 긴 꿩 깃",
-                     "golden yellow Goguryeo armor with very tall pheasant feathers on the helmet, looking eager for a fight"),
+            "안량": ("고구려 — 찰갑 + 같은 색 투구 · 등에 둥근 방패",
+                     "Goguryeo lamellar armor with a matching helmet and a big round shield strapped to his back, "
+                     "chest puffed out"),
+            "문추": ("고구려 — 갑옷 + 같은 색 투구에 긴 꿩 깃",
+                     "Goguryeo armor with a matching helmet topped by very tall pheasant feathers, looking eager for a fight"),
             "전풍": ("고구려 문관 — 「내 말을 들었어야지」 죽간",
-                     "a Goguryeo scholar-official's golden yellow robe and a tall gauze hat, holding a bamboo scroll of "
+                     "a Goguryeo scholar-official's robe and a tall gauze hat, holding a bamboo scroll of "
                      "advice that nobody listened to"),
             "저수": ("고구려 책사 — 강 건너는 길을 그린 작은 지도 · 걱정",
-                     "a Goguryeo strategist's long golden yellow robe, holding a small map of a river crossing, looking worried"),
+                     "a Goguryeo strategist's long robe, holding a small map of a river crossing, looking worried"),
             "심배": ("고구려 조정 관리 — 옥 허리띠 · 장부",
-                     "a stiff Goguryeo court official's golden yellow robe with a jade belt, clutching a thick ledger"),
+                     "a stiff Goguryeo court official's robe with a jade belt, clutching a thick ledger"),
             "곽도": ("고구려 벽화의 춤꾼 — 너무 신나게",
-                     "a Goguryeo dancer's golden yellow polka-dot outfit from the tomb murals, long sleeves flying, "
+                     "a Goguryeo dancer's polka-dot outfit from the tomb murals, long sleeves flying, "
                      "dancing a little too eagerly"),
             "순우경": ("고구려 창고지기 — 쌀가마니 더미 · 졸음(오소의 군량)",
-                     "a Goguryeo storehouse keeper's plain golden yellow outfit with an apron, carrying a tall stack of "
+                     "a Goguryeo storehouse keeper's plain outfit with an apron, carrying a tall stack of "
                      "rice sacks — guarding the food supply, but a little sleepy"),
-            "원소": ("고구려 왕 — 화려한 노란 두루마기 · 불꽃 장식 관 · 턱이 높다",
-                     "a Goguryeo king's grand golden yellow robe and a tall golden crown-hat with flame-shaped ornaments, "
+            "원소": ("고구려 왕 — 화려한 두루마기 · 불꽃 장식 금관 · 턱이 높다",
+                     "a Goguryeo king's grand robe and a tall golden crown-hat with flame-shaped ornaments, "
                      "chin held very high"),
-            "허유": ("한쪽은 노랑 한쪽은 남색 두루마기 — 편을 바꾸는 중",
+            "허유": ("한쪽은 노랑 한쪽은 남색 두루마기 — 편을 바꾸는 중(두 색이 농담이라 색 규칙의 예외)",
                      "a Goguryeo official's robe that is golden yellow on one side and navy blue on the other, split down "
-                     "the middle — he is switching sides"),
-            "헌제": ("신라 어린 왕 — 너무 큰 금관 · 흰 비단",
-                     "a Silla boy king's outfit: a cream white silk robe and a golden Silla crown with dangling jade "
+                     "the middle — he is switching sides (this split robe is the one exception to the color rule)"),
+            "헌제": ("신라 어린 왕 — 너무 큰 금관 · 비단",
+                     "a Silla boy king's outfit: a silk robe and a golden Silla crown with dangling jade "
                      "ornaments that is much too big for him"),
         },
     },
@@ -347,7 +373,8 @@ def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
 
 
 def prompt_of(skin: dict, outfit: str, bg: str) -> str:
-    return FRAME.format(OUTFIT=outfit, EVENT=skin["event"], BG=BACKGROUNDS[bg]["line"])
+    return FRAME.format(OUTFIT=outfit, COLORS=COLOR_RULE if skin.get("color_rule") else "", EVENT=skin["event"],
+                        BG=BACKGROUNDS[bg]["line"])
 
 
 def ref_image(oid: str, bg_key: str) -> Image.Image:
@@ -409,7 +436,16 @@ def main() -> int:
     for o in officers:
         en, ko, hero = outfit_of(skin, o)
         col_en, col_ko = color_of(o)
-        bg, clash = bg_of(a.skin, o["name"], en)
+        if skin.get("color_rule"):   # 진영 색을 문장에 안 적는다 — 판에는 「원래 그림 색」으로
+            col_en, col_ko = "the reference's own colors", "원래 그림 색"
+        pct = ref_hue_pct(o["id"]) if skin.get("color_rule") else None
+        bg, clash = bg_of(a.skin, o["name"], en, pct)
+        if clash and "pink flower" in en:
+            # 원래 옷에 초록이 많은 신라 쪽(공융 · 노숙 · 도겸 · 우칙 · 장연, 12-25) — 작은 꽃보다 넓은 옷을 지킨다: 꽃만 희게, 마젠타
+            en, ko = en.replace("pink flower", "white flower"), ko.replace("분홍 꽃", "흰 꽃")
+            bg, clash = bg_of(a.skin, o["name"], en, pct)
+            if clash:   # 원래 옷에 두 쪽이 다 넉넉하다(장연 마젠타 3.0 · 초록 4.2) — 덜 지워지는 바탕, 표지는 남긴다
+                bg = min(BG_ORDER, key=lambda k: pct.get(k, 0))
         if clash:
             warn.append(o["name"])
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "faction": o["faction"],
