@@ -200,35 +200,37 @@ SKINS = {
         "color_rule": True,   # 12-25 — 갑옷 = 투구 색, 망토 · 속옷은 원래 그림 색. 문장에 옷 색을 안 적는다({COLOR} 안 씀)
         # 나라마다 공통 문장 한 벌(기획 문서 §7-6). 신라의 꽃은 분홍 — 그 72명은 초록 바탕으로 받는다(12-25 두 바탕, 그 전에는 흰 꽃이었다)
         "nations": {
-            "wei": ("고구려", "a Goguryeo warrior's outfit: lamellar armor with a matching helmet topped by two tall "
-                              "feathers, over a polka-dot jacket and wide trousers tied at the ankles",
-                    "찰갑 + 같은 색 투구(깃털 둘) · 점무늬 저고리 · 발목 묶은 바지"),
-            "shu": ("백제", "a Baekje noble's outfit: a silk robe with wide sleeves over light lamellar armor, "
-                            "with a matching helmet bearing a small silver flower ornament",
-                    "넓은 소매 비단 두루마기 · 가벼운 찰갑 + 같은 색 투구(은꽃 관식)"),
+            "wei": ("고구려", "a Goguryeo warrior's outfit: heavy, rugged lamellar armor of dark charcoal-black iron with dull "
+                              "gunmetal highlights (never bright silver), a matching dark iron helmet topped by two tall "
+                              "feathers and a short fur collar, over a polka-dot jacket and wide trousers tied at the ankles",
+                    "검게 그을린 무쇠 찰갑(암회색 · 거의 검정, 은빛 금지) + 같은 색 투구(깃털 둘) · 짧은 털 깃 · 점무늬 저고리 · 발목 묶은 바지"),
+            "shu": ("백제", "a Baekje noble's outfit: a silk robe with wide sleeves over light, elegant lamellar armor of "
+                            "polished gilt bronze that shines gold, with a matching gilt-bronze helmet bearing a small silver "
+                            "flower ornament",
+                    "넓은 소매 비단 두루마기 · 가볍고 우아한 금동 찰갑(금빛) + 같은 색 금동 투구(은꽃 관식)"),
             "wu": ("신라", "a Silla hwarang youth's outfit: a silk robe with a sash, a hat with dangling golden "
                            "leaf ornaments, and a small pink flower tucked behind one ear",
                    "비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 분홍 꽃(화랑)"),
         },
         # 주인공 = ③ 관도 13 + 헌제 (기획 문서 §7-6, 5차). 12-25 색 규칙으로 옷 색 낱말을 걷었다 — 허유만 두 색이 농담이라 남긴다
         "heroes": {
-            "관우": ("백제 — 비단 전포 · 찰갑 + 같은 색 은꽃 관식 투구 · 긴 수염 그대로",
-                     "a Baekje general's outfit: a silk battle robe over lamellar armor with a matching helmet bearing a "
-                     "small silver flower ornament, his very long beard flowing proudly"),
-            "장료": ("고구려 — 개마 무사(머리부터 발끝까지 찰갑 + 같은 색 깃 투구)",
-                     "a Goguryeo heavy cavalry warrior's outfit: lamellar armor from head to toe with a matching plumed "
-                     "helmet, looking fast and fearless"),
+            "관우": ("백제 — 비단 전포 · 금동 찰갑 + 같은 색 은꽃 관식 투구 · 긴 수염 그대로",
+                     "a Baekje general's outfit: a silk battle robe over light, elegant lamellar armor of polished gilt "
+                     "bronze that shines gold, with a matching gilt-bronze helmet bearing a small silver flower ornament, his very long beard flowing proudly"),
+            "장료": ("고구려 — 개마 무사(머리부터 발끝까지 검은 무쇠 찰갑 + 같은 색 깃 투구)",
+                     "a Goguryeo heavy cavalry warrior's outfit: heavy lamellar armor of dark charcoal-black iron from head "
+                     "to toe (never bright silver) with a matching dark iron plumed helmet, looking fast and fearless"),
             "곽가": ("고구려 — 무덤 벽화의 점무늬 저고리 귀족 · 술잔",
                      "a Goguryeo nobleman's polka-dot jacket and wide trousers from the old tomb murals, a feather "
                      "tucked into his small hat, holding a wine cup with a relaxed grin"),
             "하후돈": ("고구려 — 수렵도의 사냥꾼 · 깃털 두 개 꽂은 모자 · 안대 그대로",
                      "a Goguryeo hunter's outfit from the old hunting murals: a fitted jacket, wide trousers tied at "
                      "the ankles, a hat with two tall feathers, his eyepatch kept"),
-            "안량": ("고구려 — 찰갑 + 같은 색 투구 · 등에 둥근 방패",
-                     "Goguryeo lamellar armor with a matching helmet and a big round shield strapped to his back, "
+            "안량": ("고구려 — 검은 무쇠 찰갑 + 같은 색 투구 · 등에 둥근 방패",
+                     "heavy Goguryeo lamellar armor of dark charcoal-black iron (never bright silver) with a matching dark iron helmet and a big round shield strapped to his back, "
                      "chest puffed out"),
-            "문추": ("고구려 — 갑옷 + 같은 색 투구에 긴 꿩 깃",
-                     "Goguryeo armor with a matching helmet topped by very tall pheasant feathers, looking eager for a fight"),
+            "문추": ("고구려 — 검은 무쇠 갑옷 + 같은 색 투구에 긴 꿩 깃",
+                     "heavy Goguryeo armor of dark charcoal-black iron (never bright silver) with a matching dark iron helmet topped by very tall pheasant feathers, looking eager for a fight"),
             "전풍": ("고구려 문관 — 「내 말을 들었어야지」 죽간",
                      "a Goguryeo scholar-official's robe and a tall gauze hat, holding a bamboo scroll of "
                      "advice that nobody listened to"),
