@@ -224,8 +224,14 @@ SKINS = {
         },
         # 고구려 쪽 B급 이하의 약 1/3은 수렵도 사냥꾼(12-26 기획자 — S · A는 갑옷). 고르기는 id의 crc32라 다시 돌려도 같다
         # 12-26 — 고구려 쪽의 책사(지력이 무력보다 20 넘게 높은 장수)는 갑옷 · 사냥꾼 대신 벽화 문관 차림. 벽화 셋의 덧붙임을 id로 돌린다
-        # skip = 책사라도 고구려 장수 갑옷(공통 문장)을 입힐 사람 — 가후(12-26 기획자 「훨씬 멋질 것 같다」)
-        "official": {"side": "wei", "margin": 20, "skip": ["가후"], "variants": [
+        # 주인공(★)은 아니지만 한 사람 문장을 따로 쓰는 장수 — 판의 차례 · 표지는 그대로(12-26 기획자)
+        "special": {
+            "가후": ("고구려 장군 갑옷(장료 · 안량 · 문추와 같은 검은 무쇠 찰갑) · 투구 없이 상투 그대로",
+                     "a Goguryeo general's outfit: heavy lamellar armor of dark charcoal-black iron with dull gunmetal "
+                     "highlights (never bright silver), " + GOGURYEO_GEAR + ", over wide trousers tied at the ankles, "
+                     "but NO helmet and no cap: keep his own topknot hair exactly as in the reference, calm and cunning"),
+        },
+        "official": {"side": "wei", "margin": 20, "variants": [
             (", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar",
              "쌍영총 — 세로 줄무늬 두루마기 · 겹깃"),
             (", a scarf-like shawl around the shoulders and a pleated front panel hanging from the belt",
@@ -422,6 +428,9 @@ def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
         ko, en = skin["heroes"][o["name"]]
         return en, ko, True
     en_c, ko_c = color_of(o)
+    if o["name"] in skin.get("special", {}):
+        ko, en = skin["special"][o["name"]]
+        return en, ko, False
     off = official_of(skin, o)
     if off:
         return off[0], off[1], False
