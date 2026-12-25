@@ -146,7 +146,9 @@ async function copyImage(url, msg) {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     toast(msg);
   } catch (e) {
-    toast("그림 복사 실패 — " + (e.message || e));
+    // fetch가 「Failed to fetch」(TypeError)로 지면 서버가 꺼진 것이다 — 페이지만 탭에 남아 있다
+    toast(e instanceof TypeError ? "작업판 서버가 꺼져 있습니다 — 열기.bat를 다시 열고, 검은 창은 닫지 마세요"
+                                 : "그림 복사 실패 — " + (e.message || e));
   }
 }
 
