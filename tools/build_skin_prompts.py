@@ -438,10 +438,11 @@ def main() -> int:
                                                  n_mag=sum(d["bg"] == "마젠타" for d in data),
                                                  n_grn=sum(d["bg"] == "초록" for d in data),
                                                  n_warn=f" · ⚠ 맞는 바탕 없음 {len(warn)}" if warn else ""), encoding="utf-8")
-    rel = out.relative_to(ROOT).as_posix().replace("/", "\\")
     (out / "열기.bat").write_bytes(
-        f"@echo off\r\ncd /d %~dp0..\\..\\..\r\npython tools\\serve_anim_page.py --dir {rel} --port {PORT}\r\npause\r\n"
-        .encode("cp949"))
+        # 한글 폴더 이름을 bat에 적지 않는다 — 명령 창이 UTF-8(65001)이면 cp949 글자가 깨져 폴더를 못 찾는다(12-25).
+        # %~dp0(이 bat가 있는 폴더)는 창의 글자표와 무관하게 바로 넘어간다.
+        f"@echo off\r\ncd /d \"%~dp0..\\..\\..\"\r\npython tools\\serve_anim_page.py --dir \"%~dp0.\" --port {PORT}\r\npause\r\n"
+        .encode("ascii"))
     by = {k: sum(d["bg"] == v["ko"] for d in data) for k, v in BACKGROUNDS.items()}
     print(f"참고 그림 {n}장 · 프롬프트 {len(data)}명(주인공 {len(skin['heroes'])}) · 바탕 {by} → {out}")
     if warn:

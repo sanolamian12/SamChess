@@ -390,9 +390,9 @@ def main() -> int:
     (OUT / "index.html").write_text(page, encoding="utf-8")
     # 더블클릭으로 작업판을 띄우는 단추(그림 복사는 http에서만 된다 — tools/serve_anim_page.py)
     if a.skin:
-        rel = OUT.relative_to(ROOT).as_posix().replace("/", "\\")
-        (OUT / "열기.bat").write_bytes(f"@echo off\r\ncd /d %~dp0..\\..\\..\\..\r\npython tools\\serve_anim_page.py --dir {rel} --port {port}\r\npause\r\n"
-                                     .encode("cp949"))
+        # 한글 폴더 이름을 bat에 적지 않는다 — UTF-8 명령 창에서 깨진다(build_skin_prompts.py와 같은 까닭)
+        (OUT / "열기.bat").write_bytes(f"@echo off\r\ncd /d \"%~dp0..\\..\\..\\..\"\r\npython tools\\serve_anim_page.py --dir \"%~dp0.\" --port {port}\r\npause\r\n"
+                                     .encode("ascii"))
     else:
         (OUT / "열기.bat").write_bytes("@echo off\r\ncd /d %~dp0..\\..\r\npython tools\\serve_anim_page.py\r\npause\r\n".encode())
     print(f"참고 그림 {n}장 · 프롬프트 {len(data)}명 × {len(REQUESTS)}요청 → {OUT}")
