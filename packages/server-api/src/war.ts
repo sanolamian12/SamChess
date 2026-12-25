@@ -28,6 +28,7 @@ import { BEGIN } from './dbOptions.ts';
 import { getProfile } from './profileStore.ts';
 import { maintenanceNotice } from './maintenance.ts';
 import { deliverStipendGold } from './stipendMail.ts';
+import { deliverSiegeHeld } from './siegeHeldMail.ts';
 
 export type WarAction<T> =
   | ({ ok: true } & T)
@@ -145,6 +146,8 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
     const seated = r.rows[0]?.seated ?? false;
     // 녹봉 매일 금화(2026-12-20, `stipendMail.ts`) — 그날 처음 본 순간 우편 한 통. 못 보내도 핑은 그대로(다음 핑이 다시 본다)
     await deliverStipendGold(uid, nowMs).catch((e: unknown) => console.warn('녹봉 우편 실패 — 다음 핑에', e instanceof Error ? e.message : e));
+    // 막아 낸 판의 군량(2026-12-25, `siegeHeldMail.ts`) — 켜 둔 채 날이 바뀐 사람에게도 닿게 핑에서도 본다
+    await deliverSiegeHeld(uid, nowMs);
     return { war: await deliveredWar(uid, busy, nowMs), seated, maintenance: maintenanceNotice(nowMs) };
   } catch (e) {
     console.warn('접속 핑 처리 실패 — 게임은 그대로', e instanceof Error ? e.message : e);

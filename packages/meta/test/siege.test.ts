@@ -14,7 +14,7 @@ import { describe, it } from 'node:test';
 import type { Intent, OfficerId, PieceType, RosterEntry } from '@samchess/rules';
 import {
   AI_ABANDON_MS, BASIC_TUTORIALS, SORTIE_TUTORIALS, PRESENCE_INVARIANTS, PRESENCE_ONLINE_MS, PRESENCE_PING_MS, SIEGE_LIST_LIMIT, aiBattleState, aiOpponentOf, createProfile, defaultSquadCells, garrisonOf,
-  garrisonSnapshot, inSiegeTab, isPresent, matchSiege, migrateProfile, newInstance, pickSiegeRows, settleAiBattleIntents, startAiBattle,
+  garrisonSnapshot, inSiegeTab, isPresent, matchSiege, migrateProfile, newInstance, pickSiegeRows, settleAiBattleIntents, siegeMapRows, siegeUsedUp, startAiBattle,
   syncAiBattle, withDeployment,
 } from '../src/index.ts';
 import type { PlayerProfile, RosterPick, SiegeListRow, SiegeTarget } from '../src/index.ts';
@@ -130,39 +130,55 @@ describe('정산 — AI 대전과 한 길, 이력은 대인전', () => {
 
 describe('도시 목록 — 추천은 같은 레벨, 상위 도전은 높은 레벨', () => {
   const row = (cityName: string, cityLevel: number, power: number, online = false): SiegeListRow => ({
-    defenderId: cityName, cityName, cityLevel, squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false,
+    defenderId: cityName, cityName, cityLevel, squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false, foughtToday: false,
   });
   const rows = [row('가', 3, 500), row('나', 3, 900), row('다', 2, 2000), row('라', 5, 100), row('마', 4, 300), row('바', 4, 800)];
 
-  it('추천 — 같은 레벨만, 전투력 높은 순', () => {
-    assert.deepEqual(pickSiegeRows(rows, 'recommended', 3).map((r) => r.cityName), ['나', '가']);
+  it('추천 — 같은 레벨만, 내 공격대와 가까운 순 · 공격대가 없으면 전투력 높은 순', () => {
+    assert.deepEqual(pickSiegeRows(rows, 'recommended', 3, 600).map((r) => r.cityName), ['가', '나']);
+    assert.deepEqual(pickSiegeRows(rows, 'recommended', 3, null).map((r) => r.cityName), ['나', '가']);
   });
 
-  it('상위 도전 — 높은 레벨만, 가까운 레벨부터 · 그 안에서 전투력 높은 순 · 낮은 도시는 어디에도 없다', () => {
-    assert.deepEqual(pickSiegeRows(rows, 'upper', 3).map((r) => r.cityName), ['바', '마', '라']);
+  it('상위 도전 — 높은 레벨만, 가까운 레벨부터 · 그 안에서 내 공격대와 가까운 순 · 낮은 도시는 어디에도 없다', () => {
+    // 라(5레벨 · 100)는 차이가 가장 작아도 레벨이 멀어 맨 뒤다
+    assert.deepEqual(pickSiegeRows(rows, 'upper', 3, 100).map((r) => r.cityName), ['마', '바', '라']);
+    assert.deepEqual(pickSiegeRows(rows, 'upper', 3, null).map((r) => r.cityName), ['바', '마', '라']);
     assert.ok(!inSiegeTab('recommended', 3, 2) && !inSiegeTab('upper', 3, 2));
   });
 
   it('도시 레벨은 내림으로 본다 · 넘치면 자른다', () => {
     assert.ok(inSiegeTab('recommended', 3.4, 3));
     const many = Array.from({ length: SIEGE_LIST_LIMIT + 5 }, (_, i) => row(`도시${i}`, 3, i));
-    assert.equal(pickSiegeRows(many, 'recommended', 3).length, SIEGE_LIST_LIMIT);
+    assert.equal(pickSiegeRows(many, 'recommended', 3, 100).length, SIEGE_LIST_LIMIT);
   });
 });
 
 describe('접속 표시 — 같은 레벨 안에서 접속 중인 도시가 위 (단계 3)', () => {
   const row = (cityName: string, cityLevel: number, power: number, online = false): SiegeListRow => ({
-    defenderId: cityName, cityName, cityLevel, squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false,
+    defenderId: cityName, cityName, cityLevel, squadName: '수비', power, entries: [] as RosterEntry[], score: 0, online, busy: false, foughtToday: false,
   });
 
-  it('추천 — 접속 중인 도시가 전투력이 낮아도 먼저, 그 안에서는 전투력 순', () => {
+  it('추천 — 접속 중인 도시가 전투력이 낮아도 먼저, 그 안에서는 가까운 순', () => {
     const rows = [row('가', 3, 900), row('나', 3, 100, true), row('다', 3, 500), row('라', 3, 300, true)];
-    assert.deepEqual(pickSiegeRows(rows, 'recommended', 3).map((r) => r.cityName), ['라', '나', '가', '다']);
+    assert.deepEqual(pickSiegeRows(rows, 'recommended', 3, 450).map((r) => r.cityName), ['라', '나', '다', '가']);
   });
 
   it('상위 도전 — 레벨 묶음이 먼저다. 접속 중이라도 더 높은 레벨이 가까운 레벨을 앞지르지 않는다', () => {
     const rows = [row('가', 4, 900), row('나', 4, 100, true), row('다', 5, 999, true), row('라', 5, 50)];
-    assert.deepEqual(pickSiegeRows(rows, 'upper', 3).map((r) => r.cityName), ['나', '가', '다', '라']);
+    assert.deepEqual(pickSiegeRows(rows, 'upper', 3, 900).map((r) => r.cityName), ['나', '가', '다', '라']);
+  });
+
+  it('같은 도시는 하루 한 번 — 한 번 쳤으면 더 못 친다', () => {
+    assert.deepEqual([0, 1, 2].map(siegeUsedUp), [false, true, true]);
+  });
+
+  it('출정 지도 — 가까운 다섯 · 접속 중은 뺀다 · 오늘 친 도시는 둘까지만 남아 칠 곳이 마르지 않는다', () => {
+    const fought = (n: string, power: number): SiegeListRow => ({ ...row(n, 3, power), foughtToday: true });
+    const open = [row('가', 3, 100), row('나', 4, 200), row('다', 3, 300), row('라', 3, 400), row('마', 3, 500), row('바', 3, 90, true)];
+    assert.deepEqual(siegeMapRows([...open, open[0]!], 90, 5).map((r) => r.cityName), ['가', '나', '다', '라', '마']);
+    const spent = [fought('사', 95), fought('아', 96), fought('자', 97)];
+    assert.deepEqual(siegeMapRows([...open, ...spent], 90, 5).map((r) => r.cityName), ['사', '아', '가', '나', '다']);
+    assert.deepEqual(siegeMapRows(spent, 90, 5).map((r) => r.cityName), ['사', '아'], '셋째 자리부터는 AI 상대가 선다');
   });
 
   it('마지막 핑이 판정 시간 안이면 접속 중 — 경계에서 끝나고, 핑이 없으면 미접속', () => {

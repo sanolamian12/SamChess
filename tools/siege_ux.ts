@@ -15,6 +15,9 @@
  *       서버에서 거절되고 상세가 닫히며 지도를 다시 받아 O가 빠진다(판도 군량도 그대로)
  *  3. D의 상세(공성전 판 · 전투력 · 보상 갈래) → [출전] → 판 — 북군 장수가 **D가 저장한 배치**에 섰다 · 서버에 굳힌 판에 방어자 · 참가비 = 부대 인원 몫
  *  4. 항복 → 결과 · 이력은 공성전(상대 = D) · `defense_log`에 D의 승리(P2) 한 줄 · 그 판의 수와 배치가 실렸다
+ *  5. 같은 도시는 하루(UTC) 한 번 — 바로 다시 치면 `/siege/match`가 `siege.againToday`(판 · 군량 그대로) · 목록의 `foughtToday` · 지도에 흐리게 남고
+ *     상세는 보이되 [전투]가 꺼진다 · 버려 둔 판도 한 번 · 기록이 어제 것이면 다시 칠 수 있다
+ *  6. 막아 낸 상 — 날이 바뀌기 전엔 없고, 바뀐 뒤 겹쳐 두 번 불러도 우편 한 통(군량 = 막은 판 수 · 7일) · 뚫린 판 · 도입 전 판은 안 센다
  * 끝나면(실패해도) 계정을 지운다 — 방어 기록은 `on delete cascade`로 함께 사라진다.
  */
 
@@ -24,14 +27,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
-import { SORTIE_TUTORIALS, PRESENCE_ONLINE_MS, createProfile, defaultSquadCells, garrisonOf, garrisonSnapshot, squadAt, squadGrainCost, withDeployment } from '@samchess/meta';
+import { SIEGE_HELD_FROM_MS, SIEGE_HELD_MAIL_TTL_MS, SORTIE_TUTORIALS, PRESENCE_ONLINE_MS, createProfile, gameDayStartMs, nextGameDayMs, rosterPower, toRosterEntries, defaultSquadCells, garrisonOf, garrisonSnapshot, squadAt, squadGrainCost, withDeployment } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { listSiegeTargets, matchSiegeAction } from '../packages/server-api/src/siege.ts';
+import { deliverSiegeHeld, sendSiegeHeld } from '../packages/server-api/src/siegeHeldMail.ts';
 import { withGarrisons } from '../packages/meta/test/fixtures.ts';
 import { MIN_SPEC_PORTRAIT } from './minSpec.ts';
 import { quietRaid } from './quietRaid.ts';
+import { reenter } from './reenter.ts';
 
 const argv = process.argv.slice(2);
 const flag = (name: string, fallback: string): string => {
@@ -156,6 +161,11 @@ try {
   const oAt = rec.indexOf(oRow!);
   if (rec.slice(0, oAt).some((r) => !r.online)) fail(`O 앞에 미접속 도시가 있다 — 접속 중인 도시가 위가 아니다 (O는 ${oAt + 1}번째)`);
   if (rec.indexOf(dRow) < oAt) fail('전투력이 높은 미접속 D가 접속 중인 O보다 위다');
+  const myPower = rosterPower(toRosterEntries(A.profile, aPicks));
+  for (const [tab, rows] of [['추천', rec], ['상위 도전', upp]] as const) {
+    const key = (r: typeof rows[number]): number => (r.cityLevel * 2 + (r.online ? 0 : 1)) * 1e6 + Math.abs(r.power - myPower);
+    if (rows.some((r, i) => i > 0 && key(rows[i - 1]!) > key(r))) fail(`${tab}이 레벨 → 접속 중 → 내 공격대(${myPower})와 가까운 순이 아니다`);
+  }
   const refused = await matchSiegeAction(A.uid, O.uid, aPicks, null);
   if (refused.ok || refused.code !== 'siege.online') fail(`접속 중인 O를 공성전으로 칠 수 있다 — ${JSON.stringify(refused)}`);
   ok(`접속 표시 — O(전투력 ${oRow!.power} < D ${dRow.power})가 online으로 ${oAt + 1}번째(앞은 전부 접속 중) · /siege/match가 siege.online으로 거절`);
@@ -293,6 +303,54 @@ try {
   }
   if (!l.replay?.deploy?.P2 || !Array.isArray(l.replay?.intents) || l.replay.intents.at(-1)?.t !== 'surrender') fail('방어 기록에 그 판의 배치 · 수가 안 실렸다');
   ok(`항복 → 결과 · 이력(공성전 · 상대 D · 패배) · 방어 기록 한 줄(수비 승 P2 · 수 ${l.replay.intents.length}개 · 배치 실림)`);
+
+  // ── 5. 같은 도시는 하루 한 번 ──
+  const grainAfter = (await getProfile(A.uid))!.grain;
+  const again = await matchSiegeAction(A.uid, D.uid, aPicks, null);
+  if (again.ok || again.code !== 'siege.againToday' || again.status !== 409) fail(`오늘 친 D를 또 칠 수 있다 — ${JSON.stringify(again)}`);
+  const same = (await getProfile(A.uid))!;
+  if (same.aiBattle || same.grain !== grainAfter) fail('거절됐는데 판이 서거나 군량이 나갔다');
+  const recNow = (await listSiegeTargets(A.uid, 'recommended'))!;
+  if (!recNow.find((r) => r.defenderId === D.uid)?.foughtToday) fail('목록의 D에 foughtToday가 없다');
+  if (recNow.some((r) => r.foughtToday && r.defenderId !== D.uid)) fail('안 친 도시에 foughtToday가 섰다');
+  await page.reload({ waitUntil: 'networkidle' });
+  await reenter(page);
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => (window as any).__screen.go({ name: 'sortie' }));
+  await page.waitForSelector('[data-screen="sortie"][data-load="ok"]', { timeout: 20_000 }).catch(() => fail('다시 연 출정 지도가 안 선다'));
+  await toPage('siege');
+  await page.click(`${pin(D.uid)}[data-fought="1"]`, { timeout: 5_000 }).catch(() => fail('오늘 친 D가 지도에 흐리게 안 남았다'));
+  await page.waitForSelector('[data-modal="foe"] [data-action="foeReady"][disabled]', { timeout: 5_000 }).catch(() => fail('오늘 친 D의 상세에 [전투]가 켜져 있다'));
+  await page.waitForSelector('.stw[data-say="foeError"][data-phase="in"]', { timeout: 5_000 }).catch(() => fail('무관이 까닭을 안 말한다'));
+  await page.waitForTimeout(900);
+  await shot(page, 's7-again-today');
+  // 버려 둔 판도 한 번 · 어제 것은 안 센다 — 그 한 줄을 고쳐 가며 본다
+  await pool.query(`update defense_log set reason = 'abandoned' where defender_id = $1`, [D.uid]);
+  const left = await matchSiegeAction(A.uid, D.uid, aPicks, null);
+  if (left.ok || left.code !== 'siege.againToday') fail('버려 둔 판을 한 번으로 안 센다');
+  await pool.query('update defense_log set at = $2 where defender_id = $1', [D.uid, new Date(gameDayStartMs(Date.now()) - 1)]);
+  const nextDay = await matchSiegeAction(A.uid, D.uid, aPicks, null);
+  if (!nextDay.ok) fail(`어제 친 D를 오늘 못 친다 — ${JSON.stringify(nextDay)}`);
+  ok('같은 도시 하루 한 번 — 다시 치면 409(판 · 군량 그대로) · 지도에 흐리게 · 상세의 [전투] 꺼짐 · 버려 둔 판도 한 번 · 어제 것은 안 센다');
+
+  // ── 6. 막아 낸 상 — 시각을 넣어 부른다(내일). 줄 넷: 막음 · 버려 둠은 세고, 뚫림 · 도입 전은 안 센다
+  await pool.query('delete from defense_log where defender_id = $1', [U.uid]);
+  const now = Date.now(), today = Math.max(gameDayStartMs(now), SIEGE_HELD_FROM_MS), tomorrow = nextGameDayMs(now);
+  for (const [winner, reason, at] of [['P2', 'settled', today], ['P2', 'abandoned', today + 1000], ['P1', 'settled', today], ['P2', 'settled', SIEGE_HELD_FROM_MS - 1]] as const) {
+    await pool.query(
+      `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, at)
+       values ($1, '시험', 1, $2, $3, 900, 900, '수비', '{}', $4)`, [U.uid, winner, reason, new Date(at)]);
+  }
+  const mails = async () => (await pool.query<{ rewards: unknown; ttl: number }>(
+    `select rewards, extract(epoch from (expires_at - sent_at))::float8 * 1000 as ttl from mail where target_uid = $1 and sent_by = 'siege:held'`, [U.uid])).rows;
+  if (await sendSiegeHeld(U.uid, tomorrow - 1) !== 0 || (await mails()).length) fail('날이 안 바뀌었는데 상이 나갔다');
+  const sent = await Promise.all([sendSiegeHeld(U.uid, tomorrow), sendSiegeHeld(U.uid, tomorrow), deliverSiegeHeld(U.uid, tomorrow)]);
+  const got = await mails();
+  if (got.length !== 1 || sent.reduce((a, b) => a + b, 0) !== 2) fail(`겹쳐 불렀더니 우편 ${got.length}통 · 센 판 ${sent.join('+')}`);
+  if (JSON.stringify(got[0]!.rewards) !== '[{"kind":"grain","delta":2}]' || got[0]!.ttl !== SIEGE_HELD_MAIL_TTL_MS) fail(`우편이 다르다 — ${JSON.stringify(got[0])}`);
+  await pool.query('delete from mail where target_uid = any($1::uuid[])', [uids]);
+  ok('막아 낸 상 — 그날은 없고, 날이 바뀐 뒤 셋이 겹쳐도 한 통(막음 + 버려 둠 = 군량 2 · 7일) · 뚫린 판 · 도입 전 판은 안 센다');
   if (errors.length) fail(`페이지 오류 — ${errors.join(' | ')}`);
   console.log(`\n사진: ${OUT}`);
 } catch (e) {

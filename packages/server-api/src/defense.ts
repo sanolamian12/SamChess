@@ -7,7 +7,7 @@
  *
  * 쓰는 것은 방어자의 줄의 `seen_at`뿐이다 — 기록을 남기는 자리(공격자의 계정을 쓰는 트랜잭션, `siege.ts`의 `logDefense`)와 겹치지 않는다.
  */
-import { DEFENSE_LIST_LIMIT, defenseHeld, defenseResultOf } from '@samchess/meta';
+import { DEFENSE_LIST_LIMIT, defenseResultOf, tallyUnseen } from '@samchess/meta';
 import type { DefenseReplayData, DefenseRow, DefenseSummary, DefenseUnseen } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
 import { pool } from './db.ts';
@@ -74,11 +74,13 @@ export async function defenseReplay(uid: string, id: number): Promise<DefenseRep
   return { id, seed: Number(x.seed), result: defenseResultOf(x.winner, x.reason), replay: x.replay };
 }
 
-/** 안 본 판 — 공격 수 · 그중 막은 수 */
+/** 안 본 판 — 공격 수 · 막은 수 · 그중 중과부적 · 막아 낸 상 (`tallyUnseen`, 화면과 같은 셈) */
 export async function unseenDefense(uid: string): Promise<DefenseUnseen> {
-  const r = await pool.query<{ winner: 'P1' | 'P2' | null; reason: 'settled' | 'abandoned' }>(
-    'select winner, reason from defense_log where defender_id = $1 and seen_at is null', [uid]);
-  return { attacks: r.rows.length, held: r.rows.filter((x) => defenseHeld(defenseResultOf(x.winner, x.reason))).length };
+  const r = await pool.query<Pick<LogRow, 'winner' | 'reason' | 'attacker_power' | 'defender_power' | 'at'>>(
+    'select winner, reason, attacker_power, defender_power, at from defense_log where defender_id = $1 and seen_at is null', [uid]);
+  return tallyUnseen(r.rows.map((x) => ({
+    result: defenseResultOf(x.winner, x.reason), attackerPower: x.attacker_power, defenderPower: x.defender_power, at: x.at.getTime(),
+  })));
 }
 
 /** 목록을 열었다 — 지금까지의 판을 다 본 것으로 */

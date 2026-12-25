@@ -7,13 +7,17 @@
  *
  * | 탭 | 규칙 |
  * |---|---|
- * | **추천** | 내 도시 레벨과 **같은** 도시 — 수비군 전투력 높은 순 |
- * | **상위 도전** | 내 도시 레벨보다 **높은** 도시 — 제한 없음. 가까운 레벨부터, 그 안에서 전투력 높은 순. 보상은 늘지 않는다(§6.4) |
+ * | **추천** | 내 도시 레벨과 **같은** 도시 — 수비군 전투력이 **내 공격대와 가까운 순** |
+ * | **상위 도전** | 내 도시 레벨보다 **높은** 도시 — 제한 없음. 가까운 레벨부터, 그 안에서 내 공격대와 가까운 순. 보상은 늘지 않는다(§6.4) |
  * | (없음) | 낮은 도시는 어느 탭에도 없다 — `matchSiege`도 같은 판정으로 거절한다 |
  *
  * **접속 표시**(2026-10-28, 단계 3) — 탭을 따로 두지 않고 줄마다 점을 단다(`online`). 같은 레벨 묶음 안에서는 **접속 중인 도시가
- * 위**이고 그다음이 전투력 순이다. 접속 중인 도시는 공성전으로 칠 수 없다(단계 4의 선전포고 자리) — 서버의 `/siege/match`가
+ * 위**이고 그다음이 전투력 차이 순이다(2026-12-25 격차 완화 — 그전에는 전투력 높은 순이라 [추천] 맨 위가 늘 가장 센 도시였다.
+ * 공격대가 서지 않아 내 전투력이 없으면 옛 순서로 물러난다). 접속 중인 도시는 공성전으로 칠 수 없다(단계 4의 선전포고 자리) — 서버의 `/siege/match`가
  * 그 순간의 접속을 다시 보고 거절한다(목록은 낡을 수 있다).
+ *
+ * **같은 도시는 하루(UTC) 한 번**(2026-12-25, 수익 모델 결정 20) — 오늘 이미 친 도시는 줄에 `foughtToday`가 실리고 `/siege/match`가 거절한다.
+ * 이긴 판 · 진 판 · 버려 둔 판 모두 한 번이고, 선전포고(야전)는 상대가 받아야 서므로 세지 않는다.
  *
  * **도시 점수**(대자보의 승점, §7)는 **보여 주기만** 한다 — 정렬 기준이 아니다(기획자 확정).
  * 「약한 상대 — 보상이 줄어듭니다」는 화면이 `rewardTier()`로 줄마다 띄운다(목록이 안 깎으면 「보상이 왜 이래」가 된다).
@@ -65,7 +69,15 @@ export interface SiegeListRow {
   online: boolean;
   /** 접속 중이고 전투 · 튜토리얼 화면이다(핑이 실어 온 값, 단계 4) — 주황 점 · 선전포고를 받지 않는다 */
   busy: boolean;
+  /** 내가 오늘(UTC) 이미 공성전으로 친 도시인가(`siegeUsedUp`) — 흐리게, [전투]가 꺼진다 */
+  foughtToday: boolean;
 }
+
+/** 한 공격자가 같은 도시를 공성전으로 치는 하루(UTC, `gameDay`) 횟수 — 결말을 묻지 않고 센다 (2026-12-25, 수익 모델 결정 20) */
+export const SIEGE_REPEAT_PER_DAY = 1;
+
+/** 오늘 그 도시를 `fought`번 쳤다 — 더 못 치는가. 목록의 표시와 서버의 거절이 같은 것을 부른다 */
+export const siegeUsedUp = (fought: number): boolean => fought >= SIEGE_REPEAT_PER_DAY;
 
 /** 이 도시 레벨이 그 탭에 드는가 */
 export function inSiegeTab(tab: SiegeTab, myLevel: number, theirLevel: number): boolean {
@@ -73,11 +85,29 @@ export function inSiegeTab(tab: SiegeTab, myLevel: number, theirLevel: number): 
   return tab === 'recommended' ? theirLevel === mine : theirLevel > mine;
 }
 
-/** 탭에 드는 줄만 골라 세우고 자른다 — 서버가 표에서 읽은 줄들에 부른다 */
-export function pickSiegeRows(rows: readonly SiegeListRow[], tab: SiegeTab, myLevel: number): SiegeListRow[] {
+/** 내 공격대와 가까운 차례 — 내 전투력을 모르면(공격대가 안 선다) 전투력 높은 순 */
+const byGap = (myPower: number | null) => (a: SiegeListRow, b: SiegeListRow): number =>
+  (myPower === null ? b.power - a.power : Math.abs(a.power - myPower) - Math.abs(b.power - myPower)) || a.cityName.localeCompare(b.cityName);
+
+/** 탭에 드는 줄만 골라 세우고 자른다 — 서버가 표에서 읽은 줄들에 부른다. `myPower`는 내 공격대 전투력(없으면 `null`) */
+export function pickSiegeRows(rows: readonly SiegeListRow[], tab: SiegeTab, myLevel: number, myPower: number | null): SiegeListRow[] {
+  const near = byGap(myPower);
   return rows
     .filter((r) => inSiegeTab(tab, myLevel, r.cityLevel))
-    .sort((a, b) => (tab === 'upper' ? a.cityLevel - b.cityLevel : 0) || Number(b.online) - Number(a.online)
-      || b.power - a.power || a.cityName.localeCompare(b.cityName))
+    .sort((a, b) => (tab === 'upper' ? a.cityLevel - b.cityLevel : 0) || Number(b.online) - Number(a.online) || near(a, b))
     .slice(0, SIEGE_LIST_LIMIT);
+}
+
+/** 출정 지도에 함께 서는 「오늘 이미 친 도시」의 상한 — 다 채우면 칠 곳(남은 도시 · AI 상대)이 설 자리가 없다 */
+export const SIEGE_MAP_FOUGHT = 2;
+
+/**
+ * 출정 지도의 공성전 자리 — 두 탭의 줄을 합쳐 내 공격대와 가까운 `room`곳. 접속 중인 도시는 뺀다(야전 목록에 선다).
+ * 오늘 친 도시는 흐리게 남되 `SIEGE_MAP_FOUGHT`곳까지다 — 남는 자리는 부르는 쪽이 AI 상대로 채운다.
+ */
+export function siegeMapRows(rows: readonly SiegeListRow[], myPower: number | null, room: number): SiegeListRow[] {
+  const near = byGap(myPower);
+  const all = [...new Map(rows.filter((r) => !r.online).map((r) => [r.defenderId, r])).values()].sort(near);
+  const fought = all.filter((r) => r.foughtToday).slice(0, SIEGE_MAP_FOUGHT);
+  return [...all.filter((r) => !r.foughtToday).slice(0, room - fought.length), ...fought].sort(near);
 }

@@ -12,12 +12,12 @@
 
 import {
   BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, farmRate,
-  officerLevelCap, poolCap, WAR_ANSWER_MS, sTutorialNews, surplusCost, surplusOf,
+  SIEGE_HELD_GRAIN, officerLevelCap, poolCap, WAR_ANSWER_MS, sTutorialNews, surplusCost, surplusOf,
   FORGE_GIFT_GOLD, firstForged, researchLesson, forgeOf, forgeResearchMs, academyOf, researchMs, skillsTabOpen, tacticsTabOpen,
   ROOM_CYCLE_MS, cityGrown, upgradeGrown, hasEmperor, upgradeCost, hospitalRooms, tourGiftWaiting, CITY_TOUR_GIFTS, freeRooms, grainCap, guideRankLevel, isHealing, isInjured, stewardTier,
 } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
-import type { GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
+import type { DefenseUnseen, GuideChapter, GuideCue, GuideHonor, GuideId, GuideMainTopic, PlayerProfile } from '@samchess/meta';
 import { OFFICERS, itemById, skillById } from '@samchess/data';
 import { pickOfficerNameById, pickTacticNameById } from '../i18n/story.ts';
 import { itemName } from './itemText.ts';
@@ -221,8 +221,8 @@ export interface GuideLineOpts {
   replay?: boolean;
   /** 상대가 사람이다 — 단추가 [전투]가 아니라 [선전포고]다(`sortie.foe`) */
   war?: boolean;
-  /** 자리를 비운 사이의 공격 — 안 본 것의 수와 그중 막은 수(`main.defense`) */
-  attacks?: { total: number; held: number };
+  /** 자리를 비운 사이의 공격 — 안 본 것의 수 · 막은 수 · 중과부적 · 막아 낸 상(`main.defense`) */
+  attacks?: DefenseUnseen;
   /** 첫 쪽의 눈 단추 — `none`이면 눈을 말하는 장을 빼고, `some`이면 눈이 없는 까닭을 한 장 더한다(`defense.list`) */
   eyes?: 'all' | 'some' | 'none';
 }
@@ -390,12 +390,14 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
         { text: t('guide.goods.grain.1', { gold: grainPackCost(), n: GRAIN_PACK }), spot: 'grainGood' },
         { text: t('guide.goods.grain.2'), spot: 'grainNow' },
       ];
-    // 자리를 비운 사이의 공격 — 둘째 장은 얼마나 막았나로 갈린다
+    // 자리를 비운 사이의 공격 — 얼마나 막았나로 갈린다. 훨씬 강한 군대를 막아 냈으면 그 소식이 먼저고, 뚫린 까닭이 중과부적이면 그렇다고 말한다 (2026-12-25)
     case 'main.defense': {
-      const { total, held } = opts.attacks ?? { total: 1, held: 1 };
+      const { attacks, held, outmatchedHeld, outmatchedFell, grain } = opts.attacks ?? { attacks: 1, held: 1, outmatchedHeld: 0, outmatchedFell: 0, grain: SIEGE_HELD_GRAIN };
       return [
-        { text: t('guide.main.defense.1', { honor, n: total }) },
-        { text: held >= total ? t('guide.main.defense.2all') : held === 0 ? t('guide.main.defense.2none') : t('guide.main.defense.2', { n: held }) },
+        { text: t('guide.main.defense.1', { honor, n: attacks }) },
+        ...(outmatchedHeld > 0 ? [{ text: t('guide.main.defense.strongHeld') }] : outmatchedFell > 0 ? [{ text: t('guide.main.defense.strong', { n: outmatchedFell }) }] : []),
+        { text: held >= attacks ? t('guide.main.defense.2all') : held === 0 ? t('guide.main.defense.2none') : t('guide.main.defense.2', { n: held }) },
+        ...(grain > 0 ? [{ text: t('guide.main.defense.grain', { n: grain }) }] : []),
         { text: t('guide.main.defense.3'), spot: 'defenseBtn' },
       ];
     }

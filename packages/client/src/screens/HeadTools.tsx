@@ -14,8 +14,8 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, defenseHeld, garrisonOf, guideShelves, markGuideSeen, pendingGuide } from '@samchess/meta';
-import type { DefenseReplayData, DefenseRow, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, garrisonOf, guideShelves, markGuideSeen, pendingGuide, tallyUnseen } from '@samchess/meta';
+import type { DefenseReplayData, DefenseRow, DefenseUnseen, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
 import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
 import type { MailView } from '../meta/mail.ts';
@@ -33,8 +33,8 @@ export const HeadToolsContext = createContext<React.ReactNode>(null);
 export const useHeadTools = (): React.ReactNode => useContext(HeadToolsContext);
 
 /** 자리를 비운 사이의 공격 — 메인의 안내(`main.defense`)가 읽는다. `open`은 방어 기록 팝업이 떠 있나 */
-export interface DefenseNews { total: number; held: number; open: boolean }
-const DefenseNewsContext = createContext<DefenseNews>({ total: 0, held: 0, open: false });
+export interface DefenseNews extends DefenseUnseen { open: boolean }
+const DefenseNewsContext = createContext<DefenseNews>({ ...tallyUnseen([]), open: false });
 export const useDefenseNews = (): DefenseNews => useContext(DefenseNewsContext);
 
 /** 방어 기록을 처음 열었을 때의 안내 — 팝업 위에 선다 (2026-12-17 기획자) */
@@ -117,7 +117,7 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
   const book = defense === 'failed' ? null : defense;
   const fresh = defenseRead ? [] : book?.rows.filter((r) => !r.seen) ?? [];
   const defenseUnseen = fresh.length;
-  const news: DefenseNews = { total: defenseUnseen, held: fresh.filter((r) => defenseHeld(r.result)).length, open: defenseOpen };
+  const news: DefenseNews = { ...tallyUnseen(fresh), open: defenseOpen };
 
   const tools = on && profile ? (
     <>

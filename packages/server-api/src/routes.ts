@@ -41,6 +41,7 @@ import { enterAction, leaveAction } from './entry.ts';
 import { BUSY, busyReply, staleWhenBusy } from './overload.ts';
 import { closeFee, endWarFees, markFee, refundOrphans, warSeatOf } from './warFees.ts';
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
+import { deliverSiegeHeld } from './siegeHeldMail.ts';
 import { registerPayRoutes } from './pay/routes.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
@@ -69,6 +70,8 @@ export function registerRoutes(app: FastifyInstance): void {
     // 일별 접속 — 도시를 아직 안 만든 계정도 센다(가입 직후 이름 짓는 화면도 접속이다). 실패해도 읽기는 그대로
     await recordActive(user.uid);
     if (!profile) return reply.code(404).send({ error: 'not found' });
+    // 막아 낸 판의 군량 우편 — 방어자 본인이 들어온 이 자리와 핑에서만(`getProfile`은 남의 처리에서도 불린다)
+    await deliverSiegeHeld(user.uid, Date.now());
     return profile;
   });
 

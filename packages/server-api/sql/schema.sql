@@ -325,6 +325,11 @@ alter table war_fees enable row level security;
 alter table defense_log add column if not exists rules_version text;
 alter table defense_log add column if not exists seen_at timestamptz;
 
+-- 공성전 격차 완화 (2026-12-25, 수익 모델 결정 20) — 같은 공격자 → 같은 도시는 하루(UTC) 한 번: 도시 목록 · `/siege/match`가 (공격자, 오늘)로 센다.
+-- `rewarded_at`은 막아 낸 판의 군량 우편을 보낸 시각(`src/siegeHeldMail.ts`) — 비어 있는 줄만 세고 같은 트랜잭션에서 적어 두 번 안 나간다.
+create index if not exists defense_log_attacker_at on defense_log (attacker_id, at desc);
+alter table defense_log add column if not exists rewarded_at timestamptz;
+
 -- ── 변화 장부 · 거절 기록 (2026-11-12, 이상 징후 감시 — history/2026-11-12_이상징후_설계.md) ─────────────
 --
 -- 계정을 쓰는 자리(`profileStore.ts`의 `transact()`)가 **같은 트랜잭션에서** 한 줄씩 남긴다(`src/ledger.ts`) — 감시하는 값

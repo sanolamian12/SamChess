@@ -11,11 +11,12 @@ import './smokeAdminMfa.ts'; // 관리자 모듈보다 먼저 — 2단계 인증
 import { strict as assert } from 'node:assert';
 import { createHmac, randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
-import { MAIL_TTL_MS, academyTopics, applyAdjustment, createProfile, gameDay } from '@samchess/meta';
+import { MAIL_TTL_MS, academyTopics, applyAdjustment, createProfile, gameDay, nextGameDayMs } from '@samchess/meta';
 import type { AdminPlayStatus, PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { pool } from '../packages/server-api/src/db.ts';
-import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { sendSiegeHeld } from '../packages/server-api/src/siegeHeldMail.ts';
 import { registerAdminRoutes } from '../packages/server-api/src/admin/routes.ts';
 import { mutateWithAudit, sendMail as storeSendMail } from '../packages/server-api/src/admin/store.ts';
 import { registerRoutes } from '../packages/server-api/src/routes.ts';
@@ -498,6 +499,19 @@ try {
   const row3 = (await listed(`target=${rebuilt.uid}`)).find((r) => r.id === m3.id)!;
   assert.equal(row3.claimedCount, 1, '관리자 「받은 수」는 지운 도시의 받기도 센다');
   ok('도시를 지우고 다시 세움 — 장부에 「도시 삭제」 줄(출처 · 옛 이름 · 음수), 새 도시의 우편함에도 받음 · 다시 받기 409 · 받은 수 1');
+
+  // 막아 낸 판의 군량 우편(2026-12-25, 수익 모델 ⑧) — 내일로 불러 보낸다 → 게임 API로 받는다 → 관리자 목록의 출처 · 지급 대조에 짝이 있다
+  assert.equal(await sendSiegeHeld(target.uid, nextGameDayMs(Date.now())), 1, '막은 판 하나(뚫린 판은 안 센다)');
+  const heldMail = ((await call('GET', `/admin/mail?target=${target.uid}`, admin.token)).body['rows'] as { id: number; sentBy: string }[]).find((r) => r.sentBy === 'siege:held');
+  assert.ok(heldMail, '관리자 우편 목록에 출처 siege:held');
+  // 창고가 차 있으면 받아도 군량이 안 늘어 장부 줄이 없다 — 견줄 줄이 서게 자리를 비워 둔다
+  await saveProfileTrusted(target.uid, { ...(await getProfile(target.uid))!, grain: 1 });
+  assert.equal((await gamePost(`/mail/${heldMail.id}/claim`, target.token)).status, 200, '게임 API로 받는다');
+  const heldGrant = ((await call('GET', `/admin/users/${target.uid}/grants`, admin.token)).body['rows'] as { ref: string | null; status: string; expected: Record<string, number> }[])
+    .find((r) => r.ref === `mail:${heldMail.id}`);
+  assert.deepEqual([heldGrant?.expected, heldGrant?.status], [{ grain: 1 }, 'ok'], '지급 대조 — 약속 군량 1과 맞다');
+  await pool.query('delete from mail where id = $1', [heldMail.id]);
+  ok('막아 낸 판의 군량 우편 — 한 통(군량 1) · 출처 siege:held · 받기 · 지급 대조 맞음');
 
   // 전체 공지(보상 없음) — 실계정에게도 잠시 보이므로 곧바로 회수하고 끝에 지운다
   const audience = (await call('GET', '/admin/mail/audience', admin.token)).body as { accounts: number; testAccounts: number };

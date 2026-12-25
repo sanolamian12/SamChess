@@ -4,6 +4,7 @@
  *   BASE=http://localhost:5173 [UI_LANG=mn] [HEAD=1] node --experimental-strip-types --env-file=.env tools/defense_ux.ts <OUT 폴더>
  *
  * 수성군이 없으면 단추가 없고, 세우면 선다 · 안 본 판의 점 · 다섯 줄씩 · 규칙이 바뀐 판은 눈 단추가 없다 · 본 뒤엔 점이 꺼진다.
+ * 적이 더 셌으면 「우리보다 +n」 · 80%를 넘겨 뚫린 판은 「중과부적」(2026-12-25).
  * `HEAD=1`이면 머리 줄이 두 줄이 되며 화면마다 새로 잘리는 것이 있는지도 잰다(한 줄일 때와 견준다).
  */
 import { mkdirSync } from 'node:fs';
@@ -70,7 +71,7 @@ async function seedLog(): Promise<void> {
     await pool.query(
       `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at)
        values ($1,$2,5,$3,$4,$5,$6,$7,$8,$9, now() - make_interval(hours => $10), $11)`,
-      [u.uid, city, winner, reason, whole.foe + i * 13, whole.mine, full.cityName, JSON.stringify(replay), version, 1 + i * 7, i < 2 ? null : new Date()]);
+      [u.uid, city, winner, reason, city === '업성' ? whole.mine + 842 : city === '허창' ? whole.mine + 40 : whole.foe + i * 13, whole.mine, full.cityName, JSON.stringify(replay), version, 1 + i * 7, i < 2 ? null : new Date()]);
   }
 }
 
@@ -107,7 +108,7 @@ try {
   await go({ name: 'place', place: 'palace' }); await page.waitForTimeout(700); await go({ name: 'main' });
   await page.waitForSelector('[data-action="defense"][data-unread="2"]'); check(true, '안 본 판 둘 — 붉은 점');
   const xs = await page.$$eval('.scr-head button', (els) => els.map((e) => [(e as HTMLElement).dataset['action'], Math.round(e.getBoundingClientRect().left)]));
-  check(xs.map((x) => x[0]).join() === 'defense,mail,info,settings', `맨 윗줄 차례 ${JSON.stringify(xs)}`);
+  check(xs.map((x) => x[0]).join() === 'creditsOpen,defense,mail,info,settings', `맨 윗줄 차례 ${JSON.stringify(xs)}`);
   const rows2 = await page.evaluate(() => document.querySelector('.scr-head .brand')!.getBoundingClientRect().top >= document.querySelector('.head-tool')!.getBoundingClientRect().bottom - 1);
   check(rows2, '게임 이름은 단추 아랫줄');
   await page.waitForTimeout(500); await shot('03-main');
@@ -118,6 +119,10 @@ try {
   check(await page.locator('[data-modal="defense"]').getAttribute('data-held') === '4', '막은 판 넷(이탈 포함)');
   const over = await page.$$eval('.dfs-row', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('.dfs-city, .dfs-at, .dfs-pw')].some((s) => s.scrollWidth > s.clientWidth + 1)).length);
   check(over === 0, '줄이 안 넘친다');
+  const strong = page.locator('.dfs-row[data-result="fell"][data-outmatched="1"]');
+  check(await strong.count() === 1 && /842/.test(await strong.locator('[data-field="gap"]').innerText()), '중과부적으로 뚫린 판 — 「우리보다 +842」');
+  const hit = await page.$$eval('.dfs-row', (els) => els.filter((e) => { const g = e.querySelector('.dfs-gap'), a = e.querySelector('.dfs-at'); return g && a && g.getBoundingClientRect().left < a.getBoundingClientRect().right + 2; }).length);
+  check(hit === 0, '「우리보다 +n」이 시각과 안 겹친다');
   const h1 = await page.locator('[data-modal="defense"]').evaluate((e) => e.getBoundingClientRect().height);
   await page.click('[data-modal="defense"] [data-action="nextPage"]'); await page.waitForTimeout(300);
   const h2 = await page.locator('[data-modal="defense"]').evaluate((e) => e.getBoundingClientRect().height);

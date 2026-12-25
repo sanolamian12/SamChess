@@ -27,6 +27,8 @@
  *   수락되면 방에 붙어 전투로(`onWar`), 거절 · 시간 초과면 무관이 까닭을 말하고 목록을 다시 받는다.
  * - 공성전 목록에서는 **접속 중인 도시를 뺀다** — 그 도시는 공성전으로 못 친다(서버가 `siege.online`으로 거절, 야전 목록에 선다).
  *
+ * - **오늘(UTC) 이미 친 도시**는 흐리게 남고(둘까지 — `siegeMapRows`), 누르면 상세는 보이되 [전투]가 꺼지고 무관이 까닭을 말한다(2026-12-25).
+ *
  * 판 크기는 쪽 · 언어 · 상대 수와 무관하다 — 지도 판은 머리 판과 명령 판 사이를 꽉 채운다.
  */
 
@@ -35,7 +37,7 @@ import { useGuide } from './useGuide.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   LADDER_SET, attackSquadOf, guideSeen, squadGrainCost, ladderOf, ladderShown, pendingGuide, rewardTier, rosterPower,
-  sumTally, toRosterEntries, winPoints,
+  siegeMapRows, sumTally, toRosterEntries, winPoints,
 } from '@samchess/meta';
 import type {
   AiBattleState, FieldTarget, LadderFoe, LadderKind, MatchOpponent, PlayerProfile, SiegeListRow, Squad, SquadRole,
@@ -150,12 +152,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange
       if (!live) return;
       if (!a && !b) { setSiege({ state: 'failed' }); return; }
       // 접속 중인 도시는 공성전으로 못 친다(야전 목록에 선다). 내 전투력에 가까운 차례로 다섯
-      const mine = myPower ?? 0;
-      const rows = [...(a ?? []), ...(b ?? [])]
-        .filter((r, i, all) => !r.online && all.findIndex((x) => x.defenderId === r.defenderId) === i)
-        .sort((x, y) => Math.abs(x.power - mine) - Math.abs(y.power - mine) || x.cityName.localeCompare(y.cityName))
-        .slice(0, PAGE_ROWS);
-      setSiege({ state: 'ok', rows });
+      setSiege({ state: 'ok', rows: siegeMapRows([...(a ?? []), ...(b ?? [])], myPower, PAGE_ROWS) });
     });
     return () => { live = false; };
   }, [nonce]);
@@ -178,7 +175,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange
       const stage = set!.stage + i;
       return {
         key: `ai-${kind}-${stage}`, city: townName(f.town), size: f.entries.length, power: f.power,
-        dim: false, ai: true, beaten: Boolean(f.beaten),
+        dim: false, fought: false, ai: true, beaten: Boolean(f.beaten),
         icon: f.beaten ? PIN_ICON[kind].beaten : PIN_ICON[kind].live,
         tier: myPower === null ? null : rewardTier({ mine: myPower, theirs: f.power }),
         open: () => { setSaid(null); setFoe({ kind: 'ai', ladder: kind, stage, foe: f }); },
@@ -211,7 +208,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange
             got={field} empty={squad ? t('sortie.empty.field') : t('reason.ladder.noSquad')} mine={myPower} layout="penta"
             rows={linesOf('field', (field?.state === 'ok' ? field.rows : []).map((r) => ({
               key: r.uid, city: r.cityName, size: r.size, power: r.power,
-              dim: r.cooldownSec !== null, ai: false, beaten: false, icon: PIN_ICON.field.live,
+              dim: r.cooldownSec !== null, fought: false, ai: false, beaten: false, icon: PIN_ICON.field.live,
               tier: myPower === null ? null : rewardTier({ mine: myPower, theirs: r.power }),
               open: () => { setSaid(null); setFoe({ kind: 'field', row: r }); },
             })))}
@@ -222,7 +219,7 @@ export function SortieScreen({ profile, onBack, onEditSquad, onProfile, onChange
             got={siege} empty={squad ? t('sortie.empty.siege') : t('reason.ladder.noSquad')} mine={myPower} layout="cross"
             rows={linesOf('siege', (siege?.state === 'ok' ? siege.rows : []).map((r) => ({
               key: r.defenderId, city: r.cityName, size: r.entries.length, power: r.power,
-              dim: false, ai: false, beaten: false, icon: PIN_ICON.siege.live,
+              dim: false, fought: r.foughtToday, ai: false, beaten: false, icon: PIN_ICON.siege.live,
               tier: myPower === null ? null : rewardTier({ mine: myPower, theirs: r.power }),
               open: () => { setSaid(null); setFoe({ kind: 'siege', row: r }); },
             })))}
@@ -271,6 +268,8 @@ interface Line {
   key: string; city: string; size: number; power: number;
   /** 쿨다운 중(다시 걸 수 없다) — 흐리게, 안 눌린다 */
   dim: boolean;
+  /** 오늘 이미 공성전으로 친 도시 — 흐리게, 누르면 상세는 보인다 */
+  fought: boolean;
   /** AI 상대 — 지도에서는 표시하지 않고 상세(`FoePopup`)의 이름 옆에 AI 표 */
   ai: boolean;
   /** 격파한 AI 상대 — 격파 그림으로 제자리에, 안 눌린다 */
@@ -321,7 +320,7 @@ function MapBody({ got, rows, empty, mine, layout }: {
           const d = pinRem(r.power, mine);
           return (
             <button key={r.key} type="button" className="mch-pin" data-action="openFoe" data-target={r.key} data-slot={i}
-              data-tier={r.tier ?? ''} data-power={r.power} data-dim={r.dim ? '1' : '0'} data-ai={r.ai ? '1' : '0'}
+              data-tier={r.tier ?? ''} data-power={r.power} data-dim={r.dim ? '1' : '0'} data-fought={r.fought ? '1' : '0'} data-ai={r.ai ? '1' : '0'}
               data-beaten={r.beaten ? '1' : '0'} disabled={r.dim || r.beaten} onClick={r.open}
               style={{ '--pin': `${d.toFixed(2)}rem`, '--pin-pad': `${(PIN_MAX_REM - d).toFixed(2)}rem` } as React.CSSProperties}
               aria-label={`${r.city}${r.beaten ? ` · ${t('sortie.beaten')}` : ''} · ${t('squads.col.power')} ${r.power.toLocaleString()} · ${t('sortie.col.size')} ${r.size}`}>
@@ -360,6 +359,8 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
   // 처음 연 상대 — 무엇을 견줄지와 [전투] · [선전포고] (2026-12-16 기획자)
   const guide = useGuide(profile, onChange, pendingGuide(profile, 'sortieFoe'), 'foe', { war: foe.kind === 'field' });
   const [busy, setBusy] = useState(false);
+  /** 오늘 이미 친 도시 — 단추를 끄고 무관이 까닭을 말한다. 낡은 목록이었으면 서버의 거절로 안다 */
+  const [spent, setSpent] = useState(foe.kind === 'siege' && foe.row.foughtToday);
   const [err, setErr] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -398,6 +399,7 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
       if (!m.ok) {
         setBusy(false);
         if (m.code === 'siege.noTarget' || m.code === 'siege.online') { onGone(); return; }
+        if (m.code === 'siege.againToday') { setSpent(true); return; }
         setErr(codeText(m.code, 'siege.err.start'));
         return;
       }
@@ -435,14 +437,14 @@ function FoePopup({ profile, foe, squad, myPower, onClose, onGone, onDeclared, o
             </button>
           }
         >
-          <Say text={err} who="army" level={profile.cityLevel} name="foeError" repeat />
+          <Say text={spent ? t('reason.siege.againToday') : err} who="army" level={profile.cityLevel} name="foeError" repeat />
           <div className="mch-foe-acts">
             {foe.kind === 'field' ? (
               <button className="btn primary wide mch-foe-go" data-action="declare" disabled={busy} onClick={() => { void declare(); }}>
                 <span className="lbl">{t('siege.declare')}</span>
               </button>
             ) : (
-              <button className="btn primary wide mch-foe-go" data-action="foeReady" disabled={busy} onClick={() => { void ready(); }}>
+              <button className="btn primary wide mch-foe-go" data-action="foeReady" disabled={busy || spent} onClick={() => { void ready(); }}>
                 <span className="lbl">{t('sortie.fight')}</span>
                 <GrainCost n={cost} have={profile.grain} />
               </button>

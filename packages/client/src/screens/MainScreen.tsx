@@ -397,7 +397,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
   const news = useDefenseNews();
   const guide = useGuide(
     profile, onChange,
-    pendingGuide(profile, 'main', { view: at, extended: extended && !held, lost, attacks: news.total }),
+    pendingGuide(profile, 'main', { view: at, extended: extended && !held, lost, attacks: news.attacks }),
     at, { attacks: news }, news.open,
   );
   useCue(mainCue);

@@ -824,11 +824,12 @@ const RUNS: Record<string, () => Promise<void>> = {
     for (const [i, winner] of (['P2', 'P1'] as const).entries()) {
       await pool.query(
         `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at)
-         values ($1,$2,5,$3,'settled',$4,812,'수성군','{}',$6, now() - make_interval(hours => $5), null)`,
+         values ($1,$2,5,$3,'settled',$4,612,'수성군','{}',$6, now() - make_interval(hours => $5), null)`,
         [uid, ['낙양', '건업'][i], winner, 840 - i * 30, 1 + i * 5, i === 0 || process.env['NO_EYE'] ? 'old' : REPLAY_VERSION]);   // 첫 줄은 다시 볼 수 없는 판 — 눈 단추는 둘째 줄의 것을 가리킨다. `NO_EYE=1`이면 둘 다 못 보고, 눈을 말하는 장이 빠진다
     }
     await enter((p) => quietRaid(withGarrisons({ ...p, grain: 20 })));
     await drain(6_000);
+    // 적 840 · 810 대 우리 612 — 첫 판은 훨씬 강한 군대를 막아 냈고, 막아 낸 상도 말한다
     if (heard.join() !== 'main.defense') fail(`메인의 말이 다르다 — ${heard.join()}`);
     await follow('defense');
     await drain(5_000);

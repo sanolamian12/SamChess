@@ -5,7 +5,7 @@
  *   ╔══[ 수성 기록 ]══╗     방패 판(`ui/panel-defense-shield.png`) · 명패(`ui/plate-settings.png`)
  *   ║        ⌃         ║
  *   ║ 낙양                  ║  ← 네 변이 흐린 종이(`ui/paper-defense.png`) 위에 다섯 줄
- *   ║ 12.17 14:02  ⚔ 843  ◎ 👁 ║     공격한 도시 · 끝난 시각 | 적의 전투력 | 결말 그림 | 다시 보기
+ *   ║ 12.17 14:02  ⚔ 843  ◎ 👁 ║     공격한 도시 · 끝난 시각 | 적의 전투력(더 셌으면 그 밑에 「우리보다 +n」) | 결말 그림 | 다시 보기
  *    ╲       ⌄       ╱
  *      ╲___________╱
  *         [닫기]
@@ -17,11 +17,12 @@
  */
 
 import { useRef, useState } from 'react';
-import { DEFENSE_PAGE_SIZE } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, outmatched, powerGap } from '@samchess/meta';
 import type { DefenseReplayData, DefenseResult, DefenseRow } from '@samchess/meta';
 import { fetchDefenseReplay } from '../meta/defense.ts';
 import type { DefenseBook } from '../meta/defense.ts';
 import { t } from '../i18n/index.ts';
+import type { GameIconName } from '../ui/gameIcon.ts';
 import { GameIcon } from './GameIcon.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { Say } from './Steward.tsx';
@@ -37,6 +38,11 @@ export function formatDefenseAt(ms: number): string {
 
 /** 결말의 그림 — 막아 냄(적 이탈도 막은 것) · 뚫림 · 무승부. 글자는 그림의 이름으로만 남는다(2026-12-17 기획자) */
 const RESULT_ICON = { held: 'rec-win', abandoned: 'rec-win', fell: 'out-wipe-badge', draw: 'rec-draw' } as const satisfies Record<DefenseResult, string>;
+/**
+ * 중과부적으로 뚫린 판의 그림 (2026-12-25, 격차 완화) — **그림이 아직 없어 「뚫림」 그대로다.** `assets/icons/ui/record/ic_rec_outmatched.png`이
+ * 오면 `npm run ui`로 굽고 여기를 `rec-outmatched`로 바꾼다(프롬프트는 `Design/공성전_격차완화.html` §14)
+ */
+const OUTMATCHED_ICON: GameIconName = 'out-wipe-badge';
 
 export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
   /** 서버가 읽어 준 기록 — `null`이면 읽는 중, `'failed'`면 못 닿았다 */
@@ -82,15 +88,20 @@ export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
               <div ref={listRef} className="dfs-list" data-field="defenseList">
                 {shown.length === 0 ? (
                   <p className="dfs-none" data-field="listState">{t(book === null ? 'defense.loading' : book === 'failed' ? 'defense.failed' : 'defense.empty')}</p>
-                ) : shown.map((row) => (
+                ) : shown.map((row) => {
+                  const gap = powerGap(row);
+                  const beaten = row.result === 'fell' && outmatched(row);
+                  const result = t(beaten ? 'defense.result.outmatched' : `defense.result.${row.result}`);
+                  return (
                   <div key={row.id} className="dfs-row" data-defense={row.id} data-result={row.result}
-                    data-replayable={row.replayable ? '1' : '0'} data-seen={row.seen ? '1' : '0'}>
+                    data-replayable={row.replayable ? '1' : '0'} data-seen={row.seen ? '1' : '0'} data-outmatched={outmatched(row) ? '1' : '0'}>
                     <div className="dfs-who">
                       <b className="dfs-city">{row.attackerCity}</b>
                       <span className="dfs-at">{formatDefenseAt(row.at)}</span>
                     </div>
                     <span className="dfs-pw" data-field="attackPower"><GameIcon name="mode-attack-badge" label={t('sortie.foe.power')} />{row.attackerPower.toLocaleString()}</span>
-                    <span className="dfs-out" title={t(`defense.result.${row.result}`)}><GameIcon name={RESULT_ICON[row.result]} label={t(`defense.result.${row.result}`)} /></span>
+                    {gap !== null && <span className="dfs-gap" data-field="gap">{t('defense.gap', { n: gap.toLocaleString() })}</span>}
+                    <span className="dfs-out" title={result}><GameIcon name={beaten ? OUTMATCHED_ICON : RESULT_ICON[row.result]} label={result} /></span>
                     {row.replayable && (
                       <button className="dfs-view" data-action="defenseReplay" disabled={busy} aria-label={t('defense.replay')} title={t('defense.replay')}
                         onClick={() => { void replay(row); }}>
@@ -98,7 +109,8 @@ export function DefenseModal({ book, level, page, onPage, onReplay, onClose }: {
                       </button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
             <PageArrow dir="next" show={pageCount > 1} disabled={current >= pageCount - 1} onClick={() => onPage(current + 1)} />
