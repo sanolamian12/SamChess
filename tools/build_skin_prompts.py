@@ -224,7 +224,8 @@ SKINS = {
         },
         # 고구려 쪽 B급 이하의 약 1/3은 수렵도 사냥꾼(12-26 기획자 — S · A는 갑옷). 고르기는 id의 crc32라 다시 돌려도 같다
         # 12-26 — 고구려 쪽의 책사(지력이 무력보다 20 넘게 높은 장수)는 갑옷 · 사냥꾼 대신 벽화 문관 차림. 벽화 셋의 덧붙임을 id로 돌린다
-        "official": {"side": "wei", "margin": 20, "variants": [
+        # skip = 책사라도 고구려 장수 갑옷(공통 문장)을 입힐 사람 — 가후(12-26 기획자 「훨씬 멋질 것 같다」)
+        "official": {"side": "wei", "margin": 20, "skip": ["가후"], "variants": [
             (", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar",
              "쌍영총 — 세로 줄무늬 두루마기 · 겹깃"),
             (", a scarf-like shawl around the shoulders and a pleated front panel hanging from the belt",
@@ -401,7 +402,8 @@ def common_of(skin: dict, o: dict) -> tuple[str, str]:
 def official_of(skin: dict, o: dict) -> tuple[str, str] | None:
     """고구려 쪽 책사(지력 − 무력 > margin)면 문관 차림 (영문, 한국어) — 주인공은 제 문장이 있어 여기 안 온다"""
     f = skin.get("official")
-    if not f or SIDE_OF.get(o["faction"], OTHER_SIDE) != f["side"] or o["intellect"] - o["might"] <= f["margin"]:
+    if not f or SIDE_OF.get(o["faction"], OTHER_SIDE) != f["side"] or o["intellect"] - o["might"] <= f["margin"] \
+            or o["name"] in f.get("skip", ()):
         return None
     en, ko = f["variants"][zlib.crc32(o["id"].encode()) % len(f["variants"])]
     return GOGURYEO_OFFICIAL + en, "고구려 문관(" + ko + ") — 넓은 소매 두루마기 · 짙은 선 · 체크 허리띠 · 그물 관모 · 갑옷 없음"
