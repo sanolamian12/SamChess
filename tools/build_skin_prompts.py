@@ -445,9 +445,41 @@ def prompt_of(skin: dict, outfit: str, bg: str) -> str:
                         BG=BACKGROUNDS[bg]["line"])
 
 
-def ref_image(oid: str, bg_key: str) -> Image.Image:
-    """참고 그림도 받을 바탕 위에 놓는다 — Gemini가 바탕을 참고 그림에서 따라 그린다"""
+# 참고 그림을 액션 시트가 아니라 다시 그린 꼬마 애니(anims-hd)의 칸에서 뜨는 장수 — 다섯 자세 차례대로 그 칸 번호.
+# 등현(12-26 기획자): 액션 시트의 평상만 머리가 크고 나머지 넷과 몸 · 얼굴 비율이 달라 4차(12-11)에 애니를 통째로 다시 그렸다.
+# 애니 0칸 = 지금 평상이라, 그 칸의 몸 상자를 액션 시트 평상의 몸 상자에 맞춰 크기 · 자리를 잰다.
+ANIM_HD = ROOT / "packages" / "client" / "public" / "anims-hd"
+ANIM_CELL = (408, 360)
+REF_FROM_ANIM = {"등현": (0, 4, 9, 12, 14)}   # 평상 · 이동 · 공격 · 마법 · 피격
+
+
+def _sheet_of(oid: str, name: str) -> Image.Image:
+    """참고 그림의 바탕 — 지금 액션 시트(5칸 × 240), 등현처럼 표에 있으면 애니 칸으로 다시 짠 것"""
     sheet = Image.open(HD / f"{oid}.webp").convert("RGBA")
+    cells = REF_FROM_ANIM.get(name)
+    if not cells:
+        return sheet
+    cw, ch = ANIM_CELL
+    anim = Image.open(ANIM_HD / f"{oid}.webp").convert("RGBA")
+    side = sheet.height
+    tb = sheet.crop((0, 0, side, side)).getbbox()           # 액션 시트 평상의 몸 상자
+    ab = anim.crop((0, 0, cw, ch)).getbbox()                # 애니 0칸(같은 평상)의 몸 상자
+    s = (tb[3] - tb[1]) / (ab[3] - ab[1])
+    out = Image.new("RGBA", sheet.size, (0, 0, 0, 0))
+    for i, c in enumerate(cells):
+        cell = anim.crop((c * cw, 0, (c + 1) * cw, ch)).resize((round(cw * s), round(ch * s)), Image.LANCZOS)
+        # 가로는 두 평상의 가운데, 세로는 발바닥(상자 아래)을 맞춘다
+        dx = round((tb[0] + tb[2]) / 2 - (ab[0] + ab[2]) / 2 * s)
+        dy = round(tb[3] - ab[3] * s)
+        tile = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        tile.alpha_composite(cell, (max(dx, 0), max(dy, 0)), (max(-dx, 0), max(-dy, 0)))
+        out.alpha_composite(tile, (i * side, 0))
+    return out
+
+
+def ref_image(oid: str, bg_key: str, name: str = "") -> Image.Image:
+    """참고 그림도 받을 바탕 위에 놓는다 — Gemini가 바탕을 참고 그림에서 따라 그린다"""
+    sheet = _sheet_of(oid, name)
     bg = Image.new("RGBA", sheet.size, BACKGROUNDS[bg_key]["rgb"] + (255,))
     bg.alpha_composite(sheet)
     out = bg.convert("RGB")
@@ -570,7 +602,7 @@ def main() -> int:
                      "outfitKo": ko, "outfitEn": en, "face": o["name"] == skin.get("face"), "text": prompt_of(skin, en, bg)})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
-        ref_image(o["id"], bg).save(out / "ref" / f"{o['name']}.png")
+        ref_image(o["id"], bg, o["name"]).save(out / "ref" / f"{o['name']}.png")
         n += 1
     # 주인공을 앞에(문서 §7-5 표의 차례), 그 뒤는 명단 차례
     order = list(skin["heroes"])
