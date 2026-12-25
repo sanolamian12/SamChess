@@ -72,7 +72,7 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 <p class="lead">2026-12-20 ① 시즌 패스 기획 세션 · 12-25 다시 엶(의상 틀). 읽는 사람: 기획자 · ⑥ 시즌 패스 구현 세션 · ⑦ 의상 세션.
 근거: <a href="수익모델_상세제안.html">수익모델_상세제안.html</a>, 로드맵 <code>docs/수익모델/로드맵.md</code>, 생성 데이터 <code>collections.json</code> · <code>officers.json</code> · <code>marketItems.json</code> · <code>equipment.json</code> · <code>pieces.json</code> · <code>buildings.json</code> · <code>economy.json</code>, 엔진 <code>packages/rules/src/types.ts</code>(Effect DSL), 결제 상품 표 <code>packages/meta/src/payment.ts</code>.
 숫자 셈은 <code>node Design/시즌패스_기획_셈.mjs</code>(명단 검증 · 시대 ↔ 시즌 순환표 · 시즌 길이마다의 시뮬레이션. 아무것도 안 쓴다). 코드는 고치지 않았다.
-첫 판(칸 30 · 6주) → 1차(칸 20 · 시즌 아이템 · 옷장) → 2차(출시 2월 · 열전 없앰 · 일곱 시대 순환 · 아이템 강화) → 3차(출시 2027-02-24 · 의상은 260명 전원 · 밸런타인 이명 · 축융 고정) → 4차(첫 시즌 2027-04-01 스포츠 · 정할 것 모두 결정) → <b>5차(의상 세 줄기 · 한 해 일곱 시즌 · 첫 시즌 2027-04-04 한국 삼국 · 수능 · 근로자 뺌)</b> — 무엇이 바뀌었는지는 §1.</p>
+첫 판(칸 30 · 6주) → 1차(칸 20 · 시즌 아이템 · 옷장) → 2차(출시 2월 · 열전 없앰 · 일곱 시대 순환 · 아이템 강화) → 3차(출시 2027-02-24 · 의상은 260명 전원 · 밸런타인 이명 · 축융 고정) → 4차(첫 시즌 2027-04-01 스포츠 · 정할 것 모두 결정) → <b>5차(의상 세 줄기 · 한 해 일곱 시즌 · 첫 시즌 2027-04-04 한국 삼국 · 수능 · 근로자 뺌)</b> → 12-26 결정 18(의상은 E · S · A · B 전원 + 그 시즌 명단의 C · D) — 무엇이 바뀌었는지는 §1.</p>
 
 <!-- ───────────── 0 -->
 <h2 id="sum">0. 한 장 요약</h2>
@@ -82,7 +82,7 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 <li><b>출시 2027-02-24 · 첫 시즌 2027-04-04 ③ 관도 × 평행 삼국 「한국 삼국」(고구려 · 백제 · 신라)</b> — 출시 뒤 5주 반은 첫 시즌 예고. 밸런타인은 2028-02부터.</li>
 <li><b>의상은 세 줄기</b> — ① <b>평행 삼국</b>(다른 나라 역사의 「셋이 겨룬 때」 — 한국 삼국 · 세 왕국 전쟁 · 전국 세 영걸, 위 · 촉 · 오가 그 세 나라 옷을 입는다) · ② <b>오늘의 날</b>(밸런타인 · 화이트데이 · 여름휴가 · 한가위 한복 · 크리스마스 연말연시) · ③ <b>특별 대회</b>(스포츠 — 큰 대회가 있는 해에만 그해 여름휴가 자리를 대신).</li>
 <li><b>한 해 일곱 시즌 · 모두 4주 안팎 · 쉼은 2주 이상(다음 시즌 홍보)</b> — 2월 밸런타인 · 4월 한국 삼국 · 5월 세 왕국 전쟁 · 7월 여름휴가 · 9월 한가위 · 10월 전국 세 영걸 · 12월 크리스마스. 1월은 6주 긴 쉼. <b>수능 · 근로자의 날은 뺐다</b>(의상 · 아이템 생각은 보관).</li>
-<li><b>시대 일곱 × 자리 일곱 — 해마다 한 칸 민다</b> — 일곱 해면 모든 시대가 모든 자리를 한 번씩(셈 확인). <b>명단 96명 · 한 장수 한 시대</b>는 그대로 — 명단은 그 시즌의 주인공, 의상 그림은 260명 전원.</li>
+<li><b>시대 일곱 × 자리 일곱 — 해마다 한 칸 민다</b> — 일곱 해면 모든 시대가 모든 자리를 한 번씩(셈 확인). <b>명단 96명 · 한 장수 한 시대</b>는 그대로 — 명단은 그 시즌의 주인공. 의상 그림은 <b>E · S · A · B급 126명 전원 + 그 시즌 명단의 C · D급</b>(12-26 결정 18 — §7-5).</li>
 <li><b>칸 20</b>(기획자 표) — 무료 17칸 = 시대 카드 A, 끝 = 시즌 아이템 가장 비싼 것. 유료 전투 아이템은 <b>장터 · 대장간 Lv3 ~ 5의 18종</b> 중 무작위.</li>
 </ul></div>
 <div class="card"><b>점수 — 칸 점수 = 50 × 시즌 날 수 ÷ 7 · 하루 판 점수 상한 150 · 주간 과제 셋</b> <span class="b ok">확정</span>
@@ -94,10 +94,14 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 </ul></div>
 </div>
 <div class="key"><b>의상</b> — 장수 상세의 <b>꼬마 그림 판 왼쪽 위 아이콘</b> → 옷장이 열린다. <b>한 쪽에 2 × 2</b>, 꺾쇠로 넘김(1쪽 기본 옷 + 평행 삼국 셋 · 2쪽 오늘의 날 넷 · 3쪽 특별 대회). <b>시즌 동안 어느 장수든 그 장수의 카드를 얻으면</b>(모집 · 전투 승리 · 패스 칸) 그 장수의 그 시즌 의상이 열린다 — <b>카드로만</b>(금화 판매 없음).
-그림은 꼬마 · 액션 시트, 기획자가 <b>시즌 한 달 전</b>까지 Gemini로 — 첫 갈래(한국 삼국)의 마감은 <b>2027-03-04</b> — 260벌. 프롬프트는 §7-5.</div>
+그림은 꼬마 · 액션 시트, 기획자가 <b>시즌 한 달 전</b>까지 Gemini로 — 첫 갈래(한국 삼국)의 마감은 <b>2027-03-04</b> — <b>128벌</b>(E · S · A · B 126 + ③ 명단의 C · D 원소 · 허유, 12-26 결정 18). 프롬프트는 §7-6.</div>
 
 <!-- ───────────── 1 -->
 <h2 id="fb1">1. 피드백 반영 <small>최근이 위, 1차는 접어 둠</small></h2>
+<h3>1-000. 12-26 — 의상은 누가 입나 (로드맵 결정 18, 기획자)</h3>
+<table><thead><tr><th>결정</th><th>바뀐 것</th><th>자리</th></tr></thead><tbody>
+<tr><td>E · S · A · B급 126명은 모든 갈래에 전원, C · D급은 그 시즌 시대 명단의 주인공만(3차 「260명 전원」을 갈음)</td><td>갈래 한 벌 첫 번 128 ~ 129벌(합 1,025 · 꼬마 요청 5,125) · 그 뒤 해마다 순환으로 새 명단 C · D 2 ~ 4벌씩 · 명단 밖 C · D 118명은 옷도 옷걸이 아이콘도 없음 · 옷이 없는 장수의 카드는 의상을 안 연다 · 옷장은 옷이 있는 갈래만 칸을 세움 · 첫 시즌 공통 문장 114명</td><td>§0 · §3 · §7-1 · §7-2 · §7-3 · §7-5 · §7-6 · §8 · §9</td></tr>
+</tbody></table>
 <h3>1-00. 5차 — 의상 틀 다시 짜기 (2026-12-25) <span class="b new">최근</span></h3>
 <p class="small">앞의 두 판(4월 · 9월 갈래 결정판 · 한 해 일곱 시즌 결정판)을 거쳐 기획자가 의상 틀을 더 근원적으로 다시 짜자고 했다 — 고구려 · 신라 · 백제 / 임진왜란 / 지원 언어 나라들의 「셋이 겨룬 때」 / 지금 생각해 둔 날들 / 스포츠는 큰 대회가 있을 때만 / 수능 · 근로자의 날은 다시 검토. 결정판 <code>Design/시즌패스_의상틀_다시짜기.html</code>에서 고른 것:</p>
 <table>
@@ -221,7 +225,7 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 <li><b>그 시대 컬렉션의 카드 칸에 실제로 나오는 장수</b>만. 열전(시대 8) 컬렉션에만 나오는 넷(정보 · 주태 · 능통 · 학맹)은 <b>열전 이야기가 일어난 시대</b>로 옮겼다(셈은 「옮긴 시대 또는 열전 컬렉션에 나오는가」로 본다).</li>
 <li><b>한 장수는 한 시대에만</b> — 열전이 없어져 예외가 없다. 여러 시대에 나오는 장수는 이야기가 가장 굵은 시대로.</li>
 <li><b>S · A · B · C · D가 시대마다 적어도 하나</b> — 칸에 「시대 카드 D · C · B · A · S」가 있어서. C · D가 한 명이면 그 칸은 그 장수, 둘이면(② 고순 · 학맹 / 미축 · 한섬) 지정권.</li>
-<li><b>명단 = 그 시즌의 주인공</b> — 패스의 시대 카드 · 시대 부대 ×1.5 · 예고 그림에 서는 사람들(12 ~ 16명). 의상은 260명 전원이 입는다(3차 · §7).</li>
+<li><b>명단 = 그 시즌의 주인공</b> — 패스의 시대 카드 · 시대 부대 ×1.5 · 예고 그림에 서는 사람들(12 ~ 16명). 의상은 E · S · A · B급 126명 전원과 <b>그 시즌 명단의 C · D급</b>이 입는다(12-26 결정 18 · §7-5) — 명단 밖 C · D는 옷이 없다.</li>
 </ol>
 
 <h3>3-2. 일곱 명단 <small><span class="b new">옮김</span> = 열전에서 흩은 장수 · <span class="b warn">바꿈</span> = 2차 기획자 지정</small></h3>
@@ -236,7 +240,7 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 <tr><td>⑥ 이릉 · 남정</td><td>유비 · 육손 · 조운 <span class="b new">옮김</span> · 감녕 <span class="b new">옮김</span></td><td>관흥 · 장포 · 마량 · 사마가 · 오란</td><td>주연 · 황권 · 축융</td><td>조비</td><td>양임</td><td class="c">14</td><td>이릉대전 · 아버지의 원수 · 칠종칠금. <b>조운</b> — 남정 · 한중 · <b>감녕</b> — 이릉에서 사마가의 화살에(연의). S가 둘뿐이던 시대를 채움</td></tr>
 <tr><td>⑦ 북벌</td><td>사마의 · 강유 · 장합</td><td>위연 · 사마사 · 사마소 · 학소</td><td>마속 · 왕평 · 마대 · 비위</td><td>마충</td><td>유선</td><td class="c">13</td><td>사마의 ×4 · 강유 ×3 · 오장원 · 고평릉의 사마 부자 · 읍참마속. 제갈량은 ④에</td></tr>
 </tbody></table>
-<p class="small">합: 96명이 겹치지 않는다 · S 30명 전원(셈 확인). 뺀 장수: 조성 · 채중. 명단 밖 장수(맹달 · 장임 · 장로 · 주창 · 순유 · 조식 · 장송 · 염포 · 이명 …, 헌제 빼고 163명)도 의상은 함께 그린다(3차 — 260명 전원). 명단 밖이라 빠지는 것은 패스의 시대 카드 · 시대 부대 몫뿐이다.</p>
+<p class="small">합: 96명이 겹치지 않는다 · S 30명 전원(셈 확인). 뺀 장수: 조성 · 채중. 명단 밖 장수(맹달 · 장임 · 장로 · 주창 · 순유 · 조식 · 장송 · 염포 · 이명 …, 헌제 빼고 163명)도 E · S · A · B급이면 의상을 함께 그린다. <b>명단 밖 C · D급 118명은 옷이 없다</b>(12-26 결정 18 — 3차의 「260명 전원」을 갈음). 명단 밖 E · S · A · B가 빠지는 것은 패스의 시대 카드 · 시대 부대 몫뿐이다.</p>
 
 <!-- ───────────── 4 -->
 <h2 id="track">4. 칸 20 보상 표 <small>기획자 표 그대로 — 시즌마다 같은 틀, 「시대 · 시즌」이 붙은 것만 바뀐다</small></h2>
@@ -435,6 +439,7 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 <li>장수 상세(<code>OfficerDetailModal</code>)의 <b>꼬마 그림 판 왼쪽 위에 아이콘 하나</b>(옷걸이). 누르면 판 위에 옷장이 열린다.</li>
 <li><b>한 화면에 2 × 2</b> — 네 칸씩, 판 가운데 위아래 <b>꺾쇠(<code>PageArrow</code>)로 쪽을 넘긴다</b>(기획자 5차). 쪽은 줄기대로: <b>1쪽 기본 옷 + 평행 삼국 셋 · 2쪽 오늘의 날 넷 · 3쪽 특별 대회</b>. 갈래가 늘면 그 줄기 뒤에 쪽이 는다.</li>
 <li>열리지 않은 칸은 실루엣. 지금 시즌의 칸이 비어 있으면 「이 장수의 카드를 얻으면 열림」. 처음 열 때는 지금 입은 옷이 있는 쪽을 연다.</li>
+<li><b>옷이 없는 갈래는 칸을 세우지 않는다</b>(12-26 결정 18) — E · S · A · B급은 언제나 여덟 칸(위 표). <b>명단의 C · D급</b>은 그 사람 몫으로 그려진 갈래만 칸이 서고 앞으로 당긴다(첫 해에는 기본 + 한 칸 — 해마다 순환으로 늘어난다, §7-5). <b>명단 밖 C · D급 118명</b>은 옷이 없으니 <b>옷걸이 아이콘을 띄우지 않는다</b>. 「언제 열리나」 실루엣은 그 사람의 옷이 이번 시즌에 있을 때만.</li>
 <li>입은 의상은 판 위 꼬마 · 메뉴의 움직이는 장수 그림(액션 시트)에 보인다. 초상 · 수묵 · 얼굴 띠 · 전투 능력치는 그대로. 남의 의상은 상대 화면 · 방어 기록 리플레이에도 보인다(결정 27).</li>
 </ul>
 </div>
@@ -454,12 +459,12 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 </div>
 </div>
 
-<h3>7-2. 얻는 길 — 시즌 동안 그 장수의 카드를 얻으면, 카드로만 <small>명단 무관 — 확정</small></h3>
+<h3>7-2. 얻는 길 — 시즌 동안 그 장수의 카드를 얻으면, 카드로만 <small>옷이 있는 장수만 — 12-26 결정 18</small></h3>
 <table>
 <thead><tr><th>길</th><th>열리는 것</th><th>메모</th></tr></thead>
 <tbody>
-<tr><td>장수 모집(가챠)</td><td>어느 장수든 — 새 장수든 여분 카드든</td><td>S · A · B는 주로 이 길. 의상이 「확률형」이 되므로 모집 확률 공개 화면에 한 줄(「시즌 동안 뽑은 장수는 그 시즌 의상이 함께 열립니다」)</td></tr>
-<tr><td>전투 승리 보상 카드</td><td>어느 장수의 카드든</td><td>보상 카드는 <b>이미 가진 장수</b>의 카드가 대부분이라, 이미 가진 장수의 의상은 판을 뛰면 저절로 열린다. 안 가진 B · C · D는 새 장수 칸(B · C · D)에서</td></tr>
+<tr><td>장수 모집(가챠)</td><td>그 시즌 옷이 있는 장수 — E · S · A · B는 누구든, C · D는 그 시즌 명단만. 새 장수든 여분 카드든</td><td>S · A · B는 주로 이 길. 의상이 「확률형」이 되므로 모집 확률 공개 화면에 한 줄(「시즌 동안 뽑은 장수는 그 시즌 의상이 함께 열립니다」)</td></tr>
+<tr><td>전투 승리 보상 카드</td><td>같은 규칙(옷이 있는 장수만)</td><td>보상 카드는 <b>이미 가진 장수</b>의 카드가 대부분이라, 이미 가진 장수의 의상은 판을 뛰면 저절로 열린다. 안 가진 B · C · D는 새 장수 칸(B · C · D)에서. <b>명단 밖 C · D의 카드는 의상을 안 연다</b>(그 사람의 옷이 없다)</td></tr>
 <tr><td>시즌 패스 칸</td><td>시대 카드 D · C · B · A(무료) · B · A · S · 헌제(유료)</td><td>지정권은 시즌 안에 고른 것만 연다</td></tr>
 </tbody></table>
 <ul>
@@ -468,7 +473,7 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 </ul>
 
 <h3>7-3. 옷장이 차는 길</h3>
-<p>의상은 장수 260명 전원을 <b>갈래마다 한 번</b> 그리고, 그 갈래가 다시 설 때마다 다시 쓴다. 날 넷 · 평행 삼국 셋은 해마다 서므로 부지런한 사람은 <b>한 해에 1 · 2쪽이 찬다</b>. 특별 대회는 대회 해에만. 순환(§2-3)이 해마다 바꾸는 것은 그 시즌의 <b>주인공(명단)</b> — 패스 시대 카드 · 시대 부대 · 예고 그림이다.</p>
+<p>의상은 <b>E · S · A · B급 126명 전원</b>을 갈래마다 한 번 그리고, 그 갈래가 다시 설 때마다 다시 쓴다. C · D급은 <b>그 시즌 명단의 주인공만</b>이다(§7-5). 날 넷 · 평행 삼국 셋은 해마다 서므로 부지런한 사람은 <b>한 해에 1 · 2쪽이 찬다</b>. 특별 대회는 대회 해에만. 순환(§2-3)이 해마다 바꾸는 것은 그 시즌의 <b>주인공(명단)</b> — 패스 시대 카드 · 시대 부대 · 예고 그림이다.</p>
 
 <h3>7-4. 평행 삼국 — 진영 짝 <span class="b new">5차</span> <small>위 · 촉 · 오가 세 나라 옷, 그 밖은 가까운 쪽 + 지금 진영 색</small></h3>
 <table>
@@ -484,25 +489,27 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 </tbody></table>
 <p class="small">진영 색은 모든 갈래에 같이 쓴다 — 같은 나라 옷을 입어도 판 위에서 진영이 갈린다. 기획자가 짝을 바꾸고 싶으면 이 표 한 장만 고치면 된다(공통 문장은 나라마다 한 벌).</p>
 
-<h3>7-5. 그림 양 — 갈래마다 260벌</h3>
+<h3>7-5. 그림 양 — E · S · A · B 126명 + 그 시즌 명단의 C · D <span class="b new">12-26 결정 18</span></h3>
+<p>3차의 「260명 전원」을 갈음한다. <b>E · S · A · B급 126명</b>(E 1 · S 30 · A 40 · B 55)은 모든 갈래에 전원. <b>C · D급</b>(134명)은 <b>그 시즌 시대 명단에 든 사람만</b> — 시대마다 2 ~ 4명(① 공손찬 · 서영 / ② 고순 · 학맹 · 미축 · 한섬 / ③ 원소 · 허유 / ④ 장윤 · 유기 / ⑤ 우금 · 미방 / ⑥ 조비 · 양임 / ⑦ 마충 · 유선, 합 16명) + 밸런타인 손님 이명(C). 명단 밖 C · D 118명은 옷이 없다.</p>
 <table>
 <thead><tr><th>한 벌에</th><th>무엇</th><th>어떻게</th></tr></thead>
 <tbody>
 <tr><td>① 액션 시트 원본</td><td>다섯 자세 띠 한 장: 대기 · 이동 · 공격 · 책략(명상) · 피격</td><td>Gemini에 지금 그 장수의 띠를 참고 그림으로 붙이고 옷만 바꾼다(§7-6). 바탕 단색 마젠타(그림 세션 확정)</td></tr>
-<tr><td>② 꼬마 애니 사이 칸</td><td>Gemini 요청 다섯(평상 · 쓰러짐 · 걸음 · 공격 · 마법)</td><td>지금 260명과 같은 절차 — 참고 그림만 ①의 새 띠. 없으면 다섯 자세 되풀이로 물러나니 ①만 있어도 입을 수 있다</td></tr>
+<tr><td>② 꼬마 애니 사이 칸</td><td>Gemini 요청 다섯(평상 · 쓰러짐 · 걸음 · 공격 · 마법)</td><td>지금 기본 옷 260명과 같은 절차 — 참고 그림만 ①의 새 띠. 없으면 다섯 자세 되풀이로 물러나니 ①만 있어도 입을 수 있다</td></tr>
 </tbody></table>
 <table>
 <thead><tr><th>갈래(처음 서는 시즌)</th><th>줄기</th><th>그 시즌 주인공</th><th class="n">① 띠</th><th class="n">② 요청</th><th class="n">아이템 그림</th><th>그림 마감(한 달 전)</th></tr></thead>
 <tbody>
-<tr class="star"><td><b>한국 삼국</b>(2027-04-04 첫 시즌)</td><td>① 평행 삼국</td><td>③ 13 + 헌제</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td><b>2027-03-04</b></td></tr>
-<tr><td>세 왕국 전쟁(2027-05-23)</td><td>① 평행 삼국</td><td>④ 14</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>4/23</td></tr>
-<tr><td>여름휴가(2027-07-11)</td><td>② 날</td><td>⑤ 14</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>6/11</td></tr>
-<tr><td>한가위 · 한복(2027-09-05)</td><td>② 날</td><td>⑥ 14</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>8/5 · 그림 세션이 받은 새해 한복 시험 그림(고순 · 관우 · 하후돈)을 그대로 쓴다</td></tr>
-<tr><td>전국 세 영걸(2027-10-18)</td><td>① 평행 삼국</td><td>⑦ 13</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>9/18</td></tr>
-<tr><td>크리스마스(2027-12-06)</td><td>② 날</td><td>① 12</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>11/6</td></tr>
-<tr><td>밸런타인(2028-02-14)</td><td>② 날</td><td>③ 13 + 이명 · 축융</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>2028-01-14</td></tr>
-<tr><td>스포츠(2028-07-04 첫 특별 대회)</td><td>③ 대회</td><td>⑥ 14</td><td class="n">260</td><td class="n">1,300</td><td class="n">4</td><td>2028-06-04 · 그림 세션의 스포츠 작업판을 그때 다시 연다</td></tr>
-<tr><td><b>합(여덟 갈래)</b></td><td></td><td></td><td class="n"><b>2,080</b></td><td class="n"><b>10,400</b></td><td class="n"><b>32</b></td><td>그 뒤 새 그림은 새 갈래를 더할 때만</td></tr>
+<tr class="star"><td><b>한국 삼국</b>(2027-04-04 첫 시즌)</td><td>① 평행 삼국</td><td>③ 13 + 헌제</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td><b>2027-03-04</b></td></tr>
+<tr><td>세 왕국 전쟁(2027-05-23)</td><td>① 평행 삼국</td><td>④ 14</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td>4/23</td></tr>
+<tr><td>여름휴가(2027-07-11)</td><td>② 날</td><td>⑤ 14</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td>6/11</td></tr>
+<tr><td>한가위 · 한복(2027-09-05)</td><td>② 날</td><td>⑥ 14</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td>8/5 · 그림 세션이 받은 새해 한복 시험 그림(고순 · 관우 · 하후돈)을 그대로 쓴다</td></tr>
+<tr><td>전국 세 영걸(2027-10-18)</td><td>① 평행 삼국</td><td>⑦ 13</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td>9/18</td></tr>
+<tr><td>크리스마스(2027-12-06)</td><td>② 날</td><td>① 12</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td>11/6</td></tr>
+<tr><td>밸런타인(2028-02-14)</td><td>② 날</td><td>③ 13 + 이명 · 축융</td><td class="n">129</td><td class="n">645</td><td class="n">4</td><td>2028-01-14</td></tr>
+<tr><td>스포츠(2028-07-04 첫 특별 대회)</td><td>③ 대회</td><td>⑥ 14</td><td class="n">128</td><td class="n">640</td><td class="n">4</td><td>2028-06-04 · 그림 세션의 스포츠 작업판을 그때 다시 연다</td></tr>
+<tr><td><b>합(여덟 갈래, 첫 번)</b></td><td></td><td></td><td class="n"><b>1,025</b></td><td class="n"><b>5,125</b></td><td class="n"><b>32</b></td><td>2,080(3차 260명 전원)의 절반 남짓</td></tr>
+<tr><td>그 뒤 해마다</td><td></td><td>순환으로 새 시대가 그 갈래 주인공이 됨</td><td class="n">2 ~ 4</td><td class="n">10 ~ 20</td><td class="n">—</td><td>시즌마다 그 해 명단의 C · D 중 그 갈래 옷이 아직 없는 사람만, 같은 마감(한 달 전)에. 일곱 해(2034)면 명단 C · D 16명이 모든 갈래를 입어 갈래마다 142벌(밸런타인 143)이 된다</td></tr>
 </tbody></table>
 
 <h3>7-6. 첫 시즌(③ 관도 × 한국 삼국) — Gemini 프롬프트 <small>마감 2027-03-04</small></h3>
@@ -541,8 +548,8 @@ Background: one flat solid pure magenta (#FF00FF) filling the whole image, compl
 <tr><td>허유 D</td><td>한쪽은 노랑 한쪽은 남색 두루마기 — 편을 바꾸는 중</td><td><code>a Goguryeo official's robe that is golden yellow on one side and navy blue on the other, split down the middle — he is switching sides</code></td></tr>
 <tr><td>헌제 E</td><td>신라 어린 왕 — 너무 큰 금관 · 흰 비단</td><td><code>a Silla boy king's outfit: a cream white silk robe and a golden Silla crown with dangling jade ornaments that is much too big for him</code></td></tr>
 </tbody></table>
-<p class="small">③ 관도의 주인공은 조조군 셋 · 원소군 아홉 · 유비군 하나(관우) · 황제(헌제)라 고구려가 많다 — 진영 짝(§7-4) 그대로다. 오(신라)는 공통 문장으로 260명 안에 선다.</p>
-<h4>{OUTFIT} — 나머지 246명: 나라 공통 문장 + 진영 색(§7-4)</h4>
+<p class="small">③ 관도의 주인공은 조조군 셋 · 원소군 아홉 · 유비군 하나(관우) · 황제(헌제)라 고구려가 많다 — 진영 짝(§7-4) 그대로다. 오(신라)는 공통 문장으로 선다.</p>
+<h4>{OUTFIT} — 나머지 114명(E · S · A · B 중 주인공이 아닌 사람): 나라 공통 문장 + 진영 색(§7-4)</h4>
 <pre>고구려(위 · 원소 · 원술 · 여포 · 동탁) = a Goguryeo warrior's outfit: {COLOR} lamellar armor over a polka-dot jacket
   and wide trousers tied at the ankles, a small hat with two tall feathers
 백제(촉 · 유장 · 유표 · 장로)        = a Baekje noble's outfit: a {COLOR} silk robe with wide sleeves over light lamellar armor,
@@ -567,7 +574,7 @@ Background: one flat solid pure magenta (#FF00FF) filling the whole image, compl
 도쿠가와(오 쪽)   = a Sengoku warlord's outfit in a sturdy style: plain {COLOR} lacquered armor, a modest helmet,
   a folding war fan tucked in the belt and a very patient, calm face</pre>
 <h3>7-8. 미리 써 둔 것 <small>밸런타인(2028-02, 마감 2028-01-14) · 스포츠(첫 특별 대회 2028-07, 마감 2028-06-04)</small></h3>
-<details><summary>펼치기 — ② 명단 16명 + 헌제의 개별 문장(3차 때 첫 시즌용으로 썼던 것. 260명 전원이 입으므로 이 열일곱 줄은 그대로 쓴다) + 공통 문장</summary>
+<details><summary>펼치기 — ② 명단 16명 + 헌제의 개별 문장(3차 때 첫 시즌용으로 썼던 것. 그 시대가 밸런타인에 서는 해에 쓴다 — C · D 몫은 그 해의 명단 주인공일 때만) + 공통 문장</summary>
 <table>
 <thead><tr><th>장수</th><th>{OUTFIT}에 넣을 문장</th></tr></thead>
 <tbody>
@@ -613,7 +620,7 @@ holding a ribbon-wrapped box of chocolates</pre>
 <tr><td>허유 D</td><td>반은 노랑 반은 남색인 유니폼 — 이적 중</td><td><code>a sports jersey that is half golden yellow and half navy blue, split down the middle — he is changing teams mid-game</code></td></tr>
 <tr><td>헌제 E</td><td>시구자 — 흰 정장 · 너무 큰 야구 모자</td><td><code>a white suit with a baseball cap that is much too big for him, about to throw the ceremonial first pitch, nervous</code></td></tr>
 </tbody></table>
-<h4>{OUTFIT} — 나머지 246명: 공통 문장 + 진영 색</h4>
+<h4>{OUTFIT} — 나머지(E · S · A · B 중 주인공이 아닌 사람): 공통 문장 + 진영 색</h4>
 <pre>{OUTFIT} = a sports outfit: a {COLOR} team jersey with only a plain number on the back,
 matching shorts, sneakers and a sweat headband</pre>
 <table>
@@ -627,7 +634,7 @@ matching shorts, sneakers and a sweat headband</pre>
 <tr><td>유장군 · 유표군 · 장로군</td><td class="n">42</td><td><code>teal</code></td></tr>
 <tr><td>그 밖(무소속 · 마등 · 공손찬 · 도겸 · 공융 · 황제)</td><td class="n">41</td><td><code>cream white</code></td></tr>
 </tbody></table>
-<p class="small">명 수는 260명 전체. 진영 색은 모든 갈래에 같이 쓴다 — 판 위에서 같은 진영이 한눈에 묶인다. ② 꼬마 애니 사이 칸은 지금 쓰는 다섯 요청 틀(<code>tools/build_anim_prompts.py</code>) 그대로 — 참고 그림만 ①의 새 띠(메모리 <code>stand-anim-gemini</code>). 260명 × 다섯 요청을 한 번에 뽑는 것은 ⑦ 의상 세션이 그 도구에 「갈래 · 진영 색」 인자를 더해 만든다.</p>
+<p class="small">명 수는 진영의 전체 인원(그림은 그 가운데 E · S · A · B + 그 시즌 명단의 C · D만 — 결정 18). 진영 색은 모든 갈래에 같이 쓴다 — 판 위에서 같은 진영이 한눈에 묶인다. ② 꼬마 애니 사이 칸은 지금 쓰는 다섯 요청 틀(<code>tools/build_anim_prompts.py</code>) 그대로 — 참고 그림만 ①의 새 띠(메모리 <code>stand-anim-gemini</code>). 갈래 한 벌(128 ~ 130명) × 다섯 요청을 한 번에 뽑는 것은 ⑦ 의상 세션이 그 도구에 「갈래 · 진영 색」 인자를 더해 만든다.</p>
 </details>
 
 <!-- ───────────── 8 -->
@@ -637,7 +644,7 @@ matching shorts, sneakers and a sweat headband</pre>
 <tbody>
 <tr><td>시즌 표</td><td>코드의 상수 — 자리 일곱(의상 갈래 · 날짜 — §2-1, 대회 해에는 4번 자리가 스포츠) + 해마다의 여는 · 닫는 시각(UTC). <b>시대는 적지 않고 규칙으로 낸다</b>(<code>eraAt(year, slot)</code> — 해마다 한 칸 민다, 셈과 같은 꼴). 칸 점수는 <code>50 × 날 수 ÷ 7</code>. 명단(S ~ D)은 시대마다 한 벌. 밸런타인 자리는 무료 7칸 = 이명 · 유료 2칸 = 축융 고정</td></tr>
 <tr><td>계정</td><td><code>pass: { season, points, day, dayPts, week, wins, days, era, claimedFree[], claimedPaid[], paid, tickets[] }</code> — 서버 소유 · <code>migrateProfile()</code>에도 더한다. 지정권(<code>tickets</code>)은 시즌이 바뀌어도 남고, <b>어느 시즌 것인지</b>도 적는다. 유료를 사는 순간 점수로 닿은 유료 칸을 한꺼번에 준다</td></tr>
-<tr><td>의상</td><td>계정 <code>skins: { owned: {장수id: 의상갈래[]}, worn: {장수id: 의상갈래} }</code> — 서버 소유. 여는 자리는 카드가 계정에 들어오는 자리 하나(모집 · 전투 보상 · 패스 지정권 · 우편) — 「그 시각에 시즌이 열려 있는가」 → 그 시즌 갈래를 그 장수에게(명단 무관 · 3차). 그림이 아직 없는 장수도 열린 기록은 남긴다. 갈래는 여덟(평행 삼국 셋 · 날 넷 · 스포츠), 옷장은 줄기마다 2 × 2 쪽(§7-1). <code>artKey(officerId, skin)</code>는 액션 시트 · 꼬마 애니만 <code>{장수id}@{갈래}</code>를 찾는다</td></tr>
+<tr><td>의상</td><td>계정 <code>skins: { owned: {장수id: 의상갈래[]}, worn: {장수id: 의상갈래} }</code> — 서버 소유. 여는 자리는 카드가 계정에 들어오는 자리 하나(모집 · 전투 보상 · 패스 지정권 · 우편) — 「그 시각에 시즌이 열려 있는가」 → 그 시즌 갈래를 그 장수에게 — <b>그 장수의 그 갈래 옷이 있을 때만</b>(E · S · A · B는 언제나, C · D는 그 시즌 명단일 때 — 12-26 결정 18). 옷이 있는지는 「갈래 × 등급 × 그 시즌 명단」 규칙으로 내고 그림 파일로 판정하지 않는다(그림이 늦어도 열린 기록은 남긴다). 옷장 칸 · 아이콘도 같은 규칙(§7-1). 갈래는 여덟(평행 삼국 셋 · 날 넷 · 스포츠), 옷장은 줄기마다 2 × 2 쪽(§7-1). <code>artKey(officerId, skin)</code>는 액션 시트 · 꼬마 애니만 <code>{장수id}@{갈래}</code>를 찾는다</td></tr>
 <tr><td>시즌 아이템</td><td><code>marketItems</code>와 같은 꼴 + <code>season: 갈래</code>. 장터 목록은 그 시즌에만 마지막 쪽에, 하루 첫 승리 후보에서는 뺀다. 낱개 추적표 <code>ORIGIN_OF</code>에 <code>pass</code> · <code>BUY_ROUTES</code>에 시즌 구매</td></tr>
 <tr><td>엔진</td><td>§6-2 — 성별 칸(<code>female</code>) · 쓰는 사람 조건 · 조종 지속 · 줄 위 한 명(야구공은 2028 전까지). <code>rooted</code> · <code>regen</code>은 수능 아이템과 함께 보관(5차). 판의 결과가 바뀌므로 <code>ENGINE_REVISION</code>을 올릴지 황금 재생으로 본다(새 아이템만 쓰는 것이면 옛 판은 그대로)</td></tr>
 <tr><td>장부 · 지급</td><td>칸 받기 = 새 쓰기 라우트 → <code>ACTION_SOURCES</code>(카드 · 자재 · 철조망 · 군량 · 아이템 · 병기) · <code>GRANT_SOURCES</code> · 장부 ref <code>pass:{season}:{칸}:{free|paid}</code></td></tr>
@@ -648,7 +655,7 @@ matching shorts, sneakers and a sweat headband</pre>
 <!-- ───────────── 9 -->
 <h2 id="decide">9. 결정 — 모두 정해짐 <small>2026-12-20 1 ~ 4차 · 12-25 5차(의상 틀)</small></h2>
 <div class="key"><b>5차 확정(12-25)</b> — 의상은 <b>세 줄기</b>(① 평행 삼국 · ② 오늘의 날 · ③ 특별 대회) · 평행 삼국은 <b>한국 삼국 · 세 왕국 전쟁 · 전국 세 영걸</b> · 옷은 <b>진영 짝</b>(위 · 촉 · 오가 세 나라 옷, 그 밖은 가까운 쪽 + 진영 색 — §7-4) · <b>한 해 일곱 시즌</b>(2/14 밸런타인 · 4/4 한국 삼국 · 5/23 세 왕국 · 7/11 여름휴가 · 9/5 한가위 · 10/18 전국 · 12/6 ~ 1/2 크리스마스, 모두 4주 안팎 · 쉼 2주 이상 = 다음 시즌 홍보 · 1월 6주 긴 쉼) · <b>수능 · 근로자의 날은 뺀다</b>(의상 · 아이템 보관) · 스포츠는 <b>큰 대회 해에만 그해 여름휴가 자리를 대신</b>(2028 · 2030, 7/4 ~ 7/31) · <b>첫 시즌 2027-04-04 ③ 관도 × 한국 삼국</b>(그림 마감 2027-03-04) · 시대 순환은 <b>해마다 한 칸 민다</b>(<code>eraAt</code>) · 옷장은 <b>꼬마 판 왼쪽 위 아이콘 → 한 화면 2 × 2 · 꺾쇠로 쪽 넘김</b>(1쪽 기본 + 평행 삼국 · 2쪽 오늘의 날 · 3쪽 특별 대회) · 한복은 한가위로(새해 시즌 없음 · 1/1은 크리스마스 시즌 안) · 9월 「두 번째 기회」 없음 · 시즌 아이템 32종(갈래 일곱 × 넷 + 스포츠 넷).</div>
-<div class="key"><b>1 ~ 4차 확정(12-20) 중 그대로 선 것</b> — 칸 20(기획자 표) · 칸 점수 50 × 날 수 ÷ 7 · 하루 상한 150 · 주간 과제 셋 · 출시 2027-02-24(출시 뒤 예고) · 열전 없음 · 한 장수 한 시대(명단 96명) · <b>의상 그림 260명 전원</b>(기획자가 마감에 맞춰) · <b>시즌 동안 어느 장수든 카드를 얻으면 그 시즌 의상</b> · 의상은 카드로만 · 시즌 뒤 고른 지정권은 의상 안 엶 · 헌제는 시즌마다 그 시즌 의상 · 지정권은 시즌 뒤에도 남음 · <b>해마다 밸런타인만 무료 C = 이명 · 유료 B = 축융</b> · 유료 전투 아이템 Lv3 ~ 5 18종 · 연애편지 판정 없이 1일 · 야구공은 Rock처럼 앞에서 막힘 · 시장 Lv1이면 패스 아이템 받기 미룸 · 시대 깃발 · 근현대 군복 없음 · 그림은 기획자가 시즌 한 달 전 Gemini로 · 패스 US$6.99 또는 금화 130(결정 21) · 헌제는 유료 17칸.
+<div class="key"><b>1 ~ 4차 확정(12-20) 중 그대로 선 것</b> — 칸 20(기획자 표) · 칸 점수 50 × 날 수 ÷ 7 · 하루 상한 150 · 주간 과제 셋 · 출시 2027-02-24(출시 뒤 예고) · 열전 없음 · 한 장수 한 시대(명단 96명) · <b>의상 그림은 E · S · A · B 126명 전원 + 그 시즌 명단의 C · D</b>(12-26 결정 18 — 3차의 「260명 전원」을 갈음) · <b>시즌 동안 옷이 있는 장수의 카드를 얻으면 그 시즌 의상</b> · 의상은 카드로만 · 시즌 뒤 고른 지정권은 의상 안 엶 · 헌제는 시즌마다 그 시즌 의상 · 지정권은 시즌 뒤에도 남음 · <b>해마다 밸런타인만 무료 C = 이명 · 유료 B = 축융</b> · 유료 전투 아이템 Lv3 ~ 5 18종 · 연애편지 판정 없이 1일 · 야구공은 Rock처럼 앞에서 막힘 · 시장 Lv1이면 패스 아이템 받기 미룸 · 시대 깃발 · 근현대 군복 없음 · 그림은 기획자가 시즌 한 달 전 Gemini로 · 패스 US$6.99 또는 금화 130(결정 21) · 헌제는 유료 17칸.
 <span class="small">5차로 낡은 것: 「첫 시즌 2027-04-01 ③ × 스포츠」 · 「시즌 여덟(2월 29일 · 수능 날 닫힘)」 · 「일곱 시대가 여덟 시즌을 끊기지 않고 돈다」 · 「의상 일곱 갈래 · 옷장 2 × 4」 · 「스포츠 두 번째는 두 번째 기회」 · 「시즌 아이템 28종(수능 · 근로자 포함)」.</span></div>
 <p><b>마스터 결정 판(12-20, 로드맵 §1)에서 ①에 닿는 것</b> — 결정 26: 3명 부대의 군량은 그대로 둔다(정할 것 13 닫힘) · 결정 27: 남의 의상은 상대 화면 · 방어 기록 리플레이에도 보인다.</p>
 <h3>9-1. 결정이 아니라 일로 넘기는 것</h3>
@@ -659,7 +666,7 @@ matching shorts, sneakers and a sweat headband</pre>
 <tr><td>옷장(아이콘 · 2 × 2 쪽 · 꺾쇠) · 의상 해금 · <code>artKey</code> 의상 · 의상을 굽는 길이 갈래 여덟을 받게</td><td>⑦ 의상</td></tr>
 <tr><td>평행 삼국 공통 문장 · 진영 짝(§7-4)을 작업판에 · 첫 작업판 = 한국 삼국(마감 2027-03-04) · 새해 한복 시험 그림은 한가위로 · 스포츠 작업판은 2028까지 보관</td><td>시즌패스 그림 세션</td></tr>
 <tr><td>로드맵 §1 결정 4 · 6 · 16 · 18을 5차로 · ⑥ · ⑦ 프롬프트 · 그림 인계 §8 · §9 — 바꿀 말은 <code>history/2026-12-25_시즌패스_의상틀_다시짜기.md</code> §4</td><td>마스터</td></tr>
-<tr><td>그림 — 한국 삼국 260벌 2027-03-04, 그 뒤 §7-5 마감대로</td><td>기획자(Gemini)</td></tr>
+<tr><td>그림 — 한국 삼국 128벌 2027-03-04, 그 뒤 §7-5 마감대로(해마다 순환으로 새 명단 C · D 2 ~ 4벌씩 더)</td><td>기획자(Gemini)</td></tr>
 </tbody></table>
 <h2 id="fb-all">10. 그 밖의 의견</h2>
 
