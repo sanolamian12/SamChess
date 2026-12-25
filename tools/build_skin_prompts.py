@@ -2,10 +2,12 @@
 # -*- coding: utf-8 -*-
 """시즌 패스 의상 — 갈래 하나의 Gemini 작업판(액션 시트 260벌)을 만든다 (2026-12-20).
 
-    python tools/build_skin_prompts.py [스포츠] [--only 관우] [--no-ref]
+    python tools/build_skin_prompts.py [한국삼국] [--only 관우] [--no-ref]    # 폴더 이름 = SKINS의 열쇠
 
 기획의 정본은 `Design/시즌패스_기획.html` §7(의상), 이 세션의 인계는 `Design/시즌패스_그림_인계.md`.
-옷 문장(주인공 개별 · 나머지 공통 + 진영 색)은 그 문서 §7-5 · §7-6을 옮긴 것이다 — **고칠 때는 둘 다.**
+옷 문장(주인공 개별 · 나머지 공통 + 진영 색)은 그 문서 §7-6 ~ §7-8을 옮긴 것이다 — **고칠 때는 둘 다.**
+**평행 삼국**(한국 삼국 · 세 왕국 전쟁 · 전국 세 영걸, 2026-12-25 5차)은 공통 문장이 **나라마다 한 벌**이고, 장수가 어느 나라 옷을
+입는지는 진영 → 위 · 촉 · 오 쪽 표(`SIDE_OF`, 기획 문서 §7-4)가 정한다. 이벤트 줄도 갈래마다(`EVENT_HOLIDAY` · `EVENT_HISTORY`).
 
 | 입력 | 쓰임 |
 |---|---|
@@ -64,16 +66,28 @@ BG_LINE = ("Background: one flat solid pure magenta (#FF00FF) filling the whole 
 
 # ───────────────────────────── 갈래 id ─────────────────────────────
 # 그림 규약의 정본(⑦ 의상 세션이 계정 · artKey에 쓴다 — Design/시즌패스_그림_인계.md §8).
-# 차례 = 옷장 2 × 4의 둘째 칸부터(첫 칸은 기본 옷, 기획 문서 §7-1). 폴더 이름(사람이 보는 것) → id(코드 · 파일 이름).
+# 폴더 이름(사람이 보는 것) → id(코드 · 파일 이름). 차례 = 옷장 쪽 차례(기획 문서 §7-1, 12-25 5차):
+# 1쪽 기본 + 평행 삼국 셋 · 2쪽 오늘의 날 넷 · 3쪽 특별 대회. 새해한복(newyear) · 근로자의날(labor) · 수능(exam)은 12-25에 시즌에서 빠졌다.
 SKIN_IDS = {
-    "새해한복": "newyear",
+    "한국삼국": "samguk",
+    "세왕국전쟁": "britain",
+    "전국세영걸": "sengoku",
     "밸런타인": "valentine",
-    "스포츠": "sports",
-    "근로자의날": "labor",
     "여름휴가": "summer",
-    "수능": "exam",
+    "한가위": "hangawi",
     "크리스마스": "winter",
+    "스포츠": "sports",
 }
+
+# ───────────────────────────── 평행 삼국의 나라 ─────────────────────────────
+# 진영 짝(기획 문서 §7-4, 12-25 기획자) — 위 · 촉 · 오 쪽. 나라는 갈래마다 SKINS[…]["nations"]가 정한다.
+# 짝을 바꾸려면 이 표 한 장만 고친다. 표에 없는 진영(무소속 · 마등 · 공손찬 · 도겸 · 공융 · 황제)은 오 쪽(116 · 72 · 72로 고르게).
+SIDE_OF = {
+    "조조군": "wei", "원소군": "wei", "원술군": "wei", "여포군": "wei", "동탁군": "wei",
+    "유비군": "shu", "유장군": "shu", "유표군": "shu", "장로군": "shu",
+    "손권군": "wu",
+}
+OTHER_SIDE = "wu"
 
 # ───────────────────────────── 진영 색 ─────────────────────────────
 # 문서 §7-5 표. 모든 갈래가 같이 쓴다 — 판 위에서 같은 진영이 한눈에 묶인다.
@@ -102,19 +116,125 @@ The five panels, left to right: 1 idle stance · 2 walking · 3 attacking with t
 4 casting / meditating (gathering energy in place) · 5 getting hit.
 
 Change only the clothing (and headwear, if the outfit calls for it) to: {OUTFIT}
-The outfit should look cute and a little funny, like a holiday event costume in a mobile game.
-No text, no letters, no logos, no real brand names, no national flags.
+{EVENT}
 
 Layout: one wide horizontal strip (about 5 : 1), five equal panels side by side, each character centered in \
 its panel with the full body from head to feet, a clear empty gap between panels, nothing crossing into a \
 neighbouring panel, no borders between panels.
 {BG}"""
 
+# 날 · 대회 갈래의 이벤트 줄(§7-5 틀 그대로)과 평행 삼국의 줄(12-25 — 실재 민족의 옷이라 우스움은 몸짓 · 소품에서,
+# 국기 · 종교 휘장 · 실제 가문 문장은 그리지 않는다, history 2026-12-25 §3)
+EVENT_HOLIDAY = ("The outfit should look cute and a little funny, like a holiday event costume in a mobile game.\n"
+                 "No text, no letters, no logos, no real brand names, no national flags.")
+EVENT_HISTORY = ("The outfit should look cute and a little funny, like a historical costume event in a mobile game — "
+                 "draw the traditional costume itself carefully and respectfully, with its recognizable details; "
+                 "the humour comes only from the character's pose, expression and props, never from mocking the culture.\n"
+                 "No text, no letters, no logos, no national flags, no religious symbols, no real family crests.")
+
 SKINS = {
+    # ── ① 평행 삼국 ──
+    "한국삼국": {
+        "title": "한국 삼국(고구려 · 백제 · 신라)",
+        "due": "2027-03-04",
+        "season": "③ 관도 × 한국 삼국 (2027-04-04 첫 시즌)",
+        "event": EVENT_HISTORY,
+        # 나라마다 공통 문장 한 벌(기획 문서 §7-6). 신라의 꽃은 「작은 흰 꽃」 — 분홍 꽃이면 마젠타 바탕과 함께 지워진다(12-25 그림 세션)
+        "nations": {
+            "wei": ("고구려", "a Goguryeo warrior's outfit: {COLOR} lamellar armor over a polka-dot jacket and wide trousers "
+                              "tied at the ankles, a small hat with two tall feathers",
+                    "{COLOR} 찰갑 · 점무늬 저고리 · 발목 묶은 바지 · 깃털 두 개 꽂은 모자"),
+            "shu": ("백제", "a Baekje noble's outfit: a {COLOR} silk robe with wide sleeves over light lamellar armor, "
+                            "a hat with a small silver flower ornament",
+                    "{COLOR} 넓은 소매 비단 두루마기 · 가벼운 찰갑 · 은꽃 관식 모자"),
+            "wu": ("신라", "a Silla hwarang youth's outfit: a {COLOR} silk robe with a sash, a hat with dangling golden "
+                           "leaf ornaments, and a small white flower tucked behind one ear",
+                   "{COLOR} 비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 흰 꽃(화랑)"),
+        },
+        # 주인공 = ③ 관도 13 + 헌제 (기획 문서 §7-6, 5차)
+        "heroes": {
+            "관우": ("백제 — 자줏빛 비단 전포 · 은꽃 관식 투구 · 긴 수염 그대로",
+                     "a Baekje general's outfit: a deep purple silk battle robe over forest green lamellar armor, a helmet "
+                     "with a small silver flower ornament, his very long beard flowing proudly"),
+            "장료": ("고구려 — 개마 무사(머리부터 발끝까지 찰갑)",
+                     "a Goguryeo heavy cavalry warrior's outfit: navy blue lamellar armor from head to toe and a plumed "
+                     "helmet, looking fast and fearless"),
+            "곽가": ("고구려 — 무덤 벽화의 점무늬 저고리 귀족 · 술잔",
+                     "a Goguryeo nobleman's navy polka-dot jacket and wide trousers from the old tomb murals, a feather "
+                     "tucked into his small hat, holding a wine cup with a relaxed grin"),
+            "하후돈": ("고구려 — 수렵도의 사냥꾼 · 깃털 두 개 꽂은 모자 · 안대 그대로",
+                     "a Goguryeo hunter's outfit from the old hunting murals: a fitted navy jacket, wide trousers tied at "
+                     "the ankles, a hat with two tall feathers, his eyepatch kept"),
+            "안량": ("고구려 — 노란 찰갑 · 등에 둥근 방패",
+                     "golden yellow Goguryeo lamellar armor with a big round shield strapped to his back, chest puffed out"),
+            "문추": ("고구려 — 노란 갑옷 · 투구에 긴 꿩 깃",
+                     "golden yellow Goguryeo armor with very tall pheasant feathers on the helmet, looking eager for a fight"),
+            "전풍": ("고구려 문관 — 「내 말을 들었어야지」 죽간",
+                     "a Goguryeo scholar-official's golden yellow robe and a tall gauze hat, holding a bamboo scroll of "
+                     "advice that nobody listened to"),
+            "저수": ("고구려 책사 — 강 건너는 길을 그린 작은 지도 · 걱정",
+                     "a Goguryeo strategist's long golden yellow robe, holding a small map of a river crossing, looking worried"),
+            "심배": ("고구려 조정 관리 — 옥 허리띠 · 장부",
+                     "a stiff Goguryeo court official's golden yellow robe with a jade belt, clutching a thick ledger"),
+            "곽도": ("고구려 벽화의 춤꾼 — 너무 신나게",
+                     "a Goguryeo dancer's golden yellow polka-dot outfit from the tomb murals, long sleeves flying, "
+                     "dancing a little too eagerly"),
+            "순우경": ("고구려 창고지기 — 쌀가마니 더미 · 졸음(오소의 군량)",
+                     "a Goguryeo storehouse keeper's plain golden yellow outfit with an apron, carrying a tall stack of "
+                     "rice sacks — guarding the food supply, but a little sleepy"),
+            "원소": ("고구려 왕 — 화려한 노란 두루마기 · 불꽃 장식 관 · 턱이 높다",
+                     "a Goguryeo king's grand golden yellow robe and a tall golden crown-hat with flame-shaped ornaments, "
+                     "chin held very high"),
+            "허유": ("한쪽은 노랑 한쪽은 남색 두루마기 — 편을 바꾸는 중",
+                     "a Goguryeo official's robe that is golden yellow on one side and navy blue on the other, split down "
+                     "the middle — he is switching sides"),
+            "헌제": ("신라 어린 왕 — 너무 큰 금관 · 흰 비단",
+                     "a Silla boy king's outfit: a cream white silk robe and a golden Silla crown with dangling jade "
+                     "ornaments that is much too big for him"),
+        },
+    },
+    "세왕국전쟁": {
+        "title": "세 왕국 전쟁(잉글랜드 · 스코틀랜드 · 아일랜드)",
+        "due": "2027-04-23",
+        "season": "④ × 세 왕국 전쟁 (2027-05-23) · 주인공 문장은 그 시즌 앞에",
+        "event": EVENT_HISTORY,
+        "nations": {   # 기획 문서 §7-7
+            "wei": ("잉글랜드", "an English cavalier's outfit: a {COLOR} doublet with a wide lace collar, tall leather boots "
+                               "and a broad-brimmed hat with a big feather",
+                    "{COLOR} 더블릿 · 넓은 레이스 깃 · 긴 가죽 장화 · 큰 깃털 챙모자"),
+            "shu": ("스코틀랜드", "a Highland Scottish outfit: a {COLOR} tartan kilt with a plaid over one shoulder, a sporran "
+                                 "and a round bonnet",
+                    "{COLOR} 타탄 킬트 · 어깨 격자 천 · 스포란 · 둥근 보닛"),
+            "wu": ("아일랜드", "a 17th-century Irish outfit: a {COLOR} woollen cloak pinned with a big round brooch over a "
+                              "linen shirt, and a small shamrock on the chest",
+                   "{COLOR} 양모 망토 · 큰 둥근 브로치 · 리넨 셔츠 · 가슴에 작은 세잎클로버"),
+        },
+        "heroes": {},
+    },
+    "전국세영걸": {
+        "title": "전국 세 영걸(오다 · 도요토미 · 도쿠가와)",
+        "due": "2027-09-18",
+        "season": "⑦ × 전국 세 영걸 (2027-10-18) · 주인공 문장은 그 시즌 앞에",
+        "event": EVENT_HISTORY,
+        "nations": {   # 기획 문서 §7-7
+            "wei": ("오다", "a Sengoku warlord's outfit in a bold style: {COLOR} lacquered armor with a dramatic flowing "
+                           "surcoat and a tall crested helmet, looking fierce",
+                    "{COLOR} 옻칠 갑옷 · 휘날리는 진바오리 · 높은 장식 투구 · 사나운 얼굴"),
+            "shu": ("도요토미", "a Sengoku warlord's outfit in a flashy style: {COLOR} armor with a golden sunburst helmet "
+                               "and a little golden gourd hanging from the belt, grinning",
+                    "{COLOR} 갑옷 · 금빛 햇살 투구 · 허리에 작은 금 호리병 · 싱글벙글"),
+            "wu": ("도쿠가와", "a Sengoku warlord's outfit in a sturdy style: plain {COLOR} lacquered armor, a modest "
+                              "helmet, a folding war fan tucked in the belt and a very patient, calm face",
+                   "수수한 {COLOR} 옻칠 갑옷 · 소박한 투구 · 허리에 군선 · 아주 참을성 있는 얼굴"),
+        },
+        "heroes": {},
+    },
+    # ── ③ 특별 대회 — 2028 대회(마감 2028-06-04)까지 보관. 2028의 주인공은 순환으로 ⑥이라 그때 새로 쓴다 ──
     "스포츠": {
-        "title": "스포츠(월드컵 · WBC · NBA)",
-        "due": "2027-03-01",
-        "season": "③ 관도 × 스포츠 (2027-04-01)",
+        "title": "스포츠(특별 대회 — 2028 보관)",
+        "due": "2028-06-04",
+        "season": "특별 대회 (2028-07-04) · 아래 주인공은 ③ 관도가 대회 자리에 서는 해의 것",
+        "event": EVENT_HOLIDAY,
         "common": ("a sports outfit: a {COLOR} team jersey with only a plain number on the back, "
                    "matching shorts, sneakers and a sweat headband"),
         "common_ko": "{COLOR} 팀 유니폼(등번호만) · 반바지 · 운동화 · 땀 머리띠",
@@ -167,17 +287,33 @@ def color_of(o: dict) -> tuple[str, str]:
     return FACTION_COLOR.get(o["faction"], OTHER_COLOR)
 
 
+def nation_of(skin: dict, o: dict) -> str | None:
+    """평행 삼국이면 그 장수가 입는 나라(한국어), 아니면 None"""
+    if "nations" not in skin:
+        return None
+    return skin["nations"][SIDE_OF.get(o["faction"], OTHER_SIDE)][0]
+
+
+def common_of(skin: dict, o: dict) -> tuple[str, str]:
+    """(영문 공통 문장 틀, 한국어 뜻 틀) — {COLOR}가 남아 있다"""
+    if "nations" in skin:
+        _, en, ko = skin["nations"][SIDE_OF.get(o["faction"], OTHER_SIDE)]
+        return en, ko
+    return skin["common"], skin["common_ko"]
+
+
 def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
     """(영문 문장, 한국어 뜻, 주인공인가)"""
     if o["name"] in skin["heroes"]:
         ko, en = skin["heroes"][o["name"]]
         return en, ko, True
     en_c, ko_c = color_of(o)
-    return skin["common"].format(COLOR=en_c), skin["common_ko"].format(COLOR=ko_c), False
+    en, ko = common_of(skin, o)
+    return en.format(COLOR=en_c), ko.format(COLOR=ko_c), False
 
 
-def prompt_of(outfit: str) -> str:
-    return FRAME.format(OUTFIT=outfit, BG=BG_LINE)
+def prompt_of(skin: dict, outfit: str) -> str:
+    return FRAME.format(OUTFIT=outfit, EVENT=skin["event"], BG=BG_LINE)
 
 
 def ref_image(oid: str) -> Image.Image:
@@ -201,14 +337,14 @@ README = """# 시즌 패스 의상 — {title} 원본 (Gemini 생성)
 - 「반영해 줘」라고 하면 `원본/`에 든 것을 굽고 대조판을 보고, 괜찮으면 `반영됨/`으로 옮긴다.
 - 꼬마 애니 요청 다섯은 시트를 구운 뒤 따로(그 참고 그림이 새 시트라서).
 
-주인공({heroes}명)은 개별 문장, 나머지는 공통 문장 + 진영 색이다. 마감 {due}.
+주인공({heroes}명)은 개별 문장, 나머지는 공통 문장 + 진영 색이다(평행 삼국은 공통 문장이 나라마다 한 벌 — 진영 → 나라 표는 도구의 `SIDE_OF`). 마감 {due}.
 """
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("skin", nargs="?", default="스포츠", choices=list(SKINS))
+    ap.add_argument("skin", nargs="?", default="한국삼국", choices=list(SKINS))
     ap.add_argument("--only", help="이 장수 이름만 참고 그림을 다시 굽는다")
     ap.add_argument("--no-ref", action="store_true", help="참고 그림을 다시 굽지 않는다")
     a = ap.parse_args()
@@ -236,8 +372,8 @@ def main() -> int:
         en, ko, hero = outfit_of(skin, o)
         col_en, col_ko = color_of(o)
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "faction": o["faction"],
-                     "color": col_ko, "colorEn": col_en, "hero": hero, "outfitKo": ko, "outfitEn": en,
-                     "text": prompt_of(en)})
+                     "nation": nation_of(skin, o), "color": col_ko, "colorEn": col_en, "hero": hero,
+                     "outfitKo": ko, "outfitEn": en, "text": prompt_of(skin, en)})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
         ref_image(o["id"]).save(out / "ref" / f"{o['name']}.png")
@@ -247,7 +383,9 @@ def main() -> int:
     data.sort(key=lambda d: (0, order.index(d["name"])) if d["hero"] else (1, 0))
 
     meta = {"skin": a.skin, "id": SKIN_IDS[a.skin], "title": skin["title"], "due": skin["due"], "season": skin["season"],
-            "common": skin["common"], "colors": sorted({(v[1], v[0]) for v in FACTION_COLOR.values()} | {OTHER_COLOR[::-1]})}
+            "common": ("\n".join(f"{v[0]} = {v[1]}" for v in skin["nations"].values()) if "nations" in skin
+                       else skin["common"]),
+            "colors": sorted({(v[1], v[0]) for v in FACTION_COLOR.values()} | {OTHER_COLOR[::-1]})}
     page = (PAGE.read_text(encoding="utf-8")
             .replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
             .replace("/*META*/null", json.dumps(meta, ensure_ascii=False).replace("</", "<\\/")))

@@ -3,8 +3,8 @@
 """CharsAction/ 의 5칸 액션 띠를 웹용 스프라이트시트로 굽는다.
 
     python tools/build_action_sheets.py [--size 110] [--force] [--only 관우] [--sheet 대조.png]
-    python tools/build_action_sheets.py --skin sports [--new] [--sheet 대조.png]   # 시즌 의상(2026-12-22)
-    python tools/build_action_sheets.py --skin sports --archive                    # 원본/ → 반영됨/
+    python tools/build_action_sheets.py --skin samguk [--new] [--sheet 대조.png]   # 시즌 의상(2026-12-22)
+    python tools/build_action_sheets.py --skin samguk --archive                    # 원본/ → 반영됨/
 
 **시즌 의상**(`--skin {갈래id}`, id 표는 `build_skin_prompts.py`의 `SKIN_IDS`, 규약은 `Design/시즌패스_그림_인계.md` §8):
 원본 `assets/Skins/{폴더}/원본/{이름}` → `반영됨/`(같은 이름이면 원본/이 이긴다) → `{장수id}@{갈래id}.png · .webp`.

@@ -96,6 +96,7 @@ kbd { background: var(--chip); border: 1px solid var(--line); border-radius: 4px
     <h1 id="title"></h1>
     <input id="q" placeholder="이름 검색 (한글 · 영문)" size="16">
     <select id="who"><option value="">전원</option><option value="hero">주인공만</option><option value="rest">공통 문장만</option></select>
+    <select id="nation" hidden><option value="">전 나라</option></select>
     <select id="color"><option value="">전 진영 색</option></select>
     <select id="grade"><option value="">전 등급</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select>
     <label><input type="checkbox" id="todo"> 안 끝난 것만</label>
@@ -171,10 +172,10 @@ const state = (o) => (done[o.name] ? "done" : found[o.name] ? "gen" : "");
 
 function visible() {
   const q = $("#q").value.trim().toLowerCase(), g = $("#grade").value, w = $("#who").value,
-    c = $("#color").value, only = $("#todo").checked;
+    c = $("#color").value, na = $("#nation").value, only = $("#todo").checked;
   return DATA.filter((o) =>
     (!q || o.name.includes(q) || o.en.toLowerCase().includes(q)) &&
-    (!g || o.grade === g) && (!c || o.color === c) &&
+    (!g || o.grade === g) && (!c || o.color === c) && (!na || o.nation === na) &&
     (!w || (w === "hero") === o.hero) && (!only || !done[o.name]));
 }
 
@@ -200,6 +201,7 @@ function renderView() {
     ${location.protocol === "file:" ? `<div class="warn">파일로 바로 열었습니다 — 그림 <b>복사</b>는 브라우저가 막습니다. 이 폴더의 <code>열기.bat</code>로 열어 주세요.</div>` : ""}
     <div class="steps">
       <dl class="look">
+        ${o.nation ? `<dt>나라</dt><dd>${esc(o.nation)}</dd>` : ""}
         <dt>옷</dt><dd class="outfit">${esc(o.outfitKo)}</dd>
         <dt>진영 색</dt><dd>${esc(o.color)} <span class="hint">(${esc(o.colorEn)})</span></dd>
       </dl>
@@ -223,7 +225,7 @@ function renderView() {
       <div class="hint">단축키: <kbd>R</kbd> 참고 그림 · <kbd>P</kbd> 프롬프트 · <kbd>S</kbd> 저장 이름 · <kbd>D</kbd> 완료 · <kbd>←</kbd><kbd>→</kbd> 장수 이동</div>
     </div>
     <details><summary>프롬프트 보기</summary><pre>${esc(o.text)}</pre></details>
-    <details><summary>나머지 장수의 공통 문장 · 진영 색</summary>
+    <details><summary>나머지 장수의 공통 문장${DATA.some((x) => x.nation) ? "(나라마다)" : ""} · 진영 색</summary>
       <pre>${esc(META.common)}</pre>
       <div class="hint">${META.colors.map(([ko, en]) => `${esc(ko)} = ${esc(en)}`).join(" · ")}</div></details>`;
 }
@@ -253,7 +255,7 @@ document.addEventListener("click", (e) => {
   else if (b.dataset.save) copySave();
   else if (b.dataset.done) toggleDone();
 });
-["#q", "#grade", "#who", "#color", "#todo"].forEach((s) => $(s).addEventListener("input", renderList));
+["#q", "#grade", "#who", "#color", "#nation", "#todo"].forEach((s) => $(s).addEventListener("input", renderList));
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, select, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toUpperCase();
@@ -267,6 +269,8 @@ document.addEventListener("keydown", (e) => {
 
 document.title = `의상 작업판 — ${META.title}`;
 $("#title").innerHTML = `의상 · ${esc(META.title)} <small style="color:var(--dim);font-weight:400">${esc(META.season)}</small>`;
+const NATIONS = [...new Set(DATA.map((o) => o.nation).filter(Boolean))];
+if (NATIONS.length) { $("#nation").hidden = false; $("#nation").insertAdjacentHTML("beforeend", NATIONS.map((n) => `<option>${esc(n)}</option>`).join("")); }
 $("#color").insertAdjacentHTML("beforeend", META.colors.map(([ko]) => `<option>${esc(ko)}</option>`).join(""));
 renderList(); renderView();
 DATA.forEach((o) => probe(o.name));

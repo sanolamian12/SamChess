@@ -3,7 +3,7 @@
 """꼬마 장수 애니메이션 보완 — 장수 260명의 Gemini 프롬프트와 참고 그림을 만든다 (2판, 2026-11-16).
 
     python tools/build_anim_prompts.py [--only 관우] [--no-ref]
-    python tools/build_anim_prompts.py --skin sports [--only 관우]   # 시즌 의상(2026-12-22) → assets/Skins/{폴더}/꼬마/
+    python tools/build_anim_prompts.py --skin samguk [--only 관우]   # 시즌 의상(2026-12-22) → assets/Skins/{폴더}/꼬마/
 
 **시즌 의상**(`--skin {갈래id}`, 규약 `Design/시즌패스_그림_인계.md` §8): 요청 다섯의 틀은 그대로이고 **참고 그림만** 구운 의상 시트
 (`assets/Skins/{폴더}/구움/actions-hd/{id}@{갈래id}.webp` ← `build_action_sheets.py --skin`)에서 딴다. 그 시트가 있는 장수만 판에 오른다.
