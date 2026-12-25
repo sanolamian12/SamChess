@@ -18,7 +18,7 @@
  * **계정의 권위 자리(meta)에 둔다** — 서버(`server-api/src/admin/`)는 이 함수를 잠긴 행 위에서 부를 뿐이다.
  * 처음(2026-10-20)에는 기존 파일을 못 고치는 사정으로 server-api 안에 있었다.
  */
-import { EQUIPMENT, ITEMS, buildingById, officerById } from '@samchess/data';
+import { ALL_ITEMS, EQUIPMENT, buildingById, officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { academyOf } from './academy.ts';
 import { fightingAi, forfeitAiBattle } from './aiBattle.ts';
@@ -26,7 +26,7 @@ import { BUILD_CITY_LEVEL, HEAL_MS, ROOM_CYCLE_MS, buildingLevel, grainCap, heal
 import { carriedCount, inPlayOf, isCarriedBattle, marketHeldCount, settleCarried } from './market.ts';
 import { raidActive, raidWireOf, surrenderRaid } from './raid.ts';
 import { gameDayStartMs } from './day.ts';
-import { addCard } from './profile.ts';
+import { gainCard } from './profile.ts';
 import { battleWinsOf } from './wins.ts';
 import { garrisonOf } from './garrison.ts';
 import { squadLabelKo } from './squads.ts';
@@ -65,8 +65,8 @@ export const ADJUST_LIMITS = {
 } as const;
 
 const equipmentById = new Map(EQUIPMENT.map((e) => [e.id, e]));
-/** 보관함에 드는 것 전부 — 장터 품목 + 병기(2026-11-28부터 병기도 보관함의 낱개다) */
-const marketItemIds = new Set(ITEMS.map((m) => m.id));
+/** 보관함에 드는 것 전부 — 장터 품목 + 병기 + 시즌 아이템(2026-11-28부터 병기도 보관함의 낱개다) */
+const marketItemIds = new Set(ALL_ITEMS.map((m) => m.id));
 
 /**
  * 일괄 지급 한 번에 담을 수 있는 줄 수 (2026-11-13) — 장수 탭의 「장수 카드 지급」 표가 여러 장수를 한 번에 준다.
@@ -213,7 +213,7 @@ export function applyAdjustment(profile: PlayerProfile, adj: Adjustment, nowMs: 
     }
     case 'cards': {
       const officer = adj.officer as OfficerId;
-      if (adj.delta > 0) return addCard(profile, officer, adj.delta);
+      if (adj.delta > 0) return gainCard(profile, officer, adj.delta, nowMs);
       const have = profile.cards[officer] ?? 0;
       if (have < -adj.delta) throw new Error(`여분 카드가 모자라다 — 지금 ${have}장 (풀에 든 장수 본체는 카드로 세지 않는다)`);
       const cards = { ...profile.cards };

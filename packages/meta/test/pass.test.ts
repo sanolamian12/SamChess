@@ -1,0 +1,322 @@
+/**
+ * 출정록 (2026-12-26, `passScore.ts` · `pass.ts`) — 점수 · 상한 · 주간 과제 · 칸 받기 · 사기 · 지정권 · 의상 해금 · 되접기 · 장부.
+ * 동시에 두 번 사기 · 받기를 막는 것은 DB의 행 잠금이라 `npm run smoke:pass`가 본다.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { COLLECTIONS, SEASON_ITEMS, itemById, officerById } from '@samchess/data';
+import type { OfficerId } from '@samchess/rules';
+import {
+  ACTION_SOURCES, ERA_ROSTERS, PASS_BATTLE_ITEMS, PASS_COLLECTION_POINTS, PASS_GOLD, PASS_POINTS, PASS_SLOTS, SERVER_OWNED_FIELDS,
+  addCard, applyBattleResult, applyBuyMarketItem, buyPassWithGold, canBuyMarketItem, canBuyProduct, canClaimPass, canPickPassCard, claimPass,
+  createProfile, freshPass, gainCard, grainCap, grantProduct, grantStatus, ledgerDelta, ledgerValues, marketCapacity, migrateProfile, passGrantActual,
+  passGrantExpected, passRef, passRewardOf, passSlotPoints, passTicketTargets, pickPassCard, poolSeatsFree, productById, scorePassBattle,
+  scorePassCollection, scorePassRaid, scorePassUpgrade, seasonById, seasonShelf, shelfOf, unexpectedIncreases,
+} from '../src/index.ts';
+import type { PassState, PlayerProfile } from '../src/index.ts';
+
+const S = seasonById('2027-samguk')!;
+const T = S.openAt + 3_600_000;
+const DAY = 86_400_000;
+const ERA = ERA_ROSTERS[3];
+const HOST = [...ERA.S].slice(0, 3);
+const OTHERS = [...ERA_ROSTERS[1].S].slice(0, 3);
+
+const city = (over: Partial<PlayerProfile> = {}): PlayerProfile => ({ ...createProfile('출정록', 1), gold: 1000, ...over });
+/** 넉넉한 도시 — 궁궐 · 장터가 최대 */
+const big = (over: Partial<PlayerProfile> = {}): PlayerProfile => {
+  const p = city(over);
+  return { ...p, cityLevel: 9, buildings: { ...p.buildings, palace: 5, market: 5, barracks: 5 } };
+};
+const withPass = (p: PlayerProfile, over: Partial<PassState> = {}): PlayerProfile => ({ ...p, pass: { ...freshPass(S.id), ...over } });
+const full = passSlotPoints(S, PASS_SLOTS);
+const code = (r: ReturnType<typeof canClaimPass>): string | undefined => (r.ok ? undefined : r.code);
+const fight = (p: PlayerProfile, over: Partial<Parameters<typeof scorePassBattle>[1]> = {}): PlayerProfile =>
+  scorePassBattle(p, { at: T, won: false, winPoints: 0, officers: OTHERS, ...over });
+
+describe('점수', () => {
+  it('뛴 판 10 · 이기면 승점 ÷ 5 · 하루 첫 승리 30은 한 번', () => {
+    let p = fight(city());
+    assert.equal(p.pass!.points, 10);
+    p = fight(p, { won: true, winPoints: 50 });
+    assert.equal(p.pass!.points, 10 + 20 + 30);
+    p = fight(p, { won: true, winPoints: 50 });
+    assert.equal(p.pass!.points, 10 + 20 + 30 + 20);
+  });
+
+  it('시대 부대(명단 3명 이상)는 1.5배 — 2명이면 아니다', () => {
+    assert.equal(fight(city(), { officers: HOST }).pass!.points, 15);
+    assert.equal(fight(city(), { officers: [...HOST.slice(0, 2), OTHERS[0]!] }).pass!.points, 10);
+  });
+
+  it('판 점수는 하루 150에서 멈추고, UTC 날이 바뀌면 다시 선다', () => {
+    let p = city();
+    for (let i = 0; i < 30; i++) p = fight(p);
+    assert.equal(p.pass!.dayPoints, PASS_POINTS.dailyCap);
+    assert.equal(p.pass!.points, 150);
+    const midnight = S.openAt + DAY;
+    assert.equal(fight(p, { at: midnight - 1 }).pass!.points, 150);
+    assert.equal(fight(p, { at: midnight }).pass!.points, 160);
+    // 지난날의 늦은 정산이 오늘의 상한을 되돌리지 않는다
+    const next = fight(p, { at: midnight });
+    assert.equal(fight(next, { at: T }).pass!.day, next.pass!.day);
+  });
+
+  it('주간 과제 — 5승 100 · 3일 출정 60 · 시대 부대 3판 60, 닿는 순간 한 번씩, 주는 시즌을 연 날부터', () => {
+    let p = city();
+    for (let i = 0; i < 6; i++) p = fight(p, { won: true, winPoints: 0 });
+    assert.equal(p.pass!.points, 6 * 10 + 30 + 100);
+    let d = city();
+    for (let i = 0; i < 4; i++) d = fight(d, { at: T + i * DAY });
+    assert.equal(d.pass!.points, 40 + 60);
+    let e = city();
+    for (let i = 0; i < 4; i++) e = fight(e, { officers: HOST });
+    assert.equal(e.pass!.points, 4 * 15 + 60);
+    const wk = fight(p, { at: S.openAt + 7 * DAY });
+    assert.deepEqual([wk.pass!.week, wk.pass!.wins, wk.pass!.days], [1, 0, 1]);
+    assert.equal(fight(p, { at: S.openAt + 7 * DAY - 1 }).pass!.week, 0);
+  });
+
+  it('도적떼 15는 하루 한 번 · 증축 100 · 컬렉션은 이번 시대만', () => {
+    const p = scorePassRaid(scorePassRaid(city(), T), T);
+    assert.equal(p.pass!.points, 15);
+    assert.equal(scorePassRaid(p, T + DAY).pass!.points, 30);
+    assert.equal(scorePassUpgrade(city(), T).pass!.points, 100);
+    const own = COLLECTIONS.find((c) => c.era === 3)!, other = COLLECTIONS.find((c) => c.era === 4)!;
+    assert.equal(scorePassCollection(city(), own, T).pass!.points, PASS_COLLECTION_POINTS[own.tier]);
+    const q = city();
+    assert.equal(scorePassCollection(q, other, T), q);
+  });
+
+  it('시즌 밖에서는 계정이 그대로 · 새 시즌이면 새로 시작하고 지정권은 남는다 · 지난 시즌의 늦은 정산은 안 센다', () => {
+    const p = city();
+    assert.equal(fight(p, { at: S.openAt - 1 }), p);
+    const next = seasonById('2027-britain')!;
+    const old = withPass({ ...p, passTickets: [{ season: S.id, grade: 'S' }] }, { points: 900, free: [1], boughtAt: T });
+    const moved = fight(old, { at: next.openAt });
+    assert.deepEqual([moved.pass!.season, moved.pass!.points, moved.pass!.free, moved.pass!.boughtAt], [next.id, 10, [], undefined]);
+    assert.equal(moved.passTickets!.length, 1);
+    assert.equal(fight(moved, { at: T }), moved);
+  });
+
+  it('정산이 부른다 — 순수 AI 대전도 센다(전적은 안 센다)', () => {
+    const p = city();
+    const picks = Object.keys(p.roster).slice(0, 3).map((officer, i) => ({ piece: (['King', 'Rock', 'Pawn'] as const)[i]!, officer: officer as OfficerId }));
+    const out = applyBattleResult(p, { opponent: 'ai', result: 'win', picks, power: { mine: 500, theirs: 500 }, at: T, mode: '3v3' } as never, 1).profile;
+    assert.equal(out.pass!.points, 10 + 10 + 30);
+    assert.deepEqual(out.record, {});
+  });
+});
+
+describe('칸 표', () => {
+  it('2027 ③ — 후보가 하나뿐인 칸(C · D)은 바로 카드, 끝 칸은 관우', () => {
+    const at = (slot: number, track: 'free' | 'paid') => passRewardOf(S, slot, track);
+    assert.deepEqual(at(2, 'free'), { kind: 'officer', officer: ERA.D[0] });
+    assert.deepEqual(at(7, 'free'), { kind: 'officer', officer: ERA.C[0] });
+    assert.deepEqual(at(12, 'paid'), { kind: 'ticket', grade: 'S' });
+    assert.deepEqual(at(17, 'paid'), { kind: 'officer', officer: S.finale });
+  });
+  it('밸런타인의 고정 칸 — 무료 7 이명 · 유료 2 축융', () => {
+    const v = seasonById('2028-valentine')!;
+    const name = (r: ReturnType<typeof passRewardOf>) => (r.kind === 'officer' ? officerById.get(r.officer)!.name : r.kind);
+    assert.deepEqual([name(passRewardOf(v, 7, 'free')), name(passRewardOf(v, 2, 'paid'))], ['이명', '축융']);
+  });
+  it('합계 — 자재 무료 6 · 유료 12, 철조망 5, 유료 전투 아이템 4(후보 18), 시즌 아이템 4 + 8', () => {
+    const sum = (track: 'free' | 'paid', kind: string) => Array.from({ length: PASS_SLOTS }, (_, i) => passRewardOf(S, i + 1, track))
+      .filter((r) => r.kind === kind).reduce((n, r) => n + ('count' in r ? r.count : 1), 0);
+    assert.deepEqual([sum('free', 'materials'), sum('paid', 'materials'), sum('free', 'wire'), sum('paid', 'battleItem')], [6, 12, 5, 4]);
+    assert.deepEqual([sum('free', 'seasonItem'), sum('paid', 'seasonItem'), sum('free', 'grainMax')], [4, 8, 4]);
+    assert.equal(PASS_BATTLE_ITEMS.length, 18);
+  });
+});
+
+describe('칸 받기', () => {
+  it('점수가 닿아야 · 한 번만 · 유료는 산 사람만 · 시즌 안에서만', () => {
+    const p = withPass(big(), { points: 199 });
+    assert.equal(code(canClaimPass(p, 1, 'free', T)), 'pass.notReached');
+    const q = withPass(big({ grain: 0 }), { points: 200 });
+    assert.equal(code(canClaimPass(q, 1, 'paid', T)), 'pass.notBought');
+    const r = claimPass(q, 1, 'free', 1, T);
+    assert.equal(r.profile.grain, grainCap(q));
+    assert.equal(r.got.grain, grainCap(q));
+    assert.equal(code(canClaimPass(r.profile, 1, 'free', T)), 'pass.claimed');
+    assert.throws(() => claimPass(r.profile, 1, 'free', 1, T));
+    assert.equal(code(canClaimPass(q, 1, 'free', S.closeAt)), 'pass.closed');
+    for (const bad of [0, 21, 1.5]) assert.equal(code(canClaimPass(q, bad, 'free', T)), 'pass.unknownSlot');
+  });
+
+  it('군량 MAX는 상한을 넘긴 군량을 깎지 않는다', () => {
+    const p = withPass(big(), { points: full });
+    const over = { ...p, grain: grainCap(p) + 50 };
+    assert.equal(claimPass(over, 1, 'free', 1, T).profile.grain, over.grain);
+  });
+
+  it('보관함이 찼으면 아이템 칸을 미루고, 자리가 나면 받는다', () => {
+    const p = withPass(big(), { points: full });
+    const packed = { ...p, marketOwned: { 'geum-chang-yak': marketCapacity(p) } };
+    assert.equal(code(canClaimPass(packed, 5, 'free', T)), 'market.full');
+    assert.equal(canClaimPass(packed, 3, 'free', T).ok, true, '자재 칸은 된다');
+    const got = claimPass(p, 5, 'free', 1, T);
+    assert.equal(got.profile.marketOwned![got.got.item!], 1);
+    assert.equal(itemById.get(got.got.item!)!.source, 'season');
+  });
+
+  it('궁궐이 만석이면 새 장수 칸을 미룬다 — 이미 거느린 장수면 받는다', () => {
+    let p = withPass(city(), { points: full });
+    for (const o of officerById.values()) {
+      if (poolSeatsFree(p) <= 0) break;
+      if (!p.roster[o.id as OfficerId] && o.id !== ERA.D[0] && o.id !== ERA.C[0]) p = addCard(p, o.id as OfficerId);
+    }
+    assert.equal(code(canClaimPass(p, 2, 'free', T)), 'officer.noSeat');
+    const swap = Object.keys(p.roster).at(-1) as OfficerId;
+    const { [swap]: _out, ...rest } = p.roster;
+    const owned = addCard({ ...p, roster: rest }, ERA.D[0]!);
+    assert.equal(canClaimPass(owned, 2, 'free', T).ok, true);
+  });
+
+  it('유료 전투 아이템은 열여덟 중 하나 — 같은 시드면 같다', () => {
+    const p = withPass(big(), { points: full, boughtAt: T });
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 400; seed++) seen.add(claimPass(p, 4, 'paid', seed, T).got.item!);
+    assert.deepEqual([...seen].sort(), PASS_BATTLE_ITEMS.map((x) => x.id).sort());
+    assert.equal(claimPass(p, 4, 'paid', 7, T).got.item, claimPass(p, 4, 'paid', 7, T).got.item);
+  });
+});
+
+describe('사기', () => {
+  it('금화 130 — 닿은 유료 칸을 한꺼번에, 두 번은 못 산다', () => {
+    const p = withPass(big(), { points: passSlotPoints(S, 7) });
+    const { profile: q, got } = buyPassWithGold(p, 5, T);
+    assert.equal(q.gold, p.gold - PASS_GOLD);
+    assert.deepEqual(got.map((g) => g.slot), [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(q.pass!.paid, [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(q.passTickets!.map((t) => t.grade), ['B', 'A']);
+    assert.throws(() => buyPassWithGold(q, 5, T), (e: { code?: string }) => e.code === 'pass.owned');
+    assert.throws(() => buyPassWithGold({ ...p, gold: 129 }, 5, T), (e: { code?: string }) => e.code === 'market.notEnoughGold');
+    assert.throws(() => buyPassWithGold(p, 5, S.closeAt), (e: { code?: string }) => e.code === 'pass.closed');
+  });
+
+  it('보관함이 모자라면 그 칸만 남고 나머지는 받는다', () => {
+    const p = withPass(big(), { points: full });
+    const packed = { ...p, marketOwned: { 'geum-chang-yak': marketCapacity(p) - 1 } };
+    const { profile: q } = buyPassWithGold(packed, 5, T);
+    assert.deepEqual(q.pass!.paid, [1, 2, 3, 7, 8, 12, 13, 17, 18]);
+  });
+
+  it('달러 — 주문한 시즌에만, 이미 있으면 거절(환불 대상), 닫히기 직전에는 주문을 안 받는다', () => {
+    const pass = productById('pass')!;
+    const p = withPass(big(), { points: 200 });
+    const got = grantProduct(p, pass, T, { seed: 1, orderedAt: T });
+    assert.ok(got.ok && got.profile.pass!.boughtAt === T && got.profile.pass!.paid.length === 1 && got.profile.gold === p.gold);
+    assert.deepEqual(grantProduct(got.ok ? got.profile : p, pass, T, { seed: 1, orderedAt: T }), { ok: false, code: 'passOnce' });
+    assert.deepEqual(grantProduct(p, pass, S.closeAt, { seed: 1, orderedAt: T }), { ok: false, code: 'passClosed' });
+    const next = seasonById('2027-britain')!;
+    assert.deepEqual(grantProduct(p, pass, next.openAt, { seed: 1, orderedAt: T }), { ok: false, code: 'passClosed' });
+    assert.equal(canBuyProduct(p, pass, T).ok, true);
+    const late = canBuyProduct(p, pass, S.closeAt - 60_000);
+    assert.equal(!late.ok && late.code, 'pay.passClosing');
+    const shut = canBuyProduct(p, pass, S.openAt - 1);
+    assert.equal(!shut.ok && shut.code, 'pass.closed');
+  });
+});
+
+describe('지정권', () => {
+  const ticket = { season: S.id, grade: 'S' as const };
+  const A = ERA.S[1]!;
+  it('그 시즌 명단에서만 — 쓰면 한 장 줄고 카드가 든다', () => {
+    const p = big({ passTickets: [ticket, ticket] });
+    assert.deepEqual(passTicketTargets(ticket), ERA.S);
+    const q = pickPassCard(p, ticket, A, T);
+    assert.equal(q.passTickets!.length, 1);
+    assert.ok(q.roster[A]);
+    assert.equal(pickPassCard(q, ticket, A, T).passTickets, undefined);
+    const no = canPickPassCard(p, ticket, ERA_ROSTERS[4].S[0]!);
+    assert.equal(!no.ok && no.code, 'pass.notInRoster');
+    const none = canPickPassCard(big(), ticket, A);
+    assert.equal(!none.ok && none.code, 'pick.noTicket');
+  });
+  it('의상은 권의 시즌이 지금 열려 있을 때만 연다', () => {
+    const p = big({ passTickets: [ticket] });
+    assert.deepEqual(pickPassCard(p, ticket, A, T).skins?.owned[A], ['samguk']);
+    assert.equal(pickPassCard(p, ticket, A, S.closeAt).skins, undefined);
+    assert.equal(pickPassCard(p, ticket, A, seasonById('2027-britain')!.openAt).skins, undefined);
+  });
+});
+
+describe('의상 해금 — 카드가 들어오는 자리', () => {
+  it('시즌 중에만 · 옷이 있는 사람만 · 두 번 안 적는다', () => {
+    const p = big();
+    const a = gainCard(p, ERA.S[0]!, 1, T);
+    assert.deepEqual(a.skins, { owned: { [ERA.S[0]!]: ['samguk'] } });
+    assert.deepEqual(gainCard(a, ERA.S[0]!, 1, T).skins, a.skins);
+    assert.equal(gainCard(p, ERA.S[0]!, 1, S.openAt - 1).skins, undefined);
+    assert.equal(gainCard(p, ERA_ROSTERS[4].C[0]!, 1, T).skins, undefined, '명단 밖 C급');
+    assert.equal(addCard(p, ERA.S[0]!).skins, undefined);
+  });
+  it('소스에서 addCard를 바로 부르는 곳은 gainCard 하나다 — 그 밖의 길은 의상이 안 열린다', () => {
+    const calls: string[] = [];
+    for (const pkg of ['meta', 'server-api', 'server']) {
+      const dir = new URL(`../../${pkg}/src/`, import.meta.url);
+      for (const f of readdirSync(dir, { recursive: true }) as string[]) {
+        if (!f.endsWith('.ts')) continue;
+        const src = readFileSync(new URL(f.replaceAll('\\', '/'), dir), 'utf8');
+        for (const m of src.matchAll(/(?<!function )\baddCard\(/g)) calls.push(`${pkg}/${f}:${src.slice(0, m.index).split('\n').length}`);
+      }
+    }
+    assert.equal(calls.length, 1, calls.join(' · '));
+    assert.match(calls[0]!, /^meta\/profile\.ts/);
+  });
+});
+
+describe('시즌 아이템 사기', () => {
+  it('그 시즌에만 · 장터 레벨과 무관 · 하루 첫 승리 후보(진열대)에는 안 든다', () => {
+    const p = city({ gold: 100 });
+    const lv1 = { ...p, buildings: { ...p.buildings, market: 1 } };
+    const x = SEASON_ITEMS.find((i) => i.season === 'samguk' && i.tier === 4)!;
+    assert.equal(canBuyMarketItem(lv1, x.id, T).ok, true);
+    assert.equal(applyBuyMarketItem(lv1, x.id, T).gold, 92);
+    const off = canBuyMarketItem(lv1, x.id, S.closeAt);
+    assert.equal(!off.ok && off.code, 'market.notSeason');
+    assert.equal(seasonShelf(lv1, T).length, 4);
+    assert.equal(seasonShelf(lv1, S.closeAt).length, 0);
+    assert.ok(!shelfOf(big()).some((i) => i.source === 'season'));
+  });
+});
+
+describe('저장 · 장부', () => {
+  it('되접기를 지나도 남는다(JSON 왕복) · 서버 소유다', () => {
+    let p = withPass(big(), { points: full });
+    p = buyPassWithGold(fight(p, { won: true, winPoints: 30, officers: HOST }), 3, T).profile;
+    p = scorePassRaid(claimPass(p, 1, 'free', 1, T).profile, T);
+    const back = migrateProfile(JSON.parse(JSON.stringify(p)))!;
+    assert.deepEqual([back.pass, back.passTickets, back.skins], [p.pass, p.passTickets, p.skins]);
+    assert.deepEqual(back.marketOwned, p.marketOwned, '시즌 아이템이 안 버려진다');
+    for (const k of ['pass', 'passTickets', 'skins'] as const) assert.ok(SERVER_OWNED_FIELDS.includes(k));
+  });
+  it('망가진 값은 다듬는다', () => {
+    const raw = { ...JSON.parse(JSON.stringify(big())), pass: { season: S.id, points: -5, free: [1, 1, 99, 'x'], paid: null }, passTickets: [{ season: 'x', grade: 'S' }, null], skins: { owned: { nobody: ['samguk'] } } };
+    const back = migrateProfile(raw)!;
+    assert.deepEqual([back.pass!.points, back.pass!.free, back.pass!.paid, back.passTickets, back.skins], [0, [1], [], undefined, undefined]);
+  });
+
+  it('지급 대조 — 칸이 약속한 양 = 장부가 바꾼 양(모든 칸 · 두 길), 양이 다르면 알아본다', () => {
+    const start = withPass(big({ grain: 0 }), { points: full, boughtAt: T });
+    for (let slot = 1; slot <= PASS_SLOTS; slot++) {
+      for (const track of ['free', 'paid'] as const) {
+        const next = claimPass(start, slot, track, slot, T).profile;
+        const delta = ledgerDelta(ledgerValues(start), ledgerValues(next)) ?? {};
+        assert.equal(grantStatus(passGrantExpected(passRef(S.id, [slot], track), false)!, passGrantActual(delta)), 'ok', `${slot} ${track}`);
+        assert.deepEqual(unexpectedIncreases(delta, ACTION_SOURCES['POST /pass/claim']!), []);
+      }
+    }
+    const p = withPass(big(), { points: full });
+    const b = buyPassWithGold(p, 5, T);
+    const delta = ledgerDelta(ledgerValues(p), ledgerValues(b.profile))!;
+    const want = passGrantExpected(passRef(S.id, b.got.map((g) => g.slot), 'paid'), true)!;
+    assert.equal(grantStatus(want, passGrantActual(delta)), 'ok');
+    assert.equal(grantStatus(want, passGrantActual({ ...delta, materials: 99 })), 'mismatch');
+    assert.deepEqual(unexpectedIncreases(delta, ACTION_SOURCES['POST /pass/buy']!), []);
+    assert.equal(passGrantExpected('pass:엉뚱:1:free', false), null);
+  });
+});

@@ -33,7 +33,7 @@
 import { ECONOMY, GROWTH, OFFICERS } from '@samchess/data';
 import { shuffle } from '@samchess/rules';
 import type { OfficerId } from '@samchess/rules';
-import { addCard, cardsSpentOn, isSurplusOfficer, poolSeatsFree } from './profile.ts';
+import { cardsSpentOn, gainCard, isSurplusOfficer, poolSeatsFree } from './profile.ts';
 import type { MetaResult, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
 
@@ -149,7 +149,7 @@ export interface GachaPullResult {
  *
  * `newSeed`는 `drawGacha`와 같은 이유로 계정이 처음 가챠를 도는 경우에만 쓰인다.
  */
-export function buyGacha(profile: PlayerProfile, kind: GachaPullKind, newSeed: number): GachaPullResult {
+export function buyGacha(profile: PlayerProfile, kind: GachaPullKind, newSeed: number, atMs: number): GachaPullResult {
   const check = canPullGacha(profile, kind);
   if (!check.ok) rejectWith(check);
 
@@ -161,7 +161,7 @@ export function buyGacha(profile: PlayerProfile, kind: GachaPullKind, newSeed: n
   for (const officer of drawn) {
     const owned = !!next.roster[officer] || (next.cards[officer] ?? 0) > 0;
     fates.push(!owned ? 'new' : isSurplusOfficer(next, officer) ? 'surplus' : 'card');
-    next = addCard(next, officer);
+    next = gainCard(next, officer, 1, atMs);
   }
 
   return { profile: next, drawn, fates, exhausted };

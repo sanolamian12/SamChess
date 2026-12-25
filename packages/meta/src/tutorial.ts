@@ -20,7 +20,7 @@
 import { OFFICERS } from '@samchess/data';
 import { hash32 } from '@samchess/rules';
 import type { Grade, OfficerId } from '@samchess/rules';
-import { addCard, ownedOfficers, poolSeatsFree } from './profile.ts';
+import { gainCard, ownedOfficers, poolSeatsFree } from './profile.ts';
 import { garrisonGate } from './garrison.ts';
 import { raidBlocksSortie } from './raid.ts';
 import { grantRewards } from './rewards.ts';
@@ -221,17 +221,19 @@ export function tutorialOfficerReward(done: PlayerProfile, id: TutorialId, seed:
  * 끝냈다고 적고, **처음이면** 보상을 준다 — 서버의 `POST /tutorial/complete`가 부른다(시드는 서버가 만든다).
  * 이미 끝낸 판이면 계정은 그대로이고 `rewards`는 `null`이다(화면은 승리 장면만 보이고 「이미 받았다」고 적는다).
  *
+ * `atMs`는 의상을 여는 시각(`gainCard`) — 서버는 반드시 넣는다.
+ *
  * 판을 정말 이겼는지는 **부르기 전에** 서버가 본다 — 판마다 이긴 수를 다시 둔다(`replayTutorial`, 2026-11-30 부대 통합 4단계 · 기획자 결정 17).
  * 그 전에는 판 id만 보내도 끝낸 것으로 적혔다(보상이 D ~ S급 새 장수가 되며 값이 커져 막았다).
  */
 export function completeTutorial(
-  profile: PlayerProfile, id: TutorialId, seed: number,
+  profile: PlayerProfile, id: TutorialId, seed: number, atMs: number | null = null,
 ): { profile: PlayerProfile; rewards: BattleRewards | null } {
   const first = tutorialStatus(profile, id) !== 'done';
   const done = applyTutorialDone(profile, id);
   if (!first) return { profile: done, rewards: null };
   const got = tutorialOfficerReward(done, id, seed);
-  const base = got ? addCard(done, got.officer) : done;
-  const out = grantRewards(base, TUTORIAL_REWARD, seed);
+  const base = got ? gainCard(done, got.officer, 1, atMs) : done;
+  const out = grantRewards(base, TUTORIAL_REWARD, seed, atMs);
   return { profile: out.profile, rewards: { ...out.rewards, cards: got ? [got] : [] } };
 }

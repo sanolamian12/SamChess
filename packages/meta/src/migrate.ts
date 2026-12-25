@@ -30,7 +30,7 @@
  *    낮춰서라도 남긴다. 계정 하나를 버리면 도시와 나머지 장수까지 함께 죽는다.
  */
 
-import { BUILDINGS, TACTICS, equipmentById, officerById, tacticById, tacticsForLevel } from '@samchess/data';
+import { BUILDINGS, SKIN_IDS, TACTICS, equipmentById, officerById, tacticById, tacticsForLevel } from '@samchess/data';
 import type { BuildingId, Grade } from '@samchess/data';
 import { MAX_BANDITS, SQUAD_MAX, parseWounds } from '@samchess/rules';
 import type { Intent, OfficerId, PieceType, RosterEntry, TacticId } from '@samchess/rules';
@@ -184,6 +184,13 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   if (Number.isSafeInteger(raw.starterAt) && (raw.starterAt as number) > 0) profile.starterAt = raw.starterAt as number;
   const tickets = readPickTickets(raw.pickTickets);
   if (tickets) profile.pickTickets = tickets;
+  // 출정록 · 시대 카드 지정권 · 의상(2026-12-26, `pass.ts`) — **여기 없으면 읽을 때마다 버려져** 산 패스가 사라지고 받은 칸을 또 받는다
+  const pass = readPass(raw.pass);
+  if (pass) profile.pass = pass;
+  const passTickets = readPassTickets(raw.passTickets);
+  if (passTickets.length > 0) profile.passTickets = passTickets;
+  const skins = readSkins(raw.skins);
+  if (skins) profile.skins = skins;
   const tour = readGrownTour(raw.grownTour);
   if (tour) profile.grownTour = tour;
   // AI 대전(2026-10-15) — **여기 없으면 서버가 읽을 때마다 버려 같은 판을 다시 정산할 수 있게 된다**
@@ -1085,6 +1092,46 @@ function readPickTickets(raw: unknown): PlayerProfile['pickTickets'] {
   const out: NonNullable<PlayerProfile['pickTickets']> = {};
   for (const g of ['S', 'A', 'B', 'C', 'D', 'E'] as const) if (Number.isSafeInteger(r[g]) && (r[g] as number) > 0) out[g] = r[g] as number;
   return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const SEASON_ID = /^\d{4}-[a-z]+$/;
+
+/** 출정록 — 시즌 이름이 있어야 한다. 받은 칸은 1 ~ 20의 겹치지 않는 수만 */
+function readPass(raw: unknown): PlayerProfile['pass'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.season !== 'string' || !SEASON_ID.test(r.season)) return undefined;
+  const count = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) > 0 ? v as number : 0);
+  const slots = (v: unknown): number[] => (Array.isArray(v)
+    ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 20))].sort((a, b) => a - b) : []);
+  return {
+    season: r.season, points: count(r.points),
+    day: typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : '', dayPoints: count(r.dayPoints),
+    ...(r.firstWin === true ? { firstWin: true } : {}), ...(r.raid === true ? { raid: true } : {}), ...(r.played === true ? { played: true } : {}),
+    week: count(r.week), wins: count(r.wins), days: count(r.days), era: count(r.era),
+    free: slots(r.free), paid: slots(r.paid),
+    ...(count(r.boughtAt) > 0 ? { boughtAt: count(r.boughtAt) } : {}),
+  };
+}
+
+function readPassTickets(raw: unknown): NonNullable<PlayerProfile['passTickets']> {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((t: { season?: unknown; grade?: unknown } | null) =>
+    (typeof t?.season === 'string' && SEASON_ID.test(t.season) && (['S', 'A', 'B', 'C', 'D'] as unknown[]).includes(t.grade)
+      ? [{ season: t.season, grade: t.grade as Grade }] : []));
+}
+
+/** 연 의상 — 아는 장수 · 아는 갈래만 */
+function readSkins(raw: unknown): PlayerProfile['skins'] {
+  const owned = (raw as { owned?: unknown } | null | undefined)?.owned;
+  if (typeof owned !== 'object' || owned === null) return undefined;
+  const out: NonNullable<PlayerProfile['skins']>['owned'] = {};
+  for (const [id, list] of Object.entries(owned)) {
+    if (!officerById.has(id as OfficerId) || !Array.isArray(list)) continue;
+    const known = SKIN_IDS.filter((s) => list.includes(s));
+    if (known.length > 0) out[id as OfficerId] = known;
+  }
+  return Object.keys(out).length > 0 ? { owned: out } : undefined;
 }
 
 /** 진급 증축으로 커진 건물 — 아는 건물만 */

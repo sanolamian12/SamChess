@@ -11,6 +11,7 @@ import { FORMULA, hash32 } from '@samchess/rules';
 import type { Grade, OfficerId, TacticId } from '@samchess/rules';
 import type { GrowthStep, MetaResult, OfficerInstance, PlayerProfile, ReasonParams, StatPick } from './types.ts';
 import { rejectWith } from './reject.ts';
+import { hasOutfit, seasonAt } from './season.ts';
 
 /**
  * 저장 형식 버전. 구조가 바뀌면 올리고 **`migrate.ts`가 되접는다.**
@@ -195,7 +196,7 @@ export function tacticsOf(inst: OfficerInstance): TacticId[] {
 // ── 카드 ───────────────────────────────────────────────────────
 
 /**
- * 카드 1장을 넣는다.
+ * 카드 1장을 넣는다. **들어오는 길은 이것이 아니라 `gainCard`를 부른다**(의상까지 연다).
  *
  * **처음 얻은 장수는 카드가 아니라 풀로 들어간다** — 수집이 곧 보유이기 때문이다.
  * 풀이 가득 차면 넣지 못하고 카드로 쌓인다(GDD §5 「캐릭터 풀 초과 규칙」의 보관함에 해당).
@@ -217,6 +218,21 @@ export function addCard(profile: PlayerProfile, officer: OfficerId, count = 1): 
   if (isSurplusOfficer(next, officer)) next.surplusCards = (next.surplusCards ?? 0) + remain;
   else next.cards[officer] = (next.cards[officer] ?? 0) + remain;
   return next;
+}
+
+/**
+ * **카드가 들어온다** — `addCard` + 의상 (2026-12-26, 결정 18). 시즌이 열려 있고 그 장수의 이 시즌 옷이 있으면(`hasOutfit`) 그 갈래를 연다.
+ * 가챠 · 전투 보상 · 도적떼 · 지정권 · 잉여 교환 · 튜토리얼 · 우편 · 관리자 지급 · 출정록이 **전부 이것을 부른다** — `addCard`를 바로 부르는
+ * 길이 생기면 그 길로 받은 장수만 옷이 안 열린다(`test/pass.test.ts`가 소스를 훑는다).
+ * `atMs`가 `null`이면 의상을 안 연다. 재설계가 돌려주는 카드는 새로 들어온 것이 아니라 여기 안 온다.
+ */
+export function gainCard(profile: PlayerProfile, officer: OfficerId, count: number, atMs: number | null): PlayerProfile {
+  const next = addCard(profile, officer, count);
+  const season = atMs === null ? null : seasonAt(atMs);
+  if (!season || count <= 0 || !hasOutfit(season, officer)) return next;
+  const have = next.skins?.owned[officer] ?? [];
+  if (have.includes(season.skin)) return next;
+  return { ...next, skins: { owned: { ...next.skins?.owned, [officer]: [...have, season.skin] } } };
 }
 
 // ── 잉여 카드 (2026-11-24 기획자) ─────────────────────────────────

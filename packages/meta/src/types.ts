@@ -9,7 +9,7 @@
  * 저장은 `packages/client/src/meta/storage.ts`가 맡고, 난수는 시드를 받아 쓴다.
  */
 
-import type { BuildingId } from '@samchess/data';
+import type { BuildingId, SkinId } from '@samchess/data';
 import type { GuideProgress } from './guide.ts';
 import type { Milestones } from './milestone.ts';
 import type {
@@ -402,6 +402,18 @@ export interface PlayerProfile {
    */
   pickTickets?: Partial<Record<Grade, number>>;
   /**
+   * **시즌 패스 「출정록」** (2026-12-26, 수익 모델 ⑥ — `pass.ts` · `passScore.ts`) — 이번 시즌의 점수 · 받은 칸 · 산 시각. 시즌이 바뀌면
+   * 새로 시작한다. 없으면 이번 시즌에 아무것도 안 했다. **서버 소유다** — 정산 · 칸 받기 · 구매만 바꾼다.
+   */
+  pass?: PassState;
+  /** **시대 카드 지정권** (2026-12-26) — 출정록이 준 것. 시즌이 지나도 남는다. **서버 소유다** — `POST /pass/pick`이 쓴다 */
+  passTickets?: PassTicket[];
+  /**
+   * **의상** (2026-12-26, 결정 18) — `owned`는 장수마다 연 갈래. 시즌 중에 카드가 들어오는 자리(`gainCard`)가 연다. **서버 소유다**.
+   * 입는 것은 옷장(⑦)이 정한다.
+   */
+  skins?: { owned: Partial<Record<OfficerId, SkinId[]>> };
+  /**
    * **지난 증축으로 커진 건물** (2026-12-18 기획자, `cityGrown.ts`) — 증축이 고른 건물을 적어 둔다. 진급(Lv3 · 5 · 7 · 9 · 11)이면 둘러보기가,
    * 아니면 도시 관리의 한 마디(`city.grew`)가 읽는다(시나리오 11 — 그 전에는 진급 증축만 적었다).
    * 다음 증축이면 `level`이 도시 레벨과 어긋나 저절로 닫힌다. **서버 소유다** — 증축이 적는다.
@@ -499,6 +511,34 @@ export type RaidStatus = 'pending' | 'fighting' | 'won' | 'lost' | 'drawn' | 'su
 export type GuideGiftKind = 'firstWin' | 'levelUp' | 'firstRaid' | 'firstForge' | 'cityTour' | 'cityTour5' | 'cityTour7' | 'cityTour9' | 'cityTour11';
 /** 보낸 선물 하나 — `mail`은 우편 번호. `officer` · `level`은 카드를 받는 장수와 보낼 때의 레벨(강화가 끝났는지 본다) */
 export interface GuideGift { at: number; mail: number; claimed?: true; officer?: OfficerId; level?: number }
+
+/** 출정록 한 시즌 (`passScore.ts` · `pass.ts`) */
+export interface PassState {
+  /** 시즌 이름 — `2027-samguk` (`season.ts`) */
+  season: string;
+  points: number;
+  /** 아래 셋(`dayPoints` · `firstWin` · `raid` · `played`)을 센 날 — UTC `YYYY-MM-DD`. 없던 날이면 빈 글자 */
+  day: string;
+  /** 오늘 전투로 얻은 점수 — 하루 상한을 잰다 */
+  dayPoints: number;
+  firstWin?: boolean;
+  raid?: boolean;
+  played?: boolean;
+  /** 아래 셋을 센 주 — 시즌을 연 날부터 7일씩, 0부터 */
+  week: number;
+  /** 이번 주의 승 · 출정한 날 · 시대 부대로 뛴 판 */
+  wins: number;
+  days: number;
+  era: number;
+  /** 받은 칸 번호(1 ~ 20) */
+  free: number[];
+  paid: number[];
+  /** 패스를 산 시각 — 없으면 무료 길만 */
+  boughtAt?: number;
+}
+
+/** 시대 카드 지정권 하나 — 그 시즌의 시대 명단에서 그 등급을 고른다 */
+export interface PassTicket { season: string; grade: Grade }
 
 /** 녹봉 (`stipend.ts`) */
 export interface StipendState {

@@ -102,7 +102,7 @@ const LOCALES: Record<string, string> = {
 export const stripeLocale = (lang: string | null): string => (lang && LOCALES[lang]) || 'auto';
 
 /** 결제사가 다룰 이름 — 결제창에 보인다(언어와 무관하게 같은 꼴) */
-const lineName = (order: OrderRow): string => (order.kind === 'gold' ? `SamChess Gold ×${order.gold}` : order.kind === 'stipend' ? 'SamChess Stipend (30 days)' : order.kind === 'starter' ? 'SamChess Starter Pack' : `SamChess ${order.product_id}`);
+const lineName = (order: OrderRow): string => (order.kind === 'gold' ? `SamChess Gold ×${order.gold}` : order.kind === 'stipend' ? 'SamChess Stipend (30 days)' : order.kind === 'starter' ? 'SamChess Starter Pack' : order.kind === 'pass' ? 'SamChess Season Pass' : `SamChess ${order.product_id}`);
 
 export interface StripeConfig {
   secretKey: string;

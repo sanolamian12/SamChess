@@ -11,9 +11,10 @@
  * 화면이 같은 값을 적고 `satisfies`로 이 타입에 묶어, 본체가 값을 바꾸면 화면의 typecheck가 깨진다(2026-10-22).
  * 리터럴이 될 수 없는 값(엑셀에서 오는 분 · 계정마다 다른 마감)은 응답에 **시각으로** 싣는다(`UserDetail.autoResolveAt`).
  */
-import type { PayProviderId, ProductKind } from '@samchess/meta';
+import type { EraNo, EraRoster, PassReward, PassTicket, PayProviderId, ProductKind } from '@samchess/meta';
 import type {
-  BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
+  BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, SEASON_ITEMS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
+  SkinId,
 } from '@samchess/data';
 import type { BattleMode, BattlePhase, OfficerId } from '@samchess/rules';
 import type {
@@ -235,6 +236,8 @@ export interface UserDetail {
    * 도시를 안 만들었으면 `null`
    */
   stipend: AdminStipendStatus | null;
+  /** 시즌 패스 「출정록」(2026-12-26, 본체 meta `pass.ts`) — 도시를 안 만들었으면 `null` */
+  pass: AdminPassStatus | null;
   /**
    * 도시 — 증축 조건 · 건물을 짓는 도시 레벨(2026-11-13, 「도시」 탭 — 남은 건설 기회는 2026-11-23에 없어졌다). 게임과 같은 함수(`upgradeChecklist`)가
    * 낸 값이라 화면이 규칙을 다시 짓지 않는다. 도시를 안 만들었으면 `null`
@@ -262,6 +265,58 @@ export interface AdminStipendStatus {
   /** 명장 초빙을 받은 시각(안 받았으면 `null`) · 남은 지정권(등급 → 수) */
   starterAt: number | null;
   pickTickets: Partial<Record<'S' | 'A' | 'B' | 'C' | 'D' | 'E', number>>;
+}
+
+/** `UserDetail.pass` — 게임과 같은 함수가 낸 값 */
+export interface AdminPassStatus {
+  /** 계정에 적힌 시즌 — 한 번도 안 뛰었으면 `null`. `open`은 그 시즌이 지금 열려 있는가(닫혔으면 안 받은 칸은 사라졌다) */
+  season: string | null;
+  open: boolean;
+  points: number;
+  /** 점수가 닿은 칸 수(0 ~ 20) · 받은 칸 번호 */
+  reached: number;
+  free: number[];
+  paid: number[];
+  /** 패스를 산 시각 — 안 샀으면 `null` */
+  boughtAt: number | null;
+  /** 오늘(UTC) 전투로 얻은 점수 · 하루 상한 */
+  dayPoints: number;
+  dailyCap: number;
+  /** 이번 주 과제의 셈 — 승 · 출정한 날 · 시대 부대로 뛴 판 */
+  week: { wins: number; days: number; era: number };
+  /** 남은 시대 카드 지정권 */
+  tickets: PassTicket[];
+  /** 연 의상의 벌 수 */
+  outfits: number;
+}
+
+export type { EraNo, PassReward, PassTicket } from '@samchess/meta';
+export type { SkinId } from '@samchess/data';
+
+/** `GET /admin/season` — 읽기 전용(권한 `view`). 시즌 표는 코드 상수라 화면에서 고치는 것이 없다 */
+export interface AdminSeasonResponse {
+  now: number;
+  /** 지금 열린 시즌 — 쉼이면 `null` */
+  current: AdminSeason | null;
+  /** 앞으로 열릴 시즌 — 가까운 것부터 셋 */
+  upcoming: AdminSeason[];
+  /** 개발용으로 옮긴 시즌이 있는가(`SAMCHESS_DEV_SEASON`) */
+  test: boolean;
+}
+export interface AdminSeason {
+  id: string;
+  skin: SkinId;
+  /** 시대 1 ~ 7 — 컬렉션의 시대와 같다 */
+  era: EraNo;
+  openAt: number;
+  /** 닫히는 시각 — 이 순간부터 닫혔다 */
+  closeAt: number;
+  days: number;
+  roster: EraRoster;
+  /** 끝 칸(유료 17)의 장수 */
+  finale: OfficerId;
+  /** 칸 1 ~ 20 — 닿는 점수 · 무료 · 유료 */
+  slots: { points: number; free: PassReward; paid: PassReward }[];
 }
 
 /** `UserDetail.city` */
@@ -475,6 +530,8 @@ export interface AdminGameData {
   academyTopics: Record<string, readonly string[]>;
   equipment: typeof EQUIPMENT;
   marketItems: typeof MARKET_ITEMS;
+  /** 시즌 아이템 32종 (2026-12-26) — 그 갈래의 시즌에만 판다. 가진 것 · 추적표의 이름을 찾을 때도 읽는다 */
+  seasonItems: typeof SEASON_ITEMS;
   collections: typeof COLLECTIONS;
   buildings: typeof BUILDINGS;
   cityLevels: typeof CITY_LEVELS;
@@ -652,7 +709,7 @@ export interface LedgerResponse {
 // ── 시장 아이템 낱개 추적표 (2026-11-12, `market_items`) ────────────────────────
 
 /** 어디서 왔나 — 구매 · 관리자 지급 · 우편 · 개발용 지급 · 추적표 전부터 있던 것 · 장부 밖 · 그 밖의 길 · 낱개 없이 사용 */
-export type MarketUnitOrigin = 'buy' | 'admin' | 'mail' | 'dev' | 'baseline' | 'outside' | 'other' | 'none';
+export type MarketUnitOrigin = 'buy' | 'admin' | 'mail' | 'pass' | 'dev' | 'baseline' | 'outside' | 'other' | 'none';
 /** 보유 중 · 판에 나가 있음 · 사용(굳음) · 빠짐(컬렉션 등록 · 관리자 회수) */
 export type MarketUnitStatus = 'held' | 'inPlay' | 'used' | 'removed';
 /** 걸린 것 — 금화가 값만큼 안 줄었다 · 구매 · 지급이 아닌 길로 늘었다 · 가진 것 없이 판에 나갔다 */
@@ -706,10 +763,10 @@ export type { GrantStatus } from '@samchess/meta';
  * `before`(장부가 생기기 전의 지급 — 견줄 수 없다, 징후 아님)
  */
 export interface AdminGrantCheck {
-  /** `audit:{id}` · `mail:{id}`, 짝 없는 줄은 `null` */
+  /** `audit:{id}` · `mail:{id}` · `pass:{시즌}:{칸}:{길}`(출정록), 짝 없는 줄은 `null` */
   ref: string | null;
   at: string;
-  kind: 'audit' | 'mail';
+  kind: 'audit' | 'mail' | 'pass';
   /** 감사 로그 이름(`adjust.item`) · 우편 제목 */
   label: string;
   expected: Record<string, number>;

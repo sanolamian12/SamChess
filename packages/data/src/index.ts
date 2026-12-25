@@ -22,6 +22,9 @@ import raidJson from '../generated/raid.json' with { type: 'json' };
 import quotesJson from '../generated/quotes.json' with { type: 'json' };
 import collectionsJson from '../generated/collections.json' with { type: 'json' };
 import reportJson from '../generated/build-report.json' with { type: 'json' };
+import { SEASON_ITEMS } from './seasonItems.ts';
+
+export * from './seasonItems.ts';
 
 export type Grade = 'S' | 'A' | 'B' | 'C' | 'D' | 'E';
 export type PieceType = 'King' | 'Rock' | 'Bishop' | 'Knight' | 'Queen' | 'Pawn';
@@ -324,7 +327,8 @@ export interface ItemData {
   loreI18n?: Partial<Record<StoryLang, string>>;
 }
 
-export type ItemSource = 'market' | 'forge';
+/** `season` — 시즌 아이템(2026-12-26, `seasonItems.ts`). 그 시즌에만 팔고 장터 레벨을 안 본다 */
+export type ItemSource = 'market' | 'forge' | 'season';
 export type ItemGroup = 'potion' | 'book' | 'horse' | 'tool' | 'weapon' | 'armor';
 /** Passive는 참전으로 소모되고 전투 준비에서 자동으로 「쓰인다」. Active는 내 차례에 쓰고, **차례를 끝내지 않는다** */
 export type ItemKind = 'passive' | 'active';
@@ -452,6 +456,8 @@ export const MARKET_ITEMS = (marketItemsJson as unknown) as MarketItemData[];
 /** 전투 아이템 전부 — 장터 아이템 + 대장간 병기. 진열 순서(해금 레벨 → `order`) */
 export const ITEMS: readonly ItemData[] = [...MARKET_ITEMS, ...EQUIPMENT]
   .sort((a, b) => a.unlockLevel - b.unlockLevel || Number(a.source === 'forge') - Number(b.source === 'forge') || a.order - b.order);
+/** 가질 수 있는 아이템 전부 — 위 목록 + 시즌 아이템. 보관함 · 되접기 · 관리자처럼 「가진 것」을 훑는 자리가 읽는다(진열 · 추첨은 `ITEMS`) */
+export const ALL_ITEMS: readonly ItemData[] = [...ITEMS, ...SEASON_ITEMS];
 export const ECONOMY = economyJson;
 export const BUILD_REPORT = reportJson;
 
@@ -604,8 +610,8 @@ export const tacticById = new Map([...TACTICS, ...TACTIC_UPGRADES].map((t) => [t
 export const upgradeIdOf = new Map(TACTIC_UPGRADES.map((t) => [t.base!, t.id]));
 export const equipmentById = new Map(EQUIPMENT.map((e) => [e.id, e]));
 export const marketItemById = new Map(MARKET_ITEMS.map((m) => [m.id, m]));
-/** 전투 아이템 하나 — 장터 아이템 · 병기를 함께 본다. **엔진이 장수가 든 것을 찾는 자리는 이것이다** */
-export const itemById = new Map(ITEMS.map((m) => [m.id, m]));
+/** 전투 아이템 하나 — 장터 아이템 · 병기 · 시즌 아이템을 함께 본다. **엔진이 장수가 든 것을 찾는 자리는 이것이다** */
+export const itemById: ReadonlyMap<string, ItemData> = new Map(ALL_ITEMS.map((m) => [m.id, m]));
 
 /**
  * 대장간 레벨이 연 상품 — **누적이다.** Lv3 대장간은 Lv1·Lv2 상품도 판다.

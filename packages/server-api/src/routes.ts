@@ -2,7 +2,7 @@
  * 계정 API 라우트. `/profile`(사용자 인증) + `/internal/grain`(서버 간 공유 비밀, H3b).
  */
 import { randomInt } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { InjuryHit, Intent, OfficerId } from '@samchess/rules';
 import { parseWounds } from '@samchess/rules';
 import type {
@@ -43,6 +43,11 @@ import { closeFee, endWarFees, markFee, refundOrphans, warSeatOf } from './warFe
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
 import { deliverSiegeHeld } from './siegeHeldMail.ts';
 import { registerPayRoutes } from './pay/routes.ts';
+import { hasOpenOrder } from './pay/orders.ts';
+import { PASS_TRACKS, STARTER_ORDER_HOLD_MINUTES } from '@samchess/meta';
+import type { PassTicket, PassTrack } from '@samchess/meta';
+import { applyPassAction } from './profileStore.ts';
+import type { PassAction } from './profileStore.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
 } from './war.ts';
@@ -650,6 +655,46 @@ export function registerRoutes(app: FastifyInstance): void {
     const r = await applyAccountAction(user.uid, { kind: 'pickCard', officer: b.officer as OfficerId });
     if (!r.ok) return reply.code(r.status).send(refusal(r));
     return r.profile;
+  });
+
+  // ── 출정록 (2026-12-26, meta `pass.ts`) ──
+  const passRoute = async (uid: string, action: PassAction, reply: FastifyReply): Promise<unknown> => {
+    const r = await applyPassAction(uid, action, randomInt(1, 2 ** 31 - 1));
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return { profile: r.profile, got: r.got };
+  };
+
+  /** 칸 하나 받기 — `{slot: 1~20, track: 'free' | 'paid'}`. 판정은 `canClaimPass()` */
+  app.post('/pass/claim', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (req.body ?? {}) as Partial<{ slot: unknown; track: unknown }>;
+    if (!Number.isInteger(b.slot) || !PASS_TRACKS.includes(b.track as PassTrack)) return reply.code(400).send({ error: 'invalid body' });
+    return passRoute(user.uid, { kind: 'claim', slot: b.slot as number, track: b.track as PassTrack }, reply);
+  });
+
+  /**
+   * 금화로 패스 사기 — 닿아 있는 유료 칸을 함께 받는다. 달러 결제창이 열려 있으면 안 받는다 — 둘 다 끝나면 뒤의 결제를 환불해야 한다
+   */
+  app.post('/pass/buy', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    if (await hasOpenOrder(user.uid, 'pass', STARTER_ORDER_HOLD_MINUTES)) {
+      return reply.code(400).send(refusal({
+        reason: '결제를 마치지 않은 출정록 주문이 있습니다. 30분 뒤에 다시 해 주세요', code: 'pay.passOpen', params: { min: STARTER_ORDER_HOLD_MINUTES },
+      }));
+    }
+    return passRoute(user.uid, { kind: 'buy' }, reply);
+  });
+
+  /** 시대 카드 지정권 쓰기 — `{season, grade, officer}`. 시즌이 지나도 그 시즌의 명단에서 고른다. 판정은 `canPickPassCard()` */
+  app.post('/pass/pick', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (req.body ?? {}) as Partial<{ season: unknown; grade: unknown; officer: unknown }>;
+    if (typeof b.season !== 'string' || typeof b.grade !== 'string' || typeof b.officer !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    const ticket = { season: b.season, grade: b.grade } as PassTicket;
+    return passRoute(user.uid, { kind: 'pick', ticket, officer: b.officer as OfficerId }, reply);
   });
 
   /**

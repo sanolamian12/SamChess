@@ -195,15 +195,15 @@ describe('명장 초빙 · 지정권 (결정 25)', () => {
     assert.equal(canPickCard(p, S).ok, false, 'S급은 못 고른다');
     const before = p.cards[A] ?? 0;
     const owned = !!p.roster[A];
-    const one = applyPickCard(p, A);
+    const one = applyPickCard(p, A, 0);
     assert.equal(one.pickTickets?.A, 1);
     assert.ok(owned ? (one.cards[A] ?? 0) === before + 1 : !!one.roster[A], '카드 한 장 · 처음이면 궁궐로');
-    const two = applyPickCard(one, A);
+    const two = applyPickCard(one, A, 0);
     assert.equal(two.pickTickets?.A ?? 0, 0);
     assert.deepEqual(pickGrades(two), []);
     const no = canPickCard(two, A);
     assert.equal(!no.ok && no.code, 'pick.noTicket');
-    assert.throws(() => applyPickCard(two, A));
+    assert.throws(() => applyPickCard(two, A, 0));
   });
 
   it('되접기를 지나도 새 칸이 남는다 ★', () => {

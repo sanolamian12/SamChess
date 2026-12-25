@@ -45,6 +45,7 @@ import { cityBonus, shortenMs } from './cityBonus.ts';
 import { ownedOfficers } from './profile.ts';
 import type { MetaResult, OfficerInstance, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
+import { scorePassUpgrade } from './passScore.ts';
 import { farmWorks, nextRateEdge, syncStipend } from './stipend.ts';
 
 /** 한 시간. 생산량이 「시간당」이라 눈금의 단위가 이것이다 */
@@ -781,14 +782,15 @@ export function applyCityUpgrade(profile: PlayerProfile, nowMs: number, picks: r
   const seen = synced.guide?.seen.filter((id) => !again.has(id) && !(promoted && id.startsWith('grown.')));
   const { grownTour: _old, ...rest } = synced;
   const grownIds = BUILDINGS.map((b) => b.id).filter((id) => buildings[id] > buildingLevel(synced, id));
-  return {
+  // 증축도 출정록 점수다 (2026-12-26)
+  return scorePassUpgrade({
     ...rest,
     cityLevel: to,
     materials: synced.materials - cost,
     buildings,
     ...(seen ? { guide: { seen } } : {}),
     grownTour: { level: to, ids: grownIds },
-  };
+  }, nowMs);
 }
 
 // ── 건축 자재 구매 (장터 「거래」, 2026-09-04) ──────────────────

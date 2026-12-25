@@ -15,7 +15,8 @@ import cors from '@fastify/cors';
 import { registerAdminRoutes } from './routes.ts';
 import { attachRequestContext } from '../requestContext.ts';
 import { attachTraffic } from '../health.ts';
-import { adminApiProblems, adminMfaOff, assertBootable } from '../environment.ts';
+import { SEASON_TUNING } from '@samchess/meta';
+import { adminApiProblems, adminMfaOff, assertBootable, devSeasonFrom } from '../environment.ts';
 import { loadOutages } from '../maintenance.ts';
 
 // 운영에서 2단계 인증을 끈 채로는 안 뜬다(2026-11-20)
@@ -33,6 +34,8 @@ attachRequestContext(app);
 // 관리자 API 자신의 트래픽도 1분 칸에 — 「시스템 · 트래픽」의 셋째 줄(2026-11-13, `../health.ts`)
 attachTraffic(app);
 registerAdminRoutes(app);
+// 개발용 시즌 옮기기 — 게임 API와 같은 값이라야 「시즌」 메뉴 · 계정 상세가 같은 시즌을 본다(운영이면 `adminApiProblems`가 이미 멈췄다)
+SEASON_TUNING.test = devSeasonFrom(process.env, Date.now());
 // 점검 구간 — 관리자가 들여다보고 고치는 계정도 게임과 같은 정산을 지난다(`syncAtServer`, `../maintenance.ts`)
 await loadOutages();
 

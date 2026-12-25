@@ -39,13 +39,14 @@
 import { ECONOMY, OFFICERS } from '@samchess/data';
 import { hash32 } from '@samchess/rules';
 import type { Grade, OfficerId } from '@samchess/rules';
-import { addCard, ownedOfficers, poolSeatsFree } from './profile.ts';
+import { gainCard, ownedOfficers, poolSeatsFree } from './profile.ts';
 import { applyInjuries, grainCap, recoverBenched } from './city.ts';
 import { injuriesAfterShield } from './market.ts';
 import { carriedOf } from './types.ts';
 import { MATCH_BAND, winChance } from './power.ts';
 import { MATCH_LOG_CAP, accountKey, bumpTally } from './records.ts';
 import { battleWinsOf } from './wins.ts';
+import { scorePassBattle } from './passScore.ts';
 import type {
   BattleOutcome, BattleResult, BattleRewards, MatchRow, PlayerProfile,
 } from './types.ts';
@@ -204,6 +205,11 @@ export function applyBattleResult(
   // ── 누적 승리 (2026-11-14) — 증축 조건. **AI 대전도 센다**(위 전적과 다르다) ──
   if (result === 'win') next.battleWins = battleWinsOf(profile) + 1;
 
+  // ── 출정록 점수 (2026-12-26, `passScore.ts`) — 순수 AI 대전도 센다. 시즌이 안 열려 있으면 아무 일도 없다 ──
+  next = scorePassBattle(next, {
+    at: outcome.at, won: result === 'win', winPoints: winPoints(outcome.power), officers: outcome.picks.map((p) => p.officer),
+  });
+
   // ── 부상 (GDD §5.7, 2026-12-14 기획자 개편) ──
   //
   // **먼저 낫게 하고 그다음 다치게 한다** — 이 판에 안 나간 부상 장수는 낫는다(`recoverBenched`), 나간 장수는 그대로다.
@@ -217,7 +223,7 @@ export function applyBattleResult(
   if (hurt.length) next = applyInjuries(next, hurt, outcome.at);
 
   // ── 이력 한 줄 (DB 한 행) — AI 대전은 안 남긴다 ──
-  if (opponent === 'ai') return grantBattleRewards(next, rewardKey(result, rewardTier(outcome.power)), seed, winKindOf(opponent));
+  if (opponent === 'ai') return grantBattleRewards(next, rewardKey(result, rewardTier(outcome.power)), seed, winKindOf(opponent), outcome.at);
   const row: MatchRow = {
     seq: next.matchSeq,
     at: outcome.at,
@@ -240,7 +246,7 @@ export function applyBattleResult(
   if (next.matches.length > MATCH_LOG_CAP) next.matches = next.matches.slice(-MATCH_LOG_CAP);
 
   // ── 보상 ──
-  return grantBattleRewards(next, rewardKey(result, rewardTier(outcome.power)), seed, winKindOf(opponent));
+  return grantBattleRewards(next, rewardKey(result, rewardTier(outcome.power)), seed, winKindOf(opponent), outcome.at);
 }
 
 /**
@@ -255,8 +261,9 @@ export function grantBattleRewards(
   key: RewardKey,
   seed: number,
   kind: WinKind,
+  atMs: number,
 ): { profile: PlayerProfile; rewards: BattleRewards } {
-  return grantRewards(profile, rewardSpecOf(key, kind), seed);
+  return grantRewards(profile, rewardSpecOf(key, kind), seed, atMs);
 }
 
 /**
@@ -267,6 +274,8 @@ export function grantRewards(
   profile: PlayerProfile,
   spec: RewardSpec,
   seed: number,
+  /** 카드가 들어온 시각 — 의상을 여는 데 쓴다(`gainCard`) */
+  atMs: number | null,
 ): { profile: PlayerProfile; rewards: BattleRewards } {
   let next = profile;
   const rewards: BattleRewards = { grain: 0, materials: 0, cards: [] };
@@ -276,7 +285,7 @@ export function grantRewards(
     const got = pickWeighted(cardCandidates(next, pool.owned, pool.fresh), seed, 4241 + i * 2);
     if (!got) return;
     rewards.cards.push({ officer: got.officer, grade: got.grade });
-    next = addCard(next, got.officer);
+    next = gainCard(next, got.officer, 1, atMs);
   });
   if (spec.materials > 0) {
     next = { ...next, materials: next.materials + spec.materials };

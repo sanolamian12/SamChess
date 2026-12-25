@@ -23,6 +23,7 @@ export interface OrderRow {
   status: PayOrderStatus;
   fail_code: string | null;
   test: boolean;
+  created_at: Date;
 }
 
 /**

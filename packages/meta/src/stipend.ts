@@ -25,7 +25,7 @@ import type { Grade } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import { gameDay, gameMonth } from './day.ts';
 import { grainCap, syncGrain } from './city.ts';
-import { addCard } from './profile.ts';
+import { gainCard } from './profile.ts';
 import type { MetaResult, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
 
@@ -212,7 +212,7 @@ export function canPickCard(profile: PlayerProfile, officer: OfficerId): MetaRes
 }
 
 /** 지정권 하나를 쓰고 그 장수의 카드 한 장 — 처음 얻는 장수면 궁궐로(빈자리가 없으면 `addCard`가 던진다) */
-export function applyPickCard(profile: PlayerProfile, officer: OfficerId): PlayerProfile {
+export function applyPickCard(profile: PlayerProfile, officer: OfficerId, atMs: number): PlayerProfile {
   const ok = canPickCard(profile, officer);
   if (!ok.ok) rejectWith(ok);
   const grade = officerById.get(officer)!.grade;
@@ -220,7 +220,7 @@ export function applyPickCard(profile: PlayerProfile, officer: OfficerId): Playe
   const tickets = { ...(profile.pickTickets ?? {}) };
   if (left > 0) tickets[grade] = left;
   else delete tickets[grade];
-  const next = addCard(profile, officer);
+  const next = gainCard(profile, officer, 1, atMs);
   const out: PlayerProfile = { ...next };
   if (Object.keys(tickets).length > 0) out.pickTickets = tickets;
   else delete out.pickTickets;

@@ -6,7 +6,7 @@ import type { PlayerProfile } from '@samchess/meta';
 
 export type UnitStatus = 'held' | 'inPlay' | 'used' | 'removed';
 /** 어디서 왔나 — `baseline`은 추적표가 생기기 전부터 있던 것, `outside`는 장부 밖에서 생긴 것 */
-export type MarketUnitOrigin = 'buy' | 'admin' | 'mail' | 'dev' | 'baseline' | 'outside' | 'other' | 'none';
+export type MarketUnitOrigin = 'buy' | 'admin' | 'mail' | 'pass' | 'dev' | 'baseline' | 'outside' | 'other' | 'none';
 export type UnitFlag = 'gold' | 'noSource' | 'phantom';
 
 /** 아직 끝나지 않은 낱개 — 보유 중이거나 판에 나가 있다 */
@@ -63,6 +63,11 @@ const ORIGIN_OF: Record<string, MarketUnitOrigin> = {
   'POST /admin/users/:uid/adjust': 'admin',
   'POST /admin/users/:uid/adjust/batch': 'admin',
   'POST /mail/:id/claim': 'mail',
+  // 출정록의 칸 — 금화로 살 때 · 결제가 확정될 때 닿은 유료 칸이 함께 들어온다(2026-12-26). 결제가 아이템을 주는 것은 패스뿐이다
+  'POST /pass/claim': 'pass',
+  'POST /pass/buy': 'pass',
+  'POST /pay/confirm': 'pass',
+  'POST /pay/webhook/:provider': 'pass',
   'POST /dev/grant': 'dev',
   baseline: 'baseline',
   outside: 'outside',

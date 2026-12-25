@@ -7,7 +7,8 @@
  */
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import { assertBootable, gameApiProblems } from './environment.ts';
+import { SEASON_TUNING } from '@samchess/meta';
+import { assertBootable, devSeasonFrom, gameApiProblems } from './environment.ts';
 import { payProblems } from './pay/config.ts';
 import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
@@ -22,6 +23,8 @@ import { startHeartbeat } from './heartbeat.ts';
 // 운영(`SAMCHESS_ENV=production`)이면 개발용 지급 · 열린 CORS · 짧은 내부 비밀을 거절한다 — `environment.ts`
 // 결제사 설정도 함께 — 운영에서 가짜 결제사 · 키 없는 Stripe · 웹훅 비밀 없음(2026-12-20, `pay/config.ts`)
 assertBootable('계정 API', [...gameApiProblems(process.env), ...payProblems(process.env)]);
+// 개발용 시즌 옮기기 — 운영이면 위에서 이미 멈췄다(2026-12-26)
+SEASON_TUNING.test = devSeasonFrom(process.env, Date.now());
 
 const PORT = Number(process.env['SAMCHESS_API_PORT'] ?? 8787);
 

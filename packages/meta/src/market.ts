@@ -25,11 +25,12 @@
  * 장수 하나는 아이템 하나만 든다 — 가르는 자리는 `heldFor()` 하나이고 `toRosterEntries()`가 그것만 부른다.
  */
 
-import { ITEMS, itemById, marketItemsForMarket } from '@samchess/data';
+import { ALL_ITEMS, itemById, marketItemsForMarket, seasonItemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { InjuryHit, OfficerId } from '@samchess/rules';
 import { buildingLevel } from './city.ts';
 import { forgeShelf, onForgeShelf } from './forge.ts';
+import { seasonAt } from './season.ts';
 import type { CarriedBattle, InPlayItem, MetaResult, PlayerProfile, ReasonParams } from './types.ts';
 
 /** 아이템을 파는 최소 장터 레벨 — Lv1부터 판다 (2026-11-28 기획자 — 그 전에는 Lv2) */
@@ -76,7 +77,7 @@ export const marketHeldCount = (profile: PlayerProfile, item: string): number =>
  * 거부하는 말을 여기서 낸다 — 화면이 이유를 다시 짓지 않는다.
  */
 export function canBuyMarketItem(
-  profile: PlayerProfile, item: string, _nowMs: number,
+  profile: PlayerProfile, item: string, nowMs: number,
 ): MetaResult {
   const def = itemById.get(item);
   if (!def) return fail(`모르는 아이템이다 — ${item}`, 'market.unknownItem');
@@ -90,6 +91,11 @@ export function canBuyMarketItem(
   if (def.source === 'forge') {
     if (!onForgeShelf(profile, item)) {
       return fail(`대장간에서 연구한 병기만 팝니다 — ${def.name}`, 'market.unresearched', { equipment: item });
+    }
+  } else if (def.source === 'season') {
+    // 시즌 아이템은 장터 레벨이 아니라 **지금 열린 시즌**이 연다 (2026-12-26, `season.ts`)
+    if (seasonAt(nowMs)?.skin !== seasonItemById.get(item)?.season) {
+      return fail(`지금 시즌에 파는 아이템이 아닙니다 — ${def.name}`, 'market.notSeason');
     }
   } else if (def.unlockLevel > lv) {
     return fail(`시장 Lv${def.unlockLevel}이 필요합니다 — 지금 Lv${lv}`,
@@ -117,12 +123,21 @@ export function applyBuyMarketItem(
 ): PlayerProfile {
   const def = itemById.get(item);
   if (!def) throw new Error(`모르는 아이템이다: ${item}`);
-  return {
-    ...profile,
-    gold: profile.gold - def.gold,
-    marketOwned: { ...profile.marketOwned, [item]: marketHeldCount(profile, item) + 1 },
-    marketBoughtAt: { ...profile.marketBoughtAt, [item]: [...(profile.marketBoughtAt?.[item] ?? []), nowMs] },
-  };
+  return putInStore({ ...profile, gold: profile.gold - def.gold }, item, nowMs);
+}
+
+/** 보관함에 낱개 하나를 넣는다 — 자리는 부르는 쪽이 이미 봤다(사기 · 출정록 칸) */
+export const putInStore = (profile: PlayerProfile, item: string, nowMs: number): PlayerProfile => ({
+  ...profile,
+  marketOwned: { ...profile.marketOwned, [item]: marketHeldCount(profile, item) + 1 },
+  marketBoughtAt: { ...profile.marketBoughtAt, [item]: [...(profile.marketBoughtAt?.[item] ?? []), nowMs] },
+});
+
+/** 지금 장터에서 파는 시즌 아이템 — 단 차례. 쉼이거나 장터가 없으면 비어 있다. 하루 첫 승리 후보(`shelfOf`)에는 안 든다 */
+export function seasonShelf(profile: PlayerProfile, nowMs: number): ItemData[] {
+  const skin = seasonAt(nowMs)?.skin;
+  if (!skin || marketLevel(profile) < MARKET_ITEM_MIN_LEVEL) return [];
+  return [...seasonItemById.values()].filter((x) => x.season === skin);
 }
 
 // ── 한 번에 여럿 사기 — 장바구니 (2026-09-24, pptx 82·83쪽) ──────────────
@@ -293,7 +308,7 @@ export interface MarketUnit {
  */
 export function marketUnits(profile: PlayerProfile): MarketUnit[] {
   const out: MarketUnit[] = [];
-  for (const def of ITEMS) {
+  for (const def of ALL_ITEMS) {
     const n = marketHeldCount(profile, def.id);
     if (n === 0) continue;
     const dates = [...(profile.marketBoughtAt?.[def.id] ?? [])].sort((a, b) => a - b);
@@ -497,5 +512,5 @@ export const injuriesAfterShield = (
   profile: PlayerProfile, battle: CarriedBattle, hits: readonly InjuryHit[],
 ): InjuryHit[] => (injuryShielded(profile, battle) ? [] : [...hits]);
 
-/** 데이터에 있는 모든 아이템 id(장터 품목 + 병기) — 되접기가 모르는 키를 거를 때 쓴다 */
-export const MARKET_ITEM_IDS: ReadonlySet<string> = new Set(ITEMS.map((m) => m.id));
+/** 데이터에 있는 모든 아이템 id(장터 품목 + 병기 + 시즌 아이템) — 되접기가 모르는 키를 거를 때 쓴다 */
+export const MARKET_ITEM_IDS: ReadonlySet<string> = new Set(ALL_ITEMS.map((m) => m.id));

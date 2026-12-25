@@ -10,7 +10,7 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  ACADEMY_TOPICS, BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS,
+  ACADEMY_TOPICS, BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, SEASON_ITEMS,
   TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
 } from '@samchess/data';
 import {
@@ -25,7 +25,7 @@ import type {
   RenameResponse, RoleForbiddenError, SeatCapResponse, UsersResponse, AdminMaintenanceList, MaintenanceResponse,
 } from './types.ts';
 import {
-  USER_SORTS, deleteAccount, forceRenameCity, listAnomalies, listAudit, listGrants, listLedger, listMarketUnits, resolveAnomaly, listAuditAdmins, listDefenseLog, listMail, mutateWithAudit, readCsUsage, readMailAudience, readStats, readTrend,
+  USER_SORTS, deleteAccount, forceRenameCity, listAnomalies, listAudit, listGrants, listLedger, listMarketUnits, resolveAnomaly, listAuditAdmins, listDefenseLog, listMail, mutateWithAudit, readCsUsage, readMailAudience, readSeasons, readStats, readTrend,
   readUser, revokeMail, searchUsers, sendMail, setBan, setSeatCap, listMaintenance, scheduleMaintenance, cancelMaintenance,
 } from './store.ts';
 import type { UserSort } from './store.ts';
@@ -459,6 +459,12 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     return { rows: await listLedger(uid, before, scope) } satisfies LedgerResponse;
   });
 
+  /** 「시즌」 메뉴(2026-12-26) — 지금 · 앞으로 셋의 날짜 · 명단 · 끝 칸 · 칸 표. 읽기만 */
+  app.get('/admin/season', async (req, reply) => {
+    if (!await requireAdmin(req, reply, 'view')) return;
+    return readSeasons(Date.now());
+  });
+
   /** 한 계정의 시장 아이템 낱개 추적표 — 계정 상세의 「상점」 탭(2026-11-12, `marketItems.ts`) */
   app.get('/admin/users/:uid/market-items', async (req, reply) => {
     if (!await requireAdmin(req, reply, 'view')) return;
@@ -574,7 +580,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     if (!await requireAdmin(req, reply, 'view')) return;
     const data: AdminGameData = {
       officers: OFFICERS, uniqueSkills: UNIQUE_SKILLS, tactics: TACTICS, tacticUpgrades: TACTIC_UPGRADES,
-      academyTopics: Object.fromEntries(ACADEMY_TOPICS), equipment: EQUIPMENT, marketItems: MARKET_ITEMS,
+      academyTopics: Object.fromEntries(ACADEMY_TOPICS), equipment: EQUIPMENT, marketItems: MARKET_ITEMS, seasonItems: SEASON_ITEMS,
       collections: COLLECTIONS, buildings: BUILDINGS, cityLevels: CITY_LEVELS, economy: ECONOMY,
     };
     return data;

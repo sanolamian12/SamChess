@@ -22,13 +22,15 @@ import { stampMilestones } from './milestones.ts';
 import {
   ACADEMY_RESEARCH_MS, applyAckResearch, applyCancelResearch, applyResetAcademy, applyStartResearch,
   collectResearch,
-  addCard, applyBuyMaterials, applyCityUpgrade, applyHeal, applyInjuries,
+  applyBuyMaterials, applyCityUpgrade, applyHeal, applyInjuries,
   applyBuyGrain, applyBuyMarketItem, applyBuyRaidWire, applyCure, applyPickCard, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
   applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyResetForge, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
   fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
   settleCarried, spawnFirstRaid, syncAiBattle, syncCity, syncRaid, completeTutorial as completeTutorialRules,
 } from '@samchess/meta';
-import { RuleRejected, rejection } from '@samchess/meta';
+import { RuleRejected, buyPassWithGold, claimPass, gainCard, passRef, pickPassCard, rejection } from '@samchess/meta';
+import type { PassGot, PassTicket, PassTrack } from '@samchess/meta';
+import { setContextRef } from './requestContext.ts';
 import type { Rejection } from '@samchess/meta';
 import type { BattleRewards, GachaFate, GachaPullKind, MarketBasket, PlayerProfile, StatPick, SurplusGrade, TutorialId } from '@samchess/meta';
 import type { BattleMode, OfficerId } from '@samchess/rules';
@@ -437,7 +439,7 @@ export async function completeTutorial(uid: string, id: TutorialId, seed: number
   return mutateProfile<TutorialCompleteResult>(uid, (profile) => {
     if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
     try {
-      const { profile: next, rewards } = completeTutorialRules(profile, id, seed);
+      const { profile: next, rewards } = completeTutorialRules(profile, id, seed, Date.now());
       // 이미 끝낸 판을 다시 끝내면 같은 값이 돌아온다 — 쓸 것이 없다
       return { next: next === profile ? null : next, value: { ok: true, profile: next, rewards } };
     } catch (e) {
@@ -462,7 +464,7 @@ export async function pullGacha(uid: string, kind: GachaPullKind, seed: number):
   return mutateProfile<GachaPullOutcome>(uid, (profile) => {
     if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
     try {
-      const r = buyGacha(profile, kind, seed);
+      const r = buyGacha(profile, kind, seed, Date.now());
       return { next: r.profile, value: { ok: true, profile: r.profile, drawn: r.drawn, fates: r.fates, exhausted: r.exhausted } };
     } catch (e) {
       return { next: null, value: { ok: false, status: 400, ...rejection(e, 'invalid pull') } };
@@ -479,10 +481,44 @@ export async function exchangeSurplusCards(uid: string, grade: SurplusGrade, see
   return mutateProfile<SurplusExchangeOutcome>(uid, (profile) => {
     if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
     try {
-      const r = exchangeSurplus(profile, grade, seed);
+      const r = exchangeSurplus(profile, grade, seed, Date.now());
       return { next: r.profile, value: { ok: true, profile: r.profile, officer: r.officer } };
     } catch (e) {
       return { next: null, value: { ok: false, status: 400, ...rejection(e, 'invalid exchange') } };
+    }
+  });
+}
+
+// ── 출정록 (2026-12-26, 수익 모델 ⑥ — meta `pass.ts`) ─────────────
+
+export type PassAction =
+  | { kind: 'claim'; slot: number; track: PassTrack }
+  | { kind: 'buy' }
+  | { kind: 'pick'; ticket: PassTicket; officer: OfficerId };
+
+export type PassActionResult =
+  | { ok: true; profile: PlayerProfile; got: PassGot[] }
+  | ({ ok: false; status: number } & Rejection);
+
+/**
+ * 칸 받기 · 금화로 패스 사기 · 지정권 쓰기. `seed`(유료 전투 아이템)는 라우트가 만든다. 두 번 받기 · 두 번 사기는 행 잠금 안의 규칙이 막는다.
+ * 장부의 짝(`passRef`)은 받은 칸이 정해지는 이 안에서 적는다 — 지급 대조가 읽는다.
+ */
+export async function applyPassAction(uid: string, action: PassAction, seed: number): Promise<PassActionResult> {
+  return mutateProfile<PassActionResult>(uid, (profile) => {
+    if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
+    const now = Date.now();
+    try {
+      if (action.kind === 'pick') {
+        const next = pickPassCard(profile, action.ticket, action.officer, now);
+        return { next, value: { ok: true, profile: next, got: [] } };
+      }
+      const r = action.kind === 'buy' ? buyPassWithGold(profile, seed, now) : claimPass(profile, action.slot, action.track, seed, now);
+      const got = Array.isArray(r.got) ? r.got : [r.got];
+      setContextRef(passRef(r.profile.pass!.season, got.map((g) => g.slot), action.kind === 'buy' ? 'paid' : action.track));
+      return { next: r.profile, value: { ok: true, profile: r.profile, got } };
+    } catch (e) {
+      return { next: null, value: { ok: false, status: 400, ...rejection(e, 'invalid pass action') } };
     }
   });
 }
@@ -546,7 +582,7 @@ async function accountAction(uid: string, action: AccountAction): Promise<CityAc
       }
       else if (action.kind === 'cure') next = applyCure(profile, action.officer, now);
       else if (action.kind === 'buyWire') next = applyBuyRaidWire(profile);
-      else if (action.kind === 'pickCard') next = applyPickCard(profile, action.officer);
+      else if (action.kind === 'pickCard') next = applyPickCard(profile, action.officer, now);
       else if (action.kind === 'buyItem') {
         const can = canBuyMarketItem(profile, action.item, now);
         // 규칙이 거부한 말을 그대로 올린다 — 서버가 이유를 다시 짓지 않는다
@@ -560,7 +596,7 @@ async function accountAction(uid: string, action: AccountAction): Promise<CityAc
       }
       else {
         next = { ...profile, gold: profile.gold + action.gold };
-        if (action.officer && action.cards > 0) next = addCard(next, action.officer, action.cards);
+        if (action.officer && action.cards > 0) next = gainCard(next, action.officer, action.cards, now);
         if (action.injure.length > 0) next = applyInjuries(next, action.injure.map((officer) => ({ officer, wounds: { overkill: true } })), now);
         const r = next.academy?.research;
         if (action.finishResearch && r) {

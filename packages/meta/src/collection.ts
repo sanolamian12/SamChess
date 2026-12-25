@@ -31,6 +31,7 @@ import { syncCity } from './city.ts';
 import { carriedCount, marketHeldCount } from './market.ts';
 import type { CollectionProgress, MetaResult, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
+import { scorePassCollection } from './passScore.ts';
 
 const EMPTY: CollectionProgress = { slots: {}, completedAt: {} };
 
@@ -303,7 +304,8 @@ export function applyRegisterSlot(profile: PlayerProfile, id: string, index: num
       completedAt: complete ? { ...prog.completedAt, [id]: nowMs } : prog.completedAt,
     },
   };
-  return next;
+  // 이번 시즌 시대의 컬렉션이면 출정록 점수 (2026-12-26)
+  return complete ? scorePassCollection(next, c, nowMs) : next;
 }
 
 // ── 출전 군량 감면 ─────────────────────────────────────────────

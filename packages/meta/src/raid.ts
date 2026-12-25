@@ -35,6 +35,7 @@ import { cityBonus } from './cityBonus.ts';
 import { injuriesAfterShield, settleCarried } from './market.ts';
 import { grantBattleRewards, rewardSpecOf } from './rewards.ts';
 import type { RewardKey, RewardSpec } from './rewards.ts';
+import { scorePassRaid } from './passScore.ts';
 import { toRosterEntries } from './roster.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
 import { cutAt, maintenanceBlocking } from './maintenance.ts';
@@ -467,7 +468,7 @@ export function autoRaid(profile: PlayerProfile, nowMs: number, expectWin?: bool
   }
   const at = Math.floor(nowMs);
   return {
-    ...profile,
+    ...(f.win ? scorePassRaid(profile, at) : profile),
     grain: profile.grain - f.loot,
     ...(f.win ? { raidWins: raidWinsOf(profile) + 1 } : {}),
     raid: { ...raid, status: f.win ? 'won' : 'lost', loot: f.loot, auto: true, settledAt: at },
@@ -675,8 +676,8 @@ export function settleRaid(profile: PlayerProfile, end: RaidBattleEnd, nowMs: nu
   if (hurt.length) next = applyInjuries(next, hurt, at);
 
   if (end.winner === GUARD_SIDE) {
-    const { profile: rewarded, rewards } = grantBattleRewards(next, RAID_WIN_REWARD, raid.battle.seed, 'raid');
-    return { ...rewarded, raidWins: raidWinsOf(rewarded) + 1, raid: { ...raid, status: 'won', loot: 0, rewards, settledAt: at } };
+    const { profile: rewarded, rewards } = grantBattleRewards(next, RAID_WIN_REWARD, raid.battle.seed, 'raid', at);
+    return { ...scorePassRaid(rewarded, at), raidWins: raidWinsOf(rewarded) + 1, raid: { ...raid, status: 'won', loot: 0, rewards, settledAt: at } };
   }
   if (end.winner === null) {
     return { ...next, raid: { ...raid, status: 'drawn', loot: 0, settledAt: at } };

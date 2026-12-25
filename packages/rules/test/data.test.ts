@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import {
   OFFICERS, UNIQUE_SKILLS, PIECES, TACTICS, CITY_LEVELS, BUILDINGS, CITY_RULES, BUILD_REPORT,
-  EQUIPMENT, ITEMS, buildingById, equipmentById, equipmentForForge, itemById, officerById, skillById,
+  EQUIPMENT, ALL_ITEMS, ITEMS, buildingById, equipmentById, equipmentForForge, itemById, officerById, skillById,
 } from '@samchess/data';
 import { threatRange } from '../src/pieces.ts';
 import { FORMULA } from '../src/types.ts';
@@ -289,7 +289,7 @@ test('전투 아이템은 장터 · 대장간 각각 레벨마다 셋, 진열 �
       assert.deepEqual(at, [0, 1, 2], `${source} Lv${lv}`);
     }
   }
-  assert.equal(itemById.size, ITEMS.length, 'id가 두 표 사이에서 겹친다');
+  assert.equal(itemById.size, ALL_ITEMS.length, 'id가 표 사이에서 겹친다(시즌 아이템까지)');
 });
 
 test('Active는 효과(DSL)만, Passive는 값만 — 갈래와 짝이 맞는다', () => {

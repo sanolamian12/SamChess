@@ -338,7 +338,7 @@ describe('결말', () => {
     // 같은 계정의 대전 승리는 보유 S를 낸다 — 위 검사가 헛돌지 않는다는 짝
     const cityGrades = new Set<string>();
     for (let seed = 1; seed <= 300; seed++) {
-      for (const c of grantBattleRewards(city(3), 'strongLose', seed, 'field').rewards.cards) cityGrades.add(c.grade);
+      for (const c of grantBattleRewards(city(3), 'strongLose', seed, 'field', 0).rewards.cards) cityGrades.add(c.grade);
     }
     assert.ok(cityGrades.has('B'), '대전 패배에서는 보유 B가 나온다');
   });

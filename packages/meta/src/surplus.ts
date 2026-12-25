@@ -21,7 +21,7 @@ import { ECONOMY, officerById } from '@samchess/data';
 import { shuffle } from '@samchess/rules';
 import type { OfficerId } from '@samchess/rules';
 import { hasEmperor } from './city.ts';
-import { addCard, isSurplusOfficer, ownedOfficers } from './profile.ts';
+import { gainCard, isSurplusOfficer, ownedOfficers } from './profile.ts';
 import { rejectWith } from './reject.ts';
 import type { MetaResult, PlayerProfile } from './types.ts';
 
@@ -61,11 +61,11 @@ export function canExchangeSurplus(profile: PlayerProfile, grade: SurplusGrade):
  * 잉여 카드를 내고 그 등급 장수 한 명의 카드 1장을 받는다. `seed`로 받는 장수를 고른다(서버가 넣는다).
  * 받은 카드는 `addCard`를 지난다 — 보관함 장수는 풀에 빈자리가 있으면 그 자리에 든다.
  */
-export function exchangeSurplus(profile: PlayerProfile, grade: SurplusGrade, seed: number): { profile: PlayerProfile; officer: OfficerId } {
+export function exchangeSurplus(profile: PlayerProfile, grade: SurplusGrade, seed: number, atMs: number): { profile: PlayerProfile; officer: OfficerId } {
   const check = canExchangeSurplus(profile, grade);
   if (!check.ok) rejectWith(check);
   const targets = surplusTargets(profile, grade).sort();
   const officer = shuffle({ seed, rngCursor: 0 }, targets)[0]!;
   const paid: PlayerProfile = { ...profile, surplusCards: surplusOf(profile) - surplusCost(grade) };
-  return { profile: addCard(paid, officer), officer };
+  return { profile: gainCard(paid, officer, 1, atMs), officer };
 }

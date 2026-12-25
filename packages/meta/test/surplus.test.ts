@@ -91,7 +91,7 @@ describe('잉여 카드로 모집', () => {
     p = addCard(p, other);   // 둘째 A급
     p = seat(p, a, GROWTH.maxLevel);
     assert.deepEqual(surplusTargets(p, 'A'), [other]);
-    const r = exchangeSurplus(p, 'A', 12345);
+    const r = exchangeSurplus(p, 'A', 12345, 0);
     assert.equal(r.officer, other);
     assert.equal(surplusOf(r.profile), 25 - surplusCost('A'));
     assert.equal(r.profile.cards[other], (p.cards[other] ?? 0) + 1);
@@ -103,14 +103,14 @@ describe('잉여 카드로 모집', () => {
     p = { ...p, surplusCards: 100 };
     p = seat(p, starterOf(p, 'S'), GROWTH.maxLevel);   // S급이 하나뿐인데 Lv9
     assert.equal(codeOf(canExchangeSurplus(p, 'S')), 'market.surplus.noTarget');
-    assert.throws(() => exchangeSurplus(p, 'S', 1));
+    assert.throws(() => exchangeSurplus(p, 'S', 1, 0));
   });
 
   it('E급은 헌제를 거느릴 때만 — 받는 장수는 헌제다', () => {
     let p: PlayerProfile = { ...base(), surplusCards: surplusCost('E') };
     assert.equal(codeOf(canExchangeSurplus(p, 'E')), 'market.surplus.noEmperor');
     p = addCard(p, EMPEROR);
-    const r = exchangeSurplus(p, 'E', 9);
+    const r = exchangeSurplus(p, 'E', 9, 0);
     assert.equal(r.officer, EMPEROR);
     assert.equal(surplusOf(r.profile), 0);
   });
@@ -118,7 +118,7 @@ describe('잉여 카드로 모집', () => {
   it('같은 시드는 같은 장수를 준다 — 서버가 시드를 넣는다', () => {
     let p: PlayerProfile = { ...base(), surplusCards: 100 };
     for (const o of OFFICERS.filter((x) => x.grade === 'A').slice(0, 4)) p = addCard(p, o.id as OfficerId);
-    assert.equal(exchangeSurplus(p, 'A', 77).officer, exchangeSurplus(p, 'A', 77).officer);
+    assert.equal(exchangeSurplus(p, 'A', 77, 0).officer, exchangeSurplus(p, 'A', 77, 0).officer);
   });
 });
 
@@ -150,7 +150,7 @@ describe('궁궐이 가득 차면 — 전투 보상은 보유한 장수에서 �
   it('보상을 다 받아도 풀이 상한을 넘지 않고 보관함이 생기지 않는다', () => {
     const p = full();
     let q = p;
-    for (let seed = 1; seed <= 20; seed++) q = grantRewards(q, { cards: [{ owned: [], fresh: ['B', 'C', 'D'] }], materials: 0, grain: 0 }, seed).profile;
+    for (let seed = 1; seed <= 20; seed++) q = grantRewards(q, { cards: [{ owned: [], fresh: ['B', 'C', 'D'] }], materials: 0, grain: 0 }, seed, 0).profile;
     assert.equal(poolUsed(q), poolUsed(p));
     assert.ok(Object.keys(q.cards).every((id) => q.roster[id as OfficerId]), '카드는 풀에 있는 장수의 것뿐 — 보관함은 없다');
   });

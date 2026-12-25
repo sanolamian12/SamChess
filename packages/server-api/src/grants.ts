@@ -6,16 +6,16 @@
  * 쓰는 자리 둘: 관리자 계정 상세의 「지급 대조」(`admin/store.ts`의 `listGrants` — 한 계정 전부) · 1시간 점검(`anomaly.ts` — 지난 점검 뒤의 줄, 징후 'grant').
  */
 import type { Pool, PoolClient } from 'pg';
-import { GRANT_SOURCES, adjustmentsOfAudit, grantActual, grantExpected, grantStatus } from '@samchess/meta';
+import { GRANT_SOURCES, adjustmentsOfAudit, grantActual, grantExpected, grantStatus, passGrantActual, passGrantExpected } from '@samchess/meta';
 import type { Adjustment, GrantStatus } from '@samchess/meta';
 
 export interface GrantCheck {
-  /** 짝 — `audit:{id}` · `mail:{id}`. 짝이 없는 장부 줄(`orphan`)은 `null` */
+  /** 짝 — `audit:{id}` · `mail:{id}` · `pass:{시즌}:{칸}:{길}`. 짝이 없는 장부 줄(`orphan`)은 `null` */
   ref: string | null;
   uid: string;
   /** 지급한 시각(감사 로그) · 받은 시각(우편 받기의 장부 줄) */
   at: Date;
-  kind: 'audit' | 'mail';
+  kind: 'audit' | 'mail' | 'pass';
   /** 감사 로그의 이름(`adjust.item`) · 우편 제목(한국어) */
   label: string;
   expected: Record<string, number>;
@@ -78,6 +78,16 @@ async function assemble(db: Db, audits: AuditRow[], ledger: LedgerRow[]): Promis
     }
     const expected = grantExpected(mail.rewards);
     out.push({ ref: l.ref, uid: l.uid, at: l.at, kind: 'mail', label: mail.title['ko'] ?? '', expected, actual, status: grantStatus(expected, actual), ledgerIds: [Number(l.id)] });
+  }
+  // 출정록의 칸(2026-12-26) — 약속한 양은 `ref`의 시즌 · 칸에서 낸다
+  for (const l of ledger) {
+    if (GRANT_SOURCES[l.source] !== 'pass') continue;
+    const expected = l.ref ? passGrantExpected(l.ref, l.source === 'POST /pass/buy') : null;
+    const actual = passGrantActual(l.delta);
+    out.push({
+      ref: l.ref, uid: l.uid, at: l.at, kind: 'pass', label: l.source === 'POST /pass/buy' ? '출정록 패스 (금화)' : '출정록 칸',
+      expected: expected ?? {}, actual, status: expected ? grantStatus(expected, actual) : 'orphan', ledgerIds: [Number(l.id)],
+    });
   }
   // 관리자 지급 길인데 감사 로그와 안 이어진 장부 줄 — 그 길은 감사 로그 없이 못 쓴다
   for (const l of ledger) {

@@ -130,7 +130,7 @@ describe('buyGacha — 골드 구매', () => {
   it('가격만큼 골드가 빠지고 뽑은 만큼 카드/보유 장수가 늘어난다', () => {
     const rich = { ...profile(), gold: 1_000 };
     const cost = gachaPullCost('one');
-    const { profile: next, drawn } = buyGacha(rich, 'one', 1);
+    const { profile: next, drawn } = buyGacha(rich, 'one', 1, 0);
     assert.equal(drawn.length, 1);
     assert.equal(next.gold, 1_000 - cost.gold);
     const owned = next.roster[drawn[0]!] !== undefined || (next.cards[drawn[0]!] ?? 0) > 0;
@@ -142,7 +142,7 @@ describe('buyGacha — 골드 구매', () => {
     assert.deepEqual(gachaPullCost('three'), { gold: 25, count: 3 });
     assert.deepEqual(gachaPullCost('five'), { gold: 40, count: 5 });
     const rich = { ...profile(), gold: 1_000 };
-    const { profile: next, drawn, fates } = buyGacha(rich, 'five', 2);
+    const { profile: next, drawn, fates } = buyGacha(rich, 'five', 2, 0);
     assert.equal(drawn.length, 5);
     assert.equal(fates.length, 5);
     assert.equal(next.gold, 1_000 - 40);
@@ -165,14 +165,14 @@ describe('buyGacha — 골드 구매', () => {
     assert.equal(code('one'), undefined);
     fillTo(0);
     assert.equal(code('one'), 'market.recruit.noSeat', '가득 — 셋 다 막힌다');
-    assert.throws(() => buyGacha(p, 'one', 1), '규칙이 다시 막는다');
+    assert.throws(() => buyGacha(p, 'one', 1, 0), '규칙이 다시 막는다');
     // 금화도 없으면 자리가 먼저 말한다
     assert.equal(code('one'), (() => { const r = canPullGacha({ ...p, gold: 0 }, 'one'); return r.ok ? undefined : r.code; })());
   });
 
   it('빈자리가 넉넉하면 나온 새 장수는 전부 풀에 든다 — 모집에서는 잉여 카드가 「자리 없음」으로 생기지 않는다', () => {
     const rich = { ...profile(), gold: 1_000 };
-    const { profile: next, drawn, fates } = buyGacha(rich, 'five', 3);
+    const { profile: next, drawn, fates } = buyGacha(rich, 'five', 3, 0);
     drawn.forEach((id, i) => { if (fates[i] === 'new') assert.ok(next.roster[id], `${id}가 풀에 들었다`); });
     assert.ok(!fates.includes('surplus'), 'Lv1 장수뿐이라 잉여 카드가 없다');
     assert.equal(next.surplusCards ?? 0, 0);
@@ -181,7 +181,7 @@ describe('buyGacha — 골드 구매', () => {
   it('골드가 모자라면 canPullGacha가 막고, buyGacha는 던진다', () => {
     const poor = { ...profile(), gold: 0 };
     assert.equal(canPullGacha(poor, 'one').ok, false);
-    assert.throws(() => buyGacha(poor, 'one', 1));
+    assert.throws(() => buyGacha(poor, 'one', 1, 0));
   });
 });
 
@@ -190,7 +190,7 @@ describe('buyGacha — 골드 구매', () => {
 // (「유한 배열」이 없었다) — 관리자 「가챠」 탭을 만들다 잡혔다.
 
 test('gachaPool은 migrateProfile(JSON 왕복)을 지나도 남는다', () => {
-  const p = buyGacha({ ...createProfile('가챠되접기', 1), gold: 99_999 }, 'one', 77).profile;
+  const p = buyGacha({ ...createProfile('가챠되접기', 1), gold: 99_999 }, 'one', 77, 0).profile;
   const back = migrateProfile(JSON.parse(JSON.stringify(p)));
   assert.deepEqual(back?.gachaPool, { seed: 77, drawn: 1 });
 });
@@ -199,7 +199,7 @@ test('서버처럼 뽑을 때마다 되접어도 한 배열의 다음 칸이 차
   let p: PlayerProfile = { ...createProfile('가챠이어짐', 2), gold: 99_999 };
   const got: string[] = [];
   for (let i = 0; i < 5; i++) {
-    const r = buyGacha(migrateProfile(JSON.parse(JSON.stringify(p)))!, 'one', 1000 + i);
+    const r = buyGacha(migrateProfile(JSON.parse(JSON.stringify(p)))!, 'one', 1000 + i, 0);
     got.push(...r.drawn);
     p = r.profile;
   }

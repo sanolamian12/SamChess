@@ -14,7 +14,7 @@ import type { PlayerProfile } from '../src/index.ts';
 
 /** 지급 — 받았으면 계정, 거절이면 던진다(시험의 편의) */
 const granted = (p: PlayerProfile, id: string, at: number): PlayerProfile => {
-  const r = grantProduct(p, productById(id)!, at);
+  const r = grantProduct(p, productById(id)!, at, { seed: 1, orderedAt: at });
   if (!r.ok) throw new Error(`거절 ${r.code}`);
   return r.profile;
 };
@@ -28,7 +28,7 @@ describe('상품 표', () => {
     assert.equal(new Set(ids).size, ids.length);
     for (const p of PRODUCTS) {
       assert.ok(Number.isInteger(p.price.amount) && p.price.amount > 0, p.id);
-      assert.ok(Number.isInteger(p.gold) && p.gold > 0, p.id);
+      assert.ok(Number.isInteger(p.gold) && (p.kind === 'pass' ? p.gold === 0 : p.gold > 0), p.id);
       assert.match(p.price.currency, /^[A-Z]{3}$/);
       assert.ok((PRODUCT_KINDS as readonly string[]).includes(p.kind));
     }
@@ -59,13 +59,14 @@ describe('상품 표', () => {
     }
   });
 
-  it('지금 파는 것은 금화 · 녹봉 · 명장 초빙 — 패스 · 의상은 자리만', () => {
-    assert.deepEqual(ON_SALE_KINDS, ['gold', 'stipend', 'starter']);
+  it('지금 파는 것은 금화 · 녹봉 · 명장 초빙 — 패스(결정 17, US$6.99) — 의상은 자리만', () => {
+    assert.deepEqual(ON_SALE_KINDS, ['gold', 'stipend', 'starter', 'pass']);
     assert.ok(PRODUCTS.every((p) => onSale(p)));
     assert.equal(onSale(productById('없는상품')), false);
-    const pass: Product = { id: 'pass', kind: 'pass', gold: 0, price: { currency: 'USD', amount: 699 } };
-    assert.equal(onSale(pass), false);
-    assert.throws(() => grantProduct(createProfile('결제', 1), pass, T0), /아직 팔지 않는/);
+    assert.deepEqual(productById('pass'), { id: 'pass', kind: 'pass', gold: 0, price: { currency: 'USD', amount: 699 } });
+    const skin: Product = { id: 'skin', kind: 'skin', gold: 0, price: { currency: 'USD', amount: 199 } };
+    assert.equal(onSale(skin), false);
+    assert.throws(() => grantProduct(createProfile('결제', 1), skin, T0, { seed: 1, orderedAt: T0 }), /아직 팔지 않는/);
   });
 
   it('결제창은 Stripe가 받는 범위(30분 ~ 24시간)', () => {
@@ -94,15 +95,15 @@ describe('지급', () => {
   it('명장 초빙 — 지정권 A 2 · 금화 30 · 자재 20, 두 번째는 사기 전에 막고 지급에서도 거절(once)', () => {
     const p = createProfile('결제', 1);
     const starter = productById('starter')!;
-    assert.equal(canBuyProduct(p, starter).ok, true);
+    assert.equal(canBuyProduct(p, starter, T0).ok, true);
     const a = granted(p, 'starter', T0);
     assert.deepEqual(ledgerDelta(ledgerValues(p), ledgerValues(a)), { gold: 30, materials: 20, 'ticket.A': 2 });
     assert.equal(a.starterAt, T0);
-    const no = canBuyProduct(a, starter);
+    const no = canBuyProduct(a, starter, T0);
     assert.equal(no.ok, false);
     assert.equal(!no.ok && no.code, 'pay.once');
-    assert.deepEqual(grantProduct(a, starter, T0 + 1), { ok: false, code: 'once' });
-    assert.equal(canBuyProduct(a, productById('stipend30')!).ok, true, '녹봉은 몇 번이고');
+    assert.deepEqual(grantProduct(a, starter, T0 + 1, { seed: 1, orderedAt: T0 }), { ok: false, code: 'once' });
+    assert.equal(canBuyProduct(a, productById('stipend30')!, T0).ok, true, '녹봉은 몇 번이고');
   });
 
   it('장부 — 금화는 결제 확정 · 웹훅으로만 늘 수 있고, 주문 만들기는 아무것도 못 늘린다', () => {
@@ -111,9 +112,9 @@ describe('지급', () => {
     assert.deepEqual(unexpectedIncreases(d, ACTION_SOURCES['POST /pay/webhook/:provider']!), []);
     assert.deepEqual(unexpectedIncreases(d, ACTION_SOURCES['POST /pay/order']!), ['gold']);
     assert.deepEqual(unexpectedIncreases(d, ACTION_SOURCES['POST /pay/fake/:orderId']!), ['gold']);
-    // 결제 길이 금화 말고 다른 것(카드 · 장수)을 늘리면 징후다
-    assert.deepEqual(unexpectedIncreases({ 'cards.jo-un': 1 }, ACTION_SOURCES['POST /pay/confirm']!), ['cards']);
-    // 명장 초빙 — 자재 · 지정권은 결제 길이 늘릴 수 있다. 카드는 지정권을 쓰는 길(`/market/pick`)에서만
+    // 결제 길이 그 상품들이 안 주는 것(장수 레벨 · 도시 레벨)을 늘리면 징후다. 카드 · 아이템은 패스를 산 순간 닿은 유료 칸이 준다(2026-12-26)
+    assert.deepEqual(unexpectedIncreases({ 'level.jo-un': 1, cityLevel: 1 }, ACTION_SOURCES['POST /pay/confirm']!), ['level', 'cityLevel']);
+    assert.deepEqual(unexpectedIncreases({ 'pass.2027-samguk': 1, 'market.maek-bow': 1, 'cards.jo-un': 1 }, ACTION_SOURCES['POST /pay/confirm']!), []);
     assert.deepEqual(unexpectedIncreases({ materials: 20, 'ticket.A': 2 }, ACTION_SOURCES['POST /pay/confirm']!), []);
     // 녹봉 — 산 순간 군량을 상한까지(결정 32). 주문 만들기 · 가짜 결제창은 못 늘린다
     assert.deepEqual(unexpectedIncreases({ gold: 30, grain: 80 }, ACTION_SOURCES['POST /pay/confirm']!), []);

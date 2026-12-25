@@ -19,7 +19,7 @@ const BODY = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', d
 
 const order = (over: Partial<OrderRow> = {}): OrderRow => ({
   order_id: 'sc_abc', uid: '00000000-0000-0000-0000-000000000000', product_id: 'gold130', kind: 'gold', gold: 130,
-  currency: 'KRW', amount: 10_000, provider: 'stripe', provider_tx_id: 'cs_test_1', status: 'created', fail_code: null, test: true, ...over,
+  currency: 'KRW', amount: 10_000, provider: 'stripe', provider_tx_id: 'cs_test_1', status: 'created', fail_code: null, test: true, created_at: new Date(NOW), ...over,
 });
 
 describe('Stripe 웹훅 서명', () => {

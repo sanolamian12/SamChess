@@ -7,6 +7,8 @@
  *
  * 순수 함수다(`env`를 인자로) — 회귀가 가짜 환경으로 갈래를 다 민다(`test/environment.test.ts`).
  */
+import { seasonById } from '@samchess/meta';
+
 export type SamchessEnv = 'development' | 'production';
 
 type Env = Record<string, string | undefined>;
@@ -31,11 +33,27 @@ export function gameApiProblems(env: Env): string[] {
   if (which === 'development') return [];
   const out: string[] = [];
   if (env['SAMCHESS_DEV_GRANTS'] === '1') out.push('SAMCHESS_DEV_GRANTS=1 — 운영에서 개발용 지급(금화 · 카드를 찍어 내는 길)이 열린다');
+  if (env['SAMCHESS_DEV_SEASON']) out.push(DEV_SEASON_PROBLEM);
   if (!env['SAMCHESS_WEB_ORIGIN']) out.push('SAMCHESS_WEB_ORIGIN이 없다 — CORS가 모든 주소에 열린다(게임 화면의 배포 주소를 적는다)');
   if ((env['INTERNAL_API_SECRET'] ?? '').length < INTERNAL_SECRET_MIN) {
     out.push(`INTERNAL_API_SECRET이 ${INTERNAL_SECRET_MIN}자보다 짧다 — 운영용으로 새로 만든다(예: openssl rand -hex 32)`);
   }
   return out;
+}
+
+const DEV_SEASON_PROBLEM = 'SAMCHESS_DEV_SEASON — 운영에서 시즌이 달력과 다르게 열린다(.env.production에서 그 줄을 지운다)';
+
+/**
+ * **개발용 시즌 옮기기** (2026-12-26) — `SAMCHESS_DEV_SEASON=2027-samguk@2026-12-20`이면 그 시즌을 그날(UTC)부터 연 것으로 친다
+ * (`@` 뒤가 없으면 오늘). 첫 시즌이 2027-04-04라 그 전에는 출정록을 볼 길이 없다. 게임 API · 관리자 API가 뜰 때 한 번 부른다.
+ */
+export function devSeasonFrom(env: Env, nowMs: number): { id: string; openAt: number } | null {
+  const raw = env['SAMCHESS_DEV_SEASON'];
+  if (!raw) return null;
+  const [id = '', day] = raw.split('@');
+  const openAt = Date.parse(`${day ?? new Date(nowMs).toISOString().slice(0, 10)}T00:00:00Z`);
+  if (!seasonById(id) || !Number.isFinite(openAt)) throw new Error(`SAMCHESS_DEV_SEASON=${raw} — 「2027-samguk@2026-12-20」 꼴이다`);
+  return { id, openAt };
 }
 
 /**
@@ -50,6 +68,7 @@ export function adminMfaOff(env: Env): boolean {
 export function adminApiProblems(env: Env): string[] {
   const which = samchessEnv(env);
   if (which === null) return [`SAMCHESS_ENV=${env['SAMCHESS_ENV']} — development 또는 production만 된다`];
+  if (which === 'production' && env['SAMCHESS_DEV_SEASON']) return [DEV_SEASON_PROBLEM];
   if (which === 'production' && env['SAMCHESS_ADMIN_MFA'] === 'off') {
     return ['SAMCHESS_ADMIN_MFA=off — 운영에서 관리자 2단계 인증(TOTP)이 꺼진다(.env.production에서 그 줄을 지운다)'];
   }

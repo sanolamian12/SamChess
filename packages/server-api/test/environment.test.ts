@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { INTERNAL_SECRET_MIN, adminApiProblems, adminMfaOff, gameApiProblems, samchessEnv } from '../src/environment.ts';
+import { INTERNAL_SECRET_MIN, adminApiProblems, adminMfaOff, gameApiProblems, samchessEnv, devSeasonFrom } from '../src/environment.ts';
 
 test('관리자 MFA 끄기 — 개발에서만 꺼지고, 운영에서 off면 관리자 API가 안 뜬다', () => {
   assert.equal(adminMfaOff({}), false);
@@ -45,7 +45,19 @@ test('운영 — 다 갖추면 통과, 하나씩 틀리면 그것만 잡는다',
     assert.match(p[0]!, word);
   };
   one({ SAMCHESS_DEV_GRANTS: '1' }, /DEV_GRANTS/);
+  one({ SAMCHESS_DEV_SEASON: '2027-samguk' }, /DEV_SEASON/);
   one({ SAMCHESS_WEB_ORIGIN: undefined }, /CORS/);
   one({ INTERNAL_API_SECRET: 'x'.repeat(INTERNAL_SECRET_MIN - 1) }, /INTERNAL_API_SECRET/);
   assert.equal(gameApiProblems({ SAMCHESS_ENV: 'production', SAMCHESS_DEV_GRANTS: '1' }).length, 3, '셋 다 틀리면 셋 다 적는다');
+});
+
+test('개발용 시즌 옮기기 — 꼴이 틀리면 던지고, 운영에서는 관리자 API도 안 뜬다 (2026-12-26)', () => {
+  const now = Date.UTC(2026, 11, 26, 5);
+  assert.equal(devSeasonFrom({}, now), null);
+  assert.equal(devSeasonFrom({ SAMCHESS_DEV_SEASON: '' }, now), null);
+  assert.deepEqual(devSeasonFrom({ SAMCHESS_DEV_SEASON: '2027-samguk@2026-12-20' }, now), { id: '2027-samguk', openAt: Date.UTC(2026, 11, 20) });
+  assert.deepEqual(devSeasonFrom({ SAMCHESS_DEV_SEASON: '2027-samguk' }, now), { id: '2027-samguk', openAt: Date.UTC(2026, 11, 26) });
+  for (const bad of ['samguk', '2027-valentine', '2027-samguk@어제']) assert.throws(() => devSeasonFrom({ SAMCHESS_DEV_SEASON: bad }, now), /DEV_SEASON/);
+  assert.equal(adminApiProblems({ SAMCHESS_ENV: 'production', SAMCHESS_DEV_SEASON: '2027-samguk' }).length, 1);
+  assert.deepEqual(adminApiProblems({ SAMCHESS_DEV_SEASON: '2027-samguk' }), []);
 });

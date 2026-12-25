@@ -81,7 +81,8 @@
     "look:battles": "node --experimental-strip-types --env-file=.env tools/battles_ux.ts",
     "look:system": "node --experimental-strip-types --env-file=.env tools/system_ux.ts",
     "smoke:admin": "node --experimental-strip-types --env-file=.env tools/smoke_admin.ts",
-    "smoke:pay": "node --experimental-strip-types --env-file=.env tools/smoke_pay.ts"
+    "smoke:pay": "node --experimental-strip-types --env-file=.env tools/smoke_pay.ts",
+    "smoke:pass": "node --experimental-strip-types --env-file=.env packages/server-api/smoke/pass.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

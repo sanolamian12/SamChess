@@ -9,6 +9,10 @@ import { withCheckout } from '../checkout.ts';
 import { pool } from '../db.ts';
 import type { PoolClient } from 'pg';
 import { CityNameTakenError, mutateProfile, syncAtServer } from '../profileStore.ts';
+import {
+  ERA_ROSTERS, PASS_POINTS, PASS_SLOTS, SEASON_TUNING, gameDay, nextSeason, passReached, passRewardOf, passSlotPoints, seasonAt, seasonById,
+} from '@samchess/meta';
+import type { Season } from '@samchess/meta';
 import { isFighting, joinFights, readFights } from '../fightLog.ts';
 import { grantsOfAccount } from '../grants.ts';
 import { defenseSummary } from '../defense.ts';
@@ -20,7 +24,7 @@ import {
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
 import type {
-  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPayments, AdminStipendStatus, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
+  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPassStatus, AdminPayments, AdminSeason, AdminSeasonResponse, AdminStipendStatus, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
 } from './types.ts';
 
 /** 시험 계정 — 스모크 · 확인 도구가 만드는 주소. 목록에서 가려 보이게 표시만 한다 */
@@ -165,6 +169,7 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
     // 누적 결제 — 결제 주문 표에서(2026-12-20). 확정 · 환불 뺀 합, AUD는 주문에 적어 둔 결제 시점 금액의 합(2026-12-20 결정 22 — 그전 KRW), 시험 결제는 합에서 뺀다
     payments: await readPayments(uid),
     stipend: profile ? stipendStatus(profile, now) : null,
+    pass: profile ? passStatus(profile, now) : null,
     city: profile ? { upgrade: upgradeChecklist(profile), buildCityLevel: BUILD_CITY_LEVEL } : null,
   };
 }
@@ -186,6 +191,46 @@ function stipendStatus(p: PlayerProfile, now: number): AdminStipendStatus {
     starterAt: p.starterAt ?? null,
     pickTickets: { ...(p.pickTickets ?? {}) },
   };
+}
+
+// ── 시즌 패스 「출정록」 (2026-12-26, 수익 모델 ⑥) ─────────────
+
+function passStatus(p: PlayerProfile, now: number): AdminPassStatus {
+  const pass = p.pass;
+  const season = pass ? seasonById(pass.season) : null;
+  const today = pass?.day === gameDay(now);
+  return {
+    season: pass?.season ?? null,
+    open: !!pass && seasonAt(now)?.id === pass.season,
+    points: pass?.points ?? 0,
+    reached: pass && season ? passReached(season, pass.points) : 0,
+    free: pass?.free ?? [], paid: pass?.paid ?? [],
+    boughtAt: pass?.boughtAt ?? null,
+    dayPoints: pass && today ? pass.dayPoints : 0,
+    dailyCap: PASS_POINTS.dailyCap,
+    week: { wins: pass?.wins ?? 0, days: pass?.days ?? 0, era: pass?.era ?? 0 },
+    tickets: p.passTickets ?? [],
+    outfits: Object.values(p.skins?.owned ?? {}).reduce((n, list) => n + (list?.length ?? 0), 0),
+  };
+}
+
+const adminSeason = (s: Season): AdminSeason => ({
+  id: s.id, skin: s.skin, era: s.era, openAt: s.openAt, closeAt: s.closeAt, days: s.days, finale: s.finale, roster: ERA_ROSTERS[s.era],
+  slots: Array.from({ length: PASS_SLOTS }, (_, i) => ({
+    points: passSlotPoints(s, i + 1), free: passRewardOf(s, i + 1, 'free'), paid: passRewardOf(s, i + 1, 'paid'),
+  })),
+});
+
+/** 「시즌」 메뉴 — 지금 · 앞으로 셋. DB를 안 읽는다(시즌 표는 코드 상수) */
+export function readSeasons(now: number): AdminSeasonResponse {
+  const upcoming: AdminSeason[] = [];
+  for (let at = now; upcoming.length < 3;) {
+    const s = nextSeason(at);
+    upcoming.push(adminSeason(s));
+    at = s.openAt;
+  }
+  const current = seasonAt(now);
+  return { now, current: current ? adminSeason(current) : null, upcoming, test: SEASON_TUNING.test !== null };
 }
 
 // ── 누적 결제 (2026-12-20) ────────────────────────────────────

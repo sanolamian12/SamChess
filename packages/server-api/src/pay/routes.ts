@@ -70,8 +70,11 @@ export function registerPayRoutes(root: FastifyInstance): void {
     // 그래도 둘이 다 결제되면 두 번째 지급이 거절되어 `failed once`(`grant.ts`)
     const profile = await getProfile(user.uid);
     if (!profile) return reply.code(404).send({ error: 'no profile' });
-    const can = canBuyProduct(profile, product);
+    const can = canBuyProduct(profile, product, Date.now());
     if (!can.ok) return refuse(reply, can.code ?? 'pay.notOnSale', can.reason);
+    if (product.kind === 'pass' && await hasOpenOrder(user.uid, 'pass', STARTER_ORDER_HOLD_MINUTES)) {
+      return refuse(reply, 'pay.passOpen', '결제를 마치지 않은 출정록 주문이 있습니다. 30분 뒤에 다시 해 주세요', { min: STARTER_ORDER_HOLD_MINUTES });
+    }
     if (product.kind === 'starter' && await hasOpenOrder(user.uid, 'starter', STARTER_ORDER_HOLD_MINUTES)) {
       return refuse(reply, 'pay.once', '명장 초빙은 한 번만 받을 수 있습니다');
     }

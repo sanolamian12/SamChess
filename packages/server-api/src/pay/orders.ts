@@ -9,7 +9,7 @@ import type { Product } from '@samchess/meta';
 import { pool } from '../db.ts';
 import type { OrderRow, PaymentProvider } from './provider.ts';
 
-const COLS = 'order_id, uid, product_id, kind, gold, currency, amount::float8 as amount, provider, provider_tx_id, status, fail_code, test';
+const COLS = 'order_id, uid, product_id, kind, gold, currency, amount::float8 as amount, provider, provider_tx_id, status, fail_code, test, created_at';
 
 /** 주문 번호 — `sc_` + 24자. 결제사 규칙(영숫자 · `_`, 6 ~ 64자) 안 */
 export const newOrderId = (): string => `sc_${randomBytes(12).toString('hex')}`;
@@ -52,7 +52,7 @@ export async function hasOpenOrder(uid: string, kind: string, minutes: number): 
 }
 
 /**
- * **결제는 됐는데 이 계정이 받을 수 없다** — 명장 초빙을 이미 받았다(`once`). 주문을 `failed`로 두고 까닭을 적는다(환불 대상 — 관리자 「과금」 탭).
+ * **결제는 됐는데 이 계정이 받을 수 없다** — 명장 초빙을 이미 받았다(`once`) · 이번 시즌 패스가 이미 있다(`passOnce`) · 주문한 시즌이 닫혔다(`passClosed`). 주문을 `failed`로 두고 까닭을 적는다(환불 대상 — 관리자 「과금」 탭).
  * 만료로 `failed`였다가 늦게 결제된 주문도 같다
  */
 export async function refuseOrder(orderId: string, code: string): Promise<void> {
