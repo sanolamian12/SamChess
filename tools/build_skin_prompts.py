@@ -190,6 +190,10 @@ EVENT_HISTORY = ("The outfit should look cute and a little funny, like a histori
                  "the humour comes only from the character's pose, expression and props, never from mocking the culture.\n"
                  "No text, no letters, no logos, no national flags, no religious symbols, no real family crests.")
 
+# 고구려 장수의 차림(2026-12-26 기획자 — 드라마 「문무」 사진 셋): 목 가리개 · 털 망토 · 멜빵 · 금 장식 줄 · 금판 허리띠
+GOGURYEO_GEAR = 'a tall, stiff, rounded neck guard that stands up high around the back and sides of the neck like a flared collar, a shaggy black fur mantle over the shoulders, leather shoulder straps (suspenders) running down over the chest armor, a vertical row of round gold medallion studs down the chest, and a wide leather belt set with round gold plaques'
+GOGURYEO_GEAR_KO = '높이 선 둥근 목 가리개 · 어깨의 검은 털 망토 · 가슴 위로 내려오는 가죽 멜빵 · 가슴 한가운데 둥근 금 장식 줄 · 둥근 금판 박은 넓은 가죽 허리띠'
+
 SKINS = {
     # ── ① 평행 삼국 ──
     "한국삼국": {
@@ -201,9 +205,9 @@ SKINS = {
         # 나라마다 공통 문장 한 벌(기획 문서 §7-6). 신라의 꽃은 분홍 — 그 72명은 초록 바탕으로 받는다(12-25 두 바탕, 그 전에는 흰 꽃이었다)
         "nations": {
             "wei": ("고구려", "a Goguryeo warrior's outfit: heavy, rugged lamellar armor of dark charcoal-black iron with dull "
-                              "gunmetal highlights (never bright silver), a matching dark iron helmet topped by two tall "
-                              "feathers and a short fur collar, over a polka-dot jacket and wide trousers tied at the ankles",
-                    "검게 그을린 무쇠 찰갑(암회색 · 거의 검정, 은빛 금지) + 같은 색 투구(깃털 둘) · 짧은 털 깃 · 점무늬 저고리 · 발목 묶은 바지"),
+                              "gunmetal highlights (never bright silver), a matching dark iron rounded helmet with lamellar "
+                              "neck flaps and a tall black plume, " + GOGURYEO_GEAR + ", over wide trousers tied at the ankles",
+                    "검게 그을린 무쇠 찰갑(암회색 · 거의 검정, 은빛 금지) + 같은 색 둥근 투구(목 드림 · 검은 깃) · " + GOGURYEO_GEAR_KO + " · 발목 묶은 바지"),
             "shu": ("백제", "a Baekje noble's outfit: a silk robe with wide sleeves over light, elegant lamellar armor of "
                             "polished gilt bronze that shines gold, with a matching gilt-bronze helmet bearing a small silver "
                             "flower ornament",
@@ -219,7 +223,7 @@ SKINS = {
                      "bronze that shines gold, with a matching gilt-bronze helmet bearing a small silver flower ornament, his very long beard flowing proudly"),
             "장료": ("고구려 — 개마 무사(머리부터 발끝까지 검은 무쇠 찰갑 + 같은 색 깃 투구)",
                      "a Goguryeo heavy cavalry warrior's outfit: heavy lamellar armor of dark charcoal-black iron from head "
-                     "to toe (never bright silver) with a matching dark iron plumed helmet, looking fast and fearless"),
+                     "to toe (never bright silver) with a matching dark iron plumed helmet, " + GOGURYEO_GEAR + ", looking fast and fearless"),
             "곽가": ("고구려 — 무덤 벽화의 점무늬 저고리 귀족 · 술잔",
                      "a Goguryeo nobleman's polka-dot jacket and wide trousers from the old tomb murals, a feather "
                      "tucked into his small hat, holding a wine cup with a relaxed grin"),
@@ -227,10 +231,10 @@ SKINS = {
                      "a Goguryeo hunter's outfit from the old hunting murals: a fitted jacket, wide trousers tied at "
                      "the ankles, a hat with two tall feathers, his eyepatch kept"),
             "안량": ("고구려 — 검은 무쇠 찰갑 + 같은 색 투구 · 등에 둥근 방패",
-                     "heavy Goguryeo lamellar armor of dark charcoal-black iron (never bright silver) with a matching dark iron helmet and a big round shield strapped to his back, "
+                     "heavy Goguryeo lamellar armor of dark charcoal-black iron (never bright silver) with a matching dark iron helmet, " + GOGURYEO_GEAR + ", and a big round shield strapped to his back, "
                      "chest puffed out"),
             "문추": ("고구려 — 검은 무쇠 갑옷 + 같은 색 투구에 긴 꿩 깃",
-                     "heavy Goguryeo armor of dark charcoal-black iron (never bright silver) with a matching dark iron helmet topped by very tall pheasant feathers, looking eager for a fight"),
+                     "heavy Goguryeo armor of dark charcoal-black iron (never bright silver), " + GOGURYEO_GEAR + ", with a matching dark iron helmet topped by very tall pheasant feathers, looking eager for a fight"),
             "전풍": ("고구려 문관 — 「내 말을 들었어야지」 죽간",
                      "a Goguryeo scholar-official's robe and a tall gauze hat, holding a bamboo scroll of "
                      "advice that nobody listened to"),
