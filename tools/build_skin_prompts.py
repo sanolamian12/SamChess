@@ -39,6 +39,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import zlib
 import json
 import sys
@@ -202,6 +203,7 @@ SKINS = {
     "한국삼국": {
         "title": "한국 삼국(고구려 · 백제 · 신라)",
         "due": "2027-03-04",
+        "slot": 2,   # 한 해 일곱 자리 중 몇째(셈의 SEASONS) — 그해의 시대 = eraAt(마감 해, slot)
         "season": "③ 관도 × 한국 삼국 (2027-04-04 첫 시즌)",
         "event": EVENT_HISTORY,
         "color_rule": True,   # 12-25 — 갑옷 = 투구 색, 망토 · 속옷은 원래 그림 색. 문장에 옷 색을 안 적는다({COLOR} 안 씀)
@@ -283,6 +285,7 @@ SKINS = {
     "세왕국전쟁": {
         "title": "세 왕국 전쟁(잉글랜드 · 스코틀랜드 · 아일랜드)",
         "due": "2027-04-23",
+        "slot": 3,
         "season": "④ × 세 왕국 전쟁 (2027-05-23) · 주인공 문장은 그 시즌 앞에",
         "event": EVENT_HISTORY,
         "nations": {   # 기획 문서 §7-7
@@ -301,6 +304,7 @@ SKINS = {
     "전국세영걸": {
         "title": "전국 세 영걸(오다 · 도요토미 · 도쿠가와)",
         "due": "2027-09-18",
+        "slot": 6,
         "season": "⑦ × 전국 세 영걸 (2027-10-18) · 주인공 문장은 그 시즌 앞에",
         "event": EVENT_HISTORY,
         "nations": {   # 기획 문서 §7-7
@@ -320,6 +324,7 @@ SKINS = {
     "스포츠": {
         "title": "스포츠(특별 대회 — 2028 보관)",
         "due": "2028-06-04",
+        "slot": 4,   # 대회 해의 여름휴가 자리
         "season": "특별 대회 (2028-07-04) · 아래 주인공은 ③ 관도가 대회 자리에 서는 해의 것",
         "event": EVENT_HOLIDAY,
         "common": ("a sports outfit: a {COLOR} team jersey with only a plain number on the back, "
@@ -434,6 +439,45 @@ def ref_image(oid: str, bg_key: str) -> Image.Image:
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
 
 
+# ── 누구를 그리나 (12-26 기획자, 로드맵 결정 18) ──
+# E · S · A · B급(헌제 · 30 · 40 · 55 = 126명)은 모든 갈래에 전원. C · D급은 그 시즌 시대 명단에 든 사람만(시대마다 2 ~ 4명).
+# 명단 · 출시 자리 · 순환의 정본은 ① 세션의 셈(Design/시즌패스_기획_셈.mjs의 ROSTERS · LAUNCH · eraAt) — 여기 다시 적지 않고 그 파일을 읽는다.
+ALL_GRADES = "ESAB"
+SEM = ROOT / "Design" / "시즌패스_기획_셈.mjs"
+
+
+def _sem() -> str:
+    return SEM.read_text(encoding="utf-8")
+
+
+def rosters() -> dict[int, dict[str, list[str]]]:
+    """셈의 ROSTERS 블록(한 줄에 시대 하나 — `3: { S: ['관우', …], … },`)을 읽는다"""
+    block = re.search(r"const ROSTERS = \{(.*?)\n\};", _sem(), re.S)
+    assert block, "셈에 ROSTERS가 없다 — Design/시즌패스_기획_셈.mjs"
+    out = {}
+    for era, body in re.findall(r"^\s*(\d+):\s*\{(.*)\},?\s*$", block.group(1), re.M):
+        out[int(era)] = {g: re.findall(r"'([^']+)'", names) for g, names in re.findall(r"([SABCD]):\s*\[([^\]]*)\]", body)}
+    assert len(out) == 7, f"시대가 일곱이 아니다: {sorted(out)}"
+    return out
+
+
+def era_at(year: int, slot: int) -> int:
+    """셈의 eraAt 그대로 — 해마다 한 칸 민다. 출시 전이면 0"""
+    m = re.search(r"const LAUNCH = \{ year: (\d+), slot: (\d+), era: (\d+) \}", _sem())
+    assert m, "셈에 LAUNCH가 없다"
+    ly, ls, le = map(int, m.groups())
+    if year < ly or (year == ly and slot < ls):
+        return 0
+    return ((slot + (year - ly) + (le - 1 - ls)) % 7 + 7) % 7 + 1
+
+
+def drawn_of(skin: dict) -> tuple[int, set[str]]:
+    """(그 시즌의 시대, 그릴 C · D급 이름) — 시대는 마감 해 기준(마감은 시즌 한 달 전이라 해가 같다)"""
+    era = era_at(int(skin["due"][:4]), skin["slot"])
+    r = rosters().get(era, {})
+    return era, set(r.get("C", [])) | set(r.get("D", []))
+
+
 README = """# 시즌 패스 의상 — {title} 원본 (Gemini 생성)
 
 `python tools/build_skin_prompts.py {name}`가 만든 폴더다. 작업판: `열기.bat` 더블클릭 → http://127.0.0.1:{port}/
@@ -448,6 +492,8 @@ README = """# 시즌 패스 의상 — {title} 원본 (Gemini 생성)
   검정 · 흰 바탕 · 다른 바탕이 오면 다시 받는다.
 - 「반영해 줘」라고 하면 `원본/`에 든 것을 굽고 대조판을 보고, 괜찮으면 `반영됨/`으로 옮긴다.
 - 꼬마 애니 요청 다섯은 시트를 구운 뒤 따로(그 참고 그림이 새 시트라서).
+
+**그리는 사람은 {drawn}명이다** — E · S · A · B급 전원 + 이 시즌 시대({era}번 시대) 명단의 C · D(12-26 기획자). 명단 밖 C · D는 판에 없다.
 
 주인공({heroes}명)은 개별 문장, 나머지는 공통 문장 + 진영 색이다(평행 삼국은 공통 문장이 나라마다 한 벌 — 진영 → 나라 표는 도구의 `SIDE_OF`). 마감 {due}.
 """
@@ -473,6 +519,13 @@ def main() -> int:
     if no_hd and not a.no_ref:
         print(f"지금 시트가 없는 장수 {len(no_hd)}명 — 먼저 npm run actions: {no_hd[:8]}", file=sys.stderr)
         return 1
+
+    era, cd = drawn_of(skin)
+    hero_cd = {n for n in skin["heroes"] if next(o for o in officers if o["name"] == n)["grade"] in "CD"}
+    if hero_cd - cd:
+        print(f"⚠ 주인공인데 이 시즌 시대({era}번 시대) 명단에 없는 C · D: {sorted(hero_cd - cd)} — 개별 문장이 있어 그대로 그린다")
+    # 그릴 사람만 판에 — 명단 밖 C · D는 안 그린다(이미 받은 그림 · 참고 그림은 지우지 않는다, 12-26)
+    officers = [o for o in officers if o["grade"] in ALL_GRADES or o["name"] in cd or o["name"] in skin["heroes"]]
 
     out = OUT_ROOT / a.skin
     for d in ("ref", "원본", "반영됨"):
@@ -509,6 +562,7 @@ def main() -> int:
     data.sort(key=lambda d: (0, order.index(d["name"])) if d["hero"] else (1, 0))
 
     meta = {"skin": a.skin, "id": SKIN_IDS[a.skin], "title": skin["title"], "due": skin["due"], "season": skin["season"],
+            "era": era, "drawn": len(officers),
             "common": ("\n".join(f"{v[0]} = {v[1]}" for v in skin["nations"].values()) if "nations" in skin
                        else skin["common"]),
             "colors": sorted({(v[1], v[0]) for v in FACTION_COLOR.values()} | {OTHER_COLOR[::-1]}),
@@ -519,6 +573,7 @@ def main() -> int:
     (out / "index.html").write_text(page, encoding="utf-8")
     (out / "README.md").write_text(README.format(title=skin["title"], name=a.skin, port=PORT,
                                                  heroes=len(skin["heroes"]), due=skin["due"],
+                                                 drawn=len(officers), era=era,
                                                  n_mag=sum(d["bg"] == "마젠타" for d in data),
                                                  n_grn=sum(d["bg"] == "초록" for d in data),
                                                  n_warn=f" · ⚠ 맞는 바탕 없음 {len(warn)}" if warn else ""), encoding="utf-8")
