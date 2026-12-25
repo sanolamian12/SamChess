@@ -204,6 +204,7 @@ SKINS = {
         "title": "한국 삼국(고구려 · 백제 · 신라)",
         "due": "2027-03-04",
         "slot": 2,   # 한 해 일곱 자리 중 몇째(셈의 SEASONS) — 그해의 시대 = eraAt(마감 해, slot)
+        "face": "관우",   # 출정록 끝 칸(결정 34) = 그 시즌의 얼굴 — 작업판 맨 앞, 첫 그림 · 손볼 차례도 맨 앞
         "season": "③ 관도 × 한국 삼국 (2027-04-04 첫 시즌)",
         "event": EVENT_HISTORY,
         "color_rule": True,   # 12-25 — 갑옷 = 투구 색, 망토 · 속옷은 원래 그림 색. 문장에 옷 색을 안 적는다({COLOR} 안 씀)
@@ -286,6 +287,7 @@ SKINS = {
         "title": "세 왕국 전쟁(잉글랜드 · 스코틀랜드 · 아일랜드)",
         "due": "2027-04-23",
         "slot": 3,
+        "face": "제갈량",
         "season": "④ × 세 왕국 전쟁 (2027-05-23) · 주인공 문장은 그 시즌 앞에",
         "event": EVENT_HISTORY,
         "nations": {   # 기획 문서 §7-7
@@ -305,6 +307,7 @@ SKINS = {
         "title": "전국 세 영걸(오다 · 도요토미 · 도쿠가와)",
         "due": "2027-09-18",
         "slot": 6,
+        "face": "사마의",
         "season": "⑦ × 전국 세 영걸 (2027-10-18) · 주인공 문장은 그 시즌 앞에",
         "event": EVENT_HISTORY,
         "nations": {   # 기획 문서 §7-7
@@ -325,6 +328,7 @@ SKINS = {
         "title": "스포츠(특별 대회 — 2028 보관)",
         "due": "2028-06-04",
         "slot": 4,   # 대회 해의 여름휴가 자리
+        "face": "헌제",   # 2028 여름 자리는 ⑥ 이릉 · 남정 — ⑥ 시즌의 끝 칸은 헌제(결정 34)
         "season": "특별 대회 (2028-07-04) · 아래 주인공은 ③ 관도가 대회 자리에 서는 해의 것",
         "event": EVENT_HOLIDAY,
         "common": ("a sports outfit: a {COLOR} team jersey with only a plain number on the back, "
@@ -552,14 +556,14 @@ def main() -> int:
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "faction": o["faction"],
                      "nation": nation_of(skin, o), "color": col_ko, "colorEn": col_en, "hero": hero,
                      "bg": BACKGROUNDS[bg]["ko"], "bgCss": BACKGROUNDS[bg]["css"], "bgClash": clash,
-                     "outfitKo": ko, "outfitEn": en, "text": prompt_of(skin, en, bg)})
+                     "outfitKo": ko, "outfitEn": en, "face": o["name"] == skin.get("face"), "text": prompt_of(skin, en, bg)})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
         ref_image(o["id"], bg).save(out / "ref" / f"{o['name']}.png")
         n += 1
     # 주인공을 앞에(문서 §7-5 표의 차례), 그 뒤는 명단 차례
     order = list(skin["heroes"])
-    data.sort(key=lambda d: (0, order.index(d["name"])) if d["hero"] else (1, 0))
+    data.sort(key=lambda d: (0, 0 if d["face"] else 1, order.index(d["name"])) if d["hero"] else (1, 0, 0))
 
     meta = {"skin": a.skin, "id": SKIN_IDS[a.skin], "title": skin["title"], "due": skin["due"], "season": skin["season"],
             "era": era, "drawn": len(officers),

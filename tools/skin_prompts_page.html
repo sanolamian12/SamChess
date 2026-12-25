@@ -190,7 +190,7 @@ function visible() {
 function renderList() {
   $("#list").innerHTML = visible().map((o) => `
     <div class="row ${o.name === sel ? "sel" : ""}" data-name="${esc(o.name)}">
-      <span class="g ${o.grade}">${o.grade}</span><span class="nm">${esc(o.name)}${o.hero ? ' <span class="hero">★</span>' : ""}</span>
+      <span class="g ${o.grade}">${o.grade}</span><span class="nm">${esc(o.name)}${o.hero ? ' <span class="hero">★</span>' : ""}${o.face ? ' <span class="hero">끝 칸</span>' : ""}</span>
       <span class="sw" style="background:${SWATCH[o.color] || "#888"}" title="${esc(o.color)}"></span>
       <span class="bgc" style="background:${o.bgCss}" title="바탕 ${esc(o.bg)}">${o.bgClash ? "⚠" : ""}</span>
       <span class="dot ${state(o)}"></span>
@@ -205,7 +205,7 @@ function renderView() {
   const res = found[o.name];
   $("#view").innerHTML = `
     <div class="who"><h2>${esc(o.name)}</h2><span class="en">${esc(o.en)} · ${o.grade}급 · ${esc(o.faction)}</span>
-      ${o.hero ? '<span class="scale">★ 이번 시즌 주인공 — 개별 문장</span>' : ""}
+      ${o.hero ? '<span class="scale">★ 이번 시즌 주인공 — 개별 문장</span>' : ""}${o.face ? '<span class="scale">출정록 끝 칸 — 이 시즌의 얼굴. 가장 먼저 받고 가장 먼저 손본다</span>' : ""}
       <div class="nav"><button data-step="-1">← 이전</button><button data-step="1">다음 →</button></div></div>
     ${location.protocol === "file:" ? `<div class="warn">파일로 바로 열었습니다 — 그림 <b>복사</b>는 브라우저가 막습니다. 이 폴더의 <code>열기.bat</code>로 열어 주세요.</div>` : ""}
     <div class="steps">
