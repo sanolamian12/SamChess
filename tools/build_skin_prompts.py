@@ -220,6 +220,15 @@ SKINS = {
                    "비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 분홍 꽃(화랑)"),
         },
         # 고구려 쪽 B급 이하의 약 1/3은 수렵도 사냥꾼(12-26 기획자 — S · A는 갑옷). 고르기는 id의 crc32라 다시 돌려도 같다
+        # 12-26 — 고구려 쪽의 책사(지력이 무력보다 20 넘게 높은 장수)는 갑옷 · 사냥꾼 대신 벽화 문관 차림. 벽화 셋의 덧붙임을 id로 돌린다
+        "official": {"side": "wei", "margin": 20, "variants": [
+            (", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar",
+             "쌍영총 — 세로 줄무늬 두루마기 · 겹깃"),
+            (", a scarf-like shawl around the shoulders and a pleated front panel hanging from the belt",
+             "감신총 — 어깨 숄 · 주름 앞자락"),
+            (", his cap with a tall stiff back flap tied under the chin with long cords",
+             "수산리 — 뒤로 높이 선 관모 · 턱끈"),
+        ]},
         "hunter": {"side": "wei", "grades": "BCD", "every": 3,
                    "en": "a Goguryeo mounted hunter's outfit from the old hunting murals: a fitted jacket with a "
                          "crossed collar, wide trousers tied at the ankles, a hat with two tall feathers, a short "
@@ -380,6 +389,15 @@ def common_of(skin: dict, o: dict) -> tuple[str, str]:
     return skin["common"], skin["common_ko"]
 
 
+def official_of(skin: dict, o: dict) -> tuple[str, str] | None:
+    """고구려 쪽 책사(지력 − 무력 > margin)면 문관 차림 (영문, 한국어) — 주인공은 제 문장이 있어 여기 안 온다"""
+    f = skin.get("official")
+    if not f or SIDE_OF.get(o["faction"], OTHER_SIDE) != f["side"] or o["intellect"] - o["might"] <= f["margin"]:
+        return None
+    en, ko = f["variants"][zlib.crc32(o["id"].encode()) % len(f["variants"])]
+    return GOGURYEO_OFFICIAL + en, "고구려 문관(" + ko + ") — 넓은 소매 두루마기 · 짙은 선 · 체크 허리띠 · 그물 관모 · 갑옷 없음"
+
+
 def is_hunter(skin: dict, o: dict) -> bool:
     """고구려 쪽 B급 이하 중 수렵도 사냥꾼을 입는 장수인가(약 1/3, id로 고정)"""
     h = skin.get("hunter")
@@ -393,6 +411,9 @@ def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
         ko, en = skin["heroes"][o["name"]]
         return en, ko, True
     en_c, ko_c = color_of(o)
+    off = official_of(skin, o)
+    if off:
+        return off[0], off[1], False
     if is_hunter(skin, o):
         return skin["hunter"]["en"], skin["hunter"]["ko"], False
     en, ko = common_of(skin, o)
