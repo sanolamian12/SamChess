@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>수익 모델 — 정할 것 (2026-12-25 ⑧)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:980px;margin:0 auto;padding:1.5rem 1.2rem 6rem}
+h1{font-size:1.5rem;margin:.2rem 0 .3rem}
+h2{font-size:1.15rem;margin:2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:.8rem 0}
+.card h3{margin:0 0 .4rem;font-size:1.02rem}
+.why{color:var(--sub);font-size:.9rem;margin:.2rem 0 .6rem}
+label.opt{display:block;padding:.35rem .5rem;border-radius:6px;cursor:pointer}
+label.opt:hover{background:#f6f4ef}
+label.opt input{margin-right:.45rem}
+.rec{color:var(--ok);font-weight:700;font-size:.85rem;margin-left:.3rem}
+textarea{width:100%;min-height:2.6rem;margin-top:.5rem;font:inherit;padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;resize:vertical}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:.4rem 0}
+th,td{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
+th{background:#f6f4ef}
+td.n{text-align:right}
+.note{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+.fact{background:var(--newbg);color:var(--new);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+pre{white-space:pre-wrap;background:#faf8f4;border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;font:13.5px/1.6 "Pretendard","Malgun Gothic",monospace;margin:.4rem 0}
+button{font:inherit;font-weight:700;border:0;border-radius:7px;padding:.45rem .9rem;cursor:pointer;background:var(--ok);color:#fff}
+button.ghost{background:#e8e4da;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#23211dee;color:#fff;padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:center;z-index:5}
+#bar span{font-size:.9rem}
+.who{display:inline-block;background:var(--newbg);color:var(--new);font-weight:700;border-radius:5px;padding:.05rem .45rem;font-size:.85rem}
+</style></head>
+<body><main>
+<h1>수익 모델 — 정할 것 (2026-12-25 ⑧)</h1>
+<p class="sub">⑧ 공성전 격차 완화 구현이 끝나며 구현 세션이 스스로 정한 것 둘입니다. 지금 값 그대로 들어가 있습니다. 고르고 [고른 것 모두 복사]로 마스터 세션에 붙여 주세요.</p>
+<div class="note">12-21 판(60냥 값 · 녹봉 산 순간 채움 · 우편 기한 · 권유 빈도)도 아직 답을 기다립니다.</div>
+<h2>정할 것</h2>
+
+<div class="card" data-q="G1 출정 지도에 오늘 이미 친 도시">
+<h3>G1. 출정 지도에 오늘 이미 친 도시</h3>
+<p class="why">같은 도시는 하루(UTC)에 한 번만 칠 수 있게 됐습니다. 오늘 이미 친 도시를 지도에서 아예 빼면 「어디 갔지」가 되고, 다 남기면 칠 수 없는 도시가 자리를 차지합니다. 지금은 <b>둘까지만 흐리게</b> 세웁니다(나머지는 뺌).</p>
+<label class="opt"><input type="radio" name="G1" value="둘까지만 흐리게(지금대로)">둘까지만 흐리게 — 지금대로. 방금 친 곳이 보이고, 지도가 막히지 않는다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="G1" value="모두 흐리게">오늘 친 도시를 모두 흐리게 남긴다</label><label class="opt"><input type="radio" name="G1" value="아예 뺀다">아예 뺀다 — 칠 수 있는 도시만</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="G2 참가비 0인 계정과 수성 상">
+<h3>G2. 참가비 0인 계정과 수성 상</h3>
+<p class="why">막아 낸 판마다 방어자에게 군량 1을 줍니다. 「상(1)이 참가비보다 작다」가 담합(부계정으로 일부러 지기)을 막는 바탕인데, 참가비를 깎는 컬렉션 셋을 다 완성한 장수로 3명 부대를 꾸리면 참가비가 0이 됩니다. 다만 같은 공격자 → 같은 도시는 하루 한 번이라, 한 쌍에 하루 군량 1이 끝입니다.</p>
+<label class="opt"><input type="radio" name="G2" value="그대로 둔다">그대로 둔다 — 한 쌍에 하루 1, 부계정 하나로 얻는 것이 너무 작다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="G2" value="참가비 0이면 상 없음">공격자의 참가비가 0인 판은 수성 상을 주지 않는다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="그 밖의 의견">
+<h3>그 밖의 의견</h3>
+<textarea placeholder="자유롭게" style="min-height:4rem"></textarea></div>
+</main>
+<div id="bar"><span id="cnt">고른 것 0 / 2</span><button id="copyAll" type="button">고른 것 모두 복사</button><button id="clr" class="ghost" type="button">지우기</button></div>
+<script>
+(() => {
+  const KEY = 'samchess-rev-decide-1225b';
+  const cards = [...document.querySelectorAll('.card[data-q]')];
+  const save = () => {
+    const st = cards.map(c => ({ r: (c.querySelector('input:checked') || {}).value || '', t: c.querySelector('textarea').value }));
+    localStorage.setItem(KEY, JSON.stringify(st)); count();
+  };
+  const count = () => {
+    const n = cards.filter(c => c.querySelector('input:checked')).length;
+    document.getElementById('cnt').textContent = `고른 것 ${n} / 2`;
+  };
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || '[]');
+    cards.forEach((c, i) => { const s = st[i]; if (!s) return;
+      c.querySelectorAll('input').forEach(x => { if (x.value === s.r) x.checked = true; });
+      c.querySelector('textarea').value = s.t || ''; });
+  } catch (e) {}
+  count();
+  document.addEventListener('input', save); document.addEventListener('change', save);
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok; }
+  }
+  const flash = (b, ok) => { const o = b.textContent; b.textContent = ok ? '복사됨' : '실패'; setTimeout(() => b.textContent = o, 1200); };
+  document.getElementById('copyAll').onclick = async e => {
+    const lines = ['[수익 모델 정할 것 — 2026-12-25 ⑧ 답]'];
+    cards.forEach(c => {
+      const r = (c.querySelector('input:checked') || {}).value || '';
+      const t = c.querySelector('textarea').value.trim();
+      if (!r && !t) return;
+      lines.push(`- ${c.dataset.q}: ${r || '(고르지 않음)'}${t ? ' / 의견: ' + t : ''}`);
+    });
+    flash(e.target, await copy(lines.join('\n')));
+  };
+  document.getElementById('clr').onclick = () => { if (!confirm('고른 것과 의견을 지울까요?')) return;
+    localStorage.removeItem(KEY); cards.forEach(c => { c.querySelectorAll('input').forEach(x => x.checked = false); c.querySelector('textarea').value = ''; }); count(); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () =>
+    flash(b, await copy(document.getElementById(b.dataset.copy).textContent)));
+})();
+</script>
+</body></html>
