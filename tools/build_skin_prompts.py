@@ -87,10 +87,10 @@ REF_KILL_PCT = 3.0    # 이 비율(%) 이상이면 그 바탕을 못 쓴다 — 
 REF_HUES = {"magenta": (270, 340), "green": (85, 160)}
 
 
-def ref_hue_pct(oid: str) -> dict[str, float]:
+def ref_hue_pct(oid: str, name: str = "") -> dict[str, float]:
     """참고 그림(지금 액션 시트) 몸 픽셀 중 바탕마다 지워질 만한 선명한 색의 비율(%)"""
     import numpy as np
-    im = Image.open(HD / f"{oid}.webp").convert("RGBA")
+    im = _sheet_of(oid, name)   # 등현 · 마속은 다시 그린 애니 칸 — 참고 그림과 같은 그림으로 잰다
     a = np.asarray(im)
     body = a[..., 3] > 127
     hsv = np.asarray(im.convert("RGB").convert("HSV")).astype(float)[body]
@@ -446,34 +446,28 @@ def prompt_of(skin: dict, outfit: str, bg: str) -> str:
 
 
 # 참고 그림을 액션 시트가 아니라 다시 그린 꼬마 애니(anims-hd)의 칸에서 뜨는 장수 — 다섯 자세 차례대로 그 칸 번호.
-# 등현(12-26 기획자): 액션 시트의 평상만 머리가 크고 나머지 넷과 몸 · 얼굴 비율이 달라 4차(12-11)에 애니를 통째로 다시 그렸다.
-# 애니 0칸 = 지금 평상이라, 그 칸의 몸 상자를 액션 시트 평상의 몸 상자에 맞춰 크기 · 자리를 잰다.
+# 등현 · 마속(12-26 기획자): 액션 시트와 몸 · 얼굴 비율이 달라 꼬마 애니를 통째로 다시 그렸다(4차 12-11).
+# 애니 HD 칸(408 × 360)은 액션 시트 칸(240)을 크기 그대로 (84, 120)에 얹은 것이다 — 관우 · 조조 · 장비 · 여포 · 등현의
+# 평상 몸 상자로 쟀고 모두 같다. 그래서 몸 상자로 맞추지 않고 그 자리에서 잘라 낸다(마속은 평상부터 새 그림이라 상자로 맞추면 틀린다).
 ANIM_HD = ROOT / "packages" / "client" / "public" / "anims-hd"
 ANIM_CELL = (408, 360)
-REF_FROM_ANIM = {"등현": (0, 4, 9, 12, 14)}   # 평상 · 이동 · 공격 · 마법 · 피격
+ANIM_ORIGIN = (84, 120)   # 액션 시트 칸의 왼쪽 위가 애니 칸 안에서 놓이는 자리
+REF_FROM_ANIM = {"등현": (0, 4, 9, 12, 14), "마속": (0, 4, 9, 12, 14)}   # 평상 · 이동 · 공격 · 마법 · 피격
 
 
 def _sheet_of(oid: str, name: str) -> Image.Image:
-    """참고 그림의 바탕 — 지금 액션 시트(5칸 × 240), 등현처럼 표에 있으면 애니 칸으로 다시 짠 것"""
+    """참고 그림의 바탕 — 지금 액션 시트(5칸 × 240), 표에 있으면 애니 칸으로 다시 짠 것"""
     sheet = Image.open(HD / f"{oid}.webp").convert("RGBA")
     cells = REF_FROM_ANIM.get(name)
     if not cells:
         return sheet
     cw, ch = ANIM_CELL
+    ox, oy = ANIM_ORIGIN
     anim = Image.open(ANIM_HD / f"{oid}.webp").convert("RGBA")
     side = sheet.height
-    tb = sheet.crop((0, 0, side, side)).getbbox()           # 액션 시트 평상의 몸 상자
-    ab = anim.crop((0, 0, cw, ch)).getbbox()                # 애니 0칸(같은 평상)의 몸 상자
-    s = (tb[3] - tb[1]) / (ab[3] - ab[1])
     out = Image.new("RGBA", sheet.size, (0, 0, 0, 0))
     for i, c in enumerate(cells):
-        cell = anim.crop((c * cw, 0, (c + 1) * cw, ch)).resize((round(cw * s), round(ch * s)), Image.LANCZOS)
-        # 가로는 두 평상의 가운데, 세로는 발바닥(상자 아래)을 맞춘다
-        dx = round((tb[0] + tb[2]) / 2 - (ab[0] + ab[2]) / 2 * s)
-        dy = round(tb[3] - ab[3] * s)
-        tile = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-        tile.alpha_composite(cell, (max(dx, 0), max(dy, 0)), (max(-dx, 0), max(-dy, 0)))
-        out.alpha_composite(tile, (i * side, 0))
+        out.alpha_composite(anim.crop((c * cw + ox, oy, c * cw + ox + side, oy + side)), (i * side, 0))
     return out
 
 
@@ -586,7 +580,7 @@ def main() -> int:
         col_en, col_ko = color_of(o)
         if skin.get("color_rule"):   # 진영 색을 문장에 안 적는다 — 판에는 「원래 그림 색」으로
             col_en, col_ko = "the reference's own colors", "원래 그림 색"
-        pct = ref_hue_pct(o["id"]) if skin.get("color_rule") else None
+        pct = ref_hue_pct(o["id"], o["name"]) if skin.get("color_rule") else None
         bg, clash = bg_of(a.skin, o["name"], en, pct)
         if clash and "pink flower" in en:
             # 원래 옷에 초록이 많은 신라 쪽(공융 · 노숙 · 도겸 · 우칙 · 장연, 12-25) — 작은 꽃보다 넓은 옷을 지킨다: 꽃만 희게, 마젠타
