@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>수익 모델 — 정할 것 (2026-12-25)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:980px;margin:0 auto;padding:1.5rem 1.2rem 6rem}
+h1{font-size:1.5rem;margin:.2rem 0 .3rem}
+h2{font-size:1.15rem;margin:2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:.8rem 0}
+.card h3{margin:0 0 .4rem;font-size:1.02rem}
+.why{color:var(--sub);font-size:.9rem;margin:.2rem 0 .6rem}
+label.opt{display:block;padding:.35rem .5rem;border-radius:6px;cursor:pointer}
+label.opt:hover{background:#f6f4ef}
+label.opt input{margin-right:.45rem}
+.rec{color:var(--ok);font-weight:700;font-size:.85rem;margin-left:.3rem}
+textarea{width:100%;min-height:2.6rem;margin-top:.5rem;font:inherit;padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;resize:vertical}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:.4rem 0}
+th,td{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
+th{background:#f6f4ef}
+td.n{text-align:right}
+.note{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+.fact{background:var(--newbg);color:var(--new);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+pre{white-space:pre-wrap;background:#faf8f4;border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;font:13.5px/1.6 "Pretendard","Malgun Gothic",monospace;margin:.4rem 0}
+button{font:inherit;font-weight:700;border:0;border-radius:7px;padding:.45rem .9rem;cursor:pointer;background:var(--ok);color:#fff}
+button.ghost{background:#e8e4da;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#23211dee;color:#fff;padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:center;z-index:5}
+#bar span{font-size:.9rem}
+.who{display:inline-block;background:var(--newbg);color:var(--new);font-weight:700;border-radius:5px;padding:.05rem .45rem;font-size:.85rem}
+</style></head>
+<body><main>
+<h1>수익 모델 — 정할 것 (2026-12-25)</h1>
+<p class="sub">「이벤트 창」(결정 31)의 세부 다섯입니다. 큰 틀 — 우편과 따로, 상단 방패 단추 왼쪽에 이벤트 단추, 홍보는 여기서 — 은 말씀하신 대로 결정으로 적었고, 아래는 ① 세션이 추천한 세부입니다. ⑥ 시즌 패스 구현이 이 답을 따릅니다. 고르고 [고른 것 모두 복사]로 마스터 세션에 붙여 주세요.</p>
+<div class="note">12-21 판(<code>Design/수익모델_정할것_1221.html</code> — 60냥 값 · 녹봉 산 순간 채움 · 우편 기한 · 권유 빈도)도 아직 답을 기다립니다. 함께 붙여 주셔도 됩니다.</div>
+<h2>정할 것</h2>
+
+<div class="card" data-q="F1 이벤트 단추가 보이는 때와 자리">
+<h3>F1. 이벤트 단추가 보이는 때와 자리</h3>
+<p class="why">상단 도구는 지금 [방패] [우편] [정보]입니다. 방패는 수비대나 방어 기록이 있을 때만 서서, 새 계정에게는 없습니다.</p>
+<label class="opt"><input type="radio" name="F1" value="언제나 보이고 맨 앞">언제나 보이고 맨 앞 — [이벤트] [방패] [우편] [정보]. 방패가 없는 새 계정에게도 첫 시즌 예고가 닿는다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="F1" value="시즌 중 · 예고 중에만">시즌 중이거나 예고가 있을 때만 보인다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="F2 창에 싣는 장">
+<h3>F2. 창에 싣는 장</h3>
+<p class="why">한 장에 하나씩, 판 위아래 꺾쇠로 넘깁니다(스크롤 없음).</p>
+<label class="opt"><input type="radio" name="F2" value="넷 다">넷 다 — 시즌 중 = 이번 시즌(남은 날 · 내 출정록 칸 · [출정록 열기] · 시즌 아이템 넷 · 의상 여는 법) / 쉼 2주 = 다음 시즌 예고(큰 그림 · D-n · 주인공 · 의상 미리 보기) / 출시 뒤 5주 반 = 첫 시즌 예고 / 대회 해 = 스포츠 알림<span class="rec">추천</span></label><label class="opt"><input type="radio" name="F2" value="이번 시즌 · 예고만">이번 시즌과 다음 시즌 예고 둘만</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="F3 출정록 들어가는 길">
+<h3>F3. 출정록 들어가는 길</h3>
+<p class="why">① 문서는 메인 상단에 출정록 인장을 두었습니다. 이벤트 창의 첫 장에 [출정록 열기]가 있으니 둘이 겹칩니다.</p>
+<label class="opt"><input type="radio" name="F3" value="이벤트 창으로 모은다">이벤트 창으로 모으고 메인 상단 인장은 뺀다 — 상단이 덜 붐빈다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="F3" value="둘 다 둔다">둘 다 둔다 — 출정록을 자주 여는 사람에게 한 번 덜 누르게</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="F4 녹봉 · 명장 초빙 · 금화 홍보도 싣는가">
+<h3>F4. 녹봉 · 명장 초빙 · 금화 홍보도 싣는가</h3>
+<p class="why">이벤트 창이 「홍보」 자리라면 파는 상품도 여기 실을 수 있습니다. 다만 시즌 장 사이에 광고 장이 끼면 창이 상점처럼 보입니다.</p>
+<label class="opt"><input type="radio" name="F4" value="싣지 않는다">싣지 않는다 — 시즌 · 이벤트만. 녹봉은 농지 현황판, 명장 초빙은 내관 권유가 이미 맡는다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="F4" value="녹봉 한 장만">녹봉 한 장만 끝에 싣는다(녹봉이 없는 사람에게만)</label><label class="opt"><input type="radio" name="F4" value="싣는다">파는 상품을 모두 싣는다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="F5 시즌 예고 그림과 관리자 공지">
+<h3>F5. 시즌 예고 그림과 관리자 공지</h3>
+<p class="why">예고 장에는 시즌마다 큰 그림 한 장이 들어갑니다 — 한 해 일곱 장이 기획자의 그림 몫에 더해집니다(의상 260벌과 따로). 관리자가 그때그때 올리는 공지(점검 · 깜짝 이벤트)는 관리자에 「이벤트 올리기」가 새로 있어야 합니다.</p>
+<label class="opt"><input type="radio" name="F5" value="그림은 기획자 · 공지는 다음 단계">예고 그림 한 장은 기획자가 의상 마감과 같은 날까지(첫 장 2027-03-04) · 관리자 공지는 ⑥ 뒤 다음 단계<span class="rec">추천</span></label><label class="opt"><input type="radio" name="F5" value="그림 없이 · 공지는 다음 단계">예고 그림은 따로 안 만들고 주인공 의상 그림을 모아 보여 준다 · 공지는 다음 단계</label><label class="opt"><input type="radio" name="F5" value="공지도 ⑥에서">관리자 공지까지 ⑥에서 함께 만든다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="그 밖의 의견">
+<h3>그 밖의 의견</h3>
+<textarea placeholder="자유롭게" style="min-height:4rem"></textarea></div>
+
+<h2>세션에 보낼 메시지</h2>
+<div class="card"><h3><span class="who">시즌패스 그림</span> 의상 틀이 바뀜 — 먼저 보내기</h3>
+<pre id="m1">마스터 세션에서 왔다. ① 5차(12-25)로 의상 틀이 다시 짜였다 — history/2026-12-25_시즌패스_의상틀_다시짜기.md §2 · §4, Design/시즌패스_기획.html §7(특히 §7-4 진영 → 나라 표)를 읽어 줘.
+- 첫 작업판은 **한국 삼국**(첫 시즌 2027-04-04, 그림 마감 2027-03-04, 260벌).
+- 평행 삼국 셋(한국 삼국 · 세 왕국 전쟁 · 전국 세 영걸)은 진영마다 나라가 갈린다: 위 쪽 = 고구려 · 잉글랜드 · 오다 / 촉 쪽 = 백제 · 스코틀랜드 · 도요토미 / 오 쪽 = 신라 · 아일랜드 · 도쿠가와. 공통 문장이 나라마다 한 벌이니 진영 → 나라 표를 프롬프트 도구에 넣어 줘.
+- 새해 한복은 **한가위 한복**으로 옮긴다(마감 2027-08-05) — 받은 시험 그림 셋은 그대로 쓴다.
+- 스포츠 작업판은 지우지 말고 2028 대회(마감 2028-06-04)까지 보관.
+- 수능 · 근로자의 날은 시즌에서 빠졌다(의상 · 아이템은 보관).
+- 갈래는 여덟: id 제안 samguk · britain · sengoku · hangawi · valentine · summer · winter · sports — 정본은 네가 정한다. 정하면 인계 §8 · §9(나눠 만들기 일정)를 고치고 history에 남겨 줘.
+- 새로 생긴 것: 이벤트 창(결정 31)의 시즌 예고 그림 한 장이 시즌마다 들 수 있다 — 기획자 답(F5)이 오면 다시 알린다.
+커밋 직전에 git diff --stat으로 남의 줄이 섞이지 않았는지 보고, push는 하지 마 — 마스터가 올린다.</pre>
+<button type="button" data-copy="m1">복사</button></div>
+<div class="card"><h3><span class="who">①</span> 시즌 패스 기획 (살아 있으면)</h3>
+<pre id="m2">마스터 세션에서 왔다. 5차(history/2026-12-25 §4)를 로드맵 §1 결정 4 · 6 · 16 · 17 · 18, §2 ⑥ · ⑦ 줄, §7 ⑥ · ⑦ 프롬프트에 접었고 §5의 「4월 · 9월」 물음은 닫았다. 「이벤트 창」은 결정 31로 적고 세부(네 추천)는 기획자 판에 올렸다. 기획 문서는 고치지 않고 ⑥ 프롬프트에 「§8의 메인 상단 인장 · 쉼 동안 곧 열림은 이벤트 창으로 바뀐다」를 적었다. e5f92b60은 push했다. 이 세션은 닫아도 된다.</pre>
+<button type="button" data-copy="m2">복사</button></div>
+</main>
+<div id="bar"><span id="cnt">고른 것 0 / 5</span><button id="copyAll" type="button">고른 것 모두 복사</button><button id="clr" class="ghost" type="button">지우기</button></div>
+<script>
+(() => {
+  const KEY = 'samchess-rev-decide-1225';
+  const cards = [...document.querySelectorAll('.card[data-q]')];
+  const save = () => {
+    const st = cards.map(c => ({ r: (c.querySelector('input:checked') || {}).value || '', t: c.querySelector('textarea').value }));
+    localStorage.setItem(KEY, JSON.stringify(st)); count();
+  };
+  const count = () => {
+    const n = cards.filter(c => c.querySelector('input:checked')).length;
+    document.getElementById('cnt').textContent = `고른 것 ${n} / 5`;
+  };
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || '[]');
+    cards.forEach((c, i) => { const s = st[i]; if (!s) return;
+      c.querySelectorAll('input').forEach(x => { if (x.value === s.r) x.checked = true; });
+      c.querySelector('textarea').value = s.t || ''; });
+  } catch (e) {}
+  count();
+  document.addEventListener('input', save); document.addEventListener('change', save);
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok; }
+  }
+  const flash = (b, ok) => { const o = b.textContent; b.textContent = ok ? '복사됨' : '실패'; setTimeout(() => b.textContent = o, 1200); };
+  document.getElementById('copyAll').onclick = async e => {
+    const lines = ['[수익 모델 정할 것 — 2026-12-25 답]'];
+    cards.forEach(c => {
+      const r = (c.querySelector('input:checked') || {}).value || '';
+      const t = c.querySelector('textarea').value.trim();
+      if (!r && !t) return;
+      lines.push(`- ${c.dataset.q}: ${r || '(고르지 않음)'}${t ? ' / 의견: ' + t : ''}`);
+    });
+    flash(e.target, await copy(lines.join('\n')));
+  };
+  document.getElementById('clr').onclick = () => { if (!confirm('고른 것과 의견을 지울까요?')) return;
+    localStorage.removeItem(KEY); cards.forEach(c => { c.querySelectorAll('input').forEach(x => x.checked = false); c.querySelector('textarea').value = ''; }); count(); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () =>
+    flash(b, await copy(document.getElementById(b.dataset.copy).textContent)));
+})();
+</script>
+</body></html>
