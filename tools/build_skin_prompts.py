@@ -54,15 +54,49 @@ PORT = 5181                                         # 꼬마 애니 작업판(51
 
 REF_SCALE = 2
 
-# ───────────────────────────── 바탕 ─────────────────────────────
-# 굽는 도구(build_action_sheets.py)는 마젠타 합성본 · 알파 PNG · 검정 바탕 셋을 받는다.
-# 마젠타를 고른 까닭은 이 파일 머리말이 아니라 README(아래)와 history 2026-12-20d에 적었다.
-BG_RGB = (255, 0, 255)
-BG_LINE = ("Background: one flat solid pure magenta (#FF00FF) filling the whole image, completely uniform — "
-           "no gradient, no vignette, no floor, no grass, no ground patch, no shadow under the feet, no scenery, "
-           "no frame borders, no panel separators, no text. Keep the outline clean and crisp against the magenta, "
-           "with no glow or haze around the body (magic particles excepted), and use no magenta, hot pink or "
-           "bright violet anywhere on the character.")
+# ───────────────────────────── 바탕 — 둘 (2026-12-25) ─────────────────────────────
+# 굽는 도구(build_action_sheets.py)는 바탕색을 **파일에서 읽어** 풀므로(`_bg_color`) 단색이면 무엇이든 굽는다.
+# 바탕은 같은 색의 옷만 지운다 — 지금 시트를 물들여 잰 값(history 2026-12-25d): 진분홍 옷은 마젠타에서 몸의 29 ~ 31%,
+# 초록 옷은 초록에서 22 ~ 25%, 파랑 옷은 파랑에서 15 ~ 20%가 지워지고 나머지 짝은 1 ~ 3%. 그래서 기본은 마젠타,
+# **분홍 · 보라가 든 옷은 초록 바탕**이다(파랑은 남색 · 청록 군복을 지워서 안 쓴다). 옷 문장의 낱말로 고르고(`bg_of`),
+# 둘 다 든 옷(분홍 + 초록)은 ⚠ — 문장을 고치거나 `BG_FORCE`에 손으로 적는다.
+_BG_TAIL = ("no gradient, no vignette, no floor, no grass, no ground patch, no shadow under the feet, no scenery, "
+            "no frame borders, no panel separators, no text. Keep the outline clean and crisp against the background, "
+            "with no glow or haze around the body (magic particles excepted), and use no {avoid} anywhere on the character.")
+BACKGROUNDS = {
+    "magenta": {"rgb": (255, 0, 255), "ko": "마젠타", "css": "#ff00ff",
+                "line": "Background: one flat solid pure magenta (#FF00FF) filling the whole image, completely uniform — "
+                        + _BG_TAIL.format(avoid="magenta, hot pink or bright violet"),
+                # 이 낱말이 옷 문장에 있으면 마젠타 바탕을 못 쓴다(그 색이 바탕과 함께 지워진다)
+                "kills": ("pink", "magenta", "fuchsia", "violet", "lilac", "lavender", "mauve", "rose-", "purple")},
+    "green": {"rgb": (0, 255, 0), "ko": "초록", "css": "#00ff00",
+              "line": "Background: one flat solid pure chroma-key green (#00FF00) filling the whole image, completely uniform — "
+                      + _BG_TAIL.format(avoid="bright green, lime or neon green"),
+              "kills": ("green", "lime", "emerald", "jade", "olive", "mint", "shamrock", "clover")},
+}
+BG_ORDER = ("magenta", "green")
+# 어두운 보라는 마젠타에서 덜 지워진다(보라 6% · 진분홍 30%) — 초록과 함께 든 옷이면 그 보라는 마젠타 쪽에 진다
+WEAK_KILL = ("deep purple", "dark purple")
+BG_FORCE: dict[str, str] = {}   # {"갈래 폴더/장수 이름": "green"} — 낱말 판정을 덮는 손 표
+
+
+def _has(text: str, words) -> bool:
+    t = text.lower()
+    for w in WEAK_KILL:
+        t = t.replace(w, "")
+    return any(w in t for w in words)
+
+
+def bg_of(skin_name: str, name: str, outfit_en: str) -> tuple[str, bool]:
+    """(바탕 열쇠, 맞는 바탕이 없는가) — 앞의 바탕부터 그 옷을 안 지우는 첫 바탕"""
+    forced = BG_FORCE.get(f"{skin_name}/{name}")
+    if forced:
+        return forced, False
+    for k in BG_ORDER:
+        if not _has(outfit_en, BACKGROUNDS[k]["kills"]):
+            return k, False
+    return BG_ORDER[0], True
+
 
 # ───────────────────────────── 갈래 id ─────────────────────────────
 # 그림 규약의 정본(⑦ 의상 세션이 계정 · artKey에 쓴다 — Design/시즌패스_그림_인계.md §8).
@@ -96,7 +130,7 @@ FACTION_COLOR = {
     "유비군": ("forest green", "초록"),
     "손권군": ("crimson red", "진홍"),
     "원소군": ("golden yellow", "노랑"), "원술군": ("golden yellow", "노랑"),
-    "여포군": ("black and deep purple", "검정 · 보라"), "동탁군": ("black and deep purple", "검정 · 보라"),
+    "여포군": ("black and purple", "검정 · 보라"), "동탁군": ("black and purple", "검정 · 보라"),   # 12-25 두 바탕 — 초록 바탕이라 「deep」을 걷었다
     "유장군": ("teal", "청록"), "유표군": ("teal", "청록"), "장로군": ("teal", "청록"),
 }
 OTHER_COLOR = ("cream white", "크림 흰색")   # 무소속 · 마등 · 공손찬 · 도겸 · 공융 · 황제
@@ -139,7 +173,7 @@ SKINS = {
         "due": "2027-03-04",
         "season": "③ 관도 × 한국 삼국 (2027-04-04 첫 시즌)",
         "event": EVENT_HISTORY,
-        # 나라마다 공통 문장 한 벌(기획 문서 §7-6). 신라의 꽃은 「작은 흰 꽃」 — 분홍 꽃이면 마젠타 바탕과 함께 지워진다(12-25 그림 세션)
+        # 나라마다 공통 문장 한 벌(기획 문서 §7-6). 신라의 꽃은 분홍 — 그 72명은 초록 바탕으로 받는다(12-25 두 바탕, 그 전에는 흰 꽃이었다)
         "nations": {
             "wei": ("고구려", "a Goguryeo warrior's outfit: {COLOR} lamellar armor over a polka-dot jacket and wide trousers "
                               "tied at the ankles, a small hat with two tall feathers",
@@ -148,8 +182,8 @@ SKINS = {
                             "a hat with a small silver flower ornament",
                     "{COLOR} 넓은 소매 비단 두루마기 · 가벼운 찰갑 · 은꽃 관식 모자"),
             "wu": ("신라", "a Silla hwarang youth's outfit: a {COLOR} silk robe with a sash, a hat with dangling golden "
-                           "leaf ornaments, and a small white flower tucked behind one ear",
-                   "{COLOR} 비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 흰 꽃(화랑)"),
+                           "leaf ornaments, and a small pink flower tucked behind one ear",
+                   "{COLOR} 비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 분홍 꽃(화랑)"),
         },
         # 주인공 = ③ 관도 13 + 헌제 (기획 문서 §7-6, 5차)
         "heroes": {
@@ -312,13 +346,14 @@ def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
     return en.format(COLOR=en_c), ko.format(COLOR=ko_c), False
 
 
-def prompt_of(skin: dict, outfit: str) -> str:
-    return FRAME.format(OUTFIT=outfit, EVENT=skin["event"], BG=BG_LINE)
+def prompt_of(skin: dict, outfit: str, bg: str) -> str:
+    return FRAME.format(OUTFIT=outfit, EVENT=skin["event"], BG=BACKGROUNDS[bg]["line"])
 
 
-def ref_image(oid: str) -> Image.Image:
+def ref_image(oid: str, bg_key: str) -> Image.Image:
+    """참고 그림도 받을 바탕 위에 놓는다 — Gemini가 바탕을 참고 그림에서 따라 그린다"""
     sheet = Image.open(HD / f"{oid}.webp").convert("RGBA")
-    bg = Image.new("RGBA", sheet.size, BG_RGB + (255,))
+    bg = Image.new("RGBA", sheet.size, BACKGROUNDS[bg_key]["rgb"] + (255,))
     bg.alpha_composite(sheet)
     out = bg.convert("RGB")
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
@@ -331,9 +366,11 @@ README = """# 시즌 패스 의상 — {title} 원본 (Gemini 생성)
 
 장수 하나 = **Gemini 새 대화 하나 · 요청 하나**(참고 그림 + 프롬프트) → 받은 그림을 `원본/{{이름}}.png`(jpg도 됨)로.
 
-- 참고 그림 `ref/{{이름}}.png`는 지금 다섯 자세를 **마젠타** 위에 2배로 놓은 것이다(잔디 · 그림자는 걷어 냄).
-- 받은 그림의 바탕은 **단색 마젠타**여야 한다 — 굽는 도구가 마젠타를 풀어 반투명 가장자리까지 살린다.
-  검정 · 흰 바탕이 오면 다시 받는다(검정은 받기는 하지만 어두운 윤곽 · 검은 옷이 바탕과 함께 지워진다).
+- **바탕은 장수마다 둘 중 하나다** — 기본 **마젠타**, 옷에 분홍 · 보라가 들면 **초록**(이 갈래: 마젠타 {n_mag} · 초록 {n_grn}명{n_warn}).
+  작업판의 바탕 칩 · 프롬프트 · 참고 그림이 이미 그 바탕이다. 바탕과 같은 색의 옷은 굽기에서 지워지기 때문이다.
+- 참고 그림 `ref/{{이름}}.png`는 지금 다섯 자세를 그 바탕 위에 2배로 놓은 것이다(잔디 · 그림자는 걷어 냄).
+- 받은 그림의 바탕이 프롬프트의 단색(마젠타 또는 초록)이어야 한다 — 굽는 도구가 바탕색을 풀어 반투명 가장자리까지 살린다.
+  검정 · 흰 바탕 · 다른 바탕이 오면 다시 받는다.
 - 「반영해 줘」라고 하면 `원본/`에 든 것을 굽고 대조판을 보고, 괜찮으면 `반영됨/`으로 옮긴다.
 - 꼬마 애니 요청 다섯은 시트를 구운 뒤 따로(그 참고 그림이 새 시트라서).
 
@@ -368,15 +405,20 @@ def main() -> int:
 
     data = []
     n = 0
+    warn = []
     for o in officers:
         en, ko, hero = outfit_of(skin, o)
         col_en, col_ko = color_of(o)
+        bg, clash = bg_of(a.skin, o["name"], en)
+        if clash:
+            warn.append(o["name"])
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "faction": o["faction"],
                      "nation": nation_of(skin, o), "color": col_ko, "colorEn": col_en, "hero": hero,
-                     "outfitKo": ko, "outfitEn": en, "text": prompt_of(skin, en)})
+                     "bg": BACKGROUNDS[bg]["ko"], "bgCss": BACKGROUNDS[bg]["css"], "bgClash": clash,
+                     "outfitKo": ko, "outfitEn": en, "text": prompt_of(skin, en, bg)})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
-        ref_image(o["id"]).save(out / "ref" / f"{o['name']}.png")
+        ref_image(o["id"], bg).save(out / "ref" / f"{o['name']}.png")
         n += 1
     # 주인공을 앞에(문서 §7-5 표의 차례), 그 뒤는 명단 차례
     order = list(skin["heroes"])
@@ -385,18 +427,25 @@ def main() -> int:
     meta = {"skin": a.skin, "id": SKIN_IDS[a.skin], "title": skin["title"], "due": skin["due"], "season": skin["season"],
             "common": ("\n".join(f"{v[0]} = {v[1]}" for v in skin["nations"].values()) if "nations" in skin
                        else skin["common"]),
-            "colors": sorted({(v[1], v[0]) for v in FACTION_COLOR.values()} | {OTHER_COLOR[::-1]})}
+            "colors": sorted({(v[1], v[0]) for v in FACTION_COLOR.values()} | {OTHER_COLOR[::-1]}),
+            "bgs": [[v["ko"], v["css"]] for v in BACKGROUNDS.values()]}
     page = (PAGE.read_text(encoding="utf-8")
             .replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
             .replace("/*META*/null", json.dumps(meta, ensure_ascii=False).replace("</", "<\\/")))
     (out / "index.html").write_text(page, encoding="utf-8")
     (out / "README.md").write_text(README.format(title=skin["title"], name=a.skin, port=PORT,
-                                                 heroes=len(skin["heroes"]), due=skin["due"]), encoding="utf-8")
+                                                 heroes=len(skin["heroes"]), due=skin["due"],
+                                                 n_mag=sum(d["bg"] == "마젠타" for d in data),
+                                                 n_grn=sum(d["bg"] == "초록" for d in data),
+                                                 n_warn=f" · ⚠ 맞는 바탕 없음 {len(warn)}" if warn else ""), encoding="utf-8")
     rel = out.relative_to(ROOT).as_posix().replace("/", "\\")
     (out / "열기.bat").write_bytes(
         f"@echo off\r\ncd /d %~dp0..\\..\\..\r\npython tools\\serve_anim_page.py --dir {rel} --port {PORT}\r\npause\r\n"
         .encode("cp949"))
-    print(f"참고 그림 {n}장 · 프롬프트 {len(data)}명(주인공 {len(skin['heroes'])}) → {out}")
+    by = {k: sum(d["bg"] == v["ko"] for d in data) for k, v in BACKGROUNDS.items()}
+    print(f"참고 그림 {n}장 · 프롬프트 {len(data)}명(주인공 {len(skin['heroes'])}) · 바탕 {by} → {out}")
+    if warn:
+        print(f"⚠ 어느 바탕도 맞지 않는 옷(분홍 · 보라 + 초록) {len(warn)}명 — 문장을 고치거나 BG_FORCE: {warn}")
     return 0
 
 

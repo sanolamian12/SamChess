@@ -75,6 +75,9 @@ kbd { background: var(--chip); border: 1px solid var(--line); border-radius: 4px
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ok); color: #111;
   padding: 8px 16px; border-radius: 8px; font-weight: 700; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.show { opacity: 1; }
+.bgc { display: inline-block; width: 12px; height: 12px; border-radius: 3px; font-size: 10px; line-height: 12px; text-align: center; color: #000; }
+.bgc.big { width: 14px; height: 14px; vertical-align: -2px; }
+.clash { color: #ff8a65; font-weight: 600; }
 .row .hero { color: var(--accent); font-size: 12px; }
 .row .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #555; }
 .outfit { font-size: 15px; color: var(--accent); font-weight: 600; }
@@ -98,6 +101,7 @@ kbd { background: var(--chip); border: 1px solid var(--line); border-radius: 4px
     <select id="who"><option value="">전원</option><option value="hero">주인공만</option><option value="rest">공통 문장만</option></select>
     <select id="nation" hidden><option value="">전 나라</option></select>
     <select id="color"><option value="">전 진영 색</option></select>
+    <select id="bg"><option value="">전 바탕</option></select>
     <select id="grade"><option value="">전 등급</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select>
     <label><input type="checkbox" id="todo"> 안 끝난 것만</label>
     <span class="grow"></span>
@@ -172,10 +176,10 @@ const state = (o) => (done[o.name] ? "done" : found[o.name] ? "gen" : "");
 
 function visible() {
   const q = $("#q").value.trim().toLowerCase(), g = $("#grade").value, w = $("#who").value,
-    c = $("#color").value, na = $("#nation").value, only = $("#todo").checked;
+    c = $("#color").value, na = $("#nation").value, bgv = $("#bg").value, only = $("#todo").checked;
   return DATA.filter((o) =>
     (!q || o.name.includes(q) || o.en.toLowerCase().includes(q)) &&
-    (!g || o.grade === g) && (!c || o.color === c) && (!na || o.nation === na) &&
+    (!g || o.grade === g) && (!c || o.color === c) && (!na || o.nation === na) && (!bgv || o.bg === bgv) &&
     (!w || (w === "hero") === o.hero) && (!only || !done[o.name]));
 }
 
@@ -184,6 +188,7 @@ function renderList() {
     <div class="row ${o.name === sel ? "sel" : ""}" data-name="${esc(o.name)}">
       <span class="g ${o.grade}">${o.grade}</span><span class="nm">${esc(o.name)}${o.hero ? ' <span class="hero">★</span>' : ""}</span>
       <span class="sw" style="background:${SWATCH[o.color] || "#888"}" title="${esc(o.color)}"></span>
+      <span class="bgc" style="background:${o.bgCss}" title="바탕 ${esc(o.bg)}">${o.bgClash ? "⚠" : ""}</span>
       <span class="dot ${state(o)}"></span>
     </div>`).join("");
   const n = DATA.filter((o) => done[o.name]).length, h = DATA.filter((o) => o.hero && done[o.name]).length;
@@ -204,13 +209,14 @@ function renderView() {
         ${o.nation ? `<dt>나라</dt><dd>${esc(o.nation)}</dd>` : ""}
         <dt>옷</dt><dd class="outfit">${esc(o.outfitKo)}</dd>
         <dt>진영 색</dt><dd>${esc(o.color)} <span class="hint">(${esc(o.colorEn)})</span></dd>
+        <dt>바탕</dt><dd><span class="bgc big" style="background:${o.bgCss}"></span> ${esc(o.bg)}${o.bgClash ? ' <span class="clash">⚠ 옷에 분홍 · 보라와 초록이 함께 들어 맞는 바탕이 없다 — 문장을 고쳐 달라고 한다</span>' : ""}</dd>
       </dl>
       <div class="outfit-en">${esc(o.outfitEn)}</div>
       <ol>
         <li>Gemini <b>새 대화</b>를 연다(장수 하나 = 대화 하나).</li>
         <li><b>① 참고 그림 복사</b> → 입력창에 <kbd>Ctrl</kbd>+<kbd>V</kbd></li>
         <li><b>② 프롬프트 복사</b> → 붙여 넣고 보낸다</li>
-        <li>받은 그림을 <code>원본/${esc(o.name)}.png</code>로 저장(jpg도 됨) — 바탕이 <b>마젠타</b>인지 본다</li>
+        <li>받은 그림을 <code>원본/${esc(o.name)}.png</code>로 저장(jpg도 됨) — 바탕이 <b>${esc(o.bg)}</b>인지 본다</li>
       </ol>
       <div class="acts">
         <button data-ref="1">① 참고 그림 복사</button>
@@ -255,7 +261,7 @@ document.addEventListener("click", (e) => {
   else if (b.dataset.save) copySave();
   else if (b.dataset.done) toggleDone();
 });
-["#q", "#grade", "#who", "#color", "#nation", "#todo"].forEach((s) => $(s).addEventListener("input", renderList));
+["#q", "#grade", "#who", "#color", "#nation", "#bg", "#todo"].forEach((s) => $(s).addEventListener("input", renderList));
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, select, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toUpperCase();
@@ -271,6 +277,7 @@ document.title = `의상 작업판 — ${META.title}`;
 $("#title").innerHTML = `의상 · ${esc(META.title)} <small style="color:var(--dim);font-weight:400">${esc(META.season)}</small>`;
 const NATIONS = [...new Set(DATA.map((o) => o.nation).filter(Boolean))];
 if (NATIONS.length) { $("#nation").hidden = false; $("#nation").insertAdjacentHTML("beforeend", NATIONS.map((n) => `<option>${esc(n)}</option>`).join("")); }
+$("#bg").insertAdjacentHTML("beforeend", META.bgs.map(([ko]) => `<option>${esc(ko)}</option>`).join(""));
 $("#color").insertAdjacentHTML("beforeend", META.colors.map(([ko]) => `<option>${esc(ko)}</option>`).join(""));
 renderList(); renderView();
 DATA.forEach((o) => probe(o.name));
