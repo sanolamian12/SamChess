@@ -33,6 +33,7 @@ import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { listSiegeTargets, matchSiegeAction } from '../packages/server-api/src/siege.ts';
 import { deliverSiegeHeld, sendSiegeHeld } from '../packages/server-api/src/siegeHeldMail.ts';
+import { defenseSummary } from '../packages/server-api/src/defense.ts';
 import { withGarrisons } from '../packages/meta/test/fixtures.ts';
 import { MIN_SPEC_PORTRAIT } from './minSpec.ts';
 import { quietRaid } from './quietRaid.ts';
@@ -334,14 +335,18 @@ try {
   if (!nextDay.ok) fail(`어제 친 D를 오늘 못 친다 — ${JSON.stringify(nextDay)}`);
   ok('같은 도시 하루 한 번 — 다시 치면 409(판 · 군량 그대로) · 지도에 흐리게 · 상세의 [전투] 꺼짐 · 버려 둔 판도 한 번 · 어제 것은 안 센다');
 
-  // ── 6. 막아 낸 상 — 시각을 넣어 부른다(내일). 줄 넷: 막음 · 버려 둠은 세고, 뚫림 · 도입 전은 안 센다
+  // ── 6. 막아 낸 상 — 시각을 넣어 부른다(내일). 줄 여섯: 4 · 5명 공격대의 막음 · 버려 둠은 세고, 뚫림 · 도입 전 · 3명 공격대(막음 · 버려 둠)는 안 센다(결정 33)
   await pool.query('delete from defense_log where defender_id = $1', [U.uid]);
   const now = Date.now(), today = Math.max(gameDayStartMs(now), SIEGE_HELD_FROM_MS), tomorrow = nextGameDayMs(now);
-  for (const [winner, reason, at] of [['P2', 'settled', today], ['P2', 'abandoned', today + 1000], ['P1', 'settled', today], ['P2', 'settled', SIEGE_HELD_FROM_MS - 1]] as const) {
+  for (const [winner, reason, at, size] of [['P2', 'settled', today, 4], ['P2', 'abandoned', today + 1000, 5], ['P1', 'settled', today, 5], ['P2', 'settled', SIEGE_HELD_FROM_MS - 1, 5],
+    ['P2', 'settled', today + 2000, 3], ['P2', 'abandoned', today + 3000, 3]] as const) {
     await pool.query(
-      `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, at)
-       values ($1, '시험', 1, $2, $3, 900, 900, '수비', '{}', $4)`, [U.uid, winner, reason, new Date(at)]);
+      `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, at, attacker_size)
+       values ($1, '시험', 1, $2, $3, 900, 900, '수비', '{}', $4, $5)`, [U.uid, winner, reason, new Date(at), size]);
   }
+  // 3명 판의 막음도 수성 성공 셈에는 든다 — 바뀌는 것은 상뿐이다
+  const sum = await defenseSummary(U.uid);
+  if (sum.held !== 5) fail(`수성 성공 셈 — ${sum.held} (막음 · 버려 둠 다섯이어야 한다)`);
   const mails = async () => (await pool.query<{ rewards: unknown; ttl: number }>(
     `select rewards, extract(epoch from (expires_at - sent_at))::float8 * 1000 as ttl from mail where target_uid = $1 and sent_by = 'siege:held'`, [U.uid])).rows;
   if (await sendSiegeHeld(U.uid, tomorrow - 1) !== 0 || (await mails()).length) fail('날이 안 바뀌었는데 상이 나갔다');
@@ -350,7 +355,10 @@ try {
   if (got.length !== 1 || sent.reduce((a, b) => a + b, 0) !== 2) fail(`겹쳐 불렀더니 우편 ${got.length}통 · 센 판 ${sent.join('+')}`);
   if (JSON.stringify(got[0]!.rewards) !== '[{"kind":"grain","delta":2}]' || got[0]!.ttl !== SIEGE_HELD_MAIL_TTL_MS) fail(`우편이 다르다 — ${JSON.stringify(got[0])}`);
   await pool.query('delete from mail where target_uid = any($1::uuid[])', [uids]);
-  ok('막아 낸 상 — 그날은 없고, 날이 바뀐 뒤 셋이 겹쳐도 한 통(막음 + 버려 둠 = 군량 2 · 7일) · 뚫린 판 · 도입 전 판은 안 센다');
+  const left3 = (await pool.query<{ n: string }>(
+    `select count(*) as n from defense_log where defender_id = $1 and attacker_size < 4 and rewarded_at is null`, [U.uid])).rows[0]!.n;
+  if (left3 !== '2') fail(`3명 판의 줄은 상을 안 받은 채로 남는다 — ${left3}`);
+  ok('막아 낸 상 — 그날은 없고, 날이 바뀐 뒤 셋이 겹쳐도 한 통(4명 막음 + 5명 버려 둠 = 군량 2 · 7일) · 뚫린 판 · 도입 전 · 3명 공격대 판은 안 센다(수성 성공 셈에는 든다)');
   if (errors.length) fail(`페이지 오류 — ${errors.join(' | ')}`);
   console.log(`\n사진: ${OUT}`);
 } catch (e) {

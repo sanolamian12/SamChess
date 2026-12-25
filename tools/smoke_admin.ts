@@ -196,8 +196,8 @@ try {
   const logIds: number[] = [];
   for (const [winner, scenario] of [['P2', 'siege'], ['P1', null]] as const) {
     const r = await pool.query<{ id: string }>(
-      `insert into defense_log (defender_id, attacker_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay)
-       values ($1, $2, '스모크공격성', 1, $3, 'settled', 700, 650, '수비3', $4) returning id`,
+      `insert into defense_log (defender_id, attacker_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, attacker_size)
+       values ($1, $2, '스모크공격성', 1, $3, 'settled', 700, 650, '수비3', $4, 5) returning id`,   // 공격대 5명 — 수성 상은 4명 이상(결정 33)
       [target.uid, plain.uid, winner, JSON.stringify({ entries: {}, deploy: {}, intents: [{}, {}], ...(scenario ? { scenario } : {}) })]);
     logIds.push(Number(r.rows[0]!.id));
   }

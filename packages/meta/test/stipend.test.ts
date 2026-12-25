@@ -78,11 +78,33 @@ describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
   it('★ 녹봉 끝도 같은 경계다 — 한 번에 셈하든 나눠 셈하든 같다', () => {
     const p = grantStipend(farm5({ joinedAt: T0 - 20 * DAY }), T0);
     const end = T0 + STIPEND_MS;
-    const q = { ...p, grainAt: end - 2 * HOUR };
+    const q = { ...p, grain: 0, grainAt: end - 2 * HOUR };   // 산 순간 채운 군량은 비우고 요율만 본다
     const once = syncGrain(q, end + 3 * HOUR);
     const split = syncGrain(syncGrain(q, end - 30 * 60_000), end + 3 * HOUR);
     assert.equal(once.grain, 20 + 3);
     assert.equal(split.grain, once.grain);
+  });
+
+  it('★ 녹봉을 산 순간 군량을 상한까지 — 그 전에 옛 요율로 먼저 정산한다 (결정 32)', () => {
+    // 개간기가 끝난 계정(녹봉 없음 = 시간당 1)이 3시간 30분 뒤에 산다 → 먼저 3톨(자투리 30분은 남긴다) → 그 위에 상한까지
+    const p = farm5({ joinedAt: T0 - 20 * DAY, grain: 5 });
+    const buyAt = T0 + 3.5 * HOUR;
+    const s = grantStipend(p, buyAt);
+    assert.equal(s.grain, grainCap(p));
+    assert.equal(s.grainAt, T0 + 3 * HOUR, '정산이 먼저 돌아 자투리를 남겼다 — 산 순간으로 찍으면 30분을 잃는다');
+    // 녹봉 요율(10)은 산 순간부터 — 정산을 빼면 지난 3시간 30분이 녹봉 요율로 거꾸로 붙는다(상한에서 깎여 보이지 않으므로 시각으로 본다)
+  });
+
+  it('★ 이어 붙여 사도 산 순간마다 한 번 채운다 · 이미 넘쳐 있으면 줄이지 않는다', () => {
+    const cap = grainCap(farm5());
+    const a = grantStipend(farm5({ grain: 0 }), T0);
+    assert.equal(a.grain, cap);
+    const spent = { ...a, grain: 3 };
+    const b = grantStipend(spent, T0 + DAY);
+    assert.equal(b.grain, cap, '둘째 30일권도 채운다');
+    assert.equal(b.stipend?.passes, 2);
+    const over = grantStipend(farm5({ grain: cap + 40 }), T0);
+    assert.equal(over.grain, cap + 40, '상한을 넘긴 군량(보상 · 컬렉션)은 깎지 않는다');
   });
 
   it('상한은 그대로 — 쉬는 농지라도 넘쳐 쌓지 않는다', () => {

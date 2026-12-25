@@ -22,6 +22,7 @@ interface LogRow {
   defender_power: number;
   defender_squad: string;
   moves: number;
+  attacker_size: number;
   rules_version: string | null;
   seen_at: Date | null;
   at: Date;
@@ -31,12 +32,12 @@ interface LogRow {
 export async function listDefense(uid: string): Promise<{ rows: DefenseRow[]; summary: DefenseSummary }> {
   const r = await pool.query<LogRow>(
     `select id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad,
-            coalesce(jsonb_array_length(replay->'intents'), 0) as moves, rules_version, seen_at, at
+            coalesce(jsonb_array_length(replay->'intents'), 0) as moves, attacker_size, rules_version, seen_at, at
        from defense_log where defender_id = $1 order by at desc limit ${DEFENSE_LIST_LIMIT}`, [uid]);
   const rows = r.rows.map((x): DefenseRow => ({
     id: Number(x.id), attackerCity: x.attacker_city, result: defenseResultOf(x.winner, x.reason),
     attackerPower: x.attacker_power, defenderPower: x.defender_power, defenderSquad: x.defender_squad,
-    at: x.at.getTime(), moves: x.moves, replayable: replayable(x.rules_version), seen: x.seen_at !== null,
+    at: x.at.getTime(), moves: x.moves, attackers: x.attacker_size, replayable: replayable(x.rules_version), seen: x.seen_at !== null,
   }));
   return { rows, summary: await defenseSummary(uid) };
 }
@@ -76,10 +77,11 @@ export async function defenseReplay(uid: string, id: number): Promise<DefenseRep
 
 /** 안 본 판 — 공격 수 · 막은 수 · 그중 중과부적 · 막아 낸 상 (`tallyUnseen`, 화면과 같은 셈) */
 export async function unseenDefense(uid: string): Promise<DefenseUnseen> {
-  const r = await pool.query<Pick<LogRow, 'winner' | 'reason' | 'attacker_power' | 'defender_power' | 'at'>>(
-    'select winner, reason, attacker_power, defender_power, at from defense_log where defender_id = $1 and seen_at is null', [uid]);
+  const r = await pool.query<Pick<LogRow, 'winner' | 'reason' | 'attacker_power' | 'defender_power' | 'attacker_size' | 'at'>>(
+    'select winner, reason, attacker_power, defender_power, attacker_size, at from defense_log where defender_id = $1 and seen_at is null', [uid]);
   return tallyUnseen(r.rows.map((x) => ({
     result: defenseResultOf(x.winner, x.reason), attackerPower: x.attacker_power, defenderPower: x.defender_power, at: x.at.getTime(),
+    attackers: x.attacker_size,
   })));
 }
 

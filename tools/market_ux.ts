@@ -17,7 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { EQUIPMENT, MARKET_ITEMS, OFFICERS } from '@samchess/data';
-import { GACHA_GRADES, academyTopics, applyLevelUp, cardsSpentOn, cardsToLevelUp, gachaPullCost, newInstance, poolCap, poolUsed, surplusCost } from '@samchess/meta';
+import { GACHA_GRADES, PRODUCTS, academyTopics, applyLevelUp, cardsSpentOn, cardsToLevelUp, gachaPullCost, newInstance, poolCap, poolUsed, surplusCost } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
@@ -222,8 +222,9 @@ try {
   await page.click('[data-action="openGold"]');
   await page.waitForSelector('.mkt-pack[data-pack="0"]', { timeout: 5_000 });
   const packs = await page.$$eval('.mkt-pack[data-product]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
-  // USD 센트(2026-12-20 결정 21)
-  if (packs.join(' ') !== 'gold35:199 gold60:349 gold130:699 gold280:1399 gold450:2099 gold800:3499') fail(`금화 카드 — ${packs.join(' ')}`);
+  // USD 센트 — 값은 상품 표에서 읽는다(다시 적으면 표만 고쳤을 때 여기가 낡는다, 결정 32)
+  const want = PRODUCTS.filter((p) => p.kind === 'gold').map((p) => `${p.id}:${p.price.amount}`).join(' ');
+  if (packs.join(' ') !== want) fail(`금화 카드 — ${packs.join(' ')} (표: ${want})`);
   ok(`금화 카드 여섯 — ${(await page.isEnabled('.mkt-pack[data-pack="0"]')) ? '결제를 받는 서버(눌린다)' : '결제를 안 받는 서버(꺼짐)'}`);
   // 둘째 쪽 — 녹봉 · 명장 초빙(2026-12-20 ④⑤)
   await page.click('.mkt-charge .page-arrow[data-dir="next"]');

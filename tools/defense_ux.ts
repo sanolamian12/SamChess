@@ -69,8 +69,8 @@ async function seedLog(): Promise<void> {
   ];
   for (const [i, [city, winner, reason, replay, version]] of rows.entries()) {
     await pool.query(
-      `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at)
-       values ($1,$2,5,$3,$4,$5,$6,$7,$8,$9, now() - make_interval(hours => $10), $11)`,
+      `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, rules_version, at, seen_at, attacker_size)
+       values ($1,$2,5,$3,$4,$5,$6,$7,$8,$9, now() - make_interval(hours => $10), $11, 5)`,
       [u.uid, city, winner, reason, city === '업성' ? whole.mine + 842 : city === '허창' ? whole.mine + 40 : whole.foe + i * 13, whole.mine, full.cityName, JSON.stringify(replay), version, 1 + i * 7, i < 2 ? null : new Date()]);
   }
 }

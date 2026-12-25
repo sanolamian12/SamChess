@@ -24,7 +24,7 @@ import { OFFICERS, officerById } from '@samchess/data';
 import type { Grade } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import { gameDay, gameMonth } from './day.ts';
-import { grainCap } from './city.ts';
+import { grainCap, syncGrain } from './city.ts';
 import { addCard } from './profile.ts';
 import type { MetaResult, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
@@ -162,11 +162,15 @@ export function takeStipendGold(profile: PlayerProfile, nowMs: number): PlayerPr
  * **부르기 전에 그 순간까지 정산돼 있어야 한다** — 서버는 `mutateProfile()`이 그렇게 한다(요율이 바뀌는 순간 먼저 정산).
  */
 export function grantStipend(profile: PlayerProfile, nowMs: number): PlayerProfile {
-  const from = Math.max(stipendUntil(profile) ?? 0, Math.floor(nowMs));
-  const prev = profile.stipend;
+  // 요율이 바뀌는 자리라 **먼저 정산한다**(CLAUDE.md) — 산 순간까지는 옛 요율(녹봉 없음이면 1)로 차고, 녹봉은 지금부터 붙는다
+  const synced = syncGrain(profile, nowMs);
+  const from = Math.max(stipendUntil(synced) ?? 0, Math.floor(nowMs));
+  const prev = synced.stipend;
   return {
-    ...profile,
-    gold: profile.gold + STIPEND_GOLD_NOW,
+    ...synced,
+    gold: synced.gold + STIPEND_GOLD_NOW,
+    // 산 순간 군량을 상한까지(결정 32) — 30일권 하나에 한 번, 이어 붙여 사도 산 순간마다. 이미 넘쳐 있으면 줄이지 않는다
+    grain: Math.max(synced.grain, grainCap(synced)),
     stipend: { ...(prev?.goldDay ? { goldDay: prev.goldDay } : {}), until: from + STIPEND_MS, passes: (prev?.passes ?? 0) + 1 },
   };
 }

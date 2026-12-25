@@ -34,10 +34,10 @@ describe('상품 표', () => {
     }
   });
 
-  it('금화 꾸러미 여섯은 USD — 2026-12-20 결정 21 값 그대로', () => {
+  it('금화 꾸러미 여섯은 USD — 결정 21 값(60냥만 결정 32의 US$3.29)', () => {
     const gold = PRODUCTS.filter((p) => p.kind === 'gold');
     assert.deepEqual(gold.map((p) => [p.gold, p.price.currency, p.price.amount]),
-      [[35, 'USD', 199], [60, 'USD', 349], [130, 'USD', 699], [280, 'USD', 1_399], [450, 'USD', 2_099], [800, 'USD', 3_499]]);
+      [[35, 'USD', 199], [60, 'USD', 329], [130, 'USD', 699], [280, 'USD', 1_399], [450, 'USD', 2_099], [800, 'USD', 3_499]]);
   });
 
   it('녹봉 30일권 US$4.99 · 명장 초빙 US$1.99 (결정 24 · 25) — 표의 금화는 규칙 상수와 같다', () => {
@@ -46,16 +46,16 @@ describe('상품 표', () => {
     assert.deepEqual([st.kind, st.price.currency, st.price.amount, st.gold], ['starter', 'USD', 199, STARTER_GOLD]);
   });
 
-  it('비쌀수록 금화도 많고 냥당 값은 싸진다(단조) — 금화 꾸러미', () => {
-    const gold = PRODUCTS.filter((p) => p.kind === 'gold');
-    // ⚠ 결정 21의 USD 값에서 60냥(US$3.49 = 냥당 5.82¢)은 35냥(US$1.99 = 5.69¢)보다 냥당 비싸다 — 원화 표(83.3원 < 85.7원)에서는 아니었다.
-    // 기획자에게 물어 둔 자리(로드맵 §5). 값이 바뀌면 이 예외를 지운다 — 지우지 않으면 아래 단언이 「예외가 이제 필요 없다」고 떨어진다
-    const KNOWN = new Set(['gold60']);
+  it('많이 살수록 냥당 싸다 — 금화 꾸러미 표 전체(결정 32)', () => {
+    // 값을 표 순서와 무관하게 금화 수로 줄 세워, 이웃마다 「더 비싸고 · 더 많고 · 냥당 더 싸다」.
+    // 결정 21의 60냥 US$3.49는 냥당 5.82¢로 35냥(5.69¢)보다 비쌌다 — 결정 32가 US$3.29(5.48¢)로 고쳤다
+    const gold = PRODUCTS.filter((p) => p.kind === 'gold').slice().sort((a, b) => a.gold - b.gold);
+    assert.ok(gold.length >= 2);
     for (let i = 1; i < gold.length; i++) {
       const a = gold[i - 1]!, b = gold[i]!;
-      assert.ok(b.price.amount > a.price.amount && b.gold > a.gold);
-      const cheaper = b.price.amount / b.gold < a.price.amount / a.gold;
-      assert.equal(cheaper, !KNOWN.has(b.id), `${b.id}의 냥당 값`);
+      assert.equal(b.price.currency, a.price.currency, '한 통화로 견준다');
+      assert.ok(b.price.amount > a.price.amount && b.gold > a.gold, `${b.id}는 ${a.id}보다 비싸고 많다`);
+      assert.ok(b.price.amount / b.gold < a.price.amount / a.gold, `${b.id}의 냥당 값이 ${a.id}보다 싸다`);
     }
   });
 
@@ -115,6 +115,10 @@ describe('지급', () => {
     assert.deepEqual(unexpectedIncreases({ 'cards.jo-un': 1 }, ACTION_SOURCES['POST /pay/confirm']!), ['cards']);
     // 명장 초빙 — 자재 · 지정권은 결제 길이 늘릴 수 있다. 카드는 지정권을 쓰는 길(`/market/pick`)에서만
     assert.deepEqual(unexpectedIncreases({ materials: 20, 'ticket.A': 2 }, ACTION_SOURCES['POST /pay/confirm']!), []);
+    // 녹봉 — 산 순간 군량을 상한까지(결정 32). 주문 만들기 · 가짜 결제창은 못 늘린다
+    assert.deepEqual(unexpectedIncreases({ gold: 30, grain: 80 }, ACTION_SOURCES['POST /pay/confirm']!), []);
+    assert.deepEqual(unexpectedIncreases({ gold: 30, grain: 80 }, ACTION_SOURCES['POST /pay/webhook/:provider']!), []);
+    assert.deepEqual(unexpectedIncreases({ grain: 80 }, ACTION_SOURCES['POST /pay/order']!), ['grain']);
     assert.deepEqual(unexpectedIncreases({ 'cards.jo-un': 1 }, ACTION_SOURCES['POST /market/pick']!), []);
     assert.deepEqual(unexpectedIncreases({ 'ticket.A': 1 }, ACTION_SOURCES['POST /market/pick']!), ['ticket']);
   });

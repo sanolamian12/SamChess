@@ -19,6 +19,8 @@ import type { BuildingRow, PlayerProfile } from '@samchess/meta';
 import { buildingById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { Say } from './Steward.tsx';
+import { browserDayStore, takeStarterOffer } from './starterOffer.ts';
+import { currentSession } from '../meta/auth.ts';
 import { upgradeCityOnServer } from '../meta/city.ts';
 import { justBusy } from '../meta/storage.ts';
 import { t } from '../i18n/index.ts';
@@ -58,11 +60,17 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
   const cost = upgradeCost(profile.cityLevel);
   const can = canUpgradeCity(profile);
   /**
-   * S · A 조건이 막혔고 명장 초빙을 아직 안 받았다 — 내관이 한 번 권한다(2026-12-20, 수익 모델 결정 11 · ⑤ — 보통 Lv5 → 6).
-   * 판 위 안내 줄을 새로 만들지 않고 말풍선(`Say`)으로, 한 건물 안에서는 한 번
+   * S · A 조건이 막혔고 명장 초빙을 아직 안 받았다 — 내관이 권한다(2026-12-20, 수익 모델 결정 11 · ⑤ — 보통 Lv5 → 6).
+   * 판 위 안내 줄을 새로 만들지 않고 말풍선(`Say`)으로, **하루(UTC) 한 번**(2026-12-25 결정 32 — `starterOffer.ts`, 이 기기의 저장소).
+   * 조건이 처음 서는 순간 그날을 쓴다 — 한 번 정하면 이 화면이 떠 있는 동안은 그대로(다시 그릴 때마다 묻지 않는다)
    */
   const top = upgradeOfficerNeeds(profile)?.top;
   const offerStarter = !!top && top.need > 0 && top.have < top.need && !starterTaken(profile);
+  const offerToday = useRef<boolean | null>(null);
+  if (offerStarter && offerToday.current === null) {
+    offerToday.current = takeStarterOffer(browserDayStore, currentSession()?.uid ?? profile.cityName, Date.now());
+  }
+  const sayStarter = offerStarter && offerToday.current === true;
 
   /*
    * 팝업 · 가리개는 **화면(`.scr`)에** 띄운다 — 단추가 바닥 명령 판 안에 있어 그 자리에 그리면 판을 기준으로 앉아 화면 가운데에서
@@ -130,7 +138,7 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
         * 모자란 조건은 위의 증축 조건 칸이 붉게 보여 주고, 무엇을 하는 곳인지 · 어디서 채우는지는 대본 안내(`city.intro`)가 말한다
         */}
       <Say text={refused} level={profile.cityLevel} name="refused" repeat />
-      {!refused && <Say text={offerStarter ? t('say.starter.offer') : null} level={profile.cityLevel} name="starterOffer" />}
+      {!refused && <Say text={sayStarter ? t('say.starter.offer') : null} level={profile.cityLevel} name="starterOffer" />}
 
       {layer(<>
         {asking && cost !== null && (

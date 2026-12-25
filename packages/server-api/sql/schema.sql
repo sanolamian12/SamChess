@@ -330,6 +330,13 @@ alter table defense_log add column if not exists seen_at timestamptz;
 create index if not exists defense_log_attacker_at on defense_log (attacker_id, at desc);
 alter table defense_log add column if not exists rewarded_at timestamptz;
 
+-- 수성 상은 공격대 4명 이상을 막아 냈을 때만 (2026-12-25 결정 33, `src/siegeHeldMail.ts`) — 공격대 인원. 새 줄은 공격자 정산 · 방치 감지가
+-- 함께 적고(`siege.ts`의 `logDefense` 하나), 옛 줄은 리플레이의 공격 명단(`replay.entries.P1`)에서 채운다 — 빈 칸으로 남겨 상에서 조용히 빼지 않는다.
+-- 명단이 없는 줄(있을 수 없지만)은 0 — 상을 안 받는다. 채운 뒤에는 비지 않게 not null
+alter table defense_log add column if not exists attacker_size smallint;
+update defense_log set attacker_size = coalesce(jsonb_array_length(replay->'entries'->'P1'), 0) where attacker_size is null;
+alter table defense_log alter column attacker_size set not null;
+
 -- ── 변화 장부 · 거절 기록 (2026-11-12, 이상 징후 감시 — history/2026-11-12_이상징후_설계.md) ─────────────
 --
 -- 계정을 쓰는 자리(`profileStore.ts`의 `transact()`)가 **같은 트랜잭션에서** 한 줄씩 남긴다(`src/ledger.ts`) — 감시하는 값

@@ -53,7 +53,7 @@ export interface Product {
  */
 export const PRODUCTS = [
   { id: 'gold35', kind: 'gold', gold: 35, price: { currency: 'USD', amount: 199 } },
-  { id: 'gold60', kind: 'gold', gold: 60, price: { currency: 'USD', amount: 349 } },
+  { id: 'gold60', kind: 'gold', gold: 60, price: { currency: 'USD', amount: 329 } },
   { id: 'gold130', kind: 'gold', gold: 130, price: { currency: 'USD', amount: 699 } },
   { id: 'gold280', kind: 'gold', gold: 280, price: { currency: 'USD', amount: 1_399 } },
   { id: 'gold450', kind: 'gold', gold: 450, price: { currency: 'USD', amount: 2_099 } },

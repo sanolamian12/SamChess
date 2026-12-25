@@ -176,12 +176,14 @@ export async function logDefense(
   };
   await tx.query(
     `insert into defense_log (defender_id, attacker_id, attacker_city, seed, winner, reason,
-       attacker_power, defender_power, defender_squad, replay, rules_version)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+       attacker_power, defender_power, defender_squad, replay, rules_version, attacker_size)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [d.uid, attackerUid, attacker.cityName, ai.seed, winner, reason,
       rosterPower(ai.entries ?? []), ai.foe.power, d.squadName, JSON.stringify(replay),
       // 이 판을 낸 엔진 · 데이터 — 다시 볼 때 지금 값과 같아야 같은 판이 나온다(단계 5, 다르면 결과만)
-      REPLAY_VERSION],
+      REPLAY_VERSION,
+      // 공격대 인원 — 수성 상은 넷 이상만(결정 33, `siegeHeldMail.ts`). 리플레이의 P1 명단과 같은 수다(옛 줄은 schema.sql이 거기서 채운다)
+      replay.entries.P1.length],
   );
 }
 

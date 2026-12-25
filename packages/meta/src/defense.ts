@@ -7,7 +7,8 @@
  *
  * **격차 완화**(2026-12-25, 수익 모델 결정 19 · 20 — `Design/공성전_격차완화.html`): 공성전은 방어자에게서 아무것도 빼앗지 않는다. 그 위에
  *  - **중과부적** — 공격자의 예상 승률이 `OUTMATCHED_CHANCE` 이상이던 판(`outmatched`). 수성 기록 · 안내 · 서버가 같은 함수를 부른다
- *  - **수성 상** — 막아 낸 판 하나에 군량 `SIEGE_HELD_GRAIN`. 하루(UTC)를 세어 날이 바뀐 뒤 우편 한 통(`server-api/src/siegeHeldMail.ts`)
+ *  - **수성 상** — 막아 낸 판 하나에 군량 `SIEGE_HELD_GRAIN`. 하루(UTC)를 세어 날이 바뀐 뒤 우편 한 통(`server-api/src/siegeHeldMail.ts`).
+ *    **공격대가 `SIEGE_HELD_MIN_ATTACKERS`명 이상인 판만**(결정 33) — 판정은 `heldRewarded()` 하나
  *
  * meta는 시계 · 난수를 안 읽는다.
  */
@@ -51,6 +52,15 @@ export const SIEGE_HELD_GRAIN = 1;
 export const SIEGE_HELD_FROM_MS = Date.UTC(2026, 11, 25);
 /** 그 우편의 기한 — 7일 */
 export const SIEGE_HELD_MAIL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * 상을 주는 공격대의 최소 인원 (2026-12-25 결정 33) — 3명 부대는 참가비가 가장 싸고 컬렉션 감면으로 0이 될 수 있어,
+ * 일부러 져 주는 길을 닫는다. 3명 판의 「막아 냈다」는 수성 기록 · 수성 성공 셈에는 그대로 든다 — 바뀌는 것은 상뿐이다
+ */
+export const SIEGE_HELD_MIN_ATTACKERS = 4;
+
+/** 상을 받는 판인가 — 막았고 · 규칙이 들어온 뒤이고 · 공격대가 넷 이상. 우편(서버 SQL)과 안 본 판 셈(`tallyUnseen`)이 같은 조건이다 */
+export const heldRewarded = (r: Pick<DefenseRow, 'result' | 'at' | 'attackers'>): boolean =>
+  defenseHeld(r.result) && r.at >= SIEGE_HELD_FROM_MS && r.attackers >= SIEGE_HELD_MIN_ATTACKERS;
 
 /**
  * 관계가 규칙이다 — 상이 참가비보다 작아야 부계정이 일부러 져서 상을 몰아줘도 두 계정을 합치면 손해다. 회귀가 고정한다.
@@ -74,6 +84,8 @@ export interface DefenseRow {
   at: number;
   /** 공격자가 둔 수의 개수 — 「짧게 끝난 판」을 줄에서 알아보게 */
   moves: number;
+  /** 공격대 인원(3 ~ 5) — 수성 상은 `SIEGE_HELD_MIN_ATTACKERS`명 이상만(결정 33) */
+  attackers: number;
   /** 지금 다시 볼 수 있는가 — 규칙 버전이 같을 때만 */
   replayable: boolean;
   /** 목록을 연 뒤의 줄인가 — 아직 안 봤으면 줄에 표지 */
@@ -102,14 +114,14 @@ export interface DefenseUnseen {
 }
 
 /** 안 본 판들을 센다 — 서버(`GET /defense/unseen`)와 화면(머리 줄 · 메인의 안내)이 같은 것을 부른다 */
-export function tallyUnseen(rows: readonly (DefensePowers & Pick<DefenseRow, 'result' | 'at'>)[]): DefenseUnseen {
+export function tallyUnseen(rows: readonly (DefensePowers & Pick<DefenseRow, 'result' | 'at' | 'attackers'>)[]): DefenseUnseen {
   const held = rows.filter((r) => defenseHeld(r.result));
   return {
     attacks: rows.length,
     held: held.length,
     outmatchedFell: rows.filter((r) => r.result === 'fell' && outmatched(r)).length,
     outmatchedHeld: held.filter(outmatched).length,
-    grain: held.filter((r) => r.at >= SIEGE_HELD_FROM_MS).length * SIEGE_HELD_GRAIN,
+    grain: rows.filter(heldRewarded).length * SIEGE_HELD_GRAIN,
   };
 }
 

@@ -119,8 +119,8 @@ export const increasedGroups = (delta: Readonly<Record<string, number>>): Set<Le
 
 /** 전투가 주는 것 — 군량 · 재료 · 카드(처음 받은 장수는 풀에 든다 · Lv9 장수의 카드는 잉여 카드) · 이긴 판의 승점. **금화는 없다** */
 const BATTLE: readonly LedgerGroup[] = ['grain', 'materials', 'cards', 'pool', 'record', 'surplus'];
-/** 결제 확정이 늘리는 것 — 금화(꾸러미 · 녹봉 · 명장 초빙) · 자재 · 지정권(명장 초빙) */
-const PAY: readonly LedgerGroup[] = ['gold', 'materials', 'ticket'];
+/** 결제 확정이 늘리는 것 — 금화(꾸러미 · 녹봉 · 명장 초빙) · 자재 · 지정권(명장 초빙) · 군량(녹봉을 산 순간 상한까지, 결정 32) */
+const PAY: readonly LedgerGroup[] = ['gold', 'materials', 'ticket', 'grain'];
 
 /** 아무것이나 — 관리자 지급 · 개발용 지급 · 우편 보상 */
 const ANY: readonly LedgerGroup[] = LEDGER_GROUPS;

@@ -9,7 +9,7 @@
  * (2026-12-20에 지워 보고 떨어지는 것을 확인했다 — `history/2026-12-20_결제기반_Stripe.md`).
  * 그 밖에: 금액 위조 → 보류 · 남의 주문 → 404 · 서명이 틀린 웹훅 → 400 · 실패한 결제 → 지급 없음 · 장부 줄의 `ref = pay:{주문}`.
  *
- * **녹봉 · 명장 초빙**(2026-12-20, ④⑤): 녹봉 주문을 동시에 셋이 확정해도 +30일 한 번 · 핑이 그날 녹봉 우편을 한 통만 넣는다 ·
+ * **녹봉 · 명장 초빙**(2026-12-20, ④⑤): 녹봉 주문을 동시에 셋이 확정해도 +30일 한 번 · 산 순간 군량이 상한(2026-12-25 결정 32) · 핑이 그날 녹봉 우편을 한 통만 넣는다 ·
  * 명장 초빙 주문 둘이 둘 다 결제되어 **동시에** 확정되면 하나만 지급되고 다른 하나는 `failed once`(막는 것은 `grantProduct`의
  * `starterAt` 검사 — 행 잠금 안. 지워 보고 떨어지는 것을 따로 확인했다) · 받은 뒤 새 주문은 `pay.once` · 지정권으로 장수 고르기.
  * 금액은 USD 센트, 관리자 합은 가짜 결제사의 고정 환율(USD 1 = AUD 1.5)로 고정한 AUD.
@@ -19,7 +19,7 @@ import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { OFFICERS } from '@samchess/data';
-import { STIPEND_MS, createProfile } from '@samchess/meta';
+import { STIPEND_MS, createProfile, grainCap } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -202,8 +202,10 @@ try {
   assert.deepEqual([byId.get(id4)!.status, byId.get(id4)!.failCode], ['failed', 'fake_declined']);
   ok('관리자 「과금」 — 시험 2건은 합에서 빼고 · 표 4줄(지급 · 보류 · 지급 · 실패) · 종류 · 까닭');
 
-  // ── 녹봉 — 동시에 셋이 확정해도 +30일 한 번 ──
+  // ── 녹봉 — 동시에 셋이 확정해도 +30일 한 번 · 산 순간 군량을 상한까지(결정 32) ──
+  await saveProfileTrusted(buyer.uid, { ...(await profileOf(buyer.uid)), grain: 0 });   // 채움이 보이게 비운다
   const before5 = await profileOf(buyer.uid);
+  assert.ok(before5.grain < grainCap(before5), `군량이 상한보다 적은 데서 시작한다 (${before5.grain}/${grainCap(before5)})`);
   const o5 = await call('POST', '/pay/order', buyer.token, { product: 'stipend30' });
   assert.equal(o5.status, 200, JSON.stringify(o5.body));
   const id5 = o5.body['orderId'] as string;
@@ -221,7 +223,12 @@ try {
   const until = after5.stipend!.until;
   assert.ok(Math.abs(until - (t5 + STIPEND_MS)) < 60_000, `끝 시각 = 지금 + 30일 (${new Date(until).toISOString()})`);
   assert.equal(Number((await orderRow(id5)).aud), 749, 'US$4.99 → A$7.49');
-  ok('녹봉 — 확정 둘 + 웹훅 하나를 동시에 → 금화 +30 · 30일 한 번 · AUD 고정');
+  assert.equal(after5.grain, grainCap(after5), `산 순간 군량이 상한 (${after5.grain}/${grainCap(after5)})`);
+  const line5 = (await pool.query<{ delta: Record<string, number>; unexpected: string[] | null }>(
+    `select delta, unexpected from account_ledger where uid = $1 and phase = 'action' and ref = $2`, [buyer.uid, `pay:${id5}`])).rows;
+  assert.equal(line5.length, 1, '녹봉 장부 줄 하나');
+  assert.ok((line5[0]!.delta['grain'] ?? 0) > 0 && line5[0]!.unexpected === null, `녹봉 장부 — 군량이 늘고 징후 없음 ${JSON.stringify(line5[0])}`);
+  ok(`녹봉 — 확정 둘 + 웹훅 하나를 동시에 → 금화 +30 · 30일 한 번 · 군량 ${before5.grain} → 상한 ${after5.grain} 한 번 · 장부 징후 없음 · AUD 고정`);
 
   // 핑이 그날 녹봉 우편을 한 통 — 두 번 핑해도 한 통, 금화는 우편 받기에서
   const mails = async (): Promise<Array<{ id: string; rewards: unknown }>> => (await pool.query<{ id: string; rewards: unknown }>(
