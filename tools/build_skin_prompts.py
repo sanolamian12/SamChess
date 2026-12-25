@@ -39,6 +39,7 @@
 from __future__ import annotations
 
 import argparse
+import zlib
 import json
 import sys
 from pathlib import Path
@@ -216,6 +217,12 @@ SKINS = {
                            "leaf ornaments, and a small pink flower tucked behind one ear",
                    "비단 두루마기 · 허리띠 · 금 나뭇잎 드리개 모자 · 귀 뒤에 작은 분홍 꽃(화랑)"),
         },
+        # 고구려 쪽 B급 이하의 약 1/3은 수렵도 사냥꾼(12-26 기획자 — S · A는 갑옷). 고르기는 id의 crc32라 다시 돌려도 같다
+        "hunter": {"side": "wei", "grades": "BCD", "every": 3,
+                   "en": "a Goguryeo mounted hunter's outfit from the old hunting murals: a fitted jacket with a "
+                         "crossed collar, wide trousers tied at the ankles, a hat with two tall feathers, a short "
+                         "curved bow in hand and a quiver of arrows at the hip",
+                   "ko": "수렵도 사냥꾼 — 깃 여민 저고리 · 발목 묶은 바지 · 깃털 둘 꽂은 모자 · 짧은 활 · 허리 화살통"},
         # 주인공 = ③ 관도 13 + 헌제 (기획 문서 §7-6, 5차). 12-25 색 규칙으로 옷 색 낱말을 걷었다 — 허유만 두 색이 농담이라 남긴다
         "heroes": {
             "관우": ("백제 — 비단 전포 · 금동 찰갑 + 같은 색 은꽃 관식 투구 · 긴 수염 그대로",
@@ -227,9 +234,10 @@ SKINS = {
             "곽가": ("고구려 — 무덤 벽화의 점무늬 저고리 귀족 · 술잔",
                      "a Goguryeo nobleman's polka-dot jacket and wide trousers from the old tomb murals, a feather "
                      "tucked into his small hat, holding a wine cup with a relaxed grin"),
-            "하후돈": ("고구려 — 수렵도의 사냥꾼 · 깃털 두 개 꽂은 모자 · 안대 그대로",
-                     "a Goguryeo hunter's outfit from the old hunting murals: a fitted jacket, wide trousers tied at "
-                     "the ankles, a hat with two tall feathers, his eyepatch kept"),
+            "하후돈": ("고구려 장군 — 검은 무쇠 찰갑 · 목 가리개 · 털 망토 · 멜빵 · 금판 허리띠 · 안대 그대로",
+                     "a fearsome Goguryeo general's outfit: heavy lamellar armor of dark charcoal-black iron (never bright "
+                     "silver) with a matching dark iron rounded helmet with lamellar neck flaps and a tall black plume, "
+                     + GOGURYEO_GEAR + ", his eyepatch kept, glaring with his one eye"),
             "안량": ("고구려 — 검은 무쇠 찰갑 + 같은 색 투구 · 등에 둥근 방패",
                      "heavy Goguryeo lamellar armor of dark charcoal-black iron (never bright silver) with a matching dark iron helmet, " + GOGURYEO_GEAR + ", and a big round shield strapped to his back, "
                      "chest puffed out"),
@@ -368,12 +376,21 @@ def common_of(skin: dict, o: dict) -> tuple[str, str]:
     return skin["common"], skin["common_ko"]
 
 
+def is_hunter(skin: dict, o: dict) -> bool:
+    """고구려 쪽 B급 이하 중 수렵도 사냥꾼을 입는 장수인가(약 1/3, id로 고정)"""
+    h = skin.get("hunter")
+    return bool(h) and SIDE_OF.get(o["faction"], OTHER_SIDE) == h["side"] and o["grade"] in h["grades"] \
+        and zlib.crc32(o["id"].encode()) % h["every"] == 0
+
+
 def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
     """(영문 문장, 한국어 뜻, 주인공인가)"""
     if o["name"] in skin["heroes"]:
         ko, en = skin["heroes"][o["name"]]
         return en, ko, True
     en_c, ko_c = color_of(o)
+    if is_hunter(skin, o):
+        return skin["hunter"]["en"], skin["hunter"]["ko"], False
     en, ko = common_of(skin, o)
     return en.format(COLOR=en_c), ko.format(COLOR=ko_c), False
 
