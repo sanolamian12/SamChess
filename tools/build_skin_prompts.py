@@ -247,7 +247,9 @@ SKINS = {
                      "bronze that shines gold, but NO helmet: instead a Baekje court official's cap, a soft rounded black "
                      "silk gauze cap with a small silver flower ornament standing up at the front, a scholar who can fight"),
         },
-        "special_nation": {"사마가": "백제"},   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
+        "special_nation": {"사마가": "백제"},
+        # 진영 → 나라 표와 다른 나라 차림을 입는 사람 — 그 나라의 공통 문장(문관 · 사냥꾼 판정도 그 쪽으로)
+        "side_of": {"손환": "wu"},   # 원소군(고구려)인데 신라 화랑 차림(12-26 기획자)   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
         "official": {"side": "wei", "margin": 20, "variants": [
             (", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar",
              "쌍영총 — 세로 줄무늬 두루마기 · 겹깃"),
@@ -407,17 +409,22 @@ def color_of(o: dict) -> tuple[str, str]:
     return FACTION_COLOR.get(o["faction"], OTHER_COLOR)
 
 
+def side_for(skin: dict, o: dict) -> str:
+    """그 장수가 서는 쪽(wei · shu · wu) — 갈래의 `side_of`가 먼저, 없으면 진영 → 쪽 표"""
+    return skin.get("side_of", {}).get(o["name"]) or SIDE_OF.get(o["faction"], OTHER_SIDE)
+
+
 def nation_of(skin: dict, o: dict) -> str | None:
     """평행 삼국이면 그 장수가 입는 나라(한국어), 아니면 None"""
     if "nations" not in skin:
         return None
-    return skin["nations"][SIDE_OF.get(o["faction"], OTHER_SIDE)][0]
+    return skin["nations"][side_for(skin, o)][0]
 
 
 def common_of(skin: dict, o: dict) -> tuple[str, str]:
     """(영문 공통 문장 틀, 한국어 뜻 틀) — {COLOR}가 남아 있다"""
     if "nations" in skin:
-        _, en, ko = skin["nations"][SIDE_OF.get(o["faction"], OTHER_SIDE)]
+        _, en, ko = skin["nations"][side_for(skin, o)]
         return en, ko
     return skin["common"], skin["common_ko"]
 
@@ -425,7 +432,7 @@ def common_of(skin: dict, o: dict) -> tuple[str, str]:
 def official_of(skin: dict, o: dict) -> tuple[str, str] | None:
     """고구려 쪽 책사(지력 − 무력 > margin)면 문관 차림 (영문, 한국어) — 주인공은 제 문장이 있어 여기 안 온다"""
     f = skin.get("official")
-    if not f or SIDE_OF.get(o["faction"], OTHER_SIDE) != f["side"] or o["intellect"] - o["might"] <= f["margin"] \
+    if not f or side_for(skin, o) != f["side"] or o["intellect"] - o["might"] <= f["margin"] \
             or o["name"] in f.get("skip", ()):
         return None
     en, ko = f["variants"][zlib.crc32(o["id"].encode()) % len(f["variants"])]
@@ -435,7 +442,7 @@ def official_of(skin: dict, o: dict) -> tuple[str, str] | None:
 def is_hunter(skin: dict, o: dict) -> bool:
     """고구려 쪽 B급 이하 중 수렵도 사냥꾼을 입는 장수인가(약 1/3, id로 고정)"""
     h = skin.get("hunter")
-    return bool(h) and SIDE_OF.get(o["faction"], OTHER_SIDE) == h["side"] and o["grade"] in h["grades"] \
+    return bool(h) and side_for(skin, o) == h["side"] and o["grade"] in h["grades"] \
         and zlib.crc32(o["id"].encode()) % h["every"] == 0
 
 
