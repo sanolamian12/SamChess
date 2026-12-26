@@ -235,6 +235,12 @@ SKINS = {
                      "a Baekje warrior's outfit: a silk robe with wide sleeves over light, elegant lamellar armor of polished "
                      "gilt bronze that shines gold, but NO helmet and no cap: keep his own hair and head exactly as in the "
                      "reference, looking wild and fierce"),
+            # 책사라 문관 차림이었는데 고구려 장수 갑옷으로, 머리는 참고 그림의 대감 감투 그대로(12-26 기획자)
+            "사마의": ("고구려 장군 갑옷(장료 · 안량 · 문추와 같은 검은 무쇠 찰갑) · 투구 없이 지금 그 대감 감투 그대로",
+                     "a Goguryeo general's outfit: heavy lamellar armor of dark charcoal-black iron with dull gunmetal "
+                     "highlights (never bright silver), " + GOGURYEO_GEAR + ", over wide trousers tied at the ankles, "
+                     "but NO helmet: keep the official's cap he wears in the reference exactly as it is (same shape and "
+                     "color), cold and calculating"),
         },
         "special_nation": {"사마가": "백제"},   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
         "official": {"side": "wei", "margin": 20, "variants": [
