@@ -255,7 +255,7 @@ SKINS = {
         },
         "special_nation": {"사마가": "백제"},
         # 진영 → 나라 표와 다른 나라 차림을 입는 사람 — 그 나라의 공통 문장(문관 · 사냥꾼 판정도 그 쪽으로)
-        "side_of": {"손환": "wu", "원술": "wu", "주연": "wu"},   # 원소군(고구려)인데 신라 화랑 차림(12-26 기획자)   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
+        "side_of": {"손환": "wu", "원술": "wu", "주연": "wu", "태사자": "wei"},   # 원소군(고구려)인데 신라 화랑 차림(12-26 기획자)   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
         "official": {"side": "wei", "margin": 20, "variants": [
             (", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar",
              "쌍영총 — 세로 줄무늬 두루마기 · 겹깃"),
