@@ -875,7 +875,8 @@ def build_one(path: Path, sizes: tuple[int, ...], key: str | None = None) -> tup
             fg = cut_boxes(fg, GROUND_CUT[key][k])
         if k in GROUND_PATCH.get(key, {}):
             cell_rgb, fg = patch_boxes(rgb, fg, GROUND_PATCH[key][k])
-        if key not in GRASS_FREE and k in GRASS_CELLS.get(key, range(FRAMES)):
+        # 의상 그림(`{이름}@{갈래id}`)에는 잔디판이 없다 — 걷기를 돌리면 초록 바지 · 도포만 깎는다(2026-12-26, 관우 · 장비 · 유비 … 15명)
+        if "@" not in key and key not in GRASS_FREE and k in GRASS_CELLS.get(key, range(FRAMES)):
             kept = strip_ground(cell_rgb, fg, body["foot"], GRASS_TOP.get(key), GRASS_GR_FOR.get(key),
                                  GRASS_GB_FOR.get(key))
             if GRASS_KEEP_ENCLOSED and key not in GRASS_HOLES_SKIP:
