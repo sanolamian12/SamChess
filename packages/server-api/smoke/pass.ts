@@ -25,6 +25,7 @@ import { attachRequestContext } from '../src/requestContext.ts';
 import { useProvider } from '../src/pay/config.ts';
 import { fakeProvider } from '../src/pay/fake.ts';
 import { readSeasons, readUser } from '../src/admin/store.ts';
+import { sendPassClose } from '../src/passCloseMail.ts';
 
 if (samchessEnv(process.env) !== 'development') throw new Error('smoke:pass는 개발 DB에서만 돈다');
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
@@ -177,6 +178,23 @@ try {
   assert.deepEqual((await pool.query('select kind, key from anomalies where uid = $1', [b.uid])).rows, []);
   ok('패스 주문 둘이 다 결제되어 동시에 넷이 확정 → 하나만 지급 · 하나는 failed passOnce(환불 대상) · 유료 칸 한 번');
 
+  // ── 닫힌 뒤 — 못 받은 유료 칸 ──
+  const f = await makeUser();
+  await saveProfileTrusted(f.uid, { ...rich(), pass: { ...freshPass(ID), points: FULL, boughtAt: Date.now(), paid: [1] } });
+  const later = S.closeAt + 1_000;
+  const sent = await Promise.all([1, 2, 3].map(() => sendPassClose(f.uid, later)));
+  assert.deepEqual([...sent].sort(), [0, 0, 3]);
+  const mails = (await pool.query<{ id: string }>(`select id from mail where target_uid = $1 and sent_by = 'pass:close'`, [f.uid])).rows;
+  assert.equal(mails.length, 3);
+  for (const m of mails) {
+    const got = await call('POST', `/mail/${m.id}/claim`, f.token);
+    assert.equal(got.status, 200, JSON.stringify(got.body).slice(0, 200));
+  }
+  const g = await stored(f.uid);
+  assert.ok(g.roster[S.finale] && g.passTickets!.length === 3 && g.pass!.closed === true);
+  assert.ok((await grantsOfAccount(pool, f.uid)).every((x) => x.status === 'ok'));
+  ok('시즌이 닫히고 동시에 셋이 마무리 → 우편 셋이 한 번만 · 다 받으면 끝 칸 장수 · 지정권 셋 · 지급 대조 맞음');
+
   // ── 시즌 밖 ──
   SEASON_TUNING.test = null;
   assert.equal((await call('POST', '/pass/claim', a.token, { slot: 1, track: 'free' })).body['code'], 'pass.closed');
@@ -187,6 +205,7 @@ try {
   for (const uid of made) {
     await pool.query('delete from payment_events where order_id in (select order_id from payment_orders where uid = $1)', [uid]);
     await pool.query('delete from payment_orders where uid = $1', [uid]);
+    await pool.query('delete from mail where target_uid = $1', [uid]);
     const d = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${uid}`, { method: 'DELETE', headers });
     if (!d.ok) console.error(`! 시험 계정을 못 지웠다 — ${uid} ${d.status}`);
   }

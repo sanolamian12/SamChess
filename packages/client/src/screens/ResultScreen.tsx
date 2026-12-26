@@ -153,7 +153,7 @@ function WhyLine({ text, kind, field }: { text: string; kind?: string | undefine
 /**
  * 받은 군량 · 재료 줄 — **준 것만**(0이면 줄째 없다, 2026-11-26 기획자). 받은 장수는 그 아래 꼬마 줄(`RewardCards`)이 보여 준다.
  */
-export function gainBeats(given: BattleRewards | null, points: number | null = null): React.ReactNode[] {
+export function gainBeats(given: BattleRewards | null, points: number | null = null, pass = 0): React.ReactNode[] {
   if (!given) return [];
   const out: React.ReactNode[] = [];
   if (given.grain > 0) {
@@ -181,6 +181,15 @@ export function gainBeats(given: BattleRewards | null, points: number | null = n
       </p>,
     );
   }
+  // 출정록 점수(2026-12-26) — 시즌 중에 센 만큼만(`passGain`)
+  if (pass > 0) {
+    out.push(
+      <p className="brs-gain" data-field="gain-pass">
+        <img src="ui/scroll.png" alt="" />
+        <span className="k">{t('pass.title')}</span> <b className="v" data-field="pass">+{pass}</b>
+      </p>,
+    );
+  }
   return out;
 }
 
@@ -196,8 +205,8 @@ export const hasRewards = (given: BattleRewards | null | undefined): given is Ba
  * 「보상」 장 (2026-11-27 기획자) — 캐릭터 보상 연출(있으면)이 **먼저** 뜨고, 닫는 순간 두루마리에 「보 상」 · 군량 · 재료 · 받은 장수가
  * **한꺼번에** 찍힌다. 캐릭터 보상이 없으면 장이 열리자마자 한꺼번에.
  */
-export function rewardSheet(given: BattleRewards, points: number | null = null): ResultSheet {
-  const gains = gainBeats(given, points);
+export function rewardSheet(given: BattleRewards, points: number | null = null, pass = 0): ResultSheet {
+  const gains = gainBeats(given, points, pass);
   return {
     together: true,
     beats: [
@@ -209,7 +218,7 @@ export function rewardSheet(given: BattleRewards, points: number | null = null):
 }
 
 export function ResultScreen({
-  profile, size, result, outcomeKind, rewards, record, voided, onHome,
+  profile, size, result, outcomeKind, rewards, record, voided, passPoints = 0, onHome,
 }: {
   profile: PlayerProfile;
   /** 이 판의 규모 — 환불액(참가비)이 여기서 나온다 */
@@ -231,11 +240,13 @@ export function ResultScreen({
    * 이미 여기 있고, 「무슨 일이 있었는지」를 팝업 하나에만 남기면 되짚을 수 없다.
    */
   voided?: { reason: RoomClose['reason']; refunded: boolean } | null;
+  /** 이 판으로 오른 출정록 점수 */
+  passPoints?: number;
   onHome: () => void;
 }): React.JSX.Element {
   useLang();
   const cards = !voided && rewards ? rewards.cards : [];
-  const pages: Page[] = voided ? ['title', 'reward'] : hasRewards(rewards) ? ['title', 'reward', 'record'] : ['title', 'record'];
+  const pages: Page[] = voided ? ['title', 'reward'] : hasRewards(rewards) || passPoints > 0 ? ['title', 'reward', 'record'] : ['title', 'record'];
   const bg: ResultBackdropId = voided ? 'void' : result;
   const why = result === 'win' ? winWhy(outcomeKind) : null;
 
@@ -265,7 +276,7 @@ export function ResultScreen({
         ],
       };
     }
-    if (page === 'reward') return rewardSheet(rewards!, pointsOf(record));
+    if (page === 'reward') return rewardSheet(rewards ?? { grain: 0, materials: 0, cards: [] }, pointsOf(record), passPoints);
     return { plain: <RecordPage record={record!} cityName={profile.cityName} /> };
   };
 

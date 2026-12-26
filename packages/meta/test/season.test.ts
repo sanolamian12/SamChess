@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
-import { ALL_ITEMS, ITEMS, SEASON_ITEMS, SEASON_ITEMS_PENDING, SKIN_IDS, itemById, officerById } from '@samchess/data';
+import { ALL_ITEMS, FEMALE_OFFICERS, ITEMS, SEASON_ITEMS, SKIN_IDS, itemById, officerById } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
   ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, SEASON_TUNING, eraAt, hasOutfit, nextSeason, passSlotPoints, seasonAt, seasonById, seasonsOfYear,
@@ -138,9 +138,14 @@ describe('시즌 아이템 표', () => {
     assert.ok(!ITEMS.some((x) => x.source === 'season'));
     for (const x of SEASON_ITEMS) assert.equal(itemById.get(x.id), x);
   });
-  it('효과가 빈 것은 엔진 새것을 기다리는 셋뿐 — 처음 서는 것은 2028년이다', () => {
-    assert.deepEqual(SEASON_ITEMS.filter((x) => x.effects!.length === 0).map((x) => x.id).sort(), [...SEASON_ITEMS_PENDING].sort());
-    const skins2027 = new Set(seasonsOfYear(2027).map((s) => s.skin));
-    for (const id of SEASON_ITEMS_PENDING) assert.ok(!skins2027.has(SEASON_ITEMS.find((x) => x.id === id)!.season));
+  it('서른둘 모두 효과가 있다 · 여자 장수는 이명 · 축융', () => {
+    assert.ok(SEASON_ITEMS.every((x) => x.effects!.length > 0));
+    for (const x of SEASON_ITEMS) {
+      for (const texts of [x.nameI18n!, x.textI18n!]) {
+        assert.equal(Object.keys(texts).length, 9, x.id);
+        for (const s of Object.values(texts)) assert.ok(s && !/[가-힣{}]|undefined|NaN/.test(s), `${x.id}: ${s}`);
+      }
+    }
+    assert.deepEqual([...FEMALE_OFFICERS].map((o) => officerById.get(o)!.name), ['이명', '축융']);
   });
 });

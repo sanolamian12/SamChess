@@ -9,7 +9,7 @@
  * switch가 전수(exhaustive)라 빠뜨리면 타입 검사에서 걸린다.
  */
 
-import { combatantById, tacticById } from '@samchess/data';
+import { FEMALE_OFFICERS, combatantById, tacticById } from '@samchess/data';
 import {
   FORMULA,
   type BattleEvent,
@@ -157,6 +157,7 @@ export function resolveTacticTarget(
   if (spec.kind === 'allyOne') {
     if (unit.side !== caster.side) return { ok: false, reason: '아군만 대상으로 삼는다' };
     if (spec.notSelf && unit.id === caster.id) return { ok: false, reason: '자기 자신은 대상으로 삼을 수 없다' };
+    if (spec.female && !FEMALE_OFFICERS.has(unit.officer)) return { ok: false, reason: '여자 장수만 대상으로 삼는다' };
   } else {
     if (unit.side === caster.side) return { ok: false, reason: '적군만 대상으로 삼는다' };
     if (hasStatus(unit, 'untargetable')) return { ok: false, reason: '대상으로 삼을 수 없다' };
@@ -194,6 +195,13 @@ export function resolveTacticTarget(
     const onLine = lines.dirs === 4 ? dx === 0 || dy === 0 : dx === 0 || dy === 0 || dx === dy;
     if (!onLine || Math.max(dx, dy) > lines.length || (dx === 0 && dy === 0)) {
       return { ok: false, reason: `${lines.dirs}방향 ${lines.length}칸 이내여야 한다` };
+    }
+    if (lines.blocked) {
+      const step = { x: Math.sign(unit.pos.x - caster.pos.x), y: Math.sign(unit.pos.y - caster.pos.y) };
+      for (let k = 1; k < Math.max(dx, dy); k++) {
+        const p = { x: caster.pos.x + step.x * k, y: caster.pos.y + step.y * k };
+        if (unitAt(state, p) || state.terrain.some((t) => BLOCKING_TERRAIN.has(t.terrain) && samePos(t.pos, p))) return { ok: false, reason: '앞이 막혀 있다' };
+      }
     }
   }
   return { ok: true, ctx: { caster, targetUnit: unit } };
@@ -478,6 +486,7 @@ function applyEffect(
         if (u.control?.uses === null) continue;
         u.control = {
           by: ctx.caster.id, mode: effect.mode, uses: effect.uses,
+          ...(effect.duration !== undefined ? { until: state.time + effect.duration } : {}),
           ...(fromSkill(reason) ? { origin: 'skill' as const } : {}),
         };
         events.push({ e: 'controlChanged', unit: u.id, by: ctx.caster.id, mode: effect.mode });

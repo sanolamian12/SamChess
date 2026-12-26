@@ -1111,6 +1111,7 @@ function readPass(raw: unknown): PlayerProfile['pass'] {
     week: count(r.week), wins: count(r.wins), days: count(r.days), era: count(r.era),
     free: slots(r.free), paid: slots(r.paid),
     ...(count(r.boughtAt) > 0 ? { boughtAt: count(r.boughtAt) } : {}),
+    ...(r.closed === true ? { closed: true as const } : {}),
   };
 }
 

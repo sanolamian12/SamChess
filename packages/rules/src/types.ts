@@ -115,7 +115,7 @@ export interface TacticDef {
 
 export type TargetSpec =
   | { kind: 'self' }
-  | { kind: 'allyOne'; withinRadius?: number; /** 시전자 자신은 안 된다(고육지책의 짝) */ notSelf?: boolean }
+  | { kind: 'allyOne'; withinRadius?: number; /** 시전자 자신은 안 된다(고육지책의 짝) */ notSelf?: boolean; /** 여자 장수에게만(장미 꽃다발) */ female?: boolean }
   /**
    * `withinRadius`는 **아군 쪽과 같은 뜻**이다 — 체비셰프 거리라 1이면 8방향이다
    * (폭약, 2026-09-23). 없으면 거리 제한이 없다(책략 대부분).
@@ -125,8 +125,8 @@ export type TargetSpec =
    */
   | {
     kind: 'enemyOne'; anywhere?: boolean; withinRadius?: number;
-    /** **이 줄들 위의 칸만** — 상하좌우(4) · 대각선 포함(8) 방향으로 `length`칸 이내, 사이의 유닛은 안 막는다(유성추, 2026-11-28) */
-    lines?: { dirs: 4 | 8; length: number };
+    /** **이 줄들 위의 칸만** — 상하좌우(4) · 대각선 포함(8) 방향으로 `length`칸 이내, 사이의 유닛은 안 막는다(유성추, 2026-11-28). `blocked`면 앞이 막힌 뒤는 못 겨눈다(야구공 — Rock의 걸음과 같다, 2026-12-26) */
+    lines?: { dirs: 4 | 8; length: number; blocked?: boolean };
     /**
      * **고유기술이 아직 남은 적만** (조조 「영웅론」, 2026-09-25 기획자 확정).
      *
@@ -325,7 +325,8 @@ export type Effect =
   | { t: 'createTerrain'; target: TargetSpec; terrain: TerrainId; duration?: Time }
   | { t: 'removeTerrain'; target: TargetSpec; terrain: TerrainId }
   /** 적 유닛 조종 */
-  | { t: 'controlEnemy'; target: TargetSpec; mode: ControlMode; uses: number }
+  /** `duration`이 있으면 횟수가 아니라 시간으로 풀린다 — 그동안 차례가 몇 번 오든 조종한다(연애편지, 2026-12-26) */
+  | { t: 'controlEnemy'; target: TargetSpec; mode: ControlMode; uses: number; duration?: Time }
   /** 장료지제 — 즉시 전 적군 1회 공격 */
   | { t: 'attackAllEnemiesOnce' }
   /**
@@ -956,7 +957,7 @@ export interface UnitState {
    * 진영(`side`)은 바뀌지 않는다. 소속은 그대로인 채 지휘권만 넘어간 상태다 —
    * 그래서 승패 판정에서는 여전히 원래 편의 유닛으로 센다.
    */
-  control?: { by: UnitId; mode: ControlMode; uses: number | null; origin?: StatusOrigin };
+  control?: { by: UnitId; mode: ControlMode; uses: number | null; /** 이 시각에 풀린다 — 있으면 `uses`는 안 센다(연애편지) */ until?: Time; origin?: StatusOrigin };
 }
 
 /**

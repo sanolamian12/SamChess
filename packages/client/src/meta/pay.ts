@@ -75,3 +75,18 @@ export function takePayReturn(): PayReturn | null {
 }
 
 export const clearPayReturn = (): void => { taken = null; };
+
+/**
+ * 결제창으로 떠나기 전에 「이 주문은 어느 화면의 것인가」를 적는다 — 돌아온 주소에는 주문 번호뿐이라, 출정록에서 산 것이 장터로 돌아가지 않게
+ * (2026-12-26). 적은 것이 없으면 장터다. 고쳐도 얻는 것이 없는 값이라 기기에 둔다.
+ */
+const PAY_FOR_KEY = 'samchess.payFor';
+export function rememberPayFor(orderId: string, screen: 'pass'): void {
+  try { localStorage.setItem(PAY_FOR_KEY, JSON.stringify({ orderId, screen })); } catch { /* 장터로 돌아갈 뿐이다 */ }
+}
+export function payReturnScreen(back: PayReturn): 'pass' | 'market' {
+  try {
+    const v = JSON.parse(localStorage.getItem(PAY_FOR_KEY) ?? 'null') as { orderId?: unknown; screen?: unknown } | null;
+    return v?.orderId === back.orderId && v.screen === 'pass' ? 'pass' : 'market';
+  } catch { return 'market'; }
+}

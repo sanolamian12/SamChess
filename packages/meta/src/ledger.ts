@@ -144,8 +144,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 계정 — 저장은 서버 소유 칸을 버린다(`guardServerOwned`). 새 계정은 따로 본다(`creationViolations`)
   'PUT /profile': [],
   'DELETE /profile': [],
-  // 핑 — 녹봉 매일 금화 우편의 날을 적는다(2026-12-20, `stipendMail.ts`). 금화는 우편 받기에서 늘어 여기는 아무것도 못 늘린다
-  'POST /presence': [],
+  // 핑 — 녹봉 매일 금화 우편의 날을 적는다(2026-12-20, `stipendMail.ts`). 금화는 우편 받기에서 늘어 여기는 못 늘린다.
+  // 닫힌 시즌의 못 받은 유료 칸 가운데 지정권만 곧장 넣는다(2026-12-26, `passCloseMail.ts` — 나머지는 우편)
+  'POST /presence': ['ticket'],
   'POST /enter': [],
   'POST /leave': [],
   // 대전 — 상대 찾기 · 시작은 군량을 낸다, 정산이 보상을 준다

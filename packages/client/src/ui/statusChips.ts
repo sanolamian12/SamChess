@@ -138,7 +138,8 @@ export function statusEntries(state: BattleState, unit: UnitState): StatusEntry[
       icon: permanent || control.mode === 'withTactics' ? skillEmblem('commandeered') : emblemUrl(moveOnly ? 'yu-in' : 'cho-seon'),
       portrait: state.units[control.by]?.officer,
       explain: (tip) => tip.showRaw('debuff', label, desc,
-        permanent ? t('chip.control.byPermanent', { who: by })
+        control.until !== undefined ? t('chip.remainTime', { n: daysText(Math.max(0, control.until - state.time)) })
+          : permanent ? t('chip.control.byPermanent', { who: by })
           : t('chip.control.byTurns', { who: by, n: control.uses! })),
     });
   }

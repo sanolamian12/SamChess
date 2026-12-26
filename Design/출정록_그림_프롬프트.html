@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>출정록 — 새로 만들 그림</title>
+<style>
+  :root { --ink: #2a1e14; --paper: #f6efe1; --line: #d8c8a8; --accent: #8a2b1a; --jade: #1f6a5a; --gold: #c8932e; --night: #0b1430; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Serif KR", "Malgun Gothic", serif; background: #e9dfca; color: var(--ink); line-height: 1.6; }
+  main { max-width: 1080px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.2rem; margin: 2.4rem 0 .6rem; padding-bottom: .3rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 1.2rem 0 .4rem; }
+  .lead { color: #5b4a36; margin: 0 0 1rem; }
+  .box { background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem 1.2rem; margin: .8rem 0; }
+  .warn { border-left: 4px solid var(--accent); }
+  .tip { border-left: 4px solid var(--jade); }
+  ol, ul { margin: .3rem 0; padding-left: 1.4rem; }
+  li { margin: .2rem 0; }
+  code { background: #efe4cc; padding: 0 .3rem; border-radius: .2rem; font-size: .9em; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid var(--line); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  th { background: #efe4cc; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .cards { display: grid; gap: .9rem; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; }
+  .card header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .5rem .8rem; background: #efe4cc; flex-wrap: wrap; }
+  .card header b { font-size: 1rem; }
+  .card .why { padding: .5rem .8rem 0; font-size: .9rem; color: #4a3a28; }
+  .card pre { margin: 0; padding: .8rem; white-space: pre-wrap; word-break: break-word; font-family: Consolas, "D2Coding", monospace; font-size: .82rem; line-height: 1.5; }
+  .copy { font: inherit; font-size: .85rem; padding: .25rem .7rem; border: 0; border-radius: .3rem; background: var(--jade); color: #fff; cursor: pointer; white-space: nowrap; }
+  .copy.done { background: #4a7a3a; }
+  .file { font-family: Consolas, monospace; font-size: .82rem; color: #6d5a45; }
+  .tag { display: inline-block; font-size: .78rem; padding: 0 .45rem; border-radius: 1rem; background: var(--gold); color: #fff; margin-left: .3rem; }
+  .tag.opt { background: #8f8068; }
+  .ref { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .ref img { width: 160px; height: auto; background: #000; border: 1px solid var(--line); border-radius: .4rem; }
+
+  </style></head><body><main>
+<h1>출정록 — 새로 만들 그림 30장</h1>
+<p class="lead">시즌 패스 「출정록」 · 이벤트 창 · 메인 인장에 쓸 판 · 아이콘 · 그림의 목록과 프롬프트입니다. (2026-12-26, 수익 모델 ⑥-2)</p>
+<div class="box tip"><b>이렇게 해 주세요</b><ol>
+<li>카드의 [복사]를 눌러 Gemini에 붙여 넣습니다.</li>
+<li>받은 그림을 카드에 적힌 파일 이름으로 <code>assets/icons/new/pass/</code>에 넣습니다. jpg여도 됩니다.</li>
+<li>「반영해 줘」라고 하면 바탕을 지우고 잘라서 화면에 붙입니다.</li></ol>
+<p>먼저 <b>「필수」 17장</b>이면 첫 시즌 화면이 다 채워집니다: A1 · A2 · A3 · A4 · A5 · A6 · A7 · A10 · B1 · B2 · C1 · D1 · D2 · E1 · E2 · E3 · F1.</p></div>
+<div class="box warn"><b>꼭 지킬 것</b><ul>
+<li><b>글자 · 숫자가 없어야 합니다.</b> 열 언어로 화면이 얹습니다.</li>
+<li><b>판은 마젠타(#FF00FF), 아이콘은 검정(#000000) 단색 바탕</b>입니다. 「투명 배경」이라고 쓰면 체크무늬가 그려져 나옵니다.</li>
+<li><b>판의 장식은 네 귀퉁이에만</b> 둡니다. 변 가운데의 장식은 판을 늘릴 때 함께 늘어납니다.</li>
+<li>디자인을 바꾸실 때는 비율과 바탕색만 지키면 됩니다. 색 · 재질 · 무늬는 프롬프트를 마음껏 고치셔도 됩니다.</li></ul></div>
+<div class="box"><b>여기 없는 것 — 예고 그림</b><p>이벤트 창의 큰 그림(3:2, 2100 × 1400 이상)은 그림 세션이 맡고 있습니다. 규격과 첫 장 프롬프트는 <code>Design/시즌패스_그림_인계.md</code> §8-9에 있습니다. 그 그림이 오기 전까지는 꼬마 장수 셋이 섭니다.</p></div>
+<h2>A. 출정록 화면</h2>
+<div class="cards">
+<div class="card" id="A1">
+<header><b>A1. 출정록 화면 배경<span class="tag">필수</span></b><span class="file">pass_bg.png</span><button class="copy">복사</button></header>
+<p class="why">지금은 병영 배경을 빌려 쓰고 있습니다. 위 1/4과 아래 1/4만 판 사이로 보이고 가운데는 판이 덮습니다. 낮 한 장이면 됩니다.</p>
+<pre>An army about to depart at dawn, ancient Chinese Three Kingdoms era, painterly semi-realistic game background art. A wide military camp road leads away toward distant misty mountains; rows of tents and tall plain red banners (blank, no emblem) on both sides; a few tiny soldiers far away.
+Golden morning haze, quiet and hopeful. The upper quarter is open sky, the lower quarter is trampled earth with a few drums and spear racks at the far left and right. The middle half is soft, hazy and low contrast because interface panels will cover it.
+No large figures, no faces, no text, no emblem, no watermark.
+Portrait 1:2, 1400 x 2800 (or the tallest ratio your tool allows, e.g. 9:16).</pre>
+</div>
+<div class="card" id="A2">
+<header><b>A2. 현황 판<span class="tag">필수</span></b><span class="file">pass_status.png</span><button class="copy">복사</button></header>
+<p class="why">위쪽 판입니다. 시즌 이름 · 남은 날 · 점수 막대가 섭니다. 테 두께만 남기고 가운데를 늘려 씁니다(9분할).</p>
+<pre>A wide game UI panel shaped like the opened cover of a military campaign register: a dark red lacquered wooden frame with thin bronze edging and small bronze corner fittings, and inside it a sheet of warm aged parchment.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Wide 5:2, 2000 x 800. The frame is about 6% of the image height thick.</pre>
+</div>
+<div class="card" id="A3">
+<header><b>A3. 칸 목록 판<span class="tag">필수</span></b><span class="file">pass_list.png</span><button class="copy">복사</button></header>
+<p class="why">칸 다섯 줄이 서는 큰 판입니다. 위아래로 꺾쇠가 서므로 위 · 아래 테 가운데에 장식이 없어야 합니다.</p>
+<pre>A tall game UI panel: a hanging bamboo-slip military register mounted on dark wood. A dark brown wooden frame with thin bronze edging, small bronze corner fittings, and inside it plain light parchment-colored bamboo slips with extremely faint vertical lines.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Portrait 3:4, 1500 x 2000. The frame is about 4% of the image width thick.</pre>
+</div>
+<div class="card" id="A4">
+<header><b>A4. 무료 칸 틀<span class="tag">필수</span></b><span class="file">pass_cell_free.png</span><button class="copy">복사</button></header>
+<p class="why">보상 하나가 앉는 가로 칸입니다. 왼쪽에 그림, 오른쪽에 이름이 얹힙니다. 유료 칸과 한눈에 갈려야 합니다.</p>
+<pre>A small wide reward slot for a game UI: a simple plaque of pale parchment with a thin plain dark-wood rim and slightly rounded corners. Modest, quiet, no gold.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Wide 2:1, 1200 x 600. The rim is about 6% of the image height thick.</pre>
+</div>
+<div class="card" id="A5">
+<header><b>A5. 유료 칸 틀<span class="tag">필수</span></b><span class="file">pass_cell_paid.png</span><button class="copy">복사</button></header>
+<p class="why">A4와 <b>같은 크기 · 같은 꼴</b>에 금빛입니다. A4를 첨부하고 뽑으면 짝이 맞습니다.</p>
+<pre>A small wide reward slot for a game UI, the luxurious twin of a plain parchment slot (use the attached plain slot as the exact reference for shape, rim thickness and proportions): warm golden silk brocade surface with an extremely faint cloud pattern, a polished gold rim, and one tiny gold cloud ornament in each corner.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Wide 2:1, 1200 x 600. The rim is about 6% of the image height thick.</pre>
+</div>
+<div class="card" id="A6">
+<header><b>A6. 칸 번호 메달 셋<span class="tag">필수</span></b><span class="file">pass_medals.png</span><button class="copy">복사</button></header>
+<p class="why">한 장에 셋을 나란히: 아직 안 닿음 · 닿음 · 대표 보상(17번 칸). 숫자는 화면이 얹으니 가운데가 비어야 합니다.</p>
+<pre>Three separate round medallions in one horizontal row, equal size, evenly spaced, each in its own third of the image, for a game UI. Each has a flat empty center where a number will be placed later.
+Left: dull grey-brown unlit iron medal, plain rim. Middle: glowing deep red lacquer medal with a bright gold rim. Right: a grand red-and-gold medal with a gold phoenix-wing ornament on both sides and a richer rim, slightly more ornate but with the same empty round center.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Flat front view.
+Background: perfectly flat solid pure black (#000000), no gradient, no shadow. No text, no letters, no numbers, no watermark.
+Wide 3:1, 2100 x 700.</pre>
+</div>
+<div class="card" id="A7">
+<header><b>A7. 점수 막대 — 빈 틀<span class="tag">필수</span></b><span class="file">pass_bar.png</span><button class="copy">복사</button></header>
+<p class="why">좌우 끝 장식만 남기고 가운데를 늘려 씁니다.</p>
+<pre>A long horizontal progress bar frame for a game UI, EMPTY: a bronze-rimmed trough with rounded ends, a small spearhead-shaped bronze cap at the left end and at the right end, and a flat very dark brown empty channel inside.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Very wide 8:1, 2400 x 300.</pre>
+</div>
+<div class="card" id="A8">
+<header><b>A8. 점수 막대 — 채움<span class="tag opt">있으면 좋음</span></b><span class="file">pass_bar_fill.png</span><button class="copy">복사</button></header>
+<p class="why">A7의 홈 안에 들어가 왼쪽부터 차오릅니다. 없으면 금빛 색으로 채웁니다.</p>
+<pre>A long horizontal strip of flowing molten gold light for filling a game progress bar: bright warm gold with soft streaks running left to right, evenly lit from end to end, seamless, no ends, no frame, filling the whole image edge to edge. painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+No text, no watermark. Very wide 8:1, 2400 x 300.</pre>
+</div>
+<div class="card" id="A9">
+<header><b>A9. 유료 길 제목 띠<span class="tag opt">있으면 좋음</span></b><span class="file">pass_ribbon.png</span><button class="copy">복사</button></header>
+<p class="why">목록 맨 위 「출정록 패스」 글자가 얹힐 짧은 띠입니다.</p>
+<pre>A short horizontal title ribbon for a game UI: deep red silk with a thin gold border, both ends cut in a swallowtail, the middle flat and empty.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Wide 4:1, 1600 x 400.</pre>
+</div>
+<div class="card" id="A10">
+<header><b>A10. 잠김 표지<span class="tag">필수</span></b><span class="file">pass_lock.png</span><button class="copy">복사</button></header>
+<p class="why">패스를 안 산 사람의 유료 칸 귀퉁이에 섭니다. 지름이 휴대폰에서 약 20px이라 단순해야 합니다.</p>
+<pre>A small sturdy ancient Chinese bronze padlock, closed, simple bold shape, readable at a very small size.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="A11">
+<header><b>A11. 받기 표지<span class="tag opt">있으면 좋음</span></b><span class="file">pass_take.png</span><button class="copy">복사</button></header>
+<p class="why">받을 수 있는 칸 귀퉁이의 꼬리표입니다. 「받기」 글자는 화면이 얹습니다.</p>
+<pre>A small horizontal tag for a game UI: a jade-green lacquer plaque with a thin gold rim and slightly pointed left and right ends, flat empty surface, gently glowing.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Wide 5:2, 1000 x 400.</pre>
+</div>
+</div>
+<h2>B. 이벤트 창</h2>
+<div class="cards">
+<div class="card" id="B1">
+<header><b>B1. 이벤트 창 판<span class="tag">필수</span></b><span class="file">event_panel.png</span><button class="copy">복사</button></header>
+<p class="why">위에 예고 그림(3:2), 아래에 제목 · 기간 · 단추가 섭니다. 좌우에 꺾쇠가 서므로 옆 테 가운데가 비어야 합니다.</p>
+<pre>A festive tall announcement board for a game UI, like an imperial public notice: a red lacquered wooden frame with gold edging, a small gold cloud crest at the top corners only, and inside it a large sheet of clean warm parchment.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Portrait 2:3, 1400 x 2100. The frame is about 4% of the image width thick.</pre>
+</div>
+<div class="card" id="B2">
+<header><b>B2. 상단 이벤트 단추 아이콘<span class="tag">필수</span></b><span class="file">event_icon.png</span><button class="copy">복사</button></header>
+<p class="why">메인 위쪽 우편 · 설정 옆에 섭니다. 지금은 두루마리를 빌려 씁니다. 우편 · 대자보와 안 헷갈려야 합니다.</p>
+<pre>A festive red paper lantern with a gold tassel and two small crossed fireworks sparkling behind it, cheerful, meaning "event". Bold simple shape, readable at a small size.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+</div>
+<h2>C. 메인 인장</h2>
+<div class="cards">
+<div class="card" id="C1">
+<header><b>C1. 메인 인장<span class="tag">필수</span></b><span class="file">pass_seal.png</span><button class="copy">복사</button></header>
+<p class="why">메인 화면의 출정록 입구입니다. 지금은 붉은 네모에 「征」을 글자로 얹었습니다. <b>빈 도장</b>으로 받아 글자는 화면이 얹습니다.</p>
+<pre>A square ancient Chinese general's seal seen from the front as a glossy red lacquer plaque with a thick carved gold border of clouds, slightly worn edges, and a completely EMPTY flat red center (a character will be placed there later).
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="C2">
+<header><b>C2. 인장 옆 글 판<span class="tag opt">있으면 좋음</span></b><span class="file">pass_seal_plate.png</span><button class="copy">복사</button></header>
+<p class="why">「출정록 8/20 · 12일 남음」이 얹히는 작은 판입니다. 인장이 왼쪽 끝을 덮습니다.</p>
+<pre>A small horizontal name plate for a game UI: dark walnut wood with a thin bronze rim, both ends slightly rounded, smooth dark surface so that cream-colored text can sit on it.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Wide 3:1, 1500 x 500.</pre>
+</div>
+</div>
+<h2>D. 구매 · 축하</h2>
+<div class="cards">
+<div class="card" id="D1">
+<header><b>D1. 출정록 책 (닫힘)<span class="tag">필수</span></b><span class="file">pass_book.png</span><button class="copy">복사</button></header>
+<p class="why">구매 창과 이벤트 창에서 상품 그림으로 섭니다. 표지는 비워 둡니다.</p>
+<pre>A precious closed ancient Chinese military register: a thick thread-bound book with a deep red silk brocade cover, gold corner fittings, a gold cord with a jade bead and a tassel, and a blank empty title strip on the cover. Three-quarter view, slightly tilted.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="D2">
+<header><b>D2. 출정록 책 (펼침)<span class="tag">필수</span></b><span class="file">pass_book_open.png</span><button class="copy">복사</button></header>
+<p class="why">패스를 산 순간의 축하에 섭니다. D1을 첨부해 같은 책으로 뽑아 주세요.</p>
+<pre>The SAME book as the attached reference (same red silk cover, gold corner fittings, gold cord and jade bead), now lying wide open and seen from slightly above, blank parchment pages, with warm golden light and small gold sparks rising from the pages.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="D3">
+<header><b>D3. 구매 창 판<span class="tag opt">있으면 좋음</span></b><span class="file">pass_buy.png</span><button class="copy">복사</button></header>
+<p class="why">「무엇이 들어 있나」 목록과 결제 단추 둘이 서는 판입니다. 없으면 이벤트 창 판(B1)을 함께 씁니다.</p>
+<pre>A luxurious tall offer panel for a game UI: a polished gold frame with red lacquer inlay, one small gold phoenix ornament in each top corner, and inside it warm ivory silk with an extremely faint cloud pattern.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette.
+Flat front view, perfectly straight and symmetrical, no perspective. The inside surface is calm and even, low contrast, so that dark brown text can sit on it. All ornaments stay inside the four corners; the middle of every edge is a plain repeating band (it will be stretched).
+Outside the panel: perfectly flat solid pure magenta (#FF00FF), no gradient, no cast shadow, no magenta tint on the panel.
+No text, no letters, no numbers, no seal characters, no watermark.
+Portrait 3:4, 1500 x 2000. The frame is about 4% of the image width thick.</pre>
+</div>
+</div>
+<h2>E. 보상과 과제</h2>
+<div class="cards">
+<div class="card" id="E1">
+<header><b>E1. 시대 카드 지정권<span class="tag">필수</span></b><span class="file">pass_ticket.png</span><button class="copy">복사</button></header>
+<p class="why">S · A · B 셋이 있는데 등급은 화면이 배지로 얹으니 <b>한 장</b>이면 됩니다. 지금은 장수 카드 그림을 빌려 씁니다.</p>
+<pre>An ornate vertical summoning token: a bamboo-and-gold tally with a red silk tassel, on its face an embossed EMPTY silhouette of a general in a helmet (no face), meaning "choose one officer".
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="E2">
+<header><b>E2. 군량 가득<span class="tag">필수</span></b><span class="file">pass_grain_max.png</span><button class="copy">복사</button></header>
+<p class="why">「군량 MAX」 보상입니다. 평소의 군량과 달리 넘치게 가득해야 합니다.</p>
+<pre>A big open wooden granary measure overflowing with golden rice grain, two bulging tied grain sacks behind it, grains spilling over the rim, abundant and glowing.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="E3">
+<header><b>E3. 출정 점수 표지<span class="tag">필수</span></b><span class="file">pass_point.png</span><button class="copy">복사</button></header>
+<p class="why">점수 숫자 옆에 붙는 작은 표지입니다. 금화 · 승점과 안 헷갈려야 합니다.</p>
+<pre>A small round bronze war drum seen from the front with two crossed red command flags behind it, bold and simple, readable at a very small size. It must NOT look like a coin.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color game icon.
+One single object, centered, filling about 80% of the image, clear margin on every side, soft light from the upper left.
+Background: perfectly flat solid pure black (#000000), no gradient, no floor, no cast shadow, no glow touching the image edge.
+No text, no letters, no numbers, no watermark, no border, no hands, no people.
+Square, 1024 x 1024.</pre>
+</div>
+<div class="card" id="E4">
+<header><b>E4. 주간 과제 셋<span class="tag opt">있으면 좋음</span></b><span class="file">pass_tasks.png</span><button class="copy">복사</button></header>
+<p class="why">한 장에 셋을 나란히: 다섯 번 이기기 · 사흘 출정하기 · 시대 부대로 세 판 싸우기.</p>
+<pre>Three separate game icons in one horizontal row, equal size, evenly spaced, each in its own third of the image.
+Left: a gold victory laurel wrapped around a crossed sword and spear. Middle: a rising sun over a marching boot and a road. Right: three different ancient Chinese general helmets side by side.
+Style: painterly semi-realistic mobile game UI art, ancient Chinese Three Kingdoms era, warm lacquered wood, aged bronze and parchment, crisp readable silhouette. Full color.
+Background: perfectly flat solid pure black (#000000), no gradient, no shadow. No text, no letters, no numbers, no watermark, no people.
+Wide 3:1, 2100 x 700.</pre>
+</div>
+</div>
+<h2>F. 시즌 아이템 32종 (여덟 장)</h2>
+<div class="cards">
+<div class="card" id="F1">
+<header><b>F1. 시즌 아이템 — 한국 삼국<span class="tag">필수</span></b><span class="file">season_samguk.png</span><button class="copy">복사</button></header>
+<p class="why">1차 · 첫 시즌 2027-04-04. 2 × 2 한 장에 넷입니다: 왼쪽 위 화랑의 깃털 · 오른쪽 위 맥궁 · 왼쪽 아래 금동 향로 · 오른쪽 아래 을지문덕의 시. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a pair of long elegant pheasant feathers bound with a jade-and-gold hair ornament of a Silla hwarang.
+Top right: a short powerful Goguryeo composite horn bow with one arrow nocked.
+Bottom left: a Baekje gilt-bronze incense burner with a lotus body and a mountain-shaped lid with a phoenix on top, thin fragrant smoke.
+Bottom right: an unrolled scroll of poetry tied with a blue cord, with blurred illegible brush strokes, and a brush lying on it.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F2">
+<header><b>F2. 시즌 아이템 — 세 왕국(영국)<span class="tag opt">있으면 좋음</span></b><span class="file">season_britain.png</span><button class="copy">복사</button></header>
+<p class="why">2차 · 2027-05-23. 2 × 2 한 장에 넷입니다: 왼쪽 위 홍차 한 잔 · 오른쪽 위 백파이프 · 왼쪽 아래 네잎클로버 · 오른쪽 아래 신사의 우산. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a fine porcelain cup of steaming black tea on a saucer.
+Top right: Scottish bagpipes with a tartan bag and dark wooden pipes.
+Bottom left: a glowing green four-leaf clover with a dew drop.
+Bottom right: an elegant black gentleman's umbrella, open, with a curved wooden handle, rain drops bouncing off.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F3">
+<header><b>F3. 시즌 아이템 — 여름휴가<span class="tag opt">있으면 좋음</span></b><span class="file">season_summer.png</span><button class="copy">복사</button></header>
+<p class="why">2차 · 2027-07-11. 2 × 2 한 장에 넷입니다: 왼쪽 위 수박 · 오른쪽 위 물총 · 왼쪽 아래 선크림 · 오른쪽 아래 고무 튜브. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a juicy cut watermelon half with one slice in front.
+Top right: a colorful toy water gun shooting a small splash.
+Bottom left: a bright sunscreen tube with a blank label and a dab of white cream.
+Bottom right: a red-and-white striped inflatable swim ring with water drops.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F4">
+<header><b>F4. 시즌 아이템 — 한가위<span class="tag opt">있으면 좋음</span></b><span class="file">season_hangawi.png</span><button class="copy">복사</button></header>
+<p class="why">2차 · 2027-09-05. 2 × 2 한 장에 넷입니다: 왼쪽 위 송편 · 오른쪽 위 용돈 봉투 · 왼쪽 아래 복주머니 · 오른쪽 아래 강강술래. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a small plate of white, pink and green half-moon songpyeon rice cakes on pine needles.
+Top right: a white paper gift envelope with a gold coin peeking out, blank, no writing.
+Bottom left: a red silk Korean lucky pouch with gold embroidery of clouds and a tasselled cord.
+Bottom right: a glowing ring of colorful hanbok ribbons swirling in a circle under a full moon, no people.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F5">
+<header><b>F5. 시즌 아이템 — 전국(일본)<span class="tag opt">있으면 좋음</span></b><span class="file">season_sengoku.png</span><button class="copy">복사</button></header>
+<p class="why">2차 · 2027-10-18. 2 × 2 한 장에 넷입니다: 왼쪽 위 품에 데운 짚신 · 오른쪽 위 두견새 새장 · 왼쪽 아래 화승총 · 오른쪽 아래 황금 다실. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a pair of woven straw sandals giving off gentle warmth, resting on a folded kimono cloth.
+Top right: a small bamboo birdcage with a grey cuckoo sitting silently inside.
+Bottom left: a Japanese matchlock arquebus with a smoking match cord.
+Bottom right: a tiny golden tea room with golden walls, a kettle and a golden tea bowl, seen like a miniature.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F6">
+<header><b>F6. 시즌 아이템 — 겨울 · 크리스마스<span class="tag opt">있으면 좋음</span></b><span class="file">season_winter.png</span><button class="copy">복사</button></header>
+<p class="why">2차 · 2027-12-06. 2 × 2 한 장에 넷입니다: 왼쪽 위 핫초코 · 오른쪽 위 눈덩이 · 왼쪽 아래 크리스마스 양말 · 오른쪽 아래 산타 선물 자루. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a mug of hot cocoa with marshmallows and steam.
+Top right: a packed snowball in mid flight with powder snow trailing behind.
+Bottom left: a red knitted Christmas stocking filled with small presents and a candy cane.
+Bottom right: a big red sack overflowing with wrapped gift boxes.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F7">
+<header><b>F7. 시즌 아이템 — 밸런타인<span class="tag opt">있으면 좋음</span></b><span class="file">season_valentine.png</span><button class="copy">복사</button></header>
+<p class="why">3차 · 2028-02-14. 2 × 2 한 장에 넷입니다: 왼쪽 위 의리 초콜릿 · 오른쪽 위 사탕 바구니 · 왼쪽 아래 연애편지 · 오른쪽 아래 장미 꽃다발. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a small simple box of chocolates with a blue ribbon.
+Top right: a wicker basket full of colorful wrapped candies.
+Bottom left: a sealed pink love letter with a red heart wax seal.
+Bottom right: a lush bouquet of red roses wrapped in paper with a ribbon.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+<div class="card" id="F8">
+<header><b>F8. 시즌 아이템 — 스포츠<span class="tag opt">있으면 좋음</span></b><span class="file">season_sports.png</span><button class="copy">복사</button></header>
+<p class="why">3차 · 2028-07-04. 2 × 2 한 장에 넷입니다: 왼쪽 위 이온 음료 · 오른쪽 위 야구공 · 왼쪽 아래 옐로카드 · 오른쪽 아래 응원봉. 장터의 전투 아이템 열여덟과 같은 결이어야 합니다.</p>
+<pre>A 2 x 2 sheet of four separate game item icons, each exactly centered in its own quarter with wide empty margin, nothing crossing the center lines, no grid lines.
+Top left: a sports drink bottle with a blank blue label, cold water drops.
+Top right: a baseball flying fast with a motion trail.
+Bottom left: a plain blank yellow card with a small silver whistle.
+Bottom right: a glowing cheering light stick with sparkles.
+Style: painterly semi-realistic mobile game item icons, rich color, all four with the same soft light from the upper left and the same level of detail, clear bold silhouettes.
+Background: perfectly flat solid pure black (#000000) everywhere, no gradient, no floor, no cast shadow; dark objects get a thin warm rim light so they stay readable.
+No text, no letters, no numbers, no brand logos, no flags, no watermark, no people, no hands.
+Square, 2048 x 2048.</pre>
+</div>
+</div>
+</main><script>
+// 복사 단추
+  document.querySelectorAll('.copy').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const text = btn.closest('.card').querySelector('pre').innerText;
+      try { await navigator.clipboard.writeText(text); }
+      catch {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+      }
+      btn.textContent = '복사됨'; btn.classList.add('done');
+      setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('done'); }, 1400);
+    });
+  });
+
+  
+</script></body></html>

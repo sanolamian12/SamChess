@@ -30,6 +30,7 @@ import {
 } from '@samchess/rules';
 import type { BattleState, DuelKind, Side, TacticId, UnitId, UnitState } from '@samchess/rules';
 import { combatantById, skillById, tacticById } from '@samchess/data';
+import { itemImage } from '../screens/itemText.ts';
 import { upgradeMark } from './upgradeMark.ts';
 import { emblemUrl } from './statusChips.ts';
 import type { PlaybackPhase } from '../battle/playback.ts';
@@ -455,7 +456,8 @@ function castIcon(unit: UnitState, kind: 'tactic' | 'item' | 'unique', tactic?: 
     const mark = upgradeMark(def);
     box.append(icon, ...(mark ? [mark] : []));
   } else if (kind === 'item') {
-    icon.src = `market-items/${usableItemOf(unit)?.id ?? ''}.png`;
+    const item = usableItemOf(unit);
+    if (item) icon.src = itemImage(item);
     box.append(icon);
   } else {
     icon.src = gameIconUrl('cmd-unique');

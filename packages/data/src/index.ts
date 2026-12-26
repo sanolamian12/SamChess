@@ -289,6 +289,8 @@ export interface BuildingData {
  * 엑셀(`docs/대장간 장비.xlsx` · `docs/시장 아이템.xlsx`)은 이름 · 한자 · 그림 프롬프트 · 해설 · 다국어 이름만 준다.
  */
 export interface ItemData {
+  /** 쓰는 사람을 가린다 — 연애편지(여자 장수만). 들고 나가는 것은 누구든 된다 */
+  usableBy?: 'female';
   /** 이름의 로마자 슬러그. **표시명이 바뀌어도 id는 유지된다** */
   id: string;
   /**

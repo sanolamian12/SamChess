@@ -501,10 +501,10 @@ export type PassActionResult =
   | ({ ok: false; status: number } & Rejection);
 
 /**
- * 칸 받기 · 금화로 패스 사기 · 지정권 쓰기. `seed`(유료 전투 아이템)는 라우트가 만든다. 두 번 받기 · 두 번 사기는 행 잠금 안의 규칙이 막는다.
+ * 칸 받기 · 금화로 패스 사기 · 지정권 쓰기. 두 번 받기 · 두 번 사기는 행 잠금 안의 규칙이 막는다.
  * 장부의 짝(`passRef`)은 받은 칸이 정해지는 이 안에서 적는다 — 지급 대조가 읽는다.
  */
-export async function applyPassAction(uid: string, action: PassAction, seed: number): Promise<PassActionResult> {
+export async function applyPassAction(uid: string, action: PassAction): Promise<PassActionResult> {
   return mutateProfile<PassActionResult>(uid, (profile) => {
     if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
     const now = Date.now();
@@ -513,7 +513,7 @@ export async function applyPassAction(uid: string, action: PassAction, seed: num
         const next = pickPassCard(profile, action.ticket, action.officer, now);
         return { next, value: { ok: true, profile: next, got: [] } };
       }
-      const r = action.kind === 'buy' ? buyPassWithGold(profile, seed, now) : claimPass(profile, action.slot, action.track, seed, now);
+      const r = action.kind === 'buy' ? buyPassWithGold(profile, now) : claimPass(profile, action.slot, action.track, now);
       const got = Array.isArray(r.got) ? r.got : [r.got];
       setContextRef(passRef(r.profile.pass!.season, got.map((g) => g.slot), action.kind === 'buy' ? 'paid' : action.track));
       return { next: r.profile, value: { ok: true, profile: r.profile, got } };

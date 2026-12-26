@@ -31,7 +31,7 @@ import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
   canBuyMarketBasket, canCarryItem, carryItem, firstForged, guideCue, guideQuest, itemLesson,
-  marketCapacity, marketOwnedCount, marketUnits, officerDuty, pendingGuide, shelfOf, uncarryItem,
+  marketCapacity, marketOwnedCount, marketUnits, officerDuty, pendingGuide, seasonShelf, shelfOf, uncarryItem,
 } from '@samchess/meta';
 import type { MarketBasket, MarketUnit, PlayerProfile } from '@samchess/meta';
 import { Say } from '../Steward.tsx';
@@ -40,7 +40,7 @@ import { buyMarketItemsOnServer } from '../../meta/city.ts';
 import { t } from '../../i18n/index.ts';
 import { reasonText } from '../../i18n/reason.ts';
 import { pickOfficerNameById } from '../../i18n/story.ts';
-import { isForged, itemImage, itemName, itemText } from '../itemText.ts';
+import { isForged, itemImage, itemMedal, itemName, itemText } from '../itemText.ts';
 import { OfficerPickModal } from '../OfficerListScreen.tsx';
 import { OfficerArt } from '../OfficerArt.tsx';
 import { PageArrow } from '../PageArrow.tsx';
@@ -181,10 +181,14 @@ export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
   /** 막 산 아이템 — 금화 분수 → 금테 메달 무대(`ItemBoughtDone`, 2026-11-27 기획자) */
   const [bought, setBought] = useState<ItemData | null>(null);
   const now = Date.now();
-  const items = shelfOf(profile);
-  const pageCount = Math.max(1, Math.ceil(items.length / PAGE));
+  // 시즌 아이템은 늘 마지막 쪽 — 앞 쪽이 덜 차도 섞지 않는다 (2026-12-26, 수익 모델 ⑥)
+  const shelf = shelfOf(profile);
+  const season = seasonShelf(profile, now);
+  const items = [...shelf, ...season];
+  const pages = [shelf, season].flatMap((list) => Array.from({ length: Math.ceil(list.length / PAGE) }, (_, i) => list.slice(i * PAGE, (i + 1) * PAGE)));
+  const pageCount = Math.max(1, pages.length);
   const cur = Math.min(page, pageCount - 1);
-  const rows = items.slice(cur * PAGE, cur * PAGE + PAGE);
+  const rows = pages[cur] ?? [];
   /*
    * 판 크기는 언어 · 쪽과 무관하게 하나 (2026-11-27 기획자). 판 안에 **팔 수 있는 아이템 전부의 숨은 사본**을 두고, 열 언어로 그려 보며
    * 그 가운데 가장 높은 카드를 `--row-h`로 건다(`useAllLangLayout`). 보이는 카드 셋은 그 높이로 서고, 카드 자리(`.mkt-item-cards`)는
@@ -301,12 +305,12 @@ function ItemBoughtDone({ item, onClose }: { item: ItemData; onClose: () => void
       art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
       badge={isForged(item)   // 병기는 장터 · 제조실과 같은 칸(검은 원 + 금테 + 섬광) — 시장 아이템의 금테 메달 파일은 병기에 없다
         ? <span className="itm-cel-medal itm-cel-weapon"><ItemArt item={item} /></span>
-        : <img className="itm-cel-medal" src={`market-items/medal-${item.id}.png`} alt="" />}
+        : <img className="itm-cel-medal" src={itemMedal(item)} alt="" />}
       tone={itemBlink(item.unlockLevel)} okAction="boughtClose" onClose={onClose}>
       <p className="lvd-row itm-done-row" data-field="doneItem" data-item={item.id} data-level={item.unlockLevel}>
         {isForged(item)
           ? <span className="frg-done-medal"><ItemArt item={item} /></span>
-          : <img className="itm-done-medal" src={`market-items/medal-${item.id}.png`} alt="" />}
+          : <img className="itm-done-medal" src={itemMedal(item)} alt="" />}
         <b>{itemName(item)}</b>
       </p>
       <p className="row dim">{t('market.bought.hint')}</p>

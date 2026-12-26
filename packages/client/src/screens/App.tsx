@@ -75,6 +75,7 @@ import { EnterSky } from './EnterSky.tsx';
 import { EnterIntro, playIntroSfx } from './EnterIntro.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
 import { BoardScreen } from './BoardScreen.tsx';
+import { PassScreen } from './PassScreen.tsx';
 import { CollectionScreen } from './CollectionScreen.tsx';
 import { NewGameScreen } from './NewGameScreen.tsx';
 import { MainScreen, ForgeCall, AcademyCall } from './MainScreen.tsx';
@@ -86,7 +87,8 @@ import { BuildingScreen } from './BuildingScreen.tsx';
 import { CityScreen } from './CityScreen.tsx';
 import { RankingScreen } from './RankingScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
-import { takePayReturn } from '../meta/pay.ts';
+import { payReturnScreen, takePayReturn } from '../meta/pay.ts';
+import { syncDevSeason } from '../meta/pass.ts';
 import type { PayReturn } from '../meta/pay.ts';
 import { OfficerListScreen } from './OfficerListScreen.tsx';
 import { SortieScreen } from './SortieScreen.tsx';
@@ -96,6 +98,7 @@ import { GarrisonPolicyScreen, PolicyNotice } from './GarrisonPolicyScreen.tsx';
 import { BattleScreen } from './BattleScreen.tsx';
 import type { BattleTransport } from '../battle/transport.ts';
 import { ResultScreen, TutorialResultScreen } from './ResultScreen.tsx';
+import { passGain } from './seasonText.ts';
 import { RaidBattleScreen, RaidResultScreen } from './RaidBattleScreen.tsx';
 import { TutorialBattleScreen } from './TutorialBattleScreen.tsx';
 import { TutorialListScreen } from './TutorialListScreen.tsx';
@@ -179,6 +182,8 @@ export type Screen =
   /** 랭킹 한 분야 — 전투 · 도시화 · 컬렉션 (2026-11-20) */
   /** `pay` — 결제창에서 돌아왔다(2026-12-20) — 금화 충전 판으로 열고 그 주문을 확정한다 */
   | { name: 'market'; pay?: PayReturn }
+  /** 출정록 — 시즌 패스. 메인의 인장 · 이벤트 창에서 (2026-12-26). `pay`는 장터와 같다 */
+  | { name: 'pass'; pay?: PayReturn }
   /** `officer`가 있으면 그 장수의 카드를 연 채로 들어온다 — 장터 초심의 서의 [궁궐로 이동] (2026-09-25) */
   | { name: 'officers'; officer?: OfficerId }
   | { name: 'squads' }
@@ -216,6 +221,8 @@ export type Screen =
     seed: number;
     /** **성립하지 않은 판** — 환불만 있고 전적도 보상도 없다 (GDD §3.9 · H2) */
     voided: { reason: RoomClose['reason']; refunded: boolean } | null;
+    /** 이 판으로 오른 출정록 점수 */
+    passPoints?: number;
   }
   /** 튜토리얼 목록 · 판 (G3, 2026-10-22) — 병영의 [튜토리얼]. 계정을 안 건드리고 끝나면 완료만 서버에 적는다 */
   | { name: 'tutorials' }
@@ -228,7 +235,7 @@ export type Screen =
   | { name: 'raidBattle' }
   /** 도적단 퇴치 — 농지의 [도적단 퇴치]. 방식(직접 · AI 자동)을 고르고 싸우거나 항복한다 (2026-12-10 기획자) */
   | { name: 'raidPrep' }
-  | { name: 'raidResult'; banditsLeft: number; outcomeKind: string | null; error: string | null };
+  | { name: 'raidResult'; banditsLeft: number; outcomeKind: string | null; error: string | null; passPoints: number };
 
 /**
  * **지금 어느 건물 안인가** — 한 마디 안내(`Say`)가 「이 건물 안에서 이미 섰다」를 세는 단위(`setSayVisit`, 2026-11-23 기획자).
@@ -240,6 +247,7 @@ function sayVisitOf(screen: Screen): string {
     case 'place': return screen.place;
     case 'building': return screen.building;
     case 'market': return 'market';
+    case 'pass': return 'pass';
     case 'city': case 'officers': return 'palace';
     case 'ranking': return screen.from === 'city' ? 'palace' : 'board';
     case 'board': case 'collection': return 'board';
@@ -595,7 +603,7 @@ export function App(): React.JSX.Element {
     setSky({ band, to: null });
     // 소리도 하늘에서 기다린다 (2026-12-15 기획자) — 효과음 전부와 메인 곡. 간판에서 이미 받기 시작했으니 대개 벌써 와 있다
     const sounds = upTo(Promise.all([preloadSfx(), bgmReady('main')]), SOUND_WAIT_MS);
-    return Promise.all([loadProfile(), sounds]).then(([p]) => {
+    return Promise.all([syncDevSeason().then(loadProfile), sounds]).then(([p]) => {
       setProfileState(p);
       if (p) {
         // 끊긴 판으로 곧장 돌아가면 메인에 내려앉지 않는다 — 하늘에서 흐려지며 전투를 비춘다
@@ -604,7 +612,7 @@ export function App(): React.JSX.Element {
         return covered.then(() => {
           const pay = payBack.current;
           payBack.current = null;
-          setScreen(pay ? { name: 'market', pay } : { name: 'main' });
+          setScreen(!pay ? { name: 'main' } : payReturnScreen(pay) === 'pass' ? { name: 'pass', pay } : { name: 'market', pay });
           if (!resumeAiBattle(p)) rejoinOnline();
         });
       }
@@ -1031,7 +1039,7 @@ export function App(): React.JSX.Element {
       {/* 머리 줄의 우편함 · 사용 안내 — 기어 옆에 늘 떠 있다(2026-10-23 기획자). 목록 · 팝업 · 다시 듣기는 여기 한 벌이고,
           단추는 `ScreenChrome`이 문맥으로 받아 세운다(`HeadTools.tsx`). 전투 · 매칭 · 결과에서는 안 선다 */}
       <HeadToolsLayer profile={profile} onChange={setProfile} on={!!profile && !TOOLS_OFF.includes(screen.name)} refreshKey={screen.name === 'main' ? 'main' : 'away'} chapter={guideChapterOf(screen)}
-        defenseOn={!DEFENSE_OFF.includes(screen.name)} onReplay={(data, names) => setScreen((cur) => ({ name: 'defenseReplay', data, names, back: cur }))}>
+        defenseOn={!DEFENSE_OFF.includes(screen.name)} onPass={() => setScreen({ name: 'pass' })} onReplay={(data, names) => setScreen((cur) => ({ name: 'defenseReplay', data, names, back: cur }))}>
       {/* 화면 머리의 [도시로] — 어느 화면이든 메인으로(`PlaceBar.tsx`) */}
       <HomeContext.Provider value={goHome}>
       {screen.name === 'title' ? (
@@ -1052,6 +1060,7 @@ export function App(): React.JSX.Element {
           onGo={(place) => enterWithIntro(place, () => setScreen(place === 'market' ? { name: 'market' } : { name: 'place', place }))}
           onBuilding={(building) => enterWithIntro(building, () => setScreen({ name: 'building', building }))}
           onRanking={() => enterWithIntro('ranking', () => setScreen({ name: 'board' }))}
+          onPass={() => setScreen({ name: 'pass' })}
           war={warDeadline !== null ? { deadline: warDeadline, onGo: () => setScreen({ name: 'place', place: 'barracks' }) } : null}
           raid={raidLive && raid ? {
             status: raid.status === 'fighting' ? 'fighting' : 'pending',
@@ -1126,6 +1135,13 @@ export function App(): React.JSX.Element {
         <MarketScreen
           profile={profile}
           onBack={() => goMain()}
+          onChange={setProfile}
+          payReturn={screen.pay ?? null}
+        />
+      ) : screen.name === 'pass' ? (
+        <PassScreen
+          profile={profile}
+          onBack={() => setScreen({ name: 'main' })}
           onChange={setProfile}
           payReturn={screen.pay ?? null}
         />
@@ -1224,7 +1240,7 @@ export function App(): React.JSX.Element {
           opponent={screen.opponent}
           online={screen.online}
           ai={screen.ai ?? null}
-          onDone={(result) => { clearOnlineResume(); if (result.screen.result === 'lose' && !result.screen.voided) setLost(true); setProfile(result.profile); setScreen({ name: 'result', ...result.screen }); }}
+          onDone={(result) => { clearOnlineResume(); if (result.screen.result === 'lose' && !result.screen.voided) setLost(true); setProfile(result.profile); setScreen({ name: 'result', ...result.screen, passPoints: passGain(profile, result.profile) }); }}
         />
       ) : screen.name === 'tutorials' ? (
         <TutorialListScreen
@@ -1250,7 +1266,7 @@ export function App(): React.JSX.Element {
         <RaidBattleScreen
           profile={profile}
           // 서버가 정산한 계정이다 — `PUT`으로 되올릴 까닭이 없다
-          onDone={(done) => { setProfileState(done.profile); setScreen({ name: 'raidResult', banditsLeft: done.banditsLeft, outcomeKind: done.outcomeKind, error: done.error }); }}
+          onDone={(done) => { setProfileState(done.profile); setScreen({ name: 'raidResult', banditsLeft: done.banditsLeft, outcomeKind: done.outcomeKind, error: done.error, passPoints: passGain(profile, done.profile) }); }}
         />
       ) : screen.name === 'raidResult' ? (
         <RaidResultScreen
@@ -1258,6 +1274,7 @@ export function App(): React.JSX.Element {
           banditsLeft={screen.banditsLeft}
           outcomeKind={screen.outcomeKind}
           error={screen.error}
+          passPoints={screen.passPoints}
           onFarm={() => setScreen({ name: 'building', building: 'farm' })}
         />
       ) : (
@@ -1270,6 +1287,7 @@ export function App(): React.JSX.Element {
           rewards={screen.rewards}
           record={screen.record}
           voided={screen.voided}
+          passPoints={screen.passPoints ?? 0}
           onHome={() => setScreen({ name: 'main' })}
         />
       )}

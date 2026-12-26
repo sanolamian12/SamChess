@@ -5,7 +5,7 @@
  * (`pickMarketItemName` · `pickEquipName`, 원본은 엑셀). 어느 것이 접히는지는 `tools/held_label_ux.ts`가 열 언어 × 전부를 재서 말한다 —
  * 이름이 바뀌거나 아이템이 늘면 다시 돌린다.
  */
-import { equipmentById, marketItemById } from '@samchess/data';
+import { equipmentById, itemById } from '@samchess/data';
 import { currentLang } from '../i18n/index.ts';
 import type { Lang } from '../i18n/index.ts';
 import { pickEquipName, pickMarketItemName } from '../i18n/story.ts';
@@ -15,8 +15,8 @@ const SHORT: Partial<Record<Lang, Record<string, string>>> = {};
 export function heldButtonName(id: string): string {
   const short = SHORT[currentLang()]?.[id];
   if (short) return short;
-  const item = marketItemById.get(id);
-  if (item) return pickMarketItemName(item);
+  const item = itemById.get(id);
+  if (item && item.source !== 'forge') return pickMarketItemName(item);
   const equip = equipmentById.get(id);
   return equip ? pickEquipName(equip) : id;
 }

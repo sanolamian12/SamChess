@@ -9,7 +9,7 @@
  * **이름은 id로 온다** — `officer` · `equipment` · `marketItem` 값을 그 언어 이름으로 바꿔 `{name}`에 끼운다.
  */
 
-import { equipmentById, marketItemById } from '@samchess/data';
+import { equipmentById, itemById } from '@samchess/data';
 import { RuleRejected } from '@samchess/meta';
 import type { ReasonParams } from '@samchess/meta';
 import { t } from './index.ts';
@@ -25,7 +25,7 @@ function withNames(params: ReasonParams | undefined): ReasonParams | undefined {
   const marketItem = id('marketItem');
   const name = officer !== undefined ? pickOfficerNameById(officer, officer)
     : equipment !== undefined ? (() => { const e = equipmentById.get(equipment); return e ? pickEquipName(e) : equipment; })()
-    : marketItem !== undefined ? (() => { const m = marketItemById.get(marketItem); return m ? pickMarketItemName(m) : marketItem; })()
+    : marketItem !== undefined ? (() => { const m = itemById.get(marketItem); return m ? pickMarketItemName(m) : marketItem; })()
     : undefined;
   return name === undefined ? params : { ...params, name };
 }

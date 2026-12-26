@@ -28,7 +28,7 @@
  */
 
 import { useMemo, useRef, useState } from 'react';
-import { EQUIPMENT, marketItemById } from '@samchess/data';
+import { EQUIPMENT, itemById } from '@samchess/data';
 import { GUIDE_GIFT_KINDS, mailGrainLoss, mailRoomCheck, mailSeatCheck, mailText } from '@samchess/meta';
 import type { MailReward, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
@@ -37,7 +37,7 @@ import type { MailView } from '../meta/mail.ts';
 import { currentLang, t } from '../i18n/index.ts';
 import { pickEquipName, pickMarketItemName, pickOfficerNameById } from '../i18n/story.ts';
 import { guidesEnabled } from './guideScript.ts';
-import { formatMade } from './itemText.ts';
+import { formatMade, itemImage } from './itemText.ts';
 import { Pager } from './PagerButton.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 import { useFitText } from './useFitText.ts';
@@ -56,7 +56,7 @@ const REWARD_ICON: Partial<Record<MailReward['kind'], GameIconName>> = {
 function rewardArt(r: MailReward): string {
   if (REWARD_ICON[r.kind]) return gameIconUrl(REWARD_ICON[r.kind]!);
   if (r.kind === 'wire') return 'market/wire.png';
-  if (r.kind === 'item') return `market-items/${r.item}.png`;
+  if (r.kind === 'item') { const item = itemById.get(r.item); return item ? itemImage(item) : ''; }
   if (r.kind === 'equipmentGrant') return `blacksmith/${r.equipmentId}.png`;
   // 무료 연구 초기화 — 장터 [도시 물자]의 그 그림 (2026-12-18)
   if (r.kind === 'academyReset') return 'market/respec-scroll.png';
@@ -94,7 +94,7 @@ function rewardText(r: MailReward): string {
     case 'forgeReset': return `${t('market.goods.forgeReset')} ×${r.delta}`;
     case 'cards': return `${pickOfficerNameById(r.officer, r.officer)} ×${r.delta}`;
     case 'item': {
-      const item = marketItemById.get(r.item);
+      const item = itemById.get(r.item);
       return `${item ? pickMarketItemName(item) : r.item} ×${r.delta}`;
     }
     case 'equipmentGrant': {

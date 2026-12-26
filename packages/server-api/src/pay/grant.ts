@@ -9,7 +9,6 @@
  *
  * 장부 줄에는 `ref = pay:{주문}`이 달린다(`ACTION_SOURCES`의 결제 길만 금화를 늘릴 수 있다).
  */
-import { randomInt } from 'node:crypto';
 import { grantProduct, paymentMismatch, productById } from '@samchess/meta';
 import type { PayOrderStatus, PlayerProfile, Product } from '@samchess/meta';
 import { getProfile, mutateProfile } from '../profileStore.ts';
@@ -101,7 +100,7 @@ export async function grantOrder(order: OrderRow, paid: ProviderPayment | null =
       if (!cur) return { next: null, value: null };
       // 녹봉은 지금부터(또는 남은 끝에) 30일 — `mutateProfile`이 이 순간까지 군량을 먼저 정산했다(요율이 바뀌는 순간)
       // 명장 초빙을 이미 받았으면 거절 — 이 행 잠금 안에서 보므로 동시에 확정된 두 주문 중 뒤의 것이 여기 온다
-      const got = grantProduct(cur, product, Date.now(), { seed: randomInt(1, 2 ** 31 - 1), orderedAt: order.created_at.getTime() });
+      const got = grantProduct(cur, product, Date.now(), { orderedAt: order.created_at.getTime() });
       if (!got.ok) throw new Refused(got.code);
       return { next: got.profile, value: got.profile };
     }, {

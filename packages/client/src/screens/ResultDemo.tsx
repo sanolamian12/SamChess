@@ -9,6 +9,7 @@
  *   ?result=raidLost           도적떼에 약탈당함
  *   ?result=tutorial           튜토리얼 승리(임무 완료)
  *   &n=5                       전과 장의 장수 수(3 ~ 5, 기본 3)
+ *   &pass=45                   출정록 점수 줄
  *   &lang=en                   언어
  *
  * 계정은 만들기만 하고 저장하지 않는다. [도시로]는 처음부터 다시 튼다.
@@ -63,7 +64,7 @@ export function ResultDemo({ params }: { params: URLSearchParams }): React.JSX.E
     const why = params.get('why') ?? (kind === 'siege' ? 'wipeOut' : result === 'win' ? 'kingDown' : result === 'draw' ? 'draw' : 'kingDown');
     body = (
       <ResultScreen key={round} profile={profile} size={n} result={result} outcome={t(`battle.outcome.${why}` as StringKey)} outcomeKind={why}
-        rewards={result === 'win' && kind !== 'siege' ? field : one} record={{ ...record, result }} voided={null} onHome={again} />
+        rewards={result === 'win' && kind !== 'siege' ? field : one} record={{ ...record, result }} voided={null} passPoints={Number(params.get('pass') ?? 0)} onHome={again} />
     );
   }
   return <div id="frame" className="meta" ref={frameRef}>{body}</div>;

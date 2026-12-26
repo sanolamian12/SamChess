@@ -54,6 +54,12 @@ export function passAt(profile: PlayerProfile, atMs: number): PassState | null {
   return profile.pass?.season === season.id ? profile.pass : freshPass(season.id);
 }
 
+/** 닫힌 시즌의 산 패스인데 아직 마무리(`closePass`)를 안 했다 */
+export function passOwed(profile: PlayerProfile, atMs: number): boolean {
+  const pass = profile.pass;
+  return !!pass && pass.boughtAt !== undefined && !pass.closed && atMs >= (seasonById(pass.season)?.closeAt ?? Infinity);
+}
+
 /** 날 · 주가 바뀌었으면 그 칸을 비운다. 늦게 온 정산(지난날의 시각)은 지금 날에 얹는다 — 되감으면 하루 상한이 다시 열린다 */
 function roll(pass: PassState, openAt: number, atMs: number): PassState {
   let next = pass;
@@ -71,6 +77,8 @@ function edit(profile: PlayerProfile, atMs: number, fn: (pass: PassState, era: R
   const season = seasonAt(atMs);
   const pass = passAt(profile, atMs);
   if (!season || !pass) return profile;
+  // 지난 시즌의 못 받은 유료 칸을 아직 우편으로 안 보냈다 — 새 기록으로 덮으면 돈 낸 보상이 사라진다. 다음 핑이 보내고 나면 센다
+  if (passOwed(profile, atMs)) return profile;
   // 늦게 온 지난 시즌의 정산이 새 시즌의 기록을 덮지 않는다
   if (profile.pass && pass.season !== profile.pass.season && (seasonById(profile.pass.season)?.openAt ?? 0) > season.openAt) return profile;
   const rolled = roll(pass, season.openAt, atMs);

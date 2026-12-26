@@ -1,0 +1,166 @@
+/**
+ * 출정록 눈 확인 — 메인(인장 · 이벤트 단추) → 이벤트 창 → 출정록 → 칸 받기 → 축하 → 유료 칸 열기 → 지정권 (2026-12-26, 수익 모델 ⑥-2)
+ *
+ *   SAMCHESS_DEV_SEASON=2027-samguk@<연 날> npm run server-api   (첫 시즌이 2027-04-04라 그 전에는 옮겨서 본다)
+ *   PAY=usd                       금화 대신 달러(가짜 결제사)로 산다
+ *   SHOTS=<dir> UI_LANG=mn node --experimental-strip-types --env-file=.env tools/pass_ux.ts
+ *
+ * 필요한 것: `npm run dev`(5173) · 위의 게임 API(8787). 시험 계정을 만들고 끝나면 지운다. 화면마다 넘침 · 잘림 · 가장 작은 글자를 잰다.
+ */
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright';
+import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, freshPass, markGuideSeen, passSlotPoints, seasonById } from '@samchess/meta';
+import { pool } from '../packages/server-api/src/db.ts';
+import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { MIN_SPEC, MIN_SPEC_PORTRAIT } from './minSpec.ts';
+import { shotDir } from './shotDir.ts';
+
+const BASE = process.env['BASE'] ?? 'http://localhost:5173';
+const API = process.env['API'] ?? 'http://localhost:8787';
+const URL_ = process.env['SUPABASE_URL']!, SECRET = process.env['SUPABASE_SECRET_KEY']!;
+const SHOTS = process.env['SHOTS'] ?? shotDir('pass_ux');
+const LANG = process.env['UI_LANG'] ?? 'ko';
+const fail = (m: string): never => { throw new Error(m); };
+const headers = { apikey: SECRET, Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json' };
+
+const dev = (await (await fetch(`${API}/season/dev`)).json()) as { test: { id: string } | null };
+const ID = dev.test?.id ?? fail('게임 API에 SAMCHESS_DEV_SEASON이 없다');
+const S = seasonById(ID)!;
+
+const email = `pass-ux-${randomUUID()}@samchess.test`, password = randomUUID();
+const made = await fetch(`${URL_}/auth/v1/admin/users`, { method: 'POST', headers, body: JSON.stringify({ email, password, email_confirm: true }) });
+if (!made.ok) fail(`계정 생성 실패 — ${made.status}`);
+const uid = ((await made.json()) as { id: string }).id;
+const browser = await chromium.launch();
+try {
+  // 안내를 다 들은 계정 — 닫기 알림은 메인의 안내가 밀려 있으면 안 선다
+  let p = createProfile(`출정성${Math.floor(Math.random() * 9000 + 1000)}`, 31);
+  for (const id of BASICS_TAB) p = completeTutorial(p, id).profile;
+  for (const id of GUIDE_IDS) p = markGuideSeen(p, id);
+  await saveProfileTrusted(uid, {
+    ...p, gold: 1000, cityLevel: 7, buildings: { ...p.buildings, palace: 5, market: 5 },
+    // 여덟째 칸을 조금 지난 자리 — 앞 다섯은 받았고 무료 셋이 기다린다
+    pass: { ...freshPass(ID), points: passSlotPoints(S, 8) + 60, free: [1, 2, 3, 4, 5] },
+  });
+  const page = await browser.newPage({ viewport: { ...MIN_SPEC_PORTRAIT }, deviceScaleFactor: MIN_SPEC.dpr });
+  page.setDefaultTimeout(10_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() === 404) errors.push(`404 ${decodeURI(new URL(r.url()).pathname)}`); });
+  let n = 0;
+  /** 사진 한 장 + 그 화면(팝업이 있으면 팝업)의 넘침 · 잘린 글자 · 가장 작은 글자 */
+  const shot = async (name: string, scope: string): Promise<void> => {
+    await page.screenshot({ path: `${SHOTS}/${LANG}-${String(++n).padStart(2, '0')}-${name}.png` });
+    const r = await page.$eval(scope, (root) => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const cut: string[] = []; let min = 99, minT = '';
+      const f = document.querySelector('#frame')!.getBoundingClientRect(), b = root.getBoundingClientRect();
+      for (const e of root.querySelectorAll<HTMLElement>('*')) {
+        const own = [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim());
+        if (!own || !e.getClientRects().length) continue;
+        const s = parseFloat(getComputedStyle(e).fontSize) / rem;
+        if (s < min) { min = s; minT = e.textContent!.trim().slice(0, 12); }
+        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') cut.push(e.textContent!.trim());
+      }
+      return { cut, min: `${min.toFixed(2)}rem 「${minT}」`, out: b.bottom > f.bottom + 1 || b.right > f.right + 1 || b.top < f.top - 1, over: root.scrollHeight - root.clientHeight };
+    });
+    console.log(`${name}: 가장 작은 글자 ${r.min} · 넘침 ${r.over}px${r.out ? ' · ★ 프레임 밖' : ''}${r.cut.length ? ` · ★ 잘림 ${r.cut.join(' | ')}` : ''}`);
+  };
+  const celebrate = async (name: string): Promise<void> => {
+    await page.waitForSelector('[data-modal="passDone"]', { timeout: 20_000 });
+    await page.waitForTimeout(1_800);
+    await shot(name, '[data-modal="passDone"]');
+    await page.click('[data-modal="passDone"]');
+    await page.waitForSelector('[data-modal="passDone"]', { state: 'detached', timeout: 8_000 });
+  };
+
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.evaluate((l) => { localStorage.clear(); localStorage.setItem('samchess.lang', l); }, LANG);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('[data-action="loginOpen"]');
+  await page.fill('[data-field="email"]', email);
+  await page.fill('[data-field="password"]', password);
+  await page.click('[data-action="enter"]');
+  await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 30_000 });
+  await page.waitForSelector('[data-action="event"] .head-dot');
+  await page.waitForTimeout(600);
+  await shot('main', '.scr-main .city');
+  console.log(`닫힘 알림: ${await page.evaluate(() => document.querySelector('.stw[data-say="passClosing"]')?.textContent ?? '없음')}`);
+
+  await page.click('[data-action="event"]');
+  await page.waitForSelector('[data-modal="event"]');
+  await page.waitForTimeout(500);
+  await shot('event', '[data-modal="event"]');
+  if (await page.$('[data-action="event"] .head-dot')) fail('이벤트 창을 열었는데 붉은 점이 남았다');
+  await page.click('[data-action="eventPass"]');
+  await page.waitForSelector('[data-screen="pass"]');
+  await page.waitForTimeout(900);
+  await shot('pass', '.scr-pass');
+
+  await page.click('.pas-cell[data-state="ready"]');
+  await celebrate('claim-one');
+  await page.click('[data-action="passClaimAll"]');
+  await celebrate('claim-all');
+  await shot('pass-after', '.scr-pass');
+  await page.click('[data-action="passTasks"]');
+  await shot('tasks', '[data-modal="passTasks"] .modal');
+  await page.click('[data-action="tasksClose"]');
+
+  await page.click('.pas-list [data-dir="next"] button'); await page.waitForTimeout(500);
+  await page.click('.pas-list [data-dir="next"] button'); await page.waitForTimeout(700);
+  await shot('pass-last', '.scr-pass');
+  await page.click('.pas-row[data-finale] .pas-cell[data-track="paid"]');
+  await page.waitForTimeout(400);
+  await shot('peek', '[data-modal="passPeek"] .modal');
+  await page.click('[data-modal="passPeek"] [data-action="passBuy"]');
+  await page.waitForTimeout(400);
+  await shot('buy', '[data-modal="passBuy"] .modal');
+  if (process.env['PAY'] === 'usd') {
+    // 달러 — 가짜 결제사의 결제창으로 나갔다가 출정록으로 돌아온다(장터가 아니라)
+    await page.click('[data-action="passBuyDollar"]');
+    await page.click('[data-action="fakePay"]', { timeout: 20_000 });
+  } else await page.click('[data-action="passBuyGold"]');
+  await celebrate('bought');
+  const after = (await getProfile(uid))!;
+  if (after.gold !== (process.env['PAY'] === 'usd' ? 1000 : 870) || after.pass?.boughtAt === undefined) fail(`구매가 서버에 안 남았다 — 금화 ${after.gold}`);
+  if (after.passTickets?.length) {
+    await page.waitForSelector('[data-modal="passPick"]');
+    await page.waitForTimeout(500);
+    await shot('pick', '[data-modal="passPick"] .modal');
+  }
+  // 장터 — 시즌 아이템은 전투 아이템의 마지막 쪽들
+  if (await page.$('[data-action="pickClose"]')) await page.click('[data-action="pickClose"]');
+  await page.click('[data-action="passBack"]');
+  await page.waitForSelector('.scr-main');
+  await page.waitForTimeout(800);
+  await page.click('[data-place="market"]', { force: true });
+  await page.click('[data-action="openItems"]');
+  await page.waitForSelector('.mkt-item-cards');
+  for (let i = 0; i < 20 && !(await page.$('.mkt-item-cards [data-item="eulji-poem"]')); i++) {
+    await page.click('[data-field="itemShop"] [data-dir="next"] button');
+    await page.waitForTimeout(150);
+    if (await page.$('.mkt-item-cards [data-item="hwarang-feather"]')) { await page.waitForTimeout(700); await shot('season-shop', '[data-field="itemShop"]'); }
+  }
+  await page.waitForTimeout(500);
+  await page.click('.mkt-item-cards [data-item="eulji-poem"]');
+  await page.waitForTimeout(500);
+  await shot('season-ask', '.modal.mkt-confirm');
+  await page.click('.modal.mkt-confirm .btn.primary');
+  await page.waitForSelector('[data-modal="bought"]');
+  await page.waitForTimeout(3_500);
+  await shot('season-bought', '[data-modal="bought"]');
+  if (((await getProfile(uid))!.marketOwned?.['eulji-poem'] ?? 0) < 1) fail('장터에서 산 시즌 아이템이 서버에 없다');
+  await page.goto(`${BASE}/?result=win&pass=45&lang=${LANG}`);
+  await page.waitForTimeout(3_000);
+  for (let i = 0; i < 6 && !(await page.isVisible('[data-field="gain-pass"]').catch(() => false)); i++) { await page.mouse.click(196, 600); await page.waitForTimeout(1_500); }
+  await page.waitForTimeout(1_500);
+  await shot('result', '#frame');
+  console.log(errors.length ? `★ 오류 ${[...new Set(errors)].join(' / ')}` : '콘솔 오류 없음');
+  console.log(`사진 ${n}장 → ${SHOTS}`);
+} finally {
+  await browser.close();
+  await pool.query('delete from profiles where uid = $1', [uid]);
+  await fetch(`${URL_}/auth/v1/admin/users/${uid}`, { method: 'DELETE', headers });
+  await pool.end();
+}

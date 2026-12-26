@@ -9,7 +9,7 @@ import type {
   BattleOutcome, MarketBasket, RosterPick, StatPick,
 } from '@samchess/meta';
 import type { RankBoard, ReasonParams } from '@samchess/meta';
-import { RANK_BOARDS, maintenanceGate } from '@samchess/meta';
+import { RANK_BOARDS, SEASON_TUNING, maintenanceGate } from '@samchess/meta';
 import { maintenanceNotice, outagesNow } from './maintenance.ts';
 import { LADDER_KINDS, RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
 import type { LadderKind, RecordFilter, SiegeTab } from '@samchess/meta';
@@ -48,6 +48,7 @@ import { activeProvider } from './pay/config.ts';
 import { PASS_TRACKS, STARTER_ORDER_HOLD_MINUTES } from '@samchess/meta';
 import type { PassTicket, PassTrack } from '@samchess/meta';
 import { applyPassAction } from './profileStore.ts';
+import { sendPassClose } from './passCloseMail.ts';
 import type { PassAction } from './profileStore.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
@@ -660,10 +661,15 @@ export function registerRoutes(app: FastifyInstance): void {
 
   // ── 출정록 (2026-12-26, meta `pass.ts`) ──
   const passRoute = async (uid: string, action: PassAction, reply: FastifyReply): Promise<unknown> => {
-    const r = await applyPassAction(uid, action, randomInt(1, 2 ** 31 - 1));
+    // 지난 시즌의 못 받은 유료 칸이 남아 있으면 먼저 보낸다 — 새 시즌의 쓰기가 그 기록을 덮는다
+    await sendPassClose(uid, Date.now());
+    const r = await applyPassAction(uid, action);
     if (!r.ok) return reply.code(r.status).send(refusal(r));
     return { profile: r.profile, got: r.got };
   };
+
+  /** 개발용으로 옮긴 시즌(`SAMCHESS_DEV_SEASON`) — 개발 화면이 서버와 같은 시즌을 보게. 운영은 그 값이 있으면 안 뜨므로 언제나 `null` */
+  app.get('/season/dev', async () => ({ test: SEASON_TUNING.test }));
 
   /** 칸 하나 받기 — `{slot: 1~20, track: 'free' | 'paid'}`. 판정은 `canClaimPass()` */
   app.post('/pass/claim', async (req, reply) => {

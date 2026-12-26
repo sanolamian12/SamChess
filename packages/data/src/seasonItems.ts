@@ -8,10 +8,10 @@
  * 그 목록을 훑는 자리(장터 진열 · 하루 첫 승리 후보 · 레벨마다 셋이라는 회귀)에 시즌 아이템이 섞인다. 낱개를 찾는 `itemById`와
  * 「가질 수 있는 것 전부」인 `ALL_ITEMS`에만 든다(태학 개량 책략이 `TACTICS`에 없는 것과 같은 결).
  *
- * `effects`가 빈 셋(`SEASON_ITEMS_PENDING`)은 엔진 새것(여자 장수 조건 · 조종의 지속 · 줄 위 한 명)이 서야 적을 수 있다 — ⑥-2 몫.
- * 처음 서는 것은 2028-02 밸런타인 · 2028-07 스포츠다. 다국어 이름 · 그림 프롬프트도 ⑥-2.
+ * 엔진 새것 넷(여자 장수 대상 `female` · 쓰는 사람 `usableBy` · 조종의 지속 `duration` · 막히는 줄 `lines.blocked`)은 이 표가 처음 쓴다(⑥-2).
  */
 import type { ItemData, ItemGroup } from './index.ts';
+import { seasonItemI18n } from './seasonItemsI18n.ts';
 
 /** 의상 · 시즌의 갈래 여덟 — 정본은 `Design/시즌패스_그림_인계.md` §8-1(옷장 쪽 차례) */
 export const SKIN_IDS = ['samguk', 'britain', 'sengoku', 'valentine', 'summer', 'hangawi', 'winter', 'sports'] as const;
@@ -42,8 +42,10 @@ const TABLE: Readonly<Record<SkinId, readonly [Row, Row, Row, Row]>> = {
       [{ t: 'heal', target: { ...ally, notSelf: true }, flat: 6 }]],
     ['candy-basket', '사탕 바구니', 'potion', '8방향 아군 전원 HP +3', '한 달 뒤의 답례. 하나씩 집어 간다.',
       [{ t: 'heal', target: around, flat: 3 }]],
-    ['love-letter', '연애편지', 'book', '여자 장수만 쓴다 · 8방향 적 1명을 1일간 조종(이동 + 공격)', '읽는 순간 마음을 빼앗겨 하루 동안 시키는 대로 움직인다.', []],
-    ['rose-bouquet', '장미 꽃다발', 'tool', '8방향 여자 장수 1명 5일간 받는 데미지 반감', '받은 그녀는 닷새 동안 무엇에 맞아도 웃는다.', []],
+    ['love-letter', '연애편지', 'book', '이명 · 축융만 쓴다 · 8방향 적 1명을 1일간 조종(이동 + 공격)', '읽는 순간 마음을 빼앗겨 하루 동안 시키는 대로 움직인다.',
+      [{ t: 'controlEnemy', target: near, mode: 'moveAndAttack', uses: 1, duration: 90 }]],
+    ['rose-bouquet', '장미 꽃다발', 'tool', '8방향의 이명 · 축융 1명 5일간 받는 데미지 반감', '받은 그녀는 닷새 동안 무엇에 맞아도 웃는다.',
+      [{ t: 'applyStatus', target: { ...ally, female: true }, status: 'itemIncomingHalf', duration: 490 }]],
   ],
   samguk: [
     ['hwarang-feather', '화랑의 깃털', 'tool', '자신 WT -15, 1턴', '화랑은 산천을 누비며 몸을 닦았다. 깃을 꽂으면 발이 가볍다.',
@@ -108,7 +110,8 @@ const TABLE: Readonly<Record<SkinId, readonly [Row, Row, Row, Row]>> = {
   sports: [
     ['sports-drink', '이온 음료', 'potion', '자신 WT -10, 2턴', '마시면 몸이 가볍다. 광고처럼 빠르지는 않다.',
       [{ t: 'modifyWt', target: self, delta: -10, turns: 2 }]],
-    ['baseball', '야구공', 'tool', '상하좌우 4칸 줄 위의 적 1명 공격 · 결정타 100%', '직구. 룩처럼 곧게 날아가 반드시 머리에 맞는다.', []],
+    ['baseball', '야구공', 'tool', '상하좌우 4칸 줄 위의 적 1명 공격 · 결정타 100%', '직구. 룩처럼 곧게 날아가 반드시 머리에 맞는다.',
+      [{ t: 'strike', target: { kind: 'enemyOne', lines: { dirs: 4, length: 4, blocked: true } }, critical: true }]],
     ['yellow-card', '옐로카드', 'tool', '8방향 적 1명 WT +150', '「경고! 하루 출전 정지.」',
       [{ t: 'modifyWt', target: near, delta: 150, turns: 1 }]],
     ['cheer-stick', '응원봉', 'tool', '8방향 아군 1명 3일간 피격 시 반격', '사흘 내내 응원받는 장수는 맞으면 꼭 돌려준다.',
@@ -122,14 +125,15 @@ export const SEASON_ITEMS: readonly SeasonItemData[] = SKIN_IDS.flatMap((season)
     // `unlockLevel`은 장터 레벨과 무관하다(1) — 시즌 아이템을 여는 것은 열린 시즌이다
     return {
       id, no: tier, order: i, name, hanja: '', source: 'season', group, kind: 'active', unlockLevel: 1, gold: SEASON_ITEM_GOLD[tier],
-      effects, text, lore, imagePrompt: '', season, tier,
+      ...(id === 'love-letter' ? { usableBy: 'female' as const } : {}),
+      ...seasonItemI18n(id, effects, id === 'love-letter'), effects, text, lore, imagePrompt: '', season, tier,
     };
   }));
 
 export const seasonItemById: ReadonlyMap<string, SeasonItemData> = new Map(SEASON_ITEMS.map((x) => [x.id, x]));
 
-/** 엔진 새것을 기다리는 셋 — ⑥-2에서 효과를 적으면 이 목록에서 뺀다(회귀가 「효과 없는 것 = 이 목록」을 본다) */
-export const SEASON_ITEMS_PENDING: readonly string[] = ['love-letter', 'rose-bouquet', 'baseball'];
+/** 여자 장수 — 이명 · 축융 둘뿐이다. 엑셀에 성별 칸이 없어 여기 적는다(연애편지 · 장미 꽃다발) */
+export const FEMALE_OFFICERS: ReadonlySet<string> = new Set(['i-myeong','chuk-yung']);
 
 /** 그 갈래의 그 단 */
 export const seasonItemOf = (season: SkinId, tier: SeasonItemTier): SeasonItemData =>

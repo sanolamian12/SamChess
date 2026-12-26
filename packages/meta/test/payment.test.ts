@@ -14,7 +14,7 @@ import type { PlayerProfile } from '../src/index.ts';
 
 /** 지급 — 받았으면 계정, 거절이면 던진다(시험의 편의) */
 const granted = (p: PlayerProfile, id: string, at: number): PlayerProfile => {
-  const r = grantProduct(p, productById(id)!, at, { seed: 1, orderedAt: at });
+  const r = grantProduct(p, productById(id)!, at, { orderedAt: at });
   if (!r.ok) throw new Error(`거절 ${r.code}`);
   return r.profile;
 };
@@ -66,7 +66,7 @@ describe('상품 표', () => {
     assert.deepEqual(productById('pass'), { id: 'pass', kind: 'pass', gold: 0, price: { currency: 'USD', amount: 699 } });
     const skin: Product = { id: 'skin', kind: 'skin', gold: 0, price: { currency: 'USD', amount: 199 } };
     assert.equal(onSale(skin), false);
-    assert.throws(() => grantProduct(createProfile('결제', 1), skin, T0, { seed: 1, orderedAt: T0 }), /아직 팔지 않는/);
+    assert.throws(() => grantProduct(createProfile('결제', 1), skin, T0, { orderedAt: T0 }), /아직 팔지 않는/);
   });
 
   it('결제창은 Stripe가 받는 범위(30분 ~ 24시간)', () => {
@@ -102,7 +102,7 @@ describe('지급', () => {
     const no = canBuyProduct(a, starter, T0);
     assert.equal(no.ok, false);
     assert.equal(!no.ok && no.code, 'pay.once');
-    assert.deepEqual(grantProduct(a, starter, T0 + 1, { seed: 1, orderedAt: T0 }), { ok: false, code: 'once' });
+    assert.deepEqual(grantProduct(a, starter, T0 + 1, { orderedAt: T0 }), { ok: false, code: 'once' });
     assert.equal(canBuyProduct(a, productById('stipend30')!, T0).ok, true, '녹봉은 몇 번이고');
   });
 

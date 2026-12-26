@@ -137,8 +137,10 @@ type RaidPage = 'title' | 'reward';
  * 막아 낸 판의 카드는 C~D 한 장이다(2026-11-26 기획자 — 두 장씩이라 장수가 너무 빨리 늘었다).
  * 전과 장은 없다 — 방어전은 전적에 안 들어간다. 나가는 길은 [농지로] 하나다(기획자 지정).
  */
-export function RaidResultScreen({ profile, banditsLeft, outcomeKind = null, error, onFarm }: {
+export function RaidResultScreen({ profile, banditsLeft, outcomeKind = null, error, passPoints = 0, onFarm }: {
   profile: PlayerProfile;
+  /** 이 판으로 오른 출정록 점수 */
+  passPoints?: number;
   banditsLeft: number;
   /** 판이 끝난 방식 — 막아 냈으면 사유 줄(적 전멸 · 적 King 격퇴). 도적에게도 두목(King)이 있다 */
   outcomeKind?: string | null;
@@ -155,7 +157,7 @@ export function RaidResultScreen({ profile, banditsLeft, outcomeKind = null, err
   const pages: readonly RaidPage[] = hasRewards(given) ? ['title', 'reward'] : ['title'];
 
   const render = (page: RaidPage): ResultSheet => {
-    if (page === 'reward') return rewardSheet(given!);
+    if (page === 'reward') return rewardSheet(given!, null, passPoints);
     // 막아 낸 판의 사유는 넷 중 하나일 때만(그 밖 — 시간 상한의 HP 합 판정 · 정산 오류로 판을 모름 — 은 줄째 없다, 2026-11-26 기획자)
     // 진 판(약탈당함 · 항복)은 사유 줄이 없다 — 약탈 줄이 남는다. 물러간 판(무승부)만 「도적떼가 물러갔다」 (2026-11-26 기획자)
     const why = won ? winWhy(outcomeKind) : status === 'drawn' ? t('raid.result.drawn') : null;

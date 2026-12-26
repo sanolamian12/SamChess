@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { ITEMS, itemById } from '@samchess/data';
 import { apply, createBattle, validate } from '../src/battle.ts';
 import { advanceTime } from '../src/battle.ts';
-import { findStatus, forecastAttack, hasStatus, legalTargetsFor, resolveAttack } from '../src/state.ts';
+import { controllingSide, findStatus, forecastAttack, hasStatus, legalTargetsFor, resolveAttack } from '../src/state.ts';
 import { tacticMpCost } from '../src/effects.ts';
 import { usableItemOf } from '../src/held.ts';
 import type {
@@ -408,4 +408,71 @@ test('손자병법서를 쓰고 시간이 흐르면 만료 이벤트가 온다',
   assert.ok(s.time > 290, `시간이 290을 넘겨야 한다 — 지금 ${s.time}`);
   assert.equal(hasStatus(s.units[U('P1-King')]!, 'itemIncomingHalf'), false, '290이 지나면 풀린다');
   assert.ok(itemById.get(SON));
+});
+
+// ── 시즌 아이템의 엔진 새것 (2026-12-26) ────────────────────────
+
+/** 유비 자리에 이명(여자)을 앉힌 판 */
+function lady(held: string): BattleState {
+  const t = fight(held);
+  Object.assign(t.units[U('P1-King')]!, { officer: 'i-myeong' });
+  return giveControl(t, U('P1-King'));
+}
+
+test('연애편지 — 여자 장수만 쓴다', () => {
+  assert.equal(reason(giveControl(fight('love-letter'), U('P1-King')), 'P1', U('P2-King')), '쓸 수 있는 아이템이 없다');
+  assert.equal(reason(lady('love-letter'), 'P1', U('P2-King')), '');
+});
+
+test('연애편지 — 하루가 지나면 풀리고, 그 안에는 차례를 써도 안 풀린다', () => {
+  const cast = apply(lady('love-letter'), 'P1', { t: 'useItem', target: U('P2-King') }).state;
+  const until = cast.units[U('P2-King')]!.control!.until!;
+  assert.equal(until, cast.time + 90);
+  // 하루 안에 차례가 두 번 오게 한다
+  let s = structuredClone(cast);
+  for (const u of Object.values(s.units)) u.wt = 400;
+  s = apply(s, 'P1', { t: 'endTurn' }).state;
+  for (let i = 0; i < 2; i++) {
+    s = structuredClone(s);
+    s.units[U('P2-King')]!.wt = 5;
+    s = advanceTime(s).state;
+    assert.equal(s.activeUnit, U('P2-King'));
+    assert.ok(validate(s, 'P1', { t: 'endTurn' }).ok, '내가 조종한다');
+    s = apply(s, 'P1', { t: 'endTurn' }).state;
+    assert.ok(s.units[U('P2-King')]!.control, `${i + 1}번째 차례 뒤에도 조종 중`);
+  }
+  const events: BattleEvent[] = [];
+  while (s.time < until) { const r = advanceTime(s); s = r.state; events.push(...r.events); if (s.phase === 'control') s = apply(s, controllingSide(s, s.units[s.activeUnit!]!), { t: 'endTurn' }).state; }
+  assert.equal(s.units[U('P2-King')]!.control, undefined);
+  assert.ok(events.some((e) => e.e === 'controlChanged' && e.unit === U('P2-King') && e.by === null));
+});
+
+test('장미 꽃다발 — 여자 아군에게만', () => {
+  const s = giveControl(fight('rose-bouquet'), U('P1-King'));
+  assert.equal(reason(s, 'P1', U('P1-Rock')), '여자 장수만 대상으로 삼는다');
+  Object.assign(s.units[U('P1-Rock')]!, { officer: 'chuk-yung' });
+  assert.equal(reason(s, 'P1', U('P1-Rock')), '');
+});
+
+test('야구공 — 네 칸 줄 위의 적 · 앞이 막히면 못 던진다 · 결정타', () => {
+  const s = giveControl(fight('baseball'), U('P1-King'));
+  const foe = s.units[U('P2-King')]!;
+  foe.pos = { x: 10, y: 6 };
+  assert.equal(reason(s, 'P1', foe.id), '');
+  s.units[U('P1-Rock')]!.pos = { x: 10, y: 8 };
+  assert.equal(reason(s, 'P1', foe.id), '앞이 막혀 있다');
+  s.units[U('P1-Rock')]!.pos = { x: 11, y: 10 };
+  foe.pos = { x: 11, y: 9 };
+  assert.equal(reason(s, 'P1', foe.id), '4방향 4칸 이내여야 한다');
+  foe.pos = { x: 10, y: 5 };
+  assert.equal(reason(s, 'P1', foe.id), '4방향 4칸 이내여야 한다');
+  foe.pos = { x: 10, y: 6 };
+  const hit = apply(s, 'P1', { t: 'useItem', target: foe.id }).events.find((e) => e.e === 'attacked');
+  assert.ok(hit?.e === 'attacked' && hit.critical);
+});
+
+test('백파이프 — 둘레의 적 전원만 늦춘다', () => {
+  const s = apply(giveControl(fight('bagpipes'), U('P1-King')), 'P1', { t: 'useItem' }).state;
+  assert.deepEqual(s.units[U('P2-King')]!.wtModifiers, [{ delta: 15, turnsLeft: 1 }]);
+  assert.ok(!s.units[U('P2-Bishop')]!.wtModifiers?.length && !s.units[U('P1-Rock')]!.wtModifiers?.length);
 });

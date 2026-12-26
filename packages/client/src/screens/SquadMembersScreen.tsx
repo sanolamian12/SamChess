@@ -40,6 +40,7 @@
 import { HomeContext, PlaceBar } from './PlaceBar.tsx';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { itemById, officerById } from '@samchess/data';
+import { itemImage } from './itemText.ts';
 import type { ItemData } from '@samchess/data';
 import {
   PIECE_TYPES, canCarryItem, carriedCount, carryItem, firstSquadPending,
@@ -688,7 +689,7 @@ export function HeldArt({ id }: { id: string }): React.JSX.Element | null {
   return (
     <>
       <BlinkGlow tone={forged ? equipBlink(item.unlockLevel) : itemBlink(item.unlockLevel)} className="held-glow" />
-      <img src={forged ? `blacksmith/${id}.png` : `market-items/${id}.png`} alt="" />
+      <img src={itemImage(item)} alt="" />
     </>
   );
 }

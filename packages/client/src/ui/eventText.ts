@@ -19,7 +19,7 @@
  */
 
 import type { BattleEvent, BattleState, StatusId, UnitId, Vec2 } from '@samchess/rules';
-import { combatantById, marketItemById, skillById, tacticById } from '@samchess/data';
+import { combatantById, itemById, skillById, tacticById } from '@samchess/data';
 import { currentLang, t } from '../i18n/index.ts';
 import {
   armyName, outcomeLabel, statusDesc, statusKind, statusLabel, terrainLabel,
@@ -232,7 +232,7 @@ export function describeEvents(state: BattleState, events: readonly BattleEvent[
        */
       case 'itemUsed': {
         const who = subj(name(ev.unit));
-        const def = marketItemById.get(ev.item);
+        const def = itemById.get(ev.item);
         const label = quoted(def ? pickMarketItemName(def) : ev.item, '을를');
         const effects = collectEffects(state, events, i + 1, name);
         const target = effects.targets[0];

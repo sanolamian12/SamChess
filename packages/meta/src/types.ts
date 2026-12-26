@@ -535,6 +535,8 @@ export interface PassState {
   paid: number[];
   /** 패스를 산 시각 — 없으면 무료 길만 */
   boughtAt?: number;
+  /** 시즌이 닫힌 뒤 못 받은 유료 칸을 우편으로 보냈다 — 한 번만의 고리(`closePass`) */
+  closed?: true;
 }
 
 /** 시대 카드 지정권 하나 — 그 시즌의 시대 명단에서 그 등급을 고른다 */

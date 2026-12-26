@@ -21,6 +21,7 @@ import { activeProvider, isFake } from './config.ts';
 import { fakeCheckoutPage } from './fake.ts';
 import { settleOrder } from './grant.ts';
 import { getProfile } from '../profileStore.ts';
+import { sendPassClose } from '../passCloseMail.ts';
 import type { SettleOutcome } from './grant.ts';
 import { clearOpenOrders } from './openOrders.ts';
 import { failOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
@@ -71,6 +72,8 @@ export function registerPayRoutes(root: FastifyInstance): void {
     // 새로 연다(2026-12-26, `openOrders.ts`). 보조일 뿐이다 — 그래도 둘이 다 결제되면 두 번째 지급이 거절되어 `failed once`(`grant.ts`)
     const once = product.kind === 'starter' || product.kind === 'pass';
     const cleared = !once || await clearOpenOrders(user.uid, product.kind, provider);
+    // 지난 시즌의 못 받은 유료 칸이 남아 있으면 먼저 보낸다(`passCloseMail.ts`) — 새 패스가 그 기록을 덮는다
+    if (product.kind === 'pass') await sendPassClose(user.uid, Date.now());
     // 앞 창을 닫으려는 순간 이미 결제돼 지급됐을 수 있다 — 살 수 있는지는 정리한 **뒤에** 본다
     const profile = await getProfile(user.uid);
     if (!profile) return reply.code(404).send({ error: 'no profile' });

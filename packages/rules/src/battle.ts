@@ -313,6 +313,7 @@ export function createBattle(config: BattleConfig): BattleState {
 
 type Tick =
   | { at: Time; prio: 0; wt: number; unit: UnitState; status: ActiveStatus }        // 지속시간 만료
+  | { at: Time; prio: 0; wt: number; unit: UnitState; control: true }               // 시간제 조종이 풀린다(연애편지)
   | { at: Time; prio: 1; wt: number; unit: UnitState; status: ActiveStatus }        // DoT
   | { at: Time; prio: 2; wt: number; tile: TerrainTile }                            // 지형
   | { at: Time; prio: 3; wt: number }                                               // SP 충전
@@ -333,6 +334,9 @@ function collectTicks(state: BattleState, target: Time): Tick[] {
   const ticks: Tick[] = [];
 
   for (const u of aliveUnits(state)) {
+    if (u.control?.until !== undefined && u.control.until <= target) {
+      ticks.push({ at: Math.max(u.control.until, state.time), prio: 0, wt: u.wt, unit: u, control: true });
+    }
     for (const st of u.statuses) {
       if (st.expiresAt !== undefined && st.expiresAt <= target) {
         ticks.push({ at: Math.max(st.expiresAt, state.time), prio: 0, wt: u.wt, unit: u, status: st });
@@ -389,6 +393,13 @@ function dotAmount(unit: UnitState, st: ActiveStatus): number {
 function applyTick(state: BattleState, tick: Tick, events: BattleEvent[]): void {
   switch (tick.prio) {
     case 0:
+      if ('control' in tick) {
+        // 그 사이 다른 조종으로 바뀌었으면(시각이 없다 · 더 늦다) 건드리지 않는다
+        if (!tick.unit.alive || tick.unit.control?.until === undefined || tick.unit.control.until > tick.at) return;
+        delete tick.unit.control;
+        events.push({ e: 'controlChanged', unit: tick.unit.id, by: null });
+        return;
+      }
       if (tick.unit.alive) removeStatus(tick.unit, tick.status, events);
       return;
     case 1:
@@ -584,7 +595,7 @@ function endTurn(state: BattleState, events: BattleEvent[], forceWt?: Time): voi
   if (!unit) return;
 
   // 「삼고초려」로 걸린 영구 조종(uses === null)은 턴을 써도 풀리지 않는다
-  if (unit.control && unit.control.uses !== null) {
+  if (unit.control && unit.control.uses !== null && unit.control.until === undefined) {
     unit.control.uses -= 1;
     if (unit.control.uses <= 0) {
       delete unit.control;

@@ -114,10 +114,10 @@ export const PAY_CHECKOUT_MINUTES = 30;
 /**
  * **상품을 계정에 넣는다** — 결제가 확정된 주문 하나에 한 번. 순수 함수다(같은 트랜잭션의 주문 상태는 서버가 바꾼다).
  * 파는 종류가 아니면 던진다 — 표에 없는 상품이 결제됐다는 것은 서버 쪽 잘못이고, 던지면 지급이 되감겨 주문이 그대로 남는다(관리자가 본다).
- * `seed`는 패스의 전투 아이템 칸이 쓴다(서버가 만든다). `orderedAt`은 주문을 만든 시각 — 패스는 **그때의 시즌**에만 준다.
+ * `orderedAt`은 주문을 만든 시각 — 패스는 **그때의 시즌**에만 준다.
  */
 export function grantProduct(
-  profile: PlayerProfile, product: Product, nowMs: number, order: { seed: number; orderedAt: number },
+  profile: PlayerProfile, product: Product, nowMs: number, order: { orderedAt: number },
 ): GrantResult {
   switch (product.kind) {
     case 'gold':
@@ -133,7 +133,7 @@ export function grantProduct(
       const season = seasonAt(nowMs);
       if (!season || seasonAt(order.orderedAt)?.id !== season.id) return { ok: false, code: 'passClosed' };
       if (!canOpenPass(profile, nowMs).ok) return { ok: false, code: 'passOnce' };
-      return { ok: true, profile: openPass(profile, order.seed, nowMs).profile };
+      return { ok: true, profile: openPass(profile, nowMs).profile };
     }
     default:
       throw new Error(`아직 팔지 않는 상품 종류다 — ${product.kind} (${product.id})`);

@@ -14,7 +14,7 @@
  * **전투력(`rosterPower`)은 이것을 안 본다** — 실측 상수라 넣으면 매칭 상대까지 흔들린다(확정 사항).
  */
 
-import { itemById } from '@samchess/data';
+import { FEMALE_OFFICERS, itemById } from '@samchess/data';
 import type { ItemData, ItemPassive } from '@samchess/data';
 import type { UnitState } from './types.ts';
 
@@ -56,6 +56,8 @@ export function usableItemOf(unit: UnitState): ItemData | undefined {
    * (「패시브는 `effects`가 없다」)가 지킨다.
    */
   if (item?.kind !== 'active') return undefined;
+  // 쓰는 사람을 가리는 아이템(연애편지 — 여자 장수만, 2026-12-26). 들 수는 있고 쓸 수만 없다
+  if (item.usableBy === 'female' && !FEMALE_OFFICERS.has(unit.officer)) return undefined;
   // 효과가 비었으면 **쓸 수 없는 것으로 본다** — 데이터가 그런 꼴이면 판이
   // 터지는 것보다 단추가 안 켜지는 편이 낫다(`heldEffectOf`가 모르는 id를
   // 빈 값으로 두는 것과 같은 결). Active가 전부 효과를 갖는 것은 추출기(`build_item`)와 회귀가 고정한다.

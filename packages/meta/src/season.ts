@@ -182,6 +182,26 @@ export function nextSeason(ms: number): Season {
   for (let y = from; ; y++) for (const s of seasonsOfYear(y)) if (s.openAt > ms) return s;
 }
 
+// ── 이벤트 창 ────────────────────────────────────────────────
+
+/**
+ * **이벤트 창의 장** (결정 31) — 정해진 시즌은 시즌 표만 읽으니 서버가 보낼 것이 없다. 앞이 첫 장이다.
+ * `now` 이번 시즌 · `next` 쉼 동안의 다음 시즌 · `first` 첫 시즌 전의 예고 · `sports` 대회 해의 스포츠 시즌 알림(그 시즌이 닫힐 때까지, 이미 첫 장이면 안 겹친다)
+ */
+export interface EventCard { kind: 'now' | 'next' | 'first' | 'sports'; season: Season }
+/** 「새 장인가」를 세는 이름 — 예고로 본 시즌도 열리면 새 장이다 */
+export const eventCardKey = (c: EventCard): string => `${c.kind}:${c.season.id}`;
+
+export function eventCards(nowMs: number): EventCard[] {
+  const open = seasonAt(nowMs);
+  const main: EventCard = open ? { kind: 'now', season: open } : (() => {
+    const season = nextSeason(nowMs);
+    return { kind: season.year === SEASON_LAUNCH.year && season.slot === SEASON_LAUNCH.slot ? 'first' : 'next', season };
+  })();
+  const sports = seasonById(`${new Date(nowMs).getUTCFullYear()}-sports`);
+  return sports && sports.id !== main.season.id && nowMs < sports.closeAt ? [main, { kind: 'sports', season: sports }] : [main];
+}
+
 // ── 의상 ─────────────────────────────────────────────────────
 
 /**

@@ -82,6 +82,7 @@ import { useGuideGift } from './useGuideGift.ts';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
+import { PassSeal } from './PassSeal.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { GameIcon } from './GameIcon.tsx';
 import { CityRenameButton } from './CityRename.tsx';
@@ -291,10 +292,12 @@ export interface MainRaid {
   onFight: () => void;
 }
 
-export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onReset, onDeleteCity, initialView, lost = false, raid, forge, academy, war }: {
+export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onPass, onReset, onDeleteCity, initialView, lost = false, raid, forge, academy, war }: {
   profile: PlayerProfile;
   /** 서버가 고친 계정으로 갈아 끼운다 — 우편 받기 뒤 */
   onChange: (next: PlayerProfile) => void;
+  /** 출정록 인장 */
+  onPass: () => void;
   onGo: (place: PlaceId) => void;
   /** 산 너머 건물 넷 — 안 지었어도 간다, 그 화면 자신이 상태를 말한다 (트랙 11h) */
   onBuilding: (building: ExtBuildingId) => void;
@@ -582,6 +585,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onR
           {/* 이름 바로 오른쪽 — [이름 변경] 둥근 배지(2026-11-19 기획자, 궁궐 현황판에서 옮겼다) */}
           <CityRenameButton profile={profile} onChange={onChange} />
         </div>
+        <PassSeal profile={profile} onOpen={onPass} />
         {/* 통계 2 × 2와 [토벌]이 한 줄 — 단추는 줄 오른쪽 끝, 도시 Lv 줄에 높이를 맞춘다 (2026-11-20 기획자 — 옛 자리는 이름 오른쪽).
             금빛 두루마리이고, 전투가 걸려 있으면(`fighting`) 같은 판의 [전투 재개]다 */}
         <div className="city-row">

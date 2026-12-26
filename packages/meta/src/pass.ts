@@ -2,26 +2,26 @@
  * **시즌 패스 「출정록」 — 칸 스물 · 받기 · 사기 · 지정권** (2026-12-26, 수익 모델 트랙 ⑥ — 결정 17 · 34, `Design/시즌패스_기획.html` §4).
  *
  * 점수(`passScore.ts`)가 칸에 닿으면 무료 길 · 유료 길의 보상을 받는다. 유료 길은 패스를 산 사람만 — 점수는 사기 전에도 쌓이고,
- * 사는 순간 닿아 있는 유료 칸을 한꺼번에 받는다. **시즌이 닫히면 안 받은 칸은 사라진다**(지정권은 남는다).
+ * 사는 순간 닿아 있는 유료 칸을 한꺼번에 받는다. **시즌이 닫히면 안 받은 무료 칸은 사라지고, 산 사람의 유료 칸은 우편으로 간다**(`closePass`, 결정 35).
  *
  * **자리가 없으면 받기를 미룬다** — 보관함이 찼으면 아이템 칸, 궁궐이 만석이면 새 장수 칸. 받은 것으로 적지 않으므로 비우고 다시 누르면 된다.
  *
  * 시대 카드 칸은 후보가 하나면 바로 카드, 둘 이상이면 **지정권**(시즌이 적힌다)이다. 지정권은 시즌이 지나도 남아 그 시즌의 명단에서 고르지만,
  * 의상은 **권의 시즌이 지금 열린 시즌일 때만** 연다(결정 18).
  *
- * 순수 함수다 — 시각 · 시드(유료 전투 아이템 무작위)는 서버가 넣는다.
+ * **무작위는 없다**(결정 34 · 35) — 끝 칸도 유료 전투 아이템 넷도 시즌마다 정해져 있다. 순수 함수다 — 시각은 서버가 넣는다.
  */
-import { ITEMS, seasonItemOf } from '@samchess/data';
+import { ITEMS, equipmentById, seasonItemOf } from '@samchess/data';
 import type { ItemData, SeasonItemTier } from '@samchess/data';
-import { hash32 } from '@samchess/rules';
 import type { Grade, OfficerId } from '@samchess/rules';
 import { grainCap } from './city.ts';
+import type { MailReward } from './mail.ts';
 import { marketCapacity, marketOwnedCount, putInStore } from './market.ts';
 import { gainCard, poolSeatsFree } from './profile.ts';
 import { rejectWith } from './reject.ts';
-import { ERA_ROSTERS, VALENTINE_FREE_C, VALENTINE_PAID_B, seasonAt, seasonById } from './season.ts';
+import { ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, VALENTINE_FREE_C, VALENTINE_PAID_B, seasonAt, seasonById } from './season.ts';
 import type { Season } from './season.ts';
-import { passAt } from './passScore.ts';
+import { passAt, passOwed } from './passScore.ts';
 import type { MetaResult, PassState, PassTicket, PlayerProfile, ReasonParams } from './types.ts';
 
 /** 금화로 사는 값 — 달러 값은 상품 표(`payment.ts`의 `pass`) */
@@ -38,16 +38,16 @@ export type PassReward =
   | { kind: 'materials'; count: number }
   | { kind: 'wire'; count: number }
   | { kind: 'seasonItem'; tier: SeasonItemTier }
-  /** 유료 전투 아이템 — `PASS_BATTLE_ITEMS` 중 하나(같은 확률) */
-  | { kind: 'battleItem' }
+  /** 유료 전투 아이템 — 시즌마다 정해져 있다(`passBattleItem`) */
+  | { kind: 'battleItem'; item: string }
   /** 시대 카드 지정권 — 그 시대 그 등급에서 고른다 */
   | { kind: 'ticket'; grade: EraGrade }
   /** 정해진 장수의 카드 한 장 — 끝 칸 · 밸런타인 고정 칸 · 후보가 하나뿐인 시대 카드 */
   | { kind: 'officer'; officer: OfficerId };
 
-type Row = Exclude<PassReward, { kind: 'officer' }> | { kind: 'finale' };
+type Row = Exclude<PassReward, { kind: 'officer' | 'battleItem' }> | { kind: 'finale' } | { kind: 'battle' };
 const G: Row = { kind: 'grainMax' };
-const F: Row = { kind: 'battleItem' };
+const F: Row = { kind: 'battle' };
 const M = (count: number): Row => ({ kind: 'materials', count });
 const W = (count: number): Row => ({ kind: 'wire', count });
 const I = (tier: SeasonItemTier): Row => ({ kind: 'seasonItem', tier });
@@ -66,11 +66,24 @@ export const PASS_FINALE_SLOT = 17;
 
 /** 유료 전투 아이템 후보 — 장터 · 대장간의 Lv3 ~ 5 열여덟. 이용자의 건물 레벨과 무관 */
 export const PASS_BATTLE_ITEMS: readonly ItemData[] = ITEMS.filter((x) => x.unlockLevel >= 3);
+const battleTier = (level: number): readonly ItemData[] => PASS_BATTLE_ITEMS.filter((x) => x.unlockLevel === level);
+
+/**
+ * **유료 전투 아이템 넷은 시즌마다 미리 정해져 있다** (결정 35 — 유료 패스 안의 무작위를 걷었다). 4칸 Lv3 · 9 · 14칸 Lv4 · 19칸 Lv5로 뒤로 갈수록 좋고,
+ * 시즌마다 각 레벨의 여섯을 하나씩 돈다. 한 해가 일곱 시즌이라 같은 갈래도 해마다 다른 넷이다.
+ */
+function passBattleItem(season: Pick<Season, 'year' | 'slot'>, slot: number): string {
+  const n = (season.year - SEASON_LAUNCH.year) * SEASON_SLOTS + season.slot - SEASON_LAUNCH.slot;
+  const [level, shift] = slot === 4 ? [3, 0] : slot === 9 ? [4, 0] : slot === 14 ? [4, 3] : [5, 0];
+  const list = battleTier(level);
+  return list[(n + shift) % list.length]!.id;
+}
 
 /** 그 시즌 그 칸의 보상 — 시즌마다 갈리는 것(끝 칸 · 밸런타인 고정 칸 · 후보가 하나뿐인 시대 카드)을 푼다. 화면 · 관리자도 이것을 읽는다 */
 export function passRewardOf(season: Season, slot: number, track: PassTrack): PassReward {
   const row = TABLE[slot - 1]![track === 'free' ? 0 : 1];
   if (row.kind === 'finale') return { kind: 'officer', officer: season.finale };
+  if (row.kind === 'battle') return { kind: 'battleItem', item: passBattleItem(season, slot) };
   if (row.kind !== 'ticket') return row;
   if (season.skin === 'valentine') {
     if (slot === 7 && track === 'free') return { kind: 'officer', officer: VALENTINE_FREE_C };
@@ -130,9 +143,9 @@ export interface PassGot {
   grain?: number;
 }
 
-/** 칸 하나를 받는다. 거부는 던진다. `seed`는 전투 아이템 칸에만 쓰인다 — 서버가 만든다 */
+/** 칸 하나를 받는다. 거부는 던진다 */
 export function claimPass(
-  profile: PlayerProfile, slot: number, track: PassTrack, seed: number, nowMs: number,
+  profile: PlayerProfile, slot: number, track: PassTrack, nowMs: number,
 ): { profile: PlayerProfile; got: PassGot } {
   const ok = canClaimPass(profile, slot, track, nowMs);
   if (!ok.ok) rejectWith(ok);
@@ -151,7 +164,7 @@ export function claimPass(
     case 'materials': next = { ...next, materials: next.materials + reward.count }; break;
     case 'wire': next = { ...next, raidWire: (next.raidWire ?? 0) + reward.count }; break;
     case 'seasonItem': got.item = seasonItemOf(season.skin, reward.tier).id; break;
-    case 'battleItem': got.item = PASS_BATTLE_ITEMS[hash32(seed, slot) % PASS_BATTLE_ITEMS.length]!.id; break;
+    case 'battleItem': got.item = reward.item; break;
     case 'ticket': next = { ...next, passTickets: [...(next.passTickets ?? []), { season: season.id, grade: reward.grade }] }; break;
     case 'officer': next = gainCard(next, reward.officer, 1, nowMs); break;
   }
@@ -169,7 +182,7 @@ export function canOpenPass(profile: PlayerProfile, nowMs: number): MetaResult {
 }
 
 /** 패스를 연다 + 닿은 유료 칸을 한꺼번에 — 금화 · 결제 두 길이 함께 부른다. 거부는 던진다 */
-export function openPass(profile: PlayerProfile, seed: number, nowMs: number): { profile: PlayerProfile; got: PassGot[] } {
+export function openPass(profile: PlayerProfile, nowMs: number): { profile: PlayerProfile; got: PassGot[] } {
   const ok = canOpenPass(profile, nowMs);
   if (!ok.ok) rejectWith(ok);
   const pass: PassState = { ...passAt(profile, nowMs)!, boughtAt: Math.floor(nowMs) };
@@ -178,7 +191,7 @@ export function openPass(profile: PlayerProfile, seed: number, nowMs: number): {
   // 자리가 없어 못 받은 칸은 안 받은 채로 남는다 — 비우고 다시 누르면 된다
   for (let slot = 1; slot <= PASS_SLOTS; slot++) {
     if (!canClaimPass(next, slot, 'paid', nowMs).ok) continue;
-    const r = claimPass(next, slot, 'paid', seed, nowMs);
+    const r = claimPass(next, slot, 'paid', nowMs);
     next = r.profile;
     got.push(r.got);
   }
@@ -192,10 +205,52 @@ export function canBuyPassWithGold(profile: PlayerProfile, nowMs: number): MetaR
     : fail(`금화가 모자랍니다 (${profile.gold}/${PASS_GOLD})`, 'market.notEnoughGold', { have: profile.gold, need: PASS_GOLD });
 }
 
-export function buyPassWithGold(profile: PlayerProfile, seed: number, nowMs: number): { profile: PlayerProfile; got: PassGot[] } {
+export function buyPassWithGold(profile: PlayerProfile, nowMs: number): { profile: PlayerProfile; got: PassGot[] } {
   const ok = canBuyPassWithGold(profile, nowMs);
   if (!ok.ok) rejectWith(ok);
-  return openPass({ ...profile, gold: profile.gold - PASS_GOLD }, seed, nowMs);
+  return openPass({ ...profile, gold: profile.gold - PASS_GOLD }, nowMs);
+}
+
+// ── 닫힌 뒤 ──────────────────────────────────────────────────
+
+/**
+ * **시즌이 닫힐 때 못 받은 유료 칸** (결정 35 — 돈 낸 보상이 사라지지 않게). 닿았는데 안 받은 유료 칸을 우편의 보상으로 옮긴다.
+ *
+ * 우편은 **갈래마다 한 통**이다 — 우편은 담긴 것을 한꺼번에 받으므로, 한 통에 섞으면 궁궐이 만석인 사람이 아이템까지 못 받는다.
+ * 지정권은 자리를 안 먹으므로 우편이 아니라 곧장 계정에 넣는다. 군량 MAX는 지금 창고 상한만큼 — 받을 때 넘치는 몫은 우편의 규칙대로 버린다.
+ * `closed`를 적으므로 한 번뿐이다. 할 일이 없으면(안 샀다 · 아직 안 닫혔다 · 이미 했다) `null`.
+ */
+export function closePass(profile: PlayerProfile, nowMs: number): { profile: PlayerProfile; mails: MailReward[][] } | null {
+  if (!passOwed(profile, nowMs)) return null;
+  const pass = profile.pass!;
+  const season = seasonById(pass.season)!;
+  const officers: MailReward[] = [], items: MailReward[] = [], goods: MailReward[] = [];
+  const tickets: PassTicket[] = [];
+  const count = { grain: 0, materials: 0, wire: 0 };
+  const held = new Map<string, number>();
+  for (let slot = 1; slot <= passReached(season, pass.points); slot++) {
+    if (pass.paid.includes(slot)) continue;
+    const r = passRewardOf(season, slot, 'paid');
+    switch (r.kind) {
+      case 'grainMax': count.grain = grainCap(profile); break;
+      case 'materials': case 'wire': count[r.kind] += r.count; break;
+      case 'ticket': tickets.push({ season: season.id, grade: r.grade }); break;
+      case 'officer': officers.push({ kind: 'cards', officer: r.officer, delta: 1 }); break;
+      case 'seasonItem': case 'battleItem': {
+        const id = r.kind === 'battleItem' ? r.item : seasonItemOf(season.skin, r.tier).id;
+        held.set(id, (held.get(id) ?? 0) + 1);
+      }
+    }
+  }
+  for (const [id, n] of held) items.push(equipmentById.has(id) ? { kind: 'equipmentGrant', equipmentId: id, count: n } : { kind: 'item', item: id, delta: n });
+  for (const kind of ['grain', 'materials', 'wire'] as const) if (count[kind] > 0) goods.push({ kind, delta: count[kind] });
+  return {
+    profile: {
+      ...profile, pass: { ...pass, closed: true },
+      ...(tickets.length > 0 ? { passTickets: [...(profile.passTickets ?? []), ...tickets] } : {}),
+    },
+    mails: [officers, items, goods].filter((m) => m.length > 0),
+  };
 }
 
 // ── 지정권 ───────────────────────────────────────────────────

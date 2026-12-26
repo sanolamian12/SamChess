@@ -2,7 +2,7 @@
  * 머리 줄의 우편함 · 사용 안내 — **기어 옆에 늘 떠 있다** (2026-10-23 기획자 지정 — 그 전에는 메인 화면에만 있었다)
  *
  * ```
- *                    [방어 기록] [우편] [안내] [기어]   ← 맨 윗줄은 단추만 (2026-12-17 기획자)
+ *           [이벤트] [방어 기록] [우편] [안내] [기어]   ← 맨 윗줄은 단추만 (2026-12-17 기획자)
  *  만인의 삼국지
  * ```
  *
@@ -14,7 +14,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, garrisonOf, guideShelves, markGuideSeen, pendingGuide, tallyUnseen } from '@samchess/meta';
+import { DEFENSE_PAGE_SIZE, GUIDE_GIFT_KINDS, eventCardKey, eventCards, garrisonOf, guideShelves, markGuideSeen, pendingGuide, tallyUnseen } from '@samchess/meta';
 import type { DefenseReplayData, DefenseRow, DefenseUnseen, GuideChapter, GuideId, PlayerProfile } from '@samchess/meta';
 import type { Side } from '@samchess/rules';
 import { loadMail } from '../meta/mail.ts';
@@ -23,6 +23,7 @@ import { fetchDefense, markDefenseSeen } from '../meta/defense.ts';
 import type { DefenseBook } from '../meta/defense.ts';
 import { t } from '../i18n/index.ts';
 import { DefenseModal } from './DefenseModal.tsx';
+import { EventModal, markEventsSeen, seenEvents } from './EventModal.tsx';
 import { MailModal } from './MailModal.tsx';
 import { GuideReplay, Steward } from './Steward.tsx';
 import { guideLines, guideTitle, guidesEnabled, guideTierOf } from './guideScript.ts';
@@ -44,7 +45,7 @@ function DefenseGuide({ profile, onChange, rows }: { profile: PlayerProfile; onC
   return useGuide(profile, onChange, pendingGuide(profile, 'defense', { attacks: rows.length }), 'defense', { eyes }).node;
 }
 
-export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, chapter, onReplay, children }: {
+export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, chapter, onReplay, onPass, children }: {
   profile: PlayerProfile | null;
   onChange: (next: PlayerProfile) => void;
   /** 이 화면에 단추를 세우나 — 계정이 있고 전투 · 매칭 · 결과가 아닐 때 */
@@ -57,6 +58,8 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
   chapter: GuideChapter | null;
   /** 방어 기록의 한 판을 다시 본다 — 전투 무대로 */
   onReplay: (data: DefenseReplayData, names: Record<Side, string>) => void;
+  /** 이벤트 창의 [출정록 열기] */
+  onPass: () => void;
   children: React.ReactNode;
 }): React.JSX.Element {
   const signedIn = profile !== null;
@@ -74,8 +77,15 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
   // 안내의 선물을 막 보냈으면 그 우편이 목록에 있게 (2026-12-17)
   // 하루 첫 승리의 아이템도 — 정산이 날을 적으면 그 우편이 와 있다 (2026-12-18)
   }, [signedIn, refreshKey, profile?.dailyWinDay, ...GUIDE_GIFT_KINDS.map((k) => profile?.guideGifts?.[k]?.mail)]);
+  /** 이벤트 창 (2026-12-26) — 새 장이 서면 붉은 점, 열면 이 기기에서 본 것으로 적는다. 쉼 동안에도 예고가 있어 단추는 늘 선다 */
+  const [eventOpen, setEventOpen] = useState(false);
+  const [eventSeen, setEventSeen] = useState(seenEvents);
+  const now = Date.now();
+  const cards = signedIn ? eventCards(now) : [];
+  const eventFresh = cards.filter((c) => !eventSeen.includes(eventCardKey(c))).length;
+  const openEvents = (): void => { setEventOpen(true); markEventsSeen(cards); setEventSeen(cards.map(eventCardKey)); };
   // 단추가 사라지는 화면으로 옮기면 떠 있던 팝업도 접는다
-  useEffect(() => { if (!on) { setMailOpen(false); setReplayOpen(false); } }, [on]);
+  useEffect(() => { if (!on) { setMailOpen(false); setReplayOpen(false); setEventOpen(false); } }, [on]);
   const unread = mails?.filter((m) => !m.read).length ?? 0;
 
   /**
@@ -121,6 +131,12 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
 
   const tools = on && profile ? (
     <>
+      {cards.length > 0 && (
+        <button className="head-tool" data-action="event" data-unread={eventFresh} aria-label={t('event.title')} title={t('event.title')} onClick={openEvents}>
+          <img src="ui/scroll.png" alt="" />
+          {eventFresh > 0 && <span className="head-dot" aria-hidden="true" />}
+        </button>
+      )}
       {defenseOn && (garrisoned || (book?.summary.total ?? 0) > 0) && (
         <button className="head-tool" data-action="defense" data-unread={defenseUnseen} aria-label={t('defense.title')} title={t('defense.title')} onClick={openDefense}>
           <img src="icons/defense-log.png" alt="" />
@@ -159,6 +175,9 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
           onReplay={(data, row) => { setDefenseBack(true); setDefenseOpen(false); onReplay(data, { P1: row.attackerCity, P2: row.defenderSquad }); }}
           onClose={() => setDefenseOpen(false)}
         />
+      )}
+      {profile && eventOpen && cards.length > 0 && (
+        <EventModal cards={cards} nowMs={now} onPass={() => { setEventOpen(false); onPass(); }} onClose={() => setEventOpen(false)} />
       )}
       {profile && mailOpen && (
         <MailModal
