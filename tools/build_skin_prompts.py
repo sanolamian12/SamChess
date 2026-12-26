@@ -230,7 +230,13 @@ SKINS = {
                      "a Goguryeo general's outfit: heavy lamellar armor of dark charcoal-black iron with dull gunmetal "
                      "highlights (never bright silver), " + GOGURYEO_GEAR + ", over wide trousers tied at the ankles, "
                      "but NO helmet and no cap: keep his own topknot hair exactly as in the reference, calm and cunning"),
+            # 무소속이라 신라(화랑 비단옷)였는데 원래 옷과 달라진 것이 너무 작다 — 백제 금동 찰갑, 투구 없이(12-26 기획자)
+            "사마가": ("백제 금동 찰갑(관우와 같은 재질) · 투구 없이 원래 머리 그대로",
+                     "a Baekje warrior's outfit: a silk robe with wide sleeves over light, elegant lamellar armor of polished "
+                     "gilt bronze that shines gold, but NO helmet and no cap: keep his own hair and head exactly as in the "
+                     "reference, looking wild and fierce"),
         },
+        "special_nation": {"사마가": "백제"},   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
         "official": {"side": "wei", "margin": 20, "variants": [
             (", the robe woven in bold vertical stripes of two shades of his own robe color with a layered collar",
              "쌍영총 — 세로 줄무늬 두루마기 · 겹깃"),
@@ -592,7 +598,7 @@ def main() -> int:
         if clash:
             warn.append(o["name"])
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "faction": o["faction"],
-                     "nation": nation_of(skin, o), "color": col_ko, "colorEn": col_en, "hero": hero,
+                     "nation": skin.get("special_nation", {}).get(o["name"]) or nation_of(skin, o), "color": col_ko, "colorEn": col_en, "hero": hero,
                      "bg": BACKGROUNDS[bg]["ko"], "bgCss": BACKGROUNDS[bg]["css"], "bgClash": clash,
                      "outfitKo": ko, "outfitEn": en, "face": o["name"] == skin.get("face"), "text": prompt_of(skin, en, bg)})
         if a.no_ref or (a.only and o["name"] != a.only):
