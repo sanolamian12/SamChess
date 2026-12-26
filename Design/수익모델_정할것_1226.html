@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>수익 모델 — 정할 것 (2026-12-26 ⑥-1)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:980px;margin:0 auto;padding:1.5rem 1.2rem 6rem}
+h1{font-size:1.5rem;margin:.2rem 0 .3rem}
+h2{font-size:1.15rem;margin:2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:.8rem 0}
+.card h3{margin:0 0 .4rem;font-size:1.02rem}
+.why{color:var(--sub);font-size:.9rem;margin:.2rem 0 .6rem}
+label.opt{display:block;padding:.35rem .5rem;border-radius:6px;cursor:pointer}
+label.opt:hover{background:#f6f4ef}
+label.opt input{margin-right:.45rem}
+.rec{color:var(--ok);font-weight:700;font-size:.85rem;margin-left:.3rem}
+textarea{width:100%;min-height:2.6rem;margin-top:.5rem;font:inherit;padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;resize:vertical}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:.4rem 0}
+th,td{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
+th{background:#f6f4ef}
+td.n{text-align:right}
+.note{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+.fact{background:var(--newbg);color:var(--new);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+pre{white-space:pre-wrap;background:#faf8f4;border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;font:13.5px/1.6 "Pretendard","Malgun Gothic",monospace;margin:.4rem 0}
+button{font:inherit;font-weight:700;border:0;border-radius:7px;padding:.45rem .9rem;cursor:pointer;background:var(--ok);color:#fff}
+button.ghost{background:#e8e4da;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#23211dee;color:#fff;padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:center;z-index:5}
+#bar span{font-size:.9rem}
+.who{display:inline-block;background:var(--newbg);color:var(--new);font-weight:700;border-radius:5px;padding:.05rem .45rem;font-size:.85rem}
+</style></head>
+<body><main>
+<h1>수익 모델 — 정할 것 (2026-12-26 ⑥-1)</h1>
+<p class="sub">시즌 패스 「출정록」의 규칙 · 서버 · 관리자(⑥-1)가 끝났습니다 — 화면(⑥-2)은 아직이라 게임에는 출정록이 안 보입니다. 구현하다 나온 물음 다섯과 다음 순서 둘입니다. 고르고 [고른 것 모두 복사]로 마스터 세션에 붙여 주세요.</p>
+<div class="fact">두 저장소 push 끝(본체 · 관리자). 합친 상태에서 시험 1,861건 · typecheck 둘 통과.</div>
+<h2>⑥-1이 물은 것</h2>
+<div class="card" data-q="H1 2028 밸런타인의 끝 칸">
+<h3>H1. 2028 밸런타인(2028-02-14)의 끝 칸 — 장료인가 여포인가</h3>
+<p class="why">시대는 해마다 한 칸 밀려서(결정 6), 2028-02 자리에는 <b>③ 관도</b>가 다시 섭니다(2027-04에 이어 두 번째). 그래서 결정 34대로면 관도 명단의 두 번째 S인 <b>장료</b>이고, 코드도 장료입니다. 여포(② 군웅할거)는 2028-12에 처음 섭니다. 기획 문서 §4-1과 그림 인계 §8-9에 「여포」라고 적힌 것은 <b>마스터가 셈을 잘못한 것</b>입니다.</p>
+<label class="opt"><input type="radio" name="H1" value="장료 — 문서를 고친다">장료 — 코드가 맞다. 기획 문서 · 그림 인계의 「2028-02 여포」를 장료로 고친다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H1" value="여포 — 코드를 고친다">여포 — 2028-02에 ② 군웅할거가 서도록 순환을 바꾼다(결정 6을 다시 본다)</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="H2 유료 4 · 9 · 14 · 19칸의 전투 아이템">
+<h3>H2. 유료 4 · 9 · 14 · 19칸 — 전투 아이템 18종 중 무작위</h3>
+<p class="why">유료 패스 안의 무작위를 피하려고 끝 칸을 미리 정했는데(결정 34), 이 넷은 아직 칸을 받을 때 18종 중 하나를 굴립니다. 아이템 값어치 차이는 끝 칸보다 훨씬 작지만, 규제(확률 공개 · 벨기에 · 네덜란드)는 「돈을 내고 무작위로 받는가」를 봅니다.</p>
+<label class="opt"><input type="radio" name="H2" value="시즌마다 미리 정한다">시즌 표에 시즌마다 네 칸의 아이템을 미리 적는다(끝 칸처럼 순환) — 무작위 없음<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H2" value="받는 사람이 고른다">칸을 받을 때 18종 중 하나를 고른다</label><label class="opt"><input type="radio" name="H2" value="그대로 무작위">그대로 무작위 — 확률을 화면에 공개한다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="H3 궁궐 · 보관함이 차서 못 받은 유료 칸">
+<h3>H3. 궁궐 · 보관함이 차서 못 받은 유료 칸이 시즌과 함께 사라지는 것</h3>
+<p class="why">지금은 궁궐 · 보관함이 가득 차면 그 칸(끝 칸 카드 포함)을 미뤄 두었다가, 시즌이 닫히면 없어집니다. 돈을 낸 보상이 사라지면 환불 요구 · 분쟁(지불 거절)로 이어지기 쉽습니다.</p>
+<label class="opt"><input type="radio" name="H3" value="닫힐 때 우편으로">시즌이 닫힐 때 못 받은 칸을 우편으로 보낸다(우편 기한 동안 자리를 비우고 받는다)<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H3" value="닫히기 전에 알리고 사라짐">닫히기 7일 · 1일 전 내관이 「못 받은 칸이 있다」고 알리고, 그래도 안 받으면 사라진다</label><label class="opt"><input type="radio" name="H3" value="그대로">그대로 둔다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="H4 시장 Lv1의 보관함 칸 수">
+<h3>H4. 시장 Lv1의 보관함은 몇 칸인가</h3>
+<p class="why">기획 문서는 0칸, 지금 게임은 12칸입니다. 시즌 아이템이 보관함에 들어가므로, 0칸이면 시장을 짓기 전의 계정은 시즌 아이템을 못 받습니다.</p>
+<label class="opt"><input type="radio" name="H4" value="12칸 — 게임대로">12칸 — 지금 게임대로 두고 문서를 고친다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H4" value="0칸 — 문서대로">0칸 — 문서대로, 시장을 지어야 받는다(못 받은 것은 H3대로)</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="H5 구현 세션이 정한 값">
+<h3>H5. 구현하며 정한 값 다섯</h3>
+<p class="why"></p><table><tr><th>값</th><th>지금</th></tr><tr><td>컬렉션 완성 점수</td><td>30 / <b>50 / 100 / 150</b> / 250 — 가운데 셋은 구현 세션이 정함</td></tr><tr><td>칸 점수 반올림</td><td>마지막에 한 번만</td></tr><tr><td>이명(밸런타인 손님 C급)</td><td>밸런타인 옷이 있는 것으로</td></tr><tr><td>달러 결제창을 연 뒤</td><td>30분 동안 새 패스 주문 · 금화 구매를 막음. 그래도 둘 다 결제되거나 시즌이 닫힌 뒤 결제되면 환불 대상으로 표시</td></tr><tr><td>다른 언어의 이름</td><td>우선 「시즌 패스」(한국어만 「출정록」)</td></tr></table>
+<label class="opt"><input type="radio" name="H5" value="다섯 다 그대로">다섯 다 그대로<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H5" value="고칠 것이 있다">고칠 것이 있다 — 의견 칸에 적는다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<h2>다음 순서</h2>
+<div class="card" data-q="H6 ⑥-2를 어디서">
+<h3>H6. ⑥-2(화면 · 이벤트 창 · 엔진 새것)를 어디서 하나</h3>
+<p class="why">⑥-1 세션이 기다리고 있습니다. 규칙 · 서버를 짠 맥락을 그대로 들고 있어서 이어 가면 빠릅니다. 다만 대화가 길어지면 맥락이 접히는데, 그래도 기록(history/2026-12-26c)에 ⑥-2 할 일이 다 적혀 있습니다.</p>
+<label class="opt"><input type="radio" name="H6" value="같은 세션에서 잇는다">⑥-1 세션에서 그대로 잇는다<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H6" value="새 세션">새 세션을 띄운다(기록을 읽고 시작)</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="H7 ③-2(Stripe 진짜 왕복)를 언제">
+<h3>H7. ③-2 Stripe 진짜 왕복을 언제 하나</h3>
+<p class="why">시험 키가 들어와 ③-2를 띄울 수 있습니다. 결제 코드를 ⑥과 함께 고칠 수 있어 <b>동시에는 안 돌립니다</b>. ③-2는 짧습니다(금화 · 녹봉 · 명장 초빙을 시험 카드로 한 번씩 · 확인 여섯). 패스의 달러 결제(US$6.99)도 같은 길이라, 먼저 해 두면 ⑥-2가 진짜 결제창 위에서 화면을 맞출 수 있습니다.</p>
+<label class="opt"><input type="radio" name="H7" value="③-2 먼저, 그다음 ⑥-2">③-2를 먼저(짧게), 끝나면 ⑥-2<span class="rec">추천</span></label><label class="opt"><input type="radio" name="H7" value="⑥-2 먼저">⑥-2를 먼저, ③-2는 ⑥이 끝난 뒤</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="그 밖의 의견">
+<h3>그 밖의 의견</h3>
+<p class="why"></p>
+
+<textarea placeholder="의견"></textarea></div>
+
+</main>
+<div id="bar"><span id="cnt">고른 것 0 / 7</span><button id="copyAll" type="button">고른 것 모두 복사</button><button id="clr" class="ghost" type="button">지우기</button></div>
+<script>
+(() => {
+  const KEY = 'samchess-rev-decide-1226';
+  const cards = [...document.querySelectorAll('.card[data-q]')];
+  const save = () => {
+    const st = cards.map(c => ({ r: (c.querySelector('input:checked') || {}).value || '', t: c.querySelector('textarea').value }));
+    localStorage.setItem(KEY, JSON.stringify(st)); count();
+  };
+  const count = () => {
+    const n = cards.filter(c => c.querySelector('input:checked')).length;
+    document.getElementById('cnt').textContent = `고른 것 ${n} / 7`;
+  };
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || '[]');
+    cards.forEach((c, i) => { const s = st[i]; if (!s) return;
+      c.querySelectorAll('input').forEach(x => { if (x.value === s.r) x.checked = true; });
+      c.querySelector('textarea').value = s.t || ''; });
+  } catch (e) {}
+  count();
+  document.addEventListener('input', save); document.addEventListener('change', save);
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok; }
+  }
+  const flash = (b, ok) => { const o = b.textContent; b.textContent = ok ? '복사됨' : '실패'; setTimeout(() => b.textContent = o, 1200); };
+  document.getElementById('copyAll').onclick = async e => {
+    const lines = ['[수익 모델 정할 것 — 2026-12-26 ⑥-1 답]'];
+    cards.forEach(c => {
+      const r = (c.querySelector('input:checked') || {}).value || '';
+      const t = c.querySelector('textarea').value.trim();
+      if (!r && !t) return;
+      lines.push(`- ${c.dataset.q}: ${r || '(고르지 않음)'}${t ? ' / 의견: ' + t : ''}`);
+    });
+    flash(e.target, await copy(lines.join('\n')));
+  };
+  document.getElementById('clr').onclick = () => { if (!confirm('고른 것과 의견을 지울까요?')) return;
+    localStorage.removeItem(KEY); cards.forEach(c => { c.querySelectorAll('input').forEach(x => x.checked = false); c.querySelector('textarea').value = ''; }); count(); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () =>
+    flash(b, await copy(document.getElementById(b.dataset.copy).textContent)));
+})();
+</script>
+</body></html>
