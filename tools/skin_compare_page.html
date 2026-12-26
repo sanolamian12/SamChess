@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>{FOLDER} 의상 대조판</title>
+<style>
+  body { margin: 0; font: 15px/1.45 "Malgun Gothic", sans-serif; background: #1d2128; color: #e8e8e8; }
+  header { position: sticky; top: 0; z-index: 2; background: #272c35; padding: 10px 16px; display: flex; gap: 14px;
+           align-items: center; flex-wrap: wrap; border-bottom: 1px solid #3a404c; }
+  header h1 { font-size: 17px; margin: 0 8px 0 0; }
+  header label { display: flex; gap: 6px; align-items: center; }
+  button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid #555; background: #333a46; color: #eee; cursor: pointer; }
+  button.on-ok { background: #2f6b3e; border-color: #4caf6a; }
+  button.on-redo { background: #7a2d2d; border-color: #d65b5b; }
+  .row { display: grid; grid-template-columns: 200px 1fr; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #2f343d; }
+  .row.ok { background: #1f2a22; }
+  .row.redo { background: #2e1f1f; }
+  .who b { font-size: 17px; }
+  .who .tag { display: inline-block; margin: 4px 4px 0 0; padding: 1px 7px; border-radius: 9px; background: #39404c; font-size: 13px; }
+  .who .warn { background: #8a5a12; }
+  .who .outfit { margin-top: 6px; color: #b9bec8; font-size: 13px; }
+  .who .btns { margin-top: 8px; display: flex; gap: 6px; }
+  .strips { display: flex; flex-direction: column; gap: 6px; }
+  .strip { display: flex; align-items: center; gap: 8px; }
+  .strip span { width: 34px; color: #9aa; font-size: 13px; }
+  .strip img { height: var(--h, 150px); image-rendering: pixelated; border-radius: 4px; background: var(--bg, #6d8f4e); }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #2f6b3e; padding: 8px 16px;
+           border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{FOLDER} 의상 대조판</h1>
+  <span id="count"></span>
+  <label>보기 <select id="filter"><option value="all">전원</option><option value="todo">아직 안 봄</option>
+    <option value="redo">다시</option><option value="ok">좋음</option><option value="low">몸이 준 것(85% 밑)</option></select></label>
+  <label>바탕 <select id="bg"><option value="#6d8f4e">잔디</option><option value="#1d2128">어둠</option>
+    <option value="#ffffff">흰색</option><option value="#ff00ff">마젠타</option><option value="#00ff00">초록</option></select></label>
+  <label>크기 <input id="size" type="range" min="90" max="300" value="150"></label>
+  <button id="copy">다시 목록 복사</button>
+</header>
+<main id="list"></main>
+<div id="toast"></div>
+<script>
+const DATA = /*DATA*/[];
+const KEY = 'skin-compare-{FOLDER}';
+const marks = JSON.parse(localStorage.getItem(KEY) || '{}');
+const $ = (s) => document.querySelector(s);
+function save() { localStorage.setItem(KEY, JSON.stringify(marks)); }
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; setTimeout(() => e.style.display = 'none', 1800); }
+function render() {
+  const f = $('#filter').value;
+  const rows = DATA.filter((d) => f === 'all' || (f === 'todo' && !marks[d.name]) || (f === 'low' && d.keep !== null && d.keep < 85) || marks[d.name] === f);
+  const ok = DATA.filter((d) => marks[d.name] === 'ok').length, redo = DATA.filter((d) => marks[d.name] === 'redo').length;
+  $('#count').textContent = `${DATA.length}명 · 좋음 ${ok} · 다시 ${redo} · 남음 ${DATA.length - ok - redo}`;
+  $('#list').innerHTML = rows.map((d) => `
+    <div class="row ${marks[d.name] || ''}" data-name="${d.name}">
+      <div class="who"><b>${d.name}</b> <span class="tag">${d.grade}</span><br>
+        <span class="tag">${d.nation}</span><span class="tag">바탕 ${d.bg}</span>
+        ${d.keep !== null ? `<span class="tag ${d.keep < 85 ? 'warn' : ''}">몸 ${d.keep}%</span>` : ''}
+        <div class="outfit">${d.outfit}</div>
+        <div class="btns"><button data-m="ok" class="${marks[d.name] === 'ok' ? 'on-ok' : ''}">좋음</button>
+          <button data-m="redo" class="${marks[d.name] === 'redo' ? 'on-redo' : ''}">다시</button></div></div>
+      <div class="strips">
+        ${d.old ? `<div class="strip"><span>지금</span><img src="${d.old}" loading="lazy"></div>` : ''}
+        <div class="strip"><span>의상</span><img src="${d.new}" loading="lazy"></div>
+      </div></div>`).join('');
+}
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-m]'); if (!b) return;
+  const n = b.closest('.row').dataset.name; const m = b.dataset.m;
+  marks[n] = marks[n] === m ? undefined : m; if (!marks[n]) delete marks[n]; save(); render();
+});
+$('#filter').onchange = render;
+$('#bg').onchange = () => document.body.style.setProperty('--bg', $('#bg').value);
+$('#size').oninput = () => document.body.style.setProperty('--h', $('#size').value + 'px');
+$('#copy').onclick = async () => {
+  const list = DATA.filter((d) => marks[d.name] === 'redo').map((d) => d.name);
+  await navigator.clipboard.writeText(list.length ? '다시 받을 장수: ' + list.join(', ') : '');
+  toast(list.length ? `${list.length}명 복사` : '「다시」가 없습니다');
+};
+render();
+</script>
+</body>
+</html>

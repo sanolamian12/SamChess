@@ -917,6 +917,17 @@ def save_hd(sheet: Image.Image, dst: Path) -> None:
     sheet.save(dst, "WEBP", quality=HD_QUALITY, alpha_quality=100, method=6)
 
 
+def officer_name(stem: str, by_name: dict) -> str:
+    """의상 원본의 파일 이름 → 장수 이름. 기획자가 붙여 오는 앞말(`고백신_관우`)과 다시 받은 번호(`장료4`)를 걷는다"""
+    if stem in by_name:
+        return stem
+    tail = stem.split("_", 1)[-1]
+    for cand in (tail, tail.rstrip("0123456789")):
+        if cand in by_name:
+            return cand
+    return stem
+
+
 def archive_skin(skin: Path) -> int:
     """원본/ → 반영됨/. 같은 이름이 이미 있으면 옛 것은 반영됨/_교체됨/{이름}_{시각}으로 비켜 둔다(지우지 않는다)."""
     import shutil
@@ -1021,7 +1032,8 @@ def main() -> int:
     previews: list[Image.Image] = []
 
     for path in files:
-        name = unicodedata.normalize("NFC", path.stem)
+        name = officer_name(unicodedata.normalize("NFC", path.stem), by_name) if skin else \
+            unicodedata.normalize("NFC", path.stem)
         oid = by_name.get(name)
         if oid is None:
             unknown.append(name)
