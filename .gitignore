@@ -96,3 +96,8 @@ Design/안내_총점검_2/shots/
 
 # 전투 팝업 모음 — npm run board:battlePopups 가 다시 찍는다(약 15MB)
 /Design/전투팝업_모음.html
+
+# 중원 기획의 그림 — 받은 그림이 그대로 든 파일(약 50MB). 원본은 assets/icons/new/중원 (assets/는 git에 없다)
+/Design/중원_시안/img/
+/Design/중원_기획.html
+/Design/중원_화면시안.png
