@@ -246,6 +246,12 @@ SKINS = {
                      "a Baekje outfit: a silk robe with wide sleeves over light, elegant lamellar armor of polished gilt "
                      "bronze that shines gold, but NO helmet: instead a Baekje court official's cap, a soft rounded black "
                      "silk gauze cap with a small silver flower ornament standing up at the front, a scholar who can fight"),
+            # 수렵도 사냥꾼인데 활 · 화살통 대신 허리춤 단검, 공격은 원본처럼 주먹(12-26 기획자)
+            "양안": ("수렵도 사냥꾼 — 깃 여민 저고리 · 발목 묶은 바지 · 깃털 둘 꽂은 모자 · 허리춤 단검(활 · 화살통 없음) · 공격은 원본처럼 주먹",
+                     "a Goguryeo hunter's outfit from the old hunting murals: a fitted jacket with a crossed collar, wide "
+                     "trousers tied at the ankles, a hat with two tall feathers, and a short dagger in a sheath tucked at "
+                     "his waist (NO bow and NO quiver). In the attack pose he punches with his bare fist exactly as in the "
+                     "reference, the dagger staying sheathed at the waist"),
         },
         "special_nation": {"사마가": "백제"},
         # 진영 → 나라 표와 다른 나라 차림을 입는 사람 — 그 나라의 공통 문장(문관 · 사냥꾼 판정도 그 쪽으로)
