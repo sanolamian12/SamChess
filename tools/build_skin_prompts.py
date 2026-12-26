@@ -241,6 +241,11 @@ SKINS = {
                      "highlights (never bright silver), " + GOGURYEO_GEAR + ", over wide trousers tied at the ankles, "
                      "but NO helmet: keep the official's cap he wears in the reference exactly as it is (same shape and "
                      "color), cold and calculating"),
+            # 백제 갑옷 · 투구 대신 백제 문관의 관(검은 비단 관 + 은꽃 관식 — 백제 관리의 은화관식)(12-26 기획자)
+            "서서": ("백제 금동 찰갑 · 투구 대신 백제 문관 관모(검은 비단 관 + 앞의 은꽃 관식)",
+                     "a Baekje outfit: a silk robe with wide sleeves over light, elegant lamellar armor of polished gilt "
+                     "bronze that shines gold, but NO helmet: instead a Baekje court official's cap, a soft rounded black "
+                     "silk gauze cap with a small silver flower ornament standing up at the front, a scholar who can fight"),
         },
         "special_nation": {"사마가": "백제"},   # 판에 적는 나라 — 진영 → 나라 표와 다르게 입는 사람
         "official": {"side": "wei", "margin": 20, "variants": [
