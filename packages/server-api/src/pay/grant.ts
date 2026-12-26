@@ -14,7 +14,7 @@ import { grantProduct, paymentMismatch, productById } from '@samchess/meta';
 import type { PayOrderStatus, PlayerProfile, Product } from '@samchess/meta';
 import { getProfile, mutateProfile } from '../profileStore.ts';
 import { setContextRef } from '../requestContext.ts';
-import { failOrder, holdOrder, readOrder, refuseOrder } from './orders.ts';
+import { failOrder, fillAud, holdOrder, readOrder, refuseOrder } from './orders.ts';
 import type { OrderRow, ProviderPayment } from './provider.ts';
 
 /** 지급할 수 있는 주문 상태 — `failed`에서도(만료로 적었는데 결제사가 늦게 승인을 알려 왔다) */
@@ -58,11 +58,21 @@ export function audOf(order: Pick<OrderRow, 'currency' | 'amount'>, paid: Pick<P
 export const fxRateOf = (paid: Pick<ProviderPayment, 'settle'> | null): number | null =>
   paid?.settle && paid.settle.currency.toUpperCase() === 'AUD' && typeof paid.settle.rate === 'number' ? paid.settle.rate : null;
 
+/** 지급된 주문의 빈 AUD를 결제사가 말한 결제로 채운다 — 채웠으면 참. 금화 · 상태는 안 건드린다 */
+export async function fillLateAud(order: OrderRow, paid: ProviderPayment): Promise<boolean> {
+  const aud = paid.status === 'paid' ? audOf(order, paid) : null;
+  return aud !== null && fillAud(order.order_id, aud, fxRateOf(paid));
+}
+
 /**
  * 결제사가 말한 결제로 주문을 마무리한다. `paid`는 **결제사에 직접 물은 값**이어야 한다(웹훅 몸통 · 화면이 보낸 값이 아니라).
  */
 export async function settleOrder(order: OrderRow, paid: ProviderPayment): Promise<SettleOutcome> {
-  if (order.status === 'granted') return { kind: 'already', profile: await getProfile(order.uid), gold: order.gold };
+  if (order.status === 'granted') {
+    // 지급할 때 결제사가 정산 금액을 아직 안 정했으면 지금 채운다 — 지급은 다시 안 한다
+    await fillLateAud(order, paid);
+    return { kind: 'already', profile: await getProfile(order.uid), gold: order.gold };
+  }
   if (order.status === 'refunded') return { kind: 'failed', code: 'refunded' };
   if (paid.status === 'pending') return { kind: 'pending' };
   if (paid.status === 'failed') {

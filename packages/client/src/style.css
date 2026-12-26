@@ -3916,7 +3916,7 @@ button.lv-tactic-row {
   border: 3px solid #f3d9b0; border-radius: .4rem; background: #a5261b; color: #fbe9c8;
   font-size: 1.9rem; font-weight: 900; line-height: 1; box-shadow: 0 .1rem .3rem #0007; transform: rotate(-6deg);
 }
-.mkt-offer-desc { font-size: .9rem; font-weight: 700; color: #3a2210; line-height: 1.3; }
+.mkt-offer-desc { font-size: .9rem; font-weight: 700; color: #3a2210; line-height: 1.3; white-space: pre-line; }
 .mkt-offer-state { font-size: .9rem; font-weight: 800; color: #7a4f12; }
 button.mkt-pack.mkt-offer[data-locked] { filter: grayscale(1) drop-shadow(0 2px 3px #3a240f66); opacity: .6; cursor: not-allowed; }
 .mkt-pick-open { margin-top: .5rem; }

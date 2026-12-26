@@ -27,6 +27,8 @@ import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { registerRoutes } from '../packages/server-api/src/routes.ts';
 import { attachRequestContext } from '../packages/server-api/src/requestContext.ts';
 import { useProvider } from '../packages/server-api/src/pay/config.ts';
+import { recheckOrder } from '../packages/server-api/src/pay/routes.ts';
+import { fillMissingAud } from '../packages/server-api/src/pay/lateAud.ts';
 import { FAKE_WEBHOOK_SECRET, fakeProvider } from '../packages/server-api/src/pay/fake.ts';
 import { signStripePayload } from '../packages/server-api/src/pay/stripe.ts';
 import { readUser } from '../packages/server-api/src/admin/store.ts';
@@ -140,6 +142,22 @@ try {
   assert.equal(await goldOf(buyer.uid), gold0 + 130);
   ok('다시 확정 · 웹훅 재전송 → 같은 응답, 금화 그대로');
 
+  // 지급할 때 정산 금액이 아직 없었던 주문 — 다시 물으면 AUD · 환율만 채우고, 적힌 값은 안 건드린다 (2026-12-26 ③-2)
+  await pool.query('update payment_orders set aud = null, fx_rate = null where order_id = $1', [id1]);
+  await webhook(`fake_${id1}`);
+  const filled = await orderRow(id1);
+  assert.deepEqual([filled.status, Number(filled.aud), filled.fx_rate], ['granted', 1_049, 1.5]);
+  await pool.query('update payment_orders set aud = 1 where order_id = $1', [id1]);
+  assert.equal((await recheckOrder(id1))?.kind, 'already');
+  assert.equal(Number((await orderRow(id1)).aud), 1, '적힌 AUD는 고정');
+  // 서버가 5분마다 도는 길 — 웹훅이 다시 안 와도 채워진다
+  await pool.query('update payment_orders set aud = null, fx_rate = null where order_id = $1', [id1]);
+  assert.ok((await fillMissingAud()).filled >= 1);
+  const swept = await orderRow(id1);
+  assert.deepEqual([swept.status, Number(swept.aud), swept.fx_rate], ['granted', 1_049, 1.5], '주기 점검이 채운 AUD');
+  assert.equal(await goldOf(buyer.uid), gold0 + 130);
+  ok('비어 있던 AUD — 다시 물으면 · 주기 점검이 채운다 · 적힌 값은 그대로 · 금화 그대로');
+
   // 장부 — 결제 길의 줄 하나, ref = pay:{주문}
   const lines = (await pool.query<{ source: string; delta: Record<string, number>; ref: string | null; unexpected: string[] | null }>(
     `select source, delta, ref, unexpected from account_ledger where uid = $1 and phase = 'action' and ref = $2`, [buyer.uid, `pay:${id1}`])).rows;
@@ -249,25 +267,32 @@ try {
   const o6 = await call('POST', '/pay/order', buyer.token, { product: 'starter' });
   assert.equal(o6.status, 200, JSON.stringify(o6.body));
   const id6 = o6.body['orderId'] as string;
-  const held = await call('POST', '/pay/order', buyer.token, { product: 'starter' });
-  assert.deepEqual([held.status, held.body['code']], [400, 'pay.once'], '30분 안에 연 명장 초빙 주문이 있으면 새 주문을 안 받는다');
-  // 보조 막음을 지나간 것처럼 — 첫 주문을 31분 전에 연 것으로 돌리고 둘째를 연다
-  await pool.query(`update payment_orders set created_at = now() - interval '31 minutes' where order_id = $1`, [id6]);
+  // 창을 닫고 온 사람 — 앞 결제창을 닫고 새로 연다. 닫힌 창으로는 결제가 안 된다
+  const o6b = await call('POST', '/pay/order', buyer.token, { product: 'starter' });
+  assert.equal(o6b.status, 200, JSON.stringify(o6b.body));
+  const id6b = o6b.body['orderId'] as string;
+  assert.notEqual(id6b, id6);
+  const shut = await orderRow(id6);
+  assert.deepEqual([shut.status, shut.fail_code], ['failed', 'expired'], '앞 주문은 닫힌다');
+  assert.equal((await call('POST', `/pay/fake/${id6}`, null, { action: 'pay' })).status, 409, '닫힌 결제창으로는 결제가 안 된다');
+  ok('명장 초빙 — 결제창을 닫고 다시 누르면 앞 창을 닫고 새로 연다');
+  // 보조 막음을 지나간 것처럼 — 열린 주문을 31분 전에 연 것으로 돌리고 둘째를 연다
+  await pool.query(`update payment_orders set created_at = now() - interval '31 minutes' where order_id = $1`, [id6b]);
   const o7 = await call('POST', '/pay/order', buyer.token, { product: 'starter' });
   assert.equal(o7.status, 200, JSON.stringify(o7.body));
   const id7 = o7.body['orderId'] as string;
-  await call('POST', `/pay/fake/${id6}`, null, { action: 'pay' });
+  await call('POST', `/pay/fake/${id6b}`, null, { action: 'pay' });
   await call('POST', `/pay/fake/${id7}`, null, { action: 'pay' });
   const [c6, c7, w6, w7] = await Promise.all([
-    call('POST', '/pay/confirm', buyer.token, { order: id6 }),
+    call('POST', '/pay/confirm', buyer.token, { order: id6b }),
     call('POST', '/pay/confirm', buyer.token, { order: id7 }),
-    webhook(`fake_${id6}`),
+    webhook(`fake_${id6b}`),
     webhook(`fake_${id7}`),
   ]);
   assert.deepEqual([w6.statusCode, w7.statusCode], [200, 200]);
   const st = [c6.body['status'], c7.body['status']].sort();
   assert.deepEqual(st, ['failed', 'granted'], `명장 초빙 둘 — ${JSON.stringify([c6.body, c7.body])}`);
-  const rows = [await orderRow(id6), await orderRow(id7)];
+  const rows = [await orderRow(id6b), await orderRow(id7)];
   const lost = rows.find((r) => r.status === 'failed')!;
   assert.equal(lost.fail_code, 'once', '거절된 주문의 까닭 — 환불 대상');
   assert.equal(rows.filter((r) => r.status === 'granted').length, 1);

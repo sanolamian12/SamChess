@@ -10,6 +10,7 @@ import cors from '@fastify/cors';
 import { SEASON_TUNING } from '@samchess/meta';
 import { assertBootable, devSeasonFrom, gameApiProblems } from './environment.ts';
 import { payProblems } from './pay/config.ts';
+import { startLateAudTimer } from './pay/lateAud.ts';
 import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
 import { startAnomalyTimer } from './anomaly.ts';
@@ -81,4 +82,6 @@ app.listen({ port: PORT, host: '0.0.0.0' }).then(() => {
   }
   // 이상 징후 점검 — 1시간마다(2026-11-12, `anomaly.ts`). 여러 대가 떠도 DB 잠금으로 한 번만 돈다. 버거우면 계정 묶음 사이에 기다린다
   startAnomalyTimer(() => currentLoad() > 0);
+  // 지급할 때 아직 없던 AUD 정산액 — 5분마다(2026-12-26, `pay/lateAud.ts`)
+  startLateAudTimer(() => currentLoad() > 0);
 });

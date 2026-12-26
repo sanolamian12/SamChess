@@ -22,7 +22,8 @@ import { fakeCheckoutPage } from './fake.ts';
 import { settleOrder } from './grant.ts';
 import { getProfile } from '../profileStore.ts';
 import type { SettleOutcome } from './grant.ts';
-import { failOrder, hasOpenOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
+import { clearOpenOrders } from './openOrders.ts';
+import { failOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
 import { ProviderUnavailable } from './provider.ts';
 
 const refuse = (reply: FastifyReply, code: string, reason: string, params?: Record<string, number>) =>
@@ -66,17 +67,19 @@ export function registerPayRoutes(root: FastifyInstance): void {
     const origin = webOrigin(req.headers.origin);
     if (!origin) return reply.code(400).send({ error: 'origin' });
 
-    // 명장 초빙은 계정당 한 번(2026-12-20) — 결제창을 열기 전에 막는다(받았거나 30분 안에 연 주문이 있다). 보조일 뿐이다 —
-    // 그래도 둘이 다 결제되면 두 번째 지급이 거절되어 `failed once`(`grant.ts`)
+    // 명장 초빙은 계정당 한 번(2026-12-20) · 출정록은 시즌마다 한 번 — 결제창을 열기 전에 막는다. 닫고 온 앞 결제창은 결제사에서 닫고
+    // 새로 연다(2026-12-26, `openOrders.ts`). 보조일 뿐이다 — 그래도 둘이 다 결제되면 두 번째 지급이 거절되어 `failed once`(`grant.ts`)
+    const once = product.kind === 'starter' || product.kind === 'pass';
+    const cleared = !once || await clearOpenOrders(user.uid, product.kind, provider);
+    // 앞 창을 닫으려는 순간 이미 결제돼 지급됐을 수 있다 — 살 수 있는지는 정리한 **뒤에** 본다
     const profile = await getProfile(user.uid);
     if (!profile) return reply.code(404).send({ error: 'no profile' });
     const can = canBuyProduct(profile, product, Date.now());
     if (!can.ok) return refuse(reply, can.code ?? 'pay.notOnSale', can.reason);
-    if (product.kind === 'pass' && await hasOpenOrder(user.uid, 'pass', STARTER_ORDER_HOLD_MINUTES)) {
-      return refuse(reply, 'pay.passOpen', '결제를 마치지 않은 출정록 주문이 있습니다. 30분 뒤에 다시 해 주세요', { min: STARTER_ORDER_HOLD_MINUTES });
-    }
-    if (product.kind === 'starter' && await hasOpenOrder(user.uid, 'starter', STARTER_ORDER_HOLD_MINUTES)) {
-      return refuse(reply, 'pay.once', '명장 초빙은 한 번만 받을 수 있습니다');
+    if (!cleared) {
+      return product.kind === 'pass'
+        ? refuse(reply, 'pay.passOpen', '결제를 마치지 않은 출정록 주문이 있습니다. 30분 뒤에 다시 해 주세요', { min: STARTER_ORDER_HOLD_MINUTES })
+        : refuse(reply, 'pay.tooMany', '결제를 마치지 않은 주문이 있습니다. 잠시 뒤에 다시 해 주세요');
     }
     const order = await insertOrder(user.uid, product, provider);
     if (!order) return refuse(reply, 'pay.tooMany', '결제를 마치지 않은 주문이 많습니다. 잠시 뒤에 다시 해 주세요');

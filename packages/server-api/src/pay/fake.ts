@@ -52,6 +52,12 @@ export function fakeProvider(): FakeProvider {
         raw: { ...s, urls: undefined },
       };
     },
+    async close(order: OrderRow) {
+      const s = sessions.get(order.order_id);
+      if (s?.status === 'paid') return false;
+      if (s) s.status = 'failed';
+      return true;
+    },
     parseWebhook(h, rawBody, nowMs) {
       const sig = h['stripe-signature'];
       if (!verifyStripeSignature(Array.isArray(sig) ? sig[0] : sig, rawBody, FAKE_WEBHOOK_SECRET, nowMs)) return null;

@@ -42,13 +42,12 @@ export async function setTxId(orderId: string, txId: string): Promise<void> {
   await pool.query(`update payment_orders set provider_tx_id = $2 where order_id = $1 and provider_tx_id is null`, [orderId, txId]);
 }
 
-/** 실패 · 만료 — 아직 `created`인 주문만. 늦게 온 승인은 `failed`에서도 지급된다(`grant.ts`) */
-/** 이 계정이 지난 `minutes`분 안에 연(아직 안 끝난) 같은 종류의 주문이 있나 — 명장 초빙의 보조 막음(결제창 둘 열기) */
-export async function hasOpenOrder(uid: string, kind: string, minutes: number): Promise<boolean> {
-  const r = await pool.query(
-    `select 1 from payment_orders where uid = $1 and kind = $2 and status = 'created'
-       and created_at > now() - make_interval(mins => $3) limit 1`, [uid, kind, minutes]);
-  return (r.rowCount ?? 0) > 0;
+/** 이 계정이 지난 `minutes`분 안에 연(아직 안 끝난) 같은 종류의 주문들 — 한 번만 사는 상품의 결제창 둘 열기를 막는다(`openOrders.ts`) */
+export async function openOrders(uid: string, kind: string, minutes: number): Promise<OrderRow[]> {
+  const r = await pool.query<OrderRow>(
+    `select ${COLS} from payment_orders where uid = $1 and kind = $2 and status = 'created'
+       and created_at > now() - make_interval(mins => $3) order by created_at`, [uid, kind, minutes]);
+  return r.rows;
 }
 
 /**
@@ -59,6 +58,7 @@ export async function refuseOrder(orderId: string, code: string): Promise<void> 
   await pool.query(`update payment_orders set status = 'failed', fail_code = $2 where order_id = $1 and status in ('created', 'failed')`, [orderId, code]);
 }
 
+/** 실패 · 만료 — 아직 `created`인 주문만. 늦게 온 승인은 `failed`에서도 지급된다(`grant.ts`) */
 export async function failOrder(orderId: string, code: string): Promise<void> {
   await pool.query(`update payment_orders set status = 'failed', fail_code = $2 where order_id = $1 and status = 'created'`, [orderId, code]);
 }
@@ -66,6 +66,16 @@ export async function failOrder(orderId: string, code: string): Promise<void> {
 /** 보류 — 결제사가 말한 금액 · 통화가 주문과 다르다. 상태는 그대로 두고 까닭만 적는다(관리자가 본다) */
 export async function holdOrder(orderId: string, code: string): Promise<void> {
   await pool.query(`update payment_orders set fail_code = $2 where order_id = $1 and status in ('created', 'failed')`, [orderId, code]);
+}
+
+/**
+ * 지급할 때 비어 있던 **AUD · 환율**을 채운다 — 잔액 거래가 결제 직후에는 아직 없을 수 있다(`grant.ts`의 `settleOrder`).
+ * 이미 적힌 값은 안 건드린다(결제 시점에 고정 — 결정 22). 채웠으면 참
+ */
+export async function fillAud(orderId: string, aud: number, fxRate: number | null): Promise<boolean> {
+  const r = await pool.query(
+    `update payment_orders set aud = $2, fx_rate = $3 where order_id = $1 and status = 'granted' and aud is null`, [orderId, aud, fxRate]);
+  return r.rowCount === 1;
 }
 
 /**

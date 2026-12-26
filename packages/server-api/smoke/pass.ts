@@ -139,10 +139,25 @@ try {
   await saveProfileTrusted(b.uid, rich());
   const order = await call('POST', '/pay/order', b.token, { product: 'pass', locale: 'ko' });
   assert.equal(order.status, 200, JSON.stringify(order.body));
-  const id1 = order.body['orderId'] as string;
-  assert.equal((await call('POST', '/pay/order', b.token, { product: 'pass' })).body['code'], 'pay.passOpen');
-  assert.equal((await call('POST', '/pass/buy', b.token)).body['code'], 'pay.passOpen');
-  ok('결제창이 열려 있는 동안 — 새 패스 주문도, 금화로 사기도 안 받는다');
+  const id0 = order.body['orderId'] as string;
+  const again = await call('POST', '/pay/order', b.token, { product: 'pass' });
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  const id1 = again.body['orderId'] as string;
+  assert.equal((await call('POST', `/pay/fake/${id0}`, null, { action: 'pay' })).status, 409, '닫힌 결제창으로는 결제가 안 된다');
+  ok('결제창을 닫고 다시 누르면 앞 창을 닫고 새로 연다');
+  // 달러 결제창을 열어 둔 채 금화로 — 창을 닫고 산다. 이미 결제됐으면 그 결제를 지급하고 금화는 안 받는다
+  const d = await makeUser();
+  await saveProfileTrusted(d.uid, rich());
+  const d1 = (await call('POST', '/pay/order', d.token, { product: 'pass' })).body['orderId'] as string;
+  assert.equal((await call('POST', '/pass/buy', d.token)).status, 200);
+  assert.equal((await call('POST', `/pay/fake/${d1}`, null, { action: 'pay' })).status, 409);
+  const e = await makeUser();
+  await saveProfileTrusted(e.uid, rich());
+  const e1 = (await call('POST', '/pay/order', e.token, { product: 'pass' })).body['orderId'] as string;
+  await call('POST', `/pay/fake/${e1}`, null, { action: 'pay' });
+  assert.equal((await call('POST', '/pass/buy', e.token)).body['code'], 'pass.owned');
+  assert.equal((await stored(e.uid)).gold, 1000, '금화는 그대로');
+  ok('달러 결제창을 열어 둔 채 금화로 — 창을 닫고 산다 · 이미 결제됐으면 지급하고 금화는 안 받는다');
   // 창이 둘 열린 채 둘 다 결제된 자리를 만든다 — 앞 주문의 만든 시각을 31분 당기면 둘째 주문이 열린다
   await pool.query(`update payment_orders set created_at = created_at - interval '31 minutes' where order_id = $1`, [id1]);
   const second = await call('POST', '/pay/order', b.token, { product: 'pass' });
@@ -151,7 +166,7 @@ try {
   for (const id of [id1, id2]) await call('POST', `/pay/fake/${id}`, null, { action: 'pay' });
   const done = await Promise.all([id1, id1, id2, id2].map((id) => call('POST', '/pay/confirm', b.token, { order: id })));
   const rows = (await pool.query<{ order_id: string; status: string; fail_code: string | null }>(
-    'select order_id, status, fail_code from payment_orders where uid = $1', [b.uid])).rows;
+    'select order_id, status, fail_code from payment_orders where uid = $1 and order_id <> $2', [b.uid, id0])).rows;
   assert.deepEqual(rows.map((r) => `${r.status}/${r.fail_code}`).sort(), ['failed/passOnce', 'granted/null'], JSON.stringify(done));
   const q = await stored(b.uid);
   assert.deepEqual([q.gold, q.pass!.paid.length, q.materials], [1000, 20, 12], '금화는 그대로 · 유료 칸은 한 번');

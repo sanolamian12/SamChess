@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHmac } from 'node:crypto';
 import {
-  STRIPE_SIGNATURE_TOLERANCE_S, checkoutForm, sessionToPayment, signStripePayload, stripeConfigFrom, stripeLocale, stripeNotice, stripeProvider,
+  STRIPE_SIGNATURE_TOLERANCE_S, STRIPE_TAX_CODE, checkoutForm, sessionToPayment, signStripePayload, stripeConfigFrom, stripeLocale, stripeNotice, stripeProvider,
   verifyStripeSignature,
 } from '../src/pay/stripe.ts';
 import { payProblems, payProviderChoice } from '../src/pay/config.ts';
@@ -68,6 +68,12 @@ describe('Checkout 세션 → 결제', () => {
       payment_intent: { id: 'pi_1', latest_charge: { id: 'ch_1', balance_transaction: bt } },
     });
     assert.deepEqual(p.settle, { currency: 'AUD', amount: 1_074, rate: 1.5366 });
+    // Managed Payments — Stripe가 걷어 가는 세금은 우리 매출이 아니다(2026-12-26 진짜 왕복의 값)
+    const taxed = sessionToPayment({
+      status: 'complete', payment_status: 'paid', amount_subtotal: 199, amount_total: 219, total_details: { amount_tax: 20 }, currency: 'usd', client_reference_id: 'sc_abc',
+      payment_intent: { id: 'pi_1', latest_charge: { id: 'ch_1', balance_transaction: { amount: 336, currency: 'aud', exchange_rate: 1.53322 } } },
+    });
+    assert.deepEqual([taxed.amount, taxed.settle], [199, { currency: 'AUD', amount: 305, rate: 1.53322 }]);
     // 같은 통화면 Stripe는 환율을 `null`로 준다 · 안 펼쳐졌으면(문자열 id) 정산 금액이 없다 — 지급은 그대로, 관리자 합에서만 빠진다
     const same = sessionToPayment({ status: 'complete', payment_status: 'paid', amount_subtotal: 999, currency: 'aud', client_reference_id: 'sc_abc',
       payment_intent: { latest_charge: { balance_transaction: { amount: 999, currency: 'aud', exchange_rate: null } } } });
@@ -97,7 +103,16 @@ describe('결제창 몸통', () => {
     assert.equal(f.get('client_reference_id'), 'sc_abc');
     assert.equal(f.get('locale'), 'ko');
     assert.ok(Number(f.get('expires_at')) - NOW / 1000 > 30 * 60);
-    assert.equal(f.get('managed_payments[enabled]'), null);
+    // 끌 때도 적는다 — 안 적으면 대시보드 기본값(켬)을 따라 세금 코드 없는 세션이 거절된다(2026-12-26 샌드박스 실측)
+    assert.equal(f.get('managed_payments[enabled]'), 'false');
+    assert.equal(f.get('line_items[0][price_data][product_data][tax_code]'), null);
+  });
+  it('Managed Payments · 세션에 바로 적은 가격 — 세금 코드가 있어야 받는다', () => {
+    const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_MANAGED_PAYMENTS: '1' })!;
+    const f = checkoutForm(cfg, order(), urls, 'ko', NOW);
+    assert.equal(f.get('managed_payments[enabled]'), 'true');
+    assert.equal(f.get('line_items[0][price_data][unit_amount]'), '10000');
+    assert.equal(f.get('line_items[0][price_data][product_data][tax_code]'), STRIPE_TAX_CODE);
   });
   it('Managed Payments · 미리 만든 Price id', () => {
     const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_MANAGED_PAYMENTS: '1', STRIPE_PRICES: '{"gold130":"price_123"}' })!;
@@ -115,6 +130,27 @@ describe('결제창 몸통', () => {
     assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x' })!).test, true);
     assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_live_x' })!).test, false);
     assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'rk_test_x' })!).test, true);
+  });
+});
+
+describe('열린 결제창 닫기 (2026-12-26)', () => {
+  const order = { order_id: 'sc_abc', provider_tx_id: 'cs_test_1', currency: 'USD', amount: 199 } as OrderRow;
+  const answering = (expire: number, session: Record<string, unknown>) => {
+    const seen: string[] = [];
+    const f = (async (url: string | URL | Request, init?: RequestInit) => {
+      seen.push(`${init?.method} ${new URL(String(url)).pathname}`);
+      return String(url).endsWith('/expire') ? new Response('{}', { status: expire }) : new Response(JSON.stringify(session), { status: 200 });
+    }) as typeof fetch;
+    return { p: stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x' })!, f), seen };
+  };
+  it('열린 창은 닫힌다', async () => {
+    const { p, seen } = answering(200, {});
+    assert.equal(await p.close(order), true);
+    assert.deepEqual(seen, ['POST /v1/checkout/sessions/cs_test_1/expire']);
+  });
+  it('Stripe가 못 닫는다면 — 이미 만료면 참, 그 사이 결제됐으면 거짓', async () => {
+    assert.equal(await answering(400, { status: 'expired' }).p.close(order), true);
+    assert.equal(await answering(400, { status: 'complete', payment_status: 'paid' }).p.close(order), false);
   });
 });
 

@@ -43,7 +43,8 @@ import { closeFee, endWarFees, markFee, refundOrphans, warSeatOf } from './warFe
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
 import { deliverSiegeHeld } from './siegeHeldMail.ts';
 import { registerPayRoutes } from './pay/routes.ts';
-import { hasOpenOrder } from './pay/orders.ts';
+import { clearOpenOrders } from './pay/openOrders.ts';
+import { activeProvider } from './pay/config.ts';
 import { PASS_TRACKS, STARTER_ORDER_HOLD_MINUTES } from '@samchess/meta';
 import type { PassTicket, PassTrack } from '@samchess/meta';
 import { applyPassAction } from './profileStore.ts';
@@ -674,12 +675,12 @@ export function registerRoutes(app: FastifyInstance): void {
   });
 
   /**
-   * 금화로 패스 사기 — 닿아 있는 유료 칸을 함께 받는다. 달러 결제창이 열려 있으면 안 받는다 — 둘 다 끝나면 뒤의 결제를 환불해야 한다
+   * 금화로 패스 사기 — 닿아 있는 유료 칸을 함께 받는다. 열어 둔 달러 결제창은 먼저 닫는다(못 닫으면 안 받는다) — 둘 다 끝나면 뒤의 결제를 환불해야 한다
    */
   app.post('/pass/buy', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    if (await hasOpenOrder(user.uid, 'pass', STARTER_ORDER_HOLD_MINUTES)) {
+    if (!await clearOpenOrders(user.uid, 'pass', activeProvider())) {
       return reply.code(400).send(refusal({
         reason: '결제를 마치지 않은 출정록 주문이 있습니다. 30분 뒤에 다시 해 주세요', code: 'pay.passOpen', params: { min: STARTER_ORDER_HOLD_MINUTES },
       }));

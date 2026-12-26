@@ -39,7 +39,7 @@ export interface ProviderPayment {
   /** `failed`일 때 까닭(`expired` · 결제사 코드) */
   failCode?: string;
   /**
-   * **정산 통화로 들어온 금액** (2026-12-20, 수익 모델 결정 22) — 결제사가 이 결제를 우리 계좌 통화(AUD)로 바꾼 금액(정수 최소 단위, 수수료 전).
+   * **정산 통화로 들어온 금액** (2026-12-20, 수익 모델 결정 22) — 결제사가 이 결제를 우리 계좌 통화(AUD)로 바꾼 금액(정수 최소 단위, 수수료 전 · 결제사가 대신 걷는 세금은 뺀 값).
    * 결제한 순간의 환율로 결제사가 정한 값이라 그대로 적어 고정한다. 결제사가 아직 안 정했으면 없다(관리자 합에서 빠진다)
    */
   settle?: { currency: string; amount: number; rate?: number };
@@ -72,6 +72,8 @@ export interface PaymentProvider {
   checkout(order: OrderRow, urls: CheckoutUrls, locale: string | null): Promise<{ txId: string; url: string }>;
   /** 결제사에 다시 묻는다 — 주문의 증표로 */
   lookup(order: OrderRow): Promise<ProviderPayment>;
+  /** 열린 결제창을 닫는다 — 참이면 이 주문은 이제 결제될 수 없다. 거짓이면 이미 결제됐거나 처리 중이다(`lookup()`으로 본다) */
+  close(order: OrderRow): Promise<boolean>;
   /** 웹훅 — 서명이 틀리면 `null` */
   parseWebhook(headers: Record<string, string | string[] | undefined>, rawBody: string, nowMs: number): WebhookNotice | null;
 }

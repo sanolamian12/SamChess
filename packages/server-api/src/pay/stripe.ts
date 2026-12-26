@@ -1,6 +1,7 @@
 /**
  * **Stripe Checkout 어댑터** (2026-12-20) — 결제사가 띄우는 결제창(Checkout, `mode=payment`)으로 보냈다가 돌아오게 한다.
  * 임베드 화면을 안 쓰는 까닭은 설계안 §4 — 이 게임은 어느 화면에도 스크롤이 없고 글자 하한 · 열 언어 규칙이 있어 남의 UI를 판 안에 못 넣는다.
+ * → **2026-12-26 기획자가 뒤집었다**: 돌아오면 게임이 다시 켜지는 것이 더 나쁘다. 게임 안 결제창으로 바꾼다(로드맵 ③-4 — 아직 안 함).
  *
  * 2026-12-20 Stripe 문서에서 확인한 것(다시 볼 때 여기를 고친다):
  * - 세션 만들기 `POST /v1/checkout/sessions`(form-encoded) — `mode` · `line_items` · `success_url` · `cancel_url` · `client_reference_id`(200자) ·
@@ -8,15 +9,17 @@
  * - 다시 묻기 `GET /v1/checkout/sessions/{id}` — `status`(open · complete · expired) · `payment_status`(paid · unpaid · no_payment_required) ·
  *   `amount_subtotal` · `currency` · `client_reference_id`. `expand[]=payment_intent.latest_charge.balance_transaction`이면
  *   잔액 거래의 `amount` · `currency`(우리 계좌 통화 — AUD, 결제 순간 환율로 바꾼 금액, 수수료 전)가 따라온다 — 관리자 「누적 결제」의 AUD(결정 22).
- *   잔액 거래는 결제 직후 잠깐 비어 있을 수 있다(그때는 AUD를 비우고 지급한다). ※ 2026-12-20 문서 확인이 아니라 API 모양에서 짠 것 — 시험 키로 확인할 것
+ *   **2026-12-26 샌드박스 실측**: 펼쳐진다. 다만 웹훅(결제 1 ~ 2초 뒤)이 물을 때는 대개 아직 없다 — AUD를 비우고 지급하고, `lateAud.ts`가 5분마다 채운다.
+ *   현지 통화(AU$)로 내도 세션 `currency` · `amount_subtotal`은 usd로 남는다(현지 금액은 `presentment_details`).
  * - 웹훅 서명 — 머리 `Stripe-Signature: t=…,v1=…`(v1이 여럿일 수 있다 — 비밀을 바꾸는 동안), 서명할 글은 `{t}.{몸통 원문}`,
  *   HMAC-SHA256(엔드포인트의 `whsec_…`), 시각 허용 5분, 상수 시간 비교. 같은 사건이 두 번 올 수 있고 순서도 보장하지 않는다.
  * - 지급은 웹훅 · 돌아온 화면 둘 다에서 같은 함수를 부르고 멱등이어야 한다(`checkout.session.completed` ·
  *   `checkout.session.async_payment_succeeded` · `…_failed`). 돌아오는 화면은 안 열릴 수도 있어 웹훅이 반드시 있어야 한다.
  * - Adaptive Pricing(나라 통화로 보여 주기)은 대시보드에서 켜고, 세션 · 결제의 금액은 원래 통화로 남는다 — 그래서 주문과 맞출 수 있다.
- * - Managed Payments(Stripe가 판매자) — 세션에 `managed_payments[enabled]=true`, API 버전 `2025-03-31.basil` 이상, 대시보드 활성화,
- *   상품의 세금 코드가 「Managed Payments 가능」이어야 한다. 예시는 미리 만든 Price id를 쓴다 → `STRIPE_PRICES`로 상품마다 Price id를 줄 수 있다.
- *   세금은 가격 위에 얹힐 수 있어 금액은 `amount_subtotal`(세금 전)로 맞춘다.
+ * - Managed Payments(Stripe가 판매자) — API 버전 `2025-03-31.basil` 이상, 상품의 세금 코드가 「Managed Payments 가능」이어야 한다(`STRIPE_TAX_CODE`).
+ *   **대시보드의 기본값이 「켬」이면 안 적은 세션도 켠 것이 된다** — 세금 코드가 없으면 세션 만들기가 400으로 거절된다(2026-12-26 샌드박스 실측).
+ *   그래서 `managed_payments[enabled]`는 켜든 끄든 **언제나 적는다**. 세션에 바로 적은 가격(`price_data`)으로도 된다(실측) — `STRIPE_PRICES`는 없어도 된다.
+ *   세금은 가격 위에 얹힌다(실측 — 호주에서 US$1.99가 GST 10%를 더해 2.19) — 금액은 `amount_subtotal`(세금 전)로 맞추고, 정산 금액에서는 세금 몫을 뺀다(`withoutTax`).
  *
  * 환경 변수(서버만, 운영 값은 `.env.production`): `STRIPE_SECRET_KEY`(sk_test_ · sk_live_ · rk_…) · `STRIPE_WEBHOOK_SECRET`(whsec_…) ·
  * `STRIPE_MANAGED_PAYMENTS=1` · `STRIPE_API_VERSION` · `STRIPE_PRICES`(JSON `{"gold35":"price_…"}`).
@@ -68,11 +71,11 @@ export function signStripePayload(rawBody: string, secret: string, nowMs: number
 /** Checkout 세션 → 결제사가 말한 결제. 순수 함수 */
 export function sessionToPayment(s: {
   status?: string; payment_status?: string; amount_subtotal?: number | null; currency?: string | null; client_reference_id?: string | null;
-  payment_intent?: unknown;
+  payment_intent?: unknown; amount_total?: number | null; total_details?: { amount_tax?: number | null } | null;
 }): ProviderPayment {
   const paid = s.status === 'complete' && (s.payment_status === 'paid' || s.payment_status === 'no_payment_required');
   const failed = s.status === 'expired';
-  const settle = paid ? settleOf(s.payment_intent) : null;
+  const settle = paid ? withoutTax(settleOf(s.payment_intent), s.amount_total, s.total_details?.amount_tax) : null;
   return {
     status: paid ? 'paid' : failed ? 'failed' : 'pending',
     orderId: s.client_reference_id ?? null,
@@ -82,6 +85,15 @@ export function sessionToPayment(s: {
     ...(settle ? { settle } : {}),
     raw: s,
   };
+}
+
+/**
+ * 정산 금액에서 세금 몫을 뺀다 — Managed Payments면 잔액 거래에 **Stripe가 대신 걷어 내는 세금**까지 들어 있다(그 몫은 수수료 칸으로 빠져 우리에게
+ * 안 온다). 2026-12-26 실측: US$1.99 + GST 0.20 → 잔액 거래 A$3.36, 세금 없이 산 같은 상품은 A$3.05. 세금이 없으면 그대로
+ */
+function withoutTax<T extends { amount: number }>(settle: T | null, total: number | null | undefined, tax: number | null | undefined): T | null {
+  if (!settle || !total || !tax || tax <= 0 || tax >= total) return settle;
+  return { ...settle, amount: Math.round(settle.amount * (total - tax) / total) };
 }
 
 /** 펼친 결제 의도 → 잔액 거래의 금액 · 통화. 안 펼쳐졌거나(문자열 id) 아직 없으면 `null` */
@@ -94,6 +106,12 @@ function settleOf(pi: unknown): { currency: string; amount: number; rate?: numbe
   const rate = typeof bt.exchange_rate === 'number' && bt.exchange_rate > 0 ? bt.exchange_rate : undefined;
   return { currency: bt.currency.toUpperCase(), amount: bt.amount, ...(rate !== undefined ? { rate } : {}) };
 }
+
+/**
+ * 상품의 세금 코드 — 「Video Games - downloaded - non subscription - with permanent rights」. Managed Payments일 때만 세션에 적는다.
+ * 게임 안 재화 전용 코드는 Managed Payments 목록에 없어 게임 코드를 골랐다(2026-12-26 — 운영에서 켜기 전에 기획자가 확인할 값)
+ */
+export const STRIPE_TAX_CODE = 'txcd_10201000';
 
 /** 이 게임의 언어 → Stripe 결제창 언어. 목록에 없으면 `auto`(브라우저 언어) */
 const LOCALES: Record<string, string> = {
@@ -146,6 +164,7 @@ export function checkoutForm(cfg: StripeConfig, order: OrderRow, urls: CheckoutU
     f.set('line_items[0][price_data][currency]', order.currency.toLowerCase());
     f.set('line_items[0][price_data][unit_amount]', String(order.amount));
     f.set('line_items[0][price_data][product_data][name]', lineName(order));
+    if (cfg.managedPayments) f.set('line_items[0][price_data][product_data][tax_code]', STRIPE_TAX_CODE);
   }
   f.set('success_url', urls.success);
   f.set('cancel_url', urls.cancel);
@@ -156,7 +175,8 @@ export function checkoutForm(cfg: StripeConfig, order: OrderRow, urls: CheckoutU
   // 최소 30분 — 시계 어긋남에 걸리지 않게 1분 더
   f.set('expires_at', String(Math.floor(nowMs / 1000) + (PAY_CHECKOUT_MINUTES + 1) * 60));
   f.set('locale', stripeLocale(locale));
-  if (cfg.managedPayments) f.set('managed_payments[enabled]', 'true');
+  // 끌 때도 적는다 — 안 적으면 대시보드의 기본값을 따른다(머리말)
+  f.set('managed_payments[enabled]', String(cfg.managedPayments));
   return f;
 }
 
@@ -199,6 +219,17 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
       const s = await call(`/checkout/sessions/${encodeURIComponent(order.provider_tx_id)}?expand[]=payment_intent.latest_charge.balance_transaction`,
         { method: 'GET', headers: headers() });
       return sessionToPayment(s as Parameters<typeof sessionToPayment>[0]);
+    },
+    async close(order) {
+      if (!order.provider_tx_id) return false;
+      try {
+        await call(`/checkout/sessions/${encodeURIComponent(order.provider_tx_id)}/expire`, { method: 'POST', headers: headers() });
+        return true;
+      } catch (e) {
+        if (!(e instanceof ProviderUnavailable)) throw e;
+        // 열려 있는 세션만 닫힌다 — 이미 만료됐나, 그 사이 결제됐나는 다시 물어 가른다(못 닿으면 여기서 던진다)
+        return (await this.lookup(order)).status === 'failed';
+      }
     },
     parseWebhook(h, rawBody, nowMs) {
       const sig = h['stripe-signature'];
