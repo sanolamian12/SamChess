@@ -26,7 +26,7 @@ const SHOTS = process.env['SHOTS'] ?? shotDir('jungwon_ux');
 const HOUR = { day: 12, dusk: 18, night: 22 }[process.env['BAND'] ?? 'day'] ?? 12;
 const LANG = process.env['UI_LANG'] ?? '';
 /** 성 안에서는 화면에 붙은 단추, 중원에서는 그림 위의 문 */
-const GATE = '.field-door, .field-gate rect';
+const GATE = '.field-door';
 const admin = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
 type Saved = Parameters<typeof saveProfileTrusted>[1];
 
@@ -164,11 +164,14 @@ try {
   await enter();
 
 
+  const goSize = await page.$eval('.field-door img', (e) => (e as HTMLElement).offsetWidth);
   await page.click(GATE, { force: true });
   await page.waitForSelector('.city-pan', { timeout: 3000 });
   const go = await ride('go');
   check(go.includes('field:hold:right:cavalry'), `사잇길에서 기마 부대가 오른쪽으로 달린다 (${go.join(' → ')})`);
   check(await view() === 'field', '중원에 닿았다');
+  const backSize = await page.$eval('.field-back img', (e) => (e as HTMLElement).offsetWidth);
+  check(backSize === goSize, `[궁성으로]와 [중원으로]의 크기가 같다 (${backSize} · ${goSize})`);
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${SHOTS}/10-field.png` });
   const spots = await page.$$eval('.city-hots .city-hot[data-place]', (es) => es.map((e) => [e.getAttribute('data-place'), e.getAttribute('aria-disabled')].join(':')));
@@ -178,11 +181,11 @@ try {
     // 화면이 실제로 부른 주소로 부른다 — 파일을 고친 뒤에는 Vite가 `?t=…`를 붙여, 맨 주소는 딴 모듈이다(언어가 안 바뀐 채 통과했다)
     await page.evaluate(async ([l, url]) => { (await import(/* @vite-ignore */ url!)).setLang(l); }, [lang, i18nUrl]);
     await page.waitForTimeout(250);
-    const bad = await page.$$eval('.city-hots text, .field-gate text, .field-gate .city-arrow', (es) => {
+    const bad = await page.$$eval('.city-hots text, .field-door .lbl, .field-door img', (es) => {
       const f = document.querySelector('#frame')!.getBoundingClientRect(); // 창이 아니라 게임 판 — 아래가 잘린 [궁성으로]를 창 높이로는 못 잡았다
-      const box = es.map((e) => ({ t: e.textContent || '문 그림', r: e.getBoundingClientRect() }));
+      const box = es.map((e) => ({ t: e.textContent || '문 그림', own: e.closest('.field-door') !== null, r: e.getBoundingClientRect() }));
       const out = box.filter(({ r }) => r.left < f.left || r.right > f.right || r.bottom > f.bottom).map((x) => `밖:${x.t}`);
-      const over = box.flatMap((p, i) => box.slice(i + 1).filter((q) => Math.min(p.r.right, q.r.right) - Math.max(p.r.left, q.r.left) > 2 && Math.min(p.r.bottom, q.r.bottom) - Math.max(p.r.top, q.r.top) > 10).map((q) => `겹침:${p.t}/${q.t}`));
+      const over = box.flatMap((p, i) => box.slice(i + 1).filter((q) => !(p.own && q.own) && Math.min(p.r.right, q.r.right) - Math.max(p.r.left, q.r.left) > 2 && Math.min(p.r.bottom, q.r.bottom) - Math.max(p.r.top, q.r.top) > 10).map((q) => `겹침:${p.t}/${q.t}`));
       return [...out, ...over];
     });
     const title = await page.$eval('[data-field="cityName"]', (e) => e.textContent);

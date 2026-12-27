@@ -9349,6 +9349,10 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
   font-family: var(--serif); font-size: 1.2rem; font-weight: 700; line-height: 1.2; color: #f6f1e4; text-align: center; white-space: nowrap;
   -webkit-text-stroke: .16rem #1a1408; paint-order: stroke fill;
 }
+/* 중원의 [궁성으로] — 같은 단추를 배수진 아래에 뒤집어 둔다. 아래가 좁아 이름이 테두리 밑동에 걸친다([마을로]와 같은 꼴) */
+.scr-main > .field-back { right: auto; bottom: auto; left: 6.9%; top: 85.7%; }
+.field-back img { scale: -1 1; }
+.field-back .lbl { margin-top: -1.35rem; position: relative; }
 #frame:has(.stw:not([data-phase="wait"], [data-side="left"])) .field-door { opacity: 0; pointer-events: none; }
 /* 도시 정보 층은 화면 폭 전체라 중원 하늘의 [궁성으로]를 덮을 수 있다 — 빈 곳은 누르기를 그림으로 흘려보낸다 (2026-12-26) */
 .scr-main .city { pointer-events: none; }

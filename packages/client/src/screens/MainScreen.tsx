@@ -166,8 +166,6 @@ type CityView = 'core' | 'ext' | 'field';
 /** 중원 그림(`jungwon/field-*.jpg`)의 크기 */
 const FIELD_W = 686;
 const FIELD_H = 1536;
-/** 중원의 [궁성으로] — 배수진 아래 빈 들(2026-12-27 기획자, 옛 자리는 하늘). 가운데 x · 위 y (그림 좌표). 성 안의 [중원으로]는 그림이 아니라 화면에 붙은 단추다(`.field-door`) */
-const FIELD_GATE = { x: 180, y: 1212, size: 118 } as const;
 
 /**
  * 중원의 다섯 곳 (2026-12-26 기획자, `Design/중원_기획.md`). 좌표는 `field-day.jpg`를 보고 잡았다.
@@ -599,34 +597,6 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
               >{t(at === 'ext' ? 'city.gate.back' : 'city.gate.go')}</text>
             </g>
           )}
-          {/* 중원에서 [궁성으로] — [중원으로]의 말 탄 장수를 뒤집어 쓴다 */}
-          {at === 'field' && (
-            <g
-              className="field-gate"
-              role="button"
-              tabIndex={0}
-              aria-label={t('city.gate.back')}
-              onClick={() => turnTo('core')}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turnTo('core'); } }}
-            >
-              <rect className="city-hot" x={FIELD_GATE.x - 90} y={FIELD_GATE.y - 8} width={180} height={FIELD_GATE.size + 48} rx={18}>
-                <title>{t('city.gate.back')}</title>
-              </rect>
-              <image
-                className="city-arrow"
-                href="jungwon/gate.png"
-                x={FIELD_GATE.x - FIELD_GATE.size / 2}
-                y={FIELD_GATE.y}
-                width={FIELD_GATE.size}
-                height={FIELD_GATE.size}
-                transform={`translate(${FIELD_GATE.x * 2} 0) scale(-1 1)`}
-                pointerEvents="none"
-              />
-              <text className="city-lbl city-lbl-sub" x={FIELD_GATE.x} y={FIELD_GATE.y + FIELD_GATE.size + 32} fontSize={34} textAnchor="middle" pointerEvents="none">
-                {t('city.gate.back')}
-              </text>
-            </g>
-          )}
         </svg>
       </>}
     >
@@ -722,6 +692,13 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
         <button className="field-gate field-door" data-action="jungwonGo" onClick={() => turnTo('field')}>
           <img className="city-arrow" src="jungwon/gate.png" alt="" />
           <span className="lbl">{t('field.gate.go')}</span>
+        </button>
+      )}
+      {/* 중원의 [궁성으로] — 배수진 아래. [중원으로]와 같은 단추라 크기가 언제나 같고, 그림만 뒤집는다 (2026-12-27 기획자) */}
+      {at === 'field' && !pan && (
+        <button className="field-gate field-door field-back" data-action="jungwonBack" onClick={() => turnTo('core')}>
+          <img className="city-arrow" src="jungwon/gate.png" alt="" />
+          <span className="lbl">{t('city.gate.back')}</span>
         </button>
       )}
       {credits && <CreditsLayer onClose={() => setCredits(false)} />}
