@@ -34,7 +34,7 @@ import type { GuideSpeaker } from './guideScript.ts';
 import { playStewardVoice } from '../audio/stewardVoice.ts';
 import { onLangChange, t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
-import { SPOT_SELECTOR, guideChapterTitle, guideSpeaker, guideSpeakerArt, guideStrokeUrl, guideTopicTitle, guideVoicePrefix, GUIDE_ABOVE, GUIDE_HOLD, GUIDE_NOW } from './guideScript.ts';
+import { SPOT_SELECTOR, guideChapterTitle, guideSpeaker, guideSpeakerArt, guideStrokeUrl, guideTopicTitle, guideVoicePrefix, GUIDE_ABOVE, GUIDE_HOLD, GUIDE_LEFT, GUIDE_NOW } from './guideScript.ts';
 import { Pager } from './PagerButton.tsx';
 import { useSteadyPage } from './useSteadyPage.ts';
 import type { GuideLine } from './guideScript.ts';
@@ -271,6 +271,9 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
   const drag = useRef<{ x0: number; t0: number; moved: boolean } | null>(null);
   const [dx, setDx] = useState(0);
   const [snapBack, setSnapBack] = useState(false);
+  /** 왼쪽에 서면 건너뛰기도 왼쪽으로 민다 — 끈 거리(`dx`)는 언제나 「바깥쪽으로」가 양수다 */
+  const left = id !== undefined && GUIDE_LEFT.has(id);
+  const outward = left ? -1 : 1;
   const frameWidth = (): number => document.getElementById('frame')?.clientWidth ?? 400;
   /** 낮게 서서 글을 접었더니(더 길어져) 그 자리에 안 들어갔다 — 이 마디에서는 다시 접지 않는다(오르내림이 끝없이 되풀이되지 않게) */
   const lowWas = useRef(-1);
@@ -292,7 +295,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
   const onMove = (e: React.PointerEvent<HTMLImageElement>): void => {
     const g = drag.current;
     if (!g) return;
-    const d = e.clientX - g.x0;
+    const d = (e.clientX - g.x0) * outward;
     if (Math.abs(d) > TAP_SLOP) g.moved = true;
     // 왼쪽으로는 거의 안 밀린다 — 갈 곳은 오른쪽뿐이라는 손맛
     setDx(d >= 0 ? d : d * 0.15);
@@ -301,7 +304,7 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
     const g = drag.current;
     drag.current = null;
     if (!g) return;
-    const d = e.clientX - g.x0;
+    const d = (e.clientX - g.x0) * outward;
     const speed = d / Math.max(1, performance.now() - g.t0);
     if (!g.moved) { setDx(0); next(); return; }
     if (d > frameWidth() * SKIP_RATIO || (d > 30 && speed > FLICK_SPEED)) { skip(); return; }
@@ -318,13 +321,13 @@ export function Steward({ id, tier, honor, lines, delayMs = 500, onRead, onDone,
   const line = lines[idx];
   if (!line) return null;
   const layer = (
-    <div className="stw" data-guide={id} data-say={say} data-say-code={sayCode || undefined} data-above={say || (id && GUIDE_ABOVE.has(id)) ? '' : undefined} data-phase={phase} data-guide-line={idx} data-guide-lines={lines.length}>
+    <div className="stw" data-side={left ? 'left' : undefined} data-guide={id} data-say={say} data-say-code={sayCode || undefined} data-above={say || (id && GUIDE_ABOVE.has(id)) ? '' : undefined} data-phase={phase} data-guide-line={idx} data-guide-lines={lines.length}>
       {/* 끄는 동안 판 전체(말풍선 + 내관)가 손을 따라 밀린다. 물러나는 연출은 그 안에서 돌아 밀린 자리에서 이어진다 */}
       <div
         className="stw-drag"
         data-dragging={drag.current ? '' : undefined}
         style={{
-          transform: dx ? `translateX(${dx}px)` : undefined,
+          transform: dx ? `translateX(${dx * outward}px)` : undefined,
           opacity: dx > 0 ? Math.max(0.25, 1 - dx / (frameWidth() * 0.6)) : undefined,
           transition: snapBack ? 'transform .25s ease-out, opacity .25s ease-out' : undefined,
         }}

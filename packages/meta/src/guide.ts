@@ -9,6 +9,7 @@
  * 도시 Lv2·3·5·7·9  city.lvN     「축하 드립니다」 · 새로 쓸 수 있는 것
  * 산 너머 첫 건물    town.open    [마을로]를 눌러 보라
  * 산 너머 첫 입장    town.enter   [궁성으로] 돌아오는 길
+ * 중원이 열렸다     field.open   [중원으로]를 눌러 보라 — 이때만 사람이 왼쪽(대자보 자리)에 선다 (2026-12-27)
  *
  * 1차 묶음 — 첫 판과 첫 레벨업까지의 길 (2026-10-22 기획자)
  * 병영 첫 진입       barracks.intro       [출정하기]가 잠겼다 · 튜토리얼부터
@@ -122,6 +123,7 @@ export const GUIDE_IDS = [
   ...CITY_GUIDE_LEVELS.map((lv) => `city.lv${lv}` as const),
   'town.open',
   'town.enter',
+  'field.open',
   'barracks.intro',
   'barracks.sortieOpen',
   'tutorial.list',
@@ -248,7 +250,7 @@ export type GuideScreen = typeof GUIDE_SCREENS[number];
 export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'main.intro': 'main', emperor: 'main', 'roster.all': 'main', 'roster.late': 'main',
   'city.lv2': 'main', 'city.lv3': 'main', 'city.lv5': 'main', 'city.lv7': 'main', 'city.lv9': 'main', 'city.lv11': 'main',
-  'town.open': 'main', 'town.enter': 'main',
+  'town.open': 'main', 'town.enter': 'main', 'field.open': 'main',
   'barracks.intro': 'barracks', 'barracks.sortieOpen': 'barracks',
   'tutorial.list': 'tutorial',
   'squads.intro': 'squads',
@@ -842,6 +844,8 @@ export type GuideView = 'core' | 'ext';
 export interface GuideContext {
   view?: GuideView;
   extended?: boolean;
+  /** [중원으로]가 서 있나 — 열렸고 둘러보는 중이 아니다(메인) */
+  fieldGate?: boolean;
   /** 산 너머 건물 화면 — 어느 건물인가 */
   building?: string;
   /**
@@ -1233,6 +1237,8 @@ function pendingMainGuide(profile: PlayerProfile, view: GuideView, extended: boo
   if (quest && quest !== 'emperor' && !guideSeen(profile, `main.${quest}`)) return `main.${quest}`;
   // 새 S급의 튜토리얼이 열렸다 — 얻을 때마다. 이끄는 길의 한 마디를 들은 뒤에 (2026-12-18 기획자)
   if (!tourActive(profile) && sTutorialNews(profile).length > 0) return 'main.sTutorial';
+  // 중원이 열렸다 — 단추가 서 있을 때만 (2026-12-27 기획자)
+  if (ctx.fieldGate && !guideSeen(profile, 'field.open')) return 'field.open';
   // 첫 승리 선물을 받았다 — 궁궐을 가리킨다
   if (profile.guideGifts?.firstWin?.claimed && profile.cityLevel === 1 && canUpgradeCity(profile).ok && !guideSeen(profile, 'city.giftGo')) return 'city.giftGo';
   // 증축할 채비가 끝났다 — **증축마다 한 번**(2026-11-14 기획자, 10-23의 「처음 한 번」을 뒤집음). 증축하면 `applyCityUpgrade`가
@@ -1347,6 +1353,7 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'city.lv11': { chapter: 'main', topic: 'rank3' },
   'town.open': { chapter: 'main', topic: 'town' },
   'town.enter': { chapter: 'main', topic: 'town' },
+  'field.open': { chapter: 'main', topic: 'town' },
   emperor: { chapter: 'main', topic: 'emperor' },
   'roster.all': { chapter: 'main', topic: 'roster' },
   'roster.late': { chapter: 'main', topic: 'roster' },

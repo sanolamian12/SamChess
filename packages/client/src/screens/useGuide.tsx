@@ -23,7 +23,7 @@ const BLOCKED: readonly GuideId[] = ['city.noEmperor', 'city.needOfficers', 'cit
 const NOT_SAME_VISIT: Partial<Record<GuideId, readonly GuideId[]>> = {
   'barracks.prepare': ['barracks.sortieOpen'],
   // 메인 — 「궁궐로 가시지요」 바로 뒤에 다른 곳으로 이끄는 말을 잇지 않는다. 다음에 메인에 왔을 때 선다 (2026-12-17)
-  'main.injury': LED, 'main.items': LED, 'main.register': LED, 'main.complete': LED, 'city.gift': LED, 'city.giftGo': LED, 'city.ready': LED, 'town.open': LED,
+  'main.injury': LED, 'main.items': LED, 'main.register': LED, 'main.complete': LED, 'city.gift': LED, 'city.giftGo': LED, 'city.ready': LED, 'town.open': LED, 'field.open': LED,
   'main.craft': LED, 'main.research': LED, 'main.market': LED,
   // 자리를 비운 사이의 공격 · 첫 패배 — 첫 부상까지 셋은 한 방문에 하나씩 (2026-12-17 기획자)
   'main.defense': [...LED, 'main.injury', 'main.defeat'], 'main.defeat': [...LED, 'main.injury'], 'main.full': [...LED, 'main.injury', 'main.defeat'],

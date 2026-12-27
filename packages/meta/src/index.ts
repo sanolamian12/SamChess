@@ -17,6 +17,7 @@ export * from './city.ts';
 export * from './guideGift.ts';
 export * from './cityGrown.ts';
 export * from './dailyWin.ts';
+export * from './jungwon.ts';
 export * from './freeReset.ts';
 export * from './forge.ts';
 export * from './academy.ts';

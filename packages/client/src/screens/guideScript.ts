@@ -43,6 +43,7 @@ export const SPOT_SELECTOR = {
   settings: '[data-action="settings"]',
   info: '.head-tool[data-action="info"]',
   gate: '.city-gate .city-arrow',
+  fieldGate: '.field-door',
   palace: '.city-hot[data-place="palace"]',
   barracks: '.city-hot[data-place="barracks"]',
   // 병영 · 궁궐(`PlaceScreen`) — 튜토리얼 목록의 단추도 `data-action="tutorial"`이라 `data-tutorial`이 없는 것만
@@ -487,6 +488,8 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
       ];
     case 'town.open':
       return [{ text: t('guide.town.open.1'), spot: 'gate' }];
+    case 'field.open':
+      return [{ text: t('guide.field.open.1'), spot: 'fieldGate' }];
     case 'town.enter': {
       // 지은 건물만 이어 적고 그 자리를 빛낸다. 하나도 없을 수는 없다(산 너머는 지어야 열린다)
       const built = GUIDE_BUILDINGS.filter((b) => buildingLevel(profile, b) > 0);
@@ -1040,6 +1043,9 @@ export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
 
 /** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */
 export const GUIDE_NOW: ReadonlySet<GuideId> = new Set<GuideId>(['war.call', 'war.inbox']);
+
+/** **왼쪽(대자보 자리)에 서는 안내** — 사람이 늘 서는 오른쪽 아래가 [중원으로]의 자리라, 그것을 가리킬 때만 비켜 선다 (2026-12-27 기획자) */
+export const GUIDE_LEFT: ReadonlySet<GuideId> = new Set<GuideId>(['field.open']);
 
 /** [사용 안내] 목록의 제목 */
 /**

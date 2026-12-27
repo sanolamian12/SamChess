@@ -1,0 +1,83 @@
+"""중원 그림 굽기 (2026-12-26 기획자) — `npm run jungwon`
+
+원본은 기획자가 생성형 AI로 받은 것이다 — 프롬프트 `Design/중원_배경_프롬프트.md`.
+
+    assets/icons/new/중원/              →  packages/client/public/jungwon/
+      field-{day,dusk,night}.jpg          field-*.jpg    중원 메인 — 성 안 그림과 같은 크기(686×1536)
+      road-{day,dusk,night}.jpg           road-*.jpg     성 안과 중원 사이의 땅 (`screens/CityPan.tsx`)
+      ride-run.png (2 × 2 = 4칸)          cavalry.png    달리는 기마 부대 — 한 줄로 편다
+      gate-ride.png                       gate.png       [중원으로] · [궁성으로] 단추
+
+**그림이 없으면 건너뛴다** — `assets/`는 git에 없고, 화면은 사잇길을 못 받으면 흐르지 않고 곧장 바뀐다.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+from build_city_pan import ALPHA_CUT, PASS_SIZE, cover
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / 'assets' / 'icons' / 'new' / '중원'
+OUT = ROOT / 'packages' / 'client' / 'public' / 'jungwon'
+
+BANDS = ('day', 'dusk', 'night')
+#: 기마 부대 한 칸의 폭 — 화면 폭에 꽉 차게 그린다(700px 판까지)
+RIDE_W = 700
+GATE_W = 320
+
+
+def solid(im: Image.Image) -> tuple[int, int, int, int]:
+    box = im.getchannel('A').point(lambda v: 255 if v > ALPHA_CUT else 0).getbbox()
+    if not box:
+        raise SystemExit('그림이 비어 있다')
+    return box
+
+
+def cavalry(src: Path) -> Image.Image:
+    """네 칸을 한 줄로. 칸마다 따로 맞추지 않는다 — 먼지 크기가 달라 상자로 맞추면 말이 튄다. 모든 칸을 같은 상자로 자른다"""
+    im = Image.open(src).convert('RGBA')
+    w, h = im.width // 2, im.height // 2
+    cells = [im.crop((x * w, y * h, (x + 1) * w, (y + 1) * h)) for y in (0, 1) for x in (0, 1)]
+    boxes = [solid(c) for c in cells]
+    box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    fh = round((box[3] - box[1]) * RIDE_W / (box[2] - box[0]))
+    sheet = Image.new('RGBA', (RIDE_W * 4, fh), (0, 0, 0, 0))
+    for i, c in enumerate(cells):
+        sheet.paste(c.crop(box).resize((RIDE_W, fh), Image.LANCZOS), (i * RIDE_W, 0))
+    return sheet.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
+
+
+def main() -> int:
+    if not SRC.is_dir():
+        print(f'원본 폴더가 없다 — 건너뛴다: {SRC}')
+        return 0
+    OUT.mkdir(parents=True, exist_ok=True)
+    made: list[Path] = []
+    for name in [f'{k}-{b}.jpg' for k in ('field', 'road') for b in BANDS] + ['ride-run.png', 'gate-ride.png']:
+        src = SRC / name
+        if not src.is_file():
+            print(f'  ! {name} 없음 — 건너뛴다')
+            continue
+        if name == 'ride-run.png':
+            out = OUT / 'cavalry.png'
+            cavalry(src).save(out, optimize=True)
+        elif name == 'gate-ride.png':
+            out = OUT / 'gate.png'
+            im = Image.open(src).convert('RGBA')
+            im.resize((GATE_W, round(im.height * GATE_W / im.width)), Image.LANCZOS).save(out, optimize=True)
+        else:
+            out = OUT / name
+            cover(Image.open(src).convert('RGB'), PASS_SIZE).save(out, quality=86, optimize=True, progressive=True)
+        made.append(out)
+    for f in made:
+        with Image.open(f) as im:
+            print(f'  {f.name:16s} {im.width}×{im.height}  {f.stat().st_size // 1024} KB')
+    print(f'출력 → {OUT}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

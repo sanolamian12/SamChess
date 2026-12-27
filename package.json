@@ -34,6 +34,7 @@
     "opening": "python tools/build_opening.py",
     "credits": "python tools/build_credits.py",
     "citypan": "python tools/build_city_pan.py",
+    "jungwon": "python tools/build_jungwon.py",
     "market": "python tools/build_market.py",
     "collections": "python tools/build_collections.py",
     "burst": "python tools/build_burst.py",

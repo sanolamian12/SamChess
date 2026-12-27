@@ -93,6 +93,9 @@ export const mainBackdrop = (band: TimeBand, emperor = false): string =>
  */
 export const extBackdrop = (band: TimeBand): string => `backgrounds/ext-${band}.jpg`;
 
+/** 중원 메인 — 성 안의 오른쪽 (2026-12-26). 굽는 것은 `tools/build_jungwon.py` */
+export const fieldBackdrop = (band: TimeBand): string => `jungwon/field-${band}.jpg`;
+
 /**
  * 궁궐·병영·장터 화면의 배경 (35·36쪽).
  *

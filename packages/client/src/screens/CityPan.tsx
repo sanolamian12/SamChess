@@ -13,14 +13,16 @@
  * - 화면을 바꾸는 것(`onDone` → `setView`)은 다 흐른 뒤 **이 층을 걷는 같은 렌더**에서 한다 — 끝 장이 곧 새 배경이다.
  * - 층을 누르면 곧장 끝난다(건물 진입 인트로와 같다). **그림을 못 받으면 예전처럼 곧장 바뀐다** — 그림은 git 밖이다
  *   (`npm run citypan` ← `assets/icons/new/장면전환/`). 움직임 줄이기는 부르는 쪽(`MainScreen`)이 거른다.
+ * **성 안 ↔ 중원도 같은 층이다** (2026-12-26 기획자) — 중원은 성 안의 **오른쪽**이라 띠가 [성 안 | 사잇길 | 중원]이고,
+ * 가마 대신 **기마 부대**가 달린다(그림이 오른쪽을 본다 — 돌아올 때 뒤집는다). 그림은 `npm run jungwon`.
  * 운무 · 안개 자락 · 가마는 없어도 된다(빠지면 그것만 안 그린다). 시간대 빛깔은 CSS가 입힌다(`.city-pan[data-band]`).
  */
 import { useEffect, useRef, useState } from 'react';
 import type { TimeBand } from './backdrop.ts';
-import { extBackdrop, mainBackdrop } from './backdrop.ts';
+import { extBackdrop, fieldBackdrop, mainBackdrop } from './backdrop.ts';
 import { playSfx } from '../audio/sfx.ts';
 
-export type CityPanView = 'core' | 'ext';
+export type CityPanView = 'core' | 'ext' | 'field';
 
 /**
  * 길이(ms) — 받기를 기다리는 최대 · 떠난 쪽에 서 있는 틈 · 한 구간(떠나서 고갯길까지, 고갯길에서 닿을 쪽까지) · 고갯길에 머묾.
@@ -30,17 +32,19 @@ export const CITY_PAN_MS = { loadMax: 1200, lead: 120, leg: 1300, hold: 600 } as
 /** 흐름 전체 — 가마 · 안개 자락은 멈추지 않고 이 길이 동안 지나간다 */
 const PAN_ALL = CITY_PAN_MS.leg * 2 + CITY_PAN_MS.hold;
 
-const PANEL = (band: TimeBand, emperor: boolean): Record<'ext' | 'pass' | 'core', string> => ({
-  ext: extBackdrop(band),
-  pass: `citypan/pass-${band}.jpg`,
-  core: mainBackdrop(band, emperor),
-});
+/** 띠 하나 — 왼쪽 끝 · 사이의 땅 · 오른쪽 끝, 그 위를 지나가는 행렬 */
+interface Strip { left: CityPanView; right: CityPanView; panels: [string, string, string]; walker: 'palanquin' | 'cavalry' }
+const stripOf = (field: boolean, band: TimeBand, emperor: boolean): Strip => {
+  const core = mainBackdrop(band, emperor);
+  return field
+    ? { left: 'core', right: 'field', panels: [core, `jungwon/road-${band}.jpg`, fieldBackdrop(band)], walker: 'cavalry' }
+    : { left: 'ext', right: 'core', panels: [extBackdrop(band), `citypan/pass-${band}.jpg`, core], walker: 'palanquin' };
+};
 const MIST = 'citypan/mist.png';
 const WISP = 'citypan/wisp.png';
-const PALANQUIN = 'citypan/palanquin.png';
+const WALKER = { palanquin: 'citypan/palanquin.png', cavalry: 'jungwon/cavalry.png' } as const;
 
-/** 띠 위의 자리(화면 폭 단위) — [마을 0 | 고갯길 1 | 성 안 2]. 띠를 `-자리 × 100%`로 밀면 그 칸이 화면에 선다 */
-const SLOT: Record<CityPanView, number> = { ext: 0, core: 2 };
+/** 띠 위의 자리(화면 폭 단위) — [왼쪽 끝 0 | 사이의 땅 1 | 오른쪽 끝 2]. 띠를 `-자리 × 100%`로 밀면 그 칸이 화면에 선다 */
 const PASS_SLOT = 1;
 
 type Phase = 'load' | 'stand' | 'leg1' | 'hold' | 'leg2';
@@ -51,8 +55,9 @@ function decode(src: string): Promise<boolean> {
   return img.decode().then(() => true, () => false);
 }
 
-export function CityPan({ to, band, emperor, onDone }: {
-  /** 닿을 쪽 — 떠나는 쪽은 그 반대다 */
+export function CityPan({ from, to, band, emperor, onDone }: {
+  /** 떠나는 쪽 · 닿을 쪽 — 둘 중 하나는 언제나 성 안이다(마을과 중원은 맞닿지 않는다) */
+  from: CityPanView;
   to: CityPanView;
   band: TimeBand;
   /** 황궁판 성 안 그림(`main-em-*`) — 진짜 배경과 같은 것을 깔아야 첫 장 · 끝 장이 안 튄다 */
@@ -60,12 +65,14 @@ export function CityPan({ to, band, emperor, onDone }: {
   /** 다 흘렀다(또는 건너뛰었다 · 그림이 없다) — 부르는 쪽이 이때 화면을 바꾸고 이 층을 걷는다 */
   onDone: () => void;
 }): React.JSX.Element | null {
-  const from: CityPanView = to === 'ext' ? 'core' : 'ext';
-  const panels = PANEL(band, emperor);
+  const strip = stripOf(from === 'field' || to === 'field', band, emperor);
+  const { panels } = strip;
+  const walkerSrc = WALKER[strip.walker];
+  const slot = (v: CityPanView): number => (v === strip.left ? 0 : 2);
   /** 받는 중 → 떠난 쪽에 서 있다 → 고갯길로 → 고갯길에 머묾 → 닿을 쪽으로 */
   const [phase, setPhase] = useState<Phase>('load');
   /** 받아진 덤 그림 — 없는 것은 안 그린다 */
-  const [extras, setExtras] = useState({ mist: false, wisp: false, palanquin: false });
+  const [extras, setExtras] = useState({ mist: false, wisp: false, walker: false });
   const done = useRef(false);
   const cb = useRef(onDone);
   cb.current = onDone;
@@ -79,13 +86,13 @@ export function CityPan({ to, band, emperor, onDone }: {
     let alive = true;
     /** 받아진 그림 — 다 받거나 `loadMax`가 지나면 그때까지 받아진 것으로 흐른다(덤 그림은 빠져도 된다) */
     const got = new Set<string>();
-    const all = [panels.ext, panels.pass, panels.core, MIST, WISP, PALANQUIN];
+    const all = [...panels, MIST, WISP, walkerSrc];
     const loads = Promise.all(all.map((src) => decode(src).then((ok) => { if (ok) got.add(src); })));
     const late = new Promise<void>((r) => window.setTimeout(r, CITY_PAN_MS.loadMax));
     void Promise.race([loads, late]).then(() => {
       if (!alive) return;
-      if (![panels.ext, panels.pass, panels.core].every((src) => got.has(src))) { finish(); return; }
-      setExtras({ mist: got.has(MIST), wisp: got.has(WISP), palanquin: got.has(PALANQUIN) });
+      if (!panels.every((src) => got.has(src))) { finish(); return; }
+      setExtras({ mist: got.has(MIST), wisp: got.has(WISP), walker: got.has(walkerSrc) });
       setPhase('stand');
     });
     return () => { alive = false; };
@@ -107,28 +114,29 @@ export function CityPan({ to, band, emperor, onDone }: {
   }, [phase]);
 
   if (phase === 'load') return null;
-  const at = phase === 'stand' ? SLOT[from] : phase === 'leg2' ? SLOT[to] : PASS_SLOT;
+  const at = phase === 'stand' ? slot(from) : phase === 'leg2' ? slot(to) : PASS_SLOT;
   return (
     <div
       className="city-pan"
       data-band={band}
       data-to={to}
+      data-dir={to === strip.right ? 'right' : 'left'}
       data-phase={phase}
       style={{ '--cp-leg': `${CITY_PAN_MS.leg}ms`, '--cp-all': `${PAN_ALL}ms` } as React.CSSProperties}
       onClick={(e) => { e.stopPropagation(); finish(); }}
     >
       <div className="city-pan-track" style={{ transform: `translateX(${-at * 100}%)` }}>
-        <div className="city-pan-panel" style={{ left: '0%', backgroundImage: `url(${panels.ext})` }} />
-        <div className="city-pan-panel" style={{ left: '100%', backgroundImage: `url(${panels.pass})` }} />
-        <div className="city-pan-panel" style={{ left: '200%', backgroundImage: `url(${panels.core})` }} />
+        <div className="city-pan-panel" style={{ left: '0%', backgroundImage: `url(${panels[0]})` }} />
+        <div className="city-pan-panel" style={{ left: '100%', backgroundImage: `url(${panels[1]})` }} />
+        <div className="city-pan-panel" style={{ left: '200%', backgroundImage: `url(${panels[2]})` }} />
         {extras.mist && <>
           <div className="city-pan-mist" style={{ left: '100%', backgroundImage: `url(${MIST})` }} />
           <div className="city-pan-mist" style={{ left: '200%', backgroundImage: `url(${MIST})` }} />
         </>}
       </div>
-      {extras.palanquin && (
-        <div className="city-pan-walker">
-          <div className="city-pan-palanquin" style={{ backgroundImage: `url(${PALANQUIN})` }} />
+      {extras.walker && (
+        <div className="city-pan-walker" data-walker={strip.walker}>
+          <div className="city-pan-steps" style={{ backgroundImage: `url(${walkerSrc})` }} />
         </div>
       )}
       {extras.wisp && <div className="city-pan-wisp" style={{ backgroundImage: `url(${WISP})` }} />}

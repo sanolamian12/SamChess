@@ -63,12 +63,12 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { CITY_TOUR_KINDS, buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, stipendActive, stipendDaysLeft, tourActive } from '@samchess/meta';
+import { CITY_TOUR_KINDS, buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, jungwonOpen, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, stipendActive, stipendDaysLeft, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
 import { currentSession, signOut } from '../meta/auth.ts';
-import { currentBand, extBackdrop, mainBackdrop } from './backdrop.ts';
+import { currentBand, extBackdrop, fieldBackdrop, mainBackdrop } from './backdrop.ts';
 import { buildingDescText } from './buildingText.ts';
 import { labelWrapWidth, wrapLabel } from './wrapLabel.ts';
 import { formatCountdown } from './raidText.ts';
@@ -122,7 +122,7 @@ const GATE_RATIO = 288 / 293;
  * 대자보는 핫스팟 열쇠가 옛 이름(`ranking`) 그대로다.
  */
 /** 건물 이름을 두 줄로 쓰는 언어 — 한 줄이면 그림 밖(왼쪽 벽)으로 잘렸다(2026-11-18 기획자, 글자 크기 점검). 자리 key → 언어 */
-const TWO_LINE_NAMES: Partial<Record<string, readonly string[]>> = { ranking: ['mn', 'pt_BR', 'pt_PT'] };
+const TWO_LINE_NAMES: Partial<Record<string, readonly string[]>> = { ranking: ['mn', 'pt_BR', 'pt_PT'], laststand: ['mn'], arena: ['mn'], ruins: ['en', 'es_419', 'it', 'pt_BR', 'pt_PT', 'mn'] };
 /** 두 줄 이름의 줄 간격(그림 좌표 — 이름 글자 36) */
 const NAME_LINE_H = 38;
 
@@ -160,8 +160,29 @@ function useTargetArt(): boolean {
   return ok;
 }
 
-/** 도시 화면의 두 겹 — 성 안(`core`)과 산 너머(`ext`) */
-type CityView = 'core' | 'ext';
+/** 도시 화면의 세 겹 — 산 너머(`ext`, 왼쪽) · 성 안(`core`) · 중원(`field`, 오른쪽) */
+type CityView = 'core' | 'ext' | 'field';
+
+/** 중원 그림(`jungwon/field-*.jpg`)의 크기 */
+const FIELD_W = 686;
+const FIELD_H = 1536;
+/** 중원의 [궁성으로] — 배수진 아래 빈 들(2026-12-27 기획자, 옛 자리는 하늘). 가운데 x · 위 y (그림 좌표). 성 안의 [중원으로]는 그림이 아니라 화면에 붙은 단추다(`.field-door`) */
+const FIELD_GATE = { x: 180, y: 1212, size: 118 } as const;
+
+/**
+ * 중원의 다섯 곳 (2026-12-26 기획자, `Design/중원_기획.md`). 좌표는 `field-day.jpg`를 보고 잡았다.
+ * 아직 여는 곳이 없어 누르는 일이 없다 — 이름표 밑에 「아직 열리지 않았다」가 선다.
+ */
+function fieldHotspots(): CityHotspot[] {
+  const spots: [string, StringKey, CityHotspot['rect'], CityHotspot['label']][] = [
+    ['rally', 'field.rally', { x: 0, y: 420, w: 686, h: 260 }, { x: 400, y: 640 }],
+    ['arena', 'field.arena', { x: 15, y: 700, w: 340, h: 225 }, { x: 186, y: 890 }],
+    ['laststand', 'field.laststand', { x: 0, y: 950, w: 385, h: 270 }, { x: 180, y: 1128 }],
+    ['ruins', 'field.ruins', { x: 430, y: 920, w: 256, h: 245 }, { x: 506, y: 1115 }],
+    ['camp', 'field.camp', { x: 300, y: 1175, w: 386, h: 270 }, { x: 492, y: 1300 }],
+  ];
+  return spots.map(([key, nameKey, rect, label]) => ({ key, nameKey, sub: t('place.soon'), rect, label }));
+}
 
 interface CityHotspot {
   key: string;
@@ -172,7 +193,8 @@ interface CityHotspot {
   sub: string;
   rect: { x: number; y: number; w: number; h: number };
   label: { x: number; y: number };
-  onClick: () => void;
+  /** 없으면 아직 안 여는 곳이다 — 이름표만 서고 안 눌린다 */
+  onClick?: () => void;
   /** 안 본 것의 개수 — 있으면 이름표 옆에 붉은 표지(대자보의 방어 기록, GDD §8.8 단계 5) */
   badge?: number;
 }
@@ -326,11 +348,13 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
    * 성 안 ↔ 마을은 장면 전환(`CityPan`)을 지나 바뀐다 (2026-12-14 기획자) — 흐르는 동안 닿을 쪽과, 다 흐른 뒤 이어 할 일(알림 단추의 다음 걸음).
    * 화면(`setView`)은 다 흐른 뒤 그 층을 걷는 같은 렌더에서 바꾼다. 움직임 줄이기면 예전처럼 곧장.
    */
-  const [pan, setPan] = useState<{ to: CityView; then: (() => void) | null } | null>(null);
-  const turnTo = (to: CityView, then: (() => void) | null = null): void => {
+  const [pan, setPan] = useState<{ from: CityView; to: CityView; then: (() => void) | null } | null>(null);
+  const turnTo = (to: CityView, then: (() => void) | null = null, from: CityView = at): void => {
     if (pan) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setView(to); then?.(); return; }
-    setPan({ to, then });
+    // 마을과 중원은 맞닿지 않는다 — 성 안을 지나간다
+    if (from !== 'core' && to !== 'core') { setPan({ from, to: 'core', then: () => turnTo(to, then, 'core') }); return; }
+    setPan({ from, to, then });
   };
   const panDone = (): void => {
     if (!pan) return;
@@ -366,7 +390,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
 
   const extended = hasExtendedCity(profile);
   // 산 너머에 있었는데 마지막 건물이 사라지면(되접기·초기화) 빈 들판에 갇힌다
-  const at: CityView = view === 'ext' && extended ? 'ext' : 'core';
+  const at: CityView = view === 'ext' && extended ? 'ext' : view === 'field' && jungwonOpen(profile) ? 'field' : 'core';
   // 안내의 선물 (2026-12-17 기획자) — 첫 증축의 자재 · 첫 강화의 S급 카드 · 첫 도적떼의 철조망. 메인에 오면 서버에 보내 달라고 하고 우편으로 온다.
   // 그 뒤의 말(`city.gift` · `level.gift` · `wire.gift`)이 우편함을 가리킨다. 철조망만 마을에서도 보낸다
   const due = guidesEnabled() && !nextTourStop(profile) ? guideGiftDue(profile, Date.now())?.kind ?? null : null;
@@ -376,11 +400,11 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
 
   const hotspots = at === 'ext'
     ? extHotspots(profile, onBuilding)
-    : cityHotspots(onGo, onRanking);
-  const art = at === 'ext' ? { w: EXT_W, h: EXT_H } : { w: ART_W, h: ART_H };
+    : at === 'field' ? fieldHotspots() : cityHotspots(onGo, onRanking);
+  const art = at === 'ext' ? { w: EXT_W, h: EXT_H } : at === 'field' ? { w: FIELD_W, h: FIELD_H } : { w: ART_W, h: ART_H };
   /* 황제를 옹립하면 성 안 그림이 **황궁 쪽으로 갈린다** (2026-09-04, pptx 59쪽).
      산 너머(`ext`)는 성 밖이라 안 갈린다 — 그림도 한 벌뿐이다. */
-  const backdrop = at === 'ext' ? extBackdrop(band) : mainBackdrop(band, hasEmperor(profile));
+  const backdrop = at === 'ext' ? extBackdrop(band) : at === 'field' ? fieldBackdrop(band) : mainBackdrop(band, hasEmperor(profile));
 
   /*
    * 안내 내관 (2026-10-22, pptx 113~116쪽). 띄울 것은 `pendingGuide()`, 붙들기 · 「들었다」 적기는 `useGuide`가 한다.
@@ -392,15 +416,19 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
   // 둘러보기가 끝났으면 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 궁궐 자리를 가리킨다(그 일을 할 때까지)
   // 도중에 만난 일(황제 · 아이템 · 컬렉션)의 길이 있으면 그쪽이 먼저다 — 가리킬 건물은 규칙이 하나로 정한다(`mainLead`, 2026-12-17)
   const lead = guidesOn && at === 'core' && !tourStop ? mainLead(profile) : null;
-  const mainCue = guideCue(profile, 'main', { view: at });
+  // 중원에는 아직 안내가 없다
+  const mainCue = at === 'field' ? null : guideCue(profile, 'main', { view: at });
   const tourHot = guidesOn && mainCue === 'farmHot' ? 'farm' : mainCue === 'forgeHot' ? 'forge' : mainCue === 'academyHot' ? 'academy' : tourStop ? TOUR_HOT[tourStop] : lead ? TOUR_HOT[lead] : null;
   // 둘러보는 동안은 **이끄는 건물 하나만** 눌린다 — 나머지는 어둡게 (2026-12-16 기획자). 인사를 듣기 전에도 궁궐이다
   const tourOnly = guidesOn && at === 'core' && tourActive(profile) ? TOUR_HOT[tourStop ?? 'palace'] : null;
+  // [중원으로]는 급한 알림이 있어도 늘 선다 (2026-12-27 기획자) — 둘러보는 동안에만 감춘다
+  const alerts = Boolean(raid || forge || academy || war);
+  const fieldDoor = at === 'core' && jungwonOpen(profile) && !tourOnly;
   const targetArtOk = useTargetArt();
   const news = useDefenseNews();
   const guide = useGuide(
     profile, onChange,
-    pendingGuide(profile, 'main', { view: at, extended: extended && !held, lost, attacks: news.attacks }),
+    at === 'field' ? null : pendingGuide(profile, 'main', { view: at, extended: extended && !held, fieldGate: fieldDoor, lost, attacks: news.attacks }),
     at, { attacks: news }, news.open,
   );
   useCue(mainCue);
@@ -408,7 +436,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
   return (
     <ScreenChrome
       backdrop={backdrop}
-      className="scr-main"
+      className={(pan?.to ?? at) === 'field' ? 'scr-main scr-field' : 'scr-main'}
       account={currentSession()?.email ?? null}
       onLogout={() => setAskLogout(true)}
       headLeft={
@@ -418,7 +446,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
         </button>
       }
       artOverlay={<>
-        {pan && <CityPan to={pan.to} band={band} emperor={hasEmperor(profile)} onDone={panDone} />}
+        {pan && <CityPan key={`${pan.from}-${pan.to}`} from={pan.from} to={pan.to} band={band} emperor={hasEmperor(profile)} onDone={panDone} />}
         <svg
           className="city-hots"
           data-view={at}
@@ -442,10 +470,10 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
                 rx={18}
                 role="button"
                 tabIndex={tourOnly && tourOnly !== spot.key ? -1 : 0}
-                aria-disabled={tourOnly && tourOnly !== spot.key ? true : undefined}
+                aria-disabled={!spot.onClick || (tourOnly && tourOnly !== spot.key) ? true : undefined}
                 aria-label={`${t(spot.nameKey)} — ${spot.sub}`}
                 onClick={tourOnly && tourOnly !== spot.key ? undefined : spot.onClick}
-                onKeyDown={(e) => { if (tourOnly && tourOnly !== spot.key) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spot.onClick(); } }}
+                onKeyDown={(e) => { if (tourOnly && tourOnly !== spot.key) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spot.onClick?.(); } }}
               >
                 <title>{t(spot.nameKey)}</title>
               </rect>
@@ -522,7 +550,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
             **추가 건물을 하나라도 지어야 보인다.** 산 너머에서는 같은 자리가
             돌아오는 문이 된다 — 자리를 옮기면 「어디로 돌아가지」가 남는다.
           */}
-          {((extended && !held) || at === 'ext') && (
+          {((extended && !held && at === 'core') || at === 'ext') && (
             <g
               className="city-gate"
               role="button"
@@ -571,33 +599,61 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
               >{t(at === 'ext' ? 'city.gate.back' : 'city.gate.go')}</text>
             </g>
           )}
+          {/* 중원에서 [궁성으로] — [중원으로]의 말 탄 장수를 뒤집어 쓴다 */}
+          {at === 'field' && (
+            <g
+              className="field-gate"
+              role="button"
+              tabIndex={0}
+              aria-label={t('city.gate.back')}
+              onClick={() => turnTo('core')}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); turnTo('core'); } }}
+            >
+              <rect className="city-hot" x={FIELD_GATE.x - 90} y={FIELD_GATE.y - 8} width={180} height={FIELD_GATE.size + 48} rx={18}>
+                <title>{t('city.gate.back')}</title>
+              </rect>
+              <image
+                className="city-arrow"
+                href="jungwon/gate.png"
+                x={FIELD_GATE.x - FIELD_GATE.size / 2}
+                y={FIELD_GATE.y}
+                width={FIELD_GATE.size}
+                height={FIELD_GATE.size}
+                transform={`translate(${FIELD_GATE.x * 2} 0) scale(-1 1)`}
+                pointerEvents="none"
+              />
+              <text className="city-lbl city-lbl-sub" x={FIELD_GATE.x} y={FIELD_GATE.y + FIELD_GATE.size + 32} fontSize={34} textAnchor="middle" pointerEvents="none">
+                {t('city.gate.back')}
+              </text>
+            </g>
+          )}
         </svg>
       </>}
     >
       <div className="city">
         <div className="city-head">
-          <h1 className="title" data-field="cityName">{profile.cityName}</h1>
+          <h1 className="title" data-field="cityName">{at === 'field' ? t('field.title') : profile.cityName}</h1>
           {/* 녹봉 인장 — 녹봉이 있는 동안 이름 옆에 「祿」 붉은 도장(2026-12-20, 상세제안 §9). 전투력은 안 바뀐다 — 꾸미기 */}
-          {stipendActive(profile, Date.now()) && (
+          {at !== 'field' && stipendActive(profile, Date.now()) && (
             <span className="city-stipend" data-field="stipendSeal" title={t('main.stipend', { n: stipendDaysLeft(profile, Date.now()) })}
               aria-label={t('main.stipend', { n: stipendDaysLeft(profile, Date.now()) })}>祿</span>
           )}
           {/* 이름 바로 오른쪽 — [이름 변경] 둥근 배지(2026-11-19 기획자, 궁궐 현황판에서 옮겼다) */}
-          <CityRenameButton profile={profile} onChange={onChange} />
+          {at !== 'field' && <CityRenameButton profile={profile} onChange={onChange} />}
         </div>
-        <PassSeal profile={profile} onOpen={onPass} />
+        {at !== 'field' && <PassSeal profile={profile} onOpen={onPass} />}
         {/* 통계 2 × 2와 [토벌]이 한 줄 — 단추는 줄 오른쪽 끝, 도시 Lv 줄에 높이를 맞춘다 (2026-11-20 기획자 — 옛 자리는 이름 오른쪽).
             금빛 두루마리이고, 전투가 걸려 있으면(`fighting`) 같은 판의 [전투 재개]다 */}
-        <div className="city-row">
-          <div className="stats">
+        <div className="city-row" data-view={at}>
+          {at !== 'field' && <div className="stats">
             {/* 좁은 이름표는 아이콘이 대신한다(이름은 올리면). 2 × 2 — 위 줄 도시 Lv · 도시(등급) 점수, 아래 줄 장수 · 군량.
                 장수는 도시 Lv 밑, 군량은 점수 밑으로 열을 맞춘다(2026-11-18 기획자) */}
             <span className="stat" data-field="cityLevel"><i><GameIcon name="tab-city" label={t('main.cityLevel')} /></i><b>Lv{profile.cityLevel}</b></span>
             <span className="stat" data-field="gradeScore"><i><GameIcon name="grade-score" label={t('main.gradeScore')} /></i><b>{gradeScore(profile)}</b></span>
             <span className="stat" data-field="officers"><i><GameIcon name="tab-officer" label={t('main.officers')} /></i><b>{poolUsed(profile)}/{poolCap(profile)}</b></span>
             <span className="stat" data-field="grain"><i><GameIcon name="res-grain" label={t('main.grain')} /></i><b>{profile.grain}</b></span>
-          </div>
-          {(raid || forge || academy || war) && (
+          </div>}
+          {alerts && (
           <div className="city-alerts">
           {/* 이름은 장소 이름이다 — 병영 · 농지 · 태학 · 대장간 (2026-12-13 기획자). 누르면 `walkTo`가 한 걸음씩 데려간다 */}
           {war && <WarSticker deadline={war.deadline} onGo={() => walkTo('barracks')} />}
@@ -650,7 +706,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
       <footer className="foot">
         {/* [로그아웃]은 환경설정으로 옮겼다(2026-11-18 기획자) — 확인 팝업은 그대로 여기서 띄운다 */}
         {/* 시험용 — 배포 화면에는 안 그린다 (2026-10-16 기획자 확정). 서버 쪽 삭제 경로는 그대로다 */}
-        {import.meta.env.DEV && (
+        {import.meta.env.DEV && at !== 'field' && (
           <button
             className="btn ghost sm"
             onClick={() => {
@@ -661,6 +717,13 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
           >{t('main.deleteCity')}</button>
         )}
       </footer>
+      {/* [중원으로] — 안내하는 사람이 서는 오른쪽 아래. 사람이 서면 CSS가 감춘다(첫 소개는 사람이 왼쪽에 선다) (2026-12-27 기획자) */}
+      {fieldDoor && !pan && (
+        <button className="field-gate field-door" data-action="jungwonGo" onClick={() => turnTo('field')}>
+          <img className="city-arrow" src="jungwon/gate.png" alt="" />
+          <span className="lbl">{t('field.gate.go')}</span>
+        </button>
+      )}
       {credits && <CreditsLayer onClose={() => setCredits(false)} />}
       {/* 로그아웃 확인 — 예전엔 브라우저 `window.confirm()`(디자인이 하나도 안 걸린 흰 창)이었다.
           다른 확인 팝업과 같은 먹빛 나무판이다 (2026-10-16 기획자 지정) */}
