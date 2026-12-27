@@ -12,7 +12,7 @@
  * `apply`/`advanceTime`은 입력 상태를 변경하지 않고 새 상태를 돌려준다(structuredClone).
  */
 
-import { combatantById, skillById, tacticById, GROWTH, UNIQUE_SKILLS } from '@samchess/data';
+import { combatantById, skillById, tacticById, GROWTH, PIECES, UNIQUE_SKILLS } from '@samchess/data';
 import {
   FORMULA,
   type ActiveStatus,
@@ -157,8 +157,13 @@ export function bonusActive(
  * 엔진은 모른다. GDD §5.11).
  */
 function checkRosterSize(config: BattleConfig, side: Side, size: number): void {
-  if (config.scenario === 'raid' || config.scenario === 'tutorial') {
-    if (size < 1 || size > MAX_BANDITS) throw new Error(`${side} 편성 ${size}명 — 도적떼 방어전 · 튜토리얼은 1~${MAX_BANDITS}명이다`);
+  if (config.scenario === 'raid') {
+    if (size < 1 || size > MAX_BANDITS) throw new Error(`${side} 편성 ${size}명 — 도적떼 방어전은 1~${MAX_BANDITS}명이다`);
+    return;
+  }
+  // 튜토리얼 · 옛 전장 — 기물이 종류당 하나라 여섯이 끝이다(옛 전장은 다섯이 선 편에 내 장수가 여섯째로 든다, 2026-12-27)
+  if (config.scenario === 'tutorial') {
+    if (size < 1 || size > PIECES.length) throw new Error(`${side} 편성 ${size}명 — 튜토리얼은 1~${PIECES.length}명이다`);
     return;
   }
   if (size < SQUAD_MIN || size > SQUAD_MAX) throw new Error(`${side} 편성 ${size}명 — 부대는 ${SQUAD_MIN}~${SQUAD_MAX}명이다`);
