@@ -9358,6 +9358,23 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .place-panel.fplace-top { display: flex; align-items: center; justify-content: center; min-height: 4.4rem; }
 .scr-fplace .fplace-mid { flex: none; padding: 1.4rem 1rem; }
 .scr-fplace .place-body > .cmd-panel { flex: none; margin-top: auto; }
+/* 군막 (2026-12-27, `CampScreen`) — 상단 판 양 끝 · 부대 판은 제목이 그림의 하늘에 겹친다 · 1인 출전은 장수 하나가 가운데 */
+.camp-top { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 .6rem; }
+.camp-top .mkt-cur > img { height: 2.1rem; width: auto; }
+.camp-top .mkt-store-count { font-size: .95rem; font-weight: 700; color: #3a2210; white-space: nowrap; }
+.scr-fplace .camp-unit { flex: none; }
+.camp-sky { position: relative; }
+.camp-ttl { position: absolute; z-index: 5; inset: .05rem .45rem auto; margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; color: #3a2715; text-shadow: 0 0 .3rem #fff4d8, 0 0 .5rem #fff4d8; }
+.camp-ttl b { font: 700 1.1rem/1.3 var(--serif); white-space: nowrap; }
+.camp-ttl small { font-size: .9rem; line-height: 1.15; font-weight: 700; text-align: right; text-wrap: balance; }
+.camp-unit[data-n="1"][data-field="camp-solo"] .tms { grid-template-columns: 1fr; --tms-shift: 0rem; }
+.camp-unit[data-n="1"][data-field="camp-solo"] .tms-cell { width: 4.6rem; justify-self: center; }
+.camp-cost { display: inline-flex; align-items: center; gap: .25rem; font-variant-numeric: tabular-nums; }
+.camp-cost img { height: 1.6rem; width: auto; margin: -.15rem 0; filter: brightness(1.35) drop-shadow(0 0 .12rem #fff2c8); }
+/* 보관함이 시안처럼 세 줄 서게 — 상단 판과 카드 그림을 조금 줄인다 */
+.scr-fplace-camp .place-panel.fplace-top { min-height: 3.7rem; }
+.scr-fplace-camp .place-panel.mkt-store { --store-art: 2.75rem; }
+.camp-team .frm-grow > .nm { grid-column: 2 / 5; }
 .fplace-line { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: #3a2715; text-align: center; text-wrap: balance; word-break: keep-all; }
 /* 도시 정보 층은 화면 폭 전체라 중원 하늘의 [궁성으로]를 덮을 수 있다 — 빈 곳은 누르기를 그림으로 흘려보낸다 (2026-12-26) */
 .scr-main .city { pointer-events: none; }

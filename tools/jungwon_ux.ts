@@ -264,7 +264,8 @@ try {
       const way = await page.evaluate(() => (window as unknown as { __in: string[] }).__in);
       check(way.slice(0, 4).join() === ['-', `${place}-1-${band}`, `${place}-2-${band}`, `${place}-${band}`].join(), `${place} — 들어가는 길 (${way.join(' → ')})`);
       check(await page.$eval('.scr-art', (e, f) => (e as HTMLElement).style.backgroundImage.includes(f), `jungwon/${place}-${band}.jpg`), `${place} — 배경이 셋째 장과 같다`);
-      for (const lang of LANGS) {
+      // 군막은 제 화면이 있다 — 안은 `camp_ux.ts`가 본다
+      for (const lang of place === 'camp' ? [] : LANGS) {
         await page.evaluate(async ([l, url]) => { (await import(/* @vite-ignore */ url!)).setLang(l); }, [lang, i18nUrl]);
         await page.waitForTimeout(150);
         const r = await page.evaluate(() => {
@@ -278,7 +279,7 @@ try {
         check(r.n === 3 && r.bad.length === 0 && !r.over && r.nm === s[`field.${place}`] && r.home === s['field.gate.go'] && r.desc === s[`field.${place}.desc`] && r.mid === s['place.soon'] && r.foot >= 0 && r.foot < 40, `${place} ${lang} — 판 ${r.n} · ${r.nm} · ${r.desc} · 바닥 ${r.foot}px ${r.bad.join()}${r.over ? ' 판이 겹친다' : ''}`);
         if (lang === 'ko' || lang === 'mn' || place === 'rally') await page.screenshot({ path: `${SHOTS}/30-${place}-${lang}.png` });
       }
-      await page.click(place === 'camp' ? '[data-action="fieldBack"]' : '[data-action="home"]');
+      await page.click(place === 'ruins' ? '[data-action="fieldBack"]' : '[data-action="home"]');
       await page.waitForSelector('.intro-enter[data-back]', { timeout: 3000 });
       await page.waitForSelector('.city-hots[data-view="field"]', { timeout: 5000 });
       await page.waitForSelector('.intro-enter', { state: 'detached', timeout: 5000 });

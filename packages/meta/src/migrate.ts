@@ -41,6 +41,7 @@ import {
 } from './city.ts';
 import { MATCH_LOG_CAP, OPPONENT_KINDS, emptyTally } from './records.ts';
 import { SORTIE_TUTORIALS, isTutorialId } from './tutorial.ts';
+import { readJungwon, readJungwonParty } from './camp.ts';
 import { readGuide } from './guide.ts';
 import { readGuideGifts } from './guideGift.ts';
 import { readMilestones } from './milestone.ts';
@@ -164,6 +165,11 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   // 칸을 넘친 것은 여기서 지우지 않는다: 읽는 자리(`guardsOf`)가 늘 다시 거른다
   const guards = readGuards(raw.farmGuards, profile);
   if (guards.length > 0) profile.farmGuards = guards;
+  // 중원의 전공 · 아이템 · 부대 (2026-12-27) — **여기 없으면 읽을 때마다 버려져** 번 전공이 사라진다
+  const jungwon = readJungwon(raw.jungwon);
+  if (jungwon) profile.jungwon = jungwon;
+  const party = readJungwonParty(raw.jungwonParty, profile);
+  if (party) profile.jungwonParty = party;
   // 수비군 고르기(`garrison`, 2026-10-27)는 v8에서 없어졌다 — 수비대 칸이 곧 수비군이다
   const raid = readRaid(raw.raid);
   if (raid) profile.raid = raid;

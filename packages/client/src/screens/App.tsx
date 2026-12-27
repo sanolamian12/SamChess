@@ -1118,7 +1118,7 @@ export function App(): React.JSX.Element {
           onCity={() => setScreen({ name: 'city' })}
         />
       ) : screen.name === 'field' ? (
-        <JungwonScreen key={screen.place} place={screen.place} onHome={() => goMain('field')} />
+        <JungwonScreen key={screen.place} place={screen.place} profile={profile} onChange={setProfile} onHome={() => goMain('field')} />
       ) : screen.name === 'building' ? (
         <BuildingScreen
           profile={profile}

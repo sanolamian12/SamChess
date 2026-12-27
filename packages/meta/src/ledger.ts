@@ -39,15 +39,16 @@ import type { Adjustment } from './admin.ts';
  * | `wire` | 가진 철조망 수 (2026-12-14) |
  * | `ticket` | `ticket.{등급}`(명장 초빙) · `ticket.{시즌}/{등급}`(출정록, 2026-12-26) |
  * | `pass` | `pass.{시즌}` — 출정록 패스를 샀으면 1 (2026-12-26) |
+ * | `merit` · `camp` | 중원의 전공 · `camp.{아이템}` — 군막 보관함 (2026-12-27, `camp.ts`) |
  * | `record` | `record.{갈래}/{모드}` — 계정 전적의 **승점**(랭킹의 정렬 값, 2026-11-12 — 저장 하나로 위조할 수 있었다) |
  */
 export type LedgerGroup =
   | 'gold' | 'grain' | 'materials' | 'cityLevel'
-  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset' | 'ticket' | 'pass';
+  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset' | 'ticket' | 'pass' | 'merit' | 'camp';
 
 export const LEDGER_GROUPS: readonly LedgerGroup[] = [
   'gold', 'grain', 'materials', 'cityLevel',
-  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset', 'ticket', 'pass',
+  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset', 'ticket', 'pass', 'merit', 'camp',
 ];
 
 /** 감시하는 값 — 평평한 표. 0인 칸은 없다(없는 것과 0을 같게 본다) */
@@ -87,6 +88,8 @@ export function ledgerValues(p: PlayerProfile): LedgerValues {
   for (const [id, lv] of Object.entries(p.buildings ?? {})) put(`buildings.${id}`, lv);
   for (const [id, n] of Object.entries(p.marketOwned ?? {})) put(`market.${id}`, n);
   for (const c of p.marketInPlay ?? []) put(`market.${c.item}`, 1);
+  put('merit', p.jungwon?.merit);
+  for (const [id, at] of Object.entries(p.jungwon?.items ?? {})) put(`camp.${id}`, at?.length);
   for (const [id, slots] of Object.entries(p.collection?.slots ?? {})) put(`collection.${id}`, slots.length);
   for (const [key, tally] of Object.entries(p.record ?? {})) put(`record.${key}`, tally.points);
   return out;
@@ -205,6 +208,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /pass/pick': ['cards', 'pool', 'surplus'],
   'POST /market/item': ['market'],
   'POST /market/items': ['market'],
+  // 군막 상점 — 전공을 내고 중원 아이템을 산다. 전공을 늘리는 길은 아직 없다(싸움터가 열리며 정산 경로가 생긴다)
+  'POST /camp/item': ['camp'],
   // 가챠 — Lv9 장수의 카드는 잉여 카드 (2026-11-24)
   'POST /market/gacha': ['cards', 'pool', 'surplus'],
   // 잉여 카드로 모집 — 잉여 카드를 내고 보유 장수의 카드 1장(보관함 장수는 풀에 들 수 있다). 옛 `/market/recycle`을 대신한다

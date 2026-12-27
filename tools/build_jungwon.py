@@ -6,6 +6,7 @@
       field-{day,dusk,night}.jpg          field-*.jpg    중원 메인 — 성 안 그림과 같은 크기(686×1536)
       road-{day,dusk,night}.jpg           road-*.jpg     성 안과 중원 사이의 땅 (`screens/CityPan.tsx`)
       ride-run.png (2 × 2 = 4칸)          cavalry.png    달리는 기마 부대 — 한 줄로 편다
+      merit.png                           merit.png      전공(군막의 화폐) 아이콘
       gate-ride.png                       gate.png       [중원으로] · [궁성으로] 단추
       {곳}-{1,2}-{시간대}.jpg             같은 이름      다섯 곳으로 들어가는 길 (`screens/backdrop.ts`의 `introFrames`)
       {곳}-{시간대}.jpg                   같은 이름      다섯 곳의 화면 배경 — 들어가는 길의 셋째 장 (`screens/FieldScreen.tsx`)
@@ -61,7 +62,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     made: list[Path] = []
     places = [f'{p}{n}' for p in PLACES for n in ('-1', '-2', '')]
-    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png']:
+    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png', 'merit.png']:
         src = SRC / name
         if not src.is_file():
             print(f'  ! {name} 없음 — 건너뛴다')
@@ -73,6 +74,11 @@ def main() -> int:
             out = OUT / 'gate.png'
             im = Image.open(src).convert('RGBA')
             im.resize((GATE_W, round(im.height * GATE_W / im.width)), Image.LANCZOS).save(out, optimize=True)
+        elif name == 'merit.png':
+            out = OUT / name
+            im = Image.open(src).convert('RGBA')
+            im = im.crop(im.getbbox())
+            im.resize((round(im.width * 160 / im.height), 160), Image.LANCZOS).save(out, optimize=True)
         else:
             out = OUT / name
             cover(Image.open(src).convert('RGB'), PASS_SIZE).save(out, quality=86, optimize=True, progressive=True)

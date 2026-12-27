@@ -85,9 +85,9 @@ import { reasonText } from '../i18n/reason.ts';
  * 새 부대의 처음 포지션 (2026-09-17 기획자 확정 — 그때의 5v5 차례). 부대 통합(2026-11-30) 뒤로는 칸이 언제나 **다섯 줄**이고
  * 3 ~ 5명을 채우면 성립한다 — 줄 수 · 「자리 없음」은 화면 단계(5단계)에서 다시 정한다.
  */
-const START_PIECES: readonly PieceType[] = ['King', 'Rock', 'Queen', 'Bishop', 'Knight'];
+export const START_PIECES: readonly PieceType[] = ['King', 'Rock', 'Queen', 'Bishop', 'Knight'];
 /** King 줄 밖에서 고를 수 있는 기물 — King은 맨 윗줄에 박혀 있다 */
-const SWAP_PIECES: readonly PieceType[] = PIECE_TYPES.filter((p) => p !== 'King');
+export const SWAP_PIECES: readonly PieceType[] = PIECE_TYPES.filter((p) => p !== 'King');
 
 
 /** 빈 칸을 채울 껍데기 — 칸(역할)과 처음 포지션만 있다 (2026-11-14 부대 개편 — 이름 걸음이 없어졌다) */

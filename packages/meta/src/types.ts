@@ -334,6 +334,10 @@ export interface PlayerProfile {
    */
   mailbox?: MailboxEntry[];
   farmGuards?: RosterPick[];
+  /** 중원의 전공과 아이템 (2026-12-27, `camp.ts`) — **서버 소유.** `day` · `earned`는 하루 상한을 센다, `items`는 품목마다 산 시각(개수 = 길이) */
+  jungwon?: { merit: number; day?: string; earned?: number; items?: Partial<Record<string, number[]>> };
+  /** 중원의 부대 (2026-12-27, `camp.ts`) — 1인 출전 · 단체 출전 · 누가 무엇을 드는가. 병영의 부대와 따로다. 클라이언트 소유 */
+  jungwonParty?: { solo?: OfficerId; team?: RosterPick[]; carry?: Partial<Record<OfficerId, string>> };
   /**
    * **컬렉션** — 채운 칸과 완성 시각 (2026-10-13, `collection.ts`). 없으면 하나도 안 채웠다.
    *

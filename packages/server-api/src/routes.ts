@@ -740,6 +740,17 @@ export function registerRoutes(app: FastifyInstance): void {
     return r.profile;
   });
 
+  /** 군막 상점 (2026-12-27) — 전공을 내고 중원 아이템 하나. 장터와 끊긴 따로의 보관함이다(`meta/camp.ts`) */
+  app.post('/camp/item', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (req.body ?? {}) as Partial<{ item: string }>;
+    if (typeof b.item !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    const r = await applyAccountAction(user.uid, { kind: 'buyCamp', item: b.item });
+    if (!r.ok) return reply.code(r.status).send(refusal(r));
+    return r.profile;
+  });
+
   /** 도시 이름 변경 — 금화를 낸다. 쿨다운 시각도 서버 시계로 찍힌다 */
   app.post('/city/rename', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);

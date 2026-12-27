@@ -233,6 +233,8 @@ export const buyWireOnServer = (): Promise<PlayerProfile | null> =>
  * 되써 **금화만 사라진다.** 하루 매물도 서버 시계가 재는 값이라 로컬로는 아예
  * 계산할 수도 없다.
  */
+/** 군막 상점 (2026-12-27) — 전공은 서버 소유라 못 닿으면 아무것도 안 산다 */
+export const buyCampItemOnServer = (item: string): Promise<PlayerProfile | null> => post('/camp/item', { item });
 export const buyMarketItemOnServer = (item: string): Promise<PlayerProfile | null> =>
   post('/market/item', { item });
 

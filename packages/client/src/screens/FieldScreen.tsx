@@ -20,7 +20,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 
-export function FieldScreen({ place, title, top, actions, onHome, children }: {
+export function FieldScreen({ place, title, top, actions, layer, onHome, children }: {
   place: FieldPlaceId;
   /** 명패의 글 — 없으면 장소 이름. 대기실은 방 제목을 넘긴다 */
   title?: string;
@@ -28,6 +28,8 @@ export function FieldScreen({ place, title, top, actions, onHome, children }: {
   top?: React.ReactNode;
   /** 하단 판의 단추들 — `CmdPanel`의 직계 자식이 된다. 없으면 판을 안 세운다 */
   actions?: React.ReactNode;
+  /** 팝업 · 축하 무대 — 몸통 밖, 화면 전체 위에 뜬다 */
+  layer?: React.ReactNode;
   /** 중원 메인으로 */
   onHome: () => void;
   children: React.ReactNode;
@@ -43,6 +45,7 @@ export function FieldScreen({ place, title, top, actions, onHome, children }: {
         {children}
         {actions && <CmdPanel>{actions}</CmdPanel>}
       </div>
+      {layer}
     </ScreenChrome>
   );
 }

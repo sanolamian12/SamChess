@@ -138,8 +138,10 @@ const strokeOf = (gold: number): number => (gold >= 16 ? 8 : gold >= 8 ? 6 : gol
  * 아이템 카드 한 장 — 도시 물자의 긴 칸(연구 초기화 · 초심의 서)과 같은 종이. 그림은 왼쪽 두 줄 높이, 첫 줄은 이름과 가격 띠가
  * 나란히, 그 밑 효과는 그림 오른쪽 종이 폭 전부를 쓴다 (2026-11-27 기획자 — 가격 띠가 오른쪽 칸을 따로 먹던 것을 걷었다)
  */
-function ItemCard({ item, locked, busy, onClick, measure }: {
+export function ItemCard({ item, locked, busy, onClick, measure, price }: {
   item: ItemData; locked: boolean; busy: boolean; onClick?: () => void;
+  /** 금화가 아닌 값 — 중원 군막은 전공으로 판다(`CampScreen`) */
+  price?: React.ReactNode;
   /** 다국어 높이를 재는 숨은 사본 — 누를 수 없고 검사 · 안내가 고르지 않게 `data-action`을 안 단다 */
   measure?: boolean;
 }): React.JSX.Element {
@@ -156,7 +158,7 @@ function ItemCard({ item, locked, busy, onClick, measure }: {
     >
       <ItemArt item={item} />
       <span className="mkt-item-nm">{itemName(item)}</span>
-      <span className="mkt-pack-price" data-stroke={strokeOf(item.gold)} data-field="price"><GoldCost gold={item.gold} times /></span>
+      <span className="mkt-pack-price" data-stroke={strokeOf(item.gold)} data-field="price">{price ?? <GoldCost gold={item.gold} times />}</span>
       <span className="mkt-item-fx">{itemText(item)}</span>
     </button>
   );
@@ -299,9 +301,9 @@ export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
  * 작은 메달 + 이름(획의 색은 해금 레벨). 단추 없이 아무 데나 누르면 닫힌다 — 보관함은 판 밑 [보관함으로]가 맡는다.
  * 검사가 거는 이름 — `data-modal="bought"` · 줄 `data-field="doneItem"` · 누름 칸 `data-action="boughtClose"`.
  */
-function ItemBoughtDone({ item, onClose }: { item: ItemData; onClose: () => void }): React.JSX.Element {
+export function ItemBoughtDone({ item, onClose, coins = true }: { item: ItemData; onClose: () => void; /** 금화 분수 — 군막은 전공이라 없다 */ coins?: boolean }): React.JSX.Element {
   return (
-    <Celebrate modal="bought" intro="coins" tier="small" className="itm-done" title={t('market.bought.title')}
+    <Celebrate modal="bought" {...(coins ? { intro: 'coins' as const } : {})} tier="small" className="itm-done" title={t('market.bought.title')}
       art={<img className="cel-art-img" src="ui/cel-stock.png" alt="" />}
       badge={isForged(item)   // 병기는 장터 · 제조실과 같은 칸(검은 원 + 금테 + 섬광) — 시장 아이템의 금테 메달 파일은 병기에 없다
         ? <span className="itm-cel-medal itm-cel-weapon"><ItemArt item={item} /></span>
@@ -319,7 +321,7 @@ function ItemBoughtDone({ item, onClose }: { item: ItemData; onClose: () => void
 }
 
 /** 보관함 카드 판 — 한 줄에 셋, 넷째 줄까지 · 화면이 낮아 안 들면 셋째 줄까지 (2026-11-28 기획자) */
-const STORAGE_COLS = 3;
+export const STORAGE_COLS = 3;
 /** 줄 수 — 넷부터 그려 보고 바닥 명령 판이 밀리면 한 줄씩 덜어 둘까지 */
 const STORAGE_MAX_ROWS = 4;
 const STORAGE_MIN_ROWS = 2;
@@ -330,7 +332,7 @@ const STORAGE_MIN_ROWS = 2;
  * 카드 높이는 열 언어를 재고 나서야 정해지므로(`useAllLangLayout`이 `--nm-h` · `--who-h`를 건다) 판 크기가 바뀔 때마다 다시 본다.
  * **언어와 무관하다** — 카드가 열 언어 가운데 가장 큰 것에 맞춰 서므로 줄 수는 화면 크기만 따른다
  */
-function useStorageRows(box: React.RefObject<HTMLElement | null>): number {
+export function useStorageRows(box: React.RefObject<HTMLElement | null>): number {
   const [rows, setRows] = useState(STORAGE_MAX_ROWS);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -345,7 +347,7 @@ function useStorageRows(box: React.RefObject<HTMLElement | null>): number {
     const check = (): void => {
       if (rowsRef.current <= STORAGE_MIN_ROWS) return;
       const body = panel.closest('.place-body');
-      const cmd = body?.querySelector(':scope > .mkt-cmds');
+      const cmd = body?.querySelector(':scope > .cmd-panel');
       if (!body || !cmd) return;
       if (cmd.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom + 1) setRows(rowsRef.current - 1);
     };
@@ -359,9 +361,9 @@ function useStorageRows(box: React.RefObject<HTMLElement | null>): number {
 }
 
 /** 정렬 기준 넷 (2026-11-28 기획자) — 초록이 자연스러운 순서: 구매일은 최근 것이 위, 이름은 가나다(알파벳)순, 값은 비싼 것이 위, 지급은 지급된 것이 위 */
-type StoreCol = 'bought' | 'name' | 'price' | 'given';
+export type StoreCol = 'bought' | 'name' | 'price' | 'given';
 
-export function sortUnits(units: readonly MarketUnit[], key: StoreCol, flip: boolean): MarketUnit[] {
+export function sortUnits<U extends MarketUnit>(units: readonly U[], key: StoreCol, flip: boolean): U[] {
   const name = (u: MarketUnit): string => itemName(itemById.get(u.item)!);
   const primary = (a: MarketUnit, b: MarketUnit): number => {
     switch (key) {
@@ -409,7 +411,7 @@ export function RevokeModal({ officer, item, onConfirm, onClose }: {
  * 붙는다 — 「미지급」 붓 획 띠는 걷었다(2026-11-28 기획자 — 배지가 누가 쓰는지 말한다). 이름 칸의 높이는 열 언어 · 모든 아이템
  * 가운데 가장 큰 것(`--nm-h`)이라 어느 언어 · 어느 아이템이든 카드가 같은 크기다
  */
-function StoreCard({ item, holder, boughtAt, measure, onClick }: {
+export function StoreCard({ item, holder, boughtAt, measure, onClick }: {
   item: ItemData; holder: OfficerId | null;
   /** 낱개의 구매 시각 — 검사가 「누른 카드에 배지가 붙었나」를 본다(`data-bought`) */
   boughtAt?: number | undefined;

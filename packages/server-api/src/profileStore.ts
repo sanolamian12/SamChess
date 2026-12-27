@@ -24,7 +24,7 @@ import {
   collectResearch,
   applyBuyMaterials, applyCityUpgrade, applyHeal, applyInjuries,
   applyBuyGrain, applyBuyMarketItem, applyBuyRaidWire, applyCure, applyPickCard, applyLevelUp, applyRenameCity, applyRespec, carriedFor, consumeCarried,
-  applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyResetForge, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
+  applyBuyCampItem, canBuyCampItem, applyRegisterSlot, applyStartForgeResearch, applyCancelForgeResearch, applyResetForge, applyAckForge, collectForgeResearch, FORGE_RESEARCH_MS, buyGacha, exchangeSurplus, canBuyGrain, canBuyMarketItem, applyBuyMarketBasket, canBuyMarketBasket,
   fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
   settleCarried, spawnFirstRaid, syncAiBattle, syncCity, syncRaid, completeTutorial as completeTutorialRules,
 } from '@samchess/meta';
@@ -535,6 +535,8 @@ export type AccountAction =
    * 걸려 있어 클라이언트가 재면 시계를 되감아 계속 살 수 있다.
    */
   | { kind: 'buyItem'; item: string }
+  /** 군막 상점 (2026-12-27, `camp.ts`) — 전공을 내고 중원 아이템 하나 */
+  | { kind: 'buyCamp'; item: string }
   /** 장바구니 (2026-09-24) — **전부 사거나 아무것도 안 산다**(`canBuyMarketBasket`) */
   | { kind: 'buyItems'; basket: MarketBasket }
   /**
@@ -583,6 +585,11 @@ async function accountAction(uid: string, action: AccountAction): Promise<CityAc
       else if (action.kind === 'cure') next = applyCure(profile, action.officer, now);
       else if (action.kind === 'buyWire') next = applyBuyRaidWire(profile);
       else if (action.kind === 'pickCard') next = applyPickCard(profile, action.officer, now);
+      else if (action.kind === 'buyCamp') {
+        const can = canBuyCampItem(profile, action.item);
+        if (!can.ok) return { next: null, value: { ok: false, status: 400, ...rejection(new RuleRejected(can)) } };
+        next = applyBuyCampItem(profile, action.item, now);
+      }
       else if (action.kind === 'buyItem') {
         const can = canBuyMarketItem(profile, action.item, now);
         // 규칙이 거부한 말을 그대로 올린다 — 서버가 이유를 다시 짓지 않는다
