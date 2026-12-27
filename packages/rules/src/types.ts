@@ -600,6 +600,11 @@ export interface ScenarioSetup {
    * 판만은 켠다. 켜면 대전과 같이 SP 상한 15도 붙는다(`duelRulesOn` 하나가 둘을 함께 켠다)
    */
   readonly duels?: boolean;
+  /**
+   * **사람이 장수 하나만 맡는다** (2026-12-28, 중원의 옛 전장) — 그 진영의 나머지 장수는 기준 AI가 둔다. 읽는 자리는 `playedBy()` 하나다.
+   * 없으면 지금까지처럼 사람이 진영을 통째로 맡는다
+   */
+  readonly solo?: UnitId;
 }
 
 /** 판의 목표 — `win` 중 하나를 이루면 P1이 이기고, `lose` 중 하나가 일어나면 P1이 진다 */
@@ -691,6 +696,8 @@ export interface BattleState {
   readonly goals?: ScenarioGoals;
   /** 대결을 켠 튜토리얼 판 (`ScenarioSetup.duels`) — 읽는 자리는 `duelRulesOn()` 하나다 */
   readonly duels?: true;
+  /** 사람이 맡은 장수 하나 (`ScenarioSetup.solo`) — 읽는 자리는 `playedBy()` · `soloDown()`이다 */
+  readonly solo?: UnitId;
   /**
    * 진영의 AI 방침 (`BattleConfig.policy`) — 공성전 수비군만 싣는다. 있는 진영의 AI 차례는 `policyTurn()`이 둔다.
    * 판 안에서 안 바뀐다.

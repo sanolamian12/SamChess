@@ -99,7 +99,8 @@ export function bootBattle(opts: {
   // 판 크기 — 씬이 재생기보다 먼저 판을 그려야 해서 여기 싣는다 (도적떼 판은 25×15)
   game.registry.set('boardSize', opts.transport.initial.boardSize);
   // 판의 종류 — 도적떼 판은 제 지도를 깐다
-  game.registry.set('scenario', opts.transport.initial.scenario ?? null);
+  // 옛 전장(`solo`)은 엔진에서는 튜토리얼 판이지만 안내가 없다 — 씬의 「튜토리얼」(나가기 물음 · 안내가 푸는 차례 목소리 · 적 차례의 화면 되돌리기)은 아니다
+  game.registry.set('scenario', opts.transport.initial.solo ? null : opts.transport.initial.scenario ?? null);
   // 철조망 한 줄(도적단 퇴치, 2026-12-14) — 판을 그릴 때 그 행에 깐다. 판 내내 안 바뀐다
   game.registry.set('wireRow', opts.transport.initial.wireRow ?? null);
   // 판을 돌려 그리는가 — 북군으로 앉은 사람은 남군처럼 아래에서 위로 본다(2026-11-18). 보는 쪽은 재생기와 같은 식(`Playback.viewSide`)

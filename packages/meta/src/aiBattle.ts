@@ -22,7 +22,7 @@
  * meta는 시계 · 난수를 안 읽는다 — 시각과 시드는 인자로 받는다(패를 뽑는 함수도).
  */
 import { REFEREE_INTENTS, countInjuries, countKills, gameAiStyleFor, openReplay, replayLocalMatch, replayPrefix } from '@samchess/rules';
-import type { BattleState, DuelPick, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
+import type { BattleState, DuelPick, ReplayInput, Intent, OfficerId, RosterEntry, Side } from '@samchess/rules';
 import { makeAiOpponent } from './match.ts';
 import { rosterPower } from './power.ts';
 import { consumeCarried, settleCarried } from './market.ts';
@@ -34,6 +34,9 @@ import { cutAt } from './maintenance.ts';
 import type { OutageKind } from './maintenance.ts';
 import type { Outage } from './maintenance.ts';
 import { squadDeployment } from './squads.ts';
+import { RUINS_SIDE, ruinsConfig } from './ruins.ts';
+import { refundRuins, settleRuins } from './ruinsRun.ts';
+import type { RuinsReport } from './ruinsRun.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
 import { advanceLadder } from './ladder.ts';
 import type { MatchOpponent } from './match.ts';
@@ -154,7 +157,12 @@ export function startAiBattle(profile: PlayerProfile, nowMs: number):
 }
 
 /** 판의 설정 — 클라이언트(첫 판 · 재개)와 서버(덧붙이기 · 정산)가 **같은 값으로** 만든다 */
-function replayInput(ai: AiBattleState, intents: readonly Intent[]) {
+function replayInput(ai: AiBattleState, intents: readonly Intent[]): ReplayInput {
+  // 옛 전장(2026-12-28) — 자리 · 승패 조건까지 정해진 판이라 설정을 통째로 세운다. 사람은 역사의 반대편에 서서 장수 하나만 둔다
+  if (ai.ruins) {
+    const config = ruinsConfig(ai.ruins.id, ai.entries![0]!, ai.seed);
+    return { matchId: config.matchId, seed: ai.seed, humanSide: RUINS_SIDE, rosters: config.rosters, deploy: null, config, humanIntents: intents };
+  }
   return {
     matchId: `${ai.defender ? 'siege' : ai.ladder ? `ladder-${ai.ladder.kind}` : 'ai'}-${ai.seed}`, seed: ai.seed, humanSide: 'P1' as const,
     rosters: { P1: ai.entries ?? [], P2: ai.foe.entries }, deploy: ai.deploy ?? null,
@@ -289,7 +297,7 @@ const squadNameOf = (profile: PlayerProfile, ai: AiBattleState): string | null =
  * 무승부도 여기서 반영한다 — 패배와 같은 보상이라 고를 것이 없다(2026-10-27, 예전에는 택1 뒤 `/battle/draw-result`).
  */
 export function settleAiBattleIntents(profile: PlayerProfile, humanIntents: readonly Intent[], nowMs: number):
-  | { ok: true; profile: PlayerProfile; rewards: BattleRewards; settled: SettledAi }
+  | { ok: true; profile: PlayerProfile; rewards: BattleRewards; settled: SettledAi; ruins?: RuinsReport }
   | AiFail {
   const ai = fightingAi(profile);
   if (!ai) return fail('ai.notFighting', '정산할 AI 대전이 없습니다 — 이미 정산했거나 시작하지 않았습니다');
@@ -299,6 +307,14 @@ export function settleAiBattleIntents(profile: PlayerProfile, humanIntents: read
   const replay = replayLocalMatch(replayInput(ai, humanIntents));
   if (!replay.ok) return fail('ai.replayFailed', replay.reason);
   const { state } = replay;
+  // 옛 전장 — 전공과 기록뿐이다. 전적 · 부상 · 군량 보상 · 단계를 안 지난다
+  if (ai.ruins) {
+    const { profile: { aiBattle: _over, ...after }, report } = settleRuins(profile, ai, state, nowMs);
+    return {
+      ok: true, profile: after, rewards: { grain: 0, materials: 0, cards: [] }, ruins: report,
+      settled: { ai, result: report.won ? 'win' : 'lose', intents: [...humanIntents] },
+    };
+  }
   const result = state.winner === 'P1' ? 'win' : state.winner === null ? 'draw' : 'lose';
   const outcome = outcomeOf(ai, state, result, Math.floor(nowMs), squadNameOf(profile, ai));
   const applied = applyBattleResult(profile, outcome, ai.seed);
@@ -352,6 +368,7 @@ export function syncAiBattle(profile: PlayerProfile, nowMs: number, outages: rea
 export function voidAiBattle(profile: PlayerProfile, at: number, by: OutageKind = 'maintenance'): PlayerProfile {
   const ai = fightingAi(profile);
   if (!ai) return profile;
+  if (ai.ruins) return { ...refundRuins(profile, ai), aiBattle: { ...ai, status: 'voided', settledAt: at, cutBy: by } };
   const officers = ai.picks.map((p) => p.officer);
   const refunded = settleCarried(refundGrain(profile, ai.picks.length, officers), false, 'ai');
   return { ...refunded, aiBattle: { ...ai, status: 'voided', settledAt: at, cutBy: by } };
@@ -364,6 +381,8 @@ export function voidAiBattle(profile: PlayerProfile, at: number, by: OutageKind 
 export function forfeitAiBattle(profile: PlayerProfile, at: number): PlayerProfile {
   const ai = fightingAi(profile);
   if (!ai || ai.startedAt === undefined) return profile;
+  // 옛 전장 — 진 판은 아무것도 안 준다. 기록도 그대로다
+  if (ai.ruins) return { ...profile, aiBattle: { ...ai, status: 'abandoned', settledAt: at } };
   const replay = replayPrefix(replayInput(ai, ai.intents ?? []));
   // 재생이 안 되는 기록(덧붙이기가 막으므로 오지 않는다)이면 처음 판으로 센다 — 정산은 막지 않는다
   const fresh = replay.ok ? null : aiBattleState({ ...ai, intents: [] });

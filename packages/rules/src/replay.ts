@@ -30,11 +30,11 @@ import { advanceTime, apply, createBattle, validate } from './battle.ts';
 import { takeTurn } from './ai.ts';
 import { gameAiDeploy, gameAiStyleFor } from './gameAi.ts';
 import { duelAiIntent, revealWithSeed } from './duelAi.ts';
-import { controllingSide, other } from './state.ts';
+import { other, playedBy, soloDown } from './state.ts';
 import { mergeWounds } from './wounds.ts';
 import type { Wounds } from './wounds.ts';
 import type {
-  BattleMode, BattleScenario, BattleState, DefensePolicy, GameAiStyle, Intent, OfficerId, RosterEntry, Side, UnitId, Vec2,
+  BattleConfig, BattleMode, BattleScenario, BattleState, DefensePolicy, GameAiStyle, Intent, OfficerId, RosterEntry, Side, UnitId, Vec2,
 } from './types.ts';
 
 export interface ReplayInput {
@@ -63,6 +63,8 @@ export interface ReplayInput {
   aiStyle?: GameAiStyle;
   /** 도적떼 판의 철조망 (2026-12-14, `BattleConfig.wire`) — 판을 연 그대로 다시 연다 */
   wire?: boolean;
+  /** 판의 설정을 통째로 — 자리가 정해진 판(옛 전장). 있으면 명단 · 배치 · 방침 칸은 안 본다 */
+  config?: BattleConfig;
   /** 사람이 낸 의도. 순서 그대로 — 로컬 전투에서 실제로 눌린 순서다 */
   humanIntents: readonly Intent[];
 }
@@ -103,6 +105,7 @@ export function replayPrefix(input: ReplayInput): ReplayResult {
  * 이것을 불러야 재생과 같은 판이 선다(`@samchess/meta`의 `aiBattleState`).
  */
 export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleState {
+  if (input.config) return createBattle(input.config);
   const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy, aiStyle, wire } = input;
   const style = aiStyle ?? (aiPolicy?.auto ? gameAiStyleFor(seed) : undefined);
   let state = createBattle({
@@ -210,6 +213,13 @@ function drive(input: ReplayInput, stopWhenOut: boolean): ReplayResult {
       return { ok: true, state };
     }
 
+    // 맡은 장수가 쓰러진 뒤의 물러나기 — 사람의 차례가 다시 오지 않으므로 그 자리에서 끝낸다
+    if (soloDown(state) && humanIntents[idx]?.t === 'surrender') {
+      state = apply(state, humanSide, { t: 'surrender' }).state;
+      idx++;
+      continue;
+    }
+
     if (state.phase === 'deploy' && !state.ready[aiSide]) {
       state = apply(state, aiSide, { t: 'ready' }).state;
       continue;
@@ -220,7 +230,7 @@ function drive(input: ReplayInput, stopWhenOut: boolean): ReplayResult {
     }
     if (state.phase === 'control') {
       const unit = state.activeUnit ? state.units[state.activeUnit] : undefined;
-      if (unit && controllingSide(state, unit) !== humanSide) {
+      if (unit && !playedBy(state, unit, humanSide)) {
         state = takeTurn(state, { duels: true }).state;
         continue;
       }

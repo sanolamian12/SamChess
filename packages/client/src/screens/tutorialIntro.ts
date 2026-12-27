@@ -61,7 +61,7 @@ export function tutorialIntro(id: TutorialId): TutorialIntro {
   };
 }
 
-function winLine(g: WinGoal, name: (u: UnitId) => string): IntroLine {
+export function winLine(g: WinGoal, name: (u: UnitId) => string): IntroLine {
   switch (g.kind) {
     case 'killTarget': return { icon: 'goal-killtarget', text: t('tut.goal.killTarget', { name: name(g.unit) }) };
     case 'killCount': return { icon: 'goal-killcount', text: t('tut.goal.killCount', { n: g.count }) };
@@ -73,7 +73,7 @@ function winLine(g: WinGoal, name: (u: UnitId) => string): IntroLine {
   }
 }
 
-function loseLine(g: LoseGoal, name: (u: UnitId) => string): IntroLine {
+export function loseLine(g: LoseGoal, name: (u: UnitId) => string): IntroLine {
   switch (g.kind) {
     case 'unitLost': return { icon: 'goal-unitlost', text: t('tut.lose.unitLost', { name: name(g.unit) }) };
     case 'timeUp': return { icon: 'goal-timeup', text: t('tut.lose.timeUp', { d: days(g.at) }) };

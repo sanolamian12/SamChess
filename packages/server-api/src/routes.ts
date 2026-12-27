@@ -28,6 +28,7 @@ import { GRAIN_ACTIONS } from './profileStore.ts';
 import type { GrainAction } from './profileStore.ts';
 import { appendAiIntentsAction, matchLadderAction, openLaddersAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
 import type { AiAction } from './aiBattle.ts';
+import { myRuinsRanks, startRuinsAction } from './ruins.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
 import { queryCollectionRanking, queryMyRanks, queryRanking } from './ranking.ts';
@@ -300,6 +301,22 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     if (maintenanceBlocks(reply)) return reply;
     return sendAi(reply, await startAiAction(user.uid));
+  });
+
+  // 옛 전장(2026-12-28) — 시작만 따로다. 싸우는 동안과 정산은 아래 AI 대전의 길을 지난다
+  app.post('/ruins/start', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (req.body ?? {}) as Partial<{ id: string; officer: OfficerId }>;
+    if (typeof b.id !== 'string' || typeof b.officer !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    if (maintenanceBlocks(reply)) return reply;
+    return sendAi(reply, await startRuinsAction(user.uid, b.id, b.officer));
+  });
+
+  app.get('/ruins/ranks', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return { ranks: await myRuinsRanks(user.uid) };
   });
 
   // 싸우는 동안 낸 의도를 덧붙인다 — 끊긴 자리에서 이어 두기 위해서다(도적떼의 `/raid/intents`와 같다)

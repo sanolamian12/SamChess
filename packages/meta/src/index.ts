@@ -43,6 +43,7 @@ export * from './raid.ts';
 export * from './market.ts';
 export * from './camp.ts';
 export * from './ruins.ts';
+export * from './ruinsRun.ts';
 export * from './season.ts';
 export * from './passScore.ts';
 export * from './pass.ts';

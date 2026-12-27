@@ -40,7 +40,7 @@
  * 여기 적어 둔다 — 「도는 적이 없는 검사」를 만드는 대신 사실을 적는 쪽을 골랐다.
  */
 
-import { TIME_PER_SECOND } from '@samchess/rules';
+import { TIME_PER_SECOND, playedBy, soloDown } from '@samchess/rules';
 import type { BattleEvent, BattleState, Intent, Side, UnitId } from '@samchess/rules';
 import { applyWire } from './transport.ts';
 import type { BattleTransport, RoomClose, ServerMsg } from './transport.ts';
@@ -274,6 +274,8 @@ export class Playback {
    * 온라인 마감을 실제로 기다려야 보여서 스모크가 한 번도 닿지 않았다(2026-10-06 발견).
    */
   submit(intent: Intent): boolean {
+    // 맡은 장수 하나가 쓰러진 판(옛 전장) — 내 차례가 다시 오지 않으니 물러나는 것만은 언제나 받는다
+    if (intent.t === 'surrender' && this.canLeave) { this.holdMs = 0; this.transport.send(intent); return true; }
     const pre = this.phase === 'deploying' && (intent.t === 'deploy' || intent.t === 'ready');
     const takeTurn = this.phase === 'aiThinking' && intent.t === 'forceSkipTurn';
     const duel = DUEL_STEP_INTENTS[this.phase]?.includes(intent.t) ?? false;
@@ -282,6 +284,11 @@ export class Playback {
     if (this.holdMs > 0) return false;      // 연출이 도는 중에는 다음 수를 받지 않는다
     this.transport.send(intent);
     return true;
+  }
+
+  /** 차례를 안 기다리고 물러날 수 있는가 — 사람이 맡은 하나가 쓰러진 판만 */
+  get canLeave(): boolean {
+    return this.humanSide !== null && this.phase !== 'finished' && this.state.phase !== 'finished' && soloDown(this.state);
   }
 
   /** 매 프레임 호출한다. `deltaMs`는 실시간 경과. */
@@ -455,11 +462,7 @@ export class Playback {
       this.phase = 'finished';
       return;
     }
-    const commander = unit.control
-      ? this.state.units[unit.control.by]?.side ?? unit.side
-      : unit.side;
-
-    if (commander === this.humanSide) {
+    if (playedBy(this.state, unit, this.humanSide)) {
       this.phase = 'awaitingInput';
     } else {
       this.phase = 'aiThinking';

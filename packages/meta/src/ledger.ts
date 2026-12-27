@@ -158,7 +158,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /battle/duel-reveal': [],
   // 끊긴 판에 다시 들어가며 서버의 재생 기억을 데운다 — 읽기만 한다(2026-12-18, `replayWarm.ts`)
   'POST /battle/warm': [],
-  'POST /battle/ai-result': BATTLE,
+  // 옛 전장에서 이기면 전공 (2026-12-28)
+  'POST /battle/ai-result': [...BATTLE, 'merit'],
+  'POST /ruins/start': [],
   'POST /siege/match': [],
   'POST /ladder/match': [],
   'POST /ladder/open': [],
@@ -208,7 +210,7 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /pass/pick': ['cards', 'pool', 'surplus'],
   'POST /market/item': ['market'],
   'POST /market/items': ['market'],
-  // 군막 상점 — 전공을 내고 중원 아이템을 산다. 전공을 늘리는 길은 아직 없다(싸움터가 열리며 정산 경로가 생긴다)
+  // 군막 상점 — 전공을 내고 중원 아이템을 산다. 전공은 싸움터의 정산(`/battle/ai-result`)이 늘린다
   'POST /camp/item': ['camp'],
   // 가챠 — Lv9 장수의 카드는 잉여 카드 (2026-11-24)
   'POST /market/gacha': ['cards', 'pool', 'surplus'],
@@ -267,6 +269,8 @@ export function syncAllowed(before: PlayerProfile, after: PlayerProfile): Set<Le
   const aiSettled = before.aiBattle?.status === 'fighting' && after.aiBattle?.status !== 'fighting';
   const raidSettled = JSON.stringify(before.raid ?? null) !== JSON.stringify(after.raid ?? null);
   if (aiSettled || raidSettled) for (const g of [...BATTLE, 'market'] as LedgerGroup[]) ok.add(g);
+  // 점검으로 무효가 된 옛 전장은 들고 간 중원 아이템을 돌려준다 (2026-12-28)
+  if (aiSettled && before.aiBattle?.ruins) ok.add('camp');
   // 점검으로 물러간 도적떼는 친 철조망을 돌려준다(`raid.ts`의 `withdraw`, 2026-12-18)
   if (raidSettled && after.raid?.status === 'withdrawn') ok.add('wire');
   return ok;

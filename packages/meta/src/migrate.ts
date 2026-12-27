@@ -41,6 +41,7 @@ import {
 } from './city.ts';
 import { MATCH_LOG_CAP, OPPONENT_KINDS, emptyTally } from './records.ts';
 import { SORTIE_TUTORIALS, isTutorialId } from './tutorial.ts';
+import { RUINS } from './ruins.ts';
 import { readJungwon, readJungwonParty } from './camp.ts';
 import { readGuide } from './guide.ts';
 import { readGuideGifts } from './guideGift.ts';
@@ -799,6 +800,12 @@ function readAiBattle(raw: unknown): AiBattleState | undefined {
     out.ladder = { kind: l.kind as LadderKind, stage: Math.max(1, Math.floor(num(l.stage, 1))) };
     // 방침은 **다듬지 않고 그대로** — 판을 고른 순간의 값이라 바뀌면 서버 재생이 갈린다(defender.policy와 같다)
     if (isPolicy(l.policy)) out.ladder.policy = l.policy as unknown as NonNullable<SiegeDefender['policy']>;
+  }
+  // 옛 전장(2026-12-28) — 여기 없으면 읽을 때마다 버려져 판이 평범한 AI 대전으로 재생된다
+  const r = raw.ruins;
+  if (isRecord(r) && typeof r.id === 'string' && Object.hasOwn(RUINS, r.id)) {
+    const item = isRecord(r.item) && typeof r.item.id === 'string' ? { id: r.item.id, at: num(r.item.at, 0) } : null;
+    out.ruins = { id: r.id, ...(item ? { item } : {}) };
   }
   if (out.status === 'fighting' && (!out.entries?.length || out.startedAt === undefined)) return undefined;
   return out;

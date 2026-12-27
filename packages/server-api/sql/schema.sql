@@ -337,6 +337,23 @@ alter table defense_log add column if not exists attacker_size smallint;
 update defense_log set attacker_size = coalesce(jsonb_array_length(replay->'entries'->'P1'), 0) where attacker_size is null;
 alter table defense_log alter column attacker_size set not null;
 
+-- ── 옛 전장의 순위 (2026-12-28, `src/ruins.ts`) ─────────────────────────────────
+--
+-- 전장마다 계정당 최고점 한 줄. 정산이 최고점을 넘은 같은 트랜잭션에서 적는다. 계정에도 같은 값이 있다(`jungwon.ruins`) — 여기는 줄 세우는 자리다.
+
+create table if not exists ruins_scores (
+  uid uuid not null references auth.users(id) on delete cascade,
+  stage text not null,
+  score integer not null,
+  officer text not null,
+  level smallint not null,
+  at timestamptz not null default now(),
+  primary key (uid, stage)
+);
+create index if not exists ruins_scores_rank on ruins_scores (stage, score desc, at);
+
+alter table ruins_scores enable row level security;
+
 -- ── 변화 장부 · 거절 기록 (2026-11-12, 이상 징후 감시 — history/2026-11-12_이상징후_설계.md) ─────────────
 --
 -- 계정을 쓰는 자리(`profileStore.ts`의 `transact()`)가 **같은 트랜잭션에서** 한 줄씩 남긴다(`src/ledger.ts`) — 감시하는 값

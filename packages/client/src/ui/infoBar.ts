@@ -91,7 +91,7 @@ export class InfoBar {
    * 매 프레임 불린다. `displayTime`은 화면이 따라잡은 시각이다.
    * @param deadlineSec 제어 마감까지 남은 초. 마감이 없으면(AI 대전 · 제어 단계 밖) `null`
    */
-  refresh(state: BattleState, displayTime: number, phase: PlaybackPhase, busy: boolean, deadlineSec: number | null): void {
+  refresh(state: BattleState, displayTime: number, phase: PlaybackPhase, busy: boolean, deadlineSec: number | null, canLeave = false): void {
     const day = (Math.floor(displayTime / 10) / 10).toFixed(1);
     const side = this.humanSide;
     const activeSide = state.activeUnit ? state.units[state.activeUnit]?.side ?? null : null;
@@ -101,7 +101,8 @@ export class InfoBar {
     const canTake = theirs && state.phase === 'control' && activeSide !== null && activeSide !== side
       && deadlineSec === 0 && validate(state, side!, { t: 'forceSkipTurn' }).ok;
     const skips = side ? state.skips[side] : 0;
-    const exitOn = myTurn && !busy && state.phase !== 'finished';
+    // `canLeave` — 맡은 장수 하나가 쓰러진 판(옛 전장). 내 차례가 다시 오지 않으니 언제든 물러난다
+    const exitOn = ((myTurn && !busy) || canLeave) && state.phase !== 'finished';
 
     const key = [day, this.turnSide, theirs, skips, deadlineSec, canTake, exitOn, state.phase, currentLang()].join('|');
     if (key === this.last) return;

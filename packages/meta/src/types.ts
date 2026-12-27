@@ -334,8 +334,8 @@ export interface PlayerProfile {
    */
   mailbox?: MailboxEntry[];
   farmGuards?: RosterPick[];
-  /** 중원의 전공과 아이템 (2026-12-27, `camp.ts`) — **서버 소유.** `day` · `earned`는 하루 상한을 센다, `items`는 품목마다 산 시각(개수 = 길이) */
-  jungwon?: { merit: number; day?: string; earned?: number; items?: Partial<Record<string, number[]>> };
+  /** 중원의 전공과 아이템 (2026-12-27, `camp.ts`) — **서버 소유.** `day` · `earned`는 하루 상한을 센다, `items`는 품목마다 산 시각(개수 = 길이), `ruins`는 옛 전장마다의 최고점(`ruinsRun.ts`) */
+  jungwon?: { merit: number; day?: string; earned?: number; items?: Partial<Record<string, number[]>>; ruins?: Partial<Record<string, RuinsBest>> };
   /** 중원의 부대 (2026-12-27, `camp.ts`) — 1인 출전 · 단체 출전 · 누가 무엇을 드는가. 병영의 부대와 따로다. 클라이언트 소유 */
   jungwonParty?: { solo?: OfficerId; team?: RosterPick[]; carry?: Partial<Record<OfficerId, string>> };
   /**
@@ -803,6 +803,9 @@ export interface LadderStage {
 /** `voided` — 점검으로 끊겨 무효가 된 판(참가비 환불, 2026-12-18 `maintenance.ts`) */
 export type AiBattleStatus = 'matched' | 'fighting' | 'abandoned' | 'voided';
 
+/** 옛 전장 하나의 내 최고점 — `PlayerProfile.jungwon.ruins` */
+export interface RuinsBest { score: number; officer: OfficerId; level: number; alive: number; days: number; at: number }
+
 /** 공성전에서 지키는 쪽 — `AiBattleState.defender` */
 export interface SiegeDefender {
   uid: string;
@@ -844,6 +847,11 @@ export interface AiBattleState {
    * AI 대전 · AI 단계전만. 공성전의 수비군은 그 방침(`defender.policy` — 안 건드렸으면 `auto`)이 정한다. 없는 옛 판은 기본 AI 그대로
    */
   aiStyle?: GameAiStyle;
+  /**
+   * **옛 전장**의 판이면 그 전장 (2026-12-28, `ruinsRun.ts`) — `entries`는 내 장수 하나이고 판은 `ruinsConfig()`가 세운다.
+   * `item`은 들고 나간 중원 아이템(산 시각까지) — 점검으로 무효가 되면 그대로 돌려준다
+   */
+  ruins?: { id: string; item?: { id: string; at: number } };
   /** 아래는 싸우기 시작한 뒤에만 있다 */
   startedAt?: number;
   /** 내 명단 — 시작 시각의 부상 · 개량 · 컬렉션이 실린 값 */

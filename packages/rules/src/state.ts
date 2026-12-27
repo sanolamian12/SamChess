@@ -113,6 +113,20 @@ export function controllingSide(state: BattleState, unit: UnitState): Side {
   return state.units[unit.control.by]?.side ?? unit.side;
 }
 
+/**
+ * **이 장수의 차례를 `side`의 사람이 두는가** (2026-12-28). 보통은 `controllingSide`와 같은 물음이다. 사람이 장수 하나만 맡은 판
+ * (`state.solo`, 옛 전장)에서는 그 장수의 차례와 **그 장수가 조종하는** 적의 차례만 사람의 것이고, 같은 편의 나머지는 AI가 둔다.
+ * 판정 주체 · 재생 · 재생기 · 화면이 모두 이것을 묻는다 — 따로 셈하면 한쪽은 기다리고 한쪽은 둔다.
+ */
+export function playedBy(state: BattleState, unit: UnitState, side: Side | null): boolean {
+  if (side === null || controllingSide(state, unit) !== side) return false;
+  if (!state.solo) return true;
+  return (unit.control && state.units[unit.control.by] ? unit.control.by : unit.id) === state.solo;
+}
+
+/** 사람이 맡은 하나가 쓰러졌는가 — 판은 AI끼리 계속되고, 사람은 차례가 없어도 물러날 수 있다 */
+export const soloDown = (state: BattleState): boolean => state.solo !== undefined && !state.units[state.solo]?.alive;
+
 /** 이 장수가 지금 효과를 걸면 누구 편인가 — 「책략까지」 조종(순욱 「구호탄랑」)이면 조종하는 쪽, 아니면 제 편 */
 export function effectSide(state: BattleState, unit: UnitState): Side {
   return unit.control?.mode === 'withTactics' ? controllingSide(state, unit) : unit.side;

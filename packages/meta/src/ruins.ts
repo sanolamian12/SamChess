@@ -11,7 +11,7 @@
  * 순수 함수다. 시계 · 난수를 들이지 않는다.
  */
 
-import type { BattleConfig, OfficerId, PieceType, RosterEntry, ScenarioGoals, Vec2 } from '@samchess/rules';
+import type { BattleConfig, OfficerId, PieceType, RosterEntry, ScenarioGoals, UnitId, Vec2 } from '@samchess/rules';
 import { S_STAGES } from './tutorialSBattles.ts';
 
 /** 옛 전장에서 내 편은 언제나 역사의 반대편이다 */
@@ -96,14 +96,19 @@ const goalsOf = (g: ScenarioGoals | undefined, drop: RuinsTuning['goals']): Scen
   !g || drop === 'none' ? undefined : drop === 'noTime' ? { ...g, lose: (g.lose ?? []).filter((x) => x.kind !== 'timeUp') } : g;
 
 /**
- * 이긴 판의 점수 (제안, 12-27) — 이긴 것 100 + 살아남은 우리 편 NPC 비율 × 40 + 빠를수록 최대 30(하루에 1) + 낮은 레벨 × 5 + 낮은 등급 × 10.
- * 진 판은 0이다. 비율로 보는 까닭은 판마다 우리 편 수가 1 ~ 5로 달라서다.
+ * 이긴 판의 점수 (12-28 기획자 확정) — 이긴 것 100 + 살아남은 우리 편 NPC 비율 × 40 + 빠를수록 최대 30(하루에 1) + 낮은 레벨 × 5 + 낮은 등급 × 10.
+ * 진 판은 0이다. 비율로 보는 까닭은 판마다 우리 편 수가 1 ~ 5로 달라서다. 칸마다 갈라 두는 까닭은 결과 화면이 그대로 적어서다.
  */
-export function ruinsScore(r: { won: boolean; alive: number; allies: number; days: number; level: number; grade: string }): number {
-  if (!r.won) return 0;
-  return 100 + Math.round((r.alive / Math.max(1, r.allies)) * 40) + Math.max(0, 30 - Math.floor(r.days))
-    + (9 - r.level) * 5 + Math.max(0, 'SABCDE'.indexOf(r.grade)) * 10;
-}
+export interface RuinsScoreParts { base: number; allies: number; speed: number; level: number; grade: number }
+export const ruinsScoreParts = (r: { alive: number; allies: number; days: number; level: number; grade: string }): RuinsScoreParts => ({
+  base: 100,
+  allies: Math.round((r.alive / Math.max(1, r.allies)) * 40),
+  speed: Math.max(0, 30 - Math.floor(r.days)),
+  level: Math.max(0, 9 - r.level) * 5,
+  grade: Math.max(0, 'SABCDE'.indexOf(r.grade)) * 10,
+});
+export const ruinsScore = ({ won, ...r }: { won: boolean; alive: number; allies: number; days: number; level: number; grade: string }): number =>
+  (won ? Object.values(ruinsScoreParts(r)).reduce((n, x) => n + x, 0) : 0);
 
 /** 판을 세운다 — `hero`가 없으면 「그냥 둔」 역사 그대로(난이도를 잴 때만) */
 export function ruinsConfig(id: string, hero: RosterEntry | null, seed: number, tune: RuinsTuning = RUINS[id] ?? {}): BattleConfig {
@@ -124,6 +129,8 @@ export function ruinsConfig(id: string, hero: RosterEntry | null, seed: number, 
       positions: { P1: setup.positions.P1, P2: hero ? [...setup.positions.P2, tune.spot ?? besideFirst(setup.positions, setup.board, taken)] : setup.positions.P2 },
       ...(overrides && !tune.fresh ? { overrides } : {}),
       ...(goals ? { goals } : {}),
+      // 내 장수 하나만 사람이 둔다 — 같은 편 NPC는 AI다
+      ...(hero ? { solo: `${RUINS_SIDE}-${ruinsPiece(id, tune)}` as UnitId } : {}),
     },
   };
 }

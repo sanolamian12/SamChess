@@ -16,6 +16,7 @@ import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import { gameDay } from './day.ts';
 import { jungwonOpen } from './jungwon.ts';
+import { readRuins } from './ruinsRun.ts';
 import { validateSquad, validateSquadShape } from './squads.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick } from './types.ts';
 
@@ -182,8 +183,9 @@ export function readJungwon(raw: unknown): PlayerProfile['jungwon'] {
     merit: count(raw.merit),
     ...(day ? { day, earned: count(raw.earned) } : {}),
     ...(Object.keys(items).length > 0 ? { items } : {}),
+    ...((ruins) => (ruins ? { ruins } : {}))(readRuins(raw.ruins)),
   };
-  return out.merit === 0 && !day && !out.items ? undefined : out;
+  return out.merit === 0 && !day && !out.items && !out.ruins ? undefined : out;
 }
 
 /** 저장된 중원 부대 — **장수를 다 읽은 뒤에** 부른다. 빠진 장수 · 겹친 기물은 거른다 */

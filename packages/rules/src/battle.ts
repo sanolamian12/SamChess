@@ -289,6 +289,7 @@ export function createBattle(config: BattleConfig): BattleState {
     ...(config.scenario ? { scenario: config.scenario } : {}),
     ...(setup?.goals ? { goals: setup.goals } : {}),
     ...(duels ? { duels: true as const } : {}),
+    ...(setup?.solo ? { solo: setup.solo } : {}),
     ...(config.policy ? { policy: config.policy } : {}),
     ...(config.ai ? { ai: config.ai } : {}),
     ...(raid && config.wire ? { wireRow: RAID_WIRE_ROW } : {}),

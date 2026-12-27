@@ -85,6 +85,8 @@ import { hasUnseenResearch } from './academySeen.ts';
 import { PlaceScreen } from './PlaceScreen.tsx';
 import { BuildingScreen } from './BuildingScreen.tsx';
 import { JungwonScreen } from './JungwonScreen.tsx';
+import { RuinsBattleScreen, RuinsResultScreen } from './RuinsBattleScreen.tsx';
+import type { RuinsDone } from './RuinsBattleScreen.tsx';
 import { CityScreen } from './CityScreen.tsx';
 import { RankingScreen } from './RankingScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
@@ -235,6 +237,9 @@ export type Screen =
   /** 도적떼 방어전 (GDD §5.11) — 판은 서버가 굳혀 둔 `raid.battle`로 만든다 */
   /** 방어 기록 다시 보기 — 전투 무대를 쓰는 관전. 정산 없이 보던 화면으로 돌아간다 (2026-12-17) */
   | { name: 'defenseReplay'; data: DefenseReplayData; names: Record<Side, string>; back: Screen }
+  /** 옛 전장의 판 · 결과 (2026-12-28) — 판은 서버가 굳혀 둔 `aiBattle`(`ruins`)이다 */
+  | { name: 'ruinsBattle'; ai: AiBattleState }
+  | { name: 'ruinsResult'; done: RuinsDone }
   | { name: 'raidBattle' }
   /** 도적단 퇴치 — 농지의 [도적단 퇴치]. 방식(직접 · AI 자동)을 고르고 싸우거나 항복한다 (2026-12-10 기획자) */
   | { name: 'raidPrep' }
@@ -260,6 +265,7 @@ function sayVisitOf(screen: Screen): string {
       return 'barracks';
     case 'raidPrep': return 'farm';
     case 'raidBattle': case 'raidResult': return 'raid';
+    case 'ruinsBattle': case 'ruinsResult': return 'ruins';
     case 'main': return 'main';
     case 'defenseReplay': return sayVisitOf(screen.back);
     case 'title': case 'newgame': return screen.name;
@@ -311,13 +317,13 @@ const writeSeen = (spawnedAt: number): void => {
 
 /** 알림이 뜨면 안 되는 화면 — 판 안 · 매칭 중 · 계정이 서기 전 */
 /** 선전포고를 받지 않는 화면 — 판 · 튜토리얼 · 대기열 검색(핑의 `busy`, GDD §8.8 단계 4) */
-const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
+const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'ruinsBattle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
 
-const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
+const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'ruinsBattle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
 /** 머리 줄의 방어 기록을 안 세우는 화면 — 저장하기 전의 편성 · 방침을 화면이 쥐고 있다 */
 const DEFENSE_OFF: readonly Screen['name'][] = ['squadEdit', 'garrisonPolicy'];
 /** 머리 줄의 우편함 · 사용 안내를 안 세우는 화면 — 알림을 안 띄우는 곳에 결과 셋(대전 · 도적떼 · 튜토리얼)을 더한다(보상 연출을 가리지 않게) */
-const TOOLS_OFF: readonly Screen['name'][] = [...NO_ALERT, 'result', 'raidResult', 'tutorialResult'];
+const TOOLS_OFF: readonly Screen['name'][] = [...NO_ALERT, 'result', 'ruinsResult', 'raidResult', 'tutorialResult'];
 
 /** 저장된 언어를 읽는 것은 화면이 처음 그려지기 **전**이어야 한다 — 한국어로 한 번 깜빡이지 않게. */
 loadLang();
@@ -505,7 +511,8 @@ export function App(): React.JSX.Element {
       setAiRejoin(true);
       const shown = new Promise<void>((resolve) => { setTimeout(resolve, LOAD_MIN_MS); });
       void Promise.all([warmFightsOnServer(), shown]).finally(() => {
-        setScreen({
+        if (ai.ruins) setScreen({ name: 'ruinsBattle', ai });
+        else setScreen({
           name: 'battle', picks: ai.picks, seed: ai.seed, squad, opponent: aiOpponentOf(ai), online: null, ai,
         });
         setAiRejoin(false);
@@ -872,6 +879,7 @@ export function App(): React.JSX.Element {
       ? trackForResult(screen.result, screen.voided !== null)
       : screen.name === 'raidResult'
         ? trackForRaid(profile?.raid?.status)
+        : screen.name === 'ruinsResult' ? trackForResult(screen.done.report?.won ? 'win' : 'lose', false)
         : trackForScreen(screen.name, screen.name === 'place' ? screen.place : undefined);
     // 도시 이름 짓기는 들어올 때마다 곡 머리부터 — 새 계정의 입장은 위(흰 전환 직전)에서 이미 되감아 틀었다
     // 도적떼가 걸려 있는 동안은 배치 · 정탐 곡 (2026-11-27 기획자) — 알림이 뜬 순간부터 그 도적떼가 끝날 때까지:
@@ -879,7 +887,7 @@ export function App(): React.JSX.Element {
     // 결과 화면 · 판(곡이 따로 정해진 화면)은 건드리지 않는다
     const raidOn = raidAlert !== null || screen.name === 'raidPrep'
       || (raid?.status === 'pending' && (raidAck.current.first === raid.spawnedAt || raidAck.current.lastCall === raid.spawnedAt));
-    const raidTrack = raidOn && track && screen.name !== 'result' && screen.name !== 'raidResult' && !NO_ALERT.includes(screen.name);
+    const raidTrack = raidOn && track && screen.name !== 'result' && screen.name !== 'raidResult' && screen.name !== 'ruinsResult' && !NO_ALERT.includes(screen.name);
     if (raidTrack) playBgm('prep');
     else if (track) playBgm(track, { fromStart: screen.name === 'newgame' });
     // 판 전용 곡도 한 걸음 먼저 — 어느 판으로 갈지는 화면만 안다(나머지 다음 곡은 `bgm.ts`의 `NEXT`)
@@ -1034,7 +1042,7 @@ export function App(): React.JSX.Element {
     <div
       id="frame"
       ref={frameRef}
-      className={screen.name === 'battle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' || screen.name === 'defenseReplay' ? 'battle' : 'meta'}
+      className={screen.name === 'battle' || screen.name === 'ruinsBattle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' || screen.name === 'defenseReplay' ? 'battle' : 'meta'}
       data-arrive={arrive ? '' : undefined}
       data-sky={sky ? '' : undefined}
       data-intro={intro ? '' : undefined}
@@ -1118,7 +1126,12 @@ export function App(): React.JSX.Element {
           onCity={() => setScreen({ name: 'city' })}
         />
       ) : screen.name === 'field' ? (
-        <JungwonScreen key={screen.place} place={screen.place} profile={profile} onChange={setProfile} onHome={() => goMain('field')} />
+        <JungwonScreen key={screen.place} place={screen.place} profile={profile} onChange={setProfile} onHome={() => goMain('field')}
+          onRuins={(p, ai) => { setProfileState(p); setScreen({ name: 'ruinsBattle', ai }); }} />
+      ) : screen.name === 'ruinsBattle' ? (
+        <RuinsBattleScreen profile={profile} ai={screen.ai} onDone={(p, done) => { setProfileState(p); setScreen({ name: 'ruinsResult', done }); }} />
+      ) : screen.name === 'ruinsResult' ? (
+        <RuinsResultScreen profile={profile} {...screen.done} onBack={() => setScreen({ name: 'field', place: 'ruins' })} />
       ) : screen.name === 'building' ? (
         <BuildingScreen
           profile={profile}

@@ -12,7 +12,7 @@
 import Phaser from 'phaser';
 import { VISUAL_EFFECTS, collectionById, combatantById } from '@samchess/data';
 import {
-  STATUS_META, SIDES, attackCellsOf, deployCellsFor, supplyDepotOf, deployLimitMs, firedCollections, forecastAttack, legalMovesFor, legalTargetsFor, skippedScoutLimitMs,
+  STATUS_META, SIDES, attackCellsOf, deployCellsFor, supplyDepotOf, deployLimitMs, firedCollections, forecastAttack, legalMovesFor, legalTargetsFor, playedBy, skippedScoutLimitMs,
 } from '@samchess/rules';
 import { tickKind } from './tickKind.ts';
 import type { TickKind } from './tickKind.ts';
@@ -1086,8 +1086,7 @@ export class BattleScene extends Phaser.Scene {
     if (!side || this.state.phase !== 'control' || !this.state.activeUnit) return false;
     const unit = this.state.units[this.state.activeUnit];
     if (!unit || unit.casting) return false;
-    const commander = unit.control ? this.state.units[unit.control.by]?.side ?? unit.side : unit.side;
-    return commander === side;
+    return playedBy(this.state, unit, side);
   }
 
   private syncCamera(deltaMs: number): void {
@@ -1575,8 +1574,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.playback.phase !== 'awaitingInput' || (this.playback.busy && !atPose)) return;
     const u = this.state.activeUnit ? this.state.units[this.state.activeUnit] : undefined;
     if (!u?.alive) return;
-    const commander = u.control ? this.state.units[u.control.by]?.side ?? u.side : u.side;
-    if (commander !== this.playback.humanSide) return;
+    if (!playedBy(this.state, u, this.playback.humanSide)) return;
     this.voicedSerial = this.turnSerial;
     this.debugVoiced.push({ officer: u.officer, underGuide: !!document.querySelector('[data-modal="tutorialGuide"]') });
     playTurnVoice(u.officer);
@@ -1588,8 +1586,7 @@ export class BattleScene extends Phaser.Scene {
     const id = this.playback.phase === 'awaitingInput' && !this.playback.busy ? this.state.activeUnit : null;
     const u = id ? this.state.units[id] : undefined;
     const view = id ? this.views.get(id) : undefined;
-    const commander = u?.control ? this.state.units[u.control.by]?.side ?? u.side : u?.side;
-    const show = !!u && !!view && view.container.visible && commander === this.playback.humanSide
+    const show = !!u && !!view && view.container.visible && playedBy(this.state, u, this.playback.humanSide)
       && this.poses.frameOf(u.id) === POSE.idle;
     marker.setVisible(show);
     if (!show) return;
@@ -2201,7 +2198,7 @@ export class BattleScene extends Phaser.Scene {
     this.order.refresh(this.stateForOrder(), this.playback.phase, this.selected, this.dice.active ? this.diceTied : NO_UNITS);
     // 시계 — 제어 마감, 배치 · 정찰에는 그 단계의 남은 시간(옛 판 가운데 카운트를 갈음한다)
     this.info.refresh(this.state, this.playback.displayTime, this.playback.phase, this.playback.busy,
-      this.state.phase === 'control' || deploy ? this.playback.remainingSec : null);
+      this.state.phase === 'control' || deploy ? this.playback.remainingSec : null, this.playback.canLeave);
     // 트랙에는 「연출 중」만 알린다 — 차례 연출을 미루느라(`grantSince`) · 축을 벌리느라 붙든 것은 연출이 아니다
     this.race.refresh(this.stateForOrder(), this.playback.displayTime, this.playback.busy && !this.grantSince, this.selected);
     // 멈춘 장면은 그 수를 둔 장수의 차례다 — 공격을 마친 판에는 이미 차례가 없다

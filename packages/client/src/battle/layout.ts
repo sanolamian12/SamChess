@@ -36,11 +36,12 @@ export const boardDims = (size: Readonly<Vec2> = DEFAULT_BOARD, flip = false): B
  * 변환 둘(`cellCenter` · `cellAt`)이 `BoardDims.flip`을 보고, 좌표 눈금은 Y…A · 20…1로 선다. 지도 그림은 장식이라 안 돌린다
  * (돌리면 그려진 성 · 산이 거꾸로 선다). 판정에 쓰이는 칸(성채 · 군량고)은 칸에 붙어 있어 함께 돈다.
  *
+ * **자리가 정해진 판(튜토리얼 · 옛 전장)도 안 돌린다** (2026-12-28) — 그 판의 강 · 다리 · 성은 지도 그림에 그려져 있어 칸만 돌리면 어긋난다.
  * **수성전은 안 돌린다** — 방어자는 수비대 편집(성채가 위)에서 본 그대로 제 성을 지키는 판을 본다(리플레이 · 관전).
  * 서버 없이 이 길을 보는 통로는 데모 판의 `?demo=1&side=P2`다(`tools/flip_ux.ts`).
  */
 export function boardFlipFor(viewSide: Side, scenario: string | null | undefined): boolean {
-  return viewSide === 'P2' && scenario !== 'siege';
+  return viewSide === 'P2' && scenario !== 'siege' && scenario !== 'tutorial';
 }
 
 /** 판 칸 → 화면 칸. 돌려 그리면 뒤집는다 — **제 역함수**라 화면 칸 → 판 칸도 이것이다 */

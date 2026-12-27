@@ -54,7 +54,7 @@
  * > 로그 전체를 되보내야 했다).
  */
 
-import { advanceTime, apply, duelAiIntent, eventsFor, other, revealWithSeed, takeTurn, toWire, validate } from '@samchess/rules';
+import { advanceTime, apply, duelAiIntent, eventsFor, other, playedBy, revealWithSeed, takeTurn, toWire, validate } from '@samchess/rules';
 import { SCOUT_MS, deployLimitMs, duelStepKey, duelStepMs, skippedScoutLimitMs } from '@samchess/rules';
 import type { BattleEvent, BattlePhase, BattleState, Intent, ServerMsg, Side } from '@samchess/rules';
 import type { BattleRewards } from '@samchess/meta';
@@ -301,6 +301,8 @@ export class LocalTransport implements BattleTransport {
   send(intent: Intent): void {
     const side = this.humanSide;
     if (!side) return;
+    // 물러나기를 누른 사이 AI의 수로 판이 끝났다 — 화면이 아직 그 연출을 따라잡는 중이다
+    if (intent.t === 'surrender' && this.state.phase === 'finished') return;
     // 카운트가 끝나 서버에 패를 묻는 중이다 — 그 합은 이미 닫혔다. 늦게 누른 패 · 도망은 버린다(서버가 적은 기록과 갈리지 않게)
     if (this.revealing && (intent.t === 'duelPick' || intent.t === 'duelFlee')) return;
     /*
@@ -334,10 +336,7 @@ export class LocalTransport implements BattleTransport {
     if (this.state.phase === 'control') {
       const unit = this.state.activeUnit ? this.state.units[this.state.activeUnit] : undefined;
       if (!unit) return;
-      const commander = unit.control
-        ? this.state.units[unit.control.by]?.side ?? unit.side
-        : unit.side;
-      if (commander === this.humanSide) return;   // 사람 차례다 — 기다린다
+      if (playedBy(this.state, unit, this.humanSide)) return;   // 사람 차례다 — 기다린다
       if (this.hold?.(this.state)) return;
       this.run(() => this.ai(this.state));
       return;

@@ -20,12 +20,13 @@ import { createHmac, randomInt } from 'node:crypto';
 import {
   aiOpponentOf, appendAiIntents, appendToAi, matchLadder, openLadders, revealAiDuel, revealInAi, settleAiBattleIntents, startAiBattle,
 } from '@samchess/meta';
-import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, SettledAi, ReasonParams } from '@samchess/meta';
+import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RuinsReport, SettledAi, ReasonParams } from '@samchess/meta';
 import type { Intent } from '@samchess/rules';
 import { pool } from './db.ts';
 import { appendFight } from './fightLog.ts';
 import { mutateProfile } from './profileStore.ts';
 import { dailyWinStep, insertDailyWinMail } from './dailyWin.ts';
+import { saveRuinsScore } from './ruins.ts';
 import { logDefense } from './siege.ts';
 
 export type AiAction<T> =
@@ -124,11 +125,12 @@ export async function revealAiDuelAction(uid: string, from: number, intents: rea
 
 /** 3. 끝난 판을 정산한다 — 적힌 판만, 한 번만 */
 export async function settleAiAction(uid: string, humanIntents: readonly Intent[]):
-  Promise<AiAction<{ profile: PlayerProfile; rewards: BattleRewards }>> {
+  Promise<AiAction<{ profile: PlayerProfile; rewards: BattleRewards; ruins?: RuinsReport }>> {
   const now = Date.now();
   let settled: SettledAi | null = null;
   let daily: string | null = null;
-  return mutateProfile<AiAction<{ profile: PlayerProfile; rewards: BattleRewards }>>(uid, (profile) => {
+  let ruins: RuinsReport | null = null;
+  return mutateProfile<AiAction<{ profile: PlayerProfile; rewards: BattleRewards; ruins?: RuinsReport }>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
     const r = settleAiBattleIntents(profile, humanIntents, now);
     if (!r.ok) {
@@ -136,6 +138,11 @@ export async function settleAiAction(uid: string, humanIntents: readonly Intent[
       return { next: null, value: rejected(r) };
     }
     settled = r.settled;
+    // 옛 전장(2026-12-28) — 하루 첫 승에 안 센다
+    if (r.ruins) {
+      ruins = r.ruins;
+      return { next: r.profile, value: { ok: true, profile: r.profile, rewards: r.rewards, ruins: r.ruins } };
+    }
     // 하루 첫 승리의 전투 아이템(2026-12-18) — AI 대전 · 공성전
     const won = dailyWinStep(r.profile, r.settled.result === 'win', now);
     daily = won?.item ?? null;
@@ -147,6 +154,9 @@ export async function settleAiAction(uid: string, humanIntents: readonly Intent[
       const s = settled as SettledAi | null;
       if (s) await logDefense(tx, uid, next, s.ai, s.result, s.intents, 'settled');
       if (daily) await insertDailyWinMail(tx, uid, daily);
+      const won = ruins as RuinsReport | null;
+      const best = won?.best ? next.jungwon?.ruins?.[won.id] : undefined;
+      if (won && best) await saveRuinsScore(tx, uid, won.id, best);
     },
   });
 }
