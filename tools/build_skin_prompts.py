@@ -163,6 +163,8 @@ Redraw this exact pixel-art chibi character sheet with a NEW OUTFIT ONLY.
 Keep exactly the same: the pixel-art rendering and resolution, the chibi proportions (big head, small body), \
 the face, hairstyle, beard, skin tone, outline thickness, coloring style, the weapon or item the character holds, \
 and every one of the five poses — same silhouette, same position inside each panel, same size.
+Pixel size: match the reference's fine pixel grid exactly — the same small pixels and the same amount of detail in the face, hands and clothes. \
+Do not enlarge the pixels, do not make it blockier or lower-resolution, and do not simplify the shapes into chunky blocks.
 Facing: copy the facing of each reference pose exactly — the same body angle and head direction in every panel. \
 Never mirror or flip any pose; the walking and attacking poses face RIGHT as in the reference.
 The five panels, left to right: 1 idle stance · 2 walking · 3 attacking with the weapon · \
