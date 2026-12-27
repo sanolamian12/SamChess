@@ -7,6 +7,8 @@
       road-{day,dusk,night}.jpg           road-*.jpg     성 안과 중원 사이의 땅 (`screens/CityPan.tsx`)
       ride-run.png (2 × 2 = 4칸)          cavalry.png    달리는 기마 부대 — 한 줄로 편다
       gate-ride.png                       gate.png       [중원으로] · [궁성으로] 단추
+      {곳}-{1,2}-{시간대}.jpg             같은 이름      다섯 곳으로 들어가는 길 (`screens/backdrop.ts`의 `introFrames`)
+      {곳}-{시간대}.jpg                   같은 이름      다섯 곳의 화면 배경 — 들어가는 길의 셋째 장 (`screens/FieldScreen.tsx`)
 
 **그림이 없으면 건너뛴다** — `assets/`는 git에 없고, 화면은 사잇길을 못 받으면 흐르지 않고 곧장 바뀐다.
 """
@@ -24,6 +26,8 @@ SRC = ROOT / 'assets' / 'icons' / 'new' / '중원'
 OUT = ROOT / 'packages' / 'client' / 'public' / 'jungwon'
 
 BANDS = ('day', 'dusk', 'night')
+#: 다섯 곳 — `backdrop.ts`의 `FIELD_PLACES`와 같은 이름
+PLACES = ('rally', 'arena', 'laststand', 'ruins', 'camp')
 #: 기마 부대 한 칸의 폭 — 화면 폭에 꽉 차게 그린다(700px 판까지)
 RIDE_W = 700
 GATE_W = 320
@@ -56,7 +60,8 @@ def main() -> int:
         return 0
     OUT.mkdir(parents=True, exist_ok=True)
     made: list[Path] = []
-    for name in [f'{k}-{b}.jpg' for k in ('field', 'road') for b in BANDS] + ['ride-run.png', 'gate-ride.png']:
+    places = [f'{p}{n}' for p in PLACES for n in ('-1', '-2', '')]
+    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png']:
         src = SRC / name
         if not src.is_file():
             print(f'  ! {name} 없음 — 건너뛴다')

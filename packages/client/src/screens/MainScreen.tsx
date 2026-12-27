@@ -72,7 +72,7 @@ import { currentBand, extBackdrop, fieldBackdrop, mainBackdrop } from './backdro
 import { buildingDescText } from './buildingText.ts';
 import { labelWrapWidth, wrapLabel } from './wrapLabel.ts';
 import { formatCountdown } from './raidText.ts';
-import type { ExtBuildingId, PlaceId } from './backdrop.ts';
+import type { ExtBuildingId, FieldPlaceId, PlaceId } from './backdrop.ts';
 import { CreditsLayer, ScreenChrome } from './ScreenChrome.tsx';
 import { CityPan } from './CityPan.tsx';
 import { guidesEnabled, guideTierOf } from './guideScript.ts';
@@ -169,17 +169,17 @@ const FIELD_H = 1536;
 
 /**
  * 중원의 다섯 곳 (2026-12-26 기획자, `Design/중원_기획.md`). 좌표는 `field-day.jpg`를 보고 잡았다.
- * 아직 여는 곳이 없어 누르는 일이 없다 — 이름표 밑에 「아직 열리지 않았다」가 선다.
+ * 누르면 들어간다(`JungwonScreen`) — 아직 만든 곳이 없어 이름표 밑에도, 들어간 화면에도 「아직 열리지 않았다」가 선다.
  */
-function fieldHotspots(): CityHotspot[] {
-  const spots: [string, StringKey, CityHotspot['rect'], CityHotspot['label']][] = [
+function fieldHotspots(onField: (place: FieldPlaceId) => void): CityHotspot[] {
+  const spots: [FieldPlaceId, StringKey, CityHotspot['rect'], CityHotspot['label']][] = [
     ['rally', 'field.rally', { x: 0, y: 420, w: 686, h: 260 }, { x: 400, y: 640 }],
     ['arena', 'field.arena', { x: 15, y: 700, w: 340, h: 225 }, { x: 186, y: 890 }],
     ['laststand', 'field.laststand', { x: 0, y: 950, w: 385, h: 270 }, { x: 180, y: 1128 }],
     ['ruins', 'field.ruins', { x: 430, y: 920, w: 256, h: 245 }, { x: 506, y: 1115 }],
     ['camp', 'field.camp', { x: 300, y: 1175, w: 386, h: 270 }, { x: 492, y: 1300 }],
   ];
-  return spots.map(([key, nameKey, rect, label]) => ({ key, nameKey, sub: t('place.soon'), rect, label }));
+  return spots.map(([key, nameKey, rect, label]) => ({ key, nameKey, sub: t('place.soon'), rect, label, onClick: () => onField(key) }));
 }
 
 interface CityHotspot {
@@ -312,7 +312,7 @@ export interface MainRaid {
   onFight: () => void;
 }
 
-export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onPass, onReset, onDeleteCity, initialView, lost = false, raid, forge, academy, war }: {
+export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onField, onPass, onReset, onDeleteCity, initialView, lost = false, raid, forge, academy, war }: {
   profile: PlayerProfile;
   /** 서버가 고친 계정으로 갈아 끼운다 — 우편 받기 뒤 */
   onChange: (next: PlayerProfile) => void;
@@ -323,6 +323,8 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
   onBuilding: (building: ExtBuildingId) => void;
   /** 「랭킹」 자리 — 궁궐 → 도시 관리를 거치지 않고 [도시 전적]으로 바로 간다 */
   onRanking: () => void;
+  /** 중원의 다섯 곳 (2026-12-27) */
+  onField: (place: FieldPlaceId) => void;
   onReset: () => void;
   /** 테스트용 — 지금 도시를 지우고 도시 생성 화면으로 돌아간다 */
   onDeleteCity: () => void;
@@ -398,7 +400,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onP
 
   const hotspots = at === 'ext'
     ? extHotspots(profile, onBuilding)
-    : at === 'field' ? fieldHotspots() : cityHotspots(onGo, onRanking);
+    : at === 'field' ? fieldHotspots(onField) : cityHotspots(onGo, onRanking);
   const art = at === 'ext' ? { w: EXT_W, h: EXT_H } : at === 'field' ? { w: FIELD_W, h: FIELD_H } : { w: ART_W, h: ART_H };
   /* 황제를 옹립하면 성 안 그림이 **황궁 쪽으로 갈린다** (2026-09-04, pptx 59쪽).
      산 너머(`ext`)는 성 밖이라 안 갈린다 — 그림도 한 벌뿐이다. */

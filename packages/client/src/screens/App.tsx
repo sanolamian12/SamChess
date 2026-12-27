@@ -70,7 +70,7 @@ import { OnlineTransport, reconnectBattle } from '../battle/online.ts';
 import { BusyVeil, LOAD_MIN_MS } from './BusyVeil.tsx';
 import { warmFightsOnServer } from '../meta/aiBattle.ts';
 import { currentBand, introFrames, mainBackdrop, openBackdrop } from './backdrop.ts';
-import type { ExtBuildingId, IntroId, PlaceId, TimeBand } from './backdrop.ts';
+import type { ExtBuildingId, FieldPlaceId, IntroId, PlaceId, TimeBand } from './backdrop.ts';
 import { EnterSky } from './EnterSky.tsx';
 import { EnterIntro, playIntroSfx } from './EnterIntro.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
@@ -84,6 +84,7 @@ import { hasUnseenForged } from './forgeSeen.ts';
 import { hasUnseenResearch } from './academySeen.ts';
 import { PlaceScreen } from './PlaceScreen.tsx';
 import { BuildingScreen } from './BuildingScreen.tsx';
+import { JungwonScreen } from './JungwonScreen.tsx';
 import { CityScreen } from './CityScreen.tsx';
 import { RankingScreen } from './RankingScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
@@ -161,7 +162,9 @@ function guideScreenOf(screen: Screen): { screen: GuideScreen; ctx?: GuideContex
 export type Screen =
   | { name: 'title' }
   | { name: 'newgame' }
-  | { name: 'main'; view?: 'core' | 'ext' }
+  | { name: 'main'; view?: 'core' | 'ext' | 'field' }
+  /** 중원의 다섯 곳 (2026-12-27) — 뒤로는 성 안이 아니라 중원으로 돌아간다 */
+  | { name: 'field'; place: FieldPlaceId }
   | { name: 'place'; place: PlaceId }
   /** 확장 도시(산 너머) 건물 넷의 내부 — 안 지었어도 간다 (트랙 11h).
       **뒤로는 산 너머로 돌아간다** — `main`의 성 안/산 너머 구분은
@@ -246,6 +249,7 @@ function sayVisitOf(screen: Screen): string {
   switch (screen.name) {
     case 'place': return screen.place;
     case 'building': return screen.building;
+    case 'field': return screen.place;
     case 'market': return 'market';
     case 'pass': return 'pass';
     case 'city': case 'officers': return 'palace';
@@ -267,7 +271,7 @@ function sayVisitOf(screen: Screen): string {
  * 대자보 · 궁궐 …)은 내관이다. 문구는 `say.busy.*`(안내 세션이 썼다).
  */
 const BUSY_SPEAKER: Partial<Record<string, GuideSpeaker>> = {
-  barracks: 'army', raid: 'army', academy: 'school', farm: 'farm', hospital: 'doctor', forge: 'blacksmith',
+  barracks: 'army', raid: 'army', rally: 'army', arena: 'army', laststand: 'army', ruins: 'army', camp: 'army', academy: 'school', farm: 'farm', hospital: 'doctor', forge: 'blacksmith',
 };
 const busySpeakerOf = (screen: Screen): GuideSpeaker => BUSY_SPEAKER[sayVisitOf(screen)] ?? 'steward';
 
@@ -279,6 +283,7 @@ function exitIntroOf(screen: Screen): IntroId | null {
   switch (screen.name) {
     case 'place': return screen.place;
     case 'building': return screen.building;
+    case 'field': return screen.place;
     case 'market': return 'market';
     case 'city': case 'officers': return 'palace';
     case 'ranking': return screen.from === 'city' ? 'palace' : 'ranking';
@@ -396,7 +401,7 @@ export function App(): React.JSX.Element {
   introNow.current = intro;
   const profileNow = useRef(profile);
   profileNow.current = profile;
-  const goMain = useCallback((view?: 'core' | 'ext'): void => {
+  const goMain = useCallback((view?: 'core' | 'ext' | 'field'): void => {
     const go = (): void => setScreen(view ? { name: 'main', view } : { name: 'main' });
     const id = exitIntroOf(screenNow.current);
     if (introNow.current) return;
@@ -1060,6 +1065,7 @@ export function App(): React.JSX.Element {
           onGo={(place) => enterWithIntro(place, () => setScreen(place === 'market' ? { name: 'market' } : { name: 'place', place }))}
           onBuilding={(building) => enterWithIntro(building, () => setScreen({ name: 'building', building }))}
           onRanking={() => enterWithIntro('ranking', () => setScreen({ name: 'board' }))}
+          onField={(place) => enterWithIntro(place, () => setScreen({ name: 'field', place }))}
           onPass={() => setScreen({ name: 'pass' })}
           war={warDeadline !== null ? { deadline: warDeadline, onGo: () => setScreen({ name: 'place', place: 'barracks' }) } : null}
           raid={raidLive && raid ? {
@@ -1111,6 +1117,8 @@ export function App(): React.JSX.Element {
           onOfficers={() => setScreen({ name: 'officers' })}
           onCity={() => setScreen({ name: 'city' })}
         />
+      ) : screen.name === 'field' ? (
+        <JungwonScreen key={screen.place} place={screen.place} onHome={() => goMain('field')} />
       ) : screen.name === 'building' ? (
         <BuildingScreen
           profile={profile}

@@ -9354,6 +9354,11 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .field-back img { scale: -1 1; }
 .field-back .lbl { margin-top: -1.35rem; position: relative; }
 #frame:has(.stw:not([data-phase="wait"], [data-side="left"])) .field-door { opacity: 0; pointer-events: none; }
+/* 중원 다섯 곳의 공용 틀 (`FieldScreen`, 2026-12-27) — 화풍은 `.scr-squads`를 그대로 입고, 여기는 틀만의 것 */
+.place-panel.fplace-top { display: flex; align-items: center; justify-content: center; min-height: 4.4rem; }
+.scr-fplace .fplace-mid { flex: none; padding: 1.4rem 1rem; }
+.scr-fplace .place-body > .cmd-panel { flex: none; margin-top: auto; }
+.fplace-line { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: #3a2715; text-align: center; text-wrap: balance; word-break: keep-all; }
 /* 도시 정보 층은 화면 폭 전체라 중원 하늘의 [궁성으로]를 덮을 수 있다 — 빈 곳은 누르기를 그림으로 흘려보낸다 (2026-12-26) */
 .scr-main .city { pointer-events: none; }
 .scr-main .city :is(button, a, input, .stat, .city-stipend, .modal-back) { pointer-events: auto; }

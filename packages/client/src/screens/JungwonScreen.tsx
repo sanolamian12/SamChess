@@ -1,0 +1,27 @@
+/**
+ * 중원의 한 곳 (2026-12-27) — 장소를 보고 그 화면을 고른다. 다섯 곳 모두 `FieldScreen` 틀을 쓴다.
+ *
+ * 아직 만든 곳이 없어 다섯 모두 「무엇을 하는 곳인가」와 「아직 열리지 않았다」만 선다. 여는 차례는
+ * 군막 → 옛 전장 → 배수진 → 비무대 → 영웅결집(`Design/중원_기획.md` §8) — 하나씩 제 화면으로 갈라 나간다.
+ */
+import { t } from '../i18n/index.ts';
+import { useLang } from '../i18n/useLang.ts';
+import type { FieldPlaceId } from './backdrop.ts';
+import { FieldScreen } from './FieldScreen.tsx';
+
+export function JungwonScreen({ place, onHome }: { place: FieldPlaceId; onHome: () => void }): React.JSX.Element {
+  // 틀이 아니라 여기서 만든 글이라 여기서도 언어를 듣는다 — 틀의 `useLang`만으로는 판 안의 글이 옛 언어로 남는다
+  useLang();
+  return (
+    <FieldScreen
+      place={place}
+      onHome={onHome}
+      top={<p className="fplace-line" data-field="desc">{t(`field.${place}.desc`)}</p>}
+      actions={<button className="btn wide" data-action="fieldBack" onClick={onHome}><span className="lbl">{t('field.gate.go')}</span></button>}
+    >
+      <section className="place-panel fplace-mid" data-field="notBuilt">
+        <p className="fplace-line">{t('place.soon')}</p>
+      </section>
+    </FieldScreen>
+  );
+}

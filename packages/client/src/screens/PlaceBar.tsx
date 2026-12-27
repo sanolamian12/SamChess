@@ -17,8 +17,10 @@ type DataAttrs = Record<`data-${string}`, string | number | undefined>;
 /** 메인(도시)으로 가는 길 — `App`이 둘러 준다. 없으면(시험 등) 단추가 아무 일도 안 한다 */
 export const HomeContext = createContext<(() => void) | null>(null);
 
-export function PlaceBar({ title, onHome, data, nmData, children }: {
+export function PlaceBar({ title, home, onHome, data, nmData, children }: {
   title: React.ReactNode;
+  /** 돌아가는 단추의 글 — 없으면 [도시로]. 중원의 다섯 곳은 [중원으로]다 */
+  home?: string;
   /** 넘기면 문맥의 길 대신 이것 — 건물(바깥 보기) · 고치던 것을 묻는 화면 */
   onHome?: () => void;
   data?: DataAttrs;
@@ -31,7 +33,7 @@ export function PlaceBar({ title, onHome, data, nmData, children }: {
   return (
     <div className="place-bar" {...data}>
       <button className="btn ghost sm place-home" data-action="home" onClick={go}>
-        {stripBackArrow(t('place.back'))}
+        {home ?? stripBackArrow(t('place.back'))}
       </button>
       <span className="place-nm" {...nmData}>{title}</span>
       {children}

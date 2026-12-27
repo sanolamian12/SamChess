@@ -790,6 +790,11 @@
   "field.laststand": "배수진",
   "field.ruins": "옛 전장",
   "field.camp": "군막",
+  "field.rally.desc": "여럿이 남군과 북군으로 모여 싸운다.",
+  "field.arena.desc": "장수를 한 명씩 내보내 겨룬다.",
+  "field.laststand.desc": "끝없이 밀려오는 적을 막아 낸다.",
+  "field.ruins.desc": "역사의 반대편에 서서 싸운다.",
+  "field.camp.desc": "아이템을 갖추고 부대를 꾸린다.",
   "place.gacha": "가챠",
   "place.gacha.sub": "금화로 장수를 뽑는다",
 

@@ -96,6 +96,14 @@ export const extBackdrop = (band: TimeBand): string => `backgrounds/ext-${band}.
 /** 중원 메인 — 성 안의 오른쪽 (2026-12-26). 굽는 것은 `tools/build_jungwon.py` */
 export const fieldBackdrop = (band: TimeBand): string => `jungwon/field-${band}.jpg`;
 
+/** 중원의 다섯 곳 — 영웅결집 · 비무대 · 배수진 · 옛 전장 · 군막 (2026-12-27, `FieldScreen.tsx`) */
+export const FIELD_PLACES = ['rally', 'arena', 'laststand', 'ruins', 'camp'] as const;
+export type FieldPlaceId = typeof FIELD_PLACES[number];
+const isFieldPlace = (id: string): id is FieldPlaceId => (FIELD_PLACES as readonly string[]).includes(id);
+
+/** 다섯 곳의 화면 배경 — 모두 야외라 건물과 달리 시간대를 탄다. 들어가는 길의 셋째 장이기도 하다 */
+export const fieldPlaceBackdrop = (place: FieldPlaceId, band: TimeBand): string => `jungwon/${place}-${band}.jpg`;
+
 /**
  * 궁궐·병영·장터 화면의 배경 (35·36쪽).
  *
@@ -130,7 +138,7 @@ export const buildingBackdrop = (building: ExtBuildingId): string =>
  * 진입 인트로가 서는 자리 — 메인의 넷과 산 너머 넷 (2026-12-11). 그림이 아직 없는 자리(산 너머)는 받는 데 실패해
  * 곧장 넘어가고 진입 효과음만 난다 — 그림을 `assets/Backgrounds/intro/`에 넣으면 저절로 인트로가 선다.
  */
-export type IntroId = 'palace' | 'barracks' | 'market' | 'ranking' | ExtBuildingId;
+export type IntroId = 'palace' | 'barracks' | 'market' | 'ranking' | ExtBuildingId | FieldPlaceId;
 
 /**
  * 건물 진입 인트로의 세 장 (2026-12-11, `EnterIntro.tsx`) — 메인 → 1 → 2 → 3 → 건물 화면을 크로스페이드로 잇는다.
@@ -141,6 +149,8 @@ export type IntroId = 'palace' | 'barracks' | 'market' | 'ranking' | ExtBuilding
  * 굽는 것은 `tools/build_backgrounds.py`의 `INTRO_DIR`.
  */
 export const introFrames = (id: IntroId, band: TimeBand, emperor = false): (string | string[])[] => {
+  // 중원의 다섯 곳은 셋째 장이 곧 그곳의 배경이다 — 들어간 화면과 이음매가 없다
+  if (isFieldPlace(id)) return [`jungwon/${id}-1-${band}.jpg`, `jungwon/${id}-2-${band}.jpg`, fieldPlaceBackdrop(id, band)];
   const outer = id === 'palace' && emperor ? 'palace-em' : id;
   const third = `backgrounds/intro/${id}-3.jpg`;
   return [

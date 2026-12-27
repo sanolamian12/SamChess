@@ -3,12 +3,14 @@
  *
  *   BAND=day|dusk|night UI_LANG=mn SHOTS=<dir> node --experimental-strip-types --env-file=.env tools/jungwon_ux.ts
  *
+ * 둘로 갈라 동시에 돌릴 수 있다 — `PART=gate`(1 ~ 6) · `PART=places`(7). 없으면 다 한다.
  * 5173(npm run dev) · 게임 API(8787) 필요. 그림은 `npm run jungwon`으로 구워 둔다.
  *
  * 1. 도시 Lv2에는 [중원으로]가 없다  2. Lv3이라도 급한 알림(태학 연구)이 있으면 없다  3. 알림이 없으면 오른쪽 아래에 선다
  *    — 첫 소개 때는 사람이 왼쪽에, 다른 말을 할 때는 사람이 오른쪽에 서고 단추가 자리를 내준다
- * 4. 누르면 사잇길을 지나 중원에 닿는다 — 기마 부대가 달린다 · 다섯 곳의 이름이 선다 · 아직 안 눌린다
+ * 4. 누르면 사잇길을 지나 중원에 닿는다 — 기마 부대가 달린다 · 다섯 곳의 이름이 선다
  * 5. [궁성으로]로 돌아온다  6. 중원에 있는 동안 알림이 와도 돌아가는 문이 남고, 알림을 누르면 성 안을 지나 마을까지 간다
+ * 7. 다섯 곳 — 누르면 길 두 장을 지나 그곳의 배경이 선다 · 판이 화면 안에 든다(열 언어) · [중원으로]로 나오면 중원이다
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -25,6 +27,9 @@ const KEY = process.env['SUPABASE_SECRET_KEY']!;
 const SHOTS = process.env['SHOTS'] ?? shotDir('jungwon_ux');
 const HOUR = { day: 12, dusk: 18, night: 22 }[process.env['BAND'] ?? 'day'] ?? 12;
 const LANG = process.env['UI_LANG'] ?? '';
+const PART = process.env['PART'] ?? 'all';
+const LANGS = ['en', 'ja', 'zh_Hans', 'zh_Hant', 'es_419', 'it', 'pt_BR', 'pt_PT', 'mn', 'ko'];
+const PLACES = ['rally', 'arena', 'laststand', 'ruins', 'camp'];
 /** 성 안에서는 화면에 붙은 단추, 중원에서는 그림 위의 문 */
 const GATE = '.field-door';
 const admin = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
@@ -97,6 +102,7 @@ try {
   await page.click('[data-action="openingEnter"]', { timeout: 40_000 });
   await page.waitForSelector('#frame:not([data-arrive]) .scr-main', { timeout: 20_000 });
 
+  if (PART !== 'places') {
   const buildings = { ...(await getProfile(uid))!.buildings, academy: 1 };
   await patch({ cityLevel: 2, buildings });
   await enter();
@@ -175,7 +181,7 @@ try {
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${SHOTS}/10-field.png` });
   const spots = await page.$$eval('.city-hots .city-hot[data-place]', (es) => es.map((e) => [e.getAttribute('data-place'), e.getAttribute('aria-disabled')].join(':')));
-  check(spots.join() === ['rally', 'arena', 'laststand', 'ruins', 'camp'].map((k) => `${k}:true`).join(), `다섯 곳이 서 있고 아직 안 눌린다 (${spots.join()})`);
+  check(spots.join() === PLACES.map((k) => `${k}:`).join(), `다섯 곳이 서 있고 눌린다 (${spots.join()})`);
   // 열 언어 — 이름 · 소개가 화면 밖으로 나가거나 서로 겹치지 않는가 (개발 서버의 같은 모듈에서 언어만 바꾼다)
   for (const lang of ['en', 'ja', 'zh_Hans', 'zh_Hant', 'es_419', 'it', 'pt_BR', 'pt_PT', 'mn', 'ko']) {
     // 화면이 실제로 부른 주소로 부른다 — 파일을 고친 뒤에는 Vite가 `?t=…`를 붙여, 맨 주소는 딴 모듈이다(언어가 안 바뀐 채 통과했다)
@@ -226,6 +232,59 @@ try {
   await page.click('.city-alerts [data-academy]', { force: true });
   const far = await ride('far');
   check(far.some((x) => x.startsWith('core:') && x.endsWith('cavalry')) && far.some((x) => x.startsWith('ext:') && x.endsWith('palanquin')), `알림을 누르면 성 안을 지나 마을까지 간다 (${far.join(' → ')})`);
+
+  }
+
+  if (PART !== 'gate') {
+    await patch({ cityLevel: 3 });
+    await enter();
+    await page.click(GATE, { force: true });
+    await page.waitForSelector('.city-pan', { timeout: 3000 });
+    await page.waitForTimeout(500);
+    await page.mouse.click(MIN_SPEC.width / 2, MIN_SPEC.height * 0.55);
+    await page.waitForSelector('.city-hots[data-view="field"]', { timeout: 8000 });
+    await page.waitForTimeout(400);
+    const band = process.env['BAND'] ?? 'day';
+    for (const place of PLACES) {
+      // 지나는 그림을 페이지 안에서 프레임마다 적는다
+      await page.evaluate(() => {
+        const w = window as unknown as { __in: string[] };
+        w.__in = [];
+        const tick = (): void => {
+          const on = [...document.querySelectorAll<HTMLElement>('.intro-enter .intro-frame[data-on]')].at(-1);
+          const v = on ? /jungwon\/(.+?)\.jpg/.exec(on.style.backgroundImage)?.[1] ?? '?' : '-';
+          if (w.__in.at(-1) !== v) w.__in.push(v);
+          if (w.__in.length < 20) requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      await page.click(`.city-hot[data-place="${place}"]`, { force: true });
+      await page.waitForSelector(`.scr-fplace-${place}`, { timeout: 8000 });
+      await page.waitForSelector('.intro-enter', { state: 'detached', timeout: 5000 });
+      const way = await page.evaluate(() => (window as unknown as { __in: string[] }).__in);
+      check(way.slice(0, 4).join() === ['-', `${place}-1-${band}`, `${place}-2-${band}`, `${place}-${band}`].join(), `${place} — 들어가는 길 (${way.join(' → ')})`);
+      check(await page.$eval('.scr-art', (e, f) => (e as HTMLElement).style.backgroundImage.includes(f), `jungwon/${place}-${band}.jpg`), `${place} — 배경이 셋째 장과 같다`);
+      for (const lang of LANGS) {
+        await page.evaluate(async ([l, url]) => { (await import(/* @vite-ignore */ url!)).setLang(l); }, [lang, i18nUrl]);
+        await page.waitForTimeout(150);
+        const r = await page.evaluate(() => {
+          const f = document.querySelector('#frame')!.getBoundingClientRect();
+          const q = [...document.querySelectorAll<HTMLElement>('.scr-fplace .place-nm, .scr-fplace .place-home, .scr-fplace .place-panel, .scr-fplace .place-panel .lbl, .fplace-line')];
+          const bad = q.filter((e) => { const b = e.getBoundingClientRect(); return b.left < f.left - 1 || b.right > f.right + 1 || b.bottom > f.bottom + 1 || e.scrollWidth > e.clientWidth + 2; }).map((e) => e.className);
+          const ps = [...document.querySelectorAll('.scr-fplace .place-panel')].map((e) => e.getBoundingClientRect());
+          return { bad, over: ps.some((p, i) => i > 0 && p.top < ps[i - 1]!.bottom - 1), n: ps.length, nm: document.querySelector('.place-nm')!.textContent, home: document.querySelector('.place-home')!.textContent, desc: document.querySelector('.fplace-top')!.textContent, mid: document.querySelector('.fplace-mid')!.textContent, foot: Math.round(f.bottom - ps.at(-1)!.bottom) };
+        });
+        const s = JSON.parse(readFileSync(new URL(`../packages/client/src/i18n/strings/${lang}.json`, import.meta.url), 'utf8')) as Record<string, string>;
+        check(r.n === 3 && r.bad.length === 0 && !r.over && r.nm === s[`field.${place}`] && r.home === s['field.gate.go'] && r.desc === s[`field.${place}.desc`] && r.mid === s['place.soon'] && r.foot >= 0 && r.foot < 40, `${place} ${lang} — 판 ${r.n} · ${r.nm} · ${r.desc} · 바닥 ${r.foot}px ${r.bad.join()}${r.over ? ' 판이 겹친다' : ''}`);
+        if (lang === 'ko' || lang === 'mn' || place === 'rally') await page.screenshot({ path: `${SHOTS}/30-${place}-${lang}.png` });
+      }
+      await page.click(place === 'camp' ? '[data-action="fieldBack"]' : '[data-action="home"]');
+      await page.waitForSelector('.intro-enter[data-back]', { timeout: 3000 });
+      await page.waitForSelector('.city-hots[data-view="field"]', { timeout: 5000 });
+      await page.waitForSelector('.intro-enter', { state: 'detached', timeout: 5000 });
+      check(!await page.$('.city-pan') && Boolean(await page.$('.field-back')), `${place} — 나오면 중원이다`);
+    }
+  }
 
   check(errors.length === 0, `콘솔 오류 없음 ${errors.join(' | ')}`);
   console.log(failed ? '\n✗ 중원 — 실패가 있다' : `\n✓ 중원 한 바퀴 — 사진 ${SHOTS}`);

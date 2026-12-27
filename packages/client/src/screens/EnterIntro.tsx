@@ -26,6 +26,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playSfx } from '../audio/sfx.ts';
 import type { SfxId } from '../audio/sfx.ts';
+import { FIELD_PLACES } from './backdrop.ts';
 import type { IntroId } from './backdrop.ts';
 
 /** 진입 인트로 효과음이 아직 없을 때 물러나는 옛 진입음 — 그때까지 누르는 순간 나던 소리 */
@@ -36,6 +37,8 @@ const OLD_ENTER_SFX: Partial<Record<IntroId, SfxId>> = { palace: 'enter_palace',
  * 파일이 없으면(404) 옛 진입음으로 물러나고, 그것도 없는 자리는 조용하다.
  */
 export function playIntroSfx(id: IntroId): void {
+  // 중원의 다섯 곳은 제 소리가 아직 없다 — 병영의 진입음을 함께 쓴다 (2026-12-27)
+  if ((FIELD_PLACES as readonly string[]).includes(id)) { playSfx('intro_barracks'); return; }
   const old = OLD_ENTER_SFX[id];
   playSfx(`intro_${id}` as SfxId, old ? { onMissing: () => playSfx(old) } : {});
 }
