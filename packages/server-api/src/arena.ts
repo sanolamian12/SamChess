@@ -1,13 +1,13 @@
 /**
- * 비무대의 서버 몫 — 방에 앉기 · 시작 · 정산 · 방 목록 · 최대 방 수 (2026-12-28, 규칙은 meta `arena.ts`).
+ * 중원의 방 둘(비무대 · 영웅결집)의 서버 몫 — 앉기 · 시작 · 정산 · 방 목록 · 최대 방 수 (2026-12-28, 규칙은 meta `arena.ts` · `rally.ts`).
  *
  * 방은 대전 서버(`packages/server`의 `ArenaRoom`)에 있고, 계정을 고치는 것은 전부 여기다 — 대전 서버가 `/internal/arena/*`로 부른다.
  * 싸움이 시작될 때 낸 것은 계정의 `jungwon.arena`에 한 줄로 남고 정산이 그 줄을 지운다. 대전 서버가 신호 없이 죽어 남은 줄은
  * 다시 뜰 때 돌려준다(`refundArenaOrphans`) — 선전포고의 `war_fees`와 같은 일을 표 없이 한다.
  */
-import { FIELD_ROOMS_DEFAULT, FIELD_ROOM_PLACES, arenaSeat, canEnterArena, endArena, startArena, validRoomCap } from '@samchess/meta';
-import type { ArenaEnd, ArenaRoomList, ArenaSeat, FieldRoomPlace, PlayerProfile } from '@samchess/meta';
-import type { OfficerId, RosterEntry, Side } from '@samchess/rules';
+import { FIELD_ROOMS_DEFAULT, FIELD_ROOM_PLACES, arenaSeat, canEnterArena, canEnterRally, endArena, rallyHero, rallySeat, startArena, startRally, validRoomCap } from '@samchess/meta';
+import type { ArenaEnd, ArenaRoomList, ArenaSeat, FieldRoomPlace, PlayerProfile, RallyHero, RallyRoomList, RallySeat } from '@samchess/meta';
+import type { OfficerId, PieceType, RosterEntry, Side } from '@samchess/rules';
 import type { AiAction } from './aiBattle.ts';
 import { pool } from './db.ts';
 import { getProfile, mutateProfile } from './profileStore.ts';
@@ -31,23 +31,26 @@ export async function roomCaps(): Promise<Record<FieldRoomPlace, number>> {
 
 // ── 방 목록 ──────────────────────────────────────────
 
-const ROOMS_URL = `${(process.env['SAMCHESS_SERVER'] ?? 'ws://localhost:2567').replace(/^ws/, 'http').replace(/\/$/, '')}/internal/arena/rooms`;
+const ROOMS_URL = `${(process.env['SAMCHESS_SERVER'] ?? 'ws://localhost:2567').replace(/^ws/, 'http').replace(/\/$/, '')}/internal`;
 /** 여럿이 목록을 보고 있어도 대전 서버에는 1초에 한 번만 묻는다 */
 const LIST_MS = 1_000;
-let listed: { at: number; value: Promise<ArenaRoomList | null> } | null = null;
+const listed = new Map<FieldRoomPlace, { at: number; value: Promise<unknown> }>();
 
-async function fetchRooms(): Promise<ArenaRoomList | null> {
+async function fetchRooms(place: FieldRoomPlace): Promise<unknown> {
   try {
-    const res = await fetch(ROOMS_URL, { headers: { 'x-internal-secret': process.env['INTERNAL_API_SECRET'] ?? '' }, signal: AbortSignal.timeout(3_000) });
-    return res.ok ? (await res.json()) as ArenaRoomList : null;
+    const res = await fetch(`${ROOMS_URL}/${place}/rooms`, { headers: { 'x-internal-secret': process.env['INTERNAL_API_SECRET'] ?? '' }, signal: AbortSignal.timeout(3_000) });
+    return res.ok ? await res.json() : null;
   } catch { return null; }
 }
 
 /** 들어갈 수 있는 방 — 대전 서버에 못 닿으면 `null` */
-export function arenaRooms(): Promise<ArenaRoomList | null> {
-  if (!listed || Date.now() - listed.at >= LIST_MS) listed = { at: Date.now(), value: fetchRooms() };
-  return listed.value;
+function roomsOf(place: FieldRoomPlace): Promise<unknown> {
+  let l = listed.get(place);
+  if (!l || Date.now() - l.at >= LIST_MS) listed.set(place, l = { at: Date.now(), value: fetchRooms(place) });
+  return l.value;
 }
+export const arenaRooms = (): Promise<ArenaRoomList | null> => roomsOf('arena') as Promise<ArenaRoomList | null>;
+export const rallyRooms = (): Promise<RallyRoomList | null> => roomsOf('rally') as Promise<RallyRoomList | null>;
 
 // ── 앉기 · 시작 · 정산 ─────────────────────────────────
 
@@ -85,6 +88,49 @@ export async function arenaStartAction(match: string, seats: Record<Side, ArenaS
   return { ok: true, entries: { P1: p1.entries, P2: p2.entries } };
 }
 
+// ── 영웅결집 ──
+
+export async function rallySeatAction(uid: string): Promise<AiAction<{ seat: RallySeat }>> {
+  const profile = await getProfile(uid, { spawnRaid: true });
+  if (!profile) return NO_PROFILE;
+  const can = canEnterRally(profile);
+  if (!can.ok) return { status: 409, ...can };
+  return { ok: true, seat: rallySeat(uid, profile, Date.now()) };
+}
+
+/** 대기실에서 고른 장수 — 읽기만 한다 */
+export async function rallyHeroAction(uid: string, officer: OfficerId): Promise<AiAction<{ hero: RallyHero }>> {
+  const profile = await getProfile(uid);
+  const hero = profile && rallyHero(profile, officer, Date.now());
+  return hero ? { ok: true, hero } : { ok: false, status: 409, reason: '거느리지 않으신 장수입니다', code: 'market.noOfficer' };
+}
+
+export interface RallyStartSeat { uid: string; officer: OfficerId; piece: PieceType }
+
+/** 싸움을 시작한다 — 모두에게서 군량과 아이템을 뺀다. 한 사람이라도 안 되면 뺀 것을 모두 되돌린다 */
+export async function rallyStartAction(match: string, seats: readonly RallyStartSeat[]):
+  Promise<{ ok: true; entries: RosterEntry[] } | { ok: false; uid: string; reason: string; code?: string; params?: object }> {
+  const now = Date.now();
+  const done = await Promise.allSettled(seats.map(({ uid, officer, piece }) =>
+    mutateProfile<AiAction<{ entry: RosterEntry }>>(uid, (profile) => {
+      if (!profile) return { next: null, value: NO_PROFILE };
+      const r = startRally(profile, match, officer, piece, now);
+      return r.ok ? { next: r.profile, value: { ok: true, entry: r.entry } } : { next: null, value: { status: 409, ...r } };
+    })));
+  const entries: RosterEntry[] = [];
+  let bad: { ok: false; uid: string; reason: string; code?: string; params?: object } | null = null;
+  done.forEach((d, i) => {
+    if (d.status === 'fulfilled' && d.value.ok) entries.push(d.value.entry);
+    else {
+      if (d.status === 'rejected') console.error('[rally] 시작하지 못했다', d.reason);
+      bad ??= { uid: seats[i]!.uid, ...(d.status === 'fulfilled' && !d.value.ok ? d.value : { ok: false, reason: '서버에 닿지 못했습니다. 잠시 뒤에 다시 해 주십시오', code: 'arena.unreachable' }) };
+    }
+  });
+  if (!bad) return { ok: true, entries };
+  await Promise.all(seats.map((s) => arenaEndAction(match, s.uid, 'void')));
+  return bad;
+}
+
 /** 끝난 판을 한 사람에게 반영한다 — 받은 전공. 같은 판을 두 번 불러도 한 번만 바뀐다 */
 export async function arenaEndAction(match: string, uid: string, how: ArenaEnd): Promise<number> {
   const now = Date.now();
@@ -111,6 +157,6 @@ export async function refundArenaOrphans(beforeMs: number): Promise<number> {
       console.error(`[arena] 돌려주지 못했다 — uid=${uid}`, e instanceof Error ? e.message : e);
     }
   }
-  if (done > 0) console.warn(`[arena] 사라진 비무대 방 — ${done}명에게 군량 · 아이템을 돌려줬다`);
+  if (done > 0) console.warn(`[arena] 사라진 중원 방 — ${done}명에게 군량 · 아이템을 돌려줬다`);
   return done;
 }

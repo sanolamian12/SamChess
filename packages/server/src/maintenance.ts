@@ -15,6 +15,7 @@
  */
 import { matchMaker } from '@colyseus/core';
 import { ArenaRoom } from './ArenaRoom.ts';
+import { RallyRoom } from './RallyRoom.ts';
 import { BattleRoom } from './BattleRoom.ts';
 import { BATTLE_ROOM } from './protocol.ts';
 import { maintenanceNotice } from './economy.ts';
@@ -25,11 +26,11 @@ const POLL_MS = 10_000;
 export async function closeAllRooms(): Promise<number> {
   const listed = await matchMaker.query({ name: BATTLE_ROOM });
   const rooms = listed.map((c) => matchMaker.getLocalRoomById(c.roomId)).filter((r): r is BattleRoom => r instanceof BattleRoom);
-  const arena = ArenaRoom.closeAll();
+  const field = Promise.all([ArenaRoom.closeAll(), RallyRoom.closeAll()]);
   await Promise.all(rooms.map((r) => r.closeForMaintenance().catch((e: unknown) => {
     console.error(`[maintenance] 방 ${r.roomId}을 닫다 실패`, e);
   })));
-  return rooms.length + await arena;
+  return rooms.length + (await field).reduce((n, x) => n + x, 0);
 }
 
 /**

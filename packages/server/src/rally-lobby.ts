@@ -4,7 +4,7 @@
  * - 한 편에 자리 여섯 — **기물마다 하나**. 한 사람이 자리 하나에 장수 하나를 앉힌다. 한 편은 다섯까지라 한 칸은 늘 빈다.
  * - 빈자리를 누르면 그 자리로 간다(남군 ↔ 북군도). 한 방에 같은 장수는 하나다 — 정해 둔 장수가 이미 있으면 장수 없이 앉아서 고른다.
  * - 참가자가 [준비]하면 자리도 장수도 굳는다. King이 비어 있어도 준비할 수 있고, 시작만 못 한다 (12-28 기획자).
- *   King이 방을 나가면 그 편의 준비가 풀린다 — 모두 굳은 채로는 아무도 King 자리로 갈 수 없다.
+ *   King이 방을 나가도 남은 사람의 준비는 그대로다 — 새로 온 사람이나 준비가 없는 방장이 그 자리로 간다 (12-28 기획자).
  * - 시작은 언제나 방장이 누른다. 방장이 나가면 가장 먼저 들어온 사람이 방장이다(`seats`의 차례가 곧 들어온 차례).
  * - **한 사람만 준비를 안 했으면** 그 사람의 자리에서 30초를 세고(`waitRally`), 다 되면 방장이 내보낼 수 있다. 내보낸 사람은 그 방에 다시 못 들어온다.
  */
@@ -49,11 +49,10 @@ export function joinRally(l: RallyLobby, who: RallySeat): RallyLobby | null {
 
 /** 나간다 — 아무도 없으면 `null` */
 export function leaveRally(l: RallyLobby, uid: string): RallyLobby | null {
-  const me = seatOf(l, uid);
   const seats = l.seats.filter((s) => s.uid !== uid);
   if (seats.length === 0) return null;
-  // 새 방장은 준비가 없다 — [시작]이 그의 준비다. King이 떠난 편은 누가 그 자리로 갈 수 있게 준비를 푼다
-  return { ...l, seats: seats.map((s, i) => (i === 0 || (me?.piece === 'King' && s.side === me.side) ? { ...s, ready: false } : s)) };
+  // 새 방장은 준비가 없다 — [시작]이 그의 준비다
+  return { ...l, seats: seats.map((s, i) => (i === 0 ? { ...s, ready: false } : s)) };
 }
 
 /** 빈자리로 옮긴다 — 준비한 사람 · 찬 자리 · 다섯이 찬 편으로는 못 간다. 안 되면 그대로다 */

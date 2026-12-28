@@ -17,6 +17,13 @@ import type { BattleTransport, RoomClose } from './transport.ts';
 
 const ARENA_ROOM = 'arena';
 
+export async function fieldClient(url: string, token?: string): Promise<Client> {
+  const c = new Client(url);
+  const auth = token ?? await getAccessToken();
+  if (auth) c.auth.token = auth;
+  return c;
+}
+
 /** 싸움 하나의 판정 주체 — 재생기를 닫아도 방은 안 떠난다 */
 export class ArenaBout implements BattleTransport {
   readonly initial: BattleState;
@@ -92,21 +99,14 @@ export class ArenaLink {
     });
   }
 
-  private static async client(url: string, token?: string): Promise<Client> {
-    const c = new Client(url);
-    const auth = token ?? await getAccessToken();
-    if (auth) c.auth.token = auth;
-    return c;
-  }
-
   /** 방을 만든다. 거절되면 `ArenaError` */
   static async create(title: string, url = serverUrl(), token?: string): Promise<ArenaLink> {
-    const c = await ArenaLink.client(url, token);
+    const c = await fieldClient(url, token);
     return new ArenaLink(await c.create(ARENA_ROOM, { title }).catch(toArenaError));
   }
 
   static async join(id: string, url = serverUrl(), token?: string): Promise<ArenaLink> {
-    const c = await ArenaLink.client(url, token);
+    const c = await fieldClient(url, token);
     return new ArenaLink(await c.joinById(id, {}).catch(toArenaError));
   }
 
@@ -181,7 +181,7 @@ export class ArenaError extends Error {
 }
 
 /** Colyseus는 오류에 글 하나만 싣는다 — 우리 거절(JSON)이 아니면 방이 사라졌거나 서버에 못 닿은 것이다 */
-function toArenaError(e: unknown): never {
+export function toArenaError(e: unknown): never {
   const msg = e instanceof Error ? e.message : '';
   try {
     const r = JSON.parse(msg) as ArenaRefusal;

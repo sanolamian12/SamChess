@@ -237,6 +237,10 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 비무대(2026-12-28, `arena.ts`) — 이기면 전공, 무효면 군량 · 중원 아이템. 시작도 한쪽이 거절되면 다른 쪽에 돌려준다
   'POST /internal/arena/seat': [],
   'POST /internal/arena/start': ['grain', 'camp'],
+  // 영웅결집(`rally.ts`) — 앉기 · 장수 고르기는 읽기만 한다. 정산은 비무대의 `end`
+  'POST /internal/rally/seat': [],
+  'POST /internal/rally/hero': [],
+  'POST /internal/rally/start': ['grain', 'camp'],
   'POST /internal/arena/end': ['grain', 'camp', 'merit'],
   'POST /internal/arena/orphans': ['grain', 'camp'],
   // 관리자 — 지급은 무엇이든(감사 로그가 남는다), 정리는 환불 · 방치 패배의 보상

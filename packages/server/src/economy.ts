@@ -20,7 +20,7 @@
  */
 import type { InjuryHit, OfficerId, RosterEntry, Side } from '@samchess/rules';
 import { FIELD_ROOMS_DEFAULT } from '@samchess/meta';
-import type { ArenaEnd, ArenaRefusal, ArenaSeat, BattleRewards, FieldRoomPlace, RosterPick } from '@samchess/meta';
+import type { ArenaEnd, ArenaRefusal, ArenaSeat, BattleRewards, FieldRoomPlace, RallyHero, RallySeat, RosterPick } from '@samchess/meta';
 import type { Enlist } from './protocol.ts';
 
 function requireEnv(name: string): string {
@@ -268,6 +268,30 @@ export async function endArenaMatch(match: string, uid: string, how: ArenaEnd): 
 export async function refundArenaOrphans(beforeMs: number): Promise<number | null> {
   const r = await post('/internal/arena/orphans', { before: beforeMs }, 30_000);
   return r?.ok ? Number(r.body['refunded']) || 0 : null;
+}
+
+// ── 영웅결집 (게임 API의 `arena.ts`) — 정산 · 환불은 위의 비무대 것을 그대로 쓴다 ──
+
+export async function seatInRally(uid: string): Promise<{ seat: RallySeat } | { refused: ArenaRefusal }> {
+  const r = await post('/internal/rally/seat', { uid });
+  if (!r) return { refused: UNREACHABLE };
+  return r.ok ? { seat: r.body['seat'] as RallySeat } : { refused: refusalOf(r.body) };
+}
+
+/** 대기실에서 장수를 바꾼다 — 계정에서 그 장수를 다시 낸다 */
+export async function heroForRally(uid: string, officer: OfficerId): Promise<{ hero: RallyHero } | { refused: ArenaRefusal }> {
+  const r = await post('/internal/rally/hero', { uid, officer });
+  if (!r) return { refused: UNREACHABLE };
+  return r.ok ? { hero: r.body['hero'] as RallyHero } : { refused: refusalOf(r.body) };
+}
+
+/** 모두의 군량 · 아이템을 빼고 명단을 받는다(보낸 차례 그대로). 한 사람이라도 거절되면 **아무것도 안 빠졌다** — `uid`는 거절된 사람 */
+export async function startRallyMatch(match: string, seats: readonly { uid: string; officer: OfficerId; piece: RosterEntry['piece'] }[]):
+  Promise<{ entries: RosterEntry[] } | { refused: ArenaRefusal; uid: string | null }> {
+  const r = await post('/internal/rally/start', { match, seats }, 20_000);
+  if (r?.ok) return { entries: r.body['entries'] as RosterEntry[] };
+  if (!r) for (const s of seats) void endArenaMatch(match, s.uid, 'void');
+  return { refused: r ? refusalOf(r.body) : UNREACHABLE, uid: (r?.body['uid'] as string | undefined) ?? null };
 }
 
 const CAPS_MS = 10_000;

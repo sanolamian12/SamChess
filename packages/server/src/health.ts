@@ -12,7 +12,7 @@ import { matchMaker } from '@colyseus/core';
 import { trafficWindow } from '@samchess/meta';
 import type { ProcessHealth } from '@samchess/meta';
 import { ArenaRoom } from './ArenaRoom.ts';
-import { arenaCaps } from './economy.ts';
+import { RallyRoom } from './RallyRoom.ts';
 import { BattleRoom } from './BattleRoom.ts';
 import { BATTLE_ROOM } from './protocol.ts';
 import { now } from './clock.ts';
@@ -54,8 +54,7 @@ export async function processHealth(): Promise<ProcessHealth> {
     traffic: trafficWindow(traffic, at),
     battle: {
       rooms: battles.length, players, connected,
-      // 영웅결집의 방은 아직 없다 — 최대 방 수만 미리 정해 둘 수 있다
-      field: { arena: await ArenaRoom.health(), rally: { cap: (await arenaCaps()).rally, rooms: 0, waiting: 0, fighting: 0 } },
+      field: { arena: await ArenaRoom.health(), rally: await RallyRoom.health() },
     },
   };
 }

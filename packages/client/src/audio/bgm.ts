@@ -72,7 +72,7 @@ export type BattleTheme = 'siege' | 'raid' | 'tutorial' | 'tutorialS';
 const BARRACKS_SCREENS = new Set(['sortie', 'squads', 'squadNew', 'squadView', 'squadEdit', 'garrisonPolicy', 'tutorials']);
 
 export function trackForScreen(screen: string, place?: string): BgmTrack | null {
-  if (screen === 'battle' || screen === 'ruinsBattle' || screen === 'wavesBattle' || screen === 'arenaBattle' || screen === 'result' || screen === 'raidResult') return null;
+  if (screen === 'battle' || screen === 'ruinsBattle' || screen === 'wavesBattle' || screen === 'arenaBattle' || screen === 'rallyBattle' || screen === 'result' || screen === 'raidResult') return null;
   // 병영은 들어서는 순간부터 `roster` — 장터가 들어서자마자 곡이 바뀌는 것과 같다 (2026-11-13 기획자).
   // 출전(구성 · 부대 고르기)도 병영 안이라 그대로 이어진다
   // 병영 안의 화면 — 부대 관리(현황 · 새 편성 · 고치기 · 수비군 방침) · 튜토리얼 목록(기본 · S급 탭)도 같은 곡이다

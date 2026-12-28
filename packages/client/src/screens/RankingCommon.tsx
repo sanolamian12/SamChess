@@ -455,8 +455,12 @@ export function OfficerCardModal({ row, onClose, onLevels, onItems, itemsLook, l
  * "Lv 9 | HP 40 | ..."처럼 보여도, 이후 항목마다 다른 자리·꾸밈을 넣으려면
  * (아이콘, 강조색 등) 미리 나눠 둔 쪽이 CSS만으로 끝난다.
  */
-function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligible, levelsNeed, levelsNote, equip, injury, action, onOpenSkill, onOpenTactic, onOpenLore }: {
-  row: OfficerRankRow; onClose: () => void;
+export function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligible, levelsNeed, levelsNote, equip, injury, action, onOpenSkill, onOpenTactic, onOpenLore, children }: {
+  row: OfficerRankRow;
+  /** 없으면 닫는 체크가 안 선다 — 팝업이 아니라 화면에 세운 카드(영웅결집에서 남의 장수) */
+  onClose?: () => void;
+  /** 카드 맨 아래에 덧붙일 것 */
+  children?: React.ReactNode;
   /** `OfficerCardModal`의 같은 이름 */
   action?: CardAction;
   onLevels?: () => void; onItems?: () => void; itemsLook?: ItemsLook; levelsEligible?: boolean; levelsNeed?: number | null; levelsNote?: string | null;
@@ -471,7 +475,8 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
   /** 책략 칩을 눌렀을 때 — `TacticModal`도 위와 **같은 이유로** 카드 밖에서 연다 */
   onOpenTactic: (id: string) => void;
   /** 접힌 열전 판을 눌렀을 때 — `LoreModal`도 카드 밖에서 연다 */
-  onOpenLore: () => void;
+  /** 없으면 열전 칸이 없다 */
+  onOpenLore?: () => void;
 }): React.JSX.Element {
   const skill = row.uniqueSkillId ? skillById.get(row.uniqueSkillId) : undefined;
   // `courtesyName`/`story`가 언어별 맵이라(2026-08-27 열 언어 배선) 지금 UI
@@ -488,9 +493,11 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
     <section className="place-panel ofcard">
       {/* 닫기 — 붉은 체크(`icons/confirm.png` ← `button_confirm`)가 위아래로 살짝 둥실 (2026-11-27 기획자 — 옛 X 아이콘의 1.2배).
           아래 [뒤로 가기]는 걷었다 — 닫는 길은 이것 하나(와 가리개) */}
-      <button className="ofcard-close ofcard-close-check" data-action="closeCard" onClick={onClose} aria-label={t('ranking.card.close')}>
-        <img className="ofcard-close-icon" src="icons/confirm.png" alt="" />
-      </button>
+      {onClose && (
+        <button className="ofcard-close ofcard-close-check" data-action="closeCard" onClick={onClose} aria-label={t('ranking.card.close')}>
+          <img className="ofcard-close-icon" src="icons/confirm.png" alt="" />
+        </button>
+      )}
 
       {/* 이름 줄 — 「내 장수」 표의 등급 배지(`.gr`)·이름(`.rk-nm`)과 같은
           디자인을 그대로 가져와 글자만 키운다(2026-08-27 열세 번째 지정 —
@@ -636,8 +643,8 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
 
       {/* 장수 열전 — 예전의 가죽 판(`ui/panel-battle-officer.png`)을 [아이템] · [강화] 단추 높이로 접어 첫머리 한 문장 + 「(더보기)」 (2026-11-27 기획자).
           누르면 같은 판이 커져 열전 전부를 보여 준다(`LoreModal`). 없으면 이 줄째로 사라진다(§data 머리말) */}
-      {story && <h3 className="ofcard-head" data-field="headStory">{t('ranking.card.head.story')}</h3>}
-      {story && (
+      {story && onOpenLore && <h3 className="ofcard-head" data-field="headStory">{t('ranking.card.head.story')}</h3>}
+      {story && onOpenLore && (
         <button type="button" className="ofcard-lore" data-action="openLore" onClick={onOpenLore}>
           {/* 첫머리와 (더보기)는 한 문장처럼 이어 흐른다(안쪽 span 하나) — 따로 잡으면 (더보기)가 늘 새 줄로 밀렸다 */}
           <span className="ofcard-lore-t">
@@ -680,6 +687,7 @@ function OfficerCard({ row, onClose, onLevels, onItems, itemsLook, levelsEligibl
         </>
       )}
       {action && !action.inLevelsSlot && <ActionButton action={action} />}
+      {children}
     </section>
   );
 }

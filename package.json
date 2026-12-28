@@ -49,6 +49,7 @@
     "server": "node --experimental-strip-types --env-file=.env packages/server/src/main.ts",
     "smoke:online": "node --experimental-strip-types --env-file=.env tools/smoke_online.ts",
     "smoke:arena": "node --experimental-strip-types --env-file=.env tools/smoke_arena.ts",
+    "smoke:rally": "node --experimental-strip-types --env-file=.env tools/smoke_rally.ts",
     "server-api": "node --experimental-strip-types --env-file=.env packages/server-api/src/main.ts",
     "db:migrate": "node --experimental-strip-types --env-file=.env tools/migrate_db.ts",
     "db:migrate:prod": "node --experimental-strip-types --env-file=.env.production tools/migrate_db.ts",

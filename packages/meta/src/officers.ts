@@ -131,8 +131,9 @@ export function gradeTally(profile: PlayerProfile): GradeTally {
  * 같은 자리인데, 그쪽은 `BattleState`를 요구해서 편성 밖에서는 쓸 수 없다.
  * 여기서 `at * 2`를 다시 적으면 내림 규칙이 바뀌었을 때 **표시만** 어긋난다.
  */
-export function atRange(inst: OfficerInstance): { min: number; max: number } {
-  const at = statsOf(inst).at;
+export const atRange = (inst: OfficerInstance): { min: number; max: number } => atRangeOf(statsOf(inst).at);
+
+export function atRangeOf(at: number): { min: number; max: number } {
   return {
     min: FORMULA.damage(at, false, false, false),
     max: FORMULA.damage(at, true, false, false),

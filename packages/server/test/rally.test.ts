@@ -48,12 +48,16 @@ test('빈자리로 옮긴다 — 찬 자리 · 준비한 뒤 · 다섯이 찬 �
   assert.equal(seat(moveRally(full, 'u0', 'P1', 'Knight'), 'u0').piece, 'Knight', '다섯이 찬 편 안에서는 옮길 수 있다');
 });
 
-test('King이 비어도 준비할 수 있다 — King이 방을 나가면 그 편만 준비가 풀린다', () => {
+test('King이 비어도 준비할 수 있다 — King이 방을 나가도 준비는 그대로고 시작만 막힌다. 방장이나 새로 온 사람이 그 자리를 채운다', () => {
   let l = fill(6);
   for (const u of ['u2', 'u3', 'u4', 'u5']) l = readyRally(l, u);
   const gone = leaveRally(l, 'u1')!;
-  assert.deepEqual(gone.seats.filter((s) => s.ready).map((s) => s.uid), ['u2', 'u4']);
-  assert.equal(seat(readyRally(gone, 'u3'), 'u3').ready, true);
+  assert.deepEqual(gone.seats.filter((s) => s.ready).map((s) => s.uid), ['u2', 'u3', 'u4', 'u5']);
+  assert.equal(canStartRally(gone, 'u0'), false);
+  assert.equal(seat(moveRally(gone, 'u0', 'P2', 'King'), 'u0').piece, 'King', '방장이 못 갔다');
+  const came = joinRally(gone, who('n', hero('hn')))!;
+  assert.equal(`${seat(came, 'n').side}${seat(came, 'n').piece}`, 'P2King');
+  assert.equal(canStartRally(readyRally(came, 'n'), 'u0'), true);
   assert.equal(moveRally(l, 'u0', 'P1', 'Pawn').seats.filter((s) => s.ready).length, 4, '방장이 자리를 옮겼다고 풀렸다');
 });
 
@@ -172,7 +176,7 @@ test('20초를 넘기면 상대편 누구나 차례를 가져간다 — 한 번�
   assert.notEqual(r.battle.activeUnit, t2, 'AI가 안 이었다');
 });
 
-test('아무도 안 가져가면 15초 뒤 방이 대신 가져간다 — 가져갈 사람이 없으면 20초에 곧바로. 여러 번 가져가도 편은 안 진다', () => {
+test('아무도 안 가져가면 30초 뒤 방이 대신 가져간다 — 상대편이 모두 나갔어도 같다. 여러 번 가져가도 편은 안 진다', () => {
   const r = room();
   toFight(r);
   const me = driverOf(r)!, turn = r.battle.activeUnit;
@@ -182,7 +186,9 @@ test('아무도 안 가져가면 15초 뒤 방이 대신 가져간다 — 가져
   assert.equal(me.stolen, 1);
   until(r, me.unit, r.phaseAt);
   for (const p of r.players) if (p.side !== me.side) stepRally(r, { t: 'gone', uid: p.uid, left: true }, r.phaseAt);
-  stepRally(r, { t: 'tick' }, r.phaseAt + CONTROL_MS);
+  stepRally(r, { t: 'tick' }, r.phaseAt + CONTROL_MS + RALLY_STEAL_MS - 1);
+  assert.equal(me.out, null);
+  stepRally(r, { t: 'tick' }, r.phaseAt + CONTROL_MS + RALLY_STEAL_MS);
   assert.equal(me.out, 'kicked');
 
   const many = room();
@@ -202,7 +208,7 @@ test('끊긴 사람은 1분 뒤부터 AI가 잇고 돌아오면 다시 제가 �
   skip(r, foe.uid, CONTROL_MS);
   assert.equal(me.stolen, 0, '끊긴 사람에게 경고했다');
   const ai = (s: RallyStep) => s.out[0]!.hands.find((h) => h.unit === me.unit)!.ai;
-  assert.equal(ai(stepRally(r, { t: 'gone', uid: foe.uid, left: false }, RECONNECT_GRACE_MS)), true);
+  assert.equal(ai(stepRally(r, { t: 'tick' }, RECONNECT_GRACE_MS)), true, 'AI가 이어받은 것을 그 순간 안 알렸다');
   assert.equal(ai(stepRally(r, { t: 'joined', uid: me.uid }, RECONNECT_GRACE_MS + 10)), false);
   stepRally(r, { t: 'gone', uid: me.uid, left: true }, RECONNECT_GRACE_MS + 20);
   stepRally(r, { t: 'joined', uid: me.uid }, RECONNECT_GRACE_MS + 30);

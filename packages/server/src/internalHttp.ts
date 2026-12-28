@@ -12,6 +12,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { matchMaker } from '@colyseus/core';
 import type { LiveRoomSummary } from '@samchess/meta';
 import { ArenaRoom } from './ArenaRoom.ts';
+import { RallyRoom } from './RallyRoom.ts';
 import { BattleRoom } from './BattleRoom.ts';
 import { BATTLE_ROOM } from './protocol.ts';
 import { processHealth } from './health.ts';
@@ -27,7 +28,7 @@ export async function liveRooms(): Promise<LiveRoomSummary[]> {
     const s = room instanceof BattleRoom ? room.summary() : null;
     if (s) rooms.push(s);
   }
-  return [...rooms, ...ArenaRoom.live()];
+  return [...rooms, ...ArenaRoom.live(), ...RallyRoom.live()];
 }
 
 export function handleInternal(req: IncomingMessage, res: ServerResponse): void {
@@ -37,6 +38,7 @@ export function handleInternal(req: IncomingMessage, res: ServerResponse): void 
     : path === '/internal/battles' ? () => liveRooms().then((rooms) => ({ rooms }))
     : path === '/internal/health' ? processHealth
     : path === '/internal/arena/rooms' ? () => ArenaRoom.list()
+    : path === '/internal/rally/rooms' ? () => RallyRoom.list()
     : undefined;
   if (!read) {
     res.writeHead(404).end();

@@ -9414,8 +9414,8 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .camp-ttl { position: absolute; z-index: 5; inset: .05rem .45rem auto; margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; color: #3a2715; text-shadow: 0 0 .3rem #fff4d8, 0 0 .5rem #fff4d8; }
 .camp-ttl b { font: 700 1.1rem/1.3 var(--serif); white-space: nowrap; }
 .camp-ttl small { font-size: .9rem; line-height: 1.15; font-weight: 700; text-align: right; text-wrap: balance; }
-.camp-unit[data-n="1"][data-field="camp-solo"] .tms { grid-template-columns: 1fr; --tms-shift: 0rem; }
-.camp-unit[data-n="1"][data-field="camp-solo"] .tms-cell { width: 4.6rem; justify-self: center; }
+.camp-unit[data-n="1"]:is([data-field="camp-solo"], [data-place="rally"]) .tms { grid-template-columns: 1fr; --tms-shift: 0rem; }
+.camp-unit[data-n="1"]:is([data-field="camp-solo"], [data-place="rally"]) .tms-cell { width: 4.6rem; justify-self: center; }
 .camp-cost { display: inline-flex; align-items: center; gap: .25rem; font-variant-numeric: tabular-nums; }
 .camp-cost img { height: 1.6rem; width: auto; margin: -.15rem 0; filter: brightness(1.35) drop-shadow(0 0 .12rem #fff2c8); }
 /* 보관함이 시안처럼 세 줄 서게 — 상단 판과 카드 그림을 조금 줄인다 */
@@ -9539,6 +9539,78 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .arena-cut p { margin: 0; font-size: 1.1rem; font-weight: 700; }
 .arena-cut strong { font-size: 1.5rem; margin-left: .3rem; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .arena-out, .arena-nofoe, .arena-swap img { animation: none; } }
+/* 영웅결집 (2026-12-28, `RallyScreen.tsx` · `RallyBattleScreen.tsx`) — 방 목록 · 만들기는 비무대의 것(`FieldRooms`) */
+.rly-count i { font-style: normal; }
+.rly-count i[data-side="P1"], .rly-half[data-side="P1"] .f { --army: #a8301f; }
+.rly-count i[data-side="P2"], .rly-half[data-side="P2"] .f { --army: #24509a; }
+.rly-count i { color: var(--army); }
+.scr-fplace-rally .place-panel.fplace-top { min-height: 3.4rem; overflow: visible; }
+.rly-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; width: 100%; }
+.rly-half { display: flex; align-items: center; gap: .3rem; min-width: 0; font-size: 1.25rem; font-weight: 800; color: #3a2715; font-variant-numeric: tabular-nums; }
+.rly-half[data-side="P2"] { flex-direction: row-reverse; }
+.rly-half .f { flex: none; box-sizing: border-box; width: 2.6rem; height: 2.6rem; object-fit: cover; object-position: 50% 10%; border-radius: 50%; border: 2px solid var(--army); background: #f8efd9; }
+.rly-half .f.none { object-fit: contain; padding: .25rem; opacity: .55; }
+.rly-half .gic img { width: auto; height: 1.9rem; }
+.rly-vs .raid-vs-mid { width: 2.2rem; height: 2.2rem; }
+.rly-vs .raid-vs-hit { inset: -.5rem; width: calc(100% + 1rem); height: calc(100% + 1rem); }
+.rly-vs .raid-vs-swords { width: 1.8rem; height: 1.8rem; }
+.scr-fplace .rly-army { flex: none; padding-top: .1rem; }
+.rly-plate { margin: 0 0 .25rem; height: 2rem; font: 700 1.2rem/1.9rem var(--serif); text-align: center; color: #fff3d6; text-shadow: 0 1px 2px #000; background: url(jungwon/plate-south.png) center / 100% 100% no-repeat; }
+.rly-army[data-side="P2"] .rly-plate { background-image: url(jungwon/plate-north.png); }
+.rly-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+.rly-slot { position: relative; min-width: 0; }
+.rly-seat {
+  box-sizing: border-box; position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 3.25rem; padding: 0; overflow: hidden;
+  font: inherit; color: #3a2715; background: #f8efd9; border: 2px solid #b89a68; border-radius: .35rem; cursor: pointer;
+}
+.rly-seat .ofc-stand { display: block; width: 2.9rem; height: 3.1rem; margin-left: -1.2rem; background-repeat: no-repeat; }
+.rly-seat .pc { position: absolute; left: .15rem; bottom: .1rem; height: 1.4rem; width: auto; z-index: 2; }
+.rly-badges { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: .15rem; z-index: 3; }
+.rly-badges .gr, .rly-badges .gr img { width: 1.4rem; height: 1.4rem; }
+.rly-badges .lv-badge { height: 1.4rem; width: auto; }
+.rly-seat[data-me] { border-color: #2fae5d; box-shadow: 0 0 .55rem #3ddc6a; }
+.rly-seat[data-empty] { flex-direction: column; background: #e2cfa455; border-style: dashed; }
+.rly-seat[data-empty]:not(:disabled):hover { background: #fffaf0; }
+.rly-seat[data-empty]:disabled { cursor: default; }
+.rly-seat[data-empty] .pc { position: static; height: 2.3rem; opacity: .5; }
+/* 대장 자리가 비었다 — 이대로는 시작할 수 없다 */
+.rly-seat[data-king] { border-color: #c2331d; background: #f6d9c4; animation: rly-noking 1.4s ease-in-out infinite; }
+.rly-seat[data-king] .pc { height: 1.7rem; }
+.rly-noking { max-width: 100%; font-size: .95rem; line-height: 1.15; font-weight: 800; color: #b3200f; white-space: nowrap; }
+@keyframes rly-noking { 50% { box-shadow: 0 0 .7rem #e0402a; } }
+.rly-pick { font-size: .95rem; line-height: 1.15; font-weight: 800; word-break: keep-all; }
+/* 호랑이 인장 — 위에서 내리찍는다 */
+.rly-stamp { position: absolute; left: 42%; top: 50%; z-index: 4; width: 5.1rem; height: 2.45rem; background: url(jungwon/ready-stamp.png) center / 100% 100% no-repeat; transform: translate(-50%, -50%) rotate(-7deg); animation: rly-stamp .5s ease-in both; }
+@keyframes rly-stamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-7deg) scale(2.1); filter: drop-shadow(0 1.1rem .5rem #0008); }
+  55% { opacity: 1; transform: translate(-50%, -50%) rotate(-7deg) scale(.93); filter: none; }
+  80% { transform: translate(-50%, -50%) rotate(-7deg) scale(1.03); }
+}
+.rly-seat[data-ready="1"] { animation: rly-thud .5s both; }
+@keyframes rly-thud { 0%, 50%, 100% { transform: none; } 60% { transform: translateY(.16rem) scale(.985); } }
+.rly-left, .rly-kick { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); font-weight: 800; color: #fff; }
+.rly-left { min-width: 2.3rem; box-sizing: border-box; padding: .1rem .4rem; border-radius: 1.2rem; background: #2a1c10d9; font-size: 1.35rem; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.rly-kick { width: 94%; padding: .45rem .1rem; font: inherit; font-size: 1rem; line-height: 1.15; font-weight: 800; background: #a8301f; border: 2px solid #f0c27a; border-radius: .35rem; cursor: pointer; }
+/* 남의 카드 — 장수 상세를 팝업이 아니라 화면에 */
+.rly-city { display: flex; align-items: center; gap: .55rem; width: 100%; min-width: 0; font: 700 1.3rem/1.2 var(--serif); color: #3a2715; }
+.rly-city .bi { height: 2.223rem; width: auto; }
+.rly-city > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rly-city .w { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; font-size: 1.1rem; }
+.rly-city .w img { height: 1.7rem; width: auto; }
+.rly-card > .ofcard { height: auto; gap: .25rem; }
+/* 위의 도시 판과 한 화면에 드는 높이 — 책략 · 고유기술 · 아이템의 작은 제목을 뺀다 */
+.rly-card .ofcard-head { display: none; }
+.rly-item { display: flex; align-items: center; gap: .6rem; padding: 0 .4rem; font-size: 1rem; line-height: 1.25; font-weight: 700; color: #3a2715; }
+.rly-item .c-art { flex: none; width: 3rem; height: 3rem; }
+.rly-item .mkt-item-glow { display: none; }
+.rly-item .c-art img { width: 100%; height: 100%; object-fit: contain; }
+.rly-item span b { margin-right: .4rem; }
+.rly-item span small { font-size: .92rem; font-weight: 600; }
+/* 싸우는 동안의 알림 */
+.rly-toasts { position: absolute; z-index: 120; left: 0; right: 0; top: 60%; display: flex; flex-direction: column; align-items: center; gap: .3rem; pointer-events: none; }
+.rly-toasts p { margin: 0; max-width: 88%; padding: .35rem 1rem; border-radius: .4rem; background: #1c120ad9; color: #f6e6c2; font-size: 1.05rem; line-height: 1.35; font-weight: 700; text-align: center; white-space: pre-line; word-break: keep-all; animation: waves-cut .25s ease-out; }
+.rly-toasts p[data-warn="1"] { background: #8f2113ee; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .rly-seat[data-king], .rly-stamp, .rly-seat[data-ready="1"] { animation: none; } }
 .ib-wave { gap: .3rem; }
 .gi-ic[data-ic="wave"] { background-image: url(jungwon/wave.png); }
 .fplace-line { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: #3a2715; text-align: center; text-wrap: balance; word-break: keep-all; }

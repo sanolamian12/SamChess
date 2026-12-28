@@ -27,6 +27,7 @@ import { now } from './clock.ts';
 import { countEvent } from './traffic.ts';
 import { arenaCaps, endArenaMatch, seatInArena, startArenaMatch } from './economy.ts';
 import type { Enlist } from './protocol.ts';
+import { fieldHolders, inFieldRoom } from './fieldRooms.ts';
 
 const TICK_MS = 250;
 /** 정산을 알린 뒤에도 안 나간 사람을 내보내는 때 */
@@ -82,7 +83,7 @@ export class ArenaRoom extends Room {
     return all.length;
   }
 
-  private static has(uid: string): boolean {
+  static has(uid: string): boolean {
     return [...ArenaRoom.rooms].some((r) => (r.battle
       ? !roomOver(r.battle) && SIDES.some((s) => r.battle!.seats[s].enlist.playerId === uid)
       : r.lobby?.host.uid === uid || r.lobby?.guest?.uid === uid));
@@ -94,7 +95,7 @@ export class ArenaRoom extends Room {
   static override async onAuth(token: string): Promise<ArenaSeat | null> {
     const user = await verifyAccessToken(token);
     if (!user) return null;
-    if (ArenaRoom.has(user.uid)) throw refuse({ reason: '이미 비무대의 방에 계십니다', code: 'arena.already' });
+    if (inFieldRoom(user.uid)) throw refuse({ reason: '이미 다른 방에 계십니다', code: 'arena.already' });
     const r = await seatInArena(user.uid);
     if ('refused' in r) throw refuse(r.refused);
     return r.seat;
@@ -276,3 +277,4 @@ export class ArenaRoom extends Room {
   private sideOf(uid: string): Side | undefined { return SIDES.find((s) => this.battle?.seats[s].enlist.playerId === uid); }
   private clientOf(side: Side): Client | undefined { return this.clients.find((c) => this.sideOf(this.uidOf(c)) === side); }
 }
+fieldHolders.push((uid) => ArenaRoom.has(uid));

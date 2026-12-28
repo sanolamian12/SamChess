@@ -22,7 +22,7 @@
  * **판정은 하지 않는다.** 켜짐은 엔진(`validate`)과 판정 주체(마감)가 정한다.
  */
 
-import { validate, SKIP_TO_WIN } from '@samchess/rules';
+import { soloDown, validate, SKIP_TO_WIN } from '@samchess/rules';
 import type { BattleState, Side } from '@samchess/rules';
 import type { PlaybackPhase } from '../battle/playback.ts';
 import { currentLang, t } from '../i18n/index.ts';
@@ -51,7 +51,9 @@ export class InfoBar {
   /** 마지막으로 차례를 쥔 진영 — 시간이 흐르는 동안 그대로 보여 준다 */
   private turnSide: Side | null = null;
 
-  private readonly words: { act: 'hist.surrender' | 'tut.leave' | 'waves.leave'; ask: 'hist.surrender.confirm' | 'tut.leave.confirm' | 'waves.leave.confirm' };
+  private readonly words: { act: 'hist.surrender' | 'tut.leave' | 'waves.leave'; ask: 'hist.surrender.confirm' | 'tut.leave.confirm' | 'waves.leave.confirm' | 'rally.leave.confirm' };
+  /** 내가 맡은 장수가 쓰러졌는가 — 영웅결집의 나가기 물음이 갈린다 */
+  private down = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -59,10 +61,11 @@ export class InfoBar {
     private readonly humanSide: Side | null,
     private readonly on: InfoBarHooks,
     /** `wave` — 배수진의 몇째 Wave인가. 마감도 턴 스틸도 없는 판이라 그 자리에 Wave를 적는다 */
-    private readonly opts: { tutorial?: boolean; wave?: number | null } = {},
+    private readonly opts: { tutorial?: boolean; wave?: number | null; rally?: boolean } = {},
   ) {
     this.words = opts.tutorial
       ? { act: 'tut.leave', ask: 'tut.leave.confirm' }
+      : opts.rally ? { act: 'tut.leave', ask: 'rally.leave.confirm' }
       : opts.wave ? { act: 'waves.leave', ask: 'waves.leave.confirm' }
         : { act: 'hist.surrender', ask: 'hist.surrender.confirm' };
     root.replaceChildren();
@@ -101,6 +104,7 @@ export class InfoBar {
    * @param deadlineSec 제어 마감까지 남은 초. 마감이 없으면(AI 대전 · 제어 단계 밖) `null`
    */
   refresh(state: BattleState, displayTime: number, phase: PlaybackPhase, busy: boolean, deadlineSec: number | null, canLeave = false): void {
+    this.down = soloDown(state);
     // 배수진 · 비무대는 앞 싸움들에서 흐른 날짜를 이어 센다
     const day = (Math.floor((displayTime + (state.wave?.before ?? state.arena?.before ?? 0)) / 10) / 10).toFixed(1);
     const side = this.humanSide;
@@ -129,10 +133,12 @@ export class InfoBar {
     label(this.timerEl, t('hud.info.left'));
     this.timerEl.classList.toggle('ib-hurry', deadlineSec !== null && deadlineSec <= HURRY_SEC && state.phase !== 'finished');
 
+    // 영웅결집에는 「3번이면 승리」가 없다 — 빼앗긴 사람을 센다
+    this.stealNum.hidden = !!this.opts.rally;
     this.stealNum.textContent = `${skips}/${SKIP_TO_WIN}`;
     this.stealBtn.dataset.skips = String(skips);
     this.stealBtn.disabled = !canTake || state.phase === 'finished';
-    this.stealBtn.title = `${t('hud.takeTurn')} — ${t('hud.takeTurn.hint', { max: SKIP_TO_WIN })}`;
+    this.stealBtn.title = `${t('hud.takeTurn')} — ${this.opts.rally ? t('rally.steal.hint') : t('hud.takeTurn.hint', { max: SKIP_TO_WIN })}`;
     this.root.classList.toggle('over', state.phase === 'finished');
 
     if (this.exitBtn) this.exitBtn.disabled = !exitOn;
@@ -148,7 +154,7 @@ export class InfoBar {
     back.addEventListener('click', (e) => { if (e.target === back) this.closeAsk(); });
     const box = add(back, 'div', 'modal gi-ask');
     add(box, 'p', 'modal-ttl').textContent = t(this.words.act);
-    add(box, 'div', 'gi-ask-q').textContent = t(this.words.ask).replace(/([?？])\s*/, '$1\n');
+    add(box, 'div', 'gi-ask-q').textContent = t(this.opts.rally && this.down ? 'rally.leave.fallen' : this.words.ask).replace(/([?？])\s*/, '$1\n');
     const acts = add(box, 'div', 'gi-ask-acts');
     const no = add(acts, 'button', '') as HTMLButtonElement;
     no.dataset.action = 'cancel';

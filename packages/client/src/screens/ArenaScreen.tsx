@@ -9,9 +9,8 @@
  * 방(`ArenaLink`)은 이 화면이 쥐고 있다가 싸움이 시작되면 넘긴다. 그 전에 화면을 떠나면 방에서도 나간다.
  */
 import { useEffect, useRef, useState } from 'react';
-import { officerById } from '@samchess/data';
-import { ROOM_TITLE_MAX, campTeam, canEnterArena } from '@samchess/meta';
-import type { ArenaLobbyView, ArenaRefusal, ArenaRoomList, ArenaRoomRow, PlayerProfile } from '@samchess/meta';
+import { campTeam, canEnterArena } from '@samchess/meta';
+import type { ArenaLobbyView, ArenaRefusal, PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { ArenaError, ArenaLink } from '../battle/arenaLink.ts';
 import { arenaRooms } from '../meta/arena.ts';
@@ -22,18 +21,11 @@ import { FieldScreen } from './FieldScreen.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { LevelBadge } from './LevelBadge.tsx';
 import { OfficerStand } from './OfficerArt.tsx';
-import { PageArrow } from './PageArrow.tsx';
+import { MakeRoom, RoomList, roomName } from './FieldRooms.tsx';
 import { Say } from './Steward.tsx';
-import { TeamStrip } from './TeamStrip.tsx';
 
-const PAGE = 5;
-/** 목록을 다시 받는 사이 — 서버는 1초 묵힌 값을 준다 */
-const REFRESH_MS = 3_000;
 /** 싸움에 서는 장수의 가장 많은 수 — 빈 자리는 실루엣이다 */
 const SEATS = 5;
-
-/** 방 이름 — 제목을 안 정한 방은 도시 이름으로, 보는 사람의 언어로 짓는다 */
-const roomName = (title: string, cityName: string): string => title || t('arena.roomOf', { city: cityName });
 
 interface Props { profile: PlayerProfile; onHome: () => void; onBattle: (link: ArenaLink) => void }
 
@@ -75,118 +67,15 @@ export function ArenaScreen({ profile, onHome, onBattle }: Props): React.JSX.Ele
 
   const say = <Say text={why && reasonText(why)} who="army" level={profile.cityLevel} name="arenaNote" repeat />;
   if (link && view) return <Lobby link={link} view={view} say={say} onHome={onHome} clear={() => setWhy(null)} />;
-  if (making) return <Make profile={profile} busy={busy} say={say} onHome={onHome} onMake={(title) => enter(() => ArenaLink.create(title))} onBack={() => setMaking(false)} />;
-  return <Rooms profile={profile} busy={busy} say={say} onHome={onHome} onMake={() => { setWhy(null); setMaking(true); }} onJoin={(id) => enter(() => ArenaLink.join(id))} />;
-}
-
-/** `undefined`는 아직 받는 중, `null`은 못 받았다 */
-function useRooms(): ArenaRoomList | null | undefined {
-  const [list, setList] = useState<ArenaRoomList | null | undefined>(undefined);
-  useEffect(() => {
-    let on = true;
-    let timer = 0;
-    const pull = (): void => void arenaRooms().then((r) => {
-      if (!on) return;
-      setList(r);
-      timer = window.setTimeout(pull, REFRESH_MS);
-    });
-    pull();
-    return () => { on = false; window.clearTimeout(timer); };
-  }, []);
-  return list;
-}
-
-function Count({ list }: { list: ArenaRoomList | null | undefined }): React.JSX.Element {
-  const full = list ? list.count >= list.cap : false;
+  const room = { place: 'arena', profile, busy, say, can: canEnterArena(profile), pull: arenaRooms, onHome } as const;
+  if (making) {
+    const team = campTeam(profile);
+    return <MakeRoom {...room} heading={t('arena.team')} grain={team.length} members={team} onMake={(title) => enter(() => ArenaLink.create(title))} onBack={() => setMaking(false)} />;
+  }
   return (
-    <p className="arena-count" data-field="rooms" data-full={full ? '1' : '0'}>
-      <img src="icons/battle.png" alt="" />{t('arena.rooms')} <b>{list ? `${list.count} / ${list.cap}` : '–'}</b>
-    </p>
-  );
-}
-
-function Rooms({ profile, busy, say, onHome, onMake, onJoin }: {
-  profile: PlayerProfile; busy: boolean; say: React.ReactNode; onHome: () => void; onMake: () => void; onJoin: (id: string) => void;
-}): React.JSX.Element {
-  const list = useRooms();
-  const [page, setPage] = useState(0);
-  const [ask, setAsk] = useState<ArenaRoomRow | null>(null);
-  const can = canEnterArena(profile);
-  const rooms = list?.rooms ?? [];
-  const pages = Math.max(1, Math.ceil(rooms.length / PAGE));
-  const at = Math.min(page, pages - 1);
-  return (
-    <FieldScreen place="arena" onHome={onHome} top={<Count list={list} />}
-      actions={<button className="btn wide primary" data-action="arenaMake" disabled={!can.ok || !list || list.count >= list.cap} onClick={onMake}><span className="lbl">{t('arena.make')}</span></button>}
-      layer={<>
-        {say}
-        {ask && (
-          <div className="modal-back" data-modal="arenaJoin" onClick={() => setAsk(null)}>
-            <div className="modal frg-confirm" onClick={(e) => e.stopPropagation()}>
-              <p className="modal-ttl">{roomName(ask.title, ask.cityName)}</p>
-              <p className="frg-confirm-body">{t('arena.join.ask')}</p>
-              <div className="frg-confirm-acts">
-                <button className="btn primary wide" data-action="arenaJoin" disabled={busy || !can.ok} onClick={() => { setAsk(null); onJoin(ask.id); }}><span className="lbl">{t('arena.join')}</span></button>
-                <button className="btn wide" data-action="arenaJoinBack" onClick={() => setAsk(null)}><span className="lbl">{t('tut.back')}</span></button>
-              </div>
-            </div>
-          </div>
-        )}
-      </>}
-    >
-      <section className="place-panel arena-rooms" data-field="arenaRooms" data-state={list === undefined ? 'loading' : list === null ? 'failed' : 'ready'} data-n={rooms.length}>
-        <PageArrow dir="prev" show={pages > 1} disabled={at === 0} onClick={() => setPage(at - 1)} />
-        <div className="arena-list">
-          {rooms.slice(at * PAGE, (at + 1) * PAGE).map((r) => (
-            <button key={r.id} type="button" className="arena-room" data-room={r.id} disabled={busy} onClick={() => setAsk(r)}>
-              <b>{roomName(r.title, r.cityName)}</b><span className="n">{t('arena.size', { n: r.size })}</span>
-              <small>{r.cityName}</small><small className="p"><GameIcon name="stat-power-badge" label={t('raid.auto.power')} />{r.power}</small>
-            </button>
-          ))}
-          {list !== undefined && rooms.length === 0 && <p className="waves-none">{t(list ? 'arena.none' : 'arena.listFailed')}</p>}
-        </div>
-        <PageArrow dir="next" show={pages > 1} disabled={at === pages - 1} onClick={() => setPage(at + 1)} />
-      </section>
-      <Say text={can.ok ? null : reasonText(can)} who="army" level={profile.cityLevel} name="arenaWhy" />
-    </FieldScreen>
-  );
-}
-
-function Make({ profile, busy, say, onHome, onMake, onBack }: {
-  profile: PlayerProfile; busy: boolean; say: React.ReactNode; onHome: () => void; onMake: (title: string) => void; onBack: () => void;
-}): React.JSX.Element {
-  const list = useRooms();
-  const [title, setTitle] = useState('');
-  const team = campTeam(profile);
-  const can = canEnterArena(profile);
-  return (
-    <FieldScreen place="arena" title={t('arena.make')} onHome={onHome} top={<Count list={list} />} layer={say}
-      actions={<>
-        <button className="btn wide primary" data-action="arenaCreate" disabled={busy || !can.ok || !list || list.count >= list.cap} onClick={() => onMake(title)}><span className="lbl">{t('arena.create')}</span></button>
-        <button className="btn wide" data-action="arenaMakeBack" onClick={onBack}><span className="lbl">{t('tut.back')}</span></button>
-      </>}
-    >
-      <section className="place-panel arena-form">
-        <label htmlFor="arenaTitle">{t('arena.title')}</label>
-        <div className="arena-field">
-          <input id="arenaTitle" value={title} placeholder={roomName('', profile.cityName)} autoComplete="off"
-            onChange={(e) => setTitle([...e.target.value].slice(0, ROOM_TITLE_MAX).join(''))} />
-          <small>{[...title].length} / {ROOM_TITLE_MAX}</small>
-        </div>
-      </section>
-      <section className="place-panel camp-unit" data-field="arenaTeam" data-n={team.length}>
-        <div className="camp-sky">
-          <p className="camp-ttl"><b>{t('arena.team')}</b></p>
-          <TeamStrip bg="field" mine members={team.map(({ piece, officer }) => {
-            const data = officerById.get(officer)!;
-            return { piece, officer, name: data.name, grade: data.grade, level: profile.roster[officer]!.level };
-          })}>
-            <span className="frm-stroke frm-stroke-locked frm-stroke-attack">{t('barracks.squad.unformed')}</span>
-          </TeamStrip>
-        </div>
-      </section>
-      <p className="arena-out"><img src="market/grain.png" alt="" />{t('arena.cost', { n: team.length })}</p>
-    </FieldScreen>
+    <RoomList {...room} onMake={() => { setWhy(null); setMaking(true); }} onJoin={(id) => enter(() => ArenaLink.join(id))}
+      count={(r) => t('arena.size', { n: r.size })}
+      note={(r) => <small className="p"><GameIcon name="stat-power-badge" label={t('raid.auto.power')} />{r.power}</small>} />
   );
 }
 

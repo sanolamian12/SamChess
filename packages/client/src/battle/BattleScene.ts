@@ -516,7 +516,7 @@ export class BattleScene extends Phaser.Scene {
       surrender: () => { this.playback.submit({ t: 'surrender' }); this.syncUnits(); },
       // 상대 차례에 내는 유일한 의도 — 켜짐은 마감(판정 주체)과 엔진이 정한다
       takeTurn: () => { this.playback.submit({ t: 'forceSkipTurn' }); this.syncUnits(); },
-    }, { tutorial: this.registry.get('scenario') === 'tutorial', wave: this.state.wave?.n ?? null });
+    }, { tutorial: this.registry.get('scenario') === 'tutorial', wave: this.state.wave?.n ?? null, rally: this.state.scenario === 'rally' });
     // 양쪽 SP · 신청권 · 컬렉션 덱 — 정보 줄 오른쪽 (2차, 2026-12-02 기획자 — 판 안에서 옮겼다)
     this.boardSp = new BoardSp(this.info.spHost);
     this.collectionFx.mountDecks({ P1: this.boardSp.deckHost('P1'), P2: this.boardSp.deckHost('P2') });

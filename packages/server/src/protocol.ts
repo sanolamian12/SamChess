@@ -32,6 +32,8 @@ export const SERVER_PORT = Number(process.env['SAMCHESS_PORT'] ?? 2567);
 export const BATTLE_ROOM = 'battle';
 /** 비무대(2026-12-28, `ArenaRoom.ts`) — 만들기는 `create`, 들어가기는 목록의 방 id로 `joinById`. 오가는 통은 meta `arena.ts` 끝에 있다 */
 export const ARENA_ROOM = 'arena';
+/** 영웅결집(`RallyRoom.ts`) — 들고 나는 길은 비무대와 같다. 통은 meta `rally.ts` 끝에 있다 */
+export const RALLY_ROOM = 'rally';
 
 /** 방에 들어가며 내미는 것 */
 export interface Enlist {

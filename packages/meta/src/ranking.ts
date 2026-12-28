@@ -49,7 +49,7 @@
 import { officerById, tacticById } from '@samchess/data';
 import type { StoryLang } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
-import { atRange } from './officers.ts';
+import { atRangeOf } from './officers.ts';
 import { upgradeTactics } from './academy.ts';
 import { ownedOfficers, statsOf, tacticsOf } from './profile.ts';
 import { sumTally } from './records.ts';
@@ -192,32 +192,36 @@ export interface OfficerRankRow {
 
 /** 이 프로필의 보유 장수를 전부 카드 행으로 편다 */
 export function officerRankRows(profile: PlayerProfile): OfficerRankRow[] {
-  const rows: OfficerRankRow[] = [];
-  for (const inst of Object.values(profile.roster)) {
-    const data = officerById.get(inst.officer);
-    if (!data) continue; // 데이터에 없는 장수(정정으로 id가 갈린 옛 저장분)는 버린다
-    const { hp, mp } = statsOf(inst);
+  return Object.values(profile.roster).flatMap((inst) => {
     // 태학에서 끝낸 연구는 강화된 모습으로 — 전투에 나가는 것과 같다 (2026-12-17)
-    const tactics = upgradeTactics(profile, tacticsOf(inst))
-      .map((id) => tacticById.get(id))
-      .filter((x): x is NonNullable<typeof x> => !!x)
-      .map((x) => ({ id: x.id, name: x.name, school: x.school, text: x.text }));
-    rows.push({
-      cityName: profile.cityName,
-      officer: inst.officer,
-      name: data.name,
-      ...(data.courtesyName ? { courtesyName: data.courtesyName } : {}),
-      grade: data.grade,
-      might: data.might,
-      intellect: data.intellect,
-      leadership: data.leadership,
-      level: inst.level,
-      stats: { hp, mp },
-      at: atRange(inst),
-      ...(data.story ? { story: data.story } : {}),
-      ...(data.uniqueSkill ? { uniqueSkillId: data.uniqueSkill } : {}),
-      tactics,
-    });
-  }
-  return rows;
+    const row = officerRow(profile.cityName, inst.officer, inst.level, statsOf(inst), upgradeTactics(profile, tacticsOf(inst)));
+    return row ? [row] : []; // 데이터에 없는 장수(정정으로 id가 갈린 옛 저장분)는 버린다
+  });
+}
+
+/** 장수 하나의 카드 행 — 남의 장수(영웅결집의 대기실)는 계정이 아니라 싸움에 설 명단에서 낸다 */
+export function officerRow(
+  cityName: string, officer: OfficerId, level: number, stats: { hp: number; mp: number; at: number }, tactics: readonly string[],
+): OfficerRankRow | null {
+  const data = officerById.get(officer);
+  if (!data) return null;
+  return {
+    cityName,
+    officer,
+    name: data.name,
+    ...(data.courtesyName ? { courtesyName: data.courtesyName } : {}),
+    grade: data.grade,
+    might: data.might,
+    intellect: data.intellect,
+    leadership: data.leadership,
+    level,
+    stats: { hp: stats.hp, mp: stats.mp },
+    at: atRangeOf(stats.at),
+    ...(data.story ? { story: data.story } : {}),
+    ...(data.uniqueSkill ? { uniqueSkillId: data.uniqueSkill } : {}),
+    tactics: tactics.flatMap((id) => {
+      const x = tacticById.get(id);
+      return x ? [{ id: x.id, name: x.name, school: x.school, text: x.text }] : [];
+    }),
+  };
 }

@@ -286,9 +286,9 @@ export class Playback {
     return true;
   }
 
-  /** 차례를 안 기다리고 물러날 수 있는가 — 사람이 맡은 하나가 쓰러진 판만 */
+  /** 차례를 안 기다리고 물러날 수 있는가 — 사람이 맡은 하나가 쓰러진 판과, 언제든 나갈 수 있는 판(영웅결집) */
   get canLeave(): boolean {
-    return this.humanSide !== null && this.phase !== 'finished' && this.state.phase !== 'finished' && soloDown(this.state);
+    return this.humanSide !== null && this.phase !== 'finished' && this.state.phase !== 'finished' && (soloDown(this.state) || this.transport.canQuit === true);
   }
 
   /** 매 프레임 호출한다. `deltaMs`는 실시간 경과. */

@@ -30,8 +30,8 @@ import { appendAiIntentsAction, matchLadderAction, openLaddersAction, revealAiDu
 import type { AiAction } from './aiBattle.ts';
 import { myRuinsRanks, startRuinsAction } from './ruins.ts';
 import { startWavesAction, wavesRanking } from './waves.ts';
-import { arenaEndAction, arenaRooms, arenaSeatAction, arenaStartAction, refundArenaOrphans, roomCaps } from './arena.ts';
-import type { ArenaStartSeat } from './arena.ts';
+import { arenaEndAction, arenaRooms, arenaSeatAction, arenaStartAction, rallyHeroAction, rallyRooms, rallySeatAction, rallyStartAction, refundArenaOrphans, roomCaps } from './arena.ts';
+import type { ArenaStartSeat, RallyStartSeat } from './arena.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
 import { queryCollectionRanking, queryMyRanks, queryRanking } from './ranking.ts';
@@ -337,6 +337,12 @@ export function registerRoutes(app: FastifyInstance): void {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     return wavesRanking(user.uid);
+  });
+
+  app.get('/rally/rooms', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return await rallyRooms() ?? reply.code(503).send({ error: '대전 서버에 닿지 못했다' });
   });
 
   // 비무대의 방 목록(2026-12-28) — 방을 만들고 들어가는 것은 대전 서버에 곧장 붙는다
@@ -1055,6 +1061,30 @@ export function registerRoutes(app: FastifyInstance): void {
     const r = await arenaStartAction(b.match, b.seats!);
     if (r.ok) return { entries: r.entries };
     return reply.code(409).send({ error: r.reason, side: r.side, ...(r.code ? { code: r.code } : {}), ...(r.params ? { params: r.params } : {}) });
+  });
+  // 영웅결집(`RallyRoom`) — 정산 · 환불은 비무대의 `end` · `orphans`를 그대로 쓴다
+  app.post('/internal/rally/seat', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const uid = (req.body as { uid?: unknown } | null)?.uid;
+    if (typeof uid !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    if (maintenanceBlocks(reply)) return reply;
+    return sendAi(reply, await rallySeatAction(uid));
+  });
+  app.post('/internal/rally/hero', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = req.body as { uid?: unknown; officer?: unknown } | null;
+    if (typeof b?.uid !== 'string' || typeof b.officer !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    return sendAi(reply, await rallyHeroAction(b.uid, b.officer as RallyStartSeat['officer']));
+  });
+  app.post('/internal/rally/start', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = req.body as { match?: unknown; seats?: RallyStartSeat[] } | null;
+    const good = Array.isArray(b?.seats) && b.seats.every((s) => [s?.uid, s?.officer, s?.piece].every((v) => typeof v === 'string'));
+    if (typeof b?.match !== 'string' || !good) return reply.code(400).send({ error: 'invalid body' });
+    if (maintenanceBlocks(reply)) return reply;
+    const r = await rallyStartAction(b.match, b.seats!);
+    if (r.ok) return { entries: r.entries };
+    return reply.code(409).send({ error: r.reason, uid: r.uid, ...(r.code ? { code: r.code } : {}), ...(r.params ? { params: r.params } : {}) });
   });
   app.post('/internal/arena/end', async (req, reply) => {
     if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });

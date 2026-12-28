@@ -623,6 +623,8 @@ export interface LiveRoomSummary {
   war: string | null;
   /** 비무대의 방이면 몇째 싸움인가 — 다른 방은 없다 (2026-12-28) */
   arena?: number;
+  /** 영웅결집의 방인가 (2026-12-28) */
+  rally?: true;
   /** 둘이 모여 방이 열린 시각 */
   openedAt: number;
   phase: BattlePhase;
@@ -643,4 +645,6 @@ export interface LiveRoomSeat {
   /** 살아 있는 장수 / 처음 선 장수 */
   alive: number;
   total: number;
+  /** 영웅결집 — 같은 편의 나머지 사람들. `uid`는 King의 임자다 */
+  mates?: string[];
 }

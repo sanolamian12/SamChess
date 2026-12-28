@@ -816,7 +816,7 @@ export interface DeleteBatchResponse {
 export type AdminBattleKind = 'field' | 'siege' | 'raid' | 'tutorial';
 
 /** 야전의 갈래 — 선전포고(사람 대 사람) · AI 대전. 대기열은 2026-12-01에 걷었다 */
-export type AdminFieldVia = 'war' | 'ai' | 'arena';
+export type AdminFieldVia = 'war' | 'ai' | 'arena' | 'rally';
 
 export interface AdminBattlePlayer {
   uid: string;
@@ -834,6 +834,8 @@ export interface AdminBattleSide {
   officers: OfficerId[];
   /** 사람 대 사람 판만 — 대전 서버가 낸 것 */
   room?: Pick<LiveRoomSeat, 'connected' | 'alive' | 'total'>;
+  /** 영웅결집(`via: 'rally'`)만 — 같은 편의 나머지 사람들. `player`는 King의 임자다 */
+  mates?: AdminBattlePlayer[];
 }
 
 /**

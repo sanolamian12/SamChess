@@ -11,20 +11,21 @@
  * | 스스로 나갔다 · 퇴장당했다 | 곧바로, 끝까지 AI. 못 돌아오고 이겨도 전공이 없다 |
  * | 끊겼다 | `RECONNECT_GRACE_MS` 뒤부터 AI. 돌아오면 다시 제가 두고 전공도 받는다. 끊겨 있는 동안 빼앗긴 차례는 경고로 안 센다 |
  *
- * 아무도 안 가져오면 판이 멈추므로 `RALLY_STEAL_MS`를 더 기다린 뒤 방이 대신 가져온다(가져올 사람이 상대편에 없으면 곧바로).
+ * 아무도 안 가져오면 판이 멈추므로 `RALLY_STEAL_MS`를 더 기다린 뒤 방이 대신 가져온다 — 상대편이 모두 끊겨 가져올 사람이 없어도 같다 (12-28 기획자).
  * 모두 사라지면 접고 돌려준다.
  */
 import {
   CONTROL_MS, RECONNECT_GRACE_MS, advanceTime, apply, controllingSide, createBattle, eventsFor, skippedScoutLimitMs, takeTurn, toWire, validate,
 } from '@samchess/rules';
-import type { RallyHand } from '@samchess/meta';
+import { rosterPower } from '@samchess/meta';
+import type { LiveRoomSummary, RallyHand } from '@samchess/meta';
 import type { BattleEvent, BattlePhase, BattleState, Intent, RoomClose, RosterEntry, ServerMsg, Side, UnitId } from '@samchess/rules';
 
 const SIDES: readonly Side[] = ['P1', 'P2'];
 /** 차례를 이만큼 빼앗기면 퇴장이다 — 한 판 동안 센다 */
 export const RALLY_STEALS = 2;
 /** 20초를 넘긴 차례를 상대가 가져가기를 기다리는 시간 — 넘으면 방이 가져온다 */
-export const RALLY_STEAL_MS = 15_000;
+export const RALLY_STEAL_MS = 30_000;
 /** AI가 이어받은 장수의 차례를 이만큼 보여 준 뒤 둔다 — 곧바로 두면 여러 수가 한꺼번에 지나간다 */
 export const RALLY_AI_MS = 1_500;
 /** 사람이 낼 수 있는 의도 — 항복 · 판정 주체의 의도는 없다. 차례 가져오기는 상대편의 것이라 따로 본다 */
@@ -50,7 +51,11 @@ export interface RallyRoom {
   phaseAt: number;
   phaseNow: BattlePhase;
   begun: Set<string>;
+  /** 관리자 화면이 보는 두 편의 명단 */
+  lines: Record<Side, RosterEntry[]>;
   closed: RoomClose | null;
+  /** 모두에게 마지막으로 알린 「누가 비웠나」 — 시간이 지나 AI가 이어받은 것도 그 순간 알린다 */
+  told: string;
 }
 
 export type RallyEvent =
@@ -70,10 +75,12 @@ export function openRally(matchId: string, seed: number, people: readonly RallyE
   const line = (side: Side): RosterEntry[] => people.filter((p) => p.side === side).map((p) => p.entry);
   let battle = createBattle({ matchId, seed, scenario: 'rally', rosters: { P1: line('P1'), P2: line('P2') } });
   for (const side of SIDES) battle = apply(battle, side, { t: 'ready' }).state;
-  return {
-    battle, phaseAt: nowMs, phaseNow: battle.phase, begun: new Set(), closed: null,
+  const room: RallyRoom = {
+    battle, told: '', phaseAt: nowMs, phaseNow: battle.phase, begun: new Set(), closed: null, lines: { P1: line('P1'), P2: line('P2') },
     players: people.map(({ uid, side, entry }) => ({ uid, side, unit: `${side}-${entry.piece}` as UnitId, connected: true, goneAt: null, out: null, forfeit: false, stolen: 0 })),
   };
+  room.told = JSON.stringify(handsOf(room, nowMs));
+  return room;
 }
 
 /** 이 사람이 지금 자리에 없는가 — 그 장수는 AI가 둔다 */
@@ -110,7 +117,6 @@ export function stepRally(room: RallyRoom, ev: RallyEvent, nowMs: number): Rally
   };
   if (ev.t === 'shutdown') return room.battle.phase === 'finished' ? { room, out, closed: null } : close('maintenance');
 
-  const was = JSON.stringify(handsOf(room, nowMs));
   const me = 'uid' in ev ? room.players.find((p) => p.uid === ev.uid) : undefined;
   if (me && ev.t === 'gone') {
     if (me.connected) { me.connected = false; me.goneAt = nowMs; }
@@ -137,7 +143,9 @@ export function stepRally(room: RallyRoom, ev: RallyEvent, nowMs: number): Rally
   drive(room, nowMs, run);
   if (room.battle.phase !== 'finished' && room.players.every((p) => away(p, nowMs))) return close('left');
   // 누가 자리를 비웠거나 돌아왔다 — 이번 걸음에 아무 통도 안 나갔으면 그것만 알린다
-  if (out.length < room.players.length && JSON.stringify(handsOf(room, nowMs)) !== was) for (const p of room.players) if (!out.some((o) => o.to === p.uid)) say(p, []);
+  const hands = JSON.stringify(handsOf(room, nowMs));
+  if (out.length < room.players.length && hands !== room.told) for (const p of room.players) if (!out.some((o) => o.to === p.uid)) say(p, []);
+  room.told = hands;
   return { room, out, closed: null };
 }
 
@@ -161,8 +169,7 @@ function drive(room: RallyRoom, nowMs: number, run: (r: { state: BattleState; ev
       const who = driverOf(room);
       const idle = !who || away(who, nowMs);
       if (!idle) {
-        const thief = room.players.some((p) => p.side !== who.side && p.connected && !p.out);
-        if (waited < CONTROL_MS + (thief ? RALLY_STEAL_MS : 0)) return;
+        if (waited < CONTROL_MS + RALLY_STEAL_MS) return;
         steal(room, who, run);
         continue;
       }
@@ -199,4 +206,21 @@ export function rallyEnd(room: RallyRoom, p: RallyPlayer, nowMs: number): 'win' 
   if (w === null) return 'draw';
   if (w !== p.side) return 'lose';
   return p.forfeit || (away(p, nowMs) && room.battle.units[p.unit]!.alive) ? 'lose' : 'win';
+}
+
+/** 관리자 「전투」 화면의 한 줄 — 편마다 King의 임자가 대표이고 나머지는 `mates`다 */
+export function rallySummary(room: RallyRoom, roomId: string, openedAt: number, city: (uid: string) => string): LiveRoomSummary {
+  const seat = (side: Side) => {
+    const line = room.players.filter((p) => p.side === side);
+    const king = line.find((p) => room.battle.units[p.unit]!.piece === 'King')!;
+    const units = Object.values(room.battle.units).filter((u) => u.side === side);
+    return {
+      uid: king.uid, squadName: city(king.uid), power: rosterPower(room.lines[side]), connected: line.some((p) => p.connected && !p.out),
+      officers: room.lines[side].map((e) => e.officer), alive: units.filter((u) => u.hp > 0).length, total: units.length,
+      mates: line.filter((p) => p !== king).map((p) => p.uid),
+    };
+  };
+  return {
+    roomId, war: null, rally: true, openedAt, phase: room.battle.phase, time: room.battle.time, winner: room.battle.winner, seats: { P1: seat('P1'), P2: seat('P2') },
+  };
 }

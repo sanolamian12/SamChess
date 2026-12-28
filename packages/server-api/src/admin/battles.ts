@@ -58,10 +58,11 @@ function roomRow(r: LiveRoomSummary, players: Map<string, AdminBattlePlayer>): A
     return {
       player: playerOr(players, seat.uid), squadName: seat.squadName, power: seat.power, officers: seat.officers,
       room: { connected: seat.connected, alive: seat.alive, total: seat.total },
+      ...(seat.mates ? { mates: seat.mates.map((u) => playerOr(players, u)) } : {}),
     };
   };
   return {
-    kind: 'field', via: r.arena ? 'arena' : 'war', ...(r.arena ? { arena: r.arena } : {}), key: r.roomId, startedAt: iso(r.openedAt),
+    kind: 'field', via: r.rally ? 'rally' : r.arena ? 'arena' : 'war', ...(r.arena ? { arena: r.arena } : {}), key: r.roomId, startedAt: iso(r.openedAt),
     attacker: side('P1'), defender: side('P2'), phase: r.phase, moves: null, autoEndAt: null,
   };
 }
@@ -114,7 +115,7 @@ export async function listLiveBattles(nowMs = Date.now()): Promise<AdminBattlesR
   const profiles = fighting.rows.map((r) => ({ uid: r.uid, email: r.email, profile: migrateProfile(joinFights(r.data, logs.get(r.uid) ?? [])) }));
   // 이름을 붙일 다른 계정 — 방의 두 자리 · 공성전의 수비군
   const others = new Set<string>();
-  if (rooms.ok) for (const r of rooms.rooms) { others.add(r.seats.P1.uid); others.add(r.seats.P2.uid); }
+  if (rooms.ok) for (const r of rooms.rooms) for (const s of [r.seats.P1, r.seats.P2]) for (const u of [s.uid, ...(s.mates ?? [])]) others.add(u);
   for (const p of profiles) if (p.profile?.aiBattle?.defender) others.add(p.profile.aiBattle.defender.uid);
   const players = await playersOf([...others].filter((u) => /^[0-9a-f-]{36}$/i.test(u)));
 

@@ -12,7 +12,7 @@ export function nextIntent(state: BattleState): Intent {
   };
   const now = hits(state);
   if (now) return now;
-  const foe = Object.values(state.units).find((u) => u.side !== me.side)!;
+  const foe = Object.values(state.units).find((u) => u.side !== me.side && u.alive)!;
   const far = (p: Vec2): number => Math.hypot(p.x - foe.pos.x, p.y - foe.pos.y);
   const canGo = legalMovesFor(state, me.id).filter((to) => validate(state, me.side, { t: 'move', to }).ok);
   const strike = canGo.find((to) => hits({ ...state, units: { ...state.units, [me.id]: { ...me, pos: to } } }));

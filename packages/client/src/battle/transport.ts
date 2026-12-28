@@ -106,6 +106,9 @@ export interface BattleTransport {
    */
   begin?(): void;
 
+  /** 차례를 안 기다리고 언제든 나갈 수 있는 판 (영웅결집) — 나가기는 `surrender`로 오고, 판정 주체가 「방을 나간다」로 옮긴다 */
+  readonly canQuit?: boolean;
+
   close(): void;
 
   /**
