@@ -43,7 +43,7 @@
 
 import {
   CONTROL_MS, DUEL_OUTRO_MS, duelStepKey, duelStepMs, RECONNECT_GRACE_MS, ROOM_IDLE_MS, skippedScoutLimitMs,
-  REFEREE_INTENTS, advanceTime, apply, createBattle, eventsFor, orientDeploy, revealWithRng, toWire, validate,
+  ARENA_BREAK_MS, REFEREE_INTENTS, advanceTime, apply, arenaResult, createBattle, eventsFor, kingLast, nextBout, openArena, orientDeploy, revealWithRng, toWire, validate,
 } from '@samchess/rules';
 import type {
   BattleEvent, BattlePhase, BattleState, Intent, RoomClose, ServerMsg, Side,
@@ -92,7 +92,16 @@ export interface RoomState {
   /** 정찰에서 [전투 시작]을 누른 쪽 — **둘 다면 곧장 전투다** (2026-12-15 기획자). 끊겼다 돌아와도 남는다 */
   begun: Record<Side, boolean>;
   closed: RoomClose | null;
+  /**
+   * 여러 판을 잇는 방(비무대) — 끝난 판에서 다음 판을 낸다. 승부가 났으면 `null`. 없으면 판 하나로 끝나는 방이다.
+   * `breakMs`는 판과 판 사이 — 그동안은 아무 수도 안 받고, 끊긴 사람의 유예도 다음 판이 서야 판정한다.
+   */
+  chain?: { next: (done: BattleState) => BattleState | null; breakMs: number };
 }
+
+/** 이 방의 승부가 났는가 — 이어질 판이 남았으면 아직이다 */
+export const roomOver = (room: RoomState): boolean =>
+  room.battle.phase === 'finished' && !room.chain?.next(room.battle);
 
 export interface Outbound {
   to: Side;
@@ -173,6 +182,26 @@ export function openRoom(
     aliveAt: nowMs,
     begun: { P1: false, P2: false },
     closed: null,
+  };
+}
+
+/**
+ * 비무대의 방을 연다 (2026-12-28) — 양쪽 `entries`의 **순서가 곧 차례**다(King은 언제나 맨 끝). 배치 · 정찰 없이 첫 싸움부터 시작하고, 이긴 장수가 남아 이어 싸운다.
+ * 차례는 여기(방)에만 있다 — 전선에 실리는 판에는 지금 나온 두 장수뿐이다(`@samchess/rules`의 `arena.ts`).
+ */
+export function openArenaRoom(matchId: string, seed: number, seats: Record<Side, Enlist>, nowMs: number): RoomState {
+  const lines = { P1: kingLast(seats.P1.entries), P2: kingLast(seats.P2.entries) };
+  const battle = openArena({ matchId, seed, lines });
+  return {
+    battle,
+    seats: {
+      P1: { enlist: seats.P1, connected: true, goneAt: null },
+      P2: { enlist: seats.P2, connected: true, goneAt: null },
+    },
+    phaseAt: nowMs, phaseNow: battle.phase, duelKey: null,
+    fill: { seed: (seed ^ 0x5eed) >>> 0, rngCursor: 0 },
+    aliveAt: nowMs, begun: { P1: true, P2: true }, closed: null,
+    chain: { next: (done) => (arenaResult(done) ? null : nextBout(done, lines)), breakMs: ARENA_BREAK_MS },
   };
 }
 
@@ -265,7 +294,7 @@ export function step(room: RoomState, ev: RoomEvent, nowMs: number): StepResult 
  * **점검으로 닫는다** — 마지막 통에 `close`를 싣고(받는 쪽은 결과 없이 환불 화면), 껍데기가 `refund`대로 양쪽에 돌려준다.
  */
 function shutdown(room: RoomState, nowMs: number): StepResult {
-  if (room.battle.phase === 'finished') return { room, out: [], closed: null };
+  if (roomOver(room)) return { room, out: [], closed: null };
   const closed: RoomClose = { reason: 'maintenance', refund: ['P1', 'P2'] };
   room.closed = closed;
   const out: Outbound[] = SIDES.map((side) => ({ to: side, msg: { ...sync(room, side, [], nowMs), close: closed } }));
@@ -311,7 +340,13 @@ function drive(
 ): void {
   for (let guard = 0; guard < 8; guard++) {
     const b = room.battle;
-    if (b.phase === 'finished') return;
+    if (b.phase === 'finished') {
+      if (!room.chain || nowMs - room.phaseAt < room.chain.breakMs) return;
+      const next = room.chain.next(b);
+      if (!next) return;
+      run(() => ({ state: next, events: [] }));
+      continue;
+    }
 
     if (b.phase === 'scout') {
       // 컬렉션 발동 장면이 끝난 뒤부터 `SCOUT_MS` — 화면의 카운트와 같은 함수 (`timing.ts`)
@@ -365,7 +400,7 @@ function goneSides(room: RoomState, nowMs: number): Side[] {
  * **성립한 판**이라 정산 지시가 필요 없다.
  */
 function resolveClose(room: RoomState, nowMs: number): RoomClose | null {
-  if (room.battle.phase === 'finished') return null;
+  if (roomOver(room)) return null;
 
   const gone = goneSides(room, nowMs);
 

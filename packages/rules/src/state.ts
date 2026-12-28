@@ -341,7 +341,7 @@ export function orientDeploy(
 export function supplyDepotOf(state: Pick<BattleState, 'scenario' | 'boardSize'>, side: Side): Vec2 | null {
   // 도적떼 방어전의 목표는 성채다(§5.11). 튜토리얼 판에도 군량고는 없다 — 기본 1이 말로만 알린다
   // 배수진(12-28) — 물러날 곳이 없는 진이라 빼앗고 빼앗길 군량고도 없다
-  if (state.scenario === 'raid' || state.scenario === 'tutorial' || state.scenario === 'waves') return null;
+  if (state.scenario === 'raid' || state.scenario === 'tutorial' || state.scenario === 'waves' || state.scenario === 'arena') return null;
   // 수성전 — 수비군(북군)의 군량고 자리에는 성채가 선다. 공격자는 King으로만 이긴다(§8.8)
   if (state.scenario === 'siege' && side === SIEGE_DEFENDER) return null;
   return { x: Math.floor(state.boardSize.x / 2), y: side === 'P1' ? state.boardSize.y - 1 : 0 };
@@ -512,6 +512,14 @@ export function checkEnd(state: BattleState, events: BattleEvent[]): void {
       }
       continue;
     }
+    // 비무대 — 한 명씩이라 King도 그냥 한 사람이다. 영구히 넘어간 장수(삼고초려)는 진 것이다
+    if (state.scenario === 'arena') {
+      if (alive.every((u) => u.control?.uses === null && state.units[u.control.by]?.side === other(side))) {
+        endBattle(state, other(side), 'wipeOut', events);
+        return;
+      }
+      continue;
+    }
     const wipedOut = alive.length === 0;
     if (kingDown || wipedOut) {
       endBattle(state, other(side), kingDown ? 'kingDown' : 'wipeOut', events);
@@ -560,6 +568,9 @@ export function checkGoals(state: BattleState, events: BattleEvent[]): void {
   }
 }
 
+/** 비무대의 한 싸움 — 30일 (2026-12-28 기획자). HP를 견주는 것은 대전과 같다 */
+export const ARENA_TIME_LIMIT = 3_000;
+
 /**
  * 무승부 상한 판정 (GDD §3.9, 2026-07-31 확정).
  *
@@ -570,7 +581,7 @@ export function checkGoals(state: BattleState, events: BattleEvent[]): void {
  * 불리해지지 않는다.** 실시간 상한이면 장고하는 플레이어가 일방적으로 손해를 본다.
  */
 export function checkTimeLimit(state: BattleState, events: BattleEvent[]): void {
-  if (state.phase === 'finished' || state.time < FORMULA.drawTimeLimit) return;
+  if (state.phase === 'finished' || state.time < (state.scenario === 'arena' ? ARENA_TIME_LIMIT : FORMULA.drawTimeLimit)) return;
   // 수성전 — 60일을 버티면 수비 승이다. HP 합을 견주지 않는다 (§8.8 「단계 6에서 정한 것」)
   if (state.scenario === 'siege') { endBattle(state, SIEGE_DEFENDER, 'timeLimit', events); return; }
 

@@ -38,27 +38,35 @@ export function nextWave(state: BattleState, mine: readonly RosterEntry[], foes:
   if (!waveCleared(state) || !state.wave) throw new Error('아직 넘기지 않은 Wave다');
   // 앞 Wave에서 쓰러진 장수는 그 뒤의 판에 아예 없다
   const old = (e: RosterEntry): UnitState | undefined => state.units[`P1-${e.piece}` as UnitId];
-  const here = new Set(mine.map((e) => e.officer));
-  const alive = mine.filter((e) => old(e)?.alive).map((e) => ({
-    ...e,
-    ...(e.bonuses ? {
-      bonuses: e.bonuses
-        .filter((b) => !b.with || b.with.filter((o) => here.has(o)).length >= (b.min ?? b.with.length))
-        .map(({ with: _w, min: _m, ...b }) => b as NonNullable<RosterEntry['bonuses']>[number]),
-    } : {}),
-  }));
+  const alive = mine.filter((e) => old(e)?.alive).map((e) => lineupBonuses(e, mine));
   const n = state.wave.n + 1;
   const next = stage(state.matchId, (state.seed + n * 7919) >>> 0, alive, foes, n, wavesTime(state));
   for (const e of alive) {
     const was = old(e)!;
-    const now = next.units[was.id]!;
-    now.hp = Math.min(was.hp, now.maxHp);
-    now.mp = Math.min(was.mp, now.maxMp);
-    if (was.itemUsed) now.itemUsed = true;
-    if (was.survivedOnce) now.survivedOnce = true;
+    carryUnit(was, next.units[was.id]!);
   }
   next.sp.P1 = Math.min(state.sp.P1, next.spCap.P1);
   return next;
+}
+
+/** 「함께 나서면」 켜지는 컬렉션을 **처음 나선 명단**으로 굳힌다 — 뒤의 판에는 그 장수가 없어도 판 내내 간다 */
+export function lineupBonuses(e: RosterEntry, lineup: readonly RosterEntry[]): RosterEntry {
+  if (!e.bonuses) return e;
+  const here = new Set(lineup.map((r) => r.officer));
+  return {
+    ...e,
+    bonuses: e.bonuses
+      .filter((b) => !b.with || b.with.filter((o) => here.has(o)).length >= (b.min ?? b.with.length))
+      .map(({ with: _w, min: _m, ...b }) => b as NonNullable<RosterEntry['bonuses']>[number]),
+  };
+}
+
+/** 앞 판에서 이어지는 장수의 몫 — HP · MP · 쓴 아이템 · 한 번 버틴 것 */
+export function carryUnit(was: UnitState, now: UnitState): void {
+  now.hp = Math.min(was.hp, now.maxHp);
+  now.mp = Math.min(was.mp, now.maxMp);
+  if (was.itemUsed) now.itemUsed = true;
+  if (was.survivedOnce) now.survivedOnce = true;
 }
 
 /** 배치 · 정찰 없이 곧장 시간이 흐른다 — 부대는 군막에서 꾸리고 들어온다 */

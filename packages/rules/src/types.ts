@@ -485,7 +485,7 @@ export type BattleMode = '3v3' | '5v5';
  * 배수진(`'waves'`, 2026-12-28)은 대전 판에서 **군량고가 없는** 판이다 — 적을 모두 쓰러뜨려야 넘기고(적 King만으로는 안 끝난다), 내 King이
  * 쓰러지거나 60일이면 진다(`waves.ts`).
  */
-export type BattleScenario = 'raid' | 'tutorial' | 'siege' | 'waves';
+export type BattleScenario = 'raid' | 'tutorial' | 'siege' | 'waves' | 'arena';
 
 /**
  * 게임용 AI의 성향 (2026-12-18 기획자, `gameAi.ts`) — 방어형 · 공격형 · 도적. 판에 실린 진영의 AI 차례는 `gameTurn()`이 둔다.
@@ -697,6 +697,8 @@ export interface BattleState {
   readonly ai?: Partial<Record<Side, GameAiStyle>>;
   /** 배수진 — 지금 몇째 Wave이고 앞 Wave들에서 흐른 시간 (`waves.ts`) */
   readonly wave?: { readonly n: number; readonly before: Time };
+  /** 비무대 — 몇째 싸움 · 앞 싸움들에서 흐른 시간 · 양쪽에 남은 장수 수(지금 싸우는 장수까지). 다음에 누가 나오는지는 싣지 않는다 (`arena.ts`) */
+  readonly arena?: { readonly n: number; readonly before: Time; readonly left: Readonly<Record<Side, number>> };
   /** 튜토리얼 판의 목표 (`ScenarioSetup.goals`). 없으면 대전과 같은 승패뿐이다 */
   readonly goals?: ScenarioGoals;
   /** 대결을 켠 튜토리얼 판 (`ScenarioSetup.duels`) — 읽는 자리는 `duelRulesOn()` 하나다 */

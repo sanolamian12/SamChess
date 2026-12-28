@@ -161,6 +161,10 @@ function checkRosterSize(config: BattleConfig, side: Side, size: number): void {
     if (size < 1 || size > MAX_BANDITS) throw new Error(`${side} 편성 ${size}명 — 도적떼 방어전은 1~${MAX_BANDITS}명이다`);
     return;
   }
+  if (config.scenario === 'arena') {
+    if (size !== 1) throw new Error(`${side} 편성 ${size}명 — 비무대는 한 명씩 나온다`);
+    return;
+  }
   // 배수진 — 처음은 3 ~ 5명이지만(계정 쪽이 본다) Wave를 넘기며 줄어든 부대로도 선다
   if (config.scenario === 'waves') {
     if (size < 1 || size > SQUAD_MAX) throw new Error(`${side} 편성 ${size}명 — 배수진은 1~${SQUAD_MAX}명이다`);
@@ -243,7 +247,8 @@ export function createBattle(config: BattleConfig): BattleState {
     if (pieces.size !== roster.length) throw new Error(`${side}: 기물은 종류당 1개만 선택할 수 있다`);
     // 도적떼도 양쪽 다 King이 있다 — 파수꾼 King은 성채에, 도적 King은 도적떼의 첫 한 명이다.
     // 튜토리얼만 King 없이 선다 — 기물 하나씩 배우는 판이고, 승패는 전멸이 가른다
-    if (!setup && !pieces.has('King')) throw new Error(`${side}: King은 필수다`);
+    // 비무대는 한 명씩 나오므로 King이 아닌 장수도 혼자 선다
+    if (!setup && config.scenario !== 'arena' && !pieces.has('King')) throw new Error(`${side}: King은 필수다`);
 
     // 한 진영에 같은 장수가 둘 이상 나오지 않는다 (2026-07-31 확정).
     // 「차동풍」처럼 "모든 아군"을 훑는 스킬이 같은 인물을 두 번 세지 않게 하는 전제이기도 하다.
