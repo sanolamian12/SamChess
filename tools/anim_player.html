@@ -3,7 +3,7 @@
   꼬마 애니메이션 재생판 — 구운 18칸 시트(packages/client/public/anims-hd/{id}.webp)를 동작별로 재생해 눈으로 본다 (2026-11-29).
   저장소 뿌리를 띄워서 연다:  python -m http.server 5181 --bind 127.0.0.1  →  http://127.0.0.1:5181/tools/anim_player.html
   칸 번호는 packages/client/src/battle/animSheet.ts의 POSE · ANIM과 같다.
-  시즌 의상(2026-12-28): ?skin=한국삼국&tail=samguk — assets/Skins/{skin}/구움/anims-hd/{id}@{tail}.webp, 구운 장수만 목록에 선다.
+  시즌 의상(2026-12-28): ?skin=한국삼국&tail=samguk — assets/Skins/{skin}/구움/anims-hd/{id}@{tail}.webp, 구운 장수만 목록에 선다. &from=비위&to=양수 — 그 가나다 범위만.
 -->
 <html lang="ko">
 <head>
@@ -212,6 +212,9 @@ async function boot() {
     officers = officers.filter(o => have.has(o.id));
     document.title = `의상 꼬마 재생판 — ${SKIN}`;
   }
+  const FROM = QS.get('from'), TO = QS.get('to');   // ?from=비위&to=양수 — 이번에 받은 묶음만 (가나다 범위, 양끝 포함)
+  if (FROM || TO) officers = officers.filter(o =>
+    (!FROM || o.name.localeCompare(FROM, 'ko') >= 0) && (!TO || o.name.localeCompare(TO, 'ko') <= 0));
   buildUI();
   const want = location.hash.slice(1);
   select(Math.max(0, officers.findIndex(o => o.id === want)));
