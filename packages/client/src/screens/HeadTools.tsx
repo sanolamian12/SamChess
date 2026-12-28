@@ -133,7 +133,7 @@ export function HeadToolsLayer({ profile, onChange, on, defenseOn, refreshKey, c
     <>
       {cards.length > 0 && (
         <button className="head-tool" data-action="event" data-unread={eventFresh} aria-label={t('event.title')} title={t('event.title')} onClick={openEvents}>
-          <img src="ui/scroll.png" alt="" />
+          <img src="season/ui/event-icon.png" alt="" />
           {eventFresh > 0 && <span className="head-dot" aria-hidden="true" />}
         </button>
       )}

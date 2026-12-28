@@ -35,7 +35,6 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { RewardArt, SeasonHeroes } from './SeasonArt.tsx';
 import { Say } from './Steward.tsx';
-import { placeBackdrop } from './backdrop.ts';
 import { GoldCost, Layer, LayerContext } from './market/parts.tsx';
 import { daysUntil, eraName, rewardName, skinName } from './seasonText.ts';
 
@@ -133,7 +132,7 @@ export function PassScreen({ profile, onChange, onBack, onCharge, buying: startB
   };
 
   return (
-    <ScreenChrome backdrop={placeBackdrop('barracks', profile.cityLevel)} className="scr-place scr-market scr-pass" account={currentSession()?.email ?? null}>
+    <ScreenChrome backdrop="season/ui/pass-bg.jpg" className="scr-place scr-market scr-pass" account={currentSession()?.email ?? null}>
       <i hidden ref={(el) => { const p = el?.parentElement ?? null; if (p && p !== layer) setLayer(p); }} />
       <LayerContext.Provider value={layer}>
         <PlaceBar title={t('pass.title')} data={{ 'data-screen': 'pass' }} />

@@ -11,7 +11,7 @@ import { OfficerStand } from './OfficerArt.tsx';
 import { rewardItem } from './seasonText.ts';
 
 /** 의상 장수를 크게 뜬 갈래(`tools/build_season_art.py` → `public/season/{갈래}/`). 없는 갈래는 판 위 꼬마로 물러난다. `bg`는 배경 그림이 왔는가 */
-const SEASON_ART: Partial<Record<SkinId, { bg: boolean }>> = { samguk: { bg: false } };
+const SEASON_ART: Partial<Record<SkinId, { bg: boolean }>> = { samguk: { bg: true } };
 
 /** 시대마다 그림 하나 — 컬렉션 두루마리의 수묵(`public/collections/`)에서 그 시대를 대표하는 장면 */
 const ERA_ART: Record<EraNo, string> = {
@@ -73,7 +73,7 @@ export function RewardArt({ season, reward }: { season: Season; reward: PassRewa
       {reward.kind === 'officer'
         ? <OfficerStand officer={reward.officer} />
         : <img src={src} alt="" draggable={false} onError={() => setFailed(true)} />}
-      {count && <b className="sea-art-n">{count}</b>}
+      {count === 'MAX' ? <img className="sea-art-max" src="season/ui/pass-max.png" alt="MAX" draggable={false} /> : count && <b className="sea-art-n">{count}</b>}
     </span>
   );
 }
