@@ -7,9 +7,9 @@ import { describe, it } from 'node:test';
 import { OFFICERS } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
-  RECLAIM_MS, STIPEND_GOLD_DAILY, STIPEND_MS, applyPickCard, canPickCard, createProfile, endsSoon, farmMode, farmRate, gameDay,
-  gameDayStartMs, gameMonth, grainCap, grainPerHour, grantStarter, grantStipend, initialBuildings, migrateProfile, nextGameDayMs,
-  pickGrades, pickTargets, reclaimDaysLeft, stipendDaysLeft, syncCity, syncGrain, syncStipend, takeStipendGold,
+  RECLAIM_MS, STIPEND_GOLD_DAILY, STIPEND_MS, createProfile, endsSoon, farmMode, farmRate, gameDay,
+  gameDayStartMs, gameMonth, grainCap, grainPerHour, grantStipend, initialBuildings, migrateProfile, nextGameDayMs,
+  reclaimDaysLeft, stipendDaysLeft, syncCity, syncGrain, syncStipend, takeStipendGold,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
 
@@ -184,38 +184,15 @@ describe('녹봉 매일 금화 — 우편 (결정 24 · 로드맵 §7 4번)', ()
   });
 });
 
-describe('명장 초빙 · 지정권 (결정 25)', () => {
-  const A = OFFICERS.find((o) => o.grade === 'A')!.id as OfficerId;
-  const S = OFFICERS.find((o) => o.grade === 'S')!.id as OfficerId;
-
-  it('A급 지정권 둘 — A급 장수만, 쓸 때마다 하나씩', () => {
-    const p = grantStarter(farm5(), T0);
-    assert.deepEqual(pickGrades(p), ['A']);
-    assert.ok(pickTargets('A').includes(A));
-    assert.equal(canPickCard(p, S).ok, false, 'S급은 못 고른다');
-    const before = p.cards[A] ?? 0;
-    const owned = !!p.roster[A];
-    const one = applyPickCard(p, A, 0);
-    assert.equal(one.pickTickets?.A, 1);
-    assert.ok(owned ? (one.cards[A] ?? 0) === before + 1 : !!one.roster[A], '카드 한 장 · 처음이면 궁궐로');
-    const two = applyPickCard(one, A, 0);
-    assert.equal(two.pickTickets?.A ?? 0, 0);
-    assert.deepEqual(pickGrades(two), []);
-    const no = canPickCard(two, A);
-    assert.equal(!no.ok && no.code, 'pick.noTicket');
-    assert.throws(() => applyPickCard(two, A, 0));
-  });
-
+describe('되접기', () => {
   it('되접기를 지나도 새 칸이 남는다 ★', () => {
-    let p = grantStarter(grantStipend(farm5(), T0), T0);
+    let p = grantStipend(farm5(), T0);
     p = takeStipendGold(p, T0)!;
     p = { ...p, raid: { day: gameDay(T0), bandits: 2, spawnedAt: T0, grainAtSpawn: 10, rateAtSpawn: 2.3, status: 'pending' } };
     const back = migrateProfile(JSON.parse(JSON.stringify(p)))!;
     assert.equal(back.joinedAt, p.joinedAt);
     assert.equal(back.refillMonth, p.refillMonth);
     assert.deepEqual(back.stipend, p.stipend);
-    assert.equal(back.starterAt, p.starterAt);
-    assert.deepEqual(back.pickTickets, p.pickTickets);
     assert.equal(back.raid?.rateAtSpawn, 2.3);
   });
 });

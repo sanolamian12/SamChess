@@ -24,20 +24,20 @@
 
 import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   MARKET_ITEM_MIN_LEVEL, marketCapacity, marketLevel, marketOwnedCount, guideCue, pendingGuide,
 } from '@samchess/meta';
 import type { GuideScreen, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
-import { PRODUCTS, pickGrades } from '@samchess/meta';
-import { OfferCards, PickModal, nameOf } from './market/OfferView.tsx';
+import { PACK_MATERIALS, PRODUCTS, canBuyProduct, goldBonusPct, isPackId, packOfficers, stipendDaysLeft } from '@samchess/meta';
+import type { PackId } from '@samchess/meta';
+import { OFFER_PAGES, OfferCard, OfferOfficer, StipendPerks, nameOf, offerName } from './market/OfferView.tsx';
+import type { OfferId } from './market/OfferView.tsx';
+import { usePay } from './PayWindow.tsx';
 import { PageArrow } from './PageArrow.tsx';
-import { clearPayReturn, confirmOrder, createOrder, payConfig } from '../meta/pay.ts';
-import type { PayReturn } from '../meta/pay.ts';
-import { errorText } from '../i18n/reason.ts';
-import { offlineSay } from '../meta/storage.ts';
+import { reasonText } from '../i18n/reason.ts';
 import { Celebrate } from './Celebrate.tsx';
 import { BusyVeil } from './BusyVeil.tsx';
 import { placeBackdrop } from './backdrop.ts';
@@ -45,7 +45,7 @@ import { ScreenChrome } from './ScreenChrome.tsx';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { Layer, LayerContext, useServerCall } from './market/parts.tsx';
-import { MercStatus, MercView } from './market/MercView.tsx';
+import { MercStatus, MercView, Portrait } from './market/MercView.tsx';
 import { ItemShop, ItemStorage, ItemsStatus, StorageStatus } from './market/ItemShop.tsx';
 import { GoodsStatus, GoodsView } from './market/GoodsView.tsx';
 import { GameIcon } from './GameIcon.tsx';
@@ -87,6 +87,8 @@ const PACK_LOOK: Record<string, { stroke: number; art: number }> = {
   gold450: { stroke: 2, art: 320 },
   gold800: { stroke: 4, art: 500 },
 };
+/** 금화 꾸러미가 서는 쪽 — 묶음 상품 쪽들 다음 */
+const GOLD_PAGE = OFFER_PAGES.length;
 const GOLD_SHOP = PRODUCTS.filter((p) => p.kind === 'gold').map((p) => ({ ...p, ...(PACK_LOOK[p.id] ?? { stroke: 5, art: 10 }) }));
 /**
  * 가격 — 기준 통화 그대로(언어와 무관하게 같은 꼴, 원화면 「₩1,000」). 나라 통화로 바꿔 보여 주는 것은 결제사의 결제창이 한다
@@ -98,19 +100,49 @@ const priceText = (p: { currency: string; amount: number }): string =>
     : p.currency === 'USD' ? `US$${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
     : `${p.currency} ${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 
-export function MarketScreen({ profile, onBack, onChange, payReturn }: {
+export function MarketScreen({ profile, onBack, onChange }: {
   profile: PlayerProfile;
   /** 「도시로」 */
   onBack: () => void;
   onChange: (next: PlayerProfile) => void;
-  /** 결제창에서 돌아왔다(2026-12-20) — 금화 충전 판으로 열고 그 주문을 확정한다 */
-  payReturn?: PayReturn | null;
 }): React.JSX.Element {
   useLang();
-  const [view, setView] = useState<View>(payReturn ? 'gold' : 'home');
+  const [view, setView] = useState<View>('home');
   const { busy, note, setNote, run } = useServerCall(onChange);
-  /** 방금 받은 금화 — 「구매 완료」 축하 화면을 띄운다(금화 구매만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
-  const [bought, setBought] = useState<number | null>(null);
+  /** 방금 산 상품 — 「구매 완료」 축하 화면을 띄운다(결제한 것만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
+  const [bought, setBought] = useState<Bought | null>(null);
+  /**
+   * 금화 충전의 상품은 **서버가 결제를 받을 때만** 눌린다(2026-12-20). 누르면 이 판 위에 결제창이 뜬다(`PayWindow`, 2026-12-27 — 그전에는
+   * 결제사 페이지로 나갔다 돌아왔다). 개발 서버는 가짜 결제사(`server-api/src/pay/fake.ts`)로 같은 흐름을 지난다
+   */
+  const pay = usePay({
+    say: setNote,
+    onGranted: ({ product, gold, profile: next }) => {
+      if (next) onChange(next);
+      setBought({
+        gold,
+        pack: isPackId(product) ? product : null,
+        stipend: product === 'stipend30',
+        // 결제하는 사이에 궁궐이 찼다 — 못 든 장수는 우편으로 갔다(`server-api/src/pay/packMail.ts`)
+        mailed: isPackId(product) && next ? packOfficers(product).filter((o) => !next.roster[o]).map(nameOf) : [],
+      });
+    },
+  });
+  /** 금화 충전 판의 쪽 — 녹봉 · 하후 형제 | 사마 형제 · 원소의 팔 | 금화 꾸러미 여섯 (2026-12-27 기획자) */
+  const [goldPage, setGoldPage] = useState(0);
+  const buy = (productId: string): void => {
+    if (busy) return;
+    const product = PRODUCTS.find((p) => p.id === productId)!;
+    const can = canBuyProduct(profile, product, Date.now());
+    if (!can.ok) { setNote(reasonText(can)); return; }
+    pay.buy({
+      id: productId,
+      name: product.kind === 'gold' ? <><GameIcon name="res-gold" label={t('market.gold')} /> {product.gold}</> : offerName(productId as OfferId),
+      price: priceText(product.price),
+    });
+  };
+  const payOff = !pay.open || busy || pay.paying || pay.showing;
+
   /** 이번 방문에 전투 아이템을 샀다 — 첫 구매면 내관이 보관함으로 이끈다 */
   const [itemBought, setItemBought] = useState(false);
   /** 이번 방문의 모집에서 이미 거느린 장수가 나왔다 — 첫 번이면 내관이 카드의 쓰임새를 말한다 */
@@ -124,7 +156,7 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
   const subGuide = useGuide(
     profile, onChange,
     // 보관함은 판 안의 층(장수 고르기 · 확인)마다 다른 말이라 `ItemStorage`가 직접 세운다 (2026-12-17)
-    busy || bought !== null || view === 'storage' ? null : pendingGuide(profile, GUIDE_OF[view], { bought: itemBought, dup }),
+    busy || pay.showing || pay.paying || bought !== null || view === 'storage' ? null : pendingGuide(profile, GUIDE_OF[view], { bought: itemBought, dup }),
     `market-${view}`,
   );
   const cue = view === 'storage' || bought !== null ? null : guideCue(profile, GUIDE_OF[view], { bought: itemBought });
@@ -132,67 +164,6 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
 
   /** 팝업이 뜰 자리 — 화면(`.scr`) 그 자체(`market/parts.tsx`의 `Layer` 참조) */
   const [layer, setLayer] = useState<HTMLElement | null>(null);
-  /**
-   * 금화 상품 카드는 **서버가 결제를 받을 때만** 눌린다 (2026-12-20 — 그전에는 개발용 지급이 켜졌을 때만 눌려 그 금화를 지급했다).
-   * 개발 서버는 가짜 결제사(`server-api/src/pay/fake.ts`)로 같은 흐름을 지난다
-   */
-  const [payOpen, setPayOpen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void payConfig().then((c) => { if (alive) setPayOpen(c.enabled); });
-    return () => { alive = false; };
-  }, []);
-  /** 결제창으로 가는 중 · 돌아와 확정하는 중 — 가리개를 띄우고 카드를 막는다 */
-  const [paying, setPaying] = useState(false);
-  /** 금화 충전 판의 쪽 — 0 금화 꾸러미 · 1 녹봉 · 명장 초빙(2026-12-20). 지정권이 남아 있으면 둘째 쪽부터 */
-  const [goldPage, setGoldPage] = useState(() => (pickGrades(profile).length > 0 ? 1 : 0));
-  /** 지정권으로 장수 고르기 팝업 */
-  const [picking, setPicking] = useState(false);
-  const buy = (productId: string): void => {
-    if (paying || busy) return;
-    setPaying(true);
-    setNote(null);
-    void createOrder(productId).then((o) => {
-      // 결제사 결제창으로 — 이 페이지를 떠난다. 돌아오면 앱이 처음부터 뜨고 `payReturn`으로 이 판에 온다
-      if (o) { window.location.assign(o.url); return; }
-      setNote(offlineSay());
-      setPaying(false);
-    }, (e: unknown) => { setNote(errorText(e)); setPaying(false); });
-  };
-  /**
-   * 결제창에서 돌아왔다 — 서버에 「내 주문 어떻게 됐나」. 결제사가 아직 확정 전이면(늦게 확정되는 결제 수단 · 웹훅이 먼저 못 옴)
-   * 몇 번 더 묻고, 그래도 아직이면 「확인 중」이라고 말한다(웹훅이 뒤에 지급한다). 창을 닫고 온 것은 말하지 않는다(빤한 것)
-   */
-  useEffect(() => {
-    if (!payReturn?.ok) { clearPayReturn(); return; }
-    const { orderId } = payReturn;
-    clearPayReturn();
-    let alive = true;
-    setPaying(true);
-    void (async () => {
-      try {
-        for (let i = 0; i < 5 && alive; i++) {
-          const r = await confirmOrder(orderId);
-          if (!alive) return;
-          if (!r) { setNote(offlineSay()); return; }
-          if (r.status === 'granted') {
-            if (r.profile) onChange(r.profile);
-            setBought(r.gold);
-            return;
-          }
-          if (r.status !== 'pending') { setNote(t(r.status === 'failed' ? 'say.pay.failed' : 'say.pay.held')); return; }
-          await new Promise((res) => setTimeout(res, 2_000));
-        }
-        if (alive) setNote(t('say.pay.pending'));
-      } catch (e) {
-        if (alive) setNote(errorText(e));
-      } finally {
-        if (alive) setPaying(false);
-      }
-    })();
-    return () => { alive = false; };
-  }, []);
-
   return (
     <ScreenChrome
       backdrop={placeBackdrop('market', profile.cityLevel)}
@@ -240,41 +211,38 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
             {/* 판 안 제목 · 「결제 연동 전」 줄은 걷었다(2026-11-13 기획자 — 제목은 위 명패가 이미 말한다).
                 상품 셋은 카드 — 주머니 그림 · 상품명([금화] 10) · 가격 띠(붓 획 위 금빛 글자). 결제가 붙기 전이라 누르는 자리는 없다 */}
             <section className="place-panel mkt-list mkt-charge" data-page={goldPage}>
-              {/* 쪽 둘 — 금화 꾸러미 여섯 | 녹봉 · 명장 초빙(2026-12-20). 쪽 넘김은 판 가운데 위아래 꺾쇠(`PageArrow`) */}
-              <PageArrow dir="prev" show disabled={goldPage <= 0} onClick={() => setGoldPage(0)} />
-              {goldPage === 1 && (
-                <OfferCards profile={profile} priceText={priceText} disabled={!payOpen || busy || paying} onBuy={buy}
-                  onPick={() => setPicking(true)} />
-              )}
-              {goldPage === 0 && <div className="mkt-packs">
-                {GOLD_SHOP.map((pack, i) => {
-                  const { stroke } = pack;
-                  return (
-                    // 누르면 결제사 결제창으로 간다(2026-12-20) — 돌아와 결제가 확정되면 「구매 완료」 축하 화면(2026-11-20 기획자)
-                    <button key={pack.id} type="button" className="mkt-pack" data-pack={i} data-product={pack.id} data-gold={pack.gold}
-                      data-currency={pack.price.currency} data-amount={pack.price.amount}
-                      data-action="buyGold" disabled={!payOpen || busy || paying}
-                      onClick={() => buy(pack.id)}>
-                      <img className="mkt-pack-art" src={`market/pack-${pack.art}.png`} alt="" />
-                      <span className="mkt-pack-name"><GameIcon name="res-gold" label={t('market.gold')} />{pack.gold}</span>
-                      <span className="mkt-pack-price" data-stroke={stroke}>{priceText(pack.price)}</span>
-                    </button>
-                  );
-                })}
-              </div>}
-              <PageArrow dir="next" show disabled={goldPage >= 1} onClick={() => setGoldPage(1)} />
+              <PageArrow dir="prev" show disabled={goldPage <= 0} onClick={() => setGoldPage(goldPage - 1)} />
+              {/* 쪽 셋을 같은 칸에 겹쳐 그리고 안 보이는 쪽만 숨긴다 — 쪽을 넘겨도 판 높이가 같다(도시 물자와 같은 틀) */}
+              <div className="mkt-goods-pages mkt-gold-pages">
+                {OFFER_PAGES.map((ids, i) => (
+                  <div key={i} className="mkt-goods-page mkt-offers" data-on={i === goldPage ? '1' : undefined} aria-hidden={i !== goldPage}>
+                    {ids.map((id) => <OfferCard key={id} id={id} profile={profile} priceText={priceText} disabled={payOff} onBuy={buy} />)}
+                  </div>
+                ))}
+                <div className="mkt-goods-page mkt-packs" data-on={goldPage === GOLD_PAGE ? '1' : undefined} aria-hidden={goldPage !== GOLD_PAGE}>
+                  {GOLD_SHOP.map((pack, i) => {
+                    const more = goldBonusPct(pack);
+                    return (
+                      <button key={pack.id} type="button" className="mkt-pack" data-pack={i} data-product={pack.id} data-gold={pack.gold}
+                        data-currency={pack.price.currency} data-amount={pack.price.amount}
+                        data-action="buyGold" disabled={payOff}
+                        onClick={() => buy(pack.id)}>
+                        {/* 가장 작은 꾸러미를 같은 돈만큼 살 때보다 얼마나 더 주나 (2026-12-27 기획자) */}
+                        {more > 0 && <span className="mkt-pack-more" data-field="goldMore">+{more}%</span>}
+                        <img className="mkt-pack-art" src={`market/pack-${pack.art}.png`} alt="" />
+                        <span className="mkt-pack-name"><GameIcon name="res-gold" label={t('market.gold')} />{pack.gold}</span>
+                        <span className="mkt-pack-price" data-stroke={pack.stroke}>{priceText(pack.price)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <PageArrow dir="next" show disabled={goldPage >= GOLD_PAGE} onClick={() => setGoldPage(goldPage + 1)} />
             </section>
             <BackPanel onBack={up} />
-            {picking && (
-              <PickModal profile={profile} run={run} onClose={() => setPicking(false)}
-                onDone={(officer) => { setPicking(false); setNote(t('say.pick.done', { name: nameOf(officer) })); }} />
-            )}
+            {pay.node}
             {/* 화면(`.scr`) 맨 위 층으로 — 판 안에 두면 어둠이 제목 줄까지 못 덮는다 */}
-            {bought !== null && <Layer><GoldCelebrate gold={bought} have={profile.gold} onClose={() => {
-              setBought(null);
-              // 명장 초빙을 받았으면 곧장 장수 고르기로(지정권이 남아 있다)
-              if (pickGrades(profile).length > 0) { setGoldPage(1); setPicking(true); }
-            }} /></Layer>}
+            {bought && <Layer><GoldCelebrate bought={bought} have={profile.gold} days={stipendDaysLeft(profile, Date.now())} onClose={() => setBought(null)} /></Layer>}
           </>
         )}
 
@@ -299,7 +267,7 @@ export function MarketScreen({ profile, onBack, onChange, payReturn }: {
 
       </LayerContext.Provider>
 
-      <BusyVeil busy={busy || paying} scene="market" />
+      <BusyVeil busy={busy || pay.paying} scene="market" />
     </ScreenChrome>
   );
 }
@@ -377,7 +345,10 @@ function Banner({ id, onClick, lockedUntil }: {
  * 금화 구매 완료 — 공용 축하 화면(`Celebrate`, 2026-11-20 기획자 「구매 완료」 예시): 보물 상자 위에 금화 주머니가 내려찍히고
  * 「[금화] +N」, 아래에 지금 가진 금화. 결제가 붙으면 결제 성공 자리가 이것을 띄운다
  */
-function GoldCelebrate({ gold, have, onClose }: { gold: number; have: number; onClose: () => void }): React.JSX.Element {
+interface Bought { gold: number; pack: PackId | null; stipend: boolean; mailed: string[] }
+
+function GoldCelebrate({ bought, have, days, onClose }: { bought: Bought; have: number; days: number; onClose: () => void }): React.JSX.Element {
+  const { gold, pack, stipend, mailed } = bought;
   return (
     <Celebrate
       modal="goldDone"
@@ -386,7 +357,10 @@ function GoldCelebrate({ gold, have, onClose }: { gold: number; have: number; on
       tone="gold"
       title={t('market.gold.done.title')}
       art={<img className="cel-art-img" src="ui/cel-chest.png" alt="" />}
-      badge={<img className="gold-cel-bag" src="ui/cel-goldbag.png" alt="" />}
+      badge={pack
+        // 스타트업 패키지 — 주머니 대신 모셔 온 장수 둘 (2026-12-27)
+        ? <span className="gold-cel-duo">{packOfficers(pack).map((o) => <Portrait key={o} officer={o} />)}</span>
+        : <img className="gold-cel-bag" src={stipend ? 'market/offer-stipend30.png' : 'ui/cel-goldbag.png'} alt="" />}
       big={(
         <span className="gold-cel-got" data-gold={gold}>
           <GameIcon name="res-gold" label={t('market.gold')} />+{gold.toLocaleString('en-US')}
@@ -395,6 +369,15 @@ function GoldCelebrate({ gold, have, onClose }: { gold: number; have: number; on
       bigField="goldGot"
       onClose={onClose}
     >
+      {pack && (
+        <p className="row gold-cel-who" data-field="packGot" data-pack={pack}>
+          {packOfficers(pack).map((o) => <OfferOfficer key={o} id={o} />)}
+        </p>
+      )}
+      {pack && <p className="row gold-cel-perks"><span className="mkt-offer-perk"><GameIcon name="res-materials" label={t('market.goods.materials')} /><b>+{PACK_MATERIALS}</b></span></p>}
+      {/* 녹봉 — 무엇이 켜졌는지 말한다: 농지 활성화 n일(미리 샀으면 남은 날까지 더해) · 매일 금화 (2026-12-27 기획자) */}
+      {stipend && <p className="row gold-cel-perks" data-field="stipendOn"><StipendPerks days={days} /></p>}
+      {mailed.length > 0 && <p className="row" data-field="packMailed">{t('market.offer.mailed', { name: mailed.join(' · ') })}</p>}
       <p className="row dim" data-field="goldHave" data-gold={have}>
         {t('market.charge.have')} <GameIcon name="res-gold" label={t('market.gold')} /> {have.toLocaleString('en-US')}
       </p>

@@ -1,5 +1,5 @@
 /**
- * **결제로 계정이 바뀌는 유일한 자리**(금화 꾸러미 · 녹봉 · 명장 초빙 · 출정록 패스) (2026-12-20, 설계안 §6-3) — 확정 라우트(돌아온 화면) · 웹훅이 같은 `settleOrder()`를 부른다
+ * **결제로 계정이 바뀌는 유일한 자리**(금화 꾸러미 · 녹봉 · 스타트업 패키지 · 출정록 패스) (2026-12-20, 설계안 §6-3) — 확정 라우트(돌아온 화면) · 웹훅이 같은 `settleOrder()`를 부른다
  * (정산이 `syncAtServer()` 하나를 지나는 것과 같은 결).
  *
  * **한 트랜잭션** — 계정의 금화(`mutateProfile`의 `fn`)와 주문 상태(`onWrite`)를 함께 바꾼다. 주문 상태 바꾸기는
@@ -14,6 +14,8 @@ import type { PayOrderStatus, PlayerProfile, Product } from '@samchess/meta';
 import { getProfile, mutateProfile } from '../profileStore.ts';
 import { setContextRef } from '../requestContext.ts';
 import { failOrder, fillAud, holdOrder, readOrder, refuseOrder } from './orders.ts';
+import { insertPackMail } from './packMail.ts';
+import type { OfficerId } from '@samchess/rules';
 import type { OrderRow, ProviderPayment } from './provider.ts';
 
 /** 지급할 수 있는 주문 상태 — `failed`에서도(만료로 적었는데 결제사가 늦게 승인을 알려 왔다) */
@@ -95,13 +97,16 @@ export async function settleOrder(order: OrderRow, paid: ProviderPayment): Promi
 export async function grantOrder(order: OrderRow, paid: ProviderPayment | null = null): Promise<SettleOutcome> {
   setContextRef(`pay:${order.order_id}`);
   const product = productOfOrder(order);
+  /** 결제하는 사이 궁궐이 차서 못 든 장수 — 같은 트랜잭션에서 우편으로 */
+  let mailed: readonly OfficerId[] = [];
   try {
     const profile = await mutateProfile<PlayerProfile | null>(order.uid, (cur) => {
       if (!cur) return { next: null, value: null };
       // 녹봉은 지금부터(또는 남은 끝에) 30일 — `mutateProfile`이 이 순간까지 군량을 먼저 정산했다(요율이 바뀌는 순간)
-      // 명장 초빙을 이미 받았으면 거절 — 이 행 잠금 안에서 보므로 동시에 확정된 두 주문 중 뒤의 것이 여기 온다
+      // 그 패키지를 이미 샀으면 거절 — 이 행 잠금 안에서 보므로 동시에 확정된 두 주문 중 뒤의 것이 여기 온다
       const got = grantProduct(cur, product, Date.now(), { orderedAt: order.created_at.getTime() });
       if (!got.ok) throw new Refused(got.code);
+      mailed = got.mailed ?? [];
       return { next: got.profile, value: got.profile };
     }, {
       onWrite: async (tx) => {
@@ -112,6 +117,7 @@ export async function grantOrder(order: OrderRow, paid: ProviderPayment | null =
         );
         // 0줄 — 다른 요청(웹훅 · 다시 누른 확정)이 먼저 지급했다. 던져서 이 금화를 되감는다
         if (r.rowCount !== 1) throw new AlreadySettled();
+        if (mailed.length > 0) await insertPackMail(tx, order.uid, mailed);
       },
     });
     if (!profile) {

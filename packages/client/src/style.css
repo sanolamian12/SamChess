@@ -3905,21 +3905,108 @@ button.lv-tactic-row {
    가격 띠는 컬렉션 시대 칩과 같은 붓 획(`ui/era-stroke-b-{n}.png`)을 9분할로 깔고 금빛 글자 — 싼 것부터 옥색 · 쪽빛 · 짙은 자주.
    그림이 없으면(`public/`은 git에 없다) 글자 칸에만 같은 색 바탕이 깔린다(시대 칩과 같은 대비책) */
 .mkt-packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }   /* 여섯이면 셋씩 두 줄 */
-/* 금화 충전 판의 쪽 둘(2026-12-20) — 꺾쇠가 판 위아래에 걸친다 */
+/* 금화 충전 판의 쪽 셋(2026-12-27 기획자) — 녹봉 · 묶음 셋이 두 줄씩 두 쪽, 금화 꾸러미 여섯이 셋째 쪽. 같은 칸에 겹쳐 그려 판 높이가 같다(`.mkt-goods-pages`) */
 .mkt-charge { position: relative; }
+.mkt-body-flow[data-view="gold"] { overflow: visible; }   /* 판 위로 솟은 꺾쇠가 안 잘리게 — 도시 물자와 같은 짝 */
 .mkt-body-flow[data-view="gold"] .page-arrow-row { z-index: 10; }
-/* 둘째 쪽 — 녹봉 · 명장 초빙 두 장(금화 꾸러미와 같은 종이 카드). 붉은 도장 + 이름 + 내용 + 상태 + 가격 띠 */
-.mkt-offers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-.mkt-offer { justify-content: space-between; min-height: 13.4rem; }
-.mkt-offer-seal {
-  display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; flex: none;
-  border: 3px solid #f3d9b0; border-radius: .4rem; background: #a5261b; color: #fbe9c8;
-  font-size: 1.9rem; font-weight: 900; line-height: 1; box-shadow: 0 .1rem .3rem #0007; transform: rotate(-6deg);
+.mkt-gold-pages > .mkt-goods-page.mkt-offers { display: grid; grid-auto-rows: 1fr; gap: .45rem; }
+/* 묶음 한 칸 (2026-12-27 기획자) — 위에 제목 띠, 아래 왼쪽은 대표 그림(후광) + 가격 띠, 오른쪽은 내용. 오른쪽 위 귀퉁이에 「한 번만」 띠지 */
+button.mkt-pack.mkt-offer {
+  position: relative; display: grid; grid-template-columns: 6.8rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  column-gap: .55rem; row-gap: .6rem; padding: .7rem .75rem .8rem .7rem; text-align: left;
 }
-.mkt-offer-desc { font-size: .9rem; font-weight: 700; color: #3a2210; line-height: 1.3; white-space: pre-line; }
-.mkt-offer-state { font-size: .9rem; font-weight: 800; color: #7a4f12; }
-button.mkt-pack.mkt-offer[data-locked] { filter: grayscale(1) drop-shadow(0 2px 3px #3a240f66); opacity: .6; cursor: not-allowed; }
-.mkt-pick-open { margin-top: .5rem; }
+/* 제목 띠 — 붉은 비단에 금빛 큰 글자, 4초마다 빛이 스친다. 받은 그림(`deal-title.png`)이 있으면 그것을 깐다 */
+.mkt-offer-ttl {
+  grid-column: 1 / -1; position: relative; z-index: 2; display: flex; align-items: center; height: 2.1rem; padding: 0 1.5rem 0 .7rem; overflow: hidden;
+  background: linear-gradient(#d8432c, #a5201a 55%, #7d1512); clip-path: polygon(0 0, 100% 0, calc(100% - .8rem) 50%, 100% 100%, 0 100%);
+}
+.mkt-offer-ttl[data-once] { margin-right: 3.1rem; }
+.mkt-offer-ttl[data-art] { background: url(market/deal-title.png) center / 100% 100% no-repeat; clip-path: none; }
+.mkt-offer-ttl > b {
+  flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 1.35rem; font-weight: 900; line-height: 1.15; letter-spacing: .02em;
+  color: #ffe9a8; text-shadow: 0 .09rem 0 #5a0d0a, 0 0 .5rem #ffb03c99;
+}
+.mkt-offer-ttl::after {
+  content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, #fff0 42%, #fff7 50%, #fff0 58%) no-repeat;
+  background-size: 300% 100%; background-position: 150% 0; animation: gr-glint 4.5s ease-in-out infinite;
+}
+.mkt-offer-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-width: 0; }
+.mkt-offer-art { position: relative; width: 6.4rem; height: 5.6rem; display: grid; place-items: center; }
+.mkt-offer-art > img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px #3a240f66); }
+.mkt-offer[data-product="stipend30"] .mkt-offer-art > img { width: 80%; height: 80%; }
+.mkt-offer-halo { inset: 0; --blink-w: 2.35; }
+.mkt-offer-halo .blink-halo { animation: mkt-offer-halo-in .5s ease-out forwards, blink-turn 14s linear infinite; }   /* 밝은 종이 위라 다 밝힌다 */
+@keyframes mkt-offer-halo-in { to { opacity: 1; } }
+.mkt-offer-side > .mkt-pack-price, .mkt-offer-left { position: relative; z-index: 2; align-self: center; min-width: 5.8rem; text-align: center; }
+.mkt-offer-side > .mkt-pack-price { font-size: 1rem; }
+/* 녹봉이 도는 동안 — 가격 자리에 옥색으로 남은 날 */
+.mkt-offer-left { padding: .2rem .4rem; border-radius: .3rem; background: #1f6a5a; color: #e9fff4; font-size: .9rem; font-weight: 800; line-height: 1.2; }
+.mkt-offer-ttl > .mkt-offer-left { flex: none; min-width: 0; margin-left: .5rem; white-space: nowrap; }   /* 끝나기 3일 전부터 — 가격 띠가 돌아와 제목 오른쪽으로 */
+.mkt-offer-body { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: .4rem; min-width: 0; }
+.mkt-offer-who { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: 1.1rem; color: #3a2210; line-height: 1.2; }
+.mkt-offer-who > b { min-width: 0; }
+.mkt-offer-who .gr { --gr: 1.55rem; }
+.mkt-offer-n { display: inline-flex; align-items: center; gap: .1rem; flex: none; margin-left: .3rem; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mkt-offer-n .gic img { width: 1.6rem; height: 1.6rem; }
+.mkt-offer-goods, .mkt-offer-perk { display: flex; align-items: center; gap: .3rem; font-size: 1.1rem; font-weight: 800; color: #3a2210; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mkt-offer-goods .gic img, .mkt-offer-perk .gic img { width: 1.75rem; height: 1.75rem; object-fit: contain; }
+.mkt-offer-goods > .gic + .gic, .mkt-offer-goods > .gic:nth-of-type(2) { margin-left: .8rem; }
+.mkt-offer-perk > i { font-style: normal; white-space: nowrap; font-size: .95rem; font-weight: 700; color: #7a4f12; }
+.mkt-offer-perk[data-field="farmActive"] > b { color: #1f6a5a; }
+/* 「한 번만」 — 종이 오른쪽 위 귀퉁이에 대각선으로 걸친 띠지 */
+.mkt-offer-once { position: absolute; z-index: 3; top: .1rem; right: .1rem; width: 5.6rem; height: 5.6rem; overflow: hidden; pointer-events: none; }
+.mkt-offer-once > b {
+  position: absolute; left: 50%; top: 50%; width: 8.6rem; padding: .16rem 0; translate: -50% -50%; transform: rotate(45deg) translateY(-1.25rem);
+  background: linear-gradient(#f3c64e, #d99a1f); border-block: .09rem solid #7d4a0c; box-shadow: 0 .12rem .25rem #0006;
+  color: #5a0d0a; font-size: .9rem; font-weight: 900; line-height: 1.15; text-align: center; white-space: nowrap;
+}
+img.mkt-offer-once { object-fit: contain; object-position: right top; }
+/* 산 묶음 — 종이는 가라앉고 붉은 도장이 비스듬히 찍힌다. 도장은 흐리지 않게 칸이 아니라 안의 것들을 흐린다 */
+button.mkt-pack.mkt-offer:is([data-sold], [data-held]) { cursor: default; opacity: 1; }
+.mkt-offer[data-sold] > :not(.mkt-sold, .mkt-sold-art) { opacity: .45; filter: grayscale(.8); }
+.mkt-sold {
+  position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-11deg);
+  padding: .2rem .8rem; border: .2rem solid #b3261e; border-radius: .35rem; outline: 2px solid #b3261e; outline-offset: .14rem;
+  color: #b3261e; font-size: 1.75rem; font-weight: 900; letter-spacing: .08em; line-height: 1.15; white-space: nowrap;
+  mix-blend-mode: multiply; pointer-events: none;
+}
+.mkt-sold-art { position: absolute; z-index: 4; left: 50%; top: 50%; height: 88%; transform: translate(-50%, -50%) rotate(-11deg); pointer-events: none; }
+/* 셋째 쪽은 앞 두 쪽만큼 높다 — 남는 자리를 고루 나누고 그림을 키운다. 가격 띠의 대비책 바탕은 붓 획 밑으로 비쳐 걷는다 */
+.mkt-gold-pages .mkt-packs > .mkt-pack { justify-content: space-evenly; }
+.mkt-gold-pages .mkt-pack-art { width: 5.3rem; height: 5.3rem; }
+.mkt-gold-pages .mkt-packs .mkt-pack-name { font-size: 1.15rem; }
+.mkt-gold-pages .mkt-pack-price { background: none; }
+/* 금화 카드의 「+N%」 — 오른쪽 위 붉은 표지 */
+.mkt-packs > .mkt-pack { position: relative; }
+.mkt-pack-more {
+  position: absolute; z-index: 3; top: .3rem; right: .1rem; padding: .08rem .35rem; border-radius: .3rem; background: #a5261b; color: #fbe9c8;
+  font-size: .9rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px #0007; transform: rotate(6deg);
+}
+/* 게임 안 결제창(`PayWindow`, 2026-12-27) — 나무 테 판 안에 결제사의 창. 안쪽은 결제사가 그리므로 흰 바탕을 깐다 */
+.modal-back.pay-back { padding: .3rem; }
+.modal.mkt-confirm.pay-window {
+  width: 100%; max-width: 34rem; height: 100%; max-height: none; display: flex; flex-direction: column; gap: .45rem;
+  border-width: 2rem 1.1rem; padding: 0;
+}
+.pay-head { flex: none; margin: 0; display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: 0 .4rem; font-size: 1.1rem; color: #f3e8c8; }
+.pay-name { display: inline-flex; align-items: center; gap: .25rem; min-width: 0; }
+.pay-name .gic img { width: 1.4rem; height: 1.4rem; }
+.pay-price { color: #ffe08a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 「스크롤 없음」의 하나뿐인 예외 — 안쪽은 결제사가 그려 칸을 다시 짤 수 없고, iPhone 15에서 제 높이(756px, 카드 칸을 펴면 더)가 판(630px)보다 길다.
+   막으면 [결제] 단추를 못 누른다. 가로는 막는다 */
+.pay-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; background: #fff; border-radius: .4rem; }
+.pay-frame { display: block; width: 100%; height: 100%; border: 0; }
+.pay-window > .btn { flex: none; justify-content: center; }
+/* 패키지 구매 완료 — 장수 둘 */
+.gold-cel-duo { display: flex; justify-content: center; }
+.gold-cel-duo .mkt-portrait { width: 7.5rem; height: 7.5rem; margin: 0 -.5rem; }
+.gold-cel-who { display: flex; justify-content: center; gap: .9rem; flex-wrap: wrap; }
+.gold-cel-who .mkt-offer-who { color: #f6ecd2; font-size: 1.05rem; }
+.gold-cel-who .mkt-offer-who .gr { --gr: 1.56rem; }   /* 1.2 × 1.3 (2026-12-27 기획자) */
+.gold-cel-perks { display: flex; justify-content: center; gap: 1.2rem; flex-wrap: wrap; }
+.gold-cel-perks .mkt-offer-perk { color: #f6ecd2; }
+.gold-cel-perks .mkt-offer-perk > i { color: #e3cfa4; }
+.gold-cel-perks .mkt-offer-perk[data-field="farmActive"] > b { color: #7fe0b4; }
 /* 지정권으로 장수 고르기 — 네 칸 × 두 줄, 쪽 넘김은 꺾쇠 */
 .mkt-pick { width: min(92%, 34rem); }
 .mkt-pick-list { position: relative; margin: 1.1rem 0; }
@@ -8429,7 +8516,7 @@ button.lv-tactic-row.frg-rs-row, .frg-rs-row { flex-direction: row; align-items:
 .gold-cel-got { display: inline-flex; align-items: center; gap: .3rem; font-size: 1.9rem; font-weight: 700; color: #ffe08a;
   text-shadow: 0 2px 6px #000c, 0 0 1.2rem #f0c67488; font-variant-numeric: tabular-nums; }
 .gold-cel-got .gic img { height: 1.9rem; }
-.cel-back .gold-cel [data-field="goldHave"] .gic img { height: 1.1em; vertical-align: -.2em; }
+.cel-back .gold-cel [data-field="goldHave"] .gic img { height: 1.43em; vertical-align: -.35em; }   /* 1.1 × 1.3 (2026-12-27 기획자) */
 /* 금화 상품 카드는 단추다(개발용 지급이 켜졌을 때만 눌린다) — 단추 기본 꼴(글꼴 · 회색 비활성)을 걷는다 */
 button.mkt-pack { font: inherit; color: inherit; background: none; cursor: pointer; }
 button.mkt-pack:disabled { cursor: default; color: inherit; opacity: 1; }

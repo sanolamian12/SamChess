@@ -3,18 +3,20 @@
  *
  * | 길 | 하는 일 | 장부 |
  * |---|---|---|
- * | `GET /pay/config` | 결제를 받는가 · 결제사 · 시험인가(화면이 금화 카드를 켤지) | — |
- * | `POST /pay/order` | 주문 만들기 → 결제창 주소. 금액은 상품 표에서 | 계정 안 바꿈 |
- * | `POST /pay/confirm` | 돌아온 화면이 「내 주문 어떻게 됐나」 — 결제사에 직접 물어 지급 | 금화 |
+ * | `GET /pay/config` | 결제를 받는가 · 결제사 · 시험인가 · 공개용 키(화면이 금화 카드를 켤지 · 결제창을 그릴 때) | — |
+ * | `POST /pay/order` | 주문 만들기 → 게임 안 결제창(`clientSecret` · 가짜면 `frame`). 금액은 상품 표에서 | 계정 안 바꿈 |
+ * | `POST /pay/confirm` | 결제창이 끝난 화면이 「내 주문 어떻게 됐나」 — 결제사에 직접 물어 지급 | 금화 |
+ * | `POST /pay/close` | 결제창의 [닫기] — 결제사에서 창을 닫아 곧바로 다시 살 수 있게. 그 순간 결제됐으면 지급 | 금화 |
  * | `POST /pay/webhook/:provider` | 결제사의 알림 — 서명 확인 → 결제사에 다시 물어 지급 | 금화 |
  * | `GET · POST /pay/fake/:orderId` | 가짜 결제창(개발 — 가짜 결제사일 때만) | 계정 안 바꿈 |
  *
  * **결제에는 로컬 폴백이 없다** — 화면은 서버에 못 닿으면 단추를 막고 말한다. **확정 · 웹훅은 점검 · 버거움 중에도 받는다**(돈이 이미 빠진
  * 사람을 돌려보내지 않는다 — `overload.ts`의 층 4). 새 주문만 점검 30분 전부터 막는다.
- * 돌아온 사람을 입장 대기열에서 빼 줄 필요는 없다 — Stripe Checkout은 결제창에서 이미 돈을 받고 돌아오며, 화면이 늦게 와도 웹훅이 지급한다.
+ * 결제창은 게임 안에 뜬다(2026-12-27) — 페이지를 안 떠나므로 돌아올 주소도 없다. 화면이 꺼져도 웹훅이 지급한다.
  */
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { PRODUCTS, STARTER_ORDER_HOLD_MINUTES, canBuyProduct, maintenanceGate, onSale, productById } from '@samchess/meta';
+import type { ReasonParams } from '@samchess/meta';
 import { verifyToken } from '../auth.ts';
 import { outagesNow } from '../maintenance.ts';
 import { activeProvider, isFake } from './config.ts';
@@ -23,11 +25,11 @@ import { settleOrder } from './grant.ts';
 import { getProfile } from '../profileStore.ts';
 import { sendPassClose } from '../passCloseMail.ts';
 import type { SettleOutcome } from './grant.ts';
-import { clearOpenOrders } from './openOrders.ts';
+import { clearOpenOrders, closeOrder } from './openOrders.ts';
 import { failOrder, insertOrder, readOrder, readOrderByTx, recordPayEvent, setTxId } from './orders.ts';
 import { ProviderUnavailable } from './provider.ts';
 
-const refuse = (reply: FastifyReply, code: string, reason: string, params?: Record<string, number>) =>
+const refuse = (reply: FastifyReply, code: string, reason: string, params?: ReasonParams) =>
   reply.code(400).send({ error: reason, code, ...(params ? { params } : {}) });
 
 /** 확정 · 웹훅의 응답 — 화면이 읽는 모양 */
@@ -42,17 +44,10 @@ function outcomeBody(o: SettleOutcome): Record<string, unknown> {
   }
 }
 
-/** 화면이 돌아올 주소 — 운영은 정해 둔 게임 주소, 개발은 요청을 보낸 화면 */
-function webOrigin(origin: string | undefined): string | null {
-  const fixed = process.env['SAMCHESS_WEB_ORIGIN'];
-  if (fixed) return fixed.replace(/\/$/, '');
-  return origin && /^https?:\/\/[^/]+$/.test(origin) ? origin : null;
-}
-
 export function registerPayRoutes(root: FastifyInstance): void {
   root.get('/pay/config', async () => {
     const p = activeProvider();
-    return { enabled: p !== null, provider: p?.id ?? null, test: p?.test ?? false, products: PRODUCTS.filter((x) => onSale(x)).map((x) => x.id) };
+    return { enabled: p !== null, provider: p?.id ?? null, test: p?.test ?? false, publicKey: p?.publicKey ?? null, products: PRODUCTS.filter((x) => onSale(x)).map((x) => x.id) };
   });
 
   root.post('/pay/order', async (req, reply) => {
@@ -65,12 +60,10 @@ export function registerPayRoutes(root: FastifyInstance): void {
     if (!provider) return refuse(reply, 'pay.unavailable', '지금은 결제할 수 없습니다');
     const gate = maintenanceGate(outagesNow(), Date.now());
     if (!gate.ok) return refuse(reply, 'pay.maintenance', '곧 점검이 있어 지금은 결제할 수 없습니다', { min: Number(gate.params?.['min'] ?? 0) });
-    const origin = webOrigin(req.headers.origin);
-    if (!origin) return reply.code(400).send({ error: 'origin' });
 
-    // 명장 초빙은 계정당 한 번(2026-12-20) · 출정록은 시즌마다 한 번 — 결제창을 열기 전에 막는다. 닫고 온 앞 결제창은 결제사에서 닫고
+    // 스타트업 패키지는 묶음마다 한 번 · 녹봉은 남아 있는 동안 한 장 · 출정록은 시즌마다 한 번 — 결제창을 열기 전에 막는다. 닫고 온 앞 결제창은 결제사에서 닫고
     // 새로 연다(2026-12-26, `openOrders.ts`). 보조일 뿐이다 — 그래도 둘이 다 결제되면 두 번째 지급이 거절되어 `failed once`(`grant.ts`)
-    const once = product.kind === 'starter' || product.kind === 'pass';
+    const once = product.kind === 'starter' || product.kind === 'stipend' || product.kind === 'pass';
     const cleared = !once || await clearOpenOrders(user.uid, product.kind, provider);
     // 지난 시즌의 못 받은 유료 칸이 남아 있으면 먼저 보낸다(`passCloseMail.ts`) — 새 패스가 그 기록을 덮는다
     if (product.kind === 'pass') await sendPassClose(user.uid, Date.now());
@@ -78,7 +71,7 @@ export function registerPayRoutes(root: FastifyInstance): void {
     const profile = await getProfile(user.uid);
     if (!profile) return reply.code(404).send({ error: 'no profile' });
     const can = canBuyProduct(profile, product, Date.now());
-    if (!can.ok) return refuse(reply, can.code ?? 'pay.notOnSale', can.reason);
+    if (!can.ok) return refuse(reply, can.code ?? 'pay.notOnSale', can.reason, can.params);
     if (!cleared) {
       return product.kind === 'pass'
         ? refuse(reply, 'pay.passOpen', '결제를 마치지 않은 출정록 주문이 있습니다. 30분 뒤에 다시 해 주세요', { min: STARTER_ORDER_HOLD_MINUTES })
@@ -86,14 +79,12 @@ export function registerPayRoutes(root: FastifyInstance): void {
     }
     const order = await insertOrder(user.uid, product, provider);
     if (!order) return refuse(reply, 'pay.tooMany', '결제를 마치지 않은 주문이 많습니다. 잠시 뒤에 다시 해 주세요');
-    const q = `order=${encodeURIComponent(order.order_id)}`;
     const self = `${req.protocol}://${req.headers.host ?? 'localhost'}`;
     try {
-      const { txId, url } = await provider.checkout(order, { success: `${origin}/?pay=ok&${q}`, cancel: `${origin}/?pay=cancel&${q}`, self },
-        typeof b.locale === 'string' ? b.locale : null);
+      const { txId, window } = await provider.checkout(order, self, typeof b.locale === 'string' ? b.locale : null);
       await setTxId(order.order_id, txId);
       await recordPayEvent({ provider: provider.id, eventId: null, orderId: order.order_id, kind: 'checkout', body: { txId }, outcome: 'created' });
-      return { orderId: order.order_id, url };
+      return { orderId: order.order_id, ...window };
     } catch (e) {
       if (!(e instanceof ProviderUnavailable)) throw e;
       req.log.error(e, `[pay] 결제창을 못 만들었다 — ${order.order_id}`);
@@ -125,6 +116,18 @@ export function registerPayRoutes(root: FastifyInstance): void {
     const out = await settleOrder(order, paid);
     await recordPayEvent({ provider: provider.id, eventId: null, orderId: order.order_id, kind: 'confirm', body: paid.raw, outcome: out.kind });
     return outcomeBody(out);
+  });
+
+  /** 결제창의 [닫기] — 이미 끝난 주문이면 그 결말을 그대로 돌려준다(멱등) */
+  root.post('/pay/close', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const orderId = (req.body as { order?: unknown } | null)?.order;
+    const order = typeof orderId === 'string' ? await readOrder(orderId) : null;
+    if (!order || order.uid !== user.uid) return reply.code(404).send({ error: 'no order' });
+    if (order.status === 'granted') return outcomeBody({ kind: 'already', profile: await getProfile(user.uid), gold: order.gold });
+    if (order.status !== 'created') return outcomeBody({ kind: 'failed', code: order.fail_code ?? 'failed' });
+    return outcomeBody(await closeOrder(order, activeProvider()));
   });
 
   // 웹훅 — 서명을 몸통 **원문**으로 확인해야 해서 JSON 파서를 이 범위에서만 「글자 그대로」로 바꾼다
@@ -171,9 +174,9 @@ export function registerPayRoutes(root: FastifyInstance): void {
     const id = (req.params as { orderId: string }).orderId;
     const b = (req.body ?? {}) as { action?: unknown; amount?: unknown };
     const amount = typeof b.amount === 'number' && Number.isInteger(b.amount) ? b.amount : undefined;
-    const redirect = b.action === 'pay' ? p.pay(id, amount) : b.action === 'fail' ? p.fail(id) : p.cancelUrl(id);
-    if (!redirect) return reply.code(409).send({ error: '이미 끝난 결제창이다' });
-    return { redirect };
+    const done = b.action === 'pay' ? p.pay(id, amount) : b.action === 'fail' && p.fail(id);
+    if (!done) return reply.code(409).send({ error: '이미 끝난 결제창이다' });
+    return { done };
   });
 }
 

@@ -12,6 +12,7 @@
 import type { BuildingId, SkinId } from '@samchess/data';
 import type { GuideProgress } from './guide.ts';
 import type { Milestones } from './milestone.ts';
+import type { PackId } from './packs.ts';
 import type {
   DefensePolicy, DefenseStance, GameAiStyle, Grade, InjuryHit, Intent, OfficerId, PieceType, PolicyRoute, RosterEntry, SkillRule, TacticId, TacticRule, UnitId, Vec2, Wounds,
 } from '@samchess/rules';
@@ -398,13 +399,8 @@ export interface PlayerProfile {
    * `passes`는 산 30일권 수(관리자 화면). 없으면 한 번도 안 샀다. **서버 소유다** — 결제 확정만 늘린다.
    */
   stipend?: StipendState;
-  /** **명장 초빙을 받은 시각** (2026-12-20, 결정 11 · 25) — 계정당 한 번. **서버 소유다** */
-  starterAt?: number;
-  /**
-   * **지정권** — 등급마다 남은 수. 쓰면 그 등급의 장수를 골라 카드 한 장(`POST /market/pick`). 명장 초빙이 A 둘을 준다.
-   * **서버 소유다** — 결제 · 지정만 바꾼다.
-   */
-  pickTickets?: Partial<Record<Grade, number>>;
+  /** **산 스타트업 패키지** (2026-12-27, `packs.ts`) — 묶음 id → 산 시각. 묶음마다 계정당 한 번. **서버 소유다** — 결제 확정만 적는다 */
+  packs?: Partial<Record<PackId, number>>;
   /**
    * **시즌 패스 「출정록」** (2026-12-26, 수익 모델 ⑥ — `pass.ts` · `passScore.ts`) — 이번 시즌의 점수 · 받은 칸 · 산 시각. 시즌이 바뀌면
    * 새로 시작한다. 없으면 이번 시즌에 아무것도 안 했다. **서버 소유다** — 정산 · 칸 받기 · 구매만 바꾼다.

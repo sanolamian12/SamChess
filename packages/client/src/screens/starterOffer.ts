@@ -1,5 +1,5 @@
 /**
- * 내관의 명장 초빙 권유는 **하루(UTC) 한 번** (2026-12-25 수익 모델 결정 32 — 결정 30의 「들를 때마다」를 갈음).
+ * 내관의 스타트업 패키지 권유(옛 명장 초빙)는 **하루(UTC) 한 번** (2026-12-25 수익 모델 결정 32 — 결정 30의 「들를 때마다」를 갈음).
  *
  * 날은 meta의 `gameDay()` 하나로 자른다(도적떼 · 하루 첫 승리 · 녹봉 우편과 같은 날). 「오늘 이미 권했다」는
  * **이 기기의 저장소**에 계정마다 적는다 — 서버 쓰기를 늘리지 않으려고다(권유는 화면의 말 한 마디라 정본이 필요 없고,
@@ -18,7 +18,7 @@ export const starterOfferKey = (account: string): string => `samchess.starterOff
 
 /**
  * 오늘 권해도 되는가 — 되면 오늘을 적고 `true`. 같은 날 두 번째부터는 `false`.
- * 권할 조건(S · A가 모자람 · 아직 안 받음)은 부르는 쪽이 먼저 본다 — 조건이 안 서는 날에는 부르지 않아야 그날이 헛되이 안 쓰인다
+ * 권할 조건(S · A가 모자람 · 남은 묶음이 있음)은 부르는 쪽이 먼저 본다 — 조건이 안 서는 날에는 부르지 않아야 그날이 헛되이 안 쓰인다
  */
 export function takeStarterOffer(store: DayStore, account: string, nowMs: number): boolean {
   const key = starterOfferKey(account);

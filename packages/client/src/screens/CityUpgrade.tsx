@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, pendingGuide, starterTaken, upgradeCost, upgradeOfficerNeeds, upgradePickCount,
+  applyCityUpgrade, buildingLevel, buildingRows, canUpgradeCity, forcedUpgradePicks, MAX_CITY_LEVEL, PACK_IDS, packTaken, pendingGuide, upgradeCost, upgradeOfficerNeeds, upgradePickCount,
 } from '@samchess/meta';
 import type { BuildingRow, PlayerProfile } from '@samchess/meta';
 import { buildingById } from '@samchess/data';
@@ -60,12 +60,12 @@ export function CityUpgrade({ profile, onChange, cue, onModal }: {
   const cost = upgradeCost(profile.cityLevel);
   const can = canUpgradeCity(profile);
   /**
-   * S · A 조건이 막혔고 명장 초빙을 아직 안 받았다 — 내관이 권한다(2026-12-20, 수익 모델 결정 11 · ⑤ — 보통 Lv5 → 6).
+   * S · A 조건이 막혔고 스타트업 패키지가 남아 있다 — 내관이 권한다(2026-12-20, 수익 모델 결정 11 · ⑤ — 보통 Lv5 → 6).
    * 판 위 안내 줄을 새로 만들지 않고 말풍선(`Say`)으로, **하루(UTC) 한 번**(2026-12-25 결정 32 — `starterOffer.ts`, 이 기기의 저장소).
    * 조건이 처음 서는 순간 그날을 쓴다 — 한 번 정하면 이 화면이 떠 있는 동안은 그대로(다시 그릴 때마다 묻지 않는다)
    */
   const top = upgradeOfficerNeeds(profile)?.top;
-  const offerStarter = !!top && top.need > 0 && top.have < top.need && !starterTaken(profile);
+  const offerStarter = !!top && top.need > 0 && top.have < top.need && PACK_IDS.some((id) => !packTaken(profile, id));
   const offerToday = useRef<boolean | null>(null);
   if (offerStarter && offerToday.current === null) {
     offerToday.current = takeStarterOffer(browserDayStore, currentSession()?.uid ?? profile.cityName, Date.now());

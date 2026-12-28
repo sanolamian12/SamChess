@@ -9,8 +9,11 @@ import {
   onSale, paymentMismatch, productById, unexpectedIncreases,
 } from '../src/index.ts';
 import type { Product } from '../src/index.ts';
-import { STARTER_GOLD, STIPEND_GOLD_NOW, STIPEND_MS, canBuyProduct } from '../src/index.ts';
+import { PACK_GOLD, PACK_IDS, PACK_MATERIALS, STIPEND_GOLD_NOW, STIPEND_MS, canBuyProduct, goldBonusPct, migrateProfile, packOfficers, poolCap, poolSeatsFree } from '../src/index.ts';
+import { newInstance } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
+import { OFFICERS, officerById } from '@samchess/data';
+import type { OfficerId } from '@samchess/rules';
 
 /** 지급 — 받았으면 계정, 거절이면 던진다(시험의 편의) */
 const granted = (p: PlayerProfile, id: string, at: number): PlayerProfile => {
@@ -40,10 +43,22 @@ describe('상품 표', () => {
       [[35, 'USD', 199], [60, 'USD', 329], [130, 'USD', 699], [280, 'USD', 1_399], [450, 'USD', 2_099], [800, 'USD', 3_499]]);
   });
 
-  it('녹봉 30일권 US$4.99 · 명장 초빙 US$1.99 (결정 24 · 25) — 표의 금화는 규칙 상수와 같다', () => {
-    const s = productById('stipend30')!, st = productById('starter')!;
+  it('녹봉 30일권 US$4.99 · 스타트업 패키지 셋(2026-12-27) — 표의 금화는 규칙 상수와 같다', () => {
+    const s = productById('stipend30')!;
     assert.deepEqual([s.kind, s.price.currency, s.price.amount, s.gold], ['stipend', 'USD', 499, STIPEND_GOLD_NOW]);
-    assert.deepEqual([st.kind, st.price.currency, st.price.amount, st.gold], ['starter', 'USD', 199, STARTER_GOLD]);
+    assert.deepEqual(PRODUCTS.filter((p) => p.kind === 'starter').map((p) => [p.id, p.price.amount, p.gold]),
+      [['packHahu', 399, PACK_GOLD], ['packSama', 299, PACK_GOLD], ['packWonso', 299, PACK_GOLD]]);
+    assert.deepEqual(PRODUCTS.filter((p) => p.kind === 'starter').map((p) => p.id), PACK_IDS, '상품 표와 묶음 표가 같은 셋');
+  });
+
+  it('묶음의 장수 — 기획자가 정한 여섯, 등급까지', () => {
+    const of = (id: typeof PACK_IDS[number]) => packOfficers(id).map((o) => `${officerById.get(o)!.name}${officerById.get(o)!.grade}`);
+    assert.deepEqual(PACK_IDS.map(of), [['하후돈S', '하후연A'], ['사마사A', '사마소A'], ['안량A', '문추A']]);
+  });
+
+  it('금화 카드의 「+N%」 — 가장 작은 것에 견주어, 부풀리지 않는다', () => {
+    assert.deepEqual(PRODUCTS.filter((p) => p.kind === 'gold').map((p) => goldBonusPct(p)), [0, 3, 5, 13, 21, 29]);
+    assert.equal(goldBonusPct(productById('stipend30')!), 0);
   });
 
   it('많이 살수록 냥당 싸다 — 금화 꾸러미 표 전체(결정 32)', () => {
@@ -59,7 +74,7 @@ describe('상품 표', () => {
     }
   });
 
-  it('지금 파는 것은 금화 · 녹봉 · 명장 초빙 — 패스(결정 17, US$6.99) — 의상은 자리만', () => {
+  it('지금 파는 것은 금화 · 녹봉 · 스타트업 패키지 — 패스(결정 17, US$6.99) — 의상은 자리만', () => {
     assert.deepEqual(ON_SALE_KINDS, ['gold', 'stipend', 'starter', 'pass']);
     assert.ok(PRODUCTS.every((p) => onSale(p)));
     assert.equal(onSale(productById('없는상품')), false);
@@ -90,20 +105,61 @@ describe('지급', () => {
     const b = granted(a, 'stipend30', T0 + DAY);
     assert.equal(b.stipend?.until, T0 + 2 * STIPEND_MS, '남은 29일 뒤에 30일');
     assert.equal(b.stipend?.passes, 2);
+    // 끝나기 3일 전부터 다시 산다 — 그 전에는 막힌다 (2026-12-28 기획자)
+    const s = productById('stipend30')!;
+    const no = canBuyProduct(a, s, T0 + 27 * DAY - 1);
+    assert.deepEqual([no.ok, !no.ok && no.code, !no.ok && no.params?.['n']], [false, 'pay.stipendActive', 4]);
+    assert.equal(canBuyProduct(a, s, T0 + 27 * DAY).ok, true, '딱 3일 전');
+    assert.equal(canBuyProduct(a, s, T0 + STIPEND_MS).ok, true, '끝난 뒤');
+    // 이틀 남기고 미리 사면 지금 녹봉이 끝난 뒤에 30일 — 남은 이틀은 안 사라지고, 산 뒤에는 다시 막힌다
+    const early = granted(a, 'stipend30', T0 + 28 * DAY);
+    assert.equal(early.stipend?.until, T0 + 2 * STIPEND_MS);
+    assert.equal(canBuyProduct(early, s, T0 + 28 * DAY).ok, false);
+    assert.equal(canBuyProduct(early, s, T0 + 57 * DAY).ok, true);
+    assert.equal(canBuyProduct(p, s, T0).ok, true, '처음');
   });
 
-  it('명장 초빙 — 지정권 A 2 · 금화 30 · 자재 20, 두 번째는 사기 전에 막고 지급에서도 거절(once)', () => {
-    const p = createProfile('결제', 1);
-    const starter = productById('starter')!;
-    assert.equal(canBuyProduct(p, starter, T0).ok, true);
-    const a = granted(p, 'starter', T0);
-    assert.deepEqual(ledgerDelta(ledgerValues(p), ledgerValues(a)), { gold: 30, materials: 20, 'ticket.A': 2 });
-    assert.equal(a.starterAt, T0);
-    const no = canBuyProduct(a, starter, T0);
-    assert.equal(no.ok, false);
+  it('스타트업 패키지 — 고정된 장수 둘 · 금화 · 자재, 묶음마다 한 번(once)', () => {
+    let p = createProfile('결제', 1);
+    for (const o of packOfficers('packHahu')) { const roster = { ...p.roster }; delete roster[o]; p = { ...p, roster }; }
+    const pack = productById('packHahu')!;
+    assert.equal(canBuyProduct(p, pack, T0).ok, true);
+    const a = granted(p, 'packHahu', T0);
+    assert.equal(a.gold, p.gold + PACK_GOLD);
+    assert.equal(a.materials, p.materials + PACK_MATERIALS);
+    for (const o of packOfficers('packHahu')) assert.equal(a.roster[o]?.level, 1, `${o}가 궁궐에 든다`);
+    assert.deepEqual(a.packs, { packHahu: T0 });
+    const no = canBuyProduct(a, pack, T0);
     assert.equal(!no.ok && no.code, 'pay.once');
-    assert.deepEqual(grantProduct(a, starter, T0 + 1, { orderedAt: T0 }), { ok: false, code: 'once' });
-    assert.equal(canBuyProduct(a, productById('stipend30')!, T0).ok, true, '녹봉은 몇 번이고');
+    assert.deepEqual(grantProduct(a, pack, T0 + 1, { orderedAt: T0 }), { ok: false, code: 'once' });
+    // 다른 묶음은 산다 — 그리고 되접기를 지나도 남는다(버려지면 또 살 수 있다)
+    const b = granted(a, 'packSama', T0 + 5);
+    assert.deepEqual(migrateProfile(JSON.parse(JSON.stringify(b)))!.packs, { packHahu: T0, packSama: T0 + 5 });
+    assert.deepEqual(unexpectedIncreases(ledgerDelta(ledgerValues(p), ledgerValues(b))!, ACTION_SOURCES['POST /pay/confirm']!), [], '장부 징후 없음');
+  });
+
+  it('스타트업 패키지 — 이미 거느린 장수면 카드 한 장', () => {
+    const [first] = packOfficers('packWonso');
+    const base = createProfile('결제', 1);
+    const p = { ...base, roster: { ...base.roster, [first!]: newInstance(first!) } };
+    const a = granted(p, 'packWonso', T0);
+    assert.equal((a.cards[first!] ?? 0) - (p.cards[first!] ?? 0), 1);
+  });
+
+  it('스타트업 패키지 — 궁궐 자리가 모자라면 사기 전에 막고, 결제한 뒤에 찼으면 거절하지 않고 우편으로 ★', () => {
+    const mine = new Set<string>(packOfficers('packHahu'));
+    const base = createProfile('결제', 1);
+    const roster: typeof base.roster = {};
+    for (const o of OFFICERS.filter((x) => !mine.has(x.id)).slice(0, poolCap(base) - 1)) roster[o.id as OfficerId] = newInstance(o.id as OfficerId);
+    const p = { ...base, roster };
+    assert.equal(poolSeatsFree(p), 1);
+    const no = canBuyProduct(p, productById('packHahu')!, T0);
+    assert.deepEqual([!no.ok && no.code, !no.ok && no.params], ['market.recruit.noSeat', { free: 1, need: 2 }]);
+    const g = grantProduct(p, productById('packHahu')!, T0, { orderedAt: T0 });
+    assert.ok(g.ok);
+    assert.deepEqual(g.mailed, ['ha-hu-yeon'], '한 자리에는 앞의 장수가 들고, 못 든 장수는 우편으로');
+    assert.ok(g.profile.roster['ha-hu-don' as OfficerId]);
+    assert.equal(g.profile.gold, p.gold + PACK_GOLD);
   });
 
   it('장부 — 금화는 결제 확정 · 웹훅으로만 늘 수 있고, 주문 만들기는 아무것도 못 늘린다', () => {
@@ -115,13 +171,10 @@ describe('지급', () => {
     // 결제 길이 그 상품들이 안 주는 것(장수 레벨 · 도시 레벨)을 늘리면 징후다. 카드 · 아이템은 패스를 산 순간 닿은 유료 칸이 준다(2026-12-26)
     assert.deepEqual(unexpectedIncreases({ 'level.jo-un': 1, cityLevel: 1 }, ACTION_SOURCES['POST /pay/confirm']!), ['level', 'cityLevel']);
     assert.deepEqual(unexpectedIncreases({ 'pass.2027-samguk': 1, 'market.maek-bow': 1, 'cards.jo-un': 1 }, ACTION_SOURCES['POST /pay/confirm']!), []);
-    assert.deepEqual(unexpectedIncreases({ materials: 20, 'ticket.A': 2 }, ACTION_SOURCES['POST /pay/confirm']!), []);
     // 녹봉 — 산 순간 군량을 상한까지(결정 32). 주문 만들기 · 가짜 결제창은 못 늘린다
     assert.deepEqual(unexpectedIncreases({ gold: 30, grain: 80 }, ACTION_SOURCES['POST /pay/confirm']!), []);
     assert.deepEqual(unexpectedIncreases({ gold: 30, grain: 80 }, ACTION_SOURCES['POST /pay/webhook/:provider']!), []);
     assert.deepEqual(unexpectedIncreases({ grain: 80 }, ACTION_SOURCES['POST /pay/order']!), ['grain']);
-    assert.deepEqual(unexpectedIncreases({ 'cards.jo-un': 1 }, ACTION_SOURCES['POST /market/pick']!), []);
-    assert.deepEqual(unexpectedIncreases({ 'ticket.A': 1 }, ACTION_SOURCES['POST /market/pick']!), ['ticket']);
   });
 });
 

@@ -117,9 +117,9 @@ try {
   await page.waitForTimeout(400);
   await shot('buy', '[data-modal="passBuy"] .modal');
   if (process.env['PAY'] === 'usd') {
-    // 달러 — 가짜 결제사의 결제창으로 나갔다가 출정록으로 돌아온다(장터가 아니라)
+    // 달러 — 출정록 위에 뜨는 가짜 결제사의 결제창
     await page.click('[data-action="passBuyDollar"]');
-    await page.click('[data-action="fakePay"]', { timeout: 20_000 });
+    await page.frameLocator('.pay-frame').locator('[data-action="fakePay"]').click({ timeout: 20_000 });   // 게임 안 결제창(2026-12-27)
   } else await page.click('[data-action="passBuyGold"]');
   await celebrate('bought');
   const after = (await getProfile(uid))!;

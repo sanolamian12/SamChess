@@ -220,19 +220,18 @@ try {
   // (서버는 `npm run smoke:pay`, 화면의 「구매 완료」는 `tools/celebrate_gallery.ts`가 돌아온 길로 띄운다). 여기서는 카드가 상품 표 그대로인지만
   step('금화 충전 — 상품 카드 여섯이 상품 표(meta PRODUCTS) 그대로, 결제를 받는 서버면 눌린다');
   await page.click('[data-action="openGold"]');
-  await page.waitForSelector('.mkt-pack[data-pack="0"]', { timeout: 5_000 });
-  const packs = await page.$$eval('.mkt-pack[data-product]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
+  await page.waitForSelector('.mkt-pack[data-pack="0"]', { timeout: 5_000, state: 'attached' });
+  const packs = await page.$$eval('.mkt-pack[data-pack]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
   // USD 센트 — 값은 상품 표에서 읽는다(다시 적으면 표만 고쳤을 때 여기가 낡는다, 결정 32)
   const want = PRODUCTS.filter((p) => p.kind === 'gold').map((p) => `${p.id}:${p.price.amount}`).join(' ');
   if (packs.join(' ') !== want) fail(`금화 카드 — ${packs.join(' ')} (표: ${want})`);
   ok(`금화 카드 여섯 — ${(await page.isEnabled('.mkt-pack[data-pack="0"]')) ? '결제를 받는 서버(눌린다)' : '결제를 안 받는 서버(꺼짐)'}`);
-  // 둘째 쪽 — 녹봉 · 명장 초빙(2026-12-20 ④⑤)
-  await page.click('.mkt-charge .page-arrow[data-dir="next"]');
+  // 쪽 셋을 겹쳐 그린다(2026-12-27) — 앞 두 쪽이 녹봉 · 패키지 셋
   await page.waitForSelector('.mkt-offer[data-product="stipend30"]', { timeout: 5_000 });
   const offers = await page.$$eval('.mkt-offer[data-product]', (bs) => bs.map((b) => `${b.getAttribute('data-product')}:${b.getAttribute('data-amount')}`));
-  if (offers.join(' ') !== 'stipend30:499 starter:199') fail(`녹봉 · 명장 초빙 카드 — ${offers.join(' ')}`);
+  if (offers.join(' ') !== 'stipend30:499 packHahu:399 packSama:299 packWonso:299') fail(`녹봉 · 패키지 칸 — ${offers.join(' ')}`);
   await shot('gold-offers');
-  ok('둘째 쪽 — 녹봉 US$4.99 · 명장 초빙 US$1.99');
+  ok('앞 두 쪽 — 녹봉 US$4.99 · 하후 형제 US$3.99 · 사마 형제 · 원소의 팔 US$2.99');
   await page.click('[data-action="backHome"]');
   await page.waitForSelector('[data-banner="goods"]', { timeout: 5_000 });
 

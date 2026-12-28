@@ -90,9 +90,7 @@ import type { RuinsDone } from './RuinsBattleScreen.tsx';
 import { CityScreen } from './CityScreen.tsx';
 import { RankingScreen } from './RankingScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
-import { payReturnScreen, takePayReturn } from '../meta/pay.ts';
 import { syncDevSeason } from '../meta/pass.ts';
-import type { PayReturn } from '../meta/pay.ts';
 import { OfficerListScreen } from './OfficerListScreen.tsx';
 import { SortieScreen } from './SortieScreen.tsx';
 import { SquadListScreen } from './SquadListScreen.tsx';
@@ -186,9 +184,9 @@ export type Screen =
   | { name: 'ranking'; from: 'city' | 'main' }
   /** 랭킹 한 분야 — 전투 · 도시화 · 컬렉션 (2026-11-20) */
   /** `pay` — 결제창에서 돌아왔다(2026-12-20) — 금화 충전 판으로 열고 그 주문을 확정한다 */
-  | { name: 'market'; pay?: PayReturn }
+  | { name: 'market' }
   /** 출정록 — 시즌 패스. 메인의 인장 · 이벤트 창에서 (2026-12-26). `pay`는 장터와 같다 */
-  | { name: 'pass'; pay?: PayReturn }
+  | { name: 'pass' }
   /** `officer`가 있으면 그 장수의 카드를 연 채로 들어온다 — 장터 초심의 서의 [궁궐로 이동] (2026-09-25) */
   | { name: 'officers'; officer?: OfficerId }
   | { name: 'squads' }
@@ -351,8 +349,6 @@ export function App(): React.JSX.Element {
   // 한 마디 안내(`Say`)의 옷 — 계정을 안 받는 화면(장수 카드 · 로그인)도 지금 도시 레벨의 내관이 선다
   if (profile) setSayLevel(rankLevel(profile));
   const [screen, setScreen] = useState<Screen>({ name: 'title' });
-  /** 결제창에서 돌아온 길(`?pay=…&order=…`) — 켜질 때 한 번 집어 주소에서 지운다. 들어온 뒤 메인 대신 장터 금화 판으로 간다 (2026-12-20) */
-  const payBack = useRef(takePayReturn());
   // 한 마디 안내는 한 건물 안에서 한 번 — 건물이 바뀌면(메인으로 나가면) 다시 선다(2026-11-23 기획자)
   setSayVisit(sayVisitOf(screen));
   // 순위도 한 건물에 한 번 — 대자보 안을 오가는 동안은 받아 둔 값을 쓴다(2026-12-09 기획자)
@@ -622,9 +618,7 @@ export function App(): React.JSX.Element {
         const resuming = fightingAi(p) !== null || readOnlineResume()?.uid === currentSession()?.uid;
         setSky((s) => s && { ...s, to: resuming ? 'none' : mainBackdrop(band, hasEmperor(p)) });
         return covered.then(() => {
-          const pay = payBack.current;
-          payBack.current = null;
-          setScreen(!pay ? { name: 'main' } : payReturnScreen(pay) === 'pass' ? { name: 'pass', pay } : { name: 'market', pay });
+          setScreen({ name: 'main' });
           if (!resumeAiBattle(p)) rejoinOnline();
         });
       }
@@ -1157,14 +1151,12 @@ export function App(): React.JSX.Element {
           profile={profile}
           onBack={() => goMain()}
           onChange={setProfile}
-          payReturn={screen.pay ?? null}
         />
       ) : screen.name === 'pass' ? (
         <PassScreen
           profile={profile}
           onBack={() => setScreen({ name: 'main' })}
           onChange={setProfile}
-          payReturn={screen.pay ?? null}
         />
       ) : screen.name === 'city' ? (
         <CityScreen

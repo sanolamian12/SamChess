@@ -46,6 +46,7 @@ import { readJungwon, readJungwonParty } from './camp.ts';
 import { readGuide } from './guide.ts';
 import { readGuideGifts } from './guideGift.ts';
 import { readMilestones } from './milestone.ts';
+import { PACK_IDS } from './packs.ts';
 import { PIECE_TYPES } from './roster.ts';
 import { SQUAD_SLOTS, slotOf } from './squads.ts';
 import { normalizePolicy } from './garrisonPolicy.ts';
@@ -182,15 +183,14 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   const free = readFreeResets(raw.freeResets);
   if (free) profile.freeResets = free;
   if (typeof raw.dailyWinDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyWinDay)) profile.dailyWinDay = raw.dailyWinDay;
-  // 가입 시각 · 매월 채움 · 녹봉 · 명장 초빙 · 지정권(2026-12-20, `stipend.ts`) — **여기 없으면 읽을 때마다 버려져** 녹봉이 사라지고
-  // 개간기 · 명장 초빙이 다시 열린다
+  // 가입 시각 · 매월 채움 · 녹봉 · 산 패키지(2026-12-20 · 12-27) — **여기 없으면 읽을 때마다 버려져** 녹봉이 사라지고
+  // 개간기 · 한 번만 사는 패키지가 다시 열린다. 옛 명장 초빙의 `starterAt` · `pickTickets`는 걷었다(배포 전)
   if (Number.isSafeInteger(raw.joinedAt) && (raw.joinedAt as number) > 0) profile.joinedAt = raw.joinedAt as number;
   if (typeof raw.refillMonth === 'string' && /^\d{4}-\d{2}$/.test(raw.refillMonth)) profile.refillMonth = raw.refillMonth;
   const stipend = readStipend(raw.stipend);
   if (stipend) profile.stipend = stipend;
-  if (Number.isSafeInteger(raw.starterAt) && (raw.starterAt as number) > 0) profile.starterAt = raw.starterAt as number;
-  const tickets = readPickTickets(raw.pickTickets);
-  if (tickets) profile.pickTickets = tickets;
+  const packs = readPacks(raw.packs);
+  if (packs) profile.packs = packs;
   // 출정록 · 시대 카드 지정권 · 의상(2026-12-26, `pass.ts`) — **여기 없으면 읽을 때마다 버려져** 산 패스가 사라지고 받은 칸을 또 받는다
   const pass = readPass(raw.pass);
   if (pass) profile.pass = pass;
@@ -1098,12 +1098,12 @@ function readStipend(raw: unknown): PlayerProfile['stipend'] {
   };
 }
 
-/** 지정권 — 아는 등급의 양의 정수만 */
-function readPickTickets(raw: unknown): PlayerProfile['pickTickets'] {
+/** 산 스타트업 패키지 — 아는 묶음의 시각만 */
+function readPacks(raw: unknown): PlayerProfile['packs'] {
   if (typeof raw !== 'object' || raw === null) return undefined;
   const r = raw as Record<string, unknown>;
-  const out: NonNullable<PlayerProfile['pickTickets']> = {};
-  for (const g of ['S', 'A', 'B', 'C', 'D', 'E'] as const) if (Number.isSafeInteger(r[g]) && (r[g] as number) > 0) out[g] = r[g] as number;
+  const out: NonNullable<PlayerProfile['packs']> = {};
+  for (const id of PACK_IDS) if (Number.isSafeInteger(r[id]) && (r[id] as number) > 0) out[id] = r[id] as number;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

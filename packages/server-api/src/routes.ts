@@ -665,17 +665,6 @@ export function registerRoutes(app: FastifyInstance): void {
     return r.profile;
   });
 
-  /** 지정권 쓰기 (2026-12-20, 명장 초빙) — 고른 장수의 카드 한 장. 처음 얻는 장수면 궁궐로(빈자리가 없으면 `officer.noSeat`) */
-  app.post('/market/pick', async (req, reply) => {
-    const user = await verifyToken(req.headers.authorization);
-    if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = req.body as Partial<{ officer: string }>;
-    if (typeof b.officer !== 'string' || !officerById.has(b.officer as OfficerId)) return reply.code(400).send({ error: 'invalid body' });
-    const r = await applyAccountAction(user.uid, { kind: 'pickCard', officer: b.officer as OfficerId });
-    if (!r.ok) return reply.code(r.status).send(refusal(r));
-    return r.profile;
-  });
-
   // ── 출정록 (2026-12-26, meta `pass.ts`) ──
   const passRoute = async (uid: string, action: PassAction, reply: FastifyReply): Promise<unknown> => {
     // 지난 시즌의 못 받은 유료 칸이 남아 있으면 먼저 보낸다 — 새 시즌의 쓰기가 그 기록을 덮는다

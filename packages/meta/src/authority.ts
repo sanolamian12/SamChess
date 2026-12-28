@@ -45,7 +45,7 @@ import type { PlayerProfile } from './types.ts';
  * | `cityLevel` | `POST /city/upgrade` |
  * | `record` · `matches` · `matchSeq` | 전투 정산(`settleOutcome` · AI 재생 · 공성전 · 온라인 · 방치 정산) |
  * | `joinedAt` · `refillMonth` · `stipend` | 서버의 정산(`syncStipend` — 가입 시각 · 매월 채움 · 녹봉 매일 금화) · 결제 확정(녹봉 30일권) |
- * | `starterAt` · `pickTickets` | 결제 확정(명장 초빙) · `POST /market/pick`(지정권을 쓴다) |
+ * | `packs` | 결제 확정(스타트업 패키지, 2026-12-27) |
  * | `pass` · `passTickets` · `skins` | 정산(점수) · `POST /pass/claim` · `/pass/buy` · `/pass/pick` · 결제 확정(패스) · 카드가 들어오는 자리(의상, `gainCard`) (2026-12-26) |
  *
  * **`cityLevel` · `record` · `matches` · `matchSeq`는 2026-11-12에 옮겨 왔다** — 목록에 없어서 **아무 저장으로나** 도시 레벨을 11로,
@@ -98,8 +98,8 @@ export const SERVER_OWNED_FIELDS = [
   'guideGifts',
   // 이룬 일 — 서버의 계정 쓰기만 적는다(2026-11-12, `milestone.ts`). 클라이언트가 적으면 팬 장수 순번 · 보유 상한을 자칭한다
   'milestones',
-  // 가입 시각 · 매월 채움 · 녹봉 · 명장 초빙 · 지정권 (2026-12-20, `stipend.ts`) — 정산 · 결제 확정 · `POST /market/pick`만 바꾼다
-  'joinedAt', 'refillMonth', 'stipend', 'starterAt', 'pickTickets',
+  // 가입 시각 · 매월 채움 · 녹봉 · 산 패키지 (2026-12-20 · 12-27, `stipend.ts` · `packs.ts`) — 정산 · 결제 확정만 바꾼다
+  'joinedAt', 'refillMonth', 'stipend', 'packs',
   // 출정록 · 시대 카드 지정권 · 연 의상 (2026-12-26, `pass.ts`) — 점수는 정산이, 칸 · 패스 · 권은 `POST /pass/*`와 결제 확정만 바꾼다
   'pass', 'passTickets', 'skins',
 ] as const satisfies readonly (keyof PlayerProfile)[];

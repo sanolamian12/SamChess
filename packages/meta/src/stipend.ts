@@ -1,5 +1,5 @@
 /**
- * **녹봉 · 개간기 · 매월 채움 · 명장 초빙의 지정권** (2026-12-20, 수익 모델 트랙 ④⑤ — `docs/수익모델/로드맵.md` §1 결정 9 ~ 13 · 24 · 25,
+ * **녹봉 · 개간기 · 매월 채움** (2026-12-20, 수익 모델 트랙 ④⑤ — `docs/수익모델/로드맵.md` §1 결정 9 ~ 13 · 24 · 25,
  * 다듬은 안은 `Design/수익모델_상세제안.html` §4 · §5 · §8).
  *
  * | 규칙 | 값 | 자리 |
@@ -9,7 +9,6 @@
  * | 녹봉 있음 | 농지 레벨대로(2 ~ 10) | 〃 |
  * | 매월 채움 | 매월 1일(UTC) 뒤 **첫 정산**에서 군량을 병영 상한까지(넘쳐 있으면 그대로) — 녹봉과 무관하게 모두 | `syncStipend` |
  * | 녹봉 30일권 | US$4.99 · 산 순간 금화 **30** + 녹봉이 있는 날 들어오면 **우편으로 3**(월 약 120). 남아 있으면 30일을 이어 붙인다 | `grantStipend` · `takeStipendGold` |
- * | 명장 초빙 | US$1.99 · **계정당 한 번** · A급 지정권 2 + 금화 30 + 자재 20 | `grantStarter` · `applyPickCard` |
  *
  * **녹봉 매일 금화는 우편이다**(로드맵 §7 ④⑤ 4번) — 정산(`syncAtServer`)에 넣으면 정산을 지나는 모든 라우트가 금화를 늘려 장부 징후가 뜬다.
  * 서버의 접속 핑(`server-api/src/stipendMail.ts`)이 그날(UTC) 처음 본 순간 `takeStipendGold`로 날을 적고 **같은 트랜잭션**에서 우편 한 통을 넣는다.
@@ -20,14 +19,9 @@
  *
  * 순수 함수다 — 시각은 밖에서 받는다.
  */
-import { OFFICERS, officerById } from '@samchess/data';
-import type { Grade } from '@samchess/data';
-import type { OfficerId } from '@samchess/rules';
 import { gameDay, gameMonth } from './day.ts';
 import { grainCap, syncGrain } from './city.ts';
-import { gainCard } from './profile.ts';
-import type { MetaResult, PlayerProfile } from './types.ts';
-import { rejectWith } from './reject.ts';
+import type { PlayerProfile } from './types.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -42,11 +36,12 @@ export const STIPEND_MS = STIPEND_DAYS * DAY_MS;
 export const STIPEND_GOLD_NOW = 30;
 export const STIPEND_GOLD_DAILY = 3;
 
-/** 명장 초빙 (결정 25) — A급 지정권 · 금화 · 자재 */
-export const STARTER_PICKS = 2;
-export const STARTER_PICK_GRADE = 'A' as const satisfies Grade;
-export const STARTER_GOLD = 30;
-export const STARTER_MATERIALS = 20;
+/**
+ * **미리 사기** — 끝나기 3일 전부터 다시 살 수 있다(2026-12-28 기획자). 산 30일은 지금 녹봉이 끝나는 시각 **뒤에** 이어진다(`grantStipend`) —
+ * 쉬는 날 없이 잇고, 남은 날은 안 사라진다. 사고 나면 30일 넘게 남으므로 그다음은 다시 3일 전까지 막힌다
+ */
+export const STIPEND_RENEW_DAYS = 3;
+export const STIPEND_RENEW_MS = STIPEND_RENEW_DAYS * DAY_MS;
 
 /** 「끝나기 전날」 한 마디를 띄우는 남은 시간 — 하루 */
 export const ENDS_SOON_MS = DAY_MS;
@@ -75,6 +70,10 @@ export const stipendActive = (profile: PlayerProfile, atMs: number): boolean => 
 /** 남은 날(올림) — 없으면 0. 화면의 「녹봉 n일」 */
 export const stipendDaysLeft = (profile: PlayerProfile, nowMs: number): number =>
   Math.max(0, Math.ceil(((stipendUntil(profile) ?? 0) - nowMs) / DAY_MS));
+
+/** 녹봉을 지금 살 수 있나 — 없거나, 끝나기 3일 전부터. 서버(`canBuyProduct`)와 장터 칸이 함께 읽는다 */
+export const stipendBuyable = (profile: PlayerProfile, nowMs: number): boolean =>
+  (stipendUntil(profile) ?? 0) - nowMs <= STIPEND_RENEW_MS;
 
 /** 개간기 남은 날(올림) — 끝났으면 0 */
 export function reclaimDaysLeft(profile: PlayerProfile, nowMs: number): number {
@@ -173,56 +172,4 @@ export function grantStipend(profile: PlayerProfile, nowMs: number): PlayerProfi
     grain: Math.max(synced.grain, grainCap(synced)),
     stipend: { ...(prev?.goldDay ? { goldDay: prev.goldDay } : {}), until: from + STIPEND_MS, passes: (prev?.passes ?? 0) + 1 },
   };
-}
-
-/** 명장 초빙을 이미 받았나 */
-export const starterTaken = (profile: PlayerProfile): boolean => typeof profile.starterAt === 'number';
-
-/** 명장 초빙 — 계정당 한 번. 이미 받았는지는 부르는 쪽(`grantProduct`)이 먼저 본다 — 여기서 또 보면 던진다 */
-export function grantStarter(profile: PlayerProfile, nowMs: number): PlayerProfile {
-  if (starterTaken(profile)) throw new Error('명장 초빙은 계정당 한 번이다 — 이미 받았다');
-  const tickets = profile.pickTickets ?? {};
-  return {
-    ...profile,
-    starterAt: Math.floor(nowMs),
-    gold: profile.gold + STARTER_GOLD,
-    materials: profile.materials + STARTER_MATERIALS,
-    pickTickets: { ...tickets, [STARTER_PICK_GRADE]: (tickets[STARTER_PICK_GRADE] ?? 0) + STARTER_PICKS },
-  };
-}
-
-// ── 지정권 — 고른 장수의 카드 한 장 ─────────────────────────────
-
-/** 그 등급의 지정권 수 */
-export const pickTicketsOf = (profile: PlayerProfile, grade: Grade): number => Math.max(0, Math.floor(profile.pickTickets?.[grade] ?? 0));
-
-/** 지정권이 있는 등급들 — 화면이 「고르기」를 띄운다 */
-export const pickGrades = (profile: PlayerProfile): Grade[] =>
-  (Object.keys(profile.pickTickets ?? {}) as Grade[]).filter((g) => pickTicketsOf(profile, g) > 0);
-
-/** 고를 수 있는 장수 — 그 등급 전부(가진 장수면 카드 한 장, 처음이면 궁궐에 든다) */
-export const pickTargets = (grade: Grade): OfficerId[] => OFFICERS.filter((o) => o.grade === grade).map((o) => o.id as OfficerId);
-
-/** 이 장수를 지정권으로 받을 수 있나 — 지정권 · 등급. 궁궐 빈자리는 `addCard`가 마지막으로 본다(`officer.noSeat`) */
-export function canPickCard(profile: PlayerProfile, officer: OfficerId): MetaResult {
-  const grade = officerById.get(officer)?.grade;
-  if (!grade) return { ok: false, reason: '모르는 장수입니다', code: 'pick.unknown' };
-  if (pickTicketsOf(profile, grade) <= 0) return { ok: false, reason: '지정권이 없습니다', code: 'pick.noTicket' };
-  return { ok: true };
-}
-
-/** 지정권 하나를 쓰고 그 장수의 카드 한 장 — 처음 얻는 장수면 궁궐로(빈자리가 없으면 `addCard`가 던진다) */
-export function applyPickCard(profile: PlayerProfile, officer: OfficerId, atMs: number): PlayerProfile {
-  const ok = canPickCard(profile, officer);
-  if (!ok.ok) rejectWith(ok);
-  const grade = officerById.get(officer)!.grade;
-  const left = pickTicketsOf(profile, grade) - 1;
-  const tickets = { ...(profile.pickTickets ?? {}) };
-  if (left > 0) tickets[grade] = left;
-  else delete tickets[grade];
-  const next = gainCard(profile, officer, 1, atMs);
-  const out: PlayerProfile = { ...next };
-  if (Object.keys(tickets).length > 0) out.pickTickets = tickets;
-  else delete out.pickTickets;
-  return out;
 }

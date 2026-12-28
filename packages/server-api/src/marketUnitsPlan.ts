@@ -67,6 +67,7 @@ const ORIGIN_OF: Record<string, MarketUnitOrigin> = {
   'POST /pass/claim': 'pass',
   'POST /pass/buy': 'pass',
   'POST /pay/confirm': 'pass',
+  'POST /pay/close': 'pass',
   'POST /pay/webhook/:provider': 'pass',
   'POST /dev/grant': 'dev',
   baseline: 'baseline',

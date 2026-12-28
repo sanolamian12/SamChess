@@ -93,11 +93,14 @@ describe('Checkout 세션 → 결제', () => {
 });
 
 describe('결제창 몸통', () => {
-  const urls = { success: 'https://game/?pay=ok', cancel: 'https://game/?pay=cancel', self: 'https://api' };
   it('금액 · 통화는 주문의 것, 주문 번호를 결제사에 맡긴다, 30분 넘게 열어 둔다', () => {
     const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x' })!;
-    const f = checkoutForm(cfg, order(), urls, 'ko', NOW);
+    const f = checkoutForm(cfg, order(), 'ko', NOW);
     assert.equal(f.get('mode'), 'payment');
+    // 게임 안에 띄운다 — 나갔다 돌아오는 주소가 없다(2026-12-27)
+    assert.deepEqual([f.get('ui_mode'), f.get('redirect_on_completion'), f.get('success_url'), f.get('cancel_url')], ['embedded_page', 'never', null, null]);
+    // 세금은 값에 포함(결정 36)
+    assert.equal(f.get('line_items[0][price_data][tax_behavior]'), 'inclusive');
     assert.equal(f.get('line_items[0][price_data][currency]'), 'krw');
     assert.equal(f.get('line_items[0][price_data][unit_amount]'), '10000');
     assert.equal(f.get('client_reference_id'), 'sc_abc');
@@ -109,14 +112,14 @@ describe('결제창 몸통', () => {
   });
   it('Managed Payments · 세션에 바로 적은 가격 — 세금 코드가 있어야 받는다', () => {
     const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_MANAGED_PAYMENTS: '1' })!;
-    const f = checkoutForm(cfg, order(), urls, 'ko', NOW);
+    const f = checkoutForm(cfg, order(), 'ko', NOW);
     assert.equal(f.get('managed_payments[enabled]'), 'true');
     assert.equal(f.get('line_items[0][price_data][unit_amount]'), '10000');
     assert.equal(f.get('line_items[0][price_data][product_data][tax_code]'), STRIPE_TAX_CODE);
   });
   it('Managed Payments · 미리 만든 Price id', () => {
     const cfg = stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_MANAGED_PAYMENTS: '1', STRIPE_PRICES: '{"gold130":"price_123"}' })!;
-    const f = checkoutForm(cfg, order(), urls, 'mn', NOW);
+    const f = checkoutForm(cfg, order(), 'mn', NOW);
     assert.equal(f.get('managed_payments[enabled]'), 'true');
     assert.equal(f.get('line_items[0][price]'), 'price_123');
     assert.equal(f.get('line_items[0][price_data][unit_amount]'), null);
@@ -166,37 +169,44 @@ describe('어느 결제사로 뜨나 · 운영에서 안 뜨는 설정', () => {
   });
   it('Stripe — 키 · 웹훅 비밀이 없으면 안 뜬다', () => {
     assert.equal(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe' }).length, 1);
-    assert.equal(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x' }).length, 1);
-    assert.deepEqual(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET }), []);
+    assert.equal(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x' }).length, 1);
+    assert.deepEqual(payProblems({ SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', STRIPE_WEBHOOK_SECRET: SECRET }), []);
+  });
+  it('Stripe — 공개용 키가 없거나 비밀 키와 갈리면 안 뜬다. 까닭에 키 값이 없다', () => {
+    const base = { SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_WEBHOOK_SECRET: SECRET };
+    const none = payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x' });
+    const mixed = payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_abc' });
+    assert.deepEqual([none.length, mixed.length], [1, 1]);
+    assert.doesNotMatch([...none, ...mixed].join(), /pk_test_abc|sk_live_x/);
+    assert.equal(stripeProvider(stripeConfigFrom({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x' })!).publicKey, 'pk_test_x');
   });
   it('운영에서 Stripe 시험 키는 따로 허락해야 뜬다', () => {
     const base = { SAMCHESS_ENV: 'production', SAMCHESS_PAY_PROVIDER: 'stripe', STRIPE_WEBHOOK_SECRET: SECRET };
-    assert.equal(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x' }).length, 1);
-    assert.deepEqual(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x', SAMCHESS_PAY_TEST_OK: '1' }), []);
-    assert.deepEqual(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_live_x' }), []);
+    assert.equal(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x' }).length, 1);
+    assert.deepEqual(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', SAMCHESS_PAY_TEST_OK: '1' }), []);
+    assert.deepEqual(payProblems({ ...base, STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_PUBLISHABLE_KEY: 'pk_live_x' }), []);
   });
 });
 
 describe('가짜 결제사', () => {
-  const urls = { success: 'http://g/?pay=ok', cancel: 'http://g/?pay=cancel', self: 'http://api' };
   it('결제창 → [결제하기] → 결제됨, 두 번은 못 누른다', async () => {
     const p = fakeProvider();
-    const { url, txId } = await p.checkout(order({ provider: 'fake' }), urls, null);
-    assert.equal(url, 'http://api/pay/fake/sc_abc');
+    const { window, txId } = await p.checkout(order({ provider: 'fake' }), 'http://api', null);
+    assert.deepEqual(window, { frame: 'http://api/pay/fake/sc_abc' });
     assert.equal((await p.lookup(order({ provider: 'fake', provider_tx_id: txId }))).status, 'pending');
-    assert.equal(p.pay('sc_abc'), urls.success);
-    assert.equal(p.pay('sc_abc'), null);
+    assert.equal(p.pay('sc_abc'), true);
+    assert.equal(p.pay('sc_abc'), false);
     const paid = await p.lookup(order({ provider: 'fake' }));
     assert.deepEqual([paid.status, paid.amount, paid.orderId], ['paid', 10_000, 'sc_abc']);
   });
   it('금액을 바꿔 결제(위조 흉내) · 실패', async () => {
     const p = fakeProvider();
-    await p.checkout(order({ provider: 'fake' }), urls, null);
+    await p.checkout(order({ provider: 'fake' }), 'http://api', null);
     p.pay('sc_abc', 1_000);
     assert.equal((await p.lookup(order({ provider: 'fake' }))).amount, 1_000);
     const q = fakeProvider();
-    await q.checkout(order({ provider: 'fake' }), urls, null);
-    assert.equal(q.fail('sc_abc'), urls.cancel);
+    await q.checkout(order({ provider: 'fake' }), 'http://api', null);
+    assert.equal(q.fail('sc_abc'), true);
     assert.equal((await q.lookup(order({ provider: 'fake' }))).status, 'failed');
   });
   it('웹훅은 Stripe와 같은 서명으로', () => {

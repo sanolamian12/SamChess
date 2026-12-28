@@ -1,5 +1,5 @@
 /**
- * 명장 초빙 권유 — 하루(UTC) 한 번 (2026-12-25 결정 32, `screens/starterOffer.ts`)
+ * 스타트업 패키지 권유 — 하루(UTC) 한 번 (2026-12-25 결정 32, `screens/starterOffer.ts`)
  */
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
@@ -11,7 +11,7 @@ const mem = (): DayStore & { m: Map<string, string> } => {
   return { m, get: (k) => m.get(k) ?? null, set: (k, v) => { m.set(k, v); } };
 };
 
-describe('명장 초빙 권유 — 하루 한 번', () => {
+describe('스타트업 패키지 권유 — 하루 한 번', () => {
   it('같은 날 두 번은 안 서고, UTC 자정을 넘으면 다시 선다', () => {
     const s = mem();
     const day = Date.UTC(2027, 0, 10, 9);

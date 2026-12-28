@@ -20,8 +20,6 @@ import type { PassGot, PassTicket, PassTrack, PlayerProfile, Season } from '@sam
 import { currentSession } from '../meta/auth.ts';
 import { buyPassOnServer, claimPassOnServer, pickPassCardOnServer } from '../meta/pass.ts';
 import type { PassResult } from '../meta/pass.ts';
-import { clearPayReturn, confirmOrder, createOrder, payConfig, rememberPayFor } from '../meta/pay.ts';
-import type { PayReturn } from '../meta/pay.ts';
 import { offlineSay } from '../meta/storage.ts';
 import { t } from '../i18n/index.ts';
 import { errorText, reasonText } from '../i18n/reason.ts';
@@ -32,6 +30,7 @@ import { CmdPanel } from './CmdPanel.tsx';
 import { GameIcon } from './GameIcon.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
+import { usePay } from './PayWindow.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { RewardArt } from './SeasonArt.tsx';
 import { Say } from './Steward.tsx';
@@ -68,11 +67,10 @@ export function readyPassCells(profile: PlayerProfile, nowMs: number): { slot: n
   return out;
 }
 
-export function PassScreen({ profile, onChange, onBack, payReturn }: {
+export function PassScreen({ profile, onChange, onBack }: {
   profile: PlayerProfile;
   onChange: (next: PlayerProfile) => void;
   onBack: () => void;
-  payReturn?: PayReturn | null;
 }): React.JSX.Element {
   useLang();
   const [now, setNow] = useState(() => Date.now());
@@ -90,8 +88,17 @@ export function PassScreen({ profile, onChange, onBack, payReturn }: {
   const [picking, setPicking] = useState<PassTicket | null>(null);
   const reached = season && pass ? passReached(season, pass.points) : 0;
   const [page, setPage] = useState(() => Math.min(PAGES - 1, Math.floor(reached / PER_PAGE)));
-  const [payOpen, setPayOpen] = useState(false);
-  useEffect(() => { let on = true; void payConfig().then((c) => { if (on) setPayOpen(c.enabled); }); return () => { on = false; }; }, []);
+  /** 달러로 사기 — 장터와 같은 게임 안 결제창(2026-12-27) */
+  const pay = usePay({
+    say: setNote,
+    onGranted: ({ profile: next }) => {
+      if (!next) return;
+      onChange(next);
+      const s = seasonAt(Date.now());
+      // 사는 순간 받은 유료 칸 — 사기 전에는 유료 칸을 못 받으므로 지금 적힌 것이 전부 이번에 받은 것이다
+      setGot(s ? (passAt(next, Date.now())?.paid ?? []).map((slot) => ({ slot, track: 'paid' as const, reward: passRewardOf(s, slot, 'paid') })) : []);
+    },
+  });
 
   /** 서버 일 하나 — 겹쳐 누르지 않게. 못 닿으면 말하고 멈춘다 */
   const work = (fn: () => Promise<void>): void => {
@@ -121,37 +128,7 @@ export function PassScreen({ profile, onChange, onBack, payReturn }: {
     const r = take(await buyPassOnServer());
     if (r) setGot(r.got);
   }); };
-  const buyDollar = (): void => { setBuying(false); work(async () => {
-    const o = await createOrder(PASS_PRODUCT.id);
-    if (!o) { setNote(offlineSay()); return; }
-    rememberPayFor(o.orderId, 'pass');
-    window.location.assign(o.url);
-    await new Promise(() => { /* 페이지를 떠난다 — 가리개를 걷지 않는다 */ });
-  }); };
-
-  // 결제창에서 돌아왔다 — 장터와 같은 걸음(`MarketScreen`): 확정될 때까지 몇 번 묻는다
-  useEffect(() => {
-    clearPayReturn();
-    if (!payReturn?.ok) return;
-    work(async () => {
-      for (let i = 0; i < 5; i++) {
-        const r = await confirmOrder(payReturn.orderId);
-        if (!r) { setNote(offlineSay()); return; }
-        if (r.status === 'granted') {
-          if (r.profile) {
-            onChange(r.profile);
-            const s = seasonAt(Date.now());
-            // 사는 순간 받은 유료 칸 — 사기 전에는 유료 칸을 못 받으므로 지금 적힌 것이 전부 이번에 받은 것이다
-            setGot(s ? (passAt(r.profile, Date.now())?.paid ?? []).map((slot) => ({ slot, track: 'paid' as const, reward: passRewardOf(s, slot, 'paid') })) : []);
-          }
-          return;
-        }
-        if (r.status !== 'pending') { setNote(t(r.status === 'failed' ? 'say.pay.failed' : 'say.pay.held')); return; }
-        await new Promise((res) => setTimeout(res, 2_000));
-      }
-      setNote(t('say.pay.pending'));
-    });
-  }, []);
+  const buyDollar = (): void => { setBuying(false); pay.buy({ id: PASS_PRODUCT.id, name: t('pass.title'), price: DOLLARS }); };
 
   // 화면을 연 채 시즌이 닫혔다 — 그릴 판이 없다
   useEffect(() => { if (!season) onBack(); }, [!season]);
@@ -242,7 +219,7 @@ export function PassScreen({ profile, onChange, onBack, payReturn }: {
                   <p>{t('pass.buyNow', { n: reached })}</p>
                 </div>
                 <div className="mkt-confirm-acts">
-                  <button className="btn primary wide" data-action="passBuyDollar" disabled={!payOpen} onClick={buyDollar}>{DOLLARS}</button>
+                  <button className="btn primary wide" data-action="passBuyDollar" disabled={!pay.open || pay.paying} onClick={buyDollar}>{DOLLARS}</button>
                   <button className="btn primary wide" data-action="passBuyGold" disabled={!canBuyPassWithGold(profile, now).ok} onClick={buyGold}><GoldCost gold={PASS_GOLD} times /></button>
                   <button className="btn wide" data-action="passBuyCancel" onClick={() => setBuying(false)}>{t('market.backHome')}</button>
                 </div>
@@ -250,6 +227,7 @@ export function PassScreen({ profile, onChange, onBack, payReturn }: {
             </div>
           </Layer>
         )}
+        {pay.node}
         {picking && (
           <TicketModal profile={profile} ticket={picking} onClose={() => setPicking(null)}
             onPick={(officer) => { const ticket = picking; setPicking(null); work(async () => {
@@ -268,7 +246,7 @@ export function PassScreen({ profile, onChange, onBack, payReturn }: {
           </Layer>
         )}
       </LayerContext.Provider>
-      <BusyVeil busy={busy} scene="market" />
+      <BusyVeil busy={busy || pay.paying} scene="market" />
     </ScreenChrome>
   );
 }

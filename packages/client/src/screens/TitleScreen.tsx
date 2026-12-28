@@ -48,7 +48,6 @@
  */
 
 import { useEffect, useState } from 'react';
-import { takePayReturn } from '../meta/pay.ts';
 import { currentSession, getAccessToken, signOut } from '../meta/auth.ts';
 import { clearCache } from '../meta/storage.ts';
 import { AccountBannedError } from '../meta/ban.ts';
@@ -113,9 +112,6 @@ export function TitleScreen({ onSignedIn }: {
     }).finally(() => setChecking(false));
   };
   const logout = (): void => { signOut(); clearCache(); setAccount(null); };
-  // 결제창에서 돌아왔다(`?pay=ok`, 2026-12-20) — [입장]을 다시 누르게 하지 않고 곧장 들어간다(들어가면 장터 금화 판이 결제를 확정한다).
-  // 창을 닫고 온 사람(`?pay=cancel`)은 평소처럼 간판에 선다
-  useEffect(() => { if (takePayReturn()?.ok) enterDirect(); }, []);
 
   // 「만인의 / 삼국지」반 줄 어긋난 두 줄 배치는 한국어를 보고 정한 것이다
   // (2026-08-25 피드백) — 다른 언어는 낱말 수·길이가 저마다 달라서 그대로 옮기면

@@ -7,7 +7,7 @@
  * **상품 표의 정본은 여기다** — 화면(장터 금화 충전 판)은 `id`에 그림 · 붓 획만 붙이고 가격 · 금화는 이 표에서 읽는다.
  * 서버가 주문을 만들 때도 이 표에서 금액을 정한다 — 화면이 보낸 금액은 안 믿는다. 옛 `economy.json`의 `goldPacks`(10 · 60 · 120냥)는 걷었다.
  *
- * 상품 종류는 다섯 — `gold`(금화 꾸러미) · `stipend`(녹봉 30일권, 로드맵 결정 13 · 24) · `starter`(명장 초빙 묶음, 결정 11 · 25) · `pass`(시대 시즌 패스) ·
+ * 상품 종류는 다섯 — `gold`(금화 꾸러미) · `stipend`(녹봉 30일권, 로드맵 결정 13 · 24) · `starter`(스타트업 패키지 셋 — `packs.ts`, 2026-12-27이 명장 초빙을 갈음) · `pass`(시대 시즌 패스) ·
  * `skin`(의상). **지금 파는 것은 `gold` · `stipend` · `starter`(2026-12-20 ④⑤) · `pass`(2026-12-26 ⑥ — 시즌이 열린 동안만)**이고 `skin`은 자리만 있다 — 표에 줄이 없고 `grantProduct()`가 받지 않는다.
  *
  * **기준 통화는 USD 하나**(2026-12-20 결정 21) — 나라 통화로 보여 주는 것은 결제사(Stripe Adaptive Pricing)가 한다.
@@ -17,7 +17,9 @@
 import type { MetaResult, PlayerProfile } from './types.ts';
 import { canOpenPass, openPass } from './pass.ts';
 import { seasonAt } from './season.ts';
-import { STARTER_GOLD, STIPEND_GOLD_NOW, grantStarter, grantStipend, starterTaken } from './stipend.ts';
+import type { OfficerId } from '@samchess/rules';
+import { PACK_GOLD, canBuyPack, grantPack, isPackId, packTaken } from './packs.ts';
+import { STIPEND_GOLD_NOW, STIPEND_RENEW_DAYS, grantStipend, stipendBuyable, stipendDaysLeft } from './stipend.ts';
 
 /** 상품 종류 — 관리자 「과금」 탭의 「종류」 칸 */
 export const PRODUCT_KINDS = ['gold', 'stipend', 'starter', 'pass', 'skin'] as const;
@@ -40,7 +42,7 @@ export interface Product {
   /** 주문 · 장부 · 관리자 화면에 남는 이름 — 한 번 판 id는 바꾸지 않는다(옛 주문이 가리킨다) */
   id: string;
   kind: ProductKind;
-  /** 사는 순간 주는 금화 — 금화 꾸러미 · 녹봉(30) · 명장 초빙(30). 주문에 적혀 「몇 냥짜리 주문이었나」가 남는다 */
+  /** 사는 순간 주는 금화 — 금화 꾸러미 · 녹봉(30) · 스타트업 패키지(50). 주문에 적혀 「몇 냥짜리 주문이었나」가 남는다 */
   gold: number;
   /**
    * 기준 가격 — **USD**(2026-12-20 결정 21 — 그전은 원화, 2026-12-07 기획자 값). 해외 손님에게는 결제사가 그 나라 통화로 바꿔 보여 준다
@@ -50,8 +52,8 @@ export interface Product {
 }
 
 /**
- * 금화 꾸러미 여섯 — 싼 것부터 (금화 양은 2026-12-07 기획자, 값은 2026-12-20 결정 21의 USD). 녹봉 · 명장 초빙(결정 24 · 25).
- * 「보너스 +N%」 글자는 안 넣는다(설계안 §11-⑥ 추천). 녹봉 · 명장 초빙의 나머지 내용(30일 · 매일 금화 · 지정권 · 자재)은 `stipend.ts`의 상수다.
+ * 금화 꾸러미 여섯 — 싼 것부터 (금화 양은 2026-12-07 기획자, 값은 2026-12-20 결정 21의 USD). 녹봉(결정 24) · 스타트업 패키지 셋(2026-12-27).
+ * 카드의 「+N%」는 `goldBonusPct()`가 낸다(2026-12-27 기획자 — 설계안 §11-⑥의 「안 넣는다」를 뒤집음). 녹봉 · 패키지의 나머지 내용은 `stipend.ts` · `packs.ts`의 상수다.
  */
 export const PRODUCTS = [
   { id: 'gold35', kind: 'gold', gold: 35, price: { currency: 'USD', amount: 199 } },
@@ -61,7 +63,9 @@ export const PRODUCTS = [
   { id: 'gold450', kind: 'gold', gold: 450, price: { currency: 'USD', amount: 2_099 } },
   { id: 'gold800', kind: 'gold', gold: 800, price: { currency: 'USD', amount: 3_499 } },
   { id: 'stipend30', kind: 'stipend', gold: STIPEND_GOLD_NOW, price: { currency: 'USD', amount: 499 } },
-  { id: 'starter', kind: 'starter', gold: STARTER_GOLD, price: { currency: 'USD', amount: 199 } },
+  { id: 'packHahu', kind: 'starter', gold: PACK_GOLD, price: { currency: 'USD', amount: 399 } },
+  { id: 'packSama', kind: 'starter', gold: PACK_GOLD, price: { currency: 'USD', amount: 299 } },
+  { id: 'packWonso', kind: 'starter', gold: PACK_GOLD, price: { currency: 'USD', amount: 299 } },
   // 출정록 패스(2026-12-26, 결정 17) — 이번 시즌 하나. 금화로는 `PASS_GOLD`(`pass.ts`)
   { id: 'pass', kind: 'pass', gold: 0, price: { currency: 'USD', amount: 699 } },
 ] as const satisfies readonly Product[];
@@ -73,16 +77,30 @@ const BY_ID: ReadonlyMap<string, Product> = new Map(PRODUCTS.map((p) => [p.id, p
 /** 상품 — 모르는 id면 `undefined` */
 export const productById = (id: string): Product | undefined => BY_ID.get(id);
 
+/**
+ * 가장 작은 금화 꾸러미보다 같은 돈에 몇 % 더 주나 — 카드의 「+N%」. 내림이라 부풀리지 않는다. 가장 작은 것 · 금화 꾸러미가 아닌 것은 0
+ */
+export function goldBonusPct(p: Product): number {
+  if (p.kind !== 'gold') return 0;
+  const base = PRODUCTS.filter((x) => x.kind === 'gold').reduce((a, b) => (b.gold < a.gold ? b : a));
+  return Math.max(0, Math.floor((p.gold * base.price.amount * 100) / (p.price.amount * base.gold) - 100));
+}
+
 /** 지금 살 수 있는 상품인가 — 표에 있고 파는 종류 */
 export const onSale = (p: Product | undefined): p is Product => p !== undefined && ON_SALE_KINDS.includes(p.kind);
 
 /**
- * **이 계정이 이 상품을 지금 살 수 있나** — 주문을 만들 때 서버가 본다(`POST /pay/order`, 보조 — 30분 안에 연 명장 초빙 주문은 서버가 표에서 본다).
- * 명장 초빙은 계정당 한 번. 결제창이 둘 열려 둘 다 결제되면 두 번째 지급을 `grantProduct()`가 거절한다(주문은 `failed` + `once` — 환불 대상).
+ * **이 계정이 이 상품을 지금 살 수 있나** — 주문을 만들 때 서버가 본다(`POST /pay/order`, 보조 — 30분 안에 연 패키지 주문은 서버가 표에서 본다).
+ * 스타트업 패키지는 묶음마다 계정당 한 번 · 새 장수가 들 궁궐 빈자리가 있어야. 결제창이 둘 열려 둘 다 결제되면 두 번째 지급을 `grantProduct()`가 거절한다(주문은 `failed` + `once` — 환불 대상).
+ * 녹봉은 **끝나기 3일 전부터** 다시 산다(2026-12-28 기획자, `stipendBuyable`) — 산 30일은 지금 녹봉 뒤에 이어진다. 결제창 둘이 다 결제돼도 돈을 받았으므로 똑같이 이어 붙인다(`grantStipend`).
  * 패스는 시즌마다 한 번 — **결제창이 닫힐 때까지 시즌이 열려 있어야** 받는다(닫힌 뒤에 결제가 끝나면 줄 것이 없어 환불해야 한다).
  */
 export function canBuyProduct(profile: PlayerProfile, p: Product, nowMs: number): MetaResult {
-  if (p.kind === 'starter' && starterTaken(profile)) return { ok: false, reason: '명장 초빙은 한 번만 받을 수 있습니다', code: 'pay.once' };
+  if (p.kind === 'starter') return isPackId(p.id) ? canBuyPack(profile, p.id) : { ok: false, reason: '지금은 팔지 않는 상품입니다', code: 'pay.notOnSale' };
+  if (p.kind === 'stipend' && !stipendBuyable(profile, nowMs)) {
+    const n = stipendDaysLeft(profile, nowMs);
+    return { ok: false, reason: `녹봉이 아직 ${n}일 남아 있습니다`, code: 'pay.stipendActive', params: { n, d: STIPEND_RENEW_DAYS } };
+  }
   if (p.kind === 'pass') {
     const can = canOpenPass(profile, nowMs);
     if (!can.ok) return can;
@@ -93,11 +111,12 @@ export function canBuyProduct(profile: PlayerProfile, p: Product, nowMs: number)
   return { ok: true };
 }
 
-/** 한 번만 받는 상품(명장 초빙 · 패스)의 주문을 연 뒤 이만큼은 같은 계정의 같은 종류 주문을 받지 않는다(결제창 유효 시간과 같다) */
+/** 한 번만 받는 상품(스타트업 패키지 · 패스)의 주문을 연 뒤 이만큼은 같은 계정의 같은 종류 주문을 받지 않는다(결제창 유효 시간과 같다) */
 export const STARTER_ORDER_HOLD_MINUTES = 30;
 
-/** 지급의 결과 — 받았거나, 이 계정은 받을 수 없다(`once` — 명장 초빙을 이미 받았다 · `passOnce` — 이번 시즌 패스가 이미 있다 · `passClosed` — 주문한 시즌이 닫혔다). 거절이면 계정은 그대로이고 주문은 `failed` */
-export type GrantResult = { ok: true; profile: PlayerProfile } | { ok: false; code: 'once' | 'passOnce' | 'passClosed' };
+/** 지급의 결과 — 받았거나, 이 계정은 받을 수 없다(`once` — 그 패키지를 이미 샀다 · `passOnce` — 이번 시즌 패스가 이미 있다 · `passClosed` — 주문한 시즌이 닫혔다). 거절이면 계정은 그대로이고 주문은 `failed`.
+ * `mailed` — 결제하는 사이 궁궐이 차서 못 든 장수. 서버가 같은 트랜잭션에서 우편으로 보낸다 */
+export type GrantResult = { ok: true; profile: PlayerProfile; mailed?: OfficerId[] } | { ok: false; code: 'once' | 'passOnce' | 'passClosed' };
 
 /**
  * 한 계정이 **확정하지 않은 주문**을 한 시간에 몇 개까지 만들 수 있나 — 주문만 만들고 결제창을 닫는 것을 되풀이해 표를 채우지 못하게.
@@ -122,13 +141,14 @@ export function grantProduct(
   switch (product.kind) {
     case 'gold':
       return { ok: true, profile: { ...profile, gold: profile.gold + product.gold } };
-    // 녹봉 · 명장 초빙의 금화는 상품 표(= 주문)의 `gold`가 아니라 규칙의 상수 — 둘은 같은 값이고 회귀가 맞춘다
+    // 녹봉 · 패키지의 금화는 상품 표(= 주문)의 `gold`가 아니라 규칙의 상수 — 둘은 같은 값이고 회귀가 맞춘다
     case 'stipend':
       return { ok: true, profile: grantStipend(profile, nowMs) };
     case 'starter':
-      // 계정당 한 번 — 서버는 이것을 `mutateProfile`의 행 잠금 안에서 부른다(동시에 확정된 두 주문 중 뒤의 것이 여기서 거절된다)
-      if (starterTaken(profile)) return { ok: false, code: 'once' };
-      return { ok: true, profile: grantStarter(profile, nowMs) };
+      // 묶음마다 계정당 한 번 — 서버는 이것을 `mutateProfile`의 행 잠금 안에서 부른다(동시에 확정된 두 주문 중 뒤의 것이 여기서 거절된다)
+      if (!isPackId(product.id)) throw new Error(`모르는 스타트업 패키지다 — ${product.id}`);
+      if (packTaken(profile, product.id)) return { ok: false, code: 'once' };
+      return { ok: true, ...grantPack(profile, product.id, nowMs) };
     case 'pass': {
       const season = seasonAt(nowMs);
       if (!season || seasonAt(order.orderedAt)?.id !== season.id) return { ok: false, code: 'passClosed' };

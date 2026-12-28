@@ -55,21 +55,20 @@ export interface WebhookNotice {
   body: unknown;
 }
 
-export interface CheckoutUrls {
-  /** 결제가 끝나면 돌아올 화면 주소 */
-  success: string;
-  /** 결제창을 닫으면 돌아올 화면 주소 */
-  cancel: string;
-  /** 게임 API 자신의 주소 — 가짜 결제창이 여기 붙는다 */
-  self: string;
-}
+/**
+ * 화면이 **게임 안에** 띄울 결제창 (2026-12-27 ③-4 — 그전에는 결제사 주소로 떠났다가 돌아왔다).
+ * Stripe면 `clientSecret`(Stripe.js가 이것으로 창을 그린다), 가짜면 `frame`(iframe에 띄울 주소)
+ */
+export type CheckoutWindow = { clientSecret: string } | { frame: string };
 
 export interface PaymentProvider {
   readonly id: PayProviderId;
   /** 시험 결제인가(가짜 · 시험 키) — 주문에 적어 매출 합에서 뺀다 */
   readonly test: boolean;
-  /** 결제창을 만든다 — 결제사의 증표(`txId`, Stripe면 Checkout 세션 id)와 화면이 갈 주소 */
-  checkout(order: OrderRow, urls: CheckoutUrls, locale: string | null): Promise<{ txId: string; url: string }>;
+  /** 화면이 결제창을 그릴 때 쓰는 공개용 키(Stripe `pk_…`) — 비밀이 아니다. 필요 없는 결제사면 `null` */
+  readonly publicKey: string | null;
+  /** 결제창을 만든다 — 결제사의 증표(`txId`, Stripe면 Checkout 세션 id)와 화면이 띄울 것. `self`는 게임 API 자신의 주소(가짜 결제창이 붙는다) */
+  checkout(order: OrderRow, self: string, locale: string | null): Promise<{ txId: string; window: CheckoutWindow }>;
   /** 결제사에 다시 묻는다 — 주문의 증표로 */
   lookup(order: OrderRow): Promise<ProviderPayment>;
   /** 열린 결제창을 닫는다 — 참이면 이 주문은 이제 결제될 수 없다. 거짓이면 이미 결제됐거나 처리 중이다(`lookup()`으로 본다) */

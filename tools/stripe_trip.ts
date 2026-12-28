@@ -2,7 +2,7 @@
  * Stripe 진짜 왕복 도구 (2026-12-26, 수익 모델 ③-2) — 사람이 결제창에서 카드를 넣는 동안 계정을 심고, 결과를 읽고, 치운다.
  *
  *   node --experimental-strip-types --env-file=.env tools/stripe_trip.ts setup            시험 계정(안내를 다 본 상태)을 심고 로그인 값을 찍는다
- *   … tools/stripe_trip.ts order <email> <password> <상품>                                 화면 없이 주문만(결제창 주소를 찍는다)
+ *   … tools/stripe_trip.ts order <email> <password> <상품>                                 화면 없이 주문만(결제창은 게임 안에만 뜬다, 2026-12-27)
  *   … tools/stripe_trip.ts expire <주문>                                                   그 결제창을 만료시킨다(30분을 안 기다린다) → 웹훅이 failed로
  *   … tools/stripe_trip.ts show <uid>                                                      주문 · 사건 · 계정 · 장부 + Stripe에 직접 물은 세션
  *   … tools/stripe_trip.ts recheck <주문>                                                  결제사에 다시 묻는다(`recheckOrder` — 빈 AUD를 채운다)
@@ -62,7 +62,9 @@ try {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, origin: ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify({ product: c, locale: process.env['UI_LANG'] ?? 'ko' }),
     });
-    console.log(r.status, await r.text());
+    // 결제창의 열쇠(clientSecret)는 찍지 않는다
+    const b2 = (await r.json()) as Record<string, unknown>;
+    console.log(r.status, JSON.stringify({ ...b2, ...(b2['clientSecret'] ? { clientSecret: '…' } : {}) }));
   } else if (cmd === 'expire') {
     const tx = (await pool.query<{ provider_tx_id: string }>('select provider_tx_id from payment_orders where order_id = $1', [a])).rows[0]!.provider_tx_id;
     const s = await stripe(`/checkout/sessions/${tx}/expire`, 'POST');
@@ -90,7 +92,7 @@ try {
       }
     }
     const p = (await pool.query<{ data: PlayerProfile }>('select data from profiles where uid = $1', [a])).rows[0]?.data;
-    console.log('\n계정', JSON.stringify({ gold: p?.gold, materials: p?.materials, grain: p?.grain, stipendUntil: p?.stipendUntil, starterAt: p?.starterAt, pickTickets: p?.pickTickets }));
+    console.log('\n계정', JSON.stringify({ gold: p?.gold, materials: p?.materials, grain: p?.grain, stipendUntil: p?.stipendUntil, packs: p?.packs }));
     const led = await pool.query('select source, ref, delta, unexpected from account_ledger where uid = $1 order by id', [a]);
     for (const l of led.rows) console.log('장부', JSON.stringify(l));
   } else if (cmd === 'recheck') {

@@ -640,8 +640,10 @@ alter table payment_orders add column if not exists aud bigint;
 alter table payment_orders add column if not exists refunded_aud bigint;
 -- 그 결제의 환율(결제 통화 1 = AUD 몇) — Stripe 잔액 거래의 `exchange_rate`. 같은 통화(AUD 결제)면 비어 있다
 alter table payment_orders add column if not exists fx_rate double precision;
--- 명장 초빙은 계정당 한 번(2026-12-20, 결정 25) — 본체는 계정의 `starterAt`을 행 잠금 안에서 보고, 이 인덱스는 그 밑의 받침이다
-create unique index if not exists payment_orders_starter_once on payment_orders (uid) where kind = 'starter' and status = 'granted';
+-- 스타트업 패키지는 묶음마다 계정당 한 번(2026-12-27) — 본체는 계정의 `packs`를 행 잠금 안에서 보고, 이 인덱스는 그 밑의 받침이다.
+-- 옛 `payment_orders_starter_once`(명장 초빙 — 계정당 하나)가 남아 있으면 둘째 패키지의 지급이 굴러 떨어진다
+drop index if exists payment_orders_starter_once;
+create unique index if not exists payment_orders_pack_once on payment_orders (uid, product_id) where kind = 'starter' and status = 'granted';
 
 create unique index if not exists payment_orders_tx on payment_orders (provider, provider_tx_id);
 create index if not exists payment_orders_uid on payment_orders (uid, created_at desc);

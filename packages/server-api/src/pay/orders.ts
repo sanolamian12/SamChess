@@ -51,7 +51,7 @@ export async function openOrders(uid: string, kind: string, minutes: number): Pr
 }
 
 /**
- * **결제는 됐는데 이 계정이 받을 수 없다** — 명장 초빙을 이미 받았다(`once`) · 이번 시즌 패스가 이미 있다(`passOnce`) · 주문한 시즌이 닫혔다(`passClosed`). 주문을 `failed`로 두고 까닭을 적는다(환불 대상 — 관리자 「과금」 탭).
+ * **결제는 됐는데 이 계정이 받을 수 없다** — 그 패키지를 이미 샀다(`once`) · 이번 시즌 패스가 이미 있다(`passOnce`) · 주문한 시즌이 닫혔다(`passClosed`). 주문을 `failed`로 두고 까닭을 적는다(환불 대상 — 관리자 「과금」 탭).
  * 만료로 `failed`였다가 늦게 결제된 주문도 같다
  */
 export async function refuseOrder(orderId: string, code: string): Promise<void> {

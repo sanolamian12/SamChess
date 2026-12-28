@@ -1,10 +1,10 @@
 /**
- * **Stripe Checkout 어댑터** (2026-12-20) — 결제사가 띄우는 결제창(Checkout, `mode=payment`)으로 보냈다가 돌아오게 한다.
- * 임베드 화면을 안 쓰는 까닭은 설계안 §4 — 이 게임은 어느 화면에도 스크롤이 없고 글자 하한 · 열 언어 규칙이 있어 남의 UI를 판 안에 못 넣는다.
- * → **2026-12-26 기획자가 뒤집었다**: 돌아오면 게임이 다시 켜지는 것이 더 나쁘다. 게임 안 결제창으로 바꾼다(로드맵 ③-4 — 아직 안 함).
+ * **Stripe Checkout 어댑터** (2026-12-20) — Checkout(`mode=payment`)을 **게임 안에** 띄운다(2026-12-27 ③-4, `ui_mode=embedded_page` ·
+ * `redirect_on_completion=never`). 그전에는 Stripe 주소로 보냈다가 돌아오게 했는데, 돌아오면 게임이 처음부터 다시 켜졌다(12-26 기획자).
+ * 나갔다 와야만 하는 결제 수단은 `never`가 스스로 뺀다. 화면 쪽은 `client/src/meta/stripeJs.ts` · `screens/PayWindow.tsx`.
  *
  * 2026-12-20 Stripe 문서에서 확인한 것(다시 볼 때 여기를 고친다):
- * - 세션 만들기 `POST /v1/checkout/sessions`(form-encoded) — `mode` · `line_items` · `success_url` · `cancel_url` · `client_reference_id`(200자) ·
+ * - 세션 만들기 `POST /v1/checkout/sessions`(form-encoded) — `mode` · `line_items` · `ui_mode` · `redirect_on_completion` · `client_reference_id`(200자) ·
  *   `metadata` · `expires_at`(만든 뒤 30분 ~ 24시간) · `locale`(`auto` 가능, 몽골어 `mn`은 목록에 없다 → `auto`).
  * - 다시 묻기 `GET /v1/checkout/sessions/{id}` — `status`(open · complete · expired) · `payment_status`(paid · unpaid · no_payment_required) ·
  *   `amount_subtotal` · `currency` · `client_reference_id`. `expand[]=payment_intent.latest_charge.balance_transaction`이면
@@ -13,23 +13,27 @@
  *   현지 통화(AU$)로 내도 세션 `currency` · `amount_subtotal`은 usd로 남는다(현지 금액은 `presentment_details`).
  * - 웹훅 서명 — 머리 `Stripe-Signature: t=…,v1=…`(v1이 여럿일 수 있다 — 비밀을 바꾸는 동안), 서명할 글은 `{t}.{몸통 원문}`,
  *   HMAC-SHA256(엔드포인트의 `whsec_…`), 시각 허용 5분, 상수 시간 비교. 같은 사건이 두 번 올 수 있고 순서도 보장하지 않는다.
- * - 지급은 웹훅 · 돌아온 화면 둘 다에서 같은 함수를 부르고 멱등이어야 한다(`checkout.session.completed` ·
- *   `checkout.session.async_payment_succeeded` · `…_failed`). 돌아오는 화면은 안 열릴 수도 있어 웹훅이 반드시 있어야 한다.
+ * - 지급은 웹훅 · 화면의 확정 둘 다에서 같은 함수를 부르고 멱등이어야 한다(`checkout.session.completed` ·
+ *   `checkout.session.async_payment_succeeded` · `…_failed`). 화면이 닫힐 수도 있어 웹훅이 반드시 있어야 한다.
  * - Adaptive Pricing(나라 통화로 보여 주기)은 대시보드에서 켜고, 세션 · 결제의 금액은 원래 통화로 남는다 — 그래서 주문과 맞출 수 있다.
  * - Managed Payments(Stripe가 판매자) — API 버전 `2025-03-31.basil` 이상, 상품의 세금 코드가 「Managed Payments 가능」이어야 한다(`STRIPE_TAX_CODE`).
  *   **대시보드의 기본값이 「켬」이면 안 적은 세션도 켠 것이 된다** — 세금 코드가 없으면 세션 만들기가 400으로 거절된다(2026-12-26 샌드박스 실측).
  *   그래서 `managed_payments[enabled]`는 켜든 끄든 **언제나 적는다**. 세션에 바로 적은 가격(`price_data`)으로도 된다(실측) — `STRIPE_PRICES`는 없어도 된다.
- *   세금은 가격 위에 얹힌다(실측 — 호주에서 US$1.99가 GST 10%를 더해 2.19) — 금액은 `amount_subtotal`(세금 전)로 맞추고, 정산 금액에서는 세금 몫을 뺀다(`withoutTax`).
+ *   세금은 **값에 포함한다**(`tax_behavior=inclusive`, 2026-12-26 결정 36 — 안 적으면 위에 얹혀 호주에서 US$1.99가 2.19였다). 정산 금액에서는 세금 몫을 뺀다(`withoutTax`).
+ *   `STRIPE_PRICES`로 미리 만든 가격을 쓰면 그 Price에 「세금 포함」을 대시보드에서 적어야 한다 — 세션이 못 덮는다.
  *
- * 환경 변수(서버만, 운영 값은 `.env.production`): `STRIPE_SECRET_KEY`(sk_test_ · sk_live_ · rk_…) · `STRIPE_WEBHOOK_SECRET`(whsec_…) ·
+ * 환경 변수(서버만, 운영 값은 `.env.production`): `STRIPE_SECRET_KEY`(sk_test_ · sk_live_ · rk_…) · `STRIPE_PUBLISHABLE_KEY`(pk_…, 화면에 내려간다) · `STRIPE_WEBHOOK_SECRET`(whsec_…) ·
  * `STRIPE_MANAGED_PAYMENTS=1` · `STRIPE_API_VERSION` · `STRIPE_PRICES`(JSON `{"gold35":"price_…"}`).
  *
  * 라이브러리(`stripe` 패키지) 없이 REST로 부른다 — 쓰는 길이 셋뿐이고, 의존성을 늘리지 않는다.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { CheckoutUrls, OrderRow, PaymentProvider, ProviderPayment, WebhookNotice } from './provider.ts';
+import type { OrderRow, PaymentProvider, ProviderPayment, WebhookNotice } from './provider.ts';
 import { ProviderUnavailable } from './provider.ts';
 import { PAY_CHECKOUT_MINUTES } from '@samchess/meta';
+
+/** 스타트업 패키지의 결제창 이름 */
+const PACK_LINE: Record<string, string> = { packHahu: 'Xiahou Brothers Pack', packSama: 'Sima Brothers Pack', packWonso: "Yuan Shao's Champions Pack" };
 
 const API = 'https://api.stripe.com/v1';
 
@@ -120,10 +124,12 @@ const LOCALES: Record<string, string> = {
 export const stripeLocale = (lang: string | null): string => (lang && LOCALES[lang]) || 'auto';
 
 /** 결제사가 다룰 이름 — 결제창에 보인다(언어와 무관하게 같은 꼴) */
-const lineName = (order: OrderRow): string => (order.kind === 'gold' ? `SamChess Gold ×${order.gold}` : order.kind === 'stipend' ? 'SamChess Stipend (30 days)' : order.kind === 'starter' ? 'SamChess Starter Pack' : order.kind === 'pass' ? 'SamChess Season Pass' : `SamChess ${order.product_id}`);
+const lineName = (order: OrderRow): string => (order.kind === 'gold' ? `SamChess Gold ×${order.gold}` : order.kind === 'stipend' ? 'SamChess Stipend (30 days)' : order.kind === 'starter' ? `SamChess ${PACK_LINE[order.product_id] ?? 'Starter Pack'}` : order.kind === 'pass' ? 'SamChess Season Pass' : `SamChess ${order.product_id}`);
 
 export interface StripeConfig {
   secretKey: string;
+  /** 공개용 키(`pk_…`) — `/pay/config`에 실려 화면이 결제창을 그린다 */
+  publishableKey: string;
   webhookSecret: string;
   managedPayments: boolean;
   apiVersion: string | null;
@@ -145,6 +151,7 @@ export function stripeConfigFrom(env: Record<string, string | undefined>): Strip
   }
   return {
     secretKey,
+    publishableKey: env['STRIPE_PUBLISHABLE_KEY'] ?? '',
     webhookSecret: env['STRIPE_WEBHOOK_SECRET'] ?? '',
     managedPayments: env['STRIPE_MANAGED_PAYMENTS'] === '1',
     apiVersion: env['STRIPE_API_VERSION'] || null,
@@ -153,7 +160,7 @@ export function stripeConfigFrom(env: Record<string, string | undefined>): Strip
 }
 
 /** 세션을 만드는 몸통 — 순수 함수(회귀가 본다) */
-export function checkoutForm(cfg: StripeConfig, order: OrderRow, urls: CheckoutUrls, locale: string | null, nowMs: number): URLSearchParams {
+export function checkoutForm(cfg: StripeConfig, order: OrderRow, locale: string | null, nowMs: number): URLSearchParams {
   const f = new URLSearchParams();
   f.set('mode', 'payment');
   f.set('line_items[0][quantity]', '1');
@@ -164,10 +171,12 @@ export function checkoutForm(cfg: StripeConfig, order: OrderRow, urls: CheckoutU
     f.set('line_items[0][price_data][currency]', order.currency.toLowerCase());
     f.set('line_items[0][price_data][unit_amount]', String(order.amount));
     f.set('line_items[0][price_data][product_data][name]', lineName(order));
+    // 게임에 적힌 값이 곧 내는 값(결정 36) — 세금은 그 안에서 뗀다
+    f.set('line_items[0][price_data][tax_behavior]', 'inclusive');
     if (cfg.managedPayments) f.set('line_items[0][price_data][product_data][tax_code]', STRIPE_TAX_CODE);
   }
-  f.set('success_url', urls.success);
-  f.set('cancel_url', urls.cancel);
+  f.set('ui_mode', 'embedded_page');
+  f.set('redirect_on_completion', 'never');
   f.set('client_reference_id', order.order_id);
   f.set('metadata[order_id]', order.order_id);
   f.set('metadata[product_id]', order.product_id);
@@ -204,15 +213,16 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
   return {
     id: 'stripe',
     test: /^(sk|rk)_test_/.test(cfg.secretKey),
-    async checkout(order, urls, locale) {
+    publicKey: cfg.publishableKey || null,
+    async checkout(order, _self, locale) {
       const s = await call('/checkout/sessions', {
         method: 'POST',
         // 같은 주문으로 두 번 부르면(재시도) 같은 세션 — 결제창이 둘 생기지 않는다
         headers: headers({ 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': `checkout-${order.order_id}` }),
-        body: checkoutForm(cfg, order, urls, locale, Date.now()).toString(),
+        body: checkoutForm(cfg, order, locale, Date.now()).toString(),
       });
-      if (typeof s['id'] !== 'string' || typeof s['url'] !== 'string') throw new ProviderUnavailable('Stripe가 세션 id · 주소를 안 줬다');
-      return { txId: s['id'], url: s['url'] };
+      if (typeof s['id'] !== 'string' || typeof s['client_secret'] !== 'string') throw new ProviderUnavailable('Stripe가 세션 id · client_secret을 안 줬다');
+      return { txId: s['id'], window: { clientSecret: s['client_secret'] } };
     },
     async lookup(order) {
       if (!order.provider_tx_id) return { status: 'pending', orderId: order.order_id, currency: order.currency, amount: order.amount, raw: null };

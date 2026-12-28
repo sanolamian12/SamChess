@@ -174,7 +174,7 @@ export async function readUser(uid: string): Promise<UserDetail | null> {
   };
 }
 
-// ── 녹봉 · 개간기 · 명장 초빙 (2026-12-20, 수익 모델 ④⑤) — 게임과 같은 함수(meta `stipend.ts` · `grainPerHour`) ──
+// ── 녹봉 · 개간기 · 스타트업 패키지 (2026-12-20, 수익 모델 ④⑤) — 게임과 같은 함수(meta `stipend.ts` · `grainPerHour`) ──
 
 function stipendStatus(p: PlayerProfile, now: number): AdminStipendStatus {
   return {
@@ -188,8 +188,7 @@ function stipendStatus(p: PlayerProfile, now: number): AdminStipendStatus {
     passes: p.stipend?.passes ?? 0,
     goldDay: p.stipend?.goldDay ?? null,
     refillMonth: p.refillMonth ?? null,
-    starterAt: p.starterAt ?? null,
-    pickTickets: { ...(p.pickTickets ?? {}) },
+    packs: { ...(p.packs ?? {}) },
   };
 }
 

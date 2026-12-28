@@ -11,7 +11,7 @@
  * 화면이 같은 값을 적고 `satisfies`로 이 타입에 묶어, 본체가 값을 바꾸면 화면의 typecheck가 깨진다(2026-10-22).
  * 리터럴이 될 수 없는 값(엑셀에서 오는 분 · 계정마다 다른 마감)은 응답에 **시각으로** 싣는다(`UserDetail.autoResolveAt`).
  */
-import type { EraNo, EraRoster, PassReward, PassTicket, PayProviderId, ProductKind } from '@samchess/meta';
+import type { EraNo, EraRoster, PackId, PassReward, PassTicket, PayProviderId, ProductKind } from '@samchess/meta';
 import type {
   BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, SEASON_ITEMS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
   SkinId,
@@ -232,7 +232,7 @@ export interface UserDetail {
    */
   payments: AdminPayments | null;
   /**
-   * 녹봉 · 개간기 · 명장 초빙(2026-12-20, 수익 모델 ④⑤ — 본체 meta `stipend.ts`). 게임과 같은 함수가 낸 값이라 화면이 「14일 · 30일」을 다시 적지 않는다.
+   * 녹봉 · 개간기 · 스타트업 패키지(2026-12-20, 수익 모델 ④⑤ — 본체 meta `stipend.ts`). 게임과 같은 함수가 낸 값이라 화면이 「14일 · 30일」을 다시 적지 않는다.
    * 도시를 안 만들었으면 `null`
    */
   stipend: AdminStipendStatus | null;
@@ -262,9 +262,8 @@ export interface AdminStipendStatus {
   goldDay: string | null;
   /** 매월 채움을 한 달(UTC `YYYY-MM`) */
   refillMonth: string | null;
-  /** 명장 초빙을 받은 시각(안 받았으면 `null`) · 남은 지정권(등급 → 수) */
-  starterAt: number | null;
-  pickTickets: Partial<Record<'S' | 'A' | 'B' | 'C' | 'D' | 'E', number>>;
+  /** 산 스타트업 패키지(묶음 id → 산 시각, 2026-12-27) */
+  packs: Partial<Record<PackId, number>>;
 }
 
 /** `UserDetail.pass` — 게임과 같은 함수가 낸 값 */
@@ -364,7 +363,7 @@ export interface AdminPaymentRow {
   /** 상품 id(meta `PRODUCTS` — `gold130` …) · 그 주문이 준(줄) 금화 */
   pack: string;
   gold: number;
-  /** 상품 종류 — `gold` · `stipend` · `starter` · `pass` · `skin`(지금 파는 것은 `gold` · `stipend` · `starter`, 2026-12-20) */
+  /** 상품 종류 — `gold` · `stipend` · `starter` · `pass` · `skin`(`starter`는 스타트업 패키지 셋, 2026-12-27) */
   kind: ProductKind;
   /** 원래 통화(ISO 4217)와 그 최소 단위 금액 */
   currency: string;

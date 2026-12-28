@@ -1,140 +1,136 @@
 /**
- * **장터 금화 충전 판의 둘째 쪽 — 녹봉 · 명장 초빙 · 지정권 고르기** (2026-12-20, 수익 모델 트랙 ④⑤ · 상세제안 §9 「장터 · 금화 충전」).
+ * **장터 금화 충전 판의 묶음 상품** — 녹봉 · 스타트업 패키지 셋 (2026-12-27 기획자, 수익 모델 ③-4 — 옛 명장 초빙 · 지정권 고르기를 갈음).
  *
- * 카드 둘은 금화 꾸러미와 같은 종이 카드(`.mkt-pack`)이고 누르면 같은 결제 흐름(`MarketScreen`의 `buy`)을 지난다 — 가격 · 내용은 상품 표(meta `PRODUCTS`)와
- * 규칙 상수(meta `stipend.ts`)에서 읽는다. 명장 초빙을 받았으면 카드가 잠기고, 남은 지정권이 있으면 판 바닥에 [장수 고르기].
+ * ```
+ * [ 제목 띠 ────────────── ]  ╲한 번만╲
+ *   대표 그림(후광)   │ [등급] 이름 [카드]+1
+ *   [가격 띠]        │ [금화] 50  [자재] 30
+ * ```
+ * 누르면 `MarketScreen`의 `buy`를 지나 결제창이 뜬다. 가격은 상품 표(meta `PRODUCTS`), 내용은 규칙 상수(`stipend.ts` · `packs.ts`)에서 읽는다.
+ * 묶음은 계정당 한 번 — 샀으면 「구매 완료」 도장이 찍히고 안 눌린다. 녹봉은 도는 동안 안 눌리고 가격 자리에 남은 날이 선다.
+ * 끝나기 3일 전부터는 다시 눌린다(2026-12-28 기획자) — 가격 띠가 돌아오고 남은 날은 제목 띠 오른쪽으로 옮긴다.
  *
  * 화면은 「하루 몇 판」을 말하지 않는다 — 3명 부대는 참가비가 달라 판 수가 다르다(결정 26).
  */
-import { useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
-  PRODUCTS, STARTER_GOLD, STARTER_MATERIALS, STARTER_PICKS, STIPEND_DAYS, STIPEND_GOLD_DAILY, STIPEND_GOLD_NOW,
-  pickGrades, pickTargets, pickTicketsOf, starterTaken, stipendActive, stipendDaysLeft,
+  PACK_GOLD, PACK_MATERIALS, PRODUCTS, STIPEND_DAYS, STIPEND_GOLD_DAILY, STIPEND_GOLD_NOW,
+  isPackId, packOfficers, packTaken, stipendActive, stipendBuyable, stipendDaysLeft,
 } from '@samchess/meta';
-import type { PlayerProfile } from '@samchess/meta';
+import type { PackId, PlayerProfile } from '@samchess/meta';
 import { t } from '../../i18n/index.ts';
 import { pickOfficerName } from '../../i18n/story.ts';
-import { pickCardOnServer } from '../../meta/city.ts';
-import { PageArrow } from '../PageArrow.tsx';
-import { Portrait } from './MercView.tsx';
-import { ConfirmModal, Layer } from './parts.tsx';
-import type { ServerCall } from './parts.tsx';
+import { BlinkGlow } from '../BlinkGlow.tsx';
+import type { BlinkTone } from '../BlinkGlow.tsx';
+import { GameIcon } from '../GameIcon.tsx';
+import { GlowGrade } from '../GlowGrade.tsx';
+import { useFitText } from '../useFitText.ts';
 
-const productOf = (id: string) => PRODUCTS.find((p) => p.id === id)!;
+export type OfferId = 'stipend30' | PackId;
 
-export function OfferCards({ profile, priceText, disabled, onBuy, onPick }: {
-  profile: PlayerProfile;
-  priceText: (p: { currency: string; amount: number }) => string;
-  /** 결제를 안 받거나 결제 중 — 카드를 막는다 */
-  disabled: boolean;
-  onBuy: (productId: string) => void;
-  /** 남은 지정권으로 장수 고르기 */
-  onPick: () => void;
-}): React.JSX.Element {
-  const now = Date.now();
-  const stipend = productOf('stipend30');
-  const starter = productOf('starter');
-  const taken = starterTaken(profile);
-  const tickets = pickGrades(profile).reduce((n, g) => n + pickTicketsOf(profile, g), 0);
-  return (
-    <>
-      <div className="mkt-offers">
-        <button type="button" className="mkt-pack mkt-offer" data-product={stipend.id} data-amount={stipend.price.amount} data-action="buyStipend"
-          data-active={stipendActive(profile, now) ? '' : undefined} disabled={disabled} onClick={() => onBuy(stipend.id)}>
-          <span className="mkt-offer-seal" aria-hidden="true">祿</span>
-          <span className="mkt-pack-name">{t('market.offer.stipend')}</span>
-          <span className="mkt-offer-desc">{t('market.offer.stipendDesc', { days: STIPEND_DAYS, now: STIPEND_GOLD_NOW, daily: STIPEND_GOLD_DAILY })}</span>
-          <span className="mkt-offer-state" data-field="stipendLeft">
-            {stipendActive(profile, now) ? t('market.offer.stipendLeft', { n: stipendDaysLeft(profile, now) }) : t('market.offer.stipendFarm')}
-          </span>
-          <span className="mkt-pack-price" data-stroke="8">{priceText(stipend.price)}</span>
-        </button>
-        <button type="button" className="mkt-pack mkt-offer" data-product={starter.id} data-amount={starter.price.amount} data-action="buyStarter"
-          data-locked={taken ? '' : undefined} disabled={disabled || taken} onClick={() => onBuy(starter.id)}>
-          <span className="mkt-offer-seal" aria-hidden="true">聘</span>
-          <span className="mkt-pack-name">{t('market.offer.starter')}</span>
-          <span className="mkt-offer-desc">{t('market.offer.starterDesc', { picks: STARTER_PICKS, gold: STARTER_GOLD, mat: STARTER_MATERIALS })}</span>
-          <span className="mkt-offer-state" data-field="starterState">{taken ? t('market.offer.starterTaken') : t('market.offer.once')}</span>
-          <span className="mkt-pack-price" data-stroke="7">{priceText(starter.price)}</span>
-        </button>
-      </div>
-      {tickets > 0 && (
-        <button type="button" className="btn wide mkt-pick-open" data-action="openPick" data-tickets={tickets} onClick={onPick}>
-          <span className="lbl">{t('market.pick.open', { n: tickets })}</span>
-        </button>
-      )}
-    </>
-  );
-}
+/** 쪽마다 두 줄 (2026-12-27 기획자) — 셋째 쪽은 금화 꾸러미 여섯(`MarketScreen`) */
+export const OFFER_PAGES: readonly (readonly OfferId[])[] = [['stipend30', 'packHahu'], ['packSama', 'packWonso']];
 
-/** 한 쪽에 장수 여섯(세 칸 × 두 줄 — 휴대폰 폭에서 이름이 들게) */
-const PICK_PAGE = 6;
+/** 가격 띠의 붓 획(금빛 글자가 묻히지 않는 색만) · 대표 그림 뒤 후광 — 하후 형제 S급 · 나머지 묶음 A급 · 녹봉 B급 (2026-12-27 기획자) */
+const LOOK: Record<OfferId, { stroke: number; halo: BlinkTone }> = {
+  stipend30: { stroke: 5, halo: 'blue' }, packHahu: { stroke: 4, halo: 'purple' }, packSama: { stroke: 7, halo: 'red' }, packWonso: { stroke: 6, halo: 'red' },
+};
 
 /**
- * **지정권으로 장수 고르기** — 그 등급(지금은 A) 전부를 쪽으로 넘기며 고른다. 가진 장수는 「보유」 표지(카드 한 장이 더해진다),
- * 처음이면 궁궐에 든다 — 궁궐이 가득이면 서버가 `officer.noSeat`으로 거절하고 내관이 말한다.
+ * 받은 꾸밈 그림 — `public/market/deal-{이름}.png`(`tools/build_offers.py`, 프롬프트는 `Design/금화충전_꾸밈_그림_프롬프트.html`).
+ * 없는 것은 요청하지 않고(404가 남지 않게) CSS로 그린 띠 · 글자 도장이 선다. 그림을 굽고 여기에 이름을 적는다
  */
-export function PickModal({ profile, run, onClose, onDone }: {
-  profile: PlayerProfile;
-  run: ServerCall;
-  onClose: () => void;
-  onDone: (officer: OfficerId) => void;
-}): React.JSX.Element | null {
-  const grade = pickGrades(profile)[0];
-  const ids = useMemo(() => (grade ? pickTargets(grade) : []), [grade]);
-  const [page, setPage] = useState(0);
-  const [asking, setAsking] = useState<OfficerId | null>(null);
-  if (!grade) return null;
-  const pages = Math.max(1, Math.ceil(ids.length / PICK_PAGE));
-  const cur = Math.min(page, pages - 1);
-  const rows = ids.slice(cur * PICK_PAGE, cur * PICK_PAGE + PICK_PAGE);
-  return (
-    <Layer>
-      <div className="modal-back" data-modal="pickCard" onClick={onClose}>
-        <div className="modal mkt-confirm mkt-pick" onClick={(e) => e.stopPropagation()}>
-          {/* 등급은 제목이 말한다(지정권은 한 등급) — 칸마다 등급 표지를 달면 이름이 들 자리가 없다 */}
-          <p className="modal-ttl">{t('market.pick.title', { n: pickTicketsOf(profile, grade) })}</p>
-          <section className="mkt-pick-list">
-            <PageArrow dir="prev" show={pages > 1} disabled={cur <= 0} onClick={() => setPage(cur - 1)} />
-            <div className="mkt-pick-grid" data-page={cur}>
-              {rows.map((id) => {
-                const data = officerById.get(id);
-                const owned = !!profile.roster[id];
-                return (
-                  <button key={id} type="button" className="mkt-pick-cell" data-officer={id} data-owned={owned ? '' : undefined}
-                    onClick={() => setAsking(id)}>
-                    <Portrait officer={id} size="sm" />
-                    <span className="mkt-pick-name">{data ? pickOfficerName(data) : id}</span>
-                    {owned && <span className="mkt-pick-owned">{t('market.pick.owned')}</span>}
-                  </button>
-                );
-              })}
-            </div>
-            <PageArrow dir="next" show={pages > 1} disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} />
-          </section>
-          <div className="mkt-confirm-acts">
-            <button className="btn wide" data-action="pickClose" onClick={onClose}>{t('market.backHome')}</button>
-          </div>
-        </div>
-      </div>
-      {asking && (
-        <ConfirmModal title={t('market.pick.confirm', { name: nameOf(asking) })} field="pickConfirm"
-          onClose={() => setAsking(null)}
-          onConfirm={() => {
-            const officer = asking;
-            setAsking(null);
-            run(() => pickCardOnServer(officer), () => onDone(officer));
-          }}>
-          <Portrait officer={asking} />
-        </ConfirmModal>
-      )}
-    </Layer>
-  );
-}
+const HAS_DEAL: ReadonlySet<'title' | 'ribbon' | 'sold' | 'left'> = new Set<'title' | 'ribbon' | 'sold' | 'left'>([]);
 
 export const nameOf = (id: OfficerId): string => {
   const data = officerById.get(id);
   return data ? pickOfficerName(data) : id;
 };
+
+export const offerName = (id: OfferId): string => (id === 'stipend30' ? t('market.offer.stipend') : t(`market.offer.${id}`));
+
+/** 장수 한 줄 — 후광 받는 등급 배지 + 이름. 구매 완료 화면도 쓴다 */
+export function OfferOfficer({ id, card = false }: { id: OfficerId; card?: boolean }): React.JSX.Element {
+  return (
+    <span className="mkt-offer-who">
+      <GlowGrade grade={officerById.get(id)?.grade ?? 'A'} /><b>{nameOf(id)}</b>
+      {card && <span className="mkt-offer-n"><GameIcon name="res-card" label={t('collection.req.card')} />+1</span>}
+    </span>
+  );
+}
+
+/** 녹봉이 하는 일 — 농지 활성화 · 매일 금화. 카드와 구매 완료 화면이 같은 줄을 쓴다 */
+export function StipendPerks({ days }: { days: number }): React.JSX.Element {
+  return (
+    <>
+      <span className="mkt-offer-perk" data-field="farmActive">
+        <GameIcon name="bld-farm" label={t('place.farm')} /><b>{t('market.offer.active')}</b><i>{t('market.offer.days', { n: days })}</i>
+      </span>
+      <span className="mkt-offer-perk"><GameIcon name="res-gold" label={t('market.gold')} /><b>+{STIPEND_GOLD_DAILY}</b><i>{t('market.offer.daily')}</i></span>
+    </>
+  );
+}
+
+export function OfferCard({ id, profile, priceText, disabled, onBuy }: {
+  id: OfferId;
+  profile: PlayerProfile;
+  priceText: (p: { currency: string; amount: number }) => string;
+  /** 결제를 안 받거나 결제 중 — 칸을 막는다 */
+  disabled: boolean;
+  onBuy: (productId: string) => void;
+}): React.JSX.Element {
+  const now = Date.now();
+  const product = PRODUCTS.find((p) => p.id === id)!;
+  const pack = isPackId(id) ? id : null;
+  const sold = pack !== null && packTaken(profile, pack);
+  const active = pack === null && stipendActive(profile, now);
+  /** 도는 녹봉을 아직 못 산다 — 끝나기 3일 전까지 */
+  const held = active && !stipendBuyable(profile, now);
+  const left = active && (
+    <span className="mkt-offer-left" data-field="stipendLeft" data-art={HAS_DEAL.has('left') ? '' : undefined}>
+      {t('market.offer.stipendLeft', { n: stipendDaysLeft(profile, now) })}
+    </span>
+  );
+  const name = offerName(id);
+  const fit = useFitText<HTMLElement>(name);
+  return (
+    <button type="button" className="mkt-pack mkt-offer" data-product={id} data-amount={product.price.amount}
+      data-action="buyOffer" data-sold={sold ? '1' : undefined} data-active={active ? '1' : undefined}
+      data-held={held ? '1' : undefined} disabled={disabled || sold || held} onClick={() => onBuy(id)}>
+      <span className="mkt-offer-ttl" data-art={HAS_DEAL.has('title') ? '' : undefined} data-once={pack ? '' : undefined}><b ref={fit}>{name}</b>{!held && left}</span>
+      <span className="mkt-offer-side">
+        <span className="mkt-offer-art">
+          <BlinkGlow tone={LOOK[id].halo} className="mkt-offer-halo" />
+          <img src={`market/offer-${id}.png`} alt="" />
+        </span>
+        {held
+          ? left
+          : <span className="mkt-pack-price" data-stroke={LOOK[id].stroke}>{priceText(product.price)}</span>}
+      </span>
+      <span className="mkt-offer-body">
+        {pack ? (
+          <>
+            {packOfficers(pack).map((o) => <OfferOfficer key={o} id={o} card />)}
+            <span className="mkt-offer-goods">
+              <GameIcon name="res-gold" label={t('market.gold')} />{PACK_GOLD}
+              <GameIcon name="res-materials" label={t('market.goods.materials')} />{PACK_MATERIALS}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="mkt-offer-perk"><GameIcon name="res-gold" label={t('market.gold')} /><b>+{STIPEND_GOLD_NOW}</b></span>
+            <StipendPerks days={STIPEND_DAYS} />
+          </>
+        )}
+      </span>
+      {/* 띠지 그림은 글자 없이 「한 번만」을 뜻하는 표식까지 그려 받는다 — 언어마다 길이가 달라서 (2026-12-28 기획자) */}
+      {pack && (HAS_DEAL.has('ribbon')
+        ? <img className="mkt-offer-once" src="market/deal-ribbon.png" alt={t('market.offer.once')} />
+        : <span className="mkt-offer-once"><b>{t('market.offer.once')}</b></span>)}
+      {sold && (HAS_DEAL.has('sold')
+        ? <img className="mkt-sold-art" data-field="sold" src="market/deal-sold.png" alt={t('market.offer.sold')} />
+        : <span className="mkt-sold" data-field="sold">{t('market.offer.sold')}</span>)}
+    </button>
+  );
+}

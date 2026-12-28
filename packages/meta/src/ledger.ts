@@ -37,7 +37,7 @@ import type { Adjustment } from './admin.ts';
  * | `collection` | `collection.{컬렉션}` — 채운 칸 수 |
  * | `surplus` | 잉여 카드 수 (2026-11-24) |
  * | `wire` | 가진 철조망 수 (2026-12-14) |
- * | `ticket` | `ticket.{등급}`(명장 초빙) · `ticket.{시즌}/{등급}`(출정록, 2026-12-26) |
+ * | `ticket` | `ticket.{시즌}/{등급}`(출정록, 2026-12-26) |
  * | `pass` | `pass.{시즌}` — 출정록 패스를 샀으면 1 (2026-12-26) |
  * | `merit` · `camp` | 중원의 전공 · `camp.{아이템}` — 군막 보관함 (2026-12-27, `camp.ts`) |
  * | `record` | `record.{갈래}/{모드}` — 계정 전적의 **승점**(랭킹의 정렬 값, 2026-11-12 — 저장 하나로 위조할 수 있었다) |
@@ -75,8 +75,6 @@ export function ledgerValues(p: PlayerProfile): LedgerValues {
   // 무료 연구 초기화(2026-12-18) — 우편 · 관리자 지급으로만 는다
   put('reset.academy', p.freeResets?.academy);
   put('reset.forge', p.freeResets?.forge);
-  // 지정권(2026-12-20, 명장 초빙) — 결제 확정으로만 는다
-  for (const [g, n] of Object.entries(p.pickTickets ?? {})) put(`ticket.${g}`, n);
   // 시대 카드 지정권 · 산 패스(2026-12-26, `pass.ts`)
   for (const t of p.passTickets ?? []) put(`ticket.${t.season}/${t.grade}`, 1);
   if (p.pass?.boughtAt !== undefined) put(`pass.${p.pass.season}`, 1);
@@ -129,7 +127,7 @@ export const increasedGroups = (delta: Readonly<Record<string, number>>): Set<Le
 const BATTLE: readonly LedgerGroup[] = ['grain', 'materials', 'cards', 'pool', 'record', 'surplus'];
 /** 출정록의 칸이 주는 것 — 군량 MAX · 자재 · 철조망 · 아이템 · 지정권 · 카드(처음이면 풀, Lv9면 잉여) (2026-12-26, `pass.ts`) */
 const PASS_SLOT: readonly LedgerGroup[] = ['grain', 'materials', 'wire', 'market', 'ticket', 'cards', 'pool', 'surplus'];
-/** 결제 확정이 늘리는 것 — 금화(꾸러미 · 녹봉 · 명장 초빙) · 자재 · 지정권(명장 초빙) · 군량(녹봉을 산 순간 상한까지, 결정 32) · 패스와 그 순간 닿은 유료 칸 */
+/** 결제 확정이 늘리는 것 — 금화(꾸러미 · 녹봉 · 스타트업 패키지) · 자재 · 장수(패키지) · 군량(녹봉을 산 순간 상한까지, 결정 32) · 패스와 그 순간 닿은 유료 칸 */
 const PAY: readonly LedgerGroup[] = ['gold', 'pass', ...PASS_SLOT];
 
 /** 아무것이나 — 관리자 지급 · 개발용 지급 · 우편 보상 */
@@ -202,8 +200,6 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 요양 — 금화를 내고 부상을 푼다(늘리는 감시 값이 없다) · 철조망 — 금화를 내고 철조망 하나 (2026-12-14)
   'POST /market/cure': [],
   'POST /market/wire': ['wire'],
-  // 지정권 쓰기 (2026-12-20, 명장 초빙) — 고른 장수의 카드(처음이면 궁궐로, Lv9면 잉여 카드)
-  'POST /market/pick': ['cards', 'pool', 'surplus'],
   // 출정록(2026-12-26) — 칸 받기 · 금화로 사기(닿은 유료 칸을 함께) · 시대 카드 지정권 쓰기
   'POST /pass/claim': PASS_SLOT,
   'POST /pass/buy': ['pass', ...PASS_SLOT],
@@ -222,9 +218,11 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 결제 (2026-12-20, `server-api/src/pay/`) — 금화가 결제로 늘어나는 길은 확정 · 웹훅 둘이고, 둘 다 같은 `grantOrder()`를 부른다.
   // 장부 줄의 `ref`는 `pay:{주문}`이다. 주문 만들기 · 가짜 결제창의 [결제하기]는 계정을 안 바꾼다
   'POST /pay/order': [],
-  // 녹봉 · 명장 초빙(2026-12-20) — 금화 + 명장 초빙의 자재 · 지정권
+  // 녹봉 · 스타트업 패키지 — 금화 + 패키지의 자재 · 장수
   'POST /pay/confirm': PAY,
   'POST /pay/webhook/:provider': PAY,
+  // 결제창을 닫는다(2026-12-27) — 닫으려는 순간 이미 결제됐으면 그 자리에서 지급한다
+  'POST /pay/close': PAY,
   'POST /pay/fake/:orderId': [],
   // 개발용 — 운영에서 이 길로 바뀌면 언제나 징후다(`DEV_SOURCES`)
   'POST /dev/grant': ANY,

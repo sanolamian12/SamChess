@@ -41,12 +41,12 @@ describe('바뀐 만큼', () => {
 });
 
 describe('늘릴 수 있는 길 — 표가 meta 함수와 맞는가', () => {
-  it('금화를 늘리는 길은 결제(확정 · 웹훅) · 우편 · 관리자 지급 · 개발용 지급뿐이다 — 전투는 금화를 안 준다', () => {
+  it('금화를 늘리는 길은 결제(확정 · 닫기 · 웹훅) · 우편 · 관리자 지급 · 개발용 지급뿐이다 — 전투는 금화를 안 준다', () => {
     const gold = Object.entries(ACTION_SOURCES).filter(([, g]) => g.includes('gold')).map(([r]) => r).sort();
     assert.deepEqual(gold, [
       'POST /admin/users/:uid/adjust', 'POST /admin/users/:uid/adjust/batch', 'POST /dev/grant', 'POST /mail/:id/claim',
-      // 결제 (2026-12-20, `server-api/src/pay/`) — 둘 다 같은 `grantOrder()`를 부른다
-      'POST /pay/confirm', 'POST /pay/webhook/:provider',
+      // 결제 (2026-12-20, `server-api/src/pay/`) — 셋 다 같은 `grantOrder()`를 부른다. 닫기(2026-12-27)는 닫는 순간 이미 결제된 주문만 지급한다
+      'POST /pay/close', 'POST /pay/confirm', 'POST /pay/webhook/:provider',
     ]);
   });
 
