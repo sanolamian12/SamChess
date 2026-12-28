@@ -14,6 +14,7 @@
 import { MARKET_ITEMS, itemById, marketItemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { OfficerId, RosterEntry } from '@samchess/rules';
+import { readArenaOpen } from './arena.ts';
 import { gameDay } from './day.ts';
 import { jungwonOpen } from './jungwon.ts';
 import { toRosterEntries } from './roster.ts';
@@ -223,8 +224,9 @@ export function readJungwon(raw: unknown): PlayerProfile['jungwon'] {
     ...(Object.keys(items).length > 0 ? { items } : {}),
     ...((ruins) => (ruins ? { ruins } : {}))(readRuins(raw.ruins)),
     ...((waves) => (waves ? { waves } : {}))(readWaves(raw.waves)),
+    ...((arena) => (arena ? { arena } : {}))(readArenaOpen(raw.arena)),
   };
-  return out.merit === 0 && !day && !out.items && !out.ruins && !out.waves ? undefined : out;
+  return out.merit === 0 && !day && !out.items && !out.ruins && !out.waves && !out.arena ? undefined : out;
 }
 
 /** 저장된 중원 부대 — **장수를 다 읽은 뒤에** 부른다. 빠진 장수 · 겹친 기물은 거른다 */

@@ -9,6 +9,8 @@
       merit.png                           merit.png      전공(군막의 화폐) 아이콘
       wave-icon.png                       wave.png       배수진의 Wave 아이콘
       rank-focus.png                      rank.png       배수진 순위표의 내 줄 테두리
+      swap-frame.png                      swap.png       비무대 — 이웃한 두 자리를 잇는 ㄷ자 받침(9분할)
+      order-numbers.png                   order.png      비무대 — 차례 번호 1 ~ 5 (다섯 칸 한 줄)
       gate-ride.png                       gate.png       [중원으로] · [궁성으로] 단추
       {곳}-{1,2}-{시간대}.jpg             같은 이름      다섯 곳으로 들어가는 길 (`screens/backdrop.ts`의 `introFrames`)
       {곳}-{시간대}.jpg                   같은 이름      다섯 곳의 화면 배경 — 들어가는 길의 셋째 장 (`screens/FieldScreen.tsx`)
@@ -35,7 +37,9 @@ PLACES = ('rally', 'arena', 'laststand', 'ruins', 'camp')
 RIDE_W = 700
 GATE_W = 320
 #: 여백을 걷고 높이만 맞춰 굽는 것 — 나가는 이름 · 높이
-ICONS = {'wave-icon.png': ('wave.png', 160), 'rank-focus.png': ('rank.png', 120)}
+ICONS = {'wave-icon.png': ('wave.png', 160), 'rank-focus.png': ('rank.png', 120), 'swap-frame.png': ('swap.png', 99)}
+#: 비무대의 차례 번호 1 ~ 5 — 다섯 칸을 등분한 한 장이라 여백을 안 걷는다
+ORDER_SIZE = (1400, 280)
 
 
 def solid(im: Image.Image) -> tuple[int, int, int, int]:
@@ -66,7 +70,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     made: list[Path] = []
     places = [f'{p}{n}' for p in PLACES for n in ('-1', '-2', '')]
-    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png', 'merit.png', *ICONS]:
+    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png', 'merit.png', 'order-numbers.png', *ICONS]:
         src = SRC / name
         if not src.is_file():
             print(f'  ! {name} 없음 — 건너뛴다')
@@ -78,6 +82,9 @@ def main() -> int:
             out = OUT / 'gate.png'
             im = Image.open(src).convert('RGBA')
             im.resize((GATE_W, round(im.height * GATE_W / im.width)), Image.LANCZOS).save(out, optimize=True)
+        elif name == 'order-numbers.png':
+            out = OUT / 'order.png'
+            Image.open(src).convert('RGBA').resize(ORDER_SIZE, Image.LANCZOS).save(out, optimize=True)
         elif name in ICONS:
             to, h = ICONS[name]
             out = OUT / to

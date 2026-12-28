@@ -16,6 +16,7 @@ import type {
   BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, SEASON_ITEMS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
   SkinId,
 } from '@samchess/data';
+import type { FieldRoomPlace } from '@samchess/meta';
 import type { BattleMode, BattlePhase, OfficerId } from '@samchess/rules';
 import type {
   ADJUST_BATCH_MAX, AI_BATTLES_MAX, DELETE_BATCH_MAX, Adjustment, AdminPermission, UpgradeCheck, AdminPlayStatus, AdminRole, BAN_DAYS_MAX, CITY_NAME_MAX, CS_BAN_DAYS_MAX, CarriedBattle, CsCheck, CsLimitKind, CsUsage, DefenseResult, FAN_OFFICER_SEATS, MAIL_LANGS,
@@ -67,6 +68,8 @@ export type AdminAuditAction =
   | 'account.delete'
   /** 입장 문턱(2026-12-18) — `params: { cap }`, `before` · `after`는 `{ cap }`. 계정에 안 붙는다(`target_uid` 없음) */
   | 'system.seatCap'
+  /** 중원의 최대 방 수(2026-12-28) — `params: { place, cap }`, `before` · `after`는 `{ cap }`. 계정에 안 붙는다 */
+  | 'system.roomCap'
   /** 점검 예약(2026-12-18) — `params: { id, startAt, endAt }`(ISO), `after`도 같다. 계정에 안 붙는다 */
   | 'system.maintenance'
   /** 점검 예약 취소(시작 전만) — `params: { id }`, `before`는 `{ startAt, endAt }` */
@@ -815,7 +818,7 @@ export interface DeleteBatchResponse {
 export type AdminBattleKind = 'field' | 'siege' | 'raid' | 'tutorial';
 
 /** 야전의 갈래 — 선전포고(사람 대 사람) · AI 대전. 대기열은 2026-12-01에 걷었다 */
-export type AdminFieldVia = 'war' | 'ai';
+export type AdminFieldVia = 'war' | 'ai' | 'arena';
 
 export interface AdminBattlePlayer {
   uid: string;
@@ -860,6 +863,8 @@ export interface AdminLiveBattle {
   autoEndAt: string | null;
   /** 공성전 — 수비 방침이 실린 수성전 판인가(성채 · 60일 수비 승) */
   siegeFort?: boolean;
+  /** 비무대(`via: 'arena'`) — 몇째 싸움인가 */
+  arena?: number;
   /** 도적떼 — 도적 수 */
   bandits?: number;
   /** 튜토리얼 — 판 id(`basic-1` · `s-{장수 id}` …) */
@@ -935,6 +940,17 @@ export interface AdminSystemStatus {
  */
 export interface SeatCapResponse {
   cap: number | null;
+  auditId: number;
+}
+
+/**
+ * `POST /admin/system/room-cap` — 본문 `{ place: 'arena' | 'rally', cap, reason }`, 권한 `system` (2026-12-28). 중원의 최대 방 수를 바꾼다 —
+ * 비무대(`arena`)와 영웅결집(`rally`)을 따로 센다. 0이면 새 방을 못 만든다(열린 방은 그대로). 대전 서버가 10초 안에 읽는다.
+ * 지금 값 · 열린 방은 상태의 대전 서버 줄(`process.battle.field`)에 있다.
+ */
+export interface RoomCapResponse {
+  place: FieldRoomPlace;
+  cap: number;
   auditId: number;
 }
 

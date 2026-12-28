@@ -5657,6 +5657,8 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
   width: 100%; height: 100%; background: 0 0 / 300% 100% no-repeat;
   animation: city-pan-step .45s steps(3) infinite;
 }
+[data-walker="cavalry"] .city-pan-steps { background-size: 400% 100%; animation: city-pan-gallop .44s steps(4) infinite; }
+@keyframes city-pan-gallop { from { background-position-x: 0%; } to { background-position-x: 133.333%; } }
 @keyframes city-pan-step { from { background-position-x: 0%; } to { background-position-x: 150%; } }
 /* 앞을 더 빨리 지나가는 안개 줄기 — 띠와 같은 쪽으로(마을로 가면 땅은 오른쪽으로 흐른다) */
 .city-pan-wisp {
@@ -5703,8 +5705,6 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
  */
 .modal.mod-plank {
   background: transparent; background-size: 100% 100%;
-[data-walker="cavalry"] .city-pan-steps { background-size: 400% 100%; animation: city-pan-gallop .44s steps(4) infinite; }
-@keyframes city-pan-gallop { from { background-position-x: 0%; } to { background-position-x: 133.333%; } }
   border-style: solid; border-color: transparent; border-width: 2.7rem 1.7rem;
   border-image: url(ui/panel-settings.png) 15% 16% fill;
   border-radius: 0; padding: .3rem .35rem; color: #e9dfca;
@@ -9386,50 +9386,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    있을 때의 [항복]은 붉은 판(`ui/btn-forcedcancel.png`)이다. 9분할이라 폭이 늘어도 양끝
    두루마리 축이 안 눌린다. 이름이 길면 이름 쪽이 말줄임으로 줄어든다 */
 .scr-main .city-head { display: flex; align-items: center; gap: .5rem; }
-.scr-main .city-head .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 도시 작동 인장 (2026-12-28) — 이름 옆 등불. 켜지면 금빛이 번진다 (`WorkSeal.tsx`) */
-.scr-main .city-head .city-work { flex: none; display: inline-flex; width: 1.9rem; height: 1.9rem; }
-.city-work > .work-emblem { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .1rem .2rem #0009); }
-.city-work[data-on="1"] > .work-emblem { filter: drop-shadow(0 0 .35rem #ffc95ccc); }
-/* 도적떼 단추는 통계 줄의 오른쪽 끝 — 위 끝을 도시 Lv 줄(첫 줄)에 맞춘다 (2026-11-20 기획자, 옛 자리는 이름 오른쪽) */
-.scr-main .city-row { display: flex; align-items: flex-start; gap: .5rem; }
-.scr-main .city-row .city-alerts { margin-left: auto; }
-.scr-main .city-raid { flex: none; }
-/* 오른쪽 끝의 알림 단추 묶음 — 도적떼가 위, 병기 제작이 밑 (2026-11-23 기획자) */
-.scr-main .city-alerts { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: .3rem; }
-.city-raid-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
-  min-width: 8.6rem; height: 3.3rem; padding: 0 .3rem; cursor: pointer;
-  font: inherit; line-height: 1.1; background: transparent;
-  border-style: solid; border-color: transparent; border-width: .5rem 1.35rem; border-radius: 0;
-  border-image: url(ui/btn-alert.png) 12% 11% fill;
-  color: #5a1a0e; text-shadow: 0 1px 0 #fff3c080;
-  animation: frm-alert-glow 1.6s ease-in-out infinite;
-}
-.city-raid-btn .lbl { font-size: 1rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
-.city-raid-btn .sub { font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.city-raid-btn[data-tone="surrender"] {
-  border-image: url(ui/btn-forcedcancel.png) 12% 11% fill; border-width: .4rem 1.1rem;
-  color: #f3e8c8; text-shadow: 0 1px 2px #000a; animation: none;
-}
-.city-raid-btn:hover:not(:disabled) { filter: brightness(1.1); }
-.city-raid-btn:disabled { opacity: .6; cursor: default; animation: none; }
-@media (prefers-reduced-motion: reduce) { .city-raid-btn { animation: none; } }
-/* 병기 제작 — 도적떼와 같은 꼴의 옥색 두루마리(`btn-primary.png`, 같은 틀 12% 11%). 만드는 중은 조용히, 다 되면 금빛으로 숨 쉰다 */
-.city-forge-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
-  /* 폭은 언어와 상관없이 하나 — 가장 긴 영어 「Craft Weapons」(10.9rem)에 맞춘다(언어마다 단추 크기가 출렁이지 않게) */
-  width: 11rem; height: 3.3rem; padding: 0 .3rem; cursor: pointer;
-  font: inherit; line-height: 1.1; background: transparent;
-  border-style: solid; border-color: transparent; border-width: .5rem 1.35rem; border-radius: 0;
-  border-image: url(ui/btn-primary.png) 12% 11% fill;
-  color: #f6ecd2; text-shadow: 0 1px 2px #000a;
-}
-.city-forge-btn .lbl { font-size: 1rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
-.city-forge-btn .sub { font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: #ffe08a; }
-.city-forge-btn[data-forge="done"] { animation: frm-alert-glow 1.6s ease-in-out infinite; }
-.city-forge-btn:hover { filter: brightness(1.1); }
-@media (prefers-reduced-motion: reduce) { .city-forge-btn { animation: none; } }
 /* [중원으로] — 안내하는 사람이 서는 오른쪽 아래 (2026-12-27 기획자, 옛 자리는 궁궐 위 하늘). 사람이 서면 자리를 내준다 — 왼쪽에 설 때만 함께 있다 */
 .scr-main > .field-door {
   position: absolute; right: 2.5%; bottom: .9rem; width: 31%; padding: 0; border: 0; background: none; cursor: pointer;
@@ -9517,12 +9473,127 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .waves-cut b { font: 700 3rem/1.2 var(--serif); text-shadow: 0 0 .6rem #e08a2a; animation: waves-cut-in .5s ease-out; }
 @keyframes waves-cut { from { opacity: 0; } }
 @keyframes waves-cut-in { from { opacity: 0; transform: scale(1.5); } }
+/* 비무대 (2026-12-28, `ArenaScreen.tsx` · `ArenaBattleScreen.tsx`) — 방 목록 · 방 만들기 · 차례 정하기 */
+.arena-count { margin: 0; width: 100%; display: flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: #3a2715; font-variant-numeric: tabular-nums; }
+.arena-count img { height: 2rem; width: auto; }
+.arena-count[data-full="1"] { color: #b3200f; }
+.scr-fplace-arena .place-panel.fplace-top { min-height: 3.4rem; }
+.scr-fplace .arena-rooms, .scr-fplace .arena-form, .scr-fplace .arena-line { flex: none; position: relative; color: #3a2715; }
+.arena-list { position: relative; display: flex; flex-direction: column; gap: .35rem; min-height: 22.4rem; }
+.arena-room {
+  box-sizing: border-box; height: 4.2rem; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: .1rem .6rem; padding: .3rem .9rem;
+  text-align: left; font: inherit; color: #3a2715; background: #fbf4e2; border: 1px solid #c9ab78; border-radius: .3rem; cursor: pointer;
+}
+.arena-room:hover { background: #fffaf0; }
+.arena-room > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arena-room b { font-size: 1.08rem; }
+.arena-room .n { font-size: 1.1rem; font-weight: 800; text-align: right; }
+.arena-room small { font-size: .92rem; font-weight: 700; color: #6a5136; }
+.arena-room .p { display: inline-flex; align-items: center; justify-content: flex-end; gap: .2rem; font-variant-numeric: tabular-nums; }
+.arena-room .p .gic img { width: auto; height: 1.4rem; }
+.arena-form { display: grid; gap: .45rem; }
+.arena-form label { font: 700 1.2rem/1.2 var(--serif); }
+.arena-field { display: flex; align-items: center; gap: .5rem; padding: .5rem .8rem; background: #fffaf0; border: 2px solid #8a6a3a; border-radius: .35rem; }
+.arena-field:focus-within { border-color: #2fae5d; }
+.arena-field input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 1.1rem; font-weight: 700; color: #3a2715; }
+.arena-field input::placeholder { color: #9a8462; opacity: 1; }
+.arena-field small { flex: none; font-size: .92rem; font-weight: 700; color: #7a6340; font-variant-numeric: tabular-nums; }
+/* 판 밖의 흰 글 — 부드럽게 깜빡인다 */
+.arena-out { margin: .5rem 0 0; text-align: center; color: #fff; font-size: 1.05rem; line-height: 1.6; font-weight: 700; word-break: keep-all; text-shadow: 0 1px 3px #000, 0 0 6px #000; animation: arena-out 2.4s ease-in-out infinite; }
+.arena-out img { height: 1.7rem; width: auto; vertical-align: middle; margin-right: .3rem; }
+@keyframes arena-out { 50% { opacity: .45; } }
+/* 마주 선 두 부대 — 도적떼의 대치 판을 빌리되 W · M 대형으로 */
+.arena-vs .raid-vs { min-height: 0; }
+.arena-vs .raid-vs-stands.arena-stands { --step: 1.5rem; --sw: 3.1rem; width: calc((var(--n) - 1) * var(--step) + var(--sw)); height: 5.6rem; }
+.arena-vs .ally .arena-stands { left: -.45rem; }
+.arena-vs .foe .arena-stands { left: .15rem; }
+.arena-unit { position: absolute; top: 0; left: calc(var(--i) * var(--step)); width: var(--sw); height: 3.5rem; z-index: 1; }
+.arena-unit[data-low="1"] { top: 2rem; z-index: 2; }
+.arena-unit > span:first-child { display: block; width: 100%; height: 100%; }
+.arena-unit .lv-badge { position: absolute; right: -.1rem; bottom: -.1rem; height: 1.4rem; width: auto; }
+.arena-vs .raid-vs-cap, .arena-vs .raid-vs-line { max-width: 100%; min-width: 0; }
+.arena-vs .raid-vs-cap .who { display: block; overflow: hidden; text-overflow: ellipsis; }
+.arena-vs .raid-vs-side { height: 9.6rem; justify-content: flex-end; }
+.arena-nofoe { margin: auto; font-size: 1rem; font-weight: 700; line-height: 1.4; text-align: center; color: #f4ecd8; word-break: keep-all; animation: arena-out 2.4s ease-in-out infinite; }
+/* 차례 다섯 자리 — 이웃한 둘의 발밑을 ㄷ자 받침이 잇는다 */
+.arena-line h3 { margin: 0 .2rem .2rem; font: 700 1.6rem/1.2 var(--serif); text-align: left; }
+.arena-seats { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: 2.6rem; }
+.arena-seat { display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 0; }
+.arena-seat .no { width: 2.05rem; height: 2.05rem; background: url(jungwon/order.png) 0 0 / 500% 100%; }
+.arena-seat .ofc-stand { display: block; width: 4.1rem; height: 4.7rem; background-repeat: no-repeat; }
+.arena-seat[data-empty] .ofc-stand { filter: brightness(0); opacity: .22; }
+.arena-seat[data-empty] .no { filter: grayscale(1); opacity: .45; }
+.arena-swap {
+  box-sizing: border-box; position: absolute; bottom: 1.1rem; left: calc(10% + var(--i) * 20% + 1%); width: 18%; height: 1.45rem; padding: 0; background: none; cursor: pointer;
+  border: .62rem solid transparent; border-image: url(jungwon/swap.png) 28 26 28 26 / .62rem;
+}
+/* 손가락이 닿는 자리는 그림보다 넓다 */
+.arena-swap::before { content: ''; position: absolute; inset: -1.1rem -.7rem -2rem; }
+.arena-swap img { position: absolute; left: 50%; bottom: -1.35rem; transform: translateX(-50%); height: 1.95rem; width: auto; filter: drop-shadow(0 0 .25rem #3ddc6a) drop-shadow(0 0 .5rem #3ddc6a); animation: arena-swap 1.4s ease-in-out infinite; }
+@keyframes arena-swap { 50% { filter: drop-shadow(0 0 .1rem #3ddc6a66); } }
+.arena-swap:disabled { cursor: default; filter: grayscale(1); opacity: .45; }
+.arena-swap:disabled img { animation: none; filter: none; }
+.arena-cut-row { display: flex; align-items: center; justify-content: center; gap: 1rem; animation: waves-cut-in .5s ease-out; }
+.arena-cut-row .ofc-stand { display: block; width: 7.5rem; height: 7.5rem; background-repeat: no-repeat; }
+.waves-cut.arena-cut img { width: 4rem; }
+.arena-cut p { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.arena-cut strong { font-size: 1.5rem; margin-left: .3rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .arena-out, .arena-nofoe, .arena-swap img { animation: none; } }
 .ib-wave { gap: .3rem; }
 .gi-ic[data-ic="wave"] { background-image: url(jungwon/wave.png); }
 .fplace-line { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: #3a2715; text-align: center; text-wrap: balance; word-break: keep-all; }
 /* 도시 정보 층은 화면 폭 전체라 중원 하늘의 [궁성으로]를 덮을 수 있다 — 빈 곳은 누르기를 그림으로 흘려보낸다 (2026-12-26) */
 .scr-main .city { pointer-events: none; }
 .scr-main .city :is(button, a, input, .stat, .city-work, .modal-back) { pointer-events: auto; }
+.scr-main .city-head .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 도시 작동 인장 (2026-12-28) — 이름 옆 등불. 켜지면 금빛이 번진다 (`WorkSeal.tsx`) */
+.scr-main .city-head .city-work { flex: none; display: inline-flex; width: 1.9rem; height: 1.9rem; }
+.city-work > .work-emblem { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .1rem .2rem #0009); }
+.city-work[data-on="1"] > .work-emblem { filter: drop-shadow(0 0 .35rem #ffc95ccc); }
+/* 도적떼 단추는 통계 줄의 오른쪽 끝 — 위 끝을 도시 Lv 줄(첫 줄)에 맞춘다 (2026-11-20 기획자, 옛 자리는 이름 오른쪽) */
+.scr-main .city-row { display: flex; align-items: flex-start; gap: .5rem; }
+.scr-main .city-row .city-alerts { margin-left: auto; }
+/* 중원 — 맨 아래 군막이 묻히지 않게 아래 어둠을 걷는다 — 흐르는 동안 천천히 */
+@property --main-dim { syntax: '<color>'; inherits: true; initial-value: #080a0eef; }
+.scr-main { --main-dim: #080a0eef; transition: --main-dim 1.6s ease; }
+.scr-main.scr-field { --main-dim: #080a0e0d; }
+.scr-main::before { background: linear-gradient(#080a0ee0, #080a0e33 20%, #080a0e26 52%, var(--main-dim)); }
+.scr-main .city-raid { flex: none; }
+/* 오른쪽 끝의 알림 단추 묶음 — 도적떼가 위, 병기 제작이 밑 (2026-11-23 기획자) */
+.scr-main .city-alerts { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: .3rem; }
+.city-raid-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  min-width: 8.6rem; height: 3.3rem; padding: 0 .3rem; cursor: pointer;
+  font: inherit; line-height: 1.1; background: transparent;
+  border-style: solid; border-color: transparent; border-width: .5rem 1.35rem; border-radius: 0;
+  border-image: url(ui/btn-alert.png) 12% 11% fill;
+  color: #5a1a0e; text-shadow: 0 1px 0 #fff3c080;
+  animation: frm-alert-glow 1.6s ease-in-out infinite;
+}
+.city-raid-btn .lbl { font-size: 1rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+.city-raid-btn .sub { font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.city-raid-btn[data-tone="surrender"] {
+  border-image: url(ui/btn-forcedcancel.png) 12% 11% fill; border-width: .4rem 1.1rem;
+  color: #f3e8c8; text-shadow: 0 1px 2px #000a; animation: none;
+}
+.city-raid-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.city-raid-btn:disabled { opacity: .6; cursor: default; animation: none; }
+@media (prefers-reduced-motion: reduce) { .city-raid-btn { animation: none; } }
+/* 병기 제작 — 도적떼와 같은 꼴의 옥색 두루마리(`btn-primary.png`, 같은 틀 12% 11%). 만드는 중은 조용히, 다 되면 금빛으로 숨 쉰다 */
+.city-forge-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  /* 폭은 언어와 상관없이 하나 — 가장 긴 영어 「Craft Weapons」(10.9rem)에 맞춘다(언어마다 단추 크기가 출렁이지 않게) */
+  width: 11rem; height: 3.3rem; padding: 0 .3rem; cursor: pointer;
+  font: inherit; line-height: 1.1; background: transparent;
+  border-style: solid; border-color: transparent; border-width: .5rem 1.35rem; border-radius: 0;
+  border-image: url(ui/btn-primary.png) 12% 11% fill;
+  color: #f6ecd2; text-shadow: 0 1px 2px #000a;
+}
+.city-forge-btn .lbl { font-size: 1rem; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+.city-forge-btn .sub { font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: #ffe08a; }
+.city-forge-btn[data-forge="done"] { animation: frm-alert-glow 1.6s ease-in-out infinite; }
+.city-forge-btn:hover { filter: brightness(1.1); }
+@media (prefers-reduced-motion: reduce) { .city-forge-btn { animation: none; } }
 /* 받은 선전포고 — 알림 묶음 맨 위, 붉은 두루마리(`btn-forcedcancel.png`, 같은 틀 12% 11%)가 숨 쉰다. 누르면 병영 (2026-12-08 기획자) */
 .city-war-btn { border-image: url(ui/btn-forcedcancel.png) 12% 11% fill; color: #f6ecd2; text-shadow: 0 1px 2px #000a; }
 .city-war-btn .sub { color: #ffe08a; }
@@ -9533,11 +9604,6 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    대치 판 → 「승리 시 · 항복 시」 두 줄 → 말풍선 위 남은 시간 → 단추 셋([항복] · [지금 전투] · [닫기]).
    판 폭은 열 언어에서 안 넘치게 넉넉히 — 줄은 낱말에서만 접는다 */
 .modal.frg-confirm.raid-alert-box { width: min(24rem, calc(100% - 1rem)); max-width: none; }
-/* 중원 — 맨 아래 군막이 묻히지 않게 아래 어둠을 걷는다 — 흐르는 동안 천천히 */
-@property --main-dim { syntax: '<color>'; inherits: true; initial-value: #080a0eef; }
-.scr-main { --main-dim: #080a0eef; transition: --main-dim 1.6s ease; }
-.scr-main.scr-field { --main-dim: #080a0e0d; }
-.scr-main::before { background: linear-gradient(#080a0ee0, #080a0e33 20%, #080a0e26 52%, var(--main-dim)); }
 /* 항복 정산 (2026-12-11 기획자) — 판은 화면의 가로 80% · 세로 50%(가리개의 안쪽 여백 1rem을 되돌려 화면 기준으로 잰다),
    제목 · [확인]은 ×1.3, 본문은 글 칸(「도적떼가 농지를 침략했습니다.」 · 「군량을 잃었습니다.」) 아래 「(군량) −N」, [확인]은 판 가로를 채운다 */
 .modal.frg-confirm.raid-alert-box.raid-alert-loot {

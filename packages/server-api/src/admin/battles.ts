@@ -61,7 +61,7 @@ function roomRow(r: LiveRoomSummary, players: Map<string, AdminBattlePlayer>): A
     };
   };
   return {
-    kind: 'field', via: 'war', key: r.roomId, startedAt: iso(r.openedAt),
+    kind: 'field', via: r.arena ? 'arena' : 'war', ...(r.arena ? { arena: r.arena } : {}), key: r.roomId, startedAt: iso(r.openedAt),
     attacker: side('P1'), defender: side('P2'), phase: r.phase, moves: null, autoEndAt: null,
   };
 }

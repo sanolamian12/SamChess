@@ -370,6 +370,9 @@ create index if not exists waves_scores_rank on waves_scores (month, waves desc,
 
 alter table waves_scores enable row level security;
 
+-- 비무대(2026-12-28, `src/arena.ts`) — 싸우는 중인 판이 남은 계정. 대전 서버가 켤 때 사라진 방의 군량 · 아이템을 돌려주려고 찾는다
+create index if not exists profiles_arena_open on profiles (uid) where data->'jungwon' ? 'arena';
+
 -- ── 변화 장부 · 거절 기록 (2026-11-12, 이상 징후 감시 — history/2026-11-12_이상징후_설계.md) ─────────────
 --
 -- 계정을 쓰는 자리(`profileStore.ts`의 `transact()`)가 **같은 트랜잭션에서** 한 줄씩 남긴다(`src/ledger.ts`) — 감시하는 값

@@ -30,6 +30,8 @@ import type { BattleRewards } from '@samchess/meta';
 export const SERVER_URL = process.env['SAMCHESS_SERVER'] ?? 'ws://localhost:2567';
 export const SERVER_PORT = Number(process.env['SAMCHESS_PORT'] ?? 2567);
 export const BATTLE_ROOM = 'battle';
+/** 비무대(2026-12-28, `ArenaRoom.ts`) — 만들기는 `create`, 들어가기는 목록의 방 id로 `joinById`. 오가는 통은 meta `arena.ts` 끝에 있다 */
+export const ARENA_ROOM = 'arena';
 
 /** 방에 들어가며 내미는 것 */
 export interface Enlist {

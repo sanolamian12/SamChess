@@ -234,6 +234,11 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 선전포고 판 끝 · 사라진 방의 참가비 · 아이템 돌려주기 (2026-12-18 — 대전 서버가 갑자기 죽었을 때, `warFees.ts`)
   'POST /internal/war/:id/end': [],
   'POST /internal/war/orphans': ['grain', 'market'],
+  // 비무대(2026-12-28, `arena.ts`) — 이기면 전공, 무효면 군량 · 중원 아이템. 시작도 한쪽이 거절되면 다른 쪽에 돌려준다
+  'POST /internal/arena/seat': [],
+  'POST /internal/arena/start': ['grain', 'camp'],
+  'POST /internal/arena/end': ['grain', 'camp', 'merit'],
+  'POST /internal/arena/orphans': ['grain', 'camp'],
   // 관리자 — 지급은 무엇이든(감사 로그가 남는다), 정리는 환불 · 방치 패배의 보상
   'POST /admin/users/:uid/adjust': ANY,
   'POST /admin/users/:uid/adjust/batch': ANY,
@@ -247,6 +252,7 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /admin/anomalies/:id/resolve': [],
   // 입장 문턱(2026-12-18) — 계정을 안 고친다
   'POST /admin/system/seat-cap': [],
+  'POST /admin/system/room-cap': [],
   'POST /admin/system/maintenance': [],
   'POST /admin/system/maintenance/:id/cancel': [],
   // 계정을 지운다 — 늘릴 것이 없다(장부 줄도 함께 지워진다)

@@ -193,6 +193,11 @@ export function trafficRecent(w: TrafficWindow, n: number): TrafficRecent {
 
 // ── 프로세스 상태 ─────────────────────────────────────────────
 
+/** 중원의 방 — 최대 방 수(대전 서버가 지금 쓰는 값) · 열린 방 · 상대를 기다리는 방 · 싸우는 방 (2026-12-28) */
+export interface FieldRoomHealth { cap: number; rooms: number; waiting: number; fighting: number }
+
+import type { FieldRoomPlace } from './arena.ts';
+
 export type ServiceId = 'game-api' | 'battle' | 'admin-api';
 
 /**
@@ -222,7 +227,7 @@ export interface ProcessHealth {
   /** 게임 API · 관리자 API의 DB 연결 풀 — 대전 서버는 DB를 직접 안 쓴다 */
   db?: { max: number; total: number; idle: number; waiting: number };
   /** 대전 서버만 */
-  battle?: { rooms: number; players: number; connected: number };
+  battle?: { rooms: number; players: number; connected: number; field?: Record<FieldRoomPlace, FieldRoomHealth> };
   /** 게임 API만 — 입장 자리 · 대기열 · 버거움 (2026-12-18, `entry.ts` · `server-api/src/overload.ts`) */
   entry?: EntryHealth;
 }

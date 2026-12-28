@@ -30,6 +30,8 @@ import { appendAiIntentsAction, matchLadderAction, openLaddersAction, revealAiDu
 import type { AiAction } from './aiBattle.ts';
 import { myRuinsRanks, startRuinsAction } from './ruins.ts';
 import { startWavesAction, wavesRanking } from './waves.ts';
+import { arenaEndAction, arenaRooms, arenaSeatAction, arenaStartAction, refundArenaOrphans, roomCaps } from './arena.ts';
+import type { ArenaStartSeat } from './arena.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
 import { queryCollectionRanking, queryMyRanks, queryRanking } from './ranking.ts';
@@ -332,6 +334,14 @@ export function registerRoutes(app: FastifyInstance): void {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     return wavesRanking(user.uid);
+  });
+
+  // 비무대의 방 목록(2026-12-28) — 방을 만들고 들어가는 것은 대전 서버에 곧장 붙는다
+  app.get('/arena/rooms', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const list = await arenaRooms();
+    return list ?? reply.code(503).send({ error: '대전 서버에 닿지 못했다' });
   });
 
   // 싸우는 동안 낸 의도를 덧붙인다 — 끊긴 자리에서 이어 두기 위해서다(도적떼의 `/raid/intents`와 같다)
@@ -1019,6 +1029,42 @@ export function registerRoutes(app: FastifyInstance): void {
     const before = (req.body as { before?: unknown } | null)?.before;
     if (typeof before !== 'number' || !Number.isFinite(before)) return reply.code(400).send({ error: 'invalid body' });
     return { refunded: await refundOrphans(Math.min(before, Date.now())) };
+  });
+
+  // ── 비무대 (2026-12-28, `arena.ts`) — 전부 대전 서버의 `ArenaRoom`이 부른다 ──
+  app.get('/internal/arena/caps', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    return roomCaps();
+  });
+  app.post('/internal/arena/seat', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const uid = (req.body as { uid?: unknown } | null)?.uid;
+    if (typeof uid !== 'string') return reply.code(400).send({ error: 'invalid body' });
+    if (maintenanceBlocks(reply)) return reply;
+    return sendAi(reply, await arenaSeatAction(uid));
+  });
+  app.post('/internal/arena/start', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = req.body as { match?: unknown; seats?: Record<'P1' | 'P2', ArenaStartSeat> } | null;
+    const good = (s: ArenaStartSeat | undefined): boolean => typeof s?.uid === 'string' && Array.isArray(s.order) && s.order.every((o) => typeof o === 'string');
+    if (typeof b?.match !== 'string' || !good(b.seats?.P1) || !good(b.seats?.P2)) return reply.code(400).send({ error: 'invalid body' });
+    if (maintenanceBlocks(reply)) return reply;
+    const r = await arenaStartAction(b.match, b.seats!);
+    if (r.ok) return { entries: r.entries };
+    return reply.code(409).send({ error: r.reason, side: r.side, ...(r.code ? { code: r.code } : {}), ...(r.params ? { params: r.params } : {}) });
+  });
+  app.post('/internal/arena/end', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = req.body as { match?: unknown; uid?: unknown; how?: unknown } | null;
+    const how = (['win', 'lose', 'draw', 'void'] as const).find((h) => h === b?.how);
+    if (typeof b?.match !== 'string' || typeof b.uid !== 'string' || !how) return reply.code(400).send({ error: 'invalid body' });
+    return { merit: await arenaEndAction(b.match, b.uid, how) };
+  });
+  app.post('/internal/arena/orphans', async (req, reply) => {
+    if (!verifyInternalSecret(req.headers['x-internal-secret'] as string | undefined)) return reply.code(401).send({ error: 'unauthorized' });
+    const before = (req.body as { before?: unknown } | null)?.before;
+    if (typeof before !== 'number' || !Number.isFinite(before)) return reply.code(400).send({ error: 'invalid body' });
+    return { refunded: await refundArenaOrphans(Math.min(before, Date.now())) };
   });
 
   app.post('/internal/battle-result', async (req, reply) => {

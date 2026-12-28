@@ -43,7 +43,7 @@
 
 import {
   CONTROL_MS, DUEL_OUTRO_MS, duelStepKey, duelStepMs, RECONNECT_GRACE_MS, ROOM_IDLE_MS, skippedScoutLimitMs,
-  ARENA_BREAK_MS, REFEREE_INTENTS, advanceTime, apply, arenaResult, createBattle, eventsFor, kingLast, nextBout, openArena, orientDeploy, revealWithRng, toWire, validate,
+  ARENA_BREAK_MS, REFEREE_INTENTS, advanceTime, apply, arenaLeft, arenaResult, arenaTime, createBattle, eventsFor, kingLast, nextBout, openArena, orientDeploy, revealWithRng, toWire, validate,
 } from '@samchess/rules';
 import type {
   BattleEvent, BattlePhase, BattleState, Intent, RoomClose, ServerMsg, Side,
@@ -189,7 +189,7 @@ export function openRoom(
  * 비무대의 방을 연다 (2026-12-28) — 양쪽 `entries`의 **순서가 곧 차례**다(King은 언제나 맨 끝). 배치 · 정찰 없이 첫 싸움부터 시작하고, 이긴 장수가 남아 이어 싸운다.
  * 차례는 여기(방)에만 있다 — 전선에 실리는 판에는 지금 나온 두 장수뿐이다(`@samchess/rules`의 `arena.ts`).
  */
-export function openArenaRoom(matchId: string, seed: number, seats: Record<Side, Enlist>, nowMs: number): RoomState {
+export function openArenaRoom(matchId: string, seed: number, seats: Record<Side, Enlist>, nowMs: number, fillSeed: number = seed ^ 0x5eed): RoomState {
   const lines = { P1: kingLast(seats.P1.entries), P2: kingLast(seats.P2.entries) };
   const battle = openArena({ matchId, seed, lines });
   return {
@@ -199,7 +199,7 @@ export function openArenaRoom(matchId: string, seed: number, seats: Record<Side,
       P2: { enlist: seats.P2, connected: true, goneAt: null },
     },
     phaseAt: nowMs, phaseNow: battle.phase, duelKey: null,
-    fill: { seed: (seed ^ 0x5eed) >>> 0, rngCursor: 0 },
+    fill: { seed: fillSeed >>> 0, rngCursor: 0 },
     aliveAt: nowMs, begun: { P1: true, P2: true }, closed: null,
     chain: { next: (done) => (arenaResult(done) ? null : nextBout(done, lines)), breakMs: ARENA_BREAK_MS },
   };
@@ -488,17 +488,19 @@ function sync(room: RoomState, side: Side, events: BattleEvent[], nowMs: number)
  */
 export function roomSummary(room: RoomState, roomId: string, war: string | null, openedAt: number): LiveRoomSummary {
   const units = Object.values(room.battle.units);
+  const arena = room.battle.arena ? arenaLeft(room.battle) : null;
   const seat = (side: Side) => {
     const s = room.seats[side];
     const mine = units.filter((u) => u.side === side);
     return {
       uid: s.enlist.playerId, squadName: s.enlist.squadName, power: s.enlist.power, connected: s.connected,
       officers: s.enlist.entries.map((e) => e.officer),
-      alive: mine.filter((u) => u.hp > 0).length, total: mine.length,
+      // 비무대의 판에는 지금 나온 둘뿐이라 남은 수로 센다
+      ...(arena ? { alive: arena[side], total: s.enlist.entries.length } : { alive: mine.filter((u) => u.hp > 0).length, total: mine.length }),
     };
   };
   return {
-    roomId, war, openedAt, phase: room.battle.phase, time: room.battle.time,
+    roomId, war, ...(room.battle.arena ? { arena: room.battle.arena.n } : {}), openedAt, phase: room.battle.phase, time: room.battle.arena ? arenaTime(room.battle) : room.battle.time,
     winner: room.battle.winner, seats: { P1: seat('P1'), P2: seat('P2') },
   };
 }

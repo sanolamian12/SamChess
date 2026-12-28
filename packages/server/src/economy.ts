@@ -18,8 +18,9 @@
  * "서버가 꺼져 있어도 게임은 돈다"). 놓친 군량 정산은 낮은 심각도로 받아들인
  * 알려진 공백이다 — 재시도 큐 같은 내구성 장치는 이 세션의 범위 밖이다.
  */
-import type { InjuryHit, OfficerId } from '@samchess/rules';
-import type { BattleRewards, RosterPick } from '@samchess/meta';
+import type { InjuryHit, OfficerId, RosterEntry, Side } from '@samchess/rules';
+import { FIELD_ROOMS_DEFAULT } from '@samchess/meta';
+import type { ArenaEnd, ArenaRefusal, ArenaSeat, BattleRewards, FieldRoomPlace, RosterPick } from '@samchess/meta';
 import type { Enlist } from './protocol.ts';
 
 function requireEnv(name: string): string {
@@ -210,4 +211,75 @@ export async function maintenanceNotice(): Promise<{ startInMs: number; endInMs:
   } catch {
     return null;
   }
+}
+
+// ── 비무대 (2026-12-28, 게임 API의 `arena.ts`) ──────────────────────
+
+const post = async (path: string, body: object, timeoutMs = 10_000): Promise<{ ok: boolean; body: Record<string, unknown> } | null> => {
+  try {
+    const res = await fetch(`${SERVER_API_URL}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-secret': INTERNAL_API_SECRET },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    return { ok: res.ok, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+  } catch (err) {
+    console.error(`[arena] ${path} 호출 실패`, err instanceof Error ? err.message : err);
+    return null;
+  }
+};
+const UNREACHABLE: ArenaRefusal = { reason: '서버에 닿지 못했습니다. 잠시 뒤에 다시 해 주십시오', code: 'arena.unreachable' };
+const refusalOf = (b: Record<string, unknown>): ArenaRefusal => ({
+  reason: typeof b['error'] === 'string' ? b['error'] : UNREACHABLE.reason,
+  ...(typeof b['code'] === 'string' ? { code: b['code'] } : {}), ...(b['params'] ? { params: b['params'] as NonNullable<ArenaRefusal['params']> } : {}),
+});
+
+/** 앉을 수 있는가 — 부대 · 군량 · 도적떼 · 점검을 게임 API가 본다 */
+export async function seatInArena(uid: string): Promise<{ seat: ArenaSeat } | { refused: ArenaRefusal }> {
+  const r = await post('/internal/arena/seat', { uid });
+  if (!r) return { refused: UNREACHABLE };
+  return r.ok ? { seat: r.body['seat'] as ArenaSeat } : { refused: refusalOf(r.body) };
+}
+
+/** 양쪽의 군량 · 아이템을 빼고 명단을 받는다. 거절되면 **아무것도 안 빠졌다** — `side`는 거절된 쪽(모르면 `null`) */
+export async function startArenaMatch(match: string, seats: Record<Side, { uid: string; order: OfficerId[] }>):
+  Promise<{ entries: Record<Side, RosterEntry[]> } | { refused: ArenaRefusal; side: Side | null }> {
+  const r = await post('/internal/arena/start', { match, seats });
+  if (r?.ok) return { entries: r.body['entries'] as Record<Side, RosterEntry[]> };
+  // 답을 못 받았으면 빠졌는지 모른다 — 돌려주라고 해 둔다(안 빠졌으면 아무 일도 없다)
+  if (!r) for (const s of ['P1', 'P2'] as const) void endArenaMatch(match, seats[s].uid, 'void');
+  return { refused: r ? refusalOf(r.body) : UNREACHABLE, side: (r?.body['side'] as Side | undefined) ?? null };
+}
+
+/** 정산에 다시 해 보는 횟수 — 끝내 못 닿으면 계정에 줄이 남고, 대전 서버가 다시 뜰 때 돌려준다 */
+const END_TRIES = 5;
+
+/** 한 사람을 정산한다 — 받은 전공. 같은 판을 여러 번 불러도 한 번만 바뀐다 */
+export async function endArenaMatch(match: string, uid: string, how: ArenaEnd): Promise<number | null> {
+  for (let i = 0; i < END_TRIES; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, i * 2_000));
+    const r = await post('/internal/arena/end', { match, uid, how });
+    if (r?.ok) return Number(r.body['merit']) || 0;
+  }
+  console.error(`[arena] 정산하지 못했다 — match=${match} uid=${uid} how=${how}`);
+  return null;
+}
+
+export async function refundArenaOrphans(beforeMs: number): Promise<number | null> {
+  const r = await post('/internal/arena/orphans', { before: beforeMs }, 30_000);
+  return r?.ok ? Number(r.body['refunded']) || 0 : null;
+}
+
+const CAPS_MS = 10_000;
+let caps: { at: number; value: Record<FieldRoomPlace, number> } = { at: 0, value: { arena: FIELD_ROOMS_DEFAULT, rally: FIELD_ROOMS_DEFAULT } };
+
+/** 최대 방 수 — 관리자가 바꾸면 10초 안에 따라온다. 못 닿으면 앞의 값을 쓴다 */
+export async function arenaCaps(): Promise<Record<FieldRoomPlace, number>> {
+  if (Date.now() - caps.at < CAPS_MS) return caps.value;
+  try {
+    const res = await fetch(`${SERVER_API_URL}/internal/arena/caps`, { headers: { 'x-internal-secret': INTERNAL_API_SECRET }, signal: AbortSignal.timeout(3_000) });
+    if (res.ok) caps.value = (await res.json()) as Record<FieldRoomPlace, number>;
+  } catch { /* 앞의 값 */ }
+  caps.at = Date.now();
+  return caps.value;
 }

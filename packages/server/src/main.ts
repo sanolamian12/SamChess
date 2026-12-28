@@ -17,9 +17,10 @@ import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { BattleRoom } from './BattleRoom.ts';
 import { handleInternal } from './internalHttp.ts';
-import { BATTLE_ROOM, SERVER_PORT } from './protocol.ts';
+import { ArenaRoom } from './ArenaRoom.ts';
+import { ARENA_ROOM, BATTLE_ROOM, SERVER_PORT } from './protocol.ts';
 import { closeAllRooms, startMaintenanceWatch } from './maintenance.ts';
-import { refundWarOrphans } from './economy.ts';
+import { refundArenaOrphans, refundWarOrphans } from './economy.ts';
 
 /*
  * **`colyseus` 메타 패키지를 안 쓴다.** 그 패키지의 ESM 진입점이 redis 드라이버·
@@ -33,6 +34,7 @@ const server = new Server({ transport: new WebSocketTransport({ server: createSe
 // 방은 선전포고의 id로 갈린다 — 같은 id로 `joinOrCreate`한 두 사람이 한 방에 선다(`BattleRoomOptions.war`).
 // 대기열(`QueueRoom`)은 2026-12-01에 걷었다 — 야전은 선전포고로 상대를 고른다
 server.define(BATTLE_ROOM, BattleRoom).filterBy(['war']);
+server.define(ARENA_ROOM, ArenaRoom);
 
 // 점검(2026-12-18) — 시작 시각에, 그리고 프로세스를 내릴 때(SIGTERM · SIGINT) 열린 방을 닫고 양쪽에 참가비를 돌려준다(`maintenance.ts`).
 // `onBeforeShutdown`은 Colyseus가 방을 치우기 **전에** 기다린다 — 그 뒤면 방이 결과 없이 사라진다
@@ -49,8 +51,10 @@ startMaintenanceWatch();
  */
 const bootAt = Date.now();
 const sweep = async (): Promise<boolean> => {
-  const n = await refundWarOrphans(bootAt);
-  if (n === null) return false;
+  // 비무대도 같다 — 낸 것이 계정에 줄로 남아 있다(`jungwon.arena`)
+  const [n, arena] = await Promise.all([refundWarOrphans(bootAt), refundArenaOrphans(bootAt)]);
+  if (n === null || arena === null) return false;
+  if (arena > 0) console.warn(`[arena] 사라진 비무대 방 — ${arena}명에게 군량 · 아이템을 돌려줬다`);
   if (n > 0) console.warn(`[war] 사라진 선전포고 방 — ${n}개 진영에 참가비 · 아이템을 돌려줬다`);
   return true;
 };

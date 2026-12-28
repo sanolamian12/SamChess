@@ -621,6 +621,8 @@ export interface LiveRoomSummary {
   roomId: string;
   /** 선전포고 방이면 그 선전포고 id — 대기열에서 붙은 판은 `null` */
   war: string | null;
+  /** 비무대의 방이면 몇째 싸움인가 — 다른 방은 없다 (2026-12-28) */
+  arena?: number;
   /** 둘이 모여 방이 열린 시각 */
   openedAt: number;
   phase: BattlePhase;

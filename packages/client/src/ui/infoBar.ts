@@ -101,8 +101,8 @@ export class InfoBar {
    * @param deadlineSec 제어 마감까지 남은 초. 마감이 없으면(AI 대전 · 제어 단계 밖) `null`
    */
   refresh(state: BattleState, displayTime: number, phase: PlaybackPhase, busy: boolean, deadlineSec: number | null, canLeave = false): void {
-    // 배수진은 앞 Wave들에서 흐른 날짜를 이어 센다
-    const day = (Math.floor((displayTime + (state.wave?.before ?? 0)) / 10) / 10).toFixed(1);
+    // 배수진 · 비무대는 앞 싸움들에서 흐른 날짜를 이어 센다
+    const day = (Math.floor((displayTime + (state.wave?.before ?? state.arena?.before ?? 0)) / 10) / 10).toFixed(1);
     const side = this.humanSide;
     const activeSide = state.activeUnit ? state.units[state.activeUnit]?.side ?? null : null;
     if (activeSide && phase !== 'advancing') this.turnSide = activeSide;

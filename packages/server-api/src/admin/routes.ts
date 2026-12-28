@@ -16,17 +16,17 @@ import {
 import {
   BAN_DAYS_MAX, CS_BAN_DAYS_MAX, CS_DAILY_LIMITS, CS_LIMITS, ROLE_PERMISSIONS, adjustPermission, applyAdjustment, applyResolution, batchPermissions,
   banPermission, hasPermission, isAdminRole, isGrant, isGrantCapped, mailPermission, parseAdjustment, parseAdjustmentBatch, parseMailDraft, parseResolution,
-  roleForbiddenMessage, DELETE_BATCH_MAX, deleteBatchConfirm, SEAT_CAP_MAX, validSeatCap, MAINTENANCE_MAX_MS,
+  roleForbiddenMessage, DELETE_BATCH_MAX, deleteBatchConfirm, SEAT_CAP_MAX, validSeatCap, FIELD_ROOMS_MAX, FIELD_ROOM_PLACES, validRoomCap, MAINTENANCE_MAX_MS,
 } from '@samchess/meta';
 import type { AdminPermission } from '@samchess/meta';
 import { verifyAdmin } from './auth.ts';
 import type {
   AdjustResponse, AdminDefenseResponse, AdminGameData, DeleteAccountResponse, DeleteBatchResponse, AnomalyKind, AnomalyListResponse, GrantsResponse, LedgerResponse, MarketUnitsResponse, ResolveAnomalyResponse, AdminMe, AdminUser, AuditRow, BanResponse, MailAudience, MailListResponse, MailResponse, MailStatus,
-  RenameResponse, RoleForbiddenError, SeatCapResponse, UsersResponse, AdminMaintenanceList, MaintenanceResponse,
+  RenameResponse, RoleForbiddenError, RoomCapResponse, SeatCapResponse, UsersResponse, AdminMaintenanceList, MaintenanceResponse,
 } from './types.ts';
 import {
   USER_SORTS, deleteAccount, forceRenameCity, listAnomalies, listAudit, listGrants, listLedger, listMarketUnits, resolveAnomaly, listAuditAdmins, listDefenseLog, listMail, mutateWithAudit, readCsUsage, readMailAudience, readSeasons, readStats, readTrend,
-  readUser, revokeMail, searchUsers, sendMail, setBan, setSeatCap, listMaintenance, scheduleMaintenance, cancelMaintenance,
+  readUser, revokeMail, searchUsers, sendMail, setBan, setSeatCap, setRoomCap, listMaintenance, scheduleMaintenance, cancelMaintenance,
 } from './store.ts';
 import type { UserSort } from './store.ts';
 import { listLiveBattles } from './battles.ts';
@@ -535,6 +535,19 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     const cap = body?.['cap'];
     if (!validSeatCap(cap)) return reply.code(400).send({ error: `문턱(cap)은 0 ~ ${SEAT_CAP_MAX}의 정수 또는 null` });
     return (await setSeatCap(admin, cap, reason)) satisfies SeatCapResponse;
+  });
+
+  /** 중원의 최대 방 수 (2026-12-28, `store.ts`의 `setRoomCap`) — 본문 `{ place, cap, reason }` */
+  app.post('/admin/system/room-cap', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'system');
+    if (!admin) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const reason = parseReason(body);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const place = FIELD_ROOM_PLACES.find((p) => p === body?.['place']);
+    const cap = body?.['cap'];
+    if (!place || !validRoomCap(cap)) return reply.code(400).send({ error: `곳(place)은 ${FIELD_ROOM_PLACES.join(' · ')}, 최대 방 수(cap)는 0 ~ ${FIELD_ROOMS_MAX}의 정수` });
+    return (await setRoomCap(admin, place, cap, reason)) satisfies RoomCapResponse;
   });
 
   /**

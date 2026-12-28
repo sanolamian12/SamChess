@@ -336,7 +336,7 @@ export interface PlayerProfile {
   mailbox?: MailboxEntry[];
   farmGuards?: RosterPick[];
   /** 중원의 전공과 아이템 (2026-12-27, `camp.ts`) — **서버 소유.** `day` · `earned`는 하루 상한을 센다, `items`는 품목마다 산 시각(개수 = 길이), `ruins`는 옛 전장마다의 최고점(`ruinsRun.ts`), `waves`는 배수진의 이달 · 역대 최고 기록(`wavesRun.ts`) */
-  jungwon?: { merit: number; day?: string; earned?: number; items?: Partial<Record<string, number[]>>; ruins?: Partial<Record<string, RuinsBest>>; waves?: { month: string; now: WavesBest; best: WavesBest } };
+  jungwon?: { merit: number; day?: string; earned?: number; items?: Partial<Record<string, number[]>>; ruins?: Partial<Record<string, RuinsBest>>; waves?: { month: string; now: WavesBest; best: WavesBest }; /** 비무대에서 싸우는 중인 판(`arena.ts`) — 끝나면 지운다 */ arena?: ArenaOpen[] };
   /** 중원의 부대 (2026-12-27, `camp.ts`) — 1인 출전 · 단체 출전 · 누가 무엇을 드는가. 병영의 부대와 따로다. 클라이언트 소유 */
   jungwonParty?: { solo?: OfficerId; team?: RosterPick[]; carry?: Partial<Record<OfficerId, string>> };
   /**
@@ -803,6 +803,9 @@ export type AiBattleStatus = 'matched' | 'fighting' | 'abandoned' | 'voided';
 export interface RuinsBest { score: number; officer: OfficerId; level: number; alive: number; days: number; at: number }
 /** 배수진의 기록 하나 — `time`은 마지막으로 넘긴 때까지의 시간(엔진의 눈금, 100 = 하루) */
 export interface WavesBest { waves: number; time: number; at: number }
+
+/** 비무대에서 싸움이 시작될 때 낸 것 — 성립하지 않은 판이면 그대로 돌려준다. `items`는 산 시각까지 */
+export interface ArenaOpen { match: string; at: number; grain: number; items?: { id: string; at: number }[] }
 
 /** 공성전에서 지키는 쪽 — `AiBattleState.defender` */
 export interface SiegeDefender {

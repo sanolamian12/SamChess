@@ -36,6 +36,7 @@ const TIERS: Record<string, Tier> = {
   'POST /tutorial/complete': 4, 'POST /leave': 4,
   'POST /internal/grain': 4, 'POST /internal/battle-result': 4, 'POST /internal/war/:id/open': 4, 'GET /internal/health': 4, 'GET /internal/maintenance': 4,
   'POST /internal/war/:id/end': 4, 'POST /internal/war/orphans': 4,
+  'GET /arena/rooms': 0, 'POST /internal/arena/start': 4, 'POST /internal/arena/end': 4, 'POST /internal/arena/orphans': 4, 'GET /internal/arena/caps': 4,
   // 결제 확정 · 웹훅 — 돈이 이미 빠진 사람을 돌려보내지 않는다(2026-12-20, `pay/routes.ts`). 새 주문(`/pay/order`)은 3
   'POST /pay/confirm': 4, 'POST /pay/close': 4, 'POST /pay/webhook/:provider': 4,
 };

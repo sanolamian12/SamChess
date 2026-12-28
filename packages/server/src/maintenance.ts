@@ -14,6 +14,7 @@
  * **미리 알리지 못한 재시작**(프로세스가 죽음)은 여기서 못 막는다 — 정책은 따로 정한다(`docs/운영준비_인수인계.md` §3).
  */
 import { matchMaker } from '@colyseus/core';
+import { ArenaRoom } from './ArenaRoom.ts';
 import { BattleRoom } from './BattleRoom.ts';
 import { BATTLE_ROOM } from './protocol.ts';
 import { maintenanceNotice } from './economy.ts';
@@ -24,10 +25,11 @@ const POLL_MS = 10_000;
 export async function closeAllRooms(): Promise<number> {
   const listed = await matchMaker.query({ name: BATTLE_ROOM });
   const rooms = listed.map((c) => matchMaker.getLocalRoomById(c.roomId)).filter((r): r is BattleRoom => r instanceof BattleRoom);
+  const arena = ArenaRoom.closeAll();
   await Promise.all(rooms.map((r) => r.closeForMaintenance().catch((e: unknown) => {
     console.error(`[maintenance] 방 ${r.roomId}을 닫다 실패`, e);
   })));
-  return rooms.length;
+  return rooms.length + await arena;
 }
 
 /**

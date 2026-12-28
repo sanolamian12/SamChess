@@ -89,6 +89,10 @@ import { RuinsBattleScreen, RuinsResultScreen } from './RuinsBattleScreen.tsx';
 import type { RuinsDone } from './RuinsBattleScreen.tsx';
 import { WavesBattleScreen, WavesResultScreen } from './WavesBattleScreen.tsx';
 import type { WavesDone } from './WavesBattleScreen.tsx';
+import { ArenaBattleScreen, ArenaResultScreen } from './ArenaBattleScreen.tsx';
+import type { ArenaDone } from './ArenaBattleScreen.tsx';
+import { ArenaLink } from '../battle/arenaLink.ts';
+import { clearArenaResume, readArenaResume, saveArenaResume, touchArenaResume } from '../meta/arena.ts';
 import { CityScreen } from './CityScreen.tsx';
 import { RankingScreen } from './RankingScreen.tsx';
 import { MarketScreen } from './MarketScreen.tsx';
@@ -243,6 +247,9 @@ export type Screen =
   /** 배수진의 판 · 결과 (2026-12-28) — 서버가 굳혀 둔 `aiBattle`(`waves`) */
   | { name: 'wavesBattle'; ai: AiBattleState }
   | { name: 'wavesResult'; done: WavesDone }
+  /** 비무대의 연승전 · 결과 (2026-12-28) — 판은 대전 서버의 방에 있다 */
+  | { name: 'arenaBattle'; link: ArenaLink }
+  | { name: 'arenaResult'; done: ArenaDone }
   | { name: 'raidBattle' }
   /** 도적단 퇴치 — 농지의 [도적단 퇴치]. 방식(직접 · AI 자동)을 고르고 싸우거나 항복한다 (2026-12-10 기획자) */
   | { name: 'raidPrep' }
@@ -270,6 +277,7 @@ function sayVisitOf(screen: Screen): string {
     case 'raidBattle': case 'raidResult': return 'raid';
     case 'ruinsBattle': case 'ruinsResult': return 'ruins';
     case 'wavesBattle': case 'wavesResult': return 'laststand';
+    case 'arenaBattle': case 'arenaResult': return 'arena';
     case 'main': return 'main';
     case 'defenseReplay': return sayVisitOf(screen.back);
     case 'title': case 'newgame': return screen.name;
@@ -321,13 +329,13 @@ const writeSeen = (spawnedAt: number): void => {
 
 /** 알림이 뜨면 안 되는 화면 — 판 안 · 매칭 중 · 계정이 서기 전 */
 /** 선전포고를 받지 않는 화면 — 판 · 튜토리얼 · 대기열 검색(핑의 `busy`, GDD §8.8 단계 4) */
-const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'ruinsBattle', 'wavesBattle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
+const BUSY_SCREENS: readonly Screen['name'][] = ['battle', 'ruinsBattle', 'wavesBattle', 'arenaBattle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
 
-const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'ruinsBattle', 'wavesBattle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
+const NO_ALERT: readonly Screen['name'][] = ['title', 'newgame', 'battle', 'ruinsBattle', 'wavesBattle', 'arenaBattle', 'raidBattle', 'tutorialBattle', 'defenseReplay'];
 /** 머리 줄의 방어 기록을 안 세우는 화면 — 저장하기 전의 편성 · 방침을 화면이 쥐고 있다 */
 const DEFENSE_OFF: readonly Screen['name'][] = ['squadEdit', 'garrisonPolicy'];
 /** 머리 줄의 우편함 · 사용 안내를 안 세우는 화면 — 알림을 안 띄우는 곳에 결과 셋(대전 · 도적떼 · 튜토리얼)을 더한다(보상 연출을 가리지 않게) */
-const TOOLS_OFF: readonly Screen['name'][] = [...NO_ALERT, 'result', 'ruinsResult', 'wavesResult', 'raidResult', 'tutorialResult'];
+const TOOLS_OFF: readonly Screen['name'][] = [...NO_ALERT, 'result', 'ruinsResult', 'wavesResult', 'arenaResult', 'raidResult', 'tutorialResult'];
 
 /** 저장된 언어를 읽는 것은 화면이 처음 그려지기 **전**이어야 한다 — 한국어로 한 번 깜빡이지 않게. */
 loadLang();
@@ -444,6 +452,29 @@ export function App(): React.JSX.Element {
     transport.onDrop(() => rejoinOnline());
     setScreen({ name: 'battle', ...base, online: transport });
   };
+
+  /** 비무대의 싸움으로 — 끊기면 표의 열쇠로 같은 자리에 다시 붙는다. 온라인 대전과 같은 유예 · 같은 팝업이다 */
+  const enterArena = (link: ArenaLink): void => {
+    const uid = currentSession()?.uid;
+    if (uid && link.side && link.foe) saveArenaResume({ uid, token: link.reconnectionToken, side: link.side, foe: link.foe, aliveAt: Date.now() });
+    link.hooks = { onGone: () => { rejoinArena(); } };
+    setScreen({ name: 'arenaBattle', link });
+  };
+
+  /** 다시 붙을 싸움이 있었으면 `true` */
+  function rejoinArena(): boolean {
+    const ticket = readArenaResume();
+    if (!ticket || ticket.uid !== currentSession()?.uid) return false;
+    const failed = (): void => { clearArenaResume(); setRejoin('failed'); void loadProfile().then((p) => { if (p) setProfileState(p); }); };
+    setScreen({ name: 'main' });
+    if (Date.now() - ticket.aliveAt > RECONNECT_GRACE_MS) { failed(); return true; }
+    setRejoin('busy');
+    ArenaLink.rejoin(ticket.token, ticket.side, ticket.foe).then((link) => { setRejoin(null); enterArena(link); }, (e: unknown) => {
+      console.warn('[arena] 끊긴 비무대에 다시 붙지 못했다', e);
+      failed();
+    });
+    return true;
+  }
 
   function rejoinOnline(): void {
     const ticket = readOnlineResume();
@@ -563,6 +594,11 @@ export function App(): React.JSX.Element {
     const id = setInterval(() => touchOnlineResume(Date.now()), 5_000);
     return () => clearInterval(id);
   }, [screen]);
+  useEffect(() => {
+    if (screen.name !== 'arenaBattle') return undefined;
+    const id = setInterval(() => touchArenaResume(Date.now()), 5_000);
+    return () => clearInterval(id);
+  }, [screen]);
 
   /**
    * **입장 대기열** (2026-12-18 기획자, `meta/entry.ts`) — 동시 접속이 「붐빈다」 문턱에 닿았으면 「죄송합니다. 게임 서버가 다 찼습니다.」 ·
@@ -626,7 +662,7 @@ export function App(): React.JSX.Element {
         setSky((s) => s && { ...s, to: resuming ? 'none' : mainBackdrop(band, hasEmperor(p)) });
         return covered.then(() => {
           setScreen({ name: 'main' });
-          if (!resumeAiBattle(p)) rejoinOnline();
+          if (!resumeAiBattle(p) && !rejoinArena()) rejoinOnline();
         });
       }
       // 새 계정 — 하늘에 닿은 뒤(계정 읽기가 더 빨랐어도) 하늘 장면에서 흰 전환으로 도시 이름 짓기에. 하늘 층은 바꾸는 순간 걷는다.
@@ -882,6 +918,7 @@ export function App(): React.JSX.Element {
         ? trackForRaid(profile?.raid?.status)
         : screen.name === 'ruinsResult' ? trackForResult(screen.done.report?.won ? 'win' : 'lose', false)
         : screen.name === 'wavesResult' ? trackForResult(screen.done.report?.waves ? 'win' : 'lose', false)
+        : screen.name === 'arenaResult' ? trackForResult(screen.done.how === 'void' ? 'draw' : screen.done.how, screen.done.how === 'void')
         : trackForScreen(screen.name, screen.name === 'place' ? screen.place : undefined);
     // 도시 이름 짓기는 들어올 때마다 곡 머리부터 — 새 계정의 입장은 위(흰 전환 직전)에서 이미 되감아 틀었다
     // 도적떼가 걸려 있는 동안은 배치 · 정탐 곡 (2026-11-27 기획자) — 알림이 뜬 순간부터 그 도적떼가 끝날 때까지:
@@ -889,7 +926,7 @@ export function App(): React.JSX.Element {
     // 결과 화면 · 판(곡이 따로 정해진 화면)은 건드리지 않는다
     const raidOn = raidAlert !== null || screen.name === 'raidPrep'
       || (raid?.status === 'pending' && (raidAck.current.first === raid.spawnedAt || raidAck.current.lastCall === raid.spawnedAt));
-    const raidTrack = raidOn && track && screen.name !== 'result' && screen.name !== 'raidResult' && screen.name !== 'ruinsResult' && screen.name !== 'wavesResult' && !NO_ALERT.includes(screen.name);
+    const raidTrack = raidOn && track && screen.name !== 'result' && screen.name !== 'raidResult' && screen.name !== 'ruinsResult' && screen.name !== 'wavesResult' && screen.name !== 'arenaResult' && !NO_ALERT.includes(screen.name);
     if (raidTrack) playBgm('prep');
     else if (track) playBgm(track, { fromStart: screen.name === 'newgame' });
     // 판 전용 곡도 한 걸음 먼저 — 어느 판으로 갈지는 화면만 안다(나머지 다음 곡은 `bgm.ts`의 `NEXT`)
@@ -1044,7 +1081,7 @@ export function App(): React.JSX.Element {
     <div
       id="frame"
       ref={frameRef}
-      className={screen.name === 'battle' || screen.name === 'ruinsBattle' || screen.name === 'wavesBattle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' || screen.name === 'defenseReplay' ? 'battle' : 'meta'}
+      className={screen.name === 'battle' || screen.name === 'ruinsBattle' || screen.name === 'wavesBattle' || screen.name === 'arenaBattle' || screen.name === 'raidBattle' || screen.name === 'tutorialBattle' || screen.name === 'defenseReplay' ? 'battle' : 'meta'}
       data-arrive={arrive ? '' : undefined}
       data-sky={sky ? '' : undefined}
       data-intro={intro ? '' : undefined}
@@ -1130,13 +1167,17 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'field' ? (
         <JungwonScreen key={screen.place} place={screen.place} profile={profile} onChange={setProfile} onHome={() => goMain('field')}
           onRuins={(p, ai) => { setProfileState(p); setScreen({ name: 'ruinsBattle', ai }); }}
-          onWaves={(p, ai) => { setProfileState(p); setScreen({ name: 'wavesBattle', ai }); }} />
+          onWaves={(p, ai) => { setProfileState(p); setScreen({ name: 'wavesBattle', ai }); }} onArena={enterArena} />
       ) : screen.name === 'ruinsBattle' ? (
         <RuinsBattleScreen profile={profile} ai={screen.ai} onDone={(p, done) => { setProfileState(p); setScreen({ name: 'ruinsResult', done }); }} />
       ) : screen.name === 'wavesBattle' ? (
         <WavesBattleScreen profile={profile} ai={screen.ai} onDone={(p, done) => { setProfileState(p); setScreen({ name: 'wavesResult', done }); }} />
       ) : screen.name === 'wavesResult' ? (
         <WavesResultScreen profile={profile} {...screen.done} onBack={() => setScreen({ name: 'field', place: 'laststand' })} />
+      ) : screen.name === 'arenaBattle' ? (
+        <ArenaBattleScreen profile={profile} link={screen.link} onDone={(p, done) => { clearArenaResume(); setProfileState(p); setScreen({ name: 'arenaResult', done }); }} />
+      ) : screen.name === 'arenaResult' ? (
+        <ArenaResultScreen {...screen.done} onBack={() => setScreen({ name: 'field', place: 'arena' })} />
       ) : screen.name === 'ruinsResult' ? (
         <RuinsResultScreen profile={profile} {...screen.done} onBack={() => setScreen({ name: 'field', place: 'ruins' })} />
       ) : screen.name === 'building' ? (

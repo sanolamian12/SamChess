@@ -12,7 +12,9 @@ import { CityNameTakenError, mutateProfile, syncAtServer } from '../profileStore
 import {
   ERA_ROSTERS, PASS_POINTS, PASS_SLOTS, SEASON_TUNING, gameDay, nextSeason, passReached, passRewardOf, passSlotPoints, seasonAt, seasonById,
 } from '@samchess/meta';
-import type { Season } from '@samchess/meta';
+import type { FieldRoomPlace, Season } from '@samchess/meta';
+import { FIELD_ROOMS_DEFAULT, validRoomCap } from '@samchess/meta';
+import { roomCapKey } from '../arena.ts';
 import { isFighting, joinFights, readFights } from '../fightLog.ts';
 import { grantsOfAccount } from '../grants.ts';
 import { defenseSummary } from '../defense.ts';
@@ -1015,6 +1017,29 @@ export async function setSeatCap(admin: AdminUser, cap: number | null, reason: s
       });
       await client.query('commit');
       return { cap, auditId };
+    } catch (e) {
+      await client.query('rollback').catch(() => {});
+      throw e;
+    }
+  });
+}
+
+/** 중원의 최대 방 수를 바꾼다 (2026-12-28 기획자, `../arena.ts`의 `roomCaps`) — 입장 문턱처럼 감사 로그와 같은 트랜잭션. 대전 서버가 10초마다 읽는다 */
+export async function setRoomCap(admin: AdminUser, place: FieldRoomPlace, cap: number, reason: string): Promise<{ place: FieldRoomPlace; cap: number; auditId: number }> {
+  return withCheckout(() => pool.connect(), '최대 방 수 트랜잭션', async (client) => {
+    try {
+      await client.query('begin');
+      const key = roomCapKey(place);
+      const before = (await client.query<{ value: unknown }>('select value from game_settings where key = $1 for update', [key])).rows[0]?.value;
+      await client.query(
+        `insert into game_settings (key, value, updated_at) values ($1, $2::jsonb, now())
+           on conflict (key) do update set value = excluded.value, updated_at = now()`, [key, JSON.stringify(cap)]);
+      const auditId = await insertAudit(client, admin, {
+        targetUid: null, action: 'system.roomCap', params: { place, cap }, reason,
+        before: { cap: validRoomCap(before) ? before : FIELD_ROOMS_DEFAULT }, after: { cap },
+      });
+      await client.query('commit');
+      return { place, cap, auditId };
     } catch (e) {
       await client.query('rollback').catch(() => {});
       throw e;
