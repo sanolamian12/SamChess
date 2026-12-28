@@ -342,7 +342,13 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
         # 가까운 곳을 가장자리부터 잇는다 — 몸 안의 같은 빛깔은 외곽선에 막혀 남는다
         tol = CHROMA_TOL[0] if bmed.max() - bmed.min() > 100 else CHROMA_TOL[1]
         d = np.abs(rgb.astype(int) - bmed).max(-1)
-        lab, _ = ndimage.label(d < tol)
+        key = d < tol
+        if bmed.max() - bmed.min() > 100:   # 빛깔 짙은 바탕 — 같은 빛깔의 그늘(바탕에 드리운 발밑 그림자)도 바탕(간옹 공격, 12-28)
+            t = (bmed - bmed.min()).astype(float)
+            q = (rgb.astype(int) - rgb.min(-1, keepdims=True)).astype(float)
+            cos = (q @ t) / (np.linalg.norm(q, axis=-1) * np.linalg.norm(t) + 1e-6)
+            key |= (cos > 0.95) & (q.max(-1) > 60)
+        lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         bg = np.isin(lab, edge[edge > 0])
         # 팔과 몸 사이에 갇힌 넓은 바탕(더 가까운 빛깔만)
