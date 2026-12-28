@@ -3,7 +3,6 @@
 //   node Design/시즌패스_기획_셈.mjs              # 명단 검증 + 달력 · 순환 검사 + 4주 시즌 시뮬레이션
 //   node Design/시즌패스_기획_셈.mjs --per 60     # 칸 점수 = 주 수 × 60 으로 바꿔 본다(기본 50)
 //   node Design/시즌패스_기획_셈.mjs --cap 200    # 하루 판 점수 상한(기본 150)
-//   node Design/시즌패스_기획_셈.mjs --noweekly   # 주간 과제를 끈다
 //
 // 게임 코드가 아니다 — 기획 문서(Design/시즌패스_기획.html)의 숫자가 어디서 나왔는지 남겨 두는 셈이다.
 // 생성 데이터(packages/data/generated/*.json)만 읽고, 아무것도 쓰지 않는다.
@@ -99,15 +98,14 @@ function checkRosters() {
 // ════════════════════════════════════════════════════════════════
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const PER_WEEK = arg('--per', 50);
-const WEEKLY = !process.argv.includes('--noweekly');
 const SLOTS = 20;
-const MARK = 17; // 무료 길 「시대 카드 A」 칸
+const MARK = 17; // 무료 길 A급 카드 · 유료 길 S급 책사 칸
 
+// 2026-12-28 기획자 — 주간 과제를 걷고 농지전 · 공성전 · 야전의 참여 · 승리를 달리 준다. `packages/meta/src/passScore.ts`의 PASS_POINTS와 같은 값
 const PTS = {
-  play: 10, win: 10, eraMult: 1.5,
-  dailyCap: arg('--cap', 150), // 판 점수(위 셋)의 하루 상한
-  firstWin: 30, raid: 15,
-  weekWins: [5, 100], weekDays: [3, 60], weekEra: [3, 60],
+  farm: [20, 20], siege: [10, 10], field: [15, 20], eraMult: 1.5,
+  dailyCap: arg('--cap', 150), // 공성전 · 야전 점수의 하루 상한
+  firstWin: 30,
 };
 
 const farm = BUILDINGS.find((b) => b.id === 'farm').effect;
@@ -124,11 +122,10 @@ function simulate(p, days, seed) {
   const refill = days >= 28 ? Array.from({ length: Math.floor(days / 28) }, (_, i) => 14 + 28 * i) : [];
   const events = {};
   for (const [frac, v] of p.events) { const d = Math.floor(frac * days); events[d] = (events[d] ?? 0) + v * Math.min(1, days / 28); }
-  let grain = p.cap(0), pts = 0, lastHour = 0, wkWins = 0, wkDays = 0, wkEra = 0;
+  let grain = p.cap(0), pts = 0, lastHour = 0;
   const reach = [];
   for (let day = 0; day < days; day++) {
     const plays = (day % 7) < p.playDays;
-    if (day % 7 === 0) { wkWins = 0; wkDays = 0; wkEra = 0; }
     if (refill.includes(day)) grain = Math.max(grain, p.cap(day));
     let today = 0, dayGamePts = 0, wonToday = false;
     for (const h of plays ? p.sessions : []) {
@@ -141,22 +138,18 @@ function simulate(p, days, seed) {
         grain -= p.squad;
         const won = r() < 0.5;
         grain = Math.min(p.cap(day), grain + (won ? GRAIN_WIN : GRAIN_LOSE));
-        let g = PTS.play + (won ? PTS.win : 0);
+        const [play, win] = r() < p.field ? PTS.field : PTS.siege;
+        let g = play + (won ? win : 0);
         if (p.eraSquad) g *= PTS.eraMult;
         dayGamePts += g;
         if (won) wonToday = true;
-        if (WEEKLY) {
-          if (won && ++wkWins === PTS.weekWins[0]) pts += PTS.weekWins[1];
-          if (p.eraSquad && ++wkEra === PTS.weekEra[0]) pts += PTS.weekEra[1];
-          if (today === 0 && ++wkDays === PTS.weekDays[0]) pts += PTS.weekDays[1];
-        }
         today++; here++;
       }
     }
     if (!plays) { const now = day * 24 + 23; grain = Math.min(p.cap(day), grain + p.rate(day) * (now - lastHour)); lastHour = now; }
     pts += Math.min(PTS.dailyCap, dayGamePts);
     if (wonToday) pts += PTS.firstWin;
-    if (plays && p.raid && r() < 0.85) pts += PTS.raid;
+    if (plays && p.raid) pts += PTS.farm[0] + (r() < 0.85 ? PTS.farm[1] : 0);
     pts += events[day] ?? 0;
     while (reach.length < SLOTS && pts >= (reach.length + 1) * perSlot) reach.push(day + 1);
   }
@@ -166,19 +159,23 @@ function simulate(p, days, seed) {
 const flat = (v) => () => v;
 const PEOPLE = [
   { name: '무과금 · 가볍게', note: '1/시간 · 창고 40 · 하루 두 번 · 주 5일 · 하루 4판 이하 · 5명',
-    rate: flat(farm.absent), cap: flat(barracks[1]), sessions: [12, 21], playDays: 5, maxGames: 4, squad: 5, eraSquad: false, raid: false, events: [[0.5, 60]] },
+    rate: flat(farm.absent), cap: flat(barracks[1]), sessions: [12, 21], playDays: 5, maxGames: 4, squad: 5, eraSquad: false, field: 0.3, raid: false, events: [[0.5, 60]] },
   { name: '무과금 · 매일', note: '1/시간 · 창고 60 · 하루 세 번 · 매일 · 5명',
-    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: false, raid: true, events: [[0.25, 60], [0.7, 100]] },
+    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: false, field: 0.3, raid: true, events: [[0.25, 60], [0.7, 100]] },
   { name: '무과금 · 매일 · 시대 부대', note: '위 + 공격대에 시대 명단 3명(×1.5)',
-    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: true, raid: true, events: [[0.25, 60], [0.7, 100]] },
+    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: true, field: 0.3, raid: true, events: [[0.25, 60], [0.7, 100]] },
   { name: '무과금 · 매일 · 3명 부대', note: '1/시간 · 3명 부대(참가비 3)',
-    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 3, eraSquad: false, raid: true, events: [[0.25, 60], [0.7, 100]] },
+    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 3, eraSquad: false, field: 0.3, raid: true, events: [[0.25, 60], [0.7, 100]] },
   { name: '녹봉 · 농지 Lv3', note: '6/시간 · 창고 60 · 하루 세 번 · 매일 · 5명',
-    rate: flat(farm.values[2]), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: false, raid: true, events: [[0.25, 100], [0.7, 150]] },
+    rate: flat(farm.values[2]), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: false, field: 0.3, raid: true, events: [[0.25, 100], [0.7, 150]] },
   { name: '녹봉 · 농지 Lv5 · 시대 부대', note: '10/시간 · 창고 100 · 하루 네 번 · 매일 · ×1.5',
-    rate: flat(farm.values[4]), cap: flat(barracks[4]), sessions: [8, 12, 18, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: true, raid: true, events: [[0.15, 150], [0.5, 250], [0.8, 150]] },
+    rate: flat(farm.values[4]), cap: flat(barracks[4]), sessions: [8, 12, 18, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: true, field: 0.3, raid: true, events: [[0.15, 150], [0.5, 250], [0.8, 150]] },
+  { name: '개간기 새 이용자 · 농지 Lv1', note: '가입 뒤 30일은 농지가 제 레벨대로(결정 39) · 창고 40 · 하루 두 번 · 매일',
+    rate: flat(farm.values[0]), cap: flat(barracks[1]), sessions: [12, 21], playDays: 7, maxGames: 99, squad: 3, eraSquad: false, field: 0.3, raid: true, events: [[0.1, 100], [0.3, 100], [0.6, 100]] },
+  { name: '무과금 · 매일 · 공성전만', note: '야전을 안 하는 사람',
+    rate: flat(farm.absent), cap: flat(barracks[2]), sessions: [8, 13, 22], playDays: 7, maxGames: 99, squad: 5, eraSquad: false, field: 0, raid: true, events: [[0.25, 60], [0.7, 100]] },
   { name: '녹봉 · 가볍게', note: '6/시간 · 하루 두 번 · 주 5일 · 하루 6판 이하',
-    rate: flat(farm.values[2]), cap: flat(barracks[2]), sessions: [12, 21], playDays: 5, maxGames: 6, squad: 5, eraSquad: false, raid: true, events: [[0.5, 60]] },
+    rate: flat(farm.values[2]), cap: flat(barracks[2]), sessions: [12, 21], playDays: 5, maxGames: 6, squad: 5, eraSquad: false, field: 0.3, raid: true, events: [[0.5, 60]] },
 ];
 
 function summarize(p, days) {
@@ -222,7 +219,7 @@ console.log('2028 ~ 2034에 시대마다 만나는 자리 수: ' + Object.entrie
 if (!full) throw new Error('순환이 일곱 해에 모든 자리를 지나지 않는다');
 
 const lens = [4]; // 5차: 시즌은 모두 4주 안팎(28 ~ 30일)
-console.log(`\n── 2. 시뮬레이션 — 칸 ${SLOTS} · 칸 점수 = 주 수 × ${PER_WEEK} · 하루 상한 ${PTS.dailyCap} · 주간 과제 ${WEEKLY ? '있음' : '없음'} (400번 가운데값) ──`);
+console.log(`\n── 2. 시뮬레이션 — 칸 ${SLOTS} · 칸 점수 = 주 수 × ${PER_WEEK} · 하루 상한 ${PTS.dailyCap} (400번 가운데값) ──`);
 const f = (d, days) => (d === 999 ? '못 닿음' : `${d}일(${Math.round((d / days) * 100)}%)`);
 for (const w of lens) {
   const days = w * 7;

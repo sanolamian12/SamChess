@@ -209,7 +209,6 @@ function passStatus(p: PlayerProfile, now: number): AdminPassStatus {
     boughtAt: pass?.boughtAt ?? null,
     dayPoints: pass && today ? pass.dayPoints : 0,
     dailyCap: PASS_POINTS.dailyCap,
-    week: { wins: pass?.wins ?? 0, days: pass?.days ?? 0, era: pass?.era ?? 0 },
     tickets: p.passTickets ?? [],
     outfits: Object.values(p.skins?.owned ?? {}).reduce((n, list) => n + (list?.length ?? 0), 0),
   };

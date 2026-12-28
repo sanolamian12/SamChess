@@ -517,19 +517,13 @@ export interface PassState {
   /** 시즌 이름 — `2027-samguk` (`season.ts`) */
   season: string;
   points: number;
-  /** 아래 셋(`dayPoints` · `firstWin` · `raid` · `played`)을 센 날 — UTC `YYYY-MM-DD`. 없던 날이면 빈 글자 */
+  /** 아래 셋(`dayPoints` · `firstWin` · `raid`)을 센 날 — UTC `YYYY-MM-DD`. 없던 날이면 빈 글자 */
   day: string;
-  /** 오늘 전투로 얻은 점수 — 하루 상한을 잰다 */
+  /** 오늘 공성전 · 야전으로 얻은 점수 — 하루 상한을 잰다 */
   dayPoints: number;
   firstWin?: boolean;
+  /** 오늘의 농지전을 셌다 */
   raid?: boolean;
-  played?: boolean;
-  /** 아래 셋을 센 주 — 시즌을 연 날부터 7일씩, 0부터 */
-  week: number;
-  /** 이번 주의 승 · 출정한 날 · 시대 부대로 뛴 판 */
-  wins: number;
-  days: number;
-  era: number;
   /** 받은 칸 번호(1 ~ 20) */
   free: number[];
   paid: number[];

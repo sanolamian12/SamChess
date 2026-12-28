@@ -87,12 +87,8 @@ export function eraAt(year: number, slot: number): EraNo | null {
   return (mod7(slot + (year - SEASON_LAUNCH.year) + (SEASON_LAUNCH.era - 1 - SEASON_LAUNCH.slot)) + 1) as EraNo;
 }
 
-/**
- * **끝 칸(유료 17)의 장수** — 무작위 없이 시즌마다 정해져 있다(결정 34). 이릉 · 남정은 언제나 헌제, 그 밖은 그 시대 명단의 S를
- * **그 시대가 다시 설 때마다** 명단 차례로 하나씩.
- */
-function finaleOf(year: number, slot: number, era: EraNo): OfficerId {
-  if (era === EMPEROR_ERA) return EMPEROR_ID;
+/** 이 시즌 앞에 같은 시대가 몇 번 섰나 — 패스의 장수들이 이만큼씩 명단을 돈다 */
+export function eraTurn({ year, slot, era }: Pick<Season, 'year' | 'slot' | 'era'>): number {
   let before = 0;
   for (let y = SEASON_LAUNCH.year; y <= year; y++) {
     for (let s = 1; s <= SEASON_SLOTS; s++) {
@@ -100,8 +96,17 @@ function finaleOf(year: number, slot: number, era: EraNo): OfficerId {
       if (eraAt(y, s) === era) before += 1;
     }
   }
+  return before;
+}
+
+/**
+ * **끝 칸(유료 20)의 장수** — 무작위 없이 시즌마다 정해져 있다(결정 34). 이릉 · 남정은 언제나 헌제, 그 밖은 그 시대 명단의 S를
+ * **그 시대가 다시 설 때마다** 명단 차례로 하나씩.
+ */
+function finaleOf(year: number, slot: number, era: EraNo): OfficerId {
+  if (era === EMPEROR_ERA) return EMPEROR_ID;
   const s = ERA_ROSTERS[era].S;
-  return s[before % s.length]!;
+  return s[eraTurn({ year, slot, era }) % s.length]!;
 }
 
 export interface Season {
@@ -115,7 +120,7 @@ export interface Season {
   /** 닫히는 시각 — **이 순간부터는 닫혔다**(닫는 날의 다음 날 0시 UTC) */
   closeAt: number;
   days: number;
-  /** 끝 칸(유료 17)의 장수 */
+  /** 끝 칸(유료 20)의 장수 */
   finale: OfficerId;
 }
 

@@ -83,4 +83,5 @@ def main() -> None:
             save(both.crop(box), SEAL_SIZE, SEAL_OUT / f"seal-work-{name}.png")
 
 
-main()
+if __name__ == "__main__":
+    main()

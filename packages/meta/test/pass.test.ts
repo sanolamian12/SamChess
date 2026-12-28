@@ -1,5 +1,5 @@
 /**
- * 출정록 (2026-12-26, `passScore.ts` · `pass.ts`) — 점수 · 상한 · 주간 과제 · 칸 받기 · 사기 · 지정권 · 의상 해금 · 되접기 · 장부.
+ * 출정록 (2026-12-26, `passScore.ts` · `pass.ts`) — 점수 · 상한 · 카드 칸의 장수 · 칸 받기 · 사기 · 지정권 · 의상 해금 · 되접기 · 장부.
  * 동시에 두 번 사기 · 받기를 막는 것은 DB의 행 잠금이라 `npm run smoke:pass`가 본다.
  */
 import assert from 'node:assert/strict';
@@ -33,16 +33,18 @@ const withPass = (p: PlayerProfile, over: Partial<PassState> = {}): PlayerProfil
 const full = passSlotPoints(S, PASS_SLOTS);
 const code = (r: ReturnType<typeof canClaimPass>): string | undefined => (r.ok ? undefined : r.code);
 const fight = (p: PlayerProfile, over: Partial<Parameters<typeof scorePassBattle>[1]> = {}): PlayerProfile =>
-  scorePassBattle(p, { at: T, won: false, winPoints: 0, officers: OTHERS, ...over });
+  scorePassBattle(p, { at: T, kind: 'siege', won: false, officers: OTHERS, ...over });
 
 describe('점수', () => {
-  it('뛴 판 10 · 이기면 승점 ÷ 5 · 하루 첫 승리 30은 한 번', () => {
+  it('공성전 10 + 10 · 야전 15 + 20 · 하루 첫 승리 30은 한 번', () => {
     let p = fight(city());
     assert.equal(p.pass!.points, 10);
-    p = fight(p, { won: true, winPoints: 50 });
+    p = fight(p, { won: true });
     assert.equal(p.pass!.points, 10 + 20 + 30);
-    p = fight(p, { won: true, winPoints: 50 });
-    assert.equal(p.pass!.points, 10 + 20 + 30 + 20);
+    p = fight(p, { kind: 'field' });
+    assert.equal(p.pass!.points, 60 + 15);
+    p = fight(p, { kind: 'field', won: true });
+    assert.equal(p.pass!.points, 75 + 35);
   });
 
   it('시대 부대(명단 3명 이상)는 1.5배 — 2명이면 아니다', () => {
@@ -63,25 +65,14 @@ describe('점수', () => {
     assert.equal(fight(next, { at: T }).pass!.day, next.pass!.day);
   });
 
-  it('주간 과제 — 5승 100 · 3일 출정 60 · 시대 부대 3판 60, 닿는 순간 한 번씩, 주는 시즌을 연 날부터', () => {
-    let p = city();
-    for (let i = 0; i < 6; i++) p = fight(p, { won: true, winPoints: 0 });
-    assert.equal(p.pass!.points, 6 * 10 + 30 + 100);
-    let d = city();
-    for (let i = 0; i < 4; i++) d = fight(d, { at: T + i * DAY });
-    assert.equal(d.pass!.points, 40 + 60);
-    let e = city();
-    for (let i = 0; i < 4; i++) e = fight(e, { officers: HOST });
-    assert.equal(e.pass!.points, 4 * 15 + 60);
-    const wk = fight(p, { at: S.openAt + 7 * DAY });
-    assert.deepEqual([wk.pass!.week, wk.pass!.wins, wk.pass!.days], [1, 0, 1]);
-    assert.equal(fight(p, { at: S.openAt + 7 * DAY - 1 }).pass!.week, 0);
-  });
-
-  it('도적떼 15는 하루 한 번 · 증축 100 · 컬렉션은 이번 시대만', () => {
-    const p = scorePassRaid(scorePassRaid(city(), T), T);
-    assert.equal(p.pass!.points, 15);
-    assert.equal(scorePassRaid(p, T + DAY).pass!.points, 30);
+  it('농지전은 하루 한 번 — 싸우면 20 · 막으면 20, 자동 전투는 막은 몫만 · 증축 100 · 컬렉션은 이번 시대만', () => {
+    const raid = (q: PlayerProfile, won: boolean, direct: boolean, at = T) => scorePassRaid(q, { won, direct }, at);
+    const p = raid(raid(city(), true, true), true, true);
+    assert.equal(p.pass!.points, 40);
+    assert.equal(raid(p, false, true, T + DAY).pass!.points, 60);
+    assert.equal(raid(city(), true, false).pass!.points, 20);
+    const none = city();
+    assert.equal(raid(none, false, false), none);
     assert.equal(scorePassUpgrade(city(), T).pass!.points, 100);
     const own = COLLECTIONS.find((c) => c.era === 3)!, other = COLLECTIONS.find((c) => c.era === 4)!;
     assert.equal(scorePassCollection(city(), own, T).pass!.points, PASS_COLLECTION_POINTS[own.tier]);
@@ -110,23 +101,31 @@ describe('점수', () => {
 });
 
 describe('칸 표', () => {
-  it('2027 ③ — 후보가 하나뿐인 칸(C · D)은 바로 카드, 끝 칸은 관우', () => {
-    const at = (slot: number, track: 'free' | 'paid') => passRewardOf(S, slot, track);
-    assert.deepEqual(at(2, 'free'), { kind: 'officer', officer: ERA.D[0] });
-    assert.deepEqual(at(7, 'free'), { kind: 'officer', officer: ERA.C[0] });
-    assert.deepEqual(at(12, 'paid'), { kind: 'ticket', grade: 'S' });
-    assert.deepEqual(at(17, 'paid'), { kind: 'officer', officer: S.finale });
+  const name = (r: ReturnType<typeof passRewardOf>) => (r.kind === 'officer' ? officerById.get(r.officer)!.name : r.kind);
+  const CARDS = [['free', 2], ['free', 7], ['free', 12], ['free', 17], ['paid', 2], ['paid', 7], ['paid', 12], ['paid', 17], ['paid', 20]] as const;
+  it('2027 ③ — 유료 12 장료 · 17 곽가 · 20 관우, B · A도 정해져 있고 패키지로 파는 안량 · 문추는 아니다', () => {
+    assert.deepEqual(CARDS.map(([track, slot]) => name(passRewardOf(S, slot, track))),
+      ['허유', '원소', '곽도', '저수', '심배', '전풍', '장료', '곽가', '관우']);
+  });
+  it('여덟 해의 모든 시즌 — 등급이 맞고, 한 시즌에 같은 장수가 두 번 없고, 유료 17은 끝 칸을 뺀 S 가운데 지력이 으뜸', () => {
+    for (const s of [2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034].flatMap(seasonsOfYear)) {
+      const got = CARDS.map(([track, slot]) => { const r = passRewardOf(s, slot, track); return r.kind === 'officer' ? officerById.get(r.officer)! : assert.fail(r.kind); });
+      assert.equal(new Set(got.map((o) => o.id)).size, got.length, `${s.id} ${got.map((o) => o.name).join(' ')}`);
+      assert.equal(got.slice(0, 8).map((o) => o.grade).join(''), 'DCBABASS', s.id);
+      assert.equal(got[8]!.id, s.finale);
+      const rest = ERA_ROSTERS[s.era].S.filter((o) => o !== s.finale).map((o) => officerById.get(o)!.intellect);
+      assert.equal(got[7]!.intellect, Math.max(...rest), s.id);
+    }
   });
   it('밸런타인의 고정 칸 — 무료 7 이명 · 유료 2 축융', () => {
     const v = seasonById('2028-valentine')!;
-    const name = (r: ReturnType<typeof passRewardOf>) => (r.kind === 'officer' ? officerById.get(r.officer)!.name : r.kind);
     assert.deepEqual([name(passRewardOf(v, 7, 'free')), name(passRewardOf(v, 2, 'paid'))], ['이명', '축융']);
   });
-  it('합계 — 자재 무료 6 · 유료 12, 철조망 5, 유료 전투 아이템 4(후보 18), 시즌 아이템 4 + 8', () => {
+  it('합계 — 자재 무료 6 · 유료 12, 철조망 5, 유료 전투 아이템 4(후보 18), 시즌 아이템 4 + 7', () => {
     const sum = (track: 'free' | 'paid', kind: string) => Array.from({ length: PASS_SLOTS }, (_, i) => passRewardOf(S, i + 1, track))
       .filter((r) => r.kind === kind).reduce((n, r) => n + ('count' in r ? r.count : 1), 0);
     assert.deepEqual([sum('free', 'materials'), sum('paid', 'materials'), sum('free', 'wire'), sum('paid', 'battleItem')], [6, 12, 5, 4]);
-    assert.deepEqual([sum('free', 'seasonItem'), sum('paid', 'seasonItem'), sum('free', 'grainMax')], [4, 8, 4]);
+    assert.deepEqual([sum('free', 'seasonItem'), sum('paid', 'seasonItem'), sum('free', 'grainMax')], [4, 7, 4]);
     assert.equal(PASS_BATTLE_ITEMS.length, 18);
   });
 });
@@ -190,30 +189,22 @@ describe('칸 받기', () => {
 });
 
 describe('사기', () => {
-  it('금화 130 — 닿은 유료 칸을 한꺼번에, 두 번은 못 산다', () => {
+  it('금화 130 — 유료 길만 열린다(칸은 하나씩 받는다), 두 번은 못 산다', () => {
     const p = withPass(big(), { points: passSlotPoints(S, 7) });
-    const { profile: q, got } = buyPassWithGold(p, T);
+    const q = buyPassWithGold(p, T);
     assert.equal(q.gold, p.gold - PASS_GOLD);
-    assert.deepEqual(got.map((g) => g.slot), [1, 2, 3, 4, 5, 6, 7]);
-    assert.deepEqual(q.pass!.paid, [1, 2, 3, 4, 5, 6, 7]);
-    assert.deepEqual(q.passTickets!.map((t) => t.grade), ['B', 'A']);
+    assert.deepEqual([q.pass!.boughtAt, q.pass!.paid], [T, []]);
+    assert.deepEqual(claimPass(q, 3, 'paid', T).profile.pass!.paid, [3]);
     assert.throws(() => buyPassWithGold(q, T), (e: { code?: string }) => e.code === 'pass.owned');
     assert.throws(() => buyPassWithGold({ ...p, gold: 129 }, T), (e: { code?: string }) => e.code === 'market.notEnoughGold');
     assert.throws(() => buyPassWithGold(p, S.closeAt), (e: { code?: string }) => e.code === 'pass.closed');
-  });
-
-  it('보관함이 모자라면 그 칸만 남고 나머지는 받는다', () => {
-    const p = withPass(big(), { points: full });
-    const packed = { ...p, marketOwned: { 'geum-chang-yak': marketCapacity(p) - 1 } };
-    const { profile: q } = buyPassWithGold(packed, T);
-    assert.deepEqual(q.pass!.paid, [1, 2, 3, 7, 8, 12, 13, 17, 18]);
   });
 
   it('달러 — 주문한 시즌에만, 이미 있으면 거절(환불 대상), 닫히기 직전에는 주문을 안 받는다', () => {
     const pass = productById('pass')!;
     const p = withPass(big(), { points: 200 });
     const got = grantProduct(p, pass, T, { orderedAt: T });
-    assert.ok(got.ok && got.profile.pass!.boughtAt === T && got.profile.pass!.paid.length === 1 && got.profile.gold === p.gold);
+    assert.ok(got.ok && got.profile.pass!.boughtAt === T && got.profile.pass!.paid.length === 0 && got.profile.gold === p.gold);
     assert.deepEqual(grantProduct(got.ok ? got.profile : p, pass, T, { orderedAt: T }), { ok: false, code: 'passOnce' });
     assert.deepEqual(grantProduct(p, pass, S.closeAt, { orderedAt: T }), { ok: false, code: 'passClosed' });
     const next = seasonById('2027-britain')!;
@@ -292,8 +283,8 @@ describe('시즌 아이템 사기', () => {
 describe('저장 · 장부', () => {
   it('되접기를 지나도 남는다(JSON 왕복) · 서버 소유다', () => {
     let p = withPass(big(), { points: full });
-    p = buyPassWithGold(fight(p, { won: true, winPoints: 30, officers: HOST }), T).profile;
-    p = scorePassRaid(claimPass(p, 1, 'free', T).profile, T);
+    p = buyPassWithGold(fight(p, { won: true, officers: HOST }), T);
+    p = scorePassRaid(claimPass(claimPass(p, 1, 'free', T).profile, 17, 'paid', T).profile, { won: true, direct: true }, T);
     const back = migrateProfile(JSON.parse(JSON.stringify(p)))!;
     assert.deepEqual([back.pass, back.passTickets, back.skins], [p.pass, p.passTickets, p.skins]);
     assert.deepEqual(back.marketOwned, p.marketOwned, '시즌 아이템이 안 버려진다');
@@ -317,8 +308,8 @@ describe('저장 · 장부', () => {
     }
     const p = withPass(big(), { points: full });
     const b = buyPassWithGold(p, T);
-    const delta = ledgerDelta(ledgerValues(p), ledgerValues(b.profile))!;
-    const want = passGrantExpected(passRef(S.id, b.got.map((g) => g.slot), 'paid'), true)!;
+    const delta = ledgerDelta(ledgerValues(p), ledgerValues(b))!;
+    const want = passGrantExpected(passRef(S.id, [], 'paid'), true)!;
     assert.equal(grantStatus(want, passGrantActual(delta)), 'ok');
     assert.equal(grantStatus(want, passGrantActual({ ...delta, materials: 99 })), 'mismatch');
     assert.deepEqual(unexpectedIncreases(delta, ACTION_SOURCES['POST /pass/buy']!), []);
@@ -335,7 +326,7 @@ describe('시즌이 닫힌 뒤 — 못 받은 유료 칸은 우편으로 (결정
     assert.equal(closePass(withPass(big(), { points: full }), after), null);
   });
 
-  it('우편 셋(장수 · 아이템 · 물자)과 지정권 — 다 받으면 시즌 안에 다 받은 것과 같다', () => {
+  it('우편 셋(장수 · 아이템 · 물자) — 다 받으면 시즌 안에 다 받은 것과 같다', () => {
     const rich = { ...big(), grain: 0 };
     let inTime = paid(rich);
     for (let slot = 1; slot <= PASS_SLOTS; slot++) inTime = claimPass(inTime, slot, 'paid', T).profile;

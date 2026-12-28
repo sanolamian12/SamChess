@@ -111,7 +111,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       guideGifts: { firstWin: { at: T0, mail: 4, claimed: true } },
       freeResets: { academy: 1 }, dailyWinDay: '2026-12-18', grownTour: { level: 3, ids: ['palace'] },
       joinedAt: T0, refillMonth: '2026-09', stipend: { until: T0 + 1, passes: 1 }, packs: { packHahu: T0 },
-      pass: { season: '2027-samguk', points: 300, day: '2027-04-05', dayPoints: 20, week: 0, wins: 1, days: 1, era: 0, free: [1], paid: [] },
+      pass: { season: '2027-samguk', points: 300, day: '2027-04-05', dayPoints: 20, free: [1], paid: [] },
       passTickets: [{ season: '2027-samguk', grade: 'S' }], skins: { owned: { [who!]: ['samguk'] } },
     };
     const greedy: PlayerProfile = {
@@ -171,7 +171,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       joinedAt: Date.UTC(2099, 0), refillMonth: '2000-01', stipend: { until: Date.UTC(2099, 0), passes: 9 },
       packs: {},
       // 점수를 채우고, 받은 칸을 지우고, 패스를 산 척하고, 지정권 · 의상을 지어낸다(2026-12-26)
-      pass: { season: '2027-samguk', points: 4000, day: '', dayPoints: 0, week: 0, wins: 0, days: 0, era: 0, free: [], paid: [], boughtAt: 1 },
+      pass: { season: '2027-samguk', points: 4000, day: '', dayPoints: 0, free: [], paid: [], boughtAt: 1 },
       passTickets: Array(9).fill({ season: '2027-samguk', grade: 'S' }), skins: { owned: { [who!]: ['samguk', 'winter'] } },
     };
     const saved = guardServerOwned(greedy, current);

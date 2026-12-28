@@ -284,8 +284,6 @@ export interface AdminPassStatus {
   /** 오늘(UTC) 전투로 얻은 점수 · 하루 상한 */
   dayPoints: number;
   dailyCap: number;
-  /** 이번 주 과제의 셈 — 승 · 출정한 날 · 시대 부대로 뛴 판 */
-  week: { wins: number; days: number; era: number };
   /** 남은 시대 카드 지정권 */
   tickets: PassTicket[];
   /** 연 의상의 벌 수 */
@@ -315,7 +313,7 @@ export interface AdminSeason {
   closeAt: number;
   days: number;
   roster: EraRoster;
-  /** 끝 칸(유료 17)의 장수 */
+  /** 끝 칸(유료 20)의 장수 */
   finale: OfficerId;
   /** 칸 1 ~ 20 — 닿는 점수 · 무료 · 유료 */
   slots: { points: number; free: PassReward; paid: PassReward }[];

@@ -153,7 +153,7 @@ export function grantProduct(
       const season = seasonAt(nowMs);
       if (!season || seasonAt(order.orderedAt)?.id !== season.id) return { ok: false, code: 'passClosed' };
       if (!canOpenPass(profile, nowMs).ok) return { ok: false, code: 'passOnce' };
-      return { ok: true, profile: openPass(profile, nowMs).profile };
+      return { ok: true, profile: openPass(profile, nowMs) };
     }
     default:
       throw new Error(`아직 팔지 않는 상품 종류다 — ${product.kind} (${product.id})`);

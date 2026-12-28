@@ -1123,8 +1123,7 @@ function readPass(raw: unknown): PlayerProfile['pass'] {
   return {
     season: r.season, points: count(r.points),
     day: typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : '', dayPoints: count(r.dayPoints),
-    ...(r.firstWin === true ? { firstWin: true } : {}), ...(r.raid === true ? { raid: true } : {}), ...(r.played === true ? { played: true } : {}),
-    week: count(r.week), wins: count(r.wins), days: count(r.days), era: count(r.era),
+    ...(r.firstWin === true ? { firstWin: true } : {}), ...(r.raid === true ? { raid: true } : {}),
     free: slots(r.free), paid: slots(r.paid),
     ...(count(r.boughtAt) > 0 ? { boughtAt: count(r.boughtAt) } : {}),
     ...(r.closed === true ? { closed: true as const } : {}),

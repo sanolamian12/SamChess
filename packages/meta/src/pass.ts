@@ -1,25 +1,26 @@
 /**
  * **시즌 패스 「출정록」 — 칸 스물 · 받기 · 사기 · 지정권** (2026-12-26, 수익 모델 트랙 ⑥ — 결정 17 · 34, `Design/시즌패스_기획.html` §4).
  *
- * 점수(`passScore.ts`)가 칸에 닿으면 무료 길 · 유료 길의 보상을 받는다. 유료 길은 패스를 산 사람만 — 점수는 사기 전에도 쌓이고,
- * 사는 순간 닿아 있는 유료 칸을 한꺼번에 받는다. **시즌이 닫히면 안 받은 무료 칸은 사라지고, 산 사람의 유료 칸은 우편으로 간다**(`closePass`, 결정 35).
+ * 점수(`passScore.ts`)가 칸에 닿으면 무료 길 · 유료 길의 보상을 **한 칸씩** 받는다(2026-12-28 기획자 — 한꺼번에 받는 길을 걷었다). 유료 길은
+ * 패스를 산 사람만이고, 점수는 사기 전에도 쌓인다. **시즌이 닫히면 안 받은 무료 칸은 사라지고, 산 사람의 유료 칸은 우편으로 간다**(`closePass`, 결정 35).
  *
  * **자리가 없으면 받기를 미룬다** — 보관함이 찼으면 아이템 칸, 궁궐이 만석이면 새 장수 칸. 받은 것으로 적지 않으므로 비우고 다시 누르면 된다.
  *
- * 시대 카드 칸은 후보가 하나면 바로 카드, 둘 이상이면 **지정권**(시즌이 적힌다)이다. 지정권은 시즌이 지나도 남아 그 시즌의 명단에서 고르지만,
- * 의상은 **권의 시즌이 지금 열린 시즌일 때만** 연다(결정 18).
+ * **카드 칸의 장수도 시즌마다 정해져 있다**(2026-12-28 기획자 — 고르는 지정권을 안 준다, `seasonCards`). 계정에 남은 지정권(`passTickets`)은
+ * 권에 적힌 시즌의 명단에서 고르고, 의상은 **권의 시즌이 지금 열린 시즌일 때만** 연다(결정 18).
  *
  * **무작위는 없다**(결정 34 · 35) — 끝 칸도 유료 전투 아이템 넷도 시즌마다 정해져 있다. 순수 함수다 — 시각은 서버가 넣는다.
  */
-import { ITEMS, equipmentById, seasonItemOf } from '@samchess/data';
+import { ITEMS, equipmentById, officerById, seasonItemOf } from '@samchess/data';
 import type { ItemData, SeasonItemTier } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
 import { grainCap } from './city.ts';
 import type { MailReward } from './mail.ts';
 import { marketCapacity, marketOwnedCount, putInStore } from './market.ts';
 import { gainCard, poolSeatsFree } from './profile.ts';
+import { PACK_IDS, packOfficers } from './packs.ts';
 import { rejectWith } from './reject.ts';
-import { ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, VALENTINE_FREE_C, VALENTINE_PAID_B, seasonAt, seasonById } from './season.ts';
+import { ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, VALENTINE_FREE_C, VALENTINE_PAID_B, eraTurn, seasonAt, seasonById } from './season.ts';
 import type { Season } from './season.ts';
 import { passAt, passOwed } from './passScore.ts';
 import type { MetaResult, PassState, PassTicket, PlayerProfile, ReasonParams } from './types.ts';
@@ -32,7 +33,6 @@ const POINTS_PER_WEEK = 50;
 export type PassTrack = 'free' | 'paid';
 export const PASS_TRACKS: readonly PassTrack[] = ['free', 'paid'];
 
-type EraGrade = 'S' | 'A' | 'B' | 'C' | 'D';
 export type PassReward =
   | { kind: 'grainMax' }
   | { kind: 'materials'; count: number }
@@ -40,29 +40,60 @@ export type PassReward =
   | { kind: 'seasonItem'; tier: SeasonItemTier }
   /** 유료 전투 아이템 — 시즌마다 정해져 있다(`passBattleItem`) */
   | { kind: 'battleItem'; item: string }
-  /** 시대 카드 지정권 — 그 시대 그 등급에서 고른다 */
-  | { kind: 'ticket'; grade: EraGrade }
-  /** 정해진 장수의 카드 한 장 — 끝 칸 · 밸런타인 고정 칸 · 후보가 하나뿐인 시대 카드 */
+  /** 정해진 장수의 카드 한 장(`seasonCards`) */
   | { kind: 'officer'; officer: OfficerId };
 
-type Row = Exclude<PassReward, { kind: 'officer' | 'battleItem' }> | { kind: 'finale' } | { kind: 'battle' };
+type Row = Exclude<PassReward, { kind: 'officer' | 'battleItem' }> | { kind: 'card' } | { kind: 'battle' };
 const G: Row = { kind: 'grainMax' };
 const F: Row = { kind: 'battle' };
 const M = (count: number): Row => ({ kind: 'materials', count });
 const W = (count: number): Row => ({ kind: 'wire', count });
 const I = (tier: SeasonItemTier): Row => ({ kind: 'seasonItem', tier });
-const T = (grade: EraGrade): Row => ({ kind: 'ticket', grade });
+const C: Row = { kind: 'card' };
 
-/** 칸 스물 — [무료, 유료] (기획 문서 §4) */
+/** 칸 스물 — [무료, 유료] (기획 문서 §4 · 끝 칸을 20으로, 17에 S급 하나 더 — 2026-12-28 기획자) */
 const TABLE: readonly (readonly [Row, Row])[] = [
-  [G, I(1)], [T('D'), T('B')], [M(1), M(2)], [W(1), F], [I(1), I(1)],
-  [G, I(2)], [T('C'), T('A')], [M(2), M(4)], [W(2), F], [I(2), I(2)],
-  [G, I(3)], [T('B'), T('S')], [M(1), M(2)], [W(1), F], [I(3), I(3)],
-  [G, I(4)], [T('A'), { kind: 'finale' }], [M(2), M(4)], [W(1), F], [I(4), I(4)],
+  [G, I(1)], [C, C], [M(1), M(2)], [W(1), F], [I(1), I(1)],
+  [G, I(2)], [C, C], [M(2), M(4)], [W(2), F], [I(2), I(2)],
+  [G, I(3)], [C, C], [M(1), M(2)], [W(1), F], [I(3), I(3)],
+  [G, I(4)], [C, C], [M(2), M(4)], [W(1), F], [I(4), C],
 ];
 export const PASS_SLOTS = TABLE.length;
-/** 끝 칸 — 유료 17 */
-export const PASS_FINALE_SLOT = 17;
+/** 끝 칸 — 유료 20 */
+export const PASS_FINALE_SLOT = 20;
+
+/** 스타트업 패키지로 파는 장수 — 돈 주고 산 카드가 패스에서 또 나오지 않게 뒤로 미룬다 */
+const sold = (id: OfficerId): boolean => PACK_IDS.some((p) => packOfficers(p).includes(id));
+
+/**
+ * **카드 칸의 장수** — 무료 2 · 7 · 12 · 17 = D · C · B · A, 유료 2 · 7 · 12 · 17 · 20 = B · A · S · S · 끝 칸.
+ * 유료 17은 끝 칸을 뺀 S 가운데 **지력이 가장 높은 사람**, 유료 12는 끝 칸 다음 차례의 S(2027 관도: 장료 · 곽가 · 관우).
+ * A · B는 시대가 다시 설 때마다 두 사람씩 돌고, 한 시즌에 같은 장수가 두 번 나오지 않는다.
+ */
+export function seasonCards(season: Season): Record<`${PassTrack}${number}`, OfficerId> {
+  const roster = ERA_ROSTERS[season.era];
+  const turn = eraTurn(season);
+  const two = (list: readonly OfficerId[], skip: readonly OfficerId[] = []): [OfficerId, OfficerId] => {
+    const left = list.filter((o) => !skip.includes(o));
+    const own = left.filter((o) => !sold(o));
+    const pool = own.length >= 2 ? own : left;
+    return [pool[(turn * 2) % pool.length]!, pool[(turn * 2 + 1) % pool.length]!];
+  };
+  const one = (list: readonly OfficerId[]): OfficerId => list[turn % list.length]!;
+  const wise = roster.S.filter((o) => o !== season.finale).reduce((a, b) => (intel(b) > intel(a) ? b : a));
+  // 끝 칸 다음 차례부터 — 끝 칸이 명단 밖(헌제)이면 시대가 선 차례부터
+  const from = roster.S.includes(season.finale) ? roster.S.indexOf(season.finale) + 1 : turn;
+  const next = [...roster.S.slice(from % roster.S.length), ...roster.S.slice(0, from % roster.S.length)]
+    .find((o) => o !== season.finale && o !== wise)!;
+  const guest = season.skin === 'valentine';
+  const [bPaid, bFree] = two(roster.B, guest ? [VALENTINE_PAID_B] : []);
+  const [aPaid, aFree] = two(roster.A);
+  return {
+    free2: one(roster.D), free7: guest ? VALENTINE_FREE_C : one(roster.C), free12: bFree, free17: aFree,
+    paid2: guest ? VALENTINE_PAID_B : bPaid, paid7: aPaid, paid12: next, paid17: wise, paid20: season.finale,
+  };
+}
+const intel = (id: OfficerId): number => officerById.get(id)!.intellect;
 
 /** 유료 전투 아이템 후보 — 장터 · 대장간의 Lv3 ~ 5 열여덟. 이용자의 건물 레벨과 무관 */
 export const PASS_BATTLE_ITEMS: readonly ItemData[] = ITEMS.filter((x) => x.unlockLevel >= 3);
@@ -79,18 +110,12 @@ function passBattleItem(season: Pick<Season, 'year' | 'slot'>, slot: number): st
   return list[(n + shift) % list.length]!.id;
 }
 
-/** 그 시즌 그 칸의 보상 — 시즌마다 갈리는 것(끝 칸 · 밸런타인 고정 칸 · 후보가 하나뿐인 시대 카드)을 푼다. 화면 · 관리자도 이것을 읽는다 */
+/** 그 시즌 그 칸의 보상 — 시즌마다 갈리는 것(장수 · 전투 아이템)을 푼다. 화면 · 관리자도 이것을 읽는다 */
 export function passRewardOf(season: Season, slot: number, track: PassTrack): PassReward {
   const row = TABLE[slot - 1]![track === 'free' ? 0 : 1];
-  if (row.kind === 'finale') return { kind: 'officer', officer: season.finale };
+  if (row.kind === 'card') return { kind: 'officer', officer: seasonCards(season)[`${track}${slot}`]! };
   if (row.kind === 'battle') return { kind: 'battleItem', item: passBattleItem(season, slot) };
-  if (row.kind !== 'ticket') return row;
-  if (season.skin === 'valentine') {
-    if (slot === 7 && track === 'free') return { kind: 'officer', officer: VALENTINE_FREE_C };
-    if (slot === 2 && track === 'paid') return { kind: 'officer', officer: VALENTINE_PAID_B };
-  }
-  const who = ERA_ROSTERS[season.era][row.grade];
-  return who.length === 1 ? { kind: 'officer', officer: who[0]! } : row;
+  return row;
 }
 
 /** 그 칸에 닿는 점수 — 시즌 날 수에 비례(28일이면 칸마다 200, 끝 4000). 소수는 마지막에 한 번만 반올림한다 */
@@ -165,7 +190,6 @@ export function claimPass(
     case 'wire': next = { ...next, raidWire: (next.raidWire ?? 0) + reward.count }; break;
     case 'seasonItem': got.item = seasonItemOf(season.skin, reward.tier).id; break;
     case 'battleItem': got.item = reward.item; break;
-    case 'ticket': next = { ...next, passTickets: [...(next.passTickets ?? []), { season: season.id, grade: reward.grade }] }; break;
     case 'officer': next = gainCard(next, reward.officer, 1, nowMs); break;
   }
   if (got.item) next = putInStore(next, got.item, nowMs);
@@ -181,21 +205,11 @@ export function canOpenPass(profile: PlayerProfile, nowMs: number): MetaResult {
   return pass.boughtAt === undefined ? { ok: true } : fail('이번 시즌의 출정록 패스가 이미 있습니다', 'pass.owned');
 }
 
-/** 패스를 연다 + 닿은 유료 칸을 한꺼번에 — 금화 · 결제 두 길이 함께 부른다. 거부는 던진다 */
-export function openPass(profile: PlayerProfile, nowMs: number): { profile: PlayerProfile; got: PassGot[] } {
+/** 패스를 연다 — 금화 · 결제 두 길이 함께 부른다. 닿은 유료 칸은 화면에서 하나씩 받는다. 거부는 던진다 */
+export function openPass(profile: PlayerProfile, nowMs: number): PlayerProfile {
   const ok = canOpenPass(profile, nowMs);
   if (!ok.ok) rejectWith(ok);
-  const pass: PassState = { ...passAt(profile, nowMs)!, boughtAt: Math.floor(nowMs) };
-  let next: PlayerProfile = { ...profile, pass };
-  const got: PassGot[] = [];
-  // 자리가 없어 못 받은 칸은 안 받은 채로 남는다 — 비우고 다시 누르면 된다
-  for (let slot = 1; slot <= PASS_SLOTS; slot++) {
-    if (!canClaimPass(next, slot, 'paid', nowMs).ok) continue;
-    const r = claimPass(next, slot, 'paid', nowMs);
-    next = r.profile;
-    got.push(r.got);
-  }
-  return { profile: next, got };
+  return { ...profile, pass: { ...passAt(profile, nowMs)!, boughtAt: Math.floor(nowMs) } };
 }
 
 export function canBuyPassWithGold(profile: PlayerProfile, nowMs: number): MetaResult {
@@ -205,7 +219,7 @@ export function canBuyPassWithGold(profile: PlayerProfile, nowMs: number): MetaR
     : fail(`금화가 모자랍니다 (${profile.gold}/${PASS_GOLD})`, 'market.notEnoughGold', { have: profile.gold, need: PASS_GOLD });
 }
 
-export function buyPassWithGold(profile: PlayerProfile, nowMs: number): { profile: PlayerProfile; got: PassGot[] } {
+export function buyPassWithGold(profile: PlayerProfile, nowMs: number): PlayerProfile {
   const ok = canBuyPassWithGold(profile, nowMs);
   if (!ok.ok) rejectWith(ok);
   return openPass({ ...profile, gold: profile.gold - PASS_GOLD }, nowMs);
@@ -217,7 +231,7 @@ export function buyPassWithGold(profile: PlayerProfile, nowMs: number): { profil
  * **시즌이 닫힐 때 못 받은 유료 칸** (결정 35 — 돈 낸 보상이 사라지지 않게). 닿았는데 안 받은 유료 칸을 우편의 보상으로 옮긴다.
  *
  * 우편은 **갈래마다 한 통**이다 — 우편은 담긴 것을 한꺼번에 받으므로, 한 통에 섞으면 궁궐이 만석인 사람이 아이템까지 못 받는다.
- * 지정권은 자리를 안 먹으므로 우편이 아니라 곧장 계정에 넣는다. 군량 MAX는 지금 창고 상한만큼 — 받을 때 넘치는 몫은 우편의 규칙대로 버린다.
+ * 군량 MAX는 지금 창고 상한만큼 — 받을 때 넘치는 몫은 우편의 규칙대로 버린다.
  * `closed`를 적으므로 한 번뿐이다. 할 일이 없으면(안 샀다 · 아직 안 닫혔다 · 이미 했다) `null`.
  */
 export function closePass(profile: PlayerProfile, nowMs: number): { profile: PlayerProfile; mails: MailReward[][] } | null {
@@ -225,7 +239,6 @@ export function closePass(profile: PlayerProfile, nowMs: number): { profile: Pla
   const pass = profile.pass!;
   const season = seasonById(pass.season)!;
   const officers: MailReward[] = [], items: MailReward[] = [], goods: MailReward[] = [];
-  const tickets: PassTicket[] = [];
   const count = { grain: 0, materials: 0, wire: 0 };
   const held = new Map<string, number>();
   for (let slot = 1; slot <= passReached(season, pass.points); slot++) {
@@ -234,7 +247,6 @@ export function closePass(profile: PlayerProfile, nowMs: number): { profile: Pla
     switch (r.kind) {
       case 'grainMax': count.grain = grainCap(profile); break;
       case 'materials': case 'wire': count[r.kind] += r.count; break;
-      case 'ticket': tickets.push({ season: season.id, grade: r.grade }); break;
       case 'officer': officers.push({ kind: 'cards', officer: r.officer, delta: 1 }); break;
       case 'seasonItem': case 'battleItem': {
         const id = r.kind === 'battleItem' ? r.item : seasonItemOf(season.skin, r.tier).id;
@@ -245,10 +257,7 @@ export function closePass(profile: PlayerProfile, nowMs: number): { profile: Pla
   for (const [id, n] of held) items.push(equipmentById.has(id) ? { kind: 'equipmentGrant', equipmentId: id, count: n } : { kind: 'item', item: id, delta: n });
   for (const kind of ['grain', 'materials', 'wire'] as const) if (count[kind] > 0) goods.push({ kind, delta: count[kind] });
   return {
-    profile: {
-      ...profile, pass: { ...pass, closed: true },
-      ...(tickets.length > 0 ? { passTickets: [...(profile.passTickets ?? []), ...tickets] } : {}),
-    },
+    profile: { ...profile, pass: { ...pass, closed: true } },
     mails: [officers, items, goods].filter((m) => m.length > 0),
   };
 }
@@ -303,7 +312,6 @@ export function passGrantExpected(ref: string, bought: boolean): Record<string, 
     const r = passRewardOf(season, slot, m[3] as PassTrack);
     if (r.kind === 'materials' || r.kind === 'wire') add(r.kind, r.count);
     else if (r.kind === 'seasonItem' || r.kind === 'battleItem') add('market', 1);
-    else if (r.kind === 'ticket') add('ticket', 1);
     else if (r.kind === 'officer') add('cards', 1);
   }
   return out;

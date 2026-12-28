@@ -11,7 +11,7 @@ import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
 import { PageArrow } from './PageArrow.tsx';
-import { SeasonPreview } from './SeasonArt.tsx';
+import { SeasonPreview, eraArt } from './SeasonArt.tsx';
 import { daysUntil, eraName, seasonPeriod, skinName } from './seasonText.ts';
 
 const SEEN_KEY = 'samchess.eventSeen';
@@ -50,6 +50,7 @@ export function EventModal({ cards, nowMs, onPass, onClose }: {
           {kind === 'now' ? t('event.closesIn', { n: daysUntil(season.closeAt, nowMs) }) : t('event.opensIn', { n: daysUntil(season.openAt, nowMs) })}
         </p>
         <ul className="evt-facts">
+          <li className="evt-era-art" aria-hidden="true" style={{ backgroundImage: `url(${eraArt(season)})` }} />
           <li><i>{t('event.era')}</i><b>{eraName(season)}</b></li>
           <li><i>{t('event.finale')}</i><b>{pickOfficerNameById(season.finale, season.finale)}</b></li>
         </ul>

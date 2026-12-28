@@ -468,7 +468,7 @@ export function autoRaid(profile: PlayerProfile, nowMs: number, expectWin?: bool
   }
   const at = Math.floor(nowMs);
   return {
-    ...(f.win ? scorePassRaid(profile, at) : profile),
+    ...(f.win ? scorePassRaid(profile, { won: true, direct: false }, at) : profile),
     grain: profile.grain - f.loot,
     ...(f.win ? { raidWins: raidWinsOf(profile) + 1 } : {}),
     raid: { ...raid, status: f.win ? 'won' : 'lost', loot: f.loot, auto: true, settledAt: at },
@@ -677,8 +677,9 @@ export function settleRaid(profile: PlayerProfile, end: RaidBattleEnd, nowMs: nu
 
   if (end.winner === GUARD_SIDE) {
     const { profile: rewarded, rewards } = grantBattleRewards(next, RAID_WIN_REWARD, raid.battle.seed, 'raid', at);
-    return { ...scorePassRaid(rewarded, at), raidWins: raidWinsOf(rewarded) + 1, raid: { ...raid, status: 'won', loot: 0, rewards, settledAt: at } };
+    return { ...scorePassRaid(rewarded, { won: true, direct: true }, at), raidWins: raidWinsOf(rewarded) + 1, raid: { ...raid, status: 'won', loot: 0, rewards, settledAt: at } };
   }
+  next = scorePassRaid(next, { won: false, direct: true }, at);
   if (end.winner === null) {
     return { ...next, raid: { ...raid, status: 'drawn', loot: 0, settledAt: at } };
   }

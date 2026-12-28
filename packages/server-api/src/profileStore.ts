@@ -516,10 +516,14 @@ export async function applyPassAction(uid: string, action: PassAction): Promise<
         const next = pickPassCard(profile, action.ticket, action.officer, now);
         return { next, value: { ok: true, profile: next, got: [] } };
       }
-      const r = action.kind === 'buy' ? buyPassWithGold(profile, now) : claimPass(profile, action.slot, action.track, now);
-      const got = Array.isArray(r.got) ? r.got : [r.got];
-      setContextRef(passRef(r.profile.pass!.season, got.map((g) => g.slot), action.kind === 'buy' ? 'paid' : action.track));
-      return { next: r.profile, value: { ok: true, profile: r.profile, got } };
+      if (action.kind === 'buy') {
+        const next = buyPassWithGold(profile, now);
+        setContextRef(passRef(next.pass!.season, [], 'paid'));
+        return { next, value: { ok: true, profile: next, got: [] } };
+      }
+      const r = claimPass(profile, action.slot, action.track, now);
+      setContextRef(passRef(r.profile.pass!.season, [r.got.slot], action.track));
+      return { next: r.profile, value: { ok: true, profile: r.profile, got: [r.got] } };
     } catch (e) {
       return { next: null, value: { ok: false, status: 400, ...rejection(e, 'invalid pass action') } };
     }

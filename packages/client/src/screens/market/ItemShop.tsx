@@ -152,10 +152,12 @@ export function ItemCard({ item, locked, busy, onClick, measure, price }: {
       data-action={measure ? undefined : 'buyItem'}
       data-item={measure ? undefined : item.id}
       data-locked={locked ? true : undefined}
+      data-season={item.source === 'season' ? '' : undefined}
       disabled={busy || measure}
       tabIndex={measure ? -1 : undefined}
       onClick={onClick}
     >
+      {item.source === 'season' && <i className="mkt-season-tag" aria-hidden="true">★</i>}
       <ItemArt item={item} />
       <span className="mkt-item-nm">{itemName(item)}</span>
       <span className="mkt-pack-price" data-stroke={strokeOf(item.gold)} data-field="price">{price ?? <GoldCost gold={item.gold} times />}</span>

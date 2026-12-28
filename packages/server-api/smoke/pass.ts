@@ -74,7 +74,7 @@ const codes = (rs: { status: number; body: Record<string, unknown> }[]) => rs.ma
 /** 넉넉한 도시 + 끝까지 찬 점수 */
 const rich = (): PlayerProfile => {
   const p = createProfile(`스모크출정${randomUUID().slice(0, 6)}`, 31);
-  return { ...p, gold: 1000, cityLevel: 9, buildings: { ...p.buildings, palace: 5, market: 5 }, pass: { ...freshPass(ID), points: FULL } };
+  return { ...p, gold: 1000, cityLevel: 9, buildings: { ...p.buildings, palace: 5, market: 5 }, pass: { ...freshPass(ID), points: FULL }, passTickets: [{ season: ID, grade: 'S' }] };
 };
 
 const made: string[] = [];
@@ -95,14 +95,17 @@ try {
 
   const buys = await Promise.all(Array.from({ length: 5 }, () => call('POST', '/pass/buy', a.token)));
   assert.deepEqual(codes(buys), ['ok', ...Array(4).fill('pass.owned')].sort());
-  const p1 = await stored(a.uid);
+  let p1 = await stored(a.uid);
   assert.equal(p1.gold, 1000 - PASS_GOLD, '금화 130 한 번');
-  assert.deepEqual(p1.pass!.paid, Array.from({ length: 20 }, (_, i) => i + 1), '닿은 유료 칸 스물을 한꺼번에');
-  assert.equal(p1.materials, 1 + 12);
+  assert.deepEqual(p1.pass!.paid, [], '사는 것만으로는 칸을 안 받는다');
+  const finale = await Promise.all([1, 2, 3].map(() => call('POST', '/pass/claim', a.token, { slot: 20, track: 'paid' })));
+  assert.deepEqual(codes(finale), ['ok', 'pass.claimed', 'pass.claimed']);
+  for (const slot of [3, 4]) assert.equal((await call('POST', '/pass/claim', a.token, { slot, track: 'paid' })).status, 200);
+  p1 = await stored(a.uid);
+  assert.deepEqual([p1.pass!.paid, p1.materials], [[3, 4, 20], 1 + 2]);
   assert.ok(p1.roster[S.finale], '끝 칸의 장수');
   assert.deepEqual(p1.skins?.owned[S.finale], ['samguk']);
-  assert.deepEqual(p1.passTickets!.map((t) => t.grade), ['B', 'A', 'S']);
-  ok('금화로 사기 다섯을 동시에 → 하나만 · 금화 −130 한 번 · 유료 칸 스물 · 끝 칸 장수와 의상');
+  ok('금화로 사기 다섯을 동시에 → 하나만 · 금화 −130 한 번 · 유료 칸은 하나씩 · 끝 칸 장수와 의상');
 
   // ── 저장으로 우기기 ──
   const put = await call('PUT', '/profile', a.token, { ...p1, pass: { ...p1.pass!, free: [], points: 99_999 }, passTickets: Array(9).fill({ season: ID, grade: 'S' }) });
@@ -114,26 +117,26 @@ try {
   // ── 지정권 ──
   const who = ERA_ROSTERS[S.era].S.find((o) => o !== S.finale)!;
   const pick = { season: ID, grade: 'S', officer: who };
+  assert.equal((await call('POST', '/pass/pick', a.token, { season: ID, grade: 'S', officer: ERA_ROSTERS[1].S[0] })).body['code'], 'pass.notInRoster');
   const picks = await Promise.all([1, 2, 3].map(() => call('POST', '/pass/pick', a.token, pick)));
   assert.deepEqual(codes(picks), ['ok', 'pick.noTicket', 'pick.noTicket'].sort());
   const p2 = await stored(a.uid);
   assert.ok(p2.roster[who] && p2.skins?.owned[who]?.includes('samguk'));
-  assert.equal((await call('POST', '/pass/pick', a.token, { season: ID, grade: 'A', officer: ERA_ROSTERS[1].A[0] })).body['code'], 'pass.notInRoster');
   ok('지정권 하나를 동시에 셋이 → 하나만 · 다른 시대의 장수는 거절');
 
   // ── 장부 · 대조 · 추적표 · 관리자 ──
   const grants = (await grantsOfAccount(pool, a.uid)).filter((g) => g.kind === 'pass');
-  assert.equal(grants.length, 2);
+  assert.equal(grants.length, 5);
   assert.ok(grants.every((g) => g.status === 'ok'), JSON.stringify(grants));
-  assert.deepEqual(grants.map((g) => g.ref).sort(), [`pass:${ID}:3:free`, `pass:${ID}:${p1.pass!.paid.join(',')}:paid`].sort());
+  assert.deepEqual(grants.map((g) => g.ref).sort(), [`pass:${ID}:3:free`, `pass:${ID}::paid`, `pass:${ID}:20:paid`, `pass:${ID}:3:paid`, `pass:${ID}:4:paid`].sort());
   const units = (await pool.query<{ origin: string; flag: string | null }>('select origin, flag from market_items where uid = $1', [a.uid])).rows;
-  assert.ok(units.length === 12 && units.every((u) => u.origin === 'pass' && u.flag === null), JSON.stringify(units));
+  assert.ok(units.length === 1 && units.every((u) => u.origin === 'pass' && u.flag === null), JSON.stringify(units));
   const bad = (await pool.query('select kind, key from anomalies where uid = $1', [a.uid])).rows;
   assert.deepEqual(bad, [], '이상 징후 없음');
   const admin = (await readUser(a.uid))!.pass!;
-  assert.deepEqual([admin.season, admin.open, admin.reached, admin.paid.length, admin.tickets.length], [ID, true, 20, 20, 2]);
+  assert.deepEqual([admin.season, admin.open, admin.reached, admin.paid.length, admin.tickets.length], [ID, true, 20, 3, 0]);
   assert.equal(readSeasons(Date.now()).current?.id, ID);
-  ok('장부의 짝 · 지급 대조 맞음 · 아이템 열둘의 출처는 출정록 · 이상 징후 없음 · 관리자 계정 상세');
+  ok('장부의 짝 · 지급 대조 맞음 · 아이템의 출처는 출정록 · 이상 징후 없음 · 관리자 계정 상세');
 
   // ── 달러로 ──
   const b = await makeUser();
@@ -170,7 +173,7 @@ try {
     'select order_id, status, fail_code from payment_orders where uid = $1 and order_id <> $2', [b.uid, id0])).rows;
   assert.deepEqual(rows.map((r) => `${r.status}/${r.fail_code}`).sort(), ['failed/passOnce', 'granted/null'], JSON.stringify(done));
   const q = await stored(b.uid);
-  assert.deepEqual([q.gold, q.pass!.paid.length, q.materials], [1000, 20, 12], '금화는 그대로 · 유료 칸은 한 번');
+  assert.deepEqual([q.gold, q.pass!.paid.length, q.materials], [1000, 0, 0], '금화는 그대로');
   assert.equal((await call('POST', '/pay/order', b.token, { product: 'pass' })).body['code'], 'pass.owned');
   const refs = (await pool.query<{ ref: string | null }>(`select ref from account_ledger where uid = $1 and phase = 'action' and source like 'POST /pay/%'`, [b.uid])).rows;
   assert.equal(refs.length, 1);
@@ -191,9 +194,9 @@ try {
     assert.equal(got.status, 200, JSON.stringify(got.body).slice(0, 200));
   }
   const g = await stored(f.uid);
-  assert.ok(g.roster[S.finale] && g.passTickets!.length === 3 && g.pass!.closed === true);
+  assert.ok(g.roster[S.finale] && g.pass!.closed === true);
   assert.ok((await grantsOfAccount(pool, f.uid)).every((x) => x.status === 'ok'));
-  ok('시즌이 닫히고 동시에 셋이 마무리 → 우편 셋이 한 번만 · 다 받으면 끝 칸 장수 · 지정권 셋 · 지급 대조 맞음');
+  ok('시즌이 닫히고 동시에 셋이 마무리 → 우편 셋이 한 번만 · 다 받으면 끝 칸 장수 · 지급 대조 맞음');
 
   // ── 시즌 밖 ──
   SEASON_TUNING.test = null;

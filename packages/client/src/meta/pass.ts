@@ -1,12 +1,10 @@
 /**
- * **출정록 — 칸 받기 · 금화로 사기 · 지정권** (2026-12-26, 수익 모델 ⑥-2 · 서버 `POST /pass/*`).
+ * **출정록 — 칸 받기 · 금화로 사기** (2026-12-26, 수익 모델 ⑥-2 · 서버 `POST /pass/*`).
  *
  * 점수 · 칸 · 금화 · 카드가 전부 서버 소유라 **못 닿으면 로컬로 물러나지 않는다**(`null` — 아무것도 안 바뀌었다). 거절은 던진다(`send`).
- * 달러로 사는 길은 장터와 같은 결제 길이다(`meta/pay.ts`) — 여기에 따로 만들지 않는다.
  */
 import { SEASON_TUNING, migrateProfile } from '@samchess/meta';
-import type { PassGot, PassTicket, PassTrack, PlayerProfile } from '@samchess/meta';
-import type { OfficerId } from '@samchess/rules';
+import type { PassGot, PassTrack, PlayerProfile } from '@samchess/meta';
 import { send } from './city.ts';
 import { apiUrl } from './storage.ts';
 
@@ -21,8 +19,6 @@ async function post(path: string, body: unknown): Promise<PassResult | null> {
 
 export const claimPassOnServer = (slot: number, track: PassTrack): Promise<PassResult | null> => post('/pass/claim', { slot, track });
 export const buyPassOnServer = (): Promise<PassResult | null> => post('/pass/buy', {});
-export const pickPassCardOnServer = (ticket: PassTicket, officer: OfficerId): Promise<PassResult | null> =>
-  post('/pass/pick', { season: ticket.season, grade: ticket.grade, officer });
 
 /**
  * **개발 화면이 서버와 같은 시즌을 본다** — 서버의 `SAMCHESS_DEV_SEASON`(첫 시즌이 2027-04-04라 그 전에는 열린 시즌이 없다).

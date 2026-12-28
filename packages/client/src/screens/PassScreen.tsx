@@ -1,50 +1,50 @@
 /**
- * **출정록** — 시즌 패스 (2026-12-26, 수익 모델 ⑥-2 · 결정 17 · 34 · 35, 규칙은 meta `pass.ts` · `passScore.ts`).
+ * **출정록** — 시즌 패스 (2026-12-26, 수익 모델 ⑥-2 · 화면은 2026-12-28 기획자 피드백으로 다시 짬. 규칙은 meta `pass.ts` · `passScore.ts`).
  *
  * ```
- * [현황판]  갈래 · 시대 · 남은 날 / 점수와 다음 칸까지의 막대 / [주간 과제]
- * [칸 판]   무료 | 칸 번호 · 점수 | 유료    ← 한 쪽에 다섯 칸(한 주 치), 꺾쇠로 네 쪽
- * [명령 판] [모두 받기 (n)] · [출정록 패스 열기]
+ * [현황판]  갈래 · 시대 · 남은 날 / 시즌 전체 점수 막대(칸마다 색이 이어 바뀐다) / 8/20 달성 · [점수 얻는 법]
+ * [칸 판]   무료 | 칸 번호 · 점수 | 유료    ← 한 쪽에 네 칸, 꺾쇠로 다섯 쪽
+ * [명령 판] [유료 칸 열기] — 산 뒤에는 [뒤로 가기]
  * ```
  *
- * 받을 수 있는 칸은 누르면 곧장 받고, 그 밖의 칸은 무엇인지 보여 준다. 판정은 전부 규칙(`canClaimPass`)이 한다 — 화면은 켜고 끌 뿐이다.
- * 달러로 사는 길은 장터와 같은 결제 길(`meta/pay.ts`)이고, 돌아오면 이 화면이 그 주문을 확정한다.
+ * 보상은 **한 칸씩** 받는다(모두 받기는 없다). 유료 칸은 사기 전에는 잿빛, 산 뒤에는 제 색과 후광. 판정은 전부 규칙(`canClaimPass`)이 한다.
+ * 패스는 금화로 산다 — 달러는 장터의 금화 충전이 받는다.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { OfficerId } from '@samchess/rules';
+import { officerById } from '@samchess/data';
 import {
-  PASS_FINALE_SLOT, PASS_GOLD, PASS_POINTS, PASS_SLOTS, PASS_TRACKS, PRODUCTS, canBuyPassWithGold, canClaimPass, canPickPassCard, passAt, passReached,
-  passRewardOf, passSlotPoints, passTicketTargets, seasonAt,
+  PASS_COLLECTION_POINTS, PASS_FINALE_SLOT, PASS_GOLD, PASS_POINTS, PASS_SLOTS, PASS_TRACKS, canBuyPassWithGold, canClaimPass, gameDay, passAt,
+  passReached, passRewardOf, passSlotPoints, seasonAt,
 } from '@samchess/meta';
-import type { PassGot, PassTicket, PassTrack, PlayerProfile, Season } from '@samchess/meta';
+import type { PassGot, PassTrack, PlayerProfile, Season } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
-import { buyPassOnServer, claimPassOnServer, pickPassCardOnServer } from '../meta/pass.ts';
+import { buyPassOnServer, claimPassOnServer } from '../meta/pass.ts';
 import type { PassResult } from '../meta/pass.ts';
 import { offlineSay } from '../meta/storage.ts';
 import { t } from '../i18n/index.ts';
 import { errorText, reasonText } from '../i18n/reason.ts';
 import { useLang } from '../i18n/useLang.ts';
+import { BlinkGlow, officerBlink } from './BlinkGlow.tsx';
 import { BusyVeil } from './BusyVeil.tsx';
 import { Celebrate } from './Celebrate.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
 import { GameIcon } from './GameIcon.tsx';
+import { GradeBadge } from './GradeBadge.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
-import { usePay } from './PayWindow.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
-import { RewardArt } from './SeasonArt.tsx';
+import { RewardArt, SeasonHeroes } from './SeasonArt.tsx';
 import { Say } from './Steward.tsx';
 import { placeBackdrop } from './backdrop.ts';
-import { ConfirmModal, GoldCost, Layer, LayerContext } from './market/parts.tsx';
-import { nameOf } from './market/OfferView.tsx';
-import { Portrait } from './market/MercView.tsx';
-import { daysUntil, eraName, rewardDesc, rewardName, skinName } from './seasonText.ts';
+import { GoldCost, Layer, LayerContext } from './market/parts.tsx';
+import { daysUntil, eraName, rewardName, skinName } from './seasonText.ts';
 
-const PER_PAGE = 5;
+const PER_PAGE = 4;
 const PAGES = PASS_SLOTS / PER_PAGE;
-const PICK_PAGE = 6;
-const PASS_PRODUCT = PRODUCTS.find((p) => p.kind === 'pass')!;
-const DOLLARS = `US$${(PASS_PRODUCT.price.amount / 100).toFixed(2)}`;
+
+/** 칸마다의 색 — 첫 칸 옥색에서 쪽빛 · 자주 · 붉은색을 지나 끝 칸 금빛까지. 막대와 칸 번호가 같은 색을 쓴다 */
+const stepColor = (slot: number): string => `hsl(${160 + ((slot - 1) / (PASS_SLOTS - 1)) * 242} 62% 42%)`;
+const BAR = `linear-gradient(90deg, ${Array.from({ length: PASS_SLOTS }, (_, i) => stepColor(i + 1)).join(', ')})`;
 
 type CellState = 'claimed' | 'ready' | 'blocked' | 'needPass' | 'far';
 function cellState(profile: PlayerProfile, slot: number, track: PassTrack, nowMs: number): CellState {
@@ -59,7 +59,7 @@ function cellState(profile: PlayerProfile, slot: number, track: PassTrack, nowMs
   }
 }
 
-/** 지금 받을 수 있는 칸 — 메인 인장의 붉은 점도 이것을 센다 */
+/** 지금 받을 수 있는 칸 — 메인 판의 붉은 점도 이것을 센다 */
 export function readyPassCells(profile: PlayerProfile, nowMs: number): { slot: number; track: PassTrack }[] {
   if (!seasonAt(nowMs)) return [];
   const out: { slot: number; track: PassTrack }[] = [];
@@ -81,24 +81,13 @@ export function PassScreen({ profile, onChange, onBack }: {
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [note, setNote] = useState<string | null>(null);
-  const [got, setGot] = useState<PassGot[] | null>(null);
-  const [peek, setPeek] = useState<{ slot: number; track: PassTrack } | null>(null);
-  const [tasks, setTasks] = useState(false);
+  /** 받은 칸, 또는 방금 유료 길을 열었다 */
+  const [done, setDone] = useState<PassGot | 'opened' | null>(null);
+  const [how, setHow] = useState(false);
   const [buying, setBuying] = useState(false);
-  const [picking, setPicking] = useState<PassTicket | null>(null);
   const reached = season && pass ? passReached(season, pass.points) : 0;
-  const [page, setPage] = useState(() => Math.min(PAGES - 1, Math.floor(reached / PER_PAGE)));
-  /** 달러로 사기 — 장터와 같은 게임 안 결제창(2026-12-27) */
-  const pay = usePay({
-    say: setNote,
-    onGranted: ({ profile: next }) => {
-      if (!next) return;
-      onChange(next);
-      const s = seasonAt(Date.now());
-      // 사는 순간 받은 유료 칸 — 사기 전에는 유료 칸을 못 받으므로 지금 적힌 것이 전부 이번에 받은 것이다
-      setGot(s ? (passAt(next, Date.now())?.paid ?? []).map((slot) => ({ slot, track: 'paid' as const, reward: passRewardOf(s, slot, 'paid') })) : []);
-    },
-  });
+  // 받을 것이 있는 첫 칸의 쪽부터
+  const [page, setPage] = useState(() => Math.min(PAGES - 1, Math.floor(((readyPassCells(profile, now)[0]?.slot ?? reached + 1) - 1) / PER_PAGE)));
 
   /** 서버 일 하나 — 겹쳐 누르지 않게. 못 닿으면 말하고 멈춘다 */
   const work = (fn: () => Promise<void>): void => {
@@ -110,43 +99,24 @@ export function PassScreen({ profile, onChange, onBack }: {
   };
   const take = (r: PassResult | null): PassResult | null => { if (r) onChange(r.profile); else setNote(offlineSay()); return r; };
 
-  const claim = (cells: readonly { slot: number; track: PassTrack }[]): void => work(async () => {
-    const all: PassGot[] = [];
-    try {
-      for (const c of cells) {
-        const r = take(await claimPassOnServer(c.slot, c.track));
-        if (!r) break;
-        all.push(...r.got);
-      }
-    } finally {
-      // 도중에 자리가 차서 멈춰도 거기까지 받은 것은 보여 준다
-      if (all.length > 0) setGot(all);
-    }
-  });
-
-  const buyGold = (): void => { setBuying(false); work(async () => {
-    const r = take(await buyPassOnServer());
-    if (r) setGot(r.got);
-  }); };
-  const buyDollar = (): void => { setBuying(false); pay.buy({ id: PASS_PRODUCT.id, name: t('pass.title'), price: DOLLARS }); };
+  const buy = (): void => { setBuying(false); work(async () => { if (take(await buyPassOnServer())) setDone('opened'); }); };
 
   // 화면을 연 채 시즌이 닫혔다 — 그릴 판이 없다
   useEffect(() => { if (!season) onBack(); }, [!season]);
   if (!season || !pass) return <></>;
 
   const bought = pass.boughtAt !== undefined;
-  const ready = readyPassCells(profile, now);
-  const next = Math.min(PASS_SLOTS, reached + 1);
-  const from = reached === 0 ? 0 : passSlotPoints(season, reached);
-  const goal = passSlotPoints(season, next);
-  const full = reached >= PASS_SLOTS;
-  const tickets = profile.passTickets ?? [];
+  const goal = passSlotPoints(season, PASS_SLOTS);
   const rows = Array.from({ length: PER_PAGE }, (_, i) => page * PER_PAGE + i + 1);
+  const canPay = canBuyPassWithGold(profile, now);
 
   const tap = (slot: number, track: PassTrack): void => {
-    const s = cellState(profile, slot, track, now);
-    if (s === 'ready') claim([{ slot, track }]);
-    else setPeek({ slot, track });
+    switch (cellState(profile, slot, track, now)) {
+      case 'ready': work(async () => { const r = take(await claimPassOnServer(slot, track)); if (r?.got[0]) setDone(r.got[0]); }); break;
+      case 'needPass': setBuying(true); break;
+      case 'blocked': { const r = canClaimPass(profile, slot, track, now); setNote(r.ok ? null : reasonText(r)); break; }
+      default: break;
+    }
   };
 
   return (
@@ -162,22 +132,18 @@ export function PassScreen({ profile, onChange, onBack }: {
             <span className="pas-left" data-field="left">{t('event.closesIn', { n: daysUntil(season.closeAt, now) })}</span>
           </div>
           <div className="pas-bar" role="img" aria-label={`${pass.points}/${goal}`}>
-            <i style={{ width: `${full ? 100 : Math.min(100, ((pass.points - from) / (goal - from)) * 100)}%` }} />
-            <b>{full ? t('pass.full', { n: pass.points.toLocaleString() }) : `${pass.points.toLocaleString()} / ${goal.toLocaleString()}`}</b>
+            {/* 색은 막대 전체에 깔고 지금 점수까지만 드러낸다 — 앞으로 갈수록 다음 단계의 색이 나온다 */}
+            <i style={{ backgroundImage: BAR, clipPath: `inset(0 ${Math.max(0, 100 - (pass.points / goal) * 100)}% 0 0)` }} />
+            <b>{pass.points.toLocaleString()} / {goal.toLocaleString()}</b>
           </div>
           <div className="pas-foot">
             <span>{t('pass.reached', { n: reached, max: PASS_SLOTS })}</span>
-            <button type="button" className="pas-link" data-action="passTasks" onClick={() => setTasks(true)}>{t('pass.tasks')}</button>
-            {tickets.length > 0 && (
-              <button type="button" className="pas-link" data-action="passTickets" data-n={tickets.length} onClick={() => setPicking(tickets[0]!)}>
-                {t('pass.tickets', { n: tickets.length })}
-              </button>
-            )}
+            <button type="button" className="pas-link" data-action="passHow" onClick={() => setHow(true)}>{t('pass.how')}</button>
           </div>
         </section>
 
         <div className="place-body mkt-body mkt-body-flow pas-body">
-          <section className="place-panel pas-list" data-page={page}>
+          <section className="place-panel pas-list" data-page={page} data-bought={bought ? '1' : '0'}>
             <PageArrow dir="prev" show disabled={page <= 0} onClick={() => setPage(page - 1)} />
             <div className="pas-thead">
               <span>{t('pass.free')}</span>
@@ -185,194 +151,123 @@ export function PassScreen({ profile, onChange, onBack }: {
               <span data-paid="">{!bought && <GameIcon name="mk-lock" label={t('pass.locked')} />}{t('pass.paid')}</span>
             </div>
             {rows.map((slot) => (
-              <div key={slot} className="pas-row" data-slot={slot} data-reached={slot <= reached ? '1' : '0'} data-finale={slot === PASS_FINALE_SLOT ? '' : undefined}>
-                <Cell season={season} profile={profile} slot={slot} track="free" now={now} onTap={tap} />
+              <div key={slot} className="pas-row" data-slot={slot} data-reached={slot <= reached ? '1' : '0'} data-finale={slot === PASS_FINALE_SLOT ? '' : undefined}
+                style={{ '--step': stepColor(slot) } as React.CSSProperties}>
+                <Cell season={season} profile={profile} slot={slot} track="free" now={now} busy={busy} onTap={tap} />
                 <span className="pas-no"><b>{slot}</b><i>{passSlotPoints(season, slot).toLocaleString()}</i></span>
-                <Cell season={season} profile={profile} slot={slot} track="paid" now={now} onTap={tap} />
+                <Cell season={season} profile={profile} slot={slot} track="paid" now={now} busy={busy} onTap={tap} />
               </div>
             ))}
             <PageArrow dir="next" show disabled={page >= PAGES - 1} onClick={() => setPage(page + 1)} />
           </section>
           <CmdPanel className="mkt-cmds">
-            <button className="btn primary wide" data-action="passClaimAll" data-n={ready.length} disabled={busy || ready.length === 0} onClick={() => claim(ready)}>
-              <span className="lbl">{t('pass.claimAll', { n: ready.length })}</span>
-            </button>
             {bought ? (
               <button className="btn wide" data-action="passBack" onClick={onBack}><span className="lbl">{t('market.backHome')}</span></button>
             ) : (
-              <button className="btn wide" data-action="passBuy" disabled={busy} onClick={() => setBuying(true)}><span className="lbl">{t('pass.buy')}</span></button>
+              <button className="btn primary wide" data-action="passBuy" disabled={busy} onClick={() => setBuying(true)}><span className="lbl">{t('pass.buy')}</span></button>
             )}
           </CmdPanel>
           <Say text={note} name="refused" repeat />
         </div>
 
-        {peek && <PeekModal season={season} profile={profile} at={peek} now={now} onClose={() => setPeek(null)} onBuy={() => { setPeek(null); setBuying(true); }} />}
-        {tasks && <TasksModal pass={pass} onClose={() => setTasks(false)} />}
+        {how && <HowModal dayPoints={pass.day === gameDay(now) ? pass.dayPoints : 0} onClose={() => setHow(false)} />}
         {buying && (
           <Layer>
             <div className="modal-back" data-modal="passBuy" onClick={() => setBuying(false)}>
               <div className="modal mkt-confirm pas-buy" onClick={(e) => e.stopPropagation()}>
-                <p className="modal-ttl">{t('pass.buy')}</p>
-                <div className="mkt-confirm-body">
-                  <Portrait officer={season.finale} />
-                  <p className="mkt-confirm-lead">{t('pass.buyLead', { n: PASS_FINALE_SLOT, name: nameOf(season.finale) })}</p>
-                  <p>{t('pass.buyNow', { n: reached })}</p>
-                </div>
-                <div className="mkt-confirm-acts">
-                  <button className="btn primary wide" data-action="passBuyDollar" disabled={!pay.open || pay.paying} onClick={buyDollar}>{DOLLARS}</button>
-                  <button className="btn primary wide" data-action="passBuyGold" disabled={!canBuyPassWithGold(profile, now).ok} onClick={buyGold}><GoldCost gold={PASS_GOLD} times /></button>
-                  <button className="btn wide" data-action="passBuyCancel" onClick={() => setBuying(false)}>{t('market.backHome')}</button>
-                </div>
+                <button type="button" className="pas-x" data-action="passBuyClose" onClick={() => setBuying(false)} aria-label={t('settings.close')}>
+                  <img src="icons/confirm.png" alt="" />
+                </button>
+                <div className="pas-buy-art"><SeasonHeroes season={season} halo /></div>
+                <p className="pas-buy-ttl">{t('pass.buyLead')}</p>
+                <button className="btn primary wide" data-action="passBuyGold" disabled={busy || !canPay.ok} onClick={buy}>
+                  <GoldCost gold={PASS_GOLD} times /><span className="lbl">{t('pass.buyGold')}</span>
+                </button>
+                <Say text={canPay.ok ? null : reasonText(canPay)} name="passBuyWhy" repeat />
               </div>
             </div>
           </Layer>
         )}
-        {pay.node}
-        {picking && (
-          <TicketModal profile={profile} ticket={picking} onClose={() => setPicking(null)}
-            onPick={(officer) => { const ticket = picking; setPicking(null); work(async () => {
-              const r = take(await pickPassCardOnServer(ticket, officer));
-              if (r) setGot([{ slot: 0, track: 'free', reward: { kind: 'officer', officer } }]);
-            }); }} />
-        )}
-        {got && (
-          <Layer>
-            <PassCelebrate season={season} got={got} onClose={() => {
-              // 지정권을 받았으면 곧장 고르기로
-              const t0 = got.some((g) => g.reward.kind === 'ticket') ? tickets.at(-1) : undefined;
-              setGot(null);
-              if (t0) setPicking(t0);
-            }} />
-          </Layer>
-        )}
+        {done && <Layer><PassCelebrate season={season} got={done} onClose={() => setDone(null)} /></Layer>}
       </LayerContext.Provider>
-      <BusyVeil busy={busy || pay.paying} scene="market" />
+      <BusyVeil busy={busy} scene="market" />
     </ScreenChrome>
   );
 }
 
-function Cell({ season, profile, slot, track, now, onTap }: {
-  season: Season; profile: PlayerProfile; slot: number; track: PassTrack; now: number; onTap: (slot: number, track: PassTrack) => void;
+function Cell({ season, profile, slot, track, now, busy, onTap }: {
+  season: Season; profile: PlayerProfile; slot: number; track: PassTrack; now: number; busy: boolean; onTap: (slot: number, track: PassTrack) => void;
 }): React.JSX.Element {
   const reward = passRewardOf(season, slot, track);
   const state = cellState(profile, slot, track, now);
   const name = rewardName(season, reward);
+  const grade = reward.kind === 'officer' ? officerById.get(reward.officer)!.grade : null;
+  // S급 장수는 언제나 제 후광을 받고, 산 유료 칸은 모두 받는다 (2026-12-28 기획자)
+  const halo = state !== 'claimed' && (grade === 'S' || (track === 'paid' && state !== 'needPass')) ? (grade ? officerBlink(grade) : 'gold') : null;
   return (
-    <button type="button" className="pas-cell" data-track={track} data-state={state} data-kind={reward.kind} aria-label={name} onClick={() => onTap(slot, track)}>
-      <RewardArt season={season} reward={reward} />
-      <span className="pas-cell-nm">{name}</span>
-      {state === 'claimed' && <img className="pas-check" src="icons/confirm.png" alt={t('pass.claimed')} />}
-      {state === 'ready' && <span className="pas-take">{t('mail.claim')}</span>}
+    <button type="button" className="pas-cell" data-track={track} data-state={state} data-kind={reward.kind} aria-label={name} disabled={busy} onClick={() => onTap(slot, track)}>
+      <span className="pas-cell-art">
+        {halo && <BlinkGlow tone={halo} className="pas-cell-halo" />}
+        <RewardArt season={season} reward={reward} />
+      </span>
+      <span className="pas-cell-txt">
+        <span className="pas-cell-nm">{grade && <GradeBadge grade={grade} />}{name}</span>
+        {state === 'ready' && <span className="pas-take">{t('mail.claim')}</span>}
+      </span>
+      {state === 'claimed' && <img className="pas-stamp" src="market/deal-sold.png" alt={t('pass.claimed')} />}
     </button>
   );
 }
 
-/** 칸 하나를 자세히 — 아직 못 받는 칸을 눌렀을 때 */
-function PeekModal({ season, profile, at, now, onClose, onBuy }: {
-  season: Season; profile: PlayerProfile; at: { slot: number; track: PassTrack }; now: number; onClose: () => void; onBuy: () => void;
-}): React.JSX.Element {
-  const reward = passRewardOf(season, at.slot, at.track);
-  const state = cellState(profile, at.slot, at.track, now);
-  const why = canClaimPass(profile, at.slot, at.track, now);
-  return (
-    <Layer>
-      <div className="modal-back" data-modal="passPeek" data-slot={at.slot} data-track={at.track} data-state={state} onClick={onClose}>
-        <div className="modal mkt-confirm" onClick={(e) => e.stopPropagation()}>
-          <p className="modal-ttl">{t(at.track === 'free' ? 'pass.free' : 'pass.paid')} {at.slot}</p>
-          <div className="mkt-confirm-body">
-            <span className="pas-peek-art"><RewardArt season={season} reward={reward} /></span>
-            <p className="mkt-confirm-lead">{rewardName(season, reward)}</p>
-            <p>{rewardDesc(season, reward)}</p>
-            {!why.ok && <p className="mkt-confirm-ask">{state === 'far' ? t('pass.needPoints', { n: passSlotPoints(season, at.slot).toLocaleString() }) : reasonText(why)}</p>}
-          </div>
-          <div className="mkt-confirm-acts">
-            {state === 'needPass' && <button className="btn primary wide" data-action="passBuy" onClick={onBuy}>{t('pass.buy')}</button>}
-            <button className="btn wide" data-action="peekClose" onClick={onClose}>{t('market.backHome')}</button>
-          </div>
-        </div>
-      </div>
-    </Layer>
-  );
-}
-
-/** 이번 주 과제 셋 · 오늘 얻은 점수 · 점수 얻는 길 */
-function TasksModal({ pass, onClose }: { pass: NonNullable<ReturnType<typeof passAt>>; onClose: () => void }): React.JSX.Element {
+/** 점수 얻는 법 — 농지전 · 공성전 · 야전의 참여 · 승리 점수와 덤 (2026-12-28 기획자, 옛 주간 과제 자리) */
+function HowModal({ dayPoints, onClose }: { dayPoints: number; onClose: () => void }): React.JSX.Element {
   const P = PASS_POINTS;
-  const row = (id: 'wins' | 'days' | 'era', goal: { need: number; points: number }): React.JSX.Element => {
-    const have = Math.min(pass[id], goal.need);
-    return (
-      <li key={id} data-task={id} data-done={have >= goal.need ? '1' : '0'}>
-        <span>{t(`pass.task.${id}`, { n: goal.need })}</span><i>{have}/{goal.need}</i><b>+{goal.points}</b>
-      </li>
-    );
-  };
+  const tiers = Object.values(PASS_COLLECTION_POINTS);
   return (
     <Layer>
-      <div className="modal-back" data-modal="passTasks" onClick={onClose}>
-        <div className="modal mkt-confirm pas-tasks" onClick={(e) => e.stopPropagation()}>
-          <p className="modal-ttl">{t('pass.tasks')}</p>
-          <ul>{row('wins', P.weekWins)}{row('days', P.weekDays)}{row('era', P.weekEra)}</ul>
-          <p className="pas-tasks-h">{t('pass.today', { n: pass.dayPoints, max: P.dailyCap })}</p>
-          <p>{t('pass.how', { play: P.play, first: P.firstWin, raid: P.raid, need: P.eraOfficers, mult: P.eraMult })}</p>
-          <div className="mkt-confirm-acts"><button className="btn wide" data-action="tasksClose" onClick={onClose}>{t('market.backHome')}</button></div>
-        </div>
-      </div>
-    </Layer>
-  );
-}
-
-/** 시대 카드 지정권 — 권에 적힌 시즌의 시대 명단에서 고른다 */
-function TicketModal({ profile, ticket, onPick, onClose }: {
-  profile: PlayerProfile; ticket: PassTicket; onPick: (officer: OfficerId) => void; onClose: () => void;
-}): React.JSX.Element {
-  const ids = passTicketTargets(ticket);
-  const [page, setPage] = useState(0);
-  const [asking, setAsking] = useState<OfficerId | null>(null);
-  const pages = Math.max(1, Math.ceil(ids.length / PICK_PAGE));
-  return (
-    <Layer>
-      <div className="modal-back" data-modal="passPick" data-grade={ticket.grade} onClick={onClose}>
-        <div className="modal mkt-confirm mkt-pick" onClick={(e) => e.stopPropagation()}>
-          <p className="modal-ttl">{t('pass.pickTitle', { grade: ticket.grade })}</p>
-          <section className="mkt-pick-list">
-            <PageArrow dir="prev" show={pages > 1} disabled={page <= 0} onClick={() => setPage(page - 1)} />
-            <div className="mkt-pick-grid">
-              {ids.slice(page * PICK_PAGE, (page + 1) * PICK_PAGE).map((id) => (
-                <button key={id} type="button" className="mkt-pick-cell" data-officer={id} disabled={!canPickPassCard(profile, ticket, id).ok} onClick={() => setAsking(id)}>
-                  <Portrait officer={id} size="sm" />
-                  <span className="mkt-pick-name">{nameOf(id)}</span>
-                  {profile.roster[id] && <span className="mkt-pick-owned">{t('market.pick.owned')}</span>}
-                </button>
+      <div className="modal-back" data-modal="passHow" onClick={onClose}>
+        <div className="modal mkt-confirm pas-how" onClick={(e) => e.stopPropagation()}>
+          <p className="modal-ttl">{t('pass.how')}</p>
+          <table>
+            <thead><tr><th /><th>{t('pass.how.play')}</th><th>{t('pass.how.win')}</th></tr></thead>
+            <tbody>
+              {([['farm', 'bld-farm'], ['siege', 'bld-palace'], ['field', 'bld-barracks']] as const).map(([k, icon]) => (
+                <tr key={k} data-kind={k}>
+                  <th><GameIcon name={icon} label="" /><span>{t(`pass.how.${k}`)}</span></th>
+                  <td>+{P[k].play}</td><td>+{P[k].win}</td>
+                </tr>
               ))}
-            </div>
-            <PageArrow dir="next" show={pages > 1} disabled={page >= pages - 1} onClick={() => setPage(page + 1)} />
-          </section>
-          <div className="mkt-confirm-acts"><button className="btn wide" data-action="pickClose" onClick={onClose}>{t('pass.pickLater')}</button></div>
+            </tbody>
+          </table>
+          <ul>
+            <li><span>{t('pass.how.first')}</span><b>+{P.firstWin}</b></li>
+            <li><span>{t('pass.how.era', { n: P.eraOfficers })}</span><b>×{P.eraMult}</b></li>
+            <li><span>{t('pass.how.collection')}</span><b>+{Math.min(...tiers)} ~ {Math.max(...tiers)}</b></li>
+            <li><span>{t('pass.how.upgrade')}</span><b>+{P.upgrade}</b></li>
+          </ul>
+          <p className="pas-how-cap">{t('pass.how.cap', { max: P.dailyCap, n: dayPoints })}</p>
+          <div className="mkt-confirm-acts"><button className="btn wide" data-action="howClose" onClick={onClose}>{t('market.backHome')}</button></div>
         </div>
       </div>
-      {asking && (
-        <ConfirmModal title={t('market.pick.confirm', { name: nameOf(asking) })} field="pickConfirm" onClose={() => setAsking(null)} onConfirm={() => onPick(asking)}>
-          <Portrait officer={asking} />
-        </ConfirmModal>
-      )}
     </Layer>
   );
 }
 
-/** 받은 것의 축하 — 하나면 상자 위에 그 그림이 내려찍히고, 여럿이면 한 판에 늘어선다. 받은 칸이 없는 구매는 「패스를 열었다」만 */
-function PassCelebrate({ season, got, onClose }: { season: Season; got: readonly PassGot[]; onClose: () => void }): React.JSX.Element {
-  const one = got.length === 1 ? got[0]! : null;
-  const finale = got.some((g) => g.slot === PASS_FINALE_SLOT && g.track === 'paid');
+/** 받은 것의 축하 — 상자 위에 그 그림이 내려찍힌다. 장수 카드면 오른쪽 아래에 카드가 함께. 유료 길을 열었으면 「열렸습니다」 */
+function PassCelebrate({ season, got, onClose }: { season: Season; got: PassGot | 'opened'; onClose: () => void }): React.JSX.Element {
+  const one = got === 'opened' ? null : got;
+  const finale = one?.slot === PASS_FINALE_SLOT && one.track === 'paid';
   return (
-    <Celebrate modal="passDone" tier={finale ? 'big' : 'small'} tone="gold" className="pas-cel"
-      title={t(got.length === 0 ? 'pass.opened' : 'pass.got')}
+    <Celebrate modal="passDone" tier={finale || !one ? 'big' : 'small'} tone="gold" className="pas-cel"
+      title={t(one ? 'pass.got' : 'pass.title')}
       art={<img className="cel-art-img" src="ui/cel-chest.png" alt="" />}
-      badge={one && <span className="pas-cel-one"><RewardArt season={season} reward={one.reward} /></span>}
-      big={one ? rewardName(season, one.reward) : got.length > 1 ? (
-        <span className="pas-cel-all" data-n={got.length}>
-          {got.map((g) => <span key={`${g.track}${g.slot}`} className="pas-cel-tile"><RewardArt season={season} reward={g.reward} /></span>)}
+      badge={one && (
+        <span className="pas-cel-one">
+          <RewardArt season={season} reward={one.reward} />
+          {one.reward.kind === 'officer' && <img className="pas-cel-card" src="market/market_card.png" alt="" />}
         </span>
-      ) : t('pass.title')}
+      )}
+      big={one ? rewardName(season, one.reward) : t('pass.opened')}
       bigField="passGot" onClose={onClose} />
   );
 }

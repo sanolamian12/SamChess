@@ -4,7 +4,7 @@ import type { PassReward, PlayerProfile, Season } from '@samchess/meta';
 import { currentLang, t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
-import { itemName, itemText } from './itemText.ts';
+import { itemName } from './itemText.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -33,20 +33,7 @@ export function rewardName(season: Pick<Season, 'skin'>, r: PassReward): string 
     case 'grainMax': return t('pass.reward.grainMax');
     case 'materials': return t('city.materials');
     case 'wire': return t('market.goods.wire');
-    case 'ticket': return t('pass.reward.ticket', { grade: r.grade });
     case 'officer': return pickOfficerNameById(r.officer, r.officer);
     default: { const item = itemById.get(rewardItem(season, r)!); return item ? itemName(item) : ''; }
-  }
-}
-
-/** 자세히 볼 때의 한 줄 */
-export function rewardDesc(season: Pick<Season, 'skin' | 'era'>, r: PassReward): string {
-  switch (r.kind) {
-    case 'grainMax': return t('pass.desc.grainMax');
-    case 'materials': return t('pass.desc.materials');
-    case 'wire': return t('pass.desc.wire');
-    case 'ticket': return t('pass.desc.ticket', { era: eraName(season), grade: r.grade });
-    case 'officer': return t('pass.desc.officer');
-    default: { const item = itemById.get(rewardItem(season, r)!); return item ? itemText(item) : ''; }
   }
 }

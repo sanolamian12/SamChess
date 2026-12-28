@@ -1,8 +1,7 @@
 /**
- * 출정록 눈 확인 — 메인(인장 · 이벤트 단추) → 이벤트 창 → 출정록 → 칸 받기 → 축하 → 유료 칸 열기 → 지정권 (2026-12-26, 수익 모델 ⑥-2)
+ * 출정록 눈 확인 — 메인(인장 · 이벤트 단추) → 이벤트 창 → 출정록 → 칸 받기 → 축하 → 유료 칸 열기 → 장터 (2026-12-26, 수익 모델 ⑥-2)
  *
  *   SAMCHESS_DEV_SEASON=2027-samguk@<연 날> npm run server-api   (첫 시즌이 2027-04-04라 그 전에는 옮겨서 본다)
- *   PAY=usd                       금화 대신 달러(가짜 결제사)로 산다
  *   SHOTS=<dir> UI_LANG=mn node --experimental-strip-types --env-file=.env tools/pass_ux.ts
  *
  * 필요한 것: `npm run dev`(5173) · 위의 게임 API(8787). 시험 계정을 만들고 끝나면 지운다. 화면마다 넘침 · 잘림 · 가장 작은 글자를 잰다.
@@ -98,39 +97,30 @@ try {
   await page.waitForTimeout(900);
   await shot('pass', '.scr-pass');
 
+  await page.click('[data-action="passHow"]');
+  await page.waitForTimeout(400);
+  await shot('how', '[data-modal="passHow"] .modal');
+  await page.click('[data-action="howClose"]');
   await page.click('.pas-cell[data-state="ready"]');
-  await celebrate('claim-one');
-  await page.click('[data-action="passClaimAll"]');
-  await celebrate('claim-all');
-  await shot('pass-after', '.scr-pass');
-  await page.click('[data-action="passTasks"]');
-  await shot('tasks', '[data-modal="passTasks"] .modal');
-  await page.click('[data-action="tasksClose"]');
+  await celebrate('claim');
+  if ((await getProfile(uid))!.pass!.free.length !== 6) fail('한 칸을 눌렀는데 한 칸이 안 받아졌다');
+  await page.click('.pas-list [data-dir="prev"] button'); await page.waitForTimeout(700);
+  await shot('pass-claimed', '.scr-pass');
+  for (let i = 0; i < 4; i++) { await page.click('.pas-list [data-dir="next"] button'); await page.waitForTimeout(400); if (i > 0) await shot(`pass-${i + 2}`, '.scr-pass'); }
 
-  await page.click('.pas-list [data-dir="next"] button'); await page.waitForTimeout(500);
-  await page.click('.pas-list [data-dir="next"] button'); await page.waitForTimeout(700);
-  await shot('pass-last', '.scr-pass');
+  // 잠긴 유료 칸을 누르면 사는 창 — 화면의 80% × 60%
   await page.click('.pas-row[data-finale] .pas-cell[data-track="paid"]');
-  await page.waitForTimeout(400);
-  await shot('peek', '[data-modal="passPeek"] .modal');
-  await page.click('[data-modal="passPeek"] [data-action="passBuy"]');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   await shot('buy', '[data-modal="passBuy"] .modal');
-  if (process.env['PAY'] === 'usd') {
-    // 달러 — 출정록 위에 뜨는 가짜 결제사의 결제창
-    await page.click('[data-action="passBuyDollar"]');
-    await page.frameLocator('.pay-frame').locator('[data-action="fakePay"]').click({ timeout: 20_000 });   // 게임 안 결제창(2026-12-27)
-  } else await page.click('[data-action="passBuyGold"]');
+  await page.click('[data-action="passBuyGold"]');
   await celebrate('bought');
   const after = (await getProfile(uid))!;
-  if (after.gold !== (process.env['PAY'] === 'usd' ? 1000 : 870) || after.pass?.boughtAt === undefined) fail(`구매가 서버에 안 남았다 — 금화 ${after.gold}`);
-  if (after.passTickets?.length) {
-    await page.waitForSelector('[data-modal="passPick"]');
-    await page.waitForTimeout(500);
-    await shot('pick', '[data-modal="passPick"] .modal');
-  }
+  if (after.gold !== 870 || after.pass?.boughtAt === undefined || after.pass.paid.length) fail(`구매가 서버에 안 남았거나 유료 칸이 저절로 받아졌다 — 금화 ${after.gold}`);
+  await shot('paid-5', '.scr-pass');
+  for (let i = 0; i < 4; i++) { await page.click('.pas-list [data-dir="prev"] button'); await page.waitForTimeout(400); if (i === 1 || i === 3) await shot(`paid-${4 - i}`, '.scr-pass'); }
+  await page.click('.pas-row[data-slot="2"] .pas-cell[data-track="paid"]');
+  await celebrate('claim-officer');
   // 장터 — 시즌 아이템은 전투 아이템의 마지막 쪽들
-  if (await page.$('[data-action="pickClose"]')) await page.click('[data-action="pickClose"]');
   await page.click('[data-action="passBack"]');
   await page.waitForSelector('.scr-main');
   await page.waitForTimeout(800);

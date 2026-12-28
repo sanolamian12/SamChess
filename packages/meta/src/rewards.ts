@@ -207,7 +207,7 @@ export function applyBattleResult(
 
   // ── 출정록 점수 (2026-12-26, `passScore.ts`) — 순수 AI 대전도 센다. 시즌이 안 열려 있으면 아무 일도 없다 ──
   next = scorePassBattle(next, {
-    at: outcome.at, won: result === 'win', winPoints: winPoints(outcome.power), officers: outcome.picks.map((p) => p.officer),
+    at: outcome.at, kind: opponent === 'field' ? 'field' : 'siege', won: result === 'win', officers: outcome.picks.map((p) => p.officer),
   });
 
   // ── 부상 (GDD §5.7, 2026-12-14 기획자 개편) ──
