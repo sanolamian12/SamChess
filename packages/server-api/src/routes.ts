@@ -29,6 +29,7 @@ import type { GrainAction } from './profileStore.ts';
 import { appendAiIntentsAction, matchLadderAction, openLaddersAction, revealAiDuelAction, settleAiAction, startAiAction } from './aiBattle.ts';
 import type { AiAction } from './aiBattle.ts';
 import { myRuinsRanks, startRuinsAction } from './ruins.ts';
+import { startWavesAction, wavesRanking } from './waves.ts';
 import { settleOutcome } from './battleResult.ts';
 import { listSiegeTargets, matchSiegeAction } from './siege.ts';
 import { queryCollectionRanking, queryMyRanks, queryRanking } from './ranking.ts';
@@ -317,6 +318,20 @@ export function registerRoutes(app: FastifyInstance): void {
     const user = await verifyToken(req.headers.authorization);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     return { ranks: await myRuinsRanks(user.uid) };
+  });
+
+  // 배수진(2026-12-28) — 부대는 군막에 저장된 것이라 받을 값이 없다
+  app.post('/waves/start', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    if (maintenanceBlocks(reply)) return reply;
+    return sendAi(reply, await startWavesAction(user.uid));
+  });
+
+  app.get('/waves/ranking', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    return wavesRanking(user.uid);
   });
 
   // 싸우는 동안 낸 의도를 덧붙인다 — 끊긴 자리에서 이어 두기 위해서다(도적떼의 `/raid/intents`와 같다)

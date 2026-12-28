@@ -140,7 +140,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       // 금화를 안 쓰고 아이템을 채워 넣는다 — 보관함 상한을 넘겨 쌓는다
       marketOwned: { 'tang-yak': 99, 'jeok-to-ma': 99 },
       // 싸우지 않고 전공을 불리고 중원 아이템을 채운다 (2026-12-27)
-      jungwon: { merit: 9999, items: { 'tang-yak': [1] }, ruins: { 'yeo-po': { score: 9999, officer: who!, level: 1, alive: 4, days: 1, at: 1 } } },
+      jungwon: { merit: 9999, items: { 'tang-yak': [1] }, ruins: { 'yeo-po': { score: 9999, officer: who!, level: 1, alive: 4, days: 1, at: 1 } }, waves: { month: '2026-12', now: { waves: 99, time: 1, at: 1 }, best: { waves: 99, time: 1, at: 1 } } },
       // 판이 도는 중인 것을 비워 환불을 없던 일로 만들려 한다
       marketInPlay: [],
       // 구매일을 지어내 「오래 묵힌 것」처럼 꾸민다 — 표시값이지만 서버가 찍은 것만 남는다

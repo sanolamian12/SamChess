@@ -20,7 +20,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import {
   aiOpponentOf, appendAiIntents, appendToAi, matchLadder, openLadders, revealAiDuel, revealInAi, settleAiBattleIntents, startAiBattle,
 } from '@samchess/meta';
-import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RuinsReport, SettledAi, ReasonParams } from '@samchess/meta';
+import type { AiBattleState, BattleRewards, LadderKind, MatchOpponent, PlayerProfile, RuinsReport, SettledAi, ReasonParams, WavesReport } from '@samchess/meta';
 import type { Intent } from '@samchess/rules';
 import { pool } from './db.ts';
 import { appendFight } from './fightLog.ts';
@@ -123,14 +123,16 @@ export async function revealAiDuelAction(uid: string, from: number, intents: rea
   });
 }
 
+type Settled = { profile: PlayerProfile; rewards: BattleRewards; ruins?: RuinsReport; waves?: WavesReport };
+
 /** 3. 끝난 판을 정산한다 — 적힌 판만, 한 번만 */
 export async function settleAiAction(uid: string, humanIntents: readonly Intent[]):
-  Promise<AiAction<{ profile: PlayerProfile; rewards: BattleRewards; ruins?: RuinsReport }>> {
+  Promise<AiAction<Settled>> {
   const now = Date.now();
   let settled: SettledAi | null = null;
   let daily: string | null = null;
   let ruins: RuinsReport | null = null;
-  return mutateProfile<AiAction<{ profile: PlayerProfile; rewards: BattleRewards; ruins?: RuinsReport }>>(uid, (profile) => {
+  return mutateProfile<AiAction<Settled>>(uid, (profile) => {
     if (!profile) return { next: null, value: NO_PROFILE };
     const r = settleAiBattleIntents(profile, humanIntents, now);
     if (!r.ok) {
@@ -143,6 +145,8 @@ export async function settleAiAction(uid: string, humanIntents: readonly Intent[
       ruins = r.ruins;
       return { next: r.profile, value: { ok: true, profile: r.profile, rewards: r.rewards, ruins: r.ruins } };
     }
+    // 배수진(2026-12-28) — 순위 표는 계정을 쓰는 자리가 적는다(`waves.ts`의 `syncWavesScore`)
+    if (r.waves) return { next: r.profile, value: { ok: true, profile: r.profile, rewards: r.rewards, waves: r.waves } };
     // 하루 첫 승리의 전투 아이템(2026-12-18) — AI 대전 · 공성전
     const won = dailyWinStep(r.profile, r.settled.result === 'win', now);
     daily = won?.item ?? null;

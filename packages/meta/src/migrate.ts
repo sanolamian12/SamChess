@@ -42,6 +42,7 @@ import {
 import { MATCH_LOG_CAP, OPPONENT_KINDS, emptyTally } from './records.ts';
 import { SORTIE_TUTORIALS, isTutorialId } from './tutorial.ts';
 import { RUINS } from './ruins.ts';
+import { readWavesRun } from './wavesRun.ts';
 import { readJungwon, readJungwonParty } from './camp.ts';
 import { readGuide } from './guide.ts';
 import { readGuideGifts } from './guideGift.ts';
@@ -807,6 +808,8 @@ function readAiBattle(raw: unknown): AiBattleState | undefined {
     const item = isRecord(r.item) && typeof r.item.id === 'string' ? { id: r.item.id, at: num(r.item.at, 0) } : null;
     out.ruins = { id: r.id, ...(item ? { item } : {}) };
   }
+  const w = readWavesRun(raw.waves);
+  if (w) out.waves = w;
   if (out.status === 'fighting' && (!out.entries?.length || out.startedAt === undefined)) return undefined;
   return out;
 }

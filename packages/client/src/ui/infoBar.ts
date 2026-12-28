@@ -51,18 +51,20 @@ export class InfoBar {
   /** 마지막으로 차례를 쥔 진영 — 시간이 흐르는 동안 그대로 보여 준다 */
   private turnSide: Side | null = null;
 
-  private readonly words: { act: 'hist.surrender' | 'tut.leave'; ask: 'hist.surrender.confirm' | 'tut.leave.confirm' };
+  private readonly words: { act: 'hist.surrender' | 'tut.leave' | 'waves.leave'; ask: 'hist.surrender.confirm' | 'tut.leave.confirm' | 'waves.leave.confirm' };
 
   constructor(
     private readonly root: HTMLElement,
     private readonly exitBtn: HTMLButtonElement | null,
     private readonly humanSide: Side | null,
     private readonly on: InfoBarHooks,
-    opts: { tutorial?: boolean } = {},
+    /** `wave` — 배수진의 몇째 Wave인가. 마감도 턴 스틸도 없는 판이라 그 자리에 Wave를 적는다 */
+    private readonly opts: { tutorial?: boolean; wave?: number | null } = {},
   ) {
     this.words = opts.tutorial
       ? { act: 'tut.leave', ask: 'tut.leave.confirm' }
-      : { act: 'hist.surrender', ask: 'hist.surrender.confirm' };
+      : opts.wave ? { act: 'waves.leave', ask: 'waves.leave.confirm' }
+        : { act: 'hist.surrender', ask: 'hist.surrender.confirm' };
     root.replaceChildren();
     this.dayEl = add(root, 'div', 'ib-cell ib-day');
     icon(this.dayEl, 'days');
@@ -77,6 +79,13 @@ export class InfoBar {
     icon(this.stealBtn, 'turnover');
     this.stealNum = add(this.stealBtn, 'b', 'num');
     this.stealBtn.addEventListener('click', () => on.takeTurn());
+    if (opts.wave) {
+      const wave = add(tail, 'div', 'ib-timer ib-wave');
+      wave.dataset.wave = String(opts.wave);
+      icon(wave, 'wave');
+      add(wave, 'b', 'num').textContent = String(opts.wave);
+      label(wave, `Wave ${opts.wave}`);
+    }
     this.spHost = add(root, 'div', 'ib-cell ib-sp');
 
     if (exitBtn) {
@@ -92,7 +101,8 @@ export class InfoBar {
    * @param deadlineSec 제어 마감까지 남은 초. 마감이 없으면(AI 대전 · 제어 단계 밖) `null`
    */
   refresh(state: BattleState, displayTime: number, phase: PlaybackPhase, busy: boolean, deadlineSec: number | null, canLeave = false): void {
-    const day = (Math.floor(displayTime / 10) / 10).toFixed(1);
+    // 배수진은 앞 Wave들에서 흐른 날짜를 이어 센다
+    const day = (Math.floor((displayTime + (state.wave?.before ?? 0)) / 10) / 10).toFixed(1);
     const side = this.humanSide;
     const activeSide = state.activeUnit ? state.units[state.activeUnit]?.side ?? null : null;
     if (activeSide && phase !== 'advancing') this.turnSide = activeSide;
@@ -112,8 +122,8 @@ export class InfoBar {
     label(this.dayEl, t('hud.info.day', { days: day }));
     this.dayEl.dataset.day = day;
 
-    this.timerEl.hidden = theirs;
-    this.stealBtn.hidden = !theirs;
+    this.timerEl.hidden = theirs || !!this.opts.wave;
+    this.stealBtn.hidden = !theirs || !!this.opts.wave;
     this.timerNum.textContent = t('hud.info.leftSec', { n: deadlineSec ?? 0 });
     this.timerEl.dataset.left = deadlineSec === null ? '-' : String(deadlineSec);
     label(this.timerEl, t('hud.info.left'));

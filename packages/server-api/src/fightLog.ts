@@ -13,7 +13,7 @@
  * **계정의 행을 먼저, 이 표의 행을 나중에 잠근다.** 덧붙이기는 이 표만 만지므로 서로 물리지 않는다.
  * `db.ts`를 부르지 않는다(받은 연결로만) — 회귀가 이 파일을 부를 수 있게.
  */
-import { AI_ABANDON_MS, RAID_ABANDON_MS, fightingAi, raidSetupOf } from '@samchess/meta';
+import { RAID_ABANDON_MS, aiAbandonMs, fightingAi, raidSetupOf } from '@samchess/meta';
 import type { AiBattleState, PlayerProfile, RaidSetup } from '@samchess/meta';
 import type { Intent } from '@samchess/rules';
 import { sameJson } from './sameJson.ts';
@@ -29,7 +29,8 @@ export type Fight = { key: string; intents: Intent[] } & (
 export type FightKind = Fight['kind'];
 type FightOf<K extends FightKind> = Extract<Fight, { kind: K }>;
 
-const ABANDON_MS: Record<FightKind, number> = { ai: AI_ABANDON_MS, raid: RAID_ABANDON_MS };
+/** 이 판이 방치로 정산되는 시각 */
+export const abandonAt = (f: Fight): number => (f.setup.startedAt ?? 0) + (f.kind === 'ai' ? aiAbandonMs(f.setup) : RAID_ABANDON_MS);
 
 /** 어느 판의 줄인가 — 시드와 시작 시각. 계정의 판과 다르면 지난 판의 줄이다 */
 const keyOf = (b: { seed?: unknown; startedAt?: unknown }): string => `${String(b.seed)}-${String(b.startedAt)}`;
@@ -127,7 +128,7 @@ export async function appendFight<K extends FightKind, T>(
     const row = (await db.query('select kind, key, setup, intents from fight_log where uid = $1 and kind = $2', [uid, kind])).rows[0];
     if (!row) return null;
     const fight = row as FightOf<K>;
-    if (nowMs >= (fight.setup.startedAt ?? 0) + ABANDON_MS[kind]) return null;
+    if (nowMs >= abandonAt(fight as Fight)) return null;
     const { value, fresh } = step(fight);
     if (fresh.length === 0) return value;
     const done = await db.query(

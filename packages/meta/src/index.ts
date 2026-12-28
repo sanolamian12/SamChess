@@ -46,6 +46,7 @@ export * from './camp.ts';
 export * from './ruins.ts';
 export * from './ruinsRun.ts';
 export * from './waves.ts';
+export * from './wavesRun.ts';
 export * from './season.ts';
 export * from './passScore.ts';
 export * from './pass.ts';

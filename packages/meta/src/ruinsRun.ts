@@ -11,12 +11,11 @@
  *
  * 순수 함수다 — 시각과 시드는 인자로 받는다.
  */
-import { itemById, officerById } from '@samchess/data';
-import type { BattleState, OfficerId, RosterEntry } from '@samchess/rules';
-import { MERIT_PER_WIN, campCarry, carryCampItem, gainMerit } from './camp.ts';
+import { officerById } from '@samchess/data';
+import type { BattleState, OfficerId } from '@samchess/rules';
+import { MERIT_PER_WIN, campEntries, gainMerit, giveCampItems, takeCampItems } from './camp.ts';
 import { grainCap } from './city.ts';
 import { jungwonOpen } from './jungwon.ts';
-import { toRosterEntries } from './roster.ts';
 import { RUINS, RUINS_IDS, RUINS_SIDE, ruinsBarred, ruinsConfig, ruinsPiece, ruinsScoreParts } from './ruins.ts';
 import type { RuinsScoreParts } from './ruins.ts';
 import { S_TUTORIAL_HISTORY, sortieGate } from './tutorial.ts';
@@ -44,29 +43,14 @@ export function canStartRuins(profile: PlayerProfile, id: string, officer: Offic
   return { ok: true };
 }
 
-/** 판에 설 내 장수 — 성장 · 태학 개량 · 컬렉션은 그대로, 부상과 궁성의 것은 빼고 군막에서 들려 보낸 것만 */
-function heroEntry(profile: PlayerProfile, id: string, officer: OfficerId, nowMs: number): RosterEntry {
-  const { injured: _hurt, held: _palace, ...entry } = toRosterEntries(profile, [{ piece: ruinsPiece(id), officer }], nowMs)[0]!;
-  const held = campCarry(profile)[officer];
-  return held ? { ...entry, held } : entry;
-}
-
 /** 싸우기 시작한다 — 군량을 내고 든 아이템을 보관함에서 꺼내 판에 굳힌다 */
 export function startRuins(profile: PlayerProfile, id: string, officer: OfficerId, seed: number, nowMs: number):
   { ok: true; profile: PlayerProfile; ai: AiBattleState } | Extract<MetaResult, { ok: false }> {
   const can = canStartRuins(profile, id, officer);
   if (!can.ok) return can;
   const startedAt = Math.floor(nowMs);
-  const hero = heroEntry(profile, id, officer, startedAt);
-  let next: PlayerProfile = { ...profile, grain: profile.grain - RUINS_GRAIN };
-  let item: NonNullable<AiBattleState['ruins']>['item'];
-  if (hero.held) {
-    const [at, ...left] = [...(profile.jungwon?.items?.[hero.held] ?? [])].sort((a, b) => a - b);
-    item = { id: hero.held, at: at! };
-    const { [hero.held]: _all, ...others } = profile.jungwon!.items!;
-    next = carryCampItem(next, officer, null);
-    next = { ...next, jungwon: { ...next.jungwon!, items: left.length > 0 ? { ...others, [hero.held]: left } : others } };
-  }
+  const hero = campEntries(profile, [{ piece: ruinsPiece(id), officer }], startedAt)[0]!;
+  const { profile: next, items: [item] } = takeCampItems({ ...profile, grain: profile.grain - RUINS_GRAIN }, [hero]);
   const ai: AiBattleState = {
     status: 'fighting', seed: seed >>> 0, picks: [{ piece: hero.piece, officer }], squadId: null,
     // 상대는 판을 세울 때 다시 나온다(`ruinsConfig`) — 관리자 「전투」 목록이 누구와 싸우는지 보여 주려고 적는다
@@ -122,10 +106,7 @@ export function settleRuins(profile: PlayerProfile, ai: AiBattleState, state: Ba
 /** 성립하지 않은 판(점검) — 군량과 들고 간 아이템을 돌려준다. 군량은 창고를 넘기지 않는다 */
 export function refundRuins(profile: PlayerProfile, ai: AiBattleState): PlayerProfile {
   const next = { ...profile, grain: Math.max(profile.grain, Math.min(profile.grain + RUINS_GRAIN, grainCap(profile))) };
-  const item = ai.ruins?.item;
-  if (!item || !itemById.has(item.id)) return next;
-  const items = next.jungwon?.items ?? {};
-  return { ...next, jungwon: { ...next.jungwon, merit: next.jungwon?.merit ?? 0, items: { ...items, [item.id]: [...(items[item.id] ?? []), item.at] } } };
+  return giveCampItems(next, ai.ruins?.item ? [ai.ruins.item] : []);
 }
 
 /** 상단 판의 두 수 — 클리어한 전장 수와 그 점수의 합 */

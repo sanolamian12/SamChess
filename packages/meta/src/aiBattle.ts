@@ -37,6 +37,9 @@ import { squadDeployment } from './squads.ts';
 import { RUINS_SIDE, ruinsConfig } from './ruins.ts';
 import { refundRuins, settleRuins } from './ruinsRun.ts';
 import type { RuinsReport } from './ruinsRun.ts';
+import { followWave, startWaves } from './waves.ts';
+import { WAVES_ABANDON_MS, refundWaves, settleWaves } from './wavesRun.ts';
+import type { WavesReport } from './wavesRun.ts';
 import { appendIntentLog, startsWithIntents } from './intentLog.ts';
 import { advanceLadder } from './ladder.ts';
 import type { MatchOpponent } from './match.ts';
@@ -44,6 +47,8 @@ import type { AiBattleState, BattleOutcome, BattleResult, BattleRewards, PlayerP
 
 /** 끊긴 AI 대전이 패배로 정산되기까지 — 도적떼와 같은 60분(기획자 확정) */
 export const AI_ABANDON_MS = 60 * 60 * 1000;
+/** 이 판의 방치 시간 — 배수진만 길다(`WAVES_ABANDON_MS`). 서버의 덧붙이기 · 데우기도 이것을 본다 */
+export const aiAbandonMs = (ai: Pick<AiBattleState, 'waves'>): number => (ai.waves ? WAVES_ABANDON_MS : AI_ABANDON_MS);
 
 export type AiFail = { ok: false; reason: string; code: string; params?: ReasonParams };
 const fail = (code: string, reason: string, params?: ReasonParams): AiFail =>
@@ -162,6 +167,15 @@ function replayInput(ai: AiBattleState, intents: readonly Intent[]): ReplayInput
   if (ai.ruins) {
     const config = ruinsConfig(ai.ruins.id, ai.entries![0]!, ai.seed);
     return { matchId: config.matchId, seed: ai.seed, humanSide: RUINS_SIDE, rosters: config.rosters, deploy: null, config, humanIntents: intents };
+  }
+  // 배수진(2026-12-28) — Wave마다 판을 새로 세워 잇는다. 의도는 Wave를 넘어 한 줄이다
+  if (ai.waves) {
+    const { month } = ai.waves;
+    const mine = ai.entries ?? [];
+    return {
+      matchId: `waves-${month}-${ai.seed}`, seed: ai.seed, humanSide: 'P1' as const, rosters: { P1: mine, P2: [] }, deploy: null, humanIntents: intents,
+      chain: { open: () => startWaves(month, ai.seed, mine), next: (ended) => followWave(month, ended, mine) },
+    };
   }
   return {
     matchId: `${ai.defender ? 'siege' : ai.ladder ? `ladder-${ai.ladder.kind}` : 'ai'}-${ai.seed}`, seed: ai.seed, humanSide: 'P1' as const,
@@ -297,7 +311,7 @@ const squadNameOf = (profile: PlayerProfile, ai: AiBattleState): string | null =
  * 무승부도 여기서 반영한다 — 패배와 같은 보상이라 고를 것이 없다(2026-10-27, 예전에는 택1 뒤 `/battle/draw-result`).
  */
 export function settleAiBattleIntents(profile: PlayerProfile, humanIntents: readonly Intent[], nowMs: number):
-  | { ok: true; profile: PlayerProfile; rewards: BattleRewards; settled: SettledAi; ruins?: RuinsReport }
+  | { ok: true; profile: PlayerProfile; rewards: BattleRewards; settled: SettledAi; ruins?: RuinsReport; waves?: WavesReport }
   | AiFail {
   const ai = fightingAi(profile);
   if (!ai) return fail('ai.notFighting', '정산할 AI 대전이 없습니다 — 이미 정산했거나 시작하지 않았습니다');
@@ -313,6 +327,14 @@ export function settleAiBattleIntents(profile: PlayerProfile, humanIntents: read
     return {
       ok: true, profile: after, rewards: { grain: 0, materials: 0, cards: [] }, ruins: report,
       settled: { ai, result: report.won ? 'win' : 'lose', intents: [...humanIntents] },
+    };
+  }
+  // 배수진 — 언제나 져서 끝난다. 넘긴 Wave만큼 준다
+  if (ai.waves) {
+    const { profile: { aiBattle: _over, ...after }, report } = settleWaves(profile, ai, state, nowMs);
+    return {
+      ok: true, profile: after, rewards: { grain: 0, materials: 0, cards: [] }, waves: report,
+      settled: { ai, result: 'lose', intents: [...humanIntents] },
     };
   }
   const result = state.winner === 'P1' ? 'win' : state.winner === null ? 'draw' : 'lose';
@@ -337,7 +359,7 @@ export interface SettledAi {
 /** 손대지 않으면 패배로 정산되는 시각(시작 + 60분) — 싸우는 중이 아니면 `null`. 관리자 화면의 정리 경고도 이것을 띄운다 */
 export const aiAbandonAt = (profile: PlayerProfile): number | null => {
   const ai = fightingAi(profile);
-  return ai?.startedAt !== undefined ? ai.startedAt + AI_ABANDON_MS : null;
+  return ai?.startedAt !== undefined ? ai.startedAt + aiAbandonMs(ai) : null;
 };
 
 /** 끊긴 채 패배로 정산되기까지 남은 시간 — 싸우는 중이 아니면 0 */
@@ -369,9 +391,17 @@ export function voidAiBattle(profile: PlayerProfile, at: number, by: OutageKind 
   const ai = fightingAi(profile);
   if (!ai) return profile;
   if (ai.ruins) return { ...refundRuins(profile, ai), aiBattle: { ...ai, status: 'voided', settledAt: at, cutBy: by } };
+  // 배수진 — 넘긴 Wave까지는 정산하고 나머지를 돌려준다
+  if (ai.waves) return { ...refundWaves(settleWavesHere(profile, ai, at), ai), aiBattle: { ...ai, status: 'voided', settledAt: at, cutBy: by } };
   const officers = ai.picks.map((p) => p.officer);
   const refunded = settleCarried(refundGrain(profile, ai.picks.length, officers), false, 'ai');
   return { ...refunded, aiBattle: { ...ai, status: 'voided', settledAt: at, cutBy: by } };
+}
+
+/** 끊긴 배수진 — 덧붙여 둔 수까지의 판에서 넘긴 Wave를 센다. 재생이 안 되는 기록이면 아무것도 안 준다 */
+function settleWavesHere(profile: PlayerProfile, ai: AiBattleState, at: number): PlayerProfile {
+  const replay = replayPrefix(replayInput(ai, ai.intents ?? []));
+  return replay.ok ? settleWaves(profile, ai, replay.state, at).profile : profile;
 }
 
 /**
@@ -383,6 +413,7 @@ export function forfeitAiBattle(profile: PlayerProfile, at: number): PlayerProfi
   if (!ai || ai.startedAt === undefined) return profile;
   // 옛 전장 — 진 판은 아무것도 안 준다. 기록도 그대로다
   if (ai.ruins) return { ...profile, aiBattle: { ...ai, status: 'abandoned', settledAt: at } };
+  if (ai.waves) return { ...settleWavesHere(profile, ai, at), aiBattle: { ...ai, status: 'abandoned', settledAt: at } };
   const replay = replayPrefix(replayInput(ai, ai.intents ?? []));
   // 재생이 안 되는 기록(덧붙이기가 막으므로 오지 않는다)이면 처음 판으로 센다 — 정산은 막지 않는다
   const fresh = replay.ok ? null : aiBattleState({ ...ai, intents: [] });

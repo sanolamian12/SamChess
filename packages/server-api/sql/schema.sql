@@ -354,6 +354,22 @@ create index if not exists ruins_scores_rank on ruins_scores (stage, score desc,
 
 alter table ruins_scores enable row level security;
 
+-- ── 배수진의 순위 (2026-12-28, `src/waves.ts`) ──────────────────────────────────
+--
+-- 달마다(UTC `YYYY-MM`) 계정당 가장 나은 기록 한 줄. 넘긴 Wave가 많은 쪽, 같으면 시간(100 = 하루)이 짧은 쪽이 앞이다. 지난 달의 줄도 지우지 않는다.
+
+create table if not exists waves_scores (
+  month text not null,
+  uid uuid not null references auth.users(id) on delete cascade,
+  waves smallint not null,
+  time integer not null,
+  at timestamptz not null default now(),
+  primary key (month, uid)
+);
+create index if not exists waves_scores_rank on waves_scores (month, waves desc, time, at);
+
+alter table waves_scores enable row level security;
+
 -- ── 변화 장부 · 거절 기록 (2026-11-12, 이상 징후 감시 — history/2026-11-12_이상징후_설계.md) ─────────────
 --
 -- 계정을 쓰는 자리(`profileStore.ts`의 `transact()`)가 **같은 트랜잭션에서** 한 줄씩 남긴다(`src/ledger.ts`) — 감시하는 값

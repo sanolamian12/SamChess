@@ -13,11 +13,10 @@
  * 크기: 판 하나가 로그까지 끝날 무렵 약 0.19MB다(2026-12-18 `tools/load/replay_cost.ts`, 20판). `SAMCHESS_REPLAY_MEMO`(판 수, 기본 2,000 ≈ 0.4GB,
  * `0`이면 끈다)가 곧 메모리 상한이다. 넘치면 가장 오래 안 쓴 판부터 잊는다 — 잊은 판은 다음 수 한 번을 처음부터 재생할 뿐이다.
  */
-import { AI_ABANDON_MS, RAID_ABANDON_MS, aiBattleState, resumeRaidConfig } from '@samchess/meta';
+import { aiBattleState, resumeRaidConfig } from '@samchess/meta';
 import { replayMemo, setReplayMemo } from '@samchess/rules';
+import { abandonAt } from './fightLog.ts';
 import type { Fight, FightDb } from './fightLog.ts';
-
-const ABANDON_MS: Record<Fight['kind'], number> = { ai: AI_ABANDON_MS, raid: RAID_ABANDON_MS };
 
 /** 부팅 때 한 번 — 기억을 켠다. 켠 판 수를 돌려준다(꺼졌으면 0) */
 export function installReplayMemo(env: NodeJS.ProcessEnv = process.env): number {
@@ -30,7 +29,7 @@ export function installReplayMemo(env: NodeJS.ProcessEnv = process.env): number 
 
 /** 판 하나를 재생해 기억에 넣는다 — 재생이 되는지만 돌려준다 */
 export function warmFight(f: Fight, nowMs: number): boolean {
-  if (nowMs >= (f.setup.startedAt ?? 0) + ABANDON_MS[f.kind]) return false;
+  if (nowMs >= abandonAt(f)) return false;
   if (f.intents.length === 0) return false; // 둔 수가 없으면 기억할 것도, 처음부터 재생할 무게도 없다
   const r = f.kind === 'ai' ? aiBattleState({ ...f.setup, intents: f.intents }) : resumeRaidConfig(f.setup.config, f.intents);
   return r.ok;

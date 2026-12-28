@@ -156,9 +156,10 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /battle/duel-reveal': [],
   // 끊긴 판에 다시 들어가며 서버의 재생 기억을 데운다 — 읽기만 한다(2026-12-18, `replayWarm.ts`)
   'POST /battle/warm': [],
-  // 옛 전장에서 이기면 전공 (2026-12-28)
+  // 옛 전장 · 배수진은 전공 (2026-12-28)
   'POST /battle/ai-result': [...BATTLE, 'merit'],
   'POST /ruins/start': [],
+  'POST /waves/start': [],
   'POST /siege/match': [],
   'POST /ladder/match': [],
   'POST /ladder/open': [],
@@ -269,6 +270,8 @@ export function syncAllowed(before: PlayerProfile, after: PlayerProfile): Set<Le
   if (aiSettled || raidSettled) for (const g of [...BATTLE, 'market'] as LedgerGroup[]) ok.add(g);
   // 점검으로 무효가 된 옛 전장은 들고 간 중원 아이템을 돌려준다 (2026-12-28)
   if (aiSettled && before.aiBattle?.ruins) ok.add('camp');
+  // 배수진은 끊긴 채 시간이 지나거나 점검으로 무효가 되어도 넘긴 Wave만큼 전공을 받는다
+  if (aiSettled && before.aiBattle?.waves) { ok.add('camp'); ok.add('merit'); }
   // 점검으로 물러간 도적떼는 친 철조망을 돌려준다(`raid.ts`의 `withdraw`, 2026-12-18)
   if (raidSettled && after.raid?.status === 'withdrawn') ok.add('wire');
   return ok;

@@ -12,6 +12,7 @@ import { BEGIN } from './dbOptions.ts';
 import { syncAttackPower } from './attackPower.ts';
 import { syncDefenses } from './defenses.ts';
 import { syncRankScore } from './rankScores.ts';
+import { syncWavesScore } from './waves.ts';
 import { isFighting, joinFights, lockFights, splitFights, writeFights } from './fightLog.ts';
 import { sameJson } from './sameJson.ts';
 import { outagesNow } from './maintenance.ts';
@@ -141,6 +142,8 @@ async function transact<T>(
       await syncAttackPower(client, uid, migrated, next);
       // 순위 점수 — 랭킹 · 도시 목록이 읽는다(2026-12-17, `rankScores.ts`)
       await syncRankScore(client, uid, migrated, next);
+      // 배수진의 이달 순위 — 끊긴 판은 읽기가 정산하므로 여기서 본다(2026-12-28, `waves.ts`)
+      await syncWavesScore(client, uid, migrated, next);
       // 방치로 끝난 공성전의 방어 기록 — 60분 정산은 **읽기**가 일으키므로 여기서 본다(`siege.ts`)
       await logAbandonedSiege(client, uid, migrated, next);
       // 변화 장부 — 정산(sync)과 요청이 한 일(action)을 갈라 적는다(2026-11-12, `ledger.ts`)

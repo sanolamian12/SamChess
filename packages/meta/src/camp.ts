@@ -13,12 +13,14 @@
  */
 import { MARKET_ITEMS, itemById, marketItemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
-import type { OfficerId } from '@samchess/rules';
+import type { OfficerId, RosterEntry } from '@samchess/rules';
 import { gameDay } from './day.ts';
 import { jungwonOpen } from './jungwon.ts';
+import { toRosterEntries } from './roster.ts';
 import { readRuins } from './ruinsRun.ts';
 import { validateSquad, validateSquadShape } from './squads.ts';
 import type { MetaResult, PlayerProfile, ReasonParams, RosterPick } from './types.ts';
+import { readWaves } from './wavesRun.ts';
 
 /** 전공 값 = 장터 금화 값 × 10 — 탕약 10 · 손자병법서 100 (제안, 기획자 확인 전) */
 export const CAMP_PRICE_PER_GOLD = 10;
@@ -138,6 +140,40 @@ export function campUnits(profile: PlayerProfile): CampUnit[] {
   });
 }
 
+/**
+ * 중원의 판에 설 장수들 — 성장 · 태학 개량 · 컬렉션은 그대로, **궁성의 부상 · 장터 아이템 · 대장간 병기는 빼고** 군막에서 들려 보낸 것만.
+ * 옛 전장 · 배수진이 함께 쓴다
+ */
+export function campEntries(profile: PlayerProfile, picks: readonly RosterPick[], nowMs: number): RosterEntry[] {
+  const carry = campCarry(profile);
+  return toRosterEntries(profile, picks, nowMs).map(({ injured: _hurt, held: _palace, ...entry }) => {
+    const held = carry[entry.officer];
+    return held ? { ...entry, held } : entry;
+  });
+}
+
+/** 판에 들고 나가는 것을 보관함에서 꺼낸다 — 오래된 것부터. 꺼낸 것은 산 시각까지 돌려준다(무효가 되면 그대로 되돌리려고) */
+export function takeCampItems(profile: PlayerProfile, entries: readonly RosterEntry[]): { profile: PlayerProfile; items: { id: string; at: number }[] } {
+  const taken: { id: string; at: number }[] = [];
+  let next = profile;
+  for (const { officer, held } of entries) {
+    if (!held) continue;
+    const [at, ...left] = [...(next.jungwon?.items?.[held] ?? [])].sort((a, b) => a - b);
+    taken.push({ id: held, at: at! });
+    next = carryCampItem(next, officer, null);
+    const { [held]: _all, ...others } = next.jungwon!.items!;
+    next = { ...next, jungwon: { ...next.jungwon!, items: left.length > 0 ? { ...others, [held]: left } : others } };
+  }
+  return { profile: next, items: taken };
+}
+
+/** 꺼냈던 것을 보관함에 도로 넣는다 */
+export const giveCampItems = (profile: PlayerProfile, items: readonly { id: string; at: number }[]): PlayerProfile =>
+  items.filter((x) => itemById.has(x.id)).reduce<PlayerProfile>((p, { id, at }) => ({
+    ...p,
+    jungwon: { ...p.jungwon, merit: meritOf(p), items: { ...p.jungwon?.items, [id]: [...(p.jungwon?.items?.[id] ?? []), at] } },
+  }), profile);
+
 // ── 부대 ───────────────────────────────────────────────────────
 
 /** 1인 출전(영웅결집 · 옛 전장)에 미리 정해 둔 장수 */
@@ -186,8 +222,9 @@ export function readJungwon(raw: unknown): PlayerProfile['jungwon'] {
     ...(day ? { day, earned: count(raw.earned) } : {}),
     ...(Object.keys(items).length > 0 ? { items } : {}),
     ...((ruins) => (ruins ? { ruins } : {}))(readRuins(raw.ruins)),
+    ...((waves) => (waves ? { waves } : {}))(readWaves(raw.waves)),
   };
-  return out.merit === 0 && !day && !out.items && !out.ruins ? undefined : out;
+  return out.merit === 0 && !day && !out.items && !out.ruins && !out.waves ? undefined : out;
 }
 
 /** 저장된 중원 부대 — **장수를 다 읽은 뒤에** 부른다. 빠진 장수 · 겹친 기물은 거른다 */

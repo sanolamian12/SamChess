@@ -7,6 +7,8 @@
       road-{day,dusk,night}.jpg           road-*.jpg     성 안과 중원 사이의 땅 (`screens/CityPan.tsx`)
       ride-run.png (2 × 2 = 4칸)          cavalry.png    달리는 기마 부대 — 한 줄로 편다
       merit.png                           merit.png      전공(군막의 화폐) 아이콘
+      wave-icon.png                       wave.png       배수진의 Wave 아이콘
+      rank-focus.png                      rank.png       배수진 순위표의 내 줄 테두리
       gate-ride.png                       gate.png       [중원으로] · [궁성으로] 단추
       {곳}-{1,2}-{시간대}.jpg             같은 이름      다섯 곳으로 들어가는 길 (`screens/backdrop.ts`의 `introFrames`)
       {곳}-{시간대}.jpg                   같은 이름      다섯 곳의 화면 배경 — 들어가는 길의 셋째 장 (`screens/FieldScreen.tsx`)
@@ -32,6 +34,8 @@ PLACES = ('rally', 'arena', 'laststand', 'ruins', 'camp')
 #: 기마 부대 한 칸의 폭 — 화면 폭에 꽉 차게 그린다(700px 판까지)
 RIDE_W = 700
 GATE_W = 320
+#: 여백을 걷고 높이만 맞춰 굽는 것 — 나가는 이름 · 높이
+ICONS = {'wave-icon.png': ('wave.png', 160), 'rank-focus.png': ('rank.png', 120)}
 
 
 def solid(im: Image.Image) -> tuple[int, int, int, int]:
@@ -62,7 +66,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     made: list[Path] = []
     places = [f'{p}{n}' for p in PLACES for n in ('-1', '-2', '')]
-    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png', 'merit.png']:
+    for name in [f'{k}-{b}.jpg' for k in ('field', 'road', *places) for b in BANDS] + ['ride-run.png', 'gate-ride.png', 'merit.png', *ICONS]:
         src = SRC / name
         if not src.is_file():
             print(f'  ! {name} 없음 — 건너뛴다')
@@ -74,6 +78,12 @@ def main() -> int:
             out = OUT / 'gate.png'
             im = Image.open(src).convert('RGBA')
             im.resize((GATE_W, round(im.height * GATE_W / im.width)), Image.LANCZOS).save(out, optimize=True)
+        elif name in ICONS:
+            to, h = ICONS[name]
+            out = OUT / to
+            im = Image.open(src).convert('RGBA')
+            im = im.crop(solid(im))
+            im.resize((round(im.width * h / im.height), h), Image.LANCZOS).save(out, optimize=True)
         elif name == 'merit.png':
             out = OUT / name
             im = Image.open(src).convert('RGBA')
