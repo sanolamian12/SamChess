@@ -713,7 +713,12 @@ def mirror_about(img: np.ndarray, cx: float) -> np.ndarray:
         out[:, shift:] = f[:, :w - shift]
     else:
         out[:, :w + shift] = f[:, -shift:]
+    MIRRORED[id(out)] = (img, cx, out)
     return out
+
+
+# 뒤집은 칸의 뒤집기 전 그림 — 뒤집으며 칸 밖으로 밀려 잘린 무기 끝을 옮길 때 되살린다(관우 피격 14칸 언월도, 2026-12-28)
+MIRRORED: dict[int, tuple] = {}
 
 
 # 칸 바닥까지 내리는 칸 — (이름, 동작) → 그 장의 칸 자리들. 몸 대신 **가장 낮은 것**(땅을 짚은 창끝)을 칸 바닥에 —
@@ -760,6 +765,34 @@ def place(cell: np.ndarray, scale: float, anchor_x: float, foot: float, rec: dic
     sh = np.pad(shadow_layer((CELL, CELL_W), shadow_x, FOOT_SQ, shadow_w), ((HEAD, 0), (0, 0)))
     out = over_shadow(body, sh)
     LAYERS[id(out)] = (body, sh, out)
+    PLACED[id(out)] = (im, ox, oy, sh, out)
+    return out
+
+
+# 놓은 칸의 잘리기 전 그림 — 놓은 뒤 옮길 때(의상 머리 맞춤) 칸 밖으로 잘렸던 무기 끝을 되살린다(관우 피격 언월도, 2026-12-28)
+PLACED: dict[int, tuple] = {}
+
+
+def move_cell(frame: np.ndarray, dx: int) -> np.ndarray:
+    """칸을 가로로 dx 옮긴다 — `place()`로 놓은 칸이면 잘리기 전 그림에서 다시 놓고(그림자도 함께), 아니면 칸째 민다."""
+    got = PLACED.get(id(frame))
+    if got is None or got[4] is not frame:
+        mir = MIRRORED.get(id(frame))
+        if mir is not None and mir[2] is frame:   # 뒤집은 칸 — 축을 dx/2 옮겨 다시 뒤집으면 잘렸던 끝이 돌아온다
+            return mirror_about(mir[0], mir[1] + dx / 2)
+        return shift_img(frame, dx, 0)
+    im, ox, oy, sh, _ = got
+    ox += dx
+    x0, y0 = max(0, -ox), max(0, -oy)
+    x1, y1 = min(im.width, CELL_W - ox), min(im.height, CELL_H - oy)
+    canvas = Image.new("RGBA", (CELL_W, CELL_H))
+    if x1 > x0 and y1 > y0:
+        canvas.alpha_composite(im.crop((x0, y0, x1, y1)), (ox + x0, oy + y0))
+    body = np.asarray(canvas)
+    sh2 = shift_img(sh[..., None], dx, 0)[..., 0]
+    out = over_shadow(body, sh2)
+    LAYERS[id(out)] = (body, sh2, out)
+    PLACED[id(out)] = (im, ox, oy, sh2, out)
     return out
 
 
@@ -931,6 +964,8 @@ def clean_pose(p: np.ndarray) -> np.ndarray:
 
 def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
     LAYERS.clear()
+    PLACED.clear()
+    MIRRORED.clear()
     sheet = np.asarray(Image.open(HD / f"{o['id']}{TAIL}.webp").convert("RGBA"))
     # 지금 다섯 자세(240²) 위 · 양옆에 여백을 얹는다 — 크기 · 발 · 몸통 중심을 재는 기준도 이 칸
     poses = [np.pad(clean_pose(sheet[:, i * CELL:(i + 1) * CELL]), ((HEAD, 0), (SIDE, SIDE), (0, 0))) for i in range(5)]
@@ -1056,16 +1091,23 @@ POSE_CELLS = {0: 0, 4: 1, 9: 2, 14: 4}   # 시트 칸 번호 → 지금 다섯 �
 EDGE_HIT = 3        # 지금 자세가 240 칸 가장자리에 이만큼 넘게 닿았으면 잘린 것
 # 의상 꼬마의 손질 표 — 갈래 id → 장수 → 값(기획자가 재생판에서 짚은 것). 지금 꼬마의 표(`CELL_FLIP` …)는 옛 그림을 보고 적은 것이라 안 쓴다
 SKIN_CELL_FLIP: dict[str, dict[str, set[int]]] = {"samguk": {   # 칸 하나씩 좌우 뒤집기(몸통 중심 축) — 12-28
-    "감녕": {0}, "곽가": {0}, "문추": {0},
+    "곽가": {0}, "문추": {0},
     "고람": {14}, "노숙": {14}, "뇌동": {14}, "법정": {14},
+    "간옹": {0}, "감녕": {0, 14},
     "관우": {16, 17},
     "마초": {7, 8, 9},   # 전용 공격이 왼쪽을 봤다 — 이동 · 공격은 전원 오른쪽
 }}
 SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float]]] = {"samguk": {   # 칸 하나씩 키우기(몸만, 발 자리 축) — 12-28
     "마등": {n: 1.1 for n in (0, 1, 2, 3, 10, 11, 12, 13, 15, 16, 17)},
-    "방덕": {n: 1.2 for n in (0, 10, 11, 12, 13)},
+    "방덕": {n: 1.08 for n in (0, 10, 11, 12, 13)},   # 1.2 → × 0.9 (12-28 둘째)
 }}
-SKIN_CAST_HEAD: dict[str, set[str]] = {"samguk": {"간옹", "곽가", "관우", "노숙", "능통"}}   # 마법 10 ~ 13도 머리를 평상 머리 자리에(흔들림)
+# 머리 맞춤 — 칸 → 「평상」(0칸 머리 자리) · 「가운데」(칸 가운데 — 재생판의 가운데 선). 머리는 0칸의 머리 그림을 본으로 떠 찾는다(`head_at`)
+_CAST = {n: "평상" for n in (10, 11, 12, 13)}
+SKIN_HEAD_AT: dict[str, dict[str, dict[int, str]]] = {"samguk": {
+    "간옹": _CAST, "곽가": _CAST, "노숙": _CAST, "능통": _CAST,   # 마법 네 칸을 이어 틀면 흔들렸다
+    "관우": {**_CAST, **{n: "가운데" for n in (14, 15, 16, 17)}},   # 피격이 오른쪽으로 쏠렸다
+    "문추": {n: "가운데" for n in (0, 1, 2, 3)},                     # 평상이 왼쪽으로 치우쳤다
+}}
 SKIN_DROP_PART: dict[str, set[tuple[str, int]]] = {"samguk": {("법정", 14)}}   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
 DROP_PART_MIN = 500  # 이만큼(px, 408 × 360 칸) 넘는 떨어진 조각만 — 꽃잎 · 반짝이는 남긴다
 EDGE_ROOM = 6       # 머리 맞춤으로 옮긴 칸이 칸 가장자리에서 이만큼은 떨어져야 한다 — 닿으면 넓은 칸(관우 · 마초)이라 옮기지 않는다
@@ -1077,6 +1119,57 @@ def head_x(alpha: np.ndarray) -> float:
     ys, _ = np.nonzero(c)
     top, h = int(ys.min()), int(ys.max() - ys.min() + 1)
     return float(np.nonzero(c[top:top + max(1, int(h * 0.3))])[1].mean())
+
+
+def _gray(f: np.ndarray) -> np.ndarray:
+    a = f[..., 3:4].astype(np.float32) / 255.0
+    return (f[..., :3].astype(np.float32) * a + 128.0 * (1.0 - a)).mean(-1).astype(np.float32)
+
+
+def head_box(frame: np.ndarray) -> tuple[int, int, int, int]:
+    """0칸의 머리 상자(x0, y0, x1, y1) — 몸통 꼭대기에서 키의 30%, 폭은 키의 40%를 머리 가운데(`head_x`)에."""
+    al = body_alpha(frame)
+    c = core_of(al)
+    ys, _ = np.nonzero(c)
+    top, h = int(ys.min()), int(ys.max() - ys.min() + 1)
+    cx, w = head_x(al), int(h * 0.4)
+    return max(0, int(cx - w / 2)), top, min(CELL_W, int(cx + w / 2)), top + int(h * 0.3)
+
+
+def head_at(frame: np.ndarray, ref: np.ndarray, box: tuple[int, int, int, int]) -> float | None:
+    """ref(0칸)의 머리를 frame에서 찾아 그 가로 중심을 낸다 — SIFT 특징점의 닮음 변환(`head_ratio`와 같은 짝짓기). 몸통 띠로 재면
+    머리 높이의 효과 · 무기에 끌렸다(관우 마법의 덩굴). 좌우로 돌아선 칸을 위해 거울상 머리와도 견준다. 맞는 점이 모자라면 None."""
+    import cv2
+    x0, y0, x1, y1 = box
+    crop = ref[y0:y1, x0:x1]
+    kb, db = feats(frame)
+    if db is None or len(kb) < 4:
+        return None
+    best = None
+    for mirror in (False, True):
+        c = np.ascontiguousarray(crop[:, ::-1]) if mirror else crop
+        ka, da = feats(c)
+        if da is None or len(ka) < 4:
+            continue
+        pairs = cv2.BFMatcher().knnMatch(da, db, k=2)
+        good = [q[0] for q in pairs if len(q) == 2 and q[0].distance < 0.8 * q[1].distance]
+        if len(good) < 4:
+            continue
+        pa = np.float32([ka[g.queryIdx].pt for g in good])
+        pb = np.float32([kb[g.trainIdx].pt for g in good])
+        M, inl = cv2.estimateAffinePartial2D(pa, pb, method=cv2.RANSAC, ransacReprojThreshold=6)
+        if M is None:
+            continue
+        n = int(inl.sum())
+        cx, cy = (x1 - x0) / 2 * HEAD_UP, (y1 - y0) / 2 * HEAD_UP
+        x = (M[0, 0] * cx + M[0, 1] * cy + M[0, 2]) / HEAD_UP
+        if n >= HEAD_MATCH and (best is None or n > best[0]):
+            best = (n, float(x))
+    return best[1] if best else None
+
+
+IN_PULL = 10   # 「가운데」 칸이 칸 끝에 닿으면 이만큼까지 안쪽으로 더 당긴다
+HEAD_MATCH = 8   # 맞는 점이 이만큼 이상이어야 머리를 찾은 것으로 본다
 
 
 def outfit_source(name: str) -> Path | None:
@@ -1139,16 +1232,48 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
     for n in sorted(SKIN_CELL_FLIP.get(sid, {}).get(name, set())):
         frames[n] = retouch(frames[n], lambda b: mirror_about(b, person(b[..., 3])["cx"]))
         report.setdefault("cell_flip", []).append(n)
-    # ③ 마법도(표에 적은 장수만) 머리를 평상 머리 자리에 — 네 칸을 이어 틀면 사람이 흔들렸다
+    # ③ 표에 적은 칸의 머리를 평상 머리 자리 · 칸 가운데에 — 0칸의 머리 그림을 본으로 찾는다. 0칸을 먼저(「평상」의 기준이 0칸이다)
+    want = SKIN_HEAD_AT.get(sid, {}).get(name, {})
+    if want:
+        ref, box = frames[0], head_box(frames[0])
+        hx_ref = (box[0] + box[2]) / 2
+        done: dict = {}
+        order = sorted(want, key=lambda n: n != 0)
+        # 못 찾은 칸은 끝에 한 번 더 — 그사이 옆 칸이 맞춰졌다(아래 옆 칸 맞추기)
+        for n in order + [m for m in order if m != 0]:
+            if n in done and done[n] != "못 찾음":
+                continue
+            # 「가운데」는 몸통 머리(`head_x`)로 — 피격 · 평상은 표정이 0칸과 달라 그림 맞추기가 빗나갔다(관우 피격, 12-28).
+            # 「평상」(마법)은 0칸 머리 그림으로 — 머리 높이의 효과 · 무기가 몸통 띠를 끌었다
+            hx = (head_x(body_alpha(frames[n])) if want[n] == "가운데"
+                  else hx_ref if n == 0 else head_at(frames[n], ref, box))
+            if hx is None:   # 0칸과 못 맞으면 이미 맞춘 같은 동작의 옆 칸과(머리가 평상 자리에 있다) — 곽가 마법 10칸
+                for m in sorted(done, key=lambda m: abs(m - n)):
+                    if m and isinstance(done[m], int) and want.get(m) == want[n] and abs(m - n) <= 3:
+                        hx = head_at(frames[n], frames[m], box)
+                        if hx is not None:
+                            break
+            if hx is None:
+                done[n] = "못 찾음"
+                continue
+            target = CELL_W / 2 if want[n] == "가운데" else hx_ref
+            dx = round(target - hx)
+            moved = move_cell(frames[n], dx)
+            if want[n] == "가운데":   # 칸 끝에 닿은 무기는 IN_PULL px 안에서 안쪽으로 더 — 머리는 가운데에서 그만큼만 비킨다(관우 피격 언월도)
+                for _ in range(IN_PULL):
+                    xs = np.nonzero((body_alpha(moved) > 24).any(0))[0]
+                    step = -1 if xs.max() >= CELL_W - 1 else 1 if xs.min() <= 0 else 0
+                    if not step or (xs.max() >= CELL_W - 1 and xs.min() <= 0):
+                        break
+                    dx += step
+                    moved = move_cell(frames[n], dx)
+            frames[n] = moved
+            done[n] = dx
+            if n == 0:   # 0칸이 옮겨졌다 — 본 · 「평상」 자리도 따라간다
+                ref, box = frames[0], (box[0] + dx, box[1], box[2] + dx, box[3])
+                hx_ref += dx
+        report["cast_head"] = done
     hx0 = head_x(body_alpha(frames[0]))
-    if name in SKIN_CAST_HEAD.get(sid, set()):
-        cast = {}
-        for n in (10, 11, 12, 13):
-            dx = round(hx0 - head_x(body_alpha(frames[n])))
-            xs = np.nonzero((frames[n][..., 3] > 24).any(0))[0]
-            cast[n] = dx if EDGE_ROOM <= xs.min() + dx and xs.max() + dx <= CELL_W - 1 - EDGE_ROOM else 0
-            frames[n] = shift_img(frames[n], cast[n], 0)
-        report["cast_head"] = cast
     # ④ 공격은 머리를 평상 자세의 머리 자리에 — 몸통 중심으로 놓으면 몸을 젖힌 칸에서 사람이 뒤로 밀려 보였다(가후).
     # 세 칸(7 · 8 · 9)이 다 칸 안에 들 때만 — 하나라도 칸 밖으로 나가면(관우 · 마초의 넓은 마지막 칸) 그 장수는 그대로 둔다
     moves = {}
@@ -1160,7 +1285,7 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
             return
         moves[n] = dx
     for n, dx in moves.items():
-        frames[n] = shift_img(frames[n], dx, 0)
+        frames[n] = move_cell(frames[n], dx)
     report["head_anchor"] = moves
 
 
@@ -1192,7 +1317,7 @@ def summary(rep: dict) -> str:
         out.append("다시 뜬 자세 " + " · ".join(f"{k}칸({v})" for k, v in rep["repose"].items()))
     if rep.get("head_anchor"):
         out.append(f"머리 맞춤 {rep['head_anchor']}")
-    for k, t in (("cast_head", "마법 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움")):
+    for k, t in (("cast_head", "표 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움")):
         if rep.get(k):
             out.append(f"{t} {rep[k]}")
     return "; ".join(out)
