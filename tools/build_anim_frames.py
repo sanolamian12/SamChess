@@ -78,6 +78,7 @@ SKIN = False
 ATK_SPECIAL = "(전용)"
 # 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
 CHROMA_TOL = (90, 50)
+PART_SHARE = 0.3    # 의상 칸 가르기 — 덩어리가 그 칸에 이만큼 넘게 들어야 그 칸이 조각을 갖는다
 
 CELL = 240          # 굽는 해상도(지금 시트와 같은 칸) — 마지막에 110으로 줄인다
 SIZE = 110
@@ -329,7 +330,7 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
     mx = rgb.max(-1)
     border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(int)
     bmed = np.median(border, 0)
-    if bmed[0] > 170 and bmed[2] > 170 and bmed[1] < 90:
+    if bmed[0] > 170 and bmed[2] > 170 and bmed[1] < 90 and not SKIN:   # 의상은 아래 빛깔 길로 — 무기와 몸 사이에 갇힌 마젠타까지 지운다(뇌동 공격, 12-28)
         # 마젠타 바탕(2026-12-02 기획자 — 황권 칸14: 검은 머리가 검정 바탕과 함께 지워질까 봐) — 빛깔로 가른다.
         # 「R · B 중 작은 쪽 − G」가 바탕 ~250 · 몸 0 이하로 둘로 갈린다. 검은 외곽선은 0이라 남고, 피(붉은빛)도 B가 낮아 남는다
         key = (np.minimum(rgb[..., 0], rgb[..., 2]).astype(int) - rgb[..., 1]) > 100
@@ -481,6 +482,28 @@ def split_cells(path: Path, rows: int, cols: int, outline: bool = True) -> list[
             im = rgb[ys[r]:ys[r + 1]]
             for c in range(cols):
                 m = (lab > 0) & (home[lab] == c)
+                yy, xx = np.nonzero(m)
+                rgba = np.dstack([im, (m * 255).astype(np.uint8)])
+                cells.append(rgba[yy.min():yy.max() + 1, xx.min():xx.max() + 1])
+            continue
+        if SKIN:
+            # 의상(2026-12-28 기획자 — 마초 공격 첫 칸에 옆 칸 망토 끝이 딸려 왔다): 경계를 넘은 덩어리 조각은 그 덩어리가 주로 사는 칸으로.
+            # 칸마다 「그 칸에 든 몫」이 `PART_SHARE` 넘는 덩어리만 제 칸 안의 조각을 갖고, 몫이 작은 조각은 덩어리의 집(가장 많이 든 칸)이 갖는다 —
+            # 붙어 선 두 사람처럼 양쪽에 크게 걸친 덩어리는 지금처럼 경계에서 자른다
+            lab, n = ndimage.label(band, structure=np.ones((3, 3)))
+            colof = np.zeros(band.shape[1], int)
+            for c in range(cols):
+                colof[xs[c]:xs[c + 1]] = c
+            cnt = np.zeros((n + 1, cols))
+            for c in range(cols):
+                cnt[:, c] = np.bincount(lab[:, xs[c]:xs[c + 1]].ravel(), minlength=n + 1)
+            share = cnt / np.maximum(cnt.sum(1, keepdims=True), 1)
+            home = cnt.argmax(1)
+            pc = np.broadcast_to(colof, band.shape)
+            im = rgb[ys[r]:ys[r + 1]]
+            for c in range(cols):
+                own = share[lab, pc] >= PART_SHARE
+                m = (lab > 0) & (((pc == c) & own) | ((pc != c) & ~own & (home[lab] == c)))
                 yy, xx = np.nonzero(m)
                 rgba = np.dstack([im, (m * 255).astype(np.uint8)])
                 cells.append(rgba[yy.min():yy.max() + 1, xx.min():xx.max() + 1])
@@ -1016,7 +1039,79 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
                     ^ CELL_FLIP3.get(o["name"], set())):
         frames[n] = mirror_about(frames[n], person(frames[n][..., 3])["cx"])
         report.setdefault("cell_flip", []).append(n)
+    if SKIN:
+        skin_retouch(o, frames, poses, raw, shadow_w, report)
     return np.concatenate(frames, axis=1), report, sorted(set(real), key=list(GRID).index)
+
+
+# ───────────────────────────── 의상 손질 (2026-12-28 기획자) ─────────────────────────────
+
+POSE_CELLS = {0: 0, 4: 1, 9: 2, 14: 4}   # 시트 칸 번호 → 지금 다섯 자세의 자리
+EDGE_HIT = 3        # 지금 자세가 240 칸 가장자리에 이만큼 넘게 닿았으면 잘린 것
+EDGE_ROOM = 6       # 머리 맞춤으로 옮긴 칸이 칸 가장자리에서 이만큼은 떨어져야 한다 — 닿으면 넓은 칸(관우 · 마초)이라 옮기지 않는다
+
+
+def head_x(alpha: np.ndarray) -> float:
+    """머리 가로 중심 — 몸통(가는 무기를 뺀 것)의 위쪽 30% 띠."""
+    c = core_of(alpha)
+    ys, _ = np.nonzero(c)
+    top, h = int(ys.min()), int(ys.max() - ys.min() + 1)
+    return float(np.nonzero(c[top:top + max(1, int(h * 0.3))])[1].mean())
+
+
+def outfit_source(name: str) -> Path | None:
+    """의상 시트의 원본 그림(`{폴더}/원본` → `반영됨`) — 이름 앞말(`고백신_`)과 다시 받은 번호(`장료4`)를 걷고 찾는다."""
+    base = SRC.parent.parent
+    for d in (base / "원본", base / "반영됨"):
+        for p in sorted(d.glob("*")) if d.exists() else []:
+            if p.suffix.lower().lstrip(".") in EXTS and p.stem.split("_")[-1].rstrip("0123456789") == name:
+                return p
+    return None
+
+
+def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw: list[np.ndarray], shadow_w: float, report: dict) -> None:
+    name = o["name"]
+    # ① 잘린 지금 자세 — 의상 시트(240 칸)가 휘두른 궤적 · 무기 끝을 잘랐다(감녕 공격). 의상 원본에서 그 자세를 다시 떠 넓은 칸에 놓는다
+    src = None
+    for n, k in POSE_CELLS.items():
+        if frames[n] is not poses[k]:   # 받은 그림이 이 칸을 대신했다(전용 공격의 셋째 칸)
+            continue
+        a = raw[k][..., 3]
+        sq = a[HEAD:HEAD + CELL, SIDE:SIDE + CELL] > 24
+        if max(sq[:, 0].sum(), sq[:, -1].sum(), sq[0].sum()) <= EDGE_HIT:
+            continue
+        if src is None:
+            path = outfit_source(name)
+            if path is None:
+                report.setdefault("repose", {})[n] = "의상 원본 없음"
+                break
+            src = split_cells(path, 1, 5, outline=False)
+            if len(src) != 5:
+                report.setdefault("repose", {})[n] = f"의상 원본 칸 {len(src)}개"
+                break
+        base = person(a)
+        foot = float(np.nonzero(body_of(a).any(1))[0].max())
+        rec: dict = {}
+        f = place(src[k], base["h"] / person(src[k][..., 3])["h"], base["cx"], foot, rec,
+                  measure(body_of(a))[1], shadow_w)
+        if poses[k] is not raw[k]:   # `TURN`의 「기준」으로 돌린 자세
+            f = mirror_about(f, person(body_alpha(f))["cx"])
+        frames[n] = f
+        report.setdefault("repose", {})[n] = rec.get("lost", 0)
+    # ② 공격은 머리를 평상 자세의 머리 자리에 — 몸통 중심으로 놓으면 몸을 젖힌 칸에서 사람이 뒤로 밀려 보였다(가후).
+    # 세 칸(7 · 8 · 9)이 다 칸 안에 들 때만 — 하나라도 칸 밖으로 나가면(관우 · 마초의 넓은 마지막 칸) 그 장수는 그대로 둔다
+    hx0 = head_x(body_alpha(frames[0]))
+    moves = {}
+    for n in (7, 8, 9):
+        dx = round(hx0 - head_x(body_alpha(frames[n])))
+        xs = np.nonzero((frames[n][..., 3] > 24).any(0))[0]
+        if xs.min() + dx < EDGE_ROOM or xs.max() + dx > CELL_W - 1 - EDGE_ROOM or xs.min() == 0 or xs.max() == CELL_W - 1:
+            report["head_anchor"] = f"칸 밖 — 그대로({n}칸)"
+            return
+        moves[n] = dx
+    for n, dx in moves.items():
+        frames[n] = shift_img(frames[n], dx, 0)
+    report["head_anchor"] = moves
 
 
 def summary(rep: dict) -> str:
@@ -1043,6 +1138,10 @@ def summary(rep: dict) -> str:
         out.append("8 ↔ 9")
     if rep.get("cell_flip"):
         out.append("칸 뒤집음 " + " · ".join(map(str, rep["cell_flip"])))
+    if rep.get("repose"):
+        out.append("다시 뜬 자세 " + " · ".join(f"{k}칸({v})" for k, v in rep["repose"].items()))
+    if rep.get("head_anchor"):
+        out.append(f"머리 맞춤 {rep['head_anchor']}")
     return "; ".join(out)
 
 
