@@ -22,8 +22,10 @@ import type { MetaResult, PlayerProfile, ReasonParams, RosterPick } from './type
 
 /** 전공 값 = 장터 금화 값 × 10 — 탕약 10 · 손자병법서 100 (제안, 기획자 확인 전) */
 export const CAMP_PRICE_PER_GOLD = 10;
-/** 한 판 이기면 받는 전공 — 배수진은 넘긴 Wave 수 그대로다 (제안) */
+/** 한 판 이기면 받는 전공 (제안) */
 export const MERIT_PER_WIN = 10;
+/** 배수진 — 넘긴 Wave마다 받는 전공. 한 판이 길어 1에서 올렸다 (12-28 기획자) */
+export const MERIT_PER_WAVE = 5;
 /** 하루에 얻는 전공의 상한 — 날은 `gameDay`(UTC). 스무 판 (12-27 기획자) */
 export const MERIT_DAILY_CAP = 200;
 /** 보관함 칸 — 건물 레벨이 없으니 하나로 못박는다. 쌓아 두지 말고 빨리 쓰게 (12-27 기획자) */

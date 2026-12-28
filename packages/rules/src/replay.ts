@@ -65,6 +65,11 @@ export interface ReplayInput {
   wire?: boolean;
   /** 판의 설정을 통째로 — 자리가 정해진 판(옛 전장). 있으면 명단 · 배치 · 방침 칸은 안 본다 */
   config?: BattleConfig;
+  /**
+   * 여러 판을 잇는 판(배수진, `waves.ts`) — 첫 판을 여는 것과, 끝난 판에서 다음 판을 내는 것(끝이면 `null`). 있으면 명단 · 배치 칸은 열쇠로만 쓴다.
+   * 의도는 Wave를 넘어 한 줄로 이어 적는다
+   */
+  chain?: { open: () => BattleState; next: (ended: BattleState) => BattleState | null };
   /** 사람이 낸 의도. 순서 그대로 — 로컬 전투에서 실제로 눌린 순서다 */
   humanIntents: readonly Intent[];
 }
@@ -105,6 +110,7 @@ export function replayPrefix(input: ReplayInput): ReplayResult {
  * 이것을 불러야 재생과 같은 판이 선다(`@samchess/meta`의 `aiBattleState`).
  */
 export function openReplay(input: Omit<ReplayInput, 'humanIntents'>): BattleState {
+  if (input.chain) return input.chain.open();
   if (input.config) return createBattle(input.config);
   const { matchId, mode, scenario, seed, humanSide, rosters, deploy, aiDeploy, aiPolicy, aiStyle, wire } = input;
   const style = aiStyle ?? (aiPolicy?.auto ? gameAiStyleFor(seed) : undefined);
@@ -209,6 +215,11 @@ function drive(input: ReplayInput, stopWhenOut: boolean): ReplayResult {
   let idx = resume ? resume.used : 0;
   for (let step = resume ? resume.steps : 0; step < MAX_STEPS; step++) {
     if (state.phase === 'finished') {
+      const next = input.chain?.next(state);
+      if (next) {
+        state = next;
+        continue;
+      }
       if (idx !== humanIntents.length) return { ok: false, reason: '쓰지 않은 의도가 남았다' };
       return { ok: true, state };
     }

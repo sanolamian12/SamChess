@@ -161,6 +161,11 @@ function checkRosterSize(config: BattleConfig, side: Side, size: number): void {
     if (size < 1 || size > MAX_BANDITS) throw new Error(`${side} 편성 ${size}명 — 도적떼 방어전은 1~${MAX_BANDITS}명이다`);
     return;
   }
+  // 배수진 — 처음은 3 ~ 5명이지만(계정 쪽이 본다) Wave를 넘기며 줄어든 부대로도 선다
+  if (config.scenario === 'waves') {
+    if (size < 1 || size > SQUAD_MAX) throw new Error(`${side} 편성 ${size}명 — 배수진은 1~${SQUAD_MAX}명이다`);
+    return;
+  }
   // 튜토리얼 · 옛 전장 — 기물이 종류당 하나라 여섯이 끝이다(옛 전장은 다섯이 선 편에 내 장수가 여섯째로 든다, 2026-12-27)
   if (config.scenario === 'tutorial') {
     if (size < 1 || size > PIECES.length) throw new Error(`${side} 편성 ${size}명 — 튜토리얼은 1~${PIECES.length}명이다`);

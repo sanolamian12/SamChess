@@ -340,7 +340,8 @@ export function orientDeploy(
  */
 export function supplyDepotOf(state: Pick<BattleState, 'scenario' | 'boardSize'>, side: Side): Vec2 | null {
   // 도적떼 방어전의 목표는 성채다(§5.11). 튜토리얼 판에도 군량고는 없다 — 기본 1이 말로만 알린다
-  if (state.scenario === 'raid' || state.scenario === 'tutorial') return null;
+  // 배수진(12-28) — 물러날 곳이 없는 진이라 빼앗고 빼앗길 군량고도 없다
+  if (state.scenario === 'raid' || state.scenario === 'tutorial' || state.scenario === 'waves') return null;
   // 수성전 — 수비군(북군)의 군량고 자리에는 성채가 선다. 공격자는 King으로만 이긴다(§8.8)
   if (state.scenario === 'siege' && side === SIEGE_DEFENDER) return null;
   return { x: Math.floor(state.boardSize.x / 2), y: side === 'P1' ? state.boardSize.y - 1 : 0 };
@@ -503,6 +504,14 @@ export function checkEnd(state: BattleState, events: BattleEvent[]): void {
     const captured = alive.some((u) => u.piece === 'King') && alive.every((u) =>
       !!u.control && u.control.uses === null && state.units[u.control.by]?.side === other(side));
     const kingDown = mine.some((u) => u.piece === 'King' && !u.alive) || captured;
+    // 배수진의 적은 모두 쓰러뜨려야 넘긴다 — King이 쓰러져도 남은 적이 싸우고, 영구히 넘어온 적(삼고초려)은 쓰러뜨린 것으로 친다
+    if (state.scenario === 'waves' && side === 'P2') {
+      if (alive.every((u) => u.control?.uses === null && state.units[u.control.by]?.side === 'P1')) {
+        endBattle(state, 'P1', 'wipeOut', events);
+        return;
+      }
+      continue;
+    }
     const wipedOut = alive.length === 0;
     if (kingDown || wipedOut) {
       endBattle(state, other(side), kingDown ? 'kingDown' : 'wipeOut', events);
@@ -564,6 +573,9 @@ export function checkTimeLimit(state: BattleState, events: BattleEvent[]): void 
   if (state.phase === 'finished' || state.time < FORMULA.drawTimeLimit) return;
   // 수성전 — 60일을 버티면 수비 승이다. HP 합을 견주지 않는다 (§8.8 「단계 6에서 정한 것」)
   if (state.scenario === 'siege') { endBattle(state, SIEGE_DEFENDER, 'timeLimit', events); return; }
+
+  // 배수진 — 60일 안에 못 넘기면 그 Wave에서 끝난다
+  if (state.scenario === 'waves') { endBattle(state, 'P2', 'timeLimit', events); return; }
 
   const total = (side: Side): number =>
     unitsOf(state, side).filter((u) => u.alive).reduce((sum, u) => sum + u.hp, 0);
