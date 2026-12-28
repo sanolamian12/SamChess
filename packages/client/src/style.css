@@ -4002,16 +4002,6 @@ button.mkt-pack.mkt-offer:is([data-sold], [data-held]) { cursor: default; opacit
 .gold-cel-perks .mkt-offer-perk { color: #f6ecd2; }
 .gold-cel-perks .mkt-offer-perk > i { color: #e3cfa4; }
 .gold-cel-perks .mkt-offer-perk[data-field="farmActive"] > b { color: #7fe0b4; }
-/* 지정권으로 장수 고르기 — 네 칸 × 두 줄, 쪽 넘김은 꺾쇠 */
-.mkt-pick { width: min(92%, 34rem); }
-.mkt-pick-list { position: relative; margin: 1.1rem 0; }
-.mkt-pick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }   /* 휴대폰 폭에서 이름이 들도록 셋 (2026-12-20 몽골어 확인) */
-.mkt-pick-cell {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 0; padding: .3rem .2rem;
-  border: 1px solid #3a2c1e40; border-radius: .4rem; background: #fff7e633; cursor: pointer;
-}
-.mkt-pick-name { max-width: 100%; min-height: 2.5em; font-size: .9rem; font-weight: 700; line-height: 1.25; color: #f3e3c3; text-align: center; overflow-wrap: anywhere; }
-.mkt-pick-owned { position: absolute; top: .2rem; right: .2rem; font-size: .9rem; font-weight: 800; color: #2f7f6e; }
 /* 카드 바탕 = 대자보 종이 한 장(`ui/panel-board-paper.png` ← `assets/icons/ui/대자보 패널.jpg`, 960×1305 — 컬렉션 목록 판 · 우편과 같은 그림,
    2026-11-13 기획자). 카드는 거의 정사각이라 통째로 늘리면 찢긴 끝이 늘어진다 — 덱 목록(`.cfx-pop`)처럼 9분할로 귀퉁이(핀 구멍)와
    가장자리는 두고 가운데만 늘린다. 종이 바깥의 투명 띠 · 찢긴 끝을 피해 안쪽 여백을 둔다 */

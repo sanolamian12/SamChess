@@ -1,19 +1,18 @@
 /**
- * **시즌 패스 「출정록」 — 칸 스물 · 받기 · 사기 · 지정권** (2026-12-26, 수익 모델 트랙 ⑥ — 결정 17 · 34, `Design/시즌패스_기획.html` §4).
+ * **시즌 패스 「출정록」 — 칸 스물 · 받기 · 사기** (2026-12-26, 수익 모델 트랙 ⑥ — 결정 17 · 34, `Design/시즌패스_기획.html` §4).
  *
  * 점수(`passScore.ts`)가 칸에 닿으면 무료 길 · 유료 길의 보상을 **한 칸씩** 받는다(2026-12-28 기획자 — 한꺼번에 받는 길을 걷었다). 유료 길은
  * 패스를 산 사람만이고, 점수는 사기 전에도 쌓인다. **시즌이 닫히면 안 받은 무료 칸은 사라지고, 산 사람의 유료 칸은 우편으로 간다**(`closePass`, 결정 35).
  *
  * **자리가 없으면 받기를 미룬다** — 보관함이 찼으면 아이템 칸, 궁궐이 만석이면 새 장수 칸. 받은 것으로 적지 않으므로 비우고 다시 누르면 된다.
  *
- * **카드 칸의 장수도 시즌마다 정해져 있다**(2026-12-28 기획자 — 고르는 지정권을 안 준다, `seasonCards`). 계정에 남은 지정권(`passTickets`)은
- * 권에 적힌 시즌의 명단에서 고르고, 의상은 **권의 시즌이 지금 열린 시즌일 때만** 연다(결정 18).
+ * **카드 칸의 장수도 시즌마다 정해져 있다**(2026-12-28 기획자, `seasonCards`) — 고르는 지정권은 걷었다(결정 40 · 41).
  *
  * **무작위는 없다**(결정 34 · 35) — 끝 칸도 유료 전투 아이템 넷도 시즌마다 정해져 있다. 순수 함수다 — 시각은 서버가 넣는다.
  */
 import { ITEMS, equipmentById, officerById, seasonItemOf } from '@samchess/data';
 import type { ItemData, SeasonItemTier } from '@samchess/data';
-import type { Grade, OfficerId } from '@samchess/rules';
+import type { OfficerId } from '@samchess/rules';
 import { grainCap } from './city.ts';
 import type { MailReward } from './mail.ts';
 import { marketCapacity, marketOwnedCount, putInStore } from './market.ts';
@@ -23,7 +22,7 @@ import { rejectWith } from './reject.ts';
 import { ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, VALENTINE_FREE_C, VALENTINE_PAID_B, eraTurn, seasonAt, seasonById } from './season.ts';
 import type { Season } from './season.ts';
 import { passAt, passOwed } from './passScore.ts';
-import type { MetaResult, PassState, PassTicket, PlayerProfile, ReasonParams } from './types.ts';
+import type { MetaResult, PassState, PlayerProfile, ReasonParams } from './types.ts';
 
 /** 금화로 사는 값 — 달러 값은 상품 표(`payment.ts`의 `pass`) */
 export const PASS_GOLD = 130;
@@ -262,35 +261,6 @@ export function closePass(profile: PlayerProfile, nowMs: number): { profile: Pla
   };
 }
 
-// ── 지정권 ───────────────────────────────────────────────────
-
-/** 그 권으로 고를 수 있는 장수 — 권에 적힌 시즌의 시대 명단 */
-export function passTicketTargets(ticket: PassTicket): readonly OfficerId[] {
-  const season = seasonById(ticket.season);
-  return season ? ERA_ROSTERS[season.era][ticket.grade as Exclude<Grade, 'E'>] ?? [] : [];
-}
-
-const ticketIndex = (profile: PlayerProfile, t: PassTicket): number =>
-  (profile.passTickets ?? []).findIndex((x) => x.season === t.season && x.grade === t.grade);
-
-export function canPickPassCard(profile: PlayerProfile, ticket: PassTicket, officer: OfficerId): MetaResult {
-  if (ticketIndex(profile, ticket) < 0) return fail('지정권이 없습니다', 'pick.noTicket');
-  if (!passTicketTargets(ticket).includes(officer)) return fail('그 시대의 명단에 없는 장수입니다', 'pass.notInRoster');
-  if (noSeat(profile, officer)) return fail('궁궐이 가득 찼습니다 — 이미 거느린 장수만 고를 수 있습니다', 'officer.noSeat');
-  return { ok: true };
-}
-
-/** 지정권 하나를 쓰고 그 장수의 카드 한 장 */
-export function pickPassCard(profile: PlayerProfile, ticket: PassTicket, officer: OfficerId, nowMs: number): PlayerProfile {
-  const ok = canPickPassCard(profile, ticket, officer);
-  if (!ok.ok) rejectWith(ok);
-  const left = (profile.passTickets ?? []).filter((_, i) => i !== ticketIndex(profile, ticket));
-  const { passTickets: _old, ...rest } = profile;
-  const paid: PlayerProfile = left.length > 0 ? { ...rest, passTickets: left } : rest;
-  // 의상은 권의 시즌이 **지금** 열려 있을 때만 — 다른 시즌에 쓰면 그 시즌의 옷도 안 연다
-  return gainCard(paid, officer, 1, seasonAt(nowMs)?.id === ticket.season ? nowMs : null);
-}
-
 // ── 장부의 짝 — 칸이 약속한 양과 실제로 늘어난 양 (지급 대조) ──────
 
 /** 장부 줄의 `ref` — `pass:{시즌}:{칸,칸…}:{free|paid}`. 산 순간 받은 칸이 없으면 칸 자리가 비어 있다 */
@@ -323,7 +293,7 @@ export function passGrantActual(delta: Readonly<Record<string, number>>): Record
   for (const [k, n] of Object.entries(delta)) {
     const g = k.split('.')[0]!;
     const key = g === 'pool' || g === 'surplus' ? 'cards' : g;
-    if (!['gold', 'materials', 'wire', 'market', 'ticket', 'cards'].includes(key)) continue;
+    if (!['gold', 'materials', 'wire', 'market', 'cards'].includes(key)) continue;
     out[key] = (out[key] ?? 0) + n;
     if (out[key] === 0) delete out[key];
   }

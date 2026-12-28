@@ -5,7 +5,7 @@
  *
  * 순수 회귀(`meta/test/pass.test.ts`)가 못 보는 것 — **동시에 온 요청**이다. 같은 칸 받기 다섯 · 금화로 사기 다섯 · 달러 결제 둘을 한꺼번에 보내
  * 한 번씩만 되는지 본다. 막는 것은 `mutateProfile()`의 행 잠금 안에서 도는 규칙(`pass.claimed` · `pass.owned`)이다.
- * 그 밖에: 저장(`PUT`)으로 점수를 못 올린다 · 지정권 · 의상 · 장부의 짝(`ref`)과 지급 대조 · 낱개 추적표의 출처 · 관리자 계정 상세.
+ * 그 밖에: 저장(`PUT`)으로 점수를 못 올린다 · 의상 · 장부의 짝(`ref`)과 지급 대조 · 낱개 추적표의 출처 · 관리자 계정 상세.
  *
  * 첫 시즌이 2027-04-04라 **이 프로세스 안에서만** 시즌을 어제부터 연 것으로 친다(`SEASON_TUNING`). 끝나면 계정 · 주문을 지운다.
  */
@@ -13,7 +13,7 @@ import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import {
-  ERA_ROSTERS, PASS_GOLD, SEASON_TUNING, createProfile, freshPass, passSlotPoints, seasonById,
+  PASS_GOLD, SEASON_TUNING, createProfile, freshPass, passSlotPoints, seasonById,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { samchessEnv } from '../src/environment.ts';
@@ -75,7 +75,7 @@ const codes = (rs: { status: number; body: Record<string, unknown> }[]) => rs.ma
 /** 넉넉한 도시 + 끝까지 찬 점수 */
 const rich = (): PlayerProfile => {
   const p = createProfile(`스모크출정${randomUUID().slice(0, 6)}`, 31);
-  return { ...p, gold: 1000, cityLevel: 9, buildings: { ...p.buildings, palace: 5, market: 5 }, pass: { ...freshPass(ID), points: FULL }, passTickets: [{ season: ID, grade: 'S' }] };
+  return { ...p, gold: 1000, cityLevel: 9, buildings: { ...p.buildings, palace: 5, market: 5 }, pass: { ...freshPass(ID), points: FULL } };
 };
 
 const made: string[] = [];
@@ -109,21 +109,11 @@ try {
   ok('금화로 사기 다섯을 동시에 → 하나만 · 금화 −130 한 번 · 유료 칸은 하나씩 · 끝 칸 장수와 의상');
 
   // ── 저장으로 우기기 ──
-  const put = await call('PUT', '/profile', a.token, { ...p1, pass: { ...p1.pass!, free: [], points: 99_999 }, passTickets: Array(9).fill({ season: ID, grade: 'S' }) });
+  const put = await call('PUT', '/profile', a.token, { ...p1, pass: { ...p1.pass!, free: [], points: 99_999 } });
   assert.equal(put.status, 200, JSON.stringify(put.body).slice(0, 200));
   const kept = await stored(a.uid);
-  assert.deepEqual([kept.pass, kept.passTickets], [p1.pass, p1.passTickets]);
-  ok('저장(PUT)으로 점수 · 받은 칸 · 지정권을 못 고친다');
-
-  // ── 지정권 ──
-  const who = ERA_ROSTERS[S.era].S.find((o) => o !== S.finale)!;
-  const pick = { season: ID, grade: 'S', officer: who };
-  assert.equal((await call('POST', '/pass/pick', a.token, { season: ID, grade: 'S', officer: ERA_ROSTERS[1].S[0] })).body['code'], 'pass.notInRoster');
-  const picks = await Promise.all([1, 2, 3].map(() => call('POST', '/pass/pick', a.token, pick)));
-  assert.deepEqual(codes(picks), ['ok', 'pick.noTicket', 'pick.noTicket'].sort());
-  const p2 = await stored(a.uid);
-  assert.ok(p2.roster[who] && p2.skins?.owned[who]?.includes('samguk'));
-  ok('지정권 하나를 동시에 셋이 → 하나만 · 다른 시대의 장수는 거절');
+  assert.deepEqual(kept.pass, p1.pass);
+  ok('저장(PUT)으로 점수 · 받은 칸을 못 고친다');
 
   // ── 장부 · 대조 · 추적표 · 관리자 ──
   const grants = (await grantsOfAccount(pool, a.uid)).filter((g) => g.kind === 'pass');
@@ -135,7 +125,7 @@ try {
   const bad = (await pool.query('select kind, key from anomalies where uid = $1', [a.uid])).rows;
   assert.deepEqual(bad, [], '이상 징후 없음');
   const admin = (await readUser(a.uid))!.pass!;
-  assert.deepEqual([admin.season, admin.open, admin.reached, admin.paid.length, admin.tickets.length], [ID, true, 20, 3, 0]);
+  assert.deepEqual([admin.season, admin.open, admin.reached, admin.paid.length], [ID, true, 20, 3]);
   assert.equal(readSeasons(Date.now()).current?.id, ID);
   ok('장부의 짝 · 지급 대조 맞음 · 아이템의 출처는 출정록 · 이상 징후 없음 · 관리자 계정 상세');
 

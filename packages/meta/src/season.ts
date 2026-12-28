@@ -110,7 +110,7 @@ function finaleOf(year: number, slot: number, era: EraNo): OfficerId {
 }
 
 export interface Season {
-  /** `{여는 해}-{갈래}` — 계정 · 장부 · 지정권에 남는 이름. 바꾸지 않는다 */
+  /** `{여는 해}-{갈래}` — 계정 · 장부에 남는 이름. 바꾸지 않는다 */
   id: string;
   year: number;
   slot: number;

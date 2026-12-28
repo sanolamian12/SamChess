@@ -192,11 +192,10 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   if (stipend) profile.stipend = stipend;
   const packs = readPacks(raw.packs);
   if (packs) profile.packs = packs;
-  // 출정록 · 시대 카드 지정권 · 의상(2026-12-26, `pass.ts`) — **여기 없으면 읽을 때마다 버려져** 산 패스가 사라지고 받은 칸을 또 받는다
+  // 출정록 · 의상(2026-12-26, `pass.ts`) — **여기 없으면 읽을 때마다 버려져** 산 패스가 사라지고 받은 칸을 또 받는다
   const pass = readPass(raw.pass);
   if (pass) profile.pass = pass;
-  const passTickets = readPassTickets(raw.passTickets);
-  if (passTickets.length > 0) profile.passTickets = passTickets;
+  // 옛 시대 카드 지정권(`passTickets`)은 걷었다(2026-12-28, 배포 전) — 남아 있으면 여기서 버려진다
   const skins = readSkins(raw.skins);
   if (skins) profile.skins = skins;
   const tour = readGrownTour(raw.grownTour);
@@ -1129,13 +1128,6 @@ function readPass(raw: unknown): PlayerProfile['pass'] {
     ...(count(r.boughtAt) > 0 ? { boughtAt: count(r.boughtAt) } : {}),
     ...(r.closed === true ? { closed: true as const } : {}),
   };
-}
-
-function readPassTickets(raw: unknown): NonNullable<PlayerProfile['passTickets']> {
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((t: { season?: unknown; grade?: unknown } | null) =>
-    (typeof t?.season === 'string' && SEASON_ID.test(t.season) && (['S', 'A', 'B', 'C', 'D'] as unknown[]).includes(t.grade)
-      ? [{ season: t.season, grade: t.grade as Grade }] : []));
 }
 
 /** 연 의상 — 아는 장수 · 아는 갈래만 */

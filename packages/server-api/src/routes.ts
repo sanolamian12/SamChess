@@ -50,7 +50,7 @@ import { registerPayRoutes } from './pay/routes.ts';
 import { clearOpenOrders } from './pay/openOrders.ts';
 import { activeProvider } from './pay/config.ts';
 import { PASS_TRACKS, STARTER_ORDER_HOLD_MINUTES } from '@samchess/meta';
-import type { PassTicket, PassTrack } from '@samchess/meta';
+import type { PassTrack } from '@samchess/meta';
 import { applyPassAction } from './profileStore.ts';
 import { sendPassClose } from './passCloseMail.ts';
 import { scoreHeldNow } from './passHeld.ts';
@@ -732,16 +732,6 @@ export function registerRoutes(app: FastifyInstance): void {
       }));
     }
     return passRoute(user.uid, { kind: 'buy' }, reply);
-  });
-
-  /** 시대 카드 지정권 쓰기 — `{season, grade, officer}`. 시즌이 지나도 그 시즌의 명단에서 고른다. 판정은 `canPickPassCard()` */
-  app.post('/pass/pick', async (req, reply) => {
-    const user = await verifyToken(req.headers.authorization);
-    if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (req.body ?? {}) as Partial<{ season: unknown; grade: unknown; officer: unknown }>;
-    if (typeof b.season !== 'string' || typeof b.grade !== 'string' || typeof b.officer !== 'string') return reply.code(400).send({ error: 'invalid body' });
-    const ticket = { season: b.season, grade: b.grade } as PassTicket;
-    return passRoute(user.uid, { kind: 'pick', ticket, officer: b.officer as OfficerId }, reply);
   });
 
   /**

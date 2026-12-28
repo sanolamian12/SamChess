@@ -37,18 +37,17 @@ import type { Adjustment } from './admin.ts';
  * | `collection` | `collection.{컬렉션}` — 채운 칸 수 |
  * | `surplus` | 잉여 카드 수 (2026-11-24) |
  * | `wire` | 가진 철조망 수 (2026-12-14) |
- * | `ticket` | `ticket.{시즌}/{등급}`(출정록, 2026-12-26) |
  * | `pass` | `pass.{시즌}` — 출정록 패스를 샀으면 1 (2026-12-26) |
  * | `merit` · `camp` | 중원의 전공 · `camp.{아이템}` — 군막 보관함 (2026-12-27, `camp.ts`) |
  * | `record` | `record.{갈래}/{모드}` — 계정 전적의 **승점**(랭킹의 정렬 값, 2026-11-12 — 저장 하나로 위조할 수 있었다) |
  */
 export type LedgerGroup =
   | 'gold' | 'grain' | 'materials' | 'cityLevel'
-  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset' | 'ticket' | 'pass' | 'merit' | 'camp';
+  | 'cards' | 'pool' | 'level' | 'buildings' | 'market' | 'forge' | 'collection' | 'record' | 'surplus' | 'wire' | 'reset' | 'pass' | 'merit' | 'camp';
 
 export const LEDGER_GROUPS: readonly LedgerGroup[] = [
   'gold', 'grain', 'materials', 'cityLevel',
-  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset', 'ticket', 'pass', 'merit', 'camp',
+  'cards', 'pool', 'level', 'buildings', 'market', 'forge', 'collection', 'record', 'surplus', 'wire', 'reset', 'pass', 'merit', 'camp',
 ];
 
 /** 감시하는 값 — 평평한 표. 0인 칸은 없다(없는 것과 0을 같게 본다) */
@@ -75,8 +74,7 @@ export function ledgerValues(p: PlayerProfile): LedgerValues {
   // 무료 연구 초기화(2026-12-18) — 우편 · 관리자 지급으로만 는다
   put('reset.academy', p.freeResets?.academy);
   put('reset.forge', p.freeResets?.forge);
-  // 시대 카드 지정권 · 산 패스(2026-12-26, `pass.ts`)
-  for (const t of p.passTickets ?? []) put(`ticket.${t.season}/${t.grade}`, 1);
+  // 산 패스(2026-12-26, `pass.ts`)
   if (p.pass?.boughtAt !== undefined) put(`pass.${p.pass.season}`, 1);
   for (const [id, n] of Object.entries(p.cards ?? {})) put(`cards.${id}`, n);
   for (const [id, inst] of Object.entries(p.roster ?? {})) {
@@ -125,8 +123,8 @@ export const increasedGroups = (delta: Readonly<Record<string, number>>): Set<Le
 
 /** 전투가 주는 것 — 군량 · 재료 · 카드(처음 받은 장수는 풀에 든다 · Lv9 장수의 카드는 잉여 카드) · 이긴 판의 승점. **금화는 없다** */
 const BATTLE: readonly LedgerGroup[] = ['grain', 'materials', 'cards', 'pool', 'record', 'surplus'];
-/** 출정록의 칸이 주는 것 — 군량 MAX · 자재 · 철조망 · 아이템 · 지정권 · 카드(처음이면 풀, Lv9면 잉여) (2026-12-26, `pass.ts`) */
-const PASS_SLOT: readonly LedgerGroup[] = ['grain', 'materials', 'wire', 'market', 'ticket', 'cards', 'pool', 'surplus'];
+/** 출정록의 칸이 주는 것 — 군량 MAX · 자재 · 철조망 · 아이템 · 카드(처음이면 풀, Lv9면 잉여) (2026-12-26, `pass.ts`) */
+const PASS_SLOT: readonly LedgerGroup[] = ['grain', 'materials', 'wire', 'market', 'cards', 'pool', 'surplus'];
 /** 결제 확정이 늘리는 것 — 금화(꾸러미 · 녹봉 · 스타트업 패키지) · 자재 · 장수(패키지) · 군량(녹봉을 산 순간 상한까지, 결정 32) · 패스와 그 순간 닿은 유료 칸 */
 const PAY: readonly LedgerGroup[] = ['gold', 'pass', ...PASS_SLOT];
 
@@ -146,8 +144,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'PUT /profile': [],
   'DELETE /profile': [],
   // 핑 — 녹봉 매일 금화 우편의 날을 적는다(2026-12-20, `stipendMail.ts`). 금화는 우편 받기에서 늘어 여기는 못 늘린다.
-  // 닫힌 시즌의 못 받은 유료 칸 가운데 지정권만 곧장 넣는다(2026-12-26, `passCloseMail.ts` — 나머지는 우편)
-  'POST /presence': ['ticket'],
+  // 닫힌 시즌의 못 받은 유료 칸도 우편으로 간다(2026-12-26, `passCloseMail.ts`)
+  'POST /presence': [],
   'POST /enter': [],
   'POST /leave': [],
   // 대전 — 상대 찾기 · 시작은 군량을 낸다, 정산이 보상을 준다
@@ -201,10 +199,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 요양 — 금화를 내고 부상을 푼다(늘리는 감시 값이 없다) · 철조망 — 금화를 내고 철조망 하나 (2026-12-14)
   'POST /market/cure': [],
   'POST /market/wire': ['wire'],
-  // 출정록(2026-12-26) — 칸 받기 · 금화로 사기(닿은 유료 칸을 함께) · 시대 카드 지정권 쓰기
+  // 출정록(2026-12-26) — 칸 받기 · 금화로 사기(닿은 유료 칸을 함께)
   'POST /pass/claim': PASS_SLOT,
   'POST /pass/buy': ['pass', ...PASS_SLOT],
-  'POST /pass/pick': ['cards', 'pool', 'surplus'],
   'POST /market/item': ['market'],
   'POST /market/items': ['market'],
   // 군막 상점 — 전공을 내고 중원 아이템을 산다. 전공은 싸움터의 정산(`/battle/ai-result`)이 늘린다

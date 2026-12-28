@@ -81,10 +81,10 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
     'ladder',
     // 안내가 보낸 선물(2026-12-17) — `POST /guide/gift`와 우편 받기만 적는다. 지우면 또 받는다
     'guideGifts',
-    // 녹봉 · 개간기 · 매월 채움 · 명장 초빙(2026-12-20) — 정산 · 결제 확정 · 지정권 쓰기만 바꾼다. 우기면 녹봉 · 지정권이 거저 생긴다
+    // 녹봉 · 개간기 · 매월 채움 · 산 패키지(2026-12-20 · 12-27) — 정산 · 결제 확정만 바꾼다. 우기면 녹봉 · 패키지가 거저 생긴다
     'joinedAt', 'refillMonth', 'stipend', 'packs',
-    // 출정록 · 시대 카드 지정권 · 연 의상(2026-12-26) — 우기면 칸 보상 · 산 패스 · 지정권이 거저 생긴다
-    'pass', 'passTickets', 'skins',
+    // 출정록 · 연 의상(2026-12-26) — 우기면 칸 보상 · 산 패스 · 옷이 거저 생긴다
+    'pass', 'skins',
   ];
 
   it('서버 소유 목록이 이것뿐이다 — 늘거나 줄면 여기서 먼저 걸린다', () => {
@@ -112,7 +112,7 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       freeResets: { academy: 1 }, dailyWinDay: '2026-12-18', grownTour: { level: 3, ids: ['palace'] },
       joinedAt: T0, refillMonth: '2026-09', stipend: { until: T0 + 1, passes: 1 }, packs: { packHahu: T0 },
       pass: { season: '2027-samguk', points: 300, day: '2027-04-05', dayPoints: 20, free: [1], paid: [] },
-      passTickets: [{ season: '2027-samguk', grade: 'S' }], skins: { owned: { [who!]: ['samguk'] } },
+      skins: { owned: { [who!]: ['samguk'] } },
     };
     const greedy: PlayerProfile = {
       ...current,
@@ -170,9 +170,9 @@ describe('PUT /profile — 서버 소유 필드는 클라이언트가 못 바꾼
       // 가입을 늦춰 개간기를 늘리고, 매월 채움을 다시 받고, 녹봉을 지어내고, 산 패키지를 지워 또 사려 한다(2026-12-20 · 12-27)
       joinedAt: Date.UTC(2099, 0), refillMonth: '2000-01', stipend: { until: Date.UTC(2099, 0), passes: 9 },
       packs: {},
-      // 점수를 채우고, 받은 칸을 지우고, 패스를 산 척하고, 지정권 · 의상을 지어낸다(2026-12-26)
+      // 점수를 채우고, 받은 칸을 지우고, 패스를 산 척하고, 의상을 지어낸다(2026-12-26)
       pass: { season: '2027-samguk', points: 4000, day: '', dayPoints: 0, free: [], paid: [], boughtAt: 1 },
-      passTickets: Array(9).fill({ season: '2027-samguk', grade: 'S' }), skins: { owned: { [who!]: ['samguk', 'winter'] } },
+      skins: { owned: { [who!]: ['samguk', 'winter'] } },
     };
     const saved = guardServerOwned(greedy, current);
     for (const key of EXPECTED as (keyof PlayerProfile)[]) {

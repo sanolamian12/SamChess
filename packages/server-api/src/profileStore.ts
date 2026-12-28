@@ -29,8 +29,8 @@ import {
   fitCarry, guardServerOwned, migrateProfile, normalizeCityName, refundGrain, sortieGate, spendGrain, starterProfile,
   settleCarried, spawnFirstRaid, syncAiBattle, syncCity, syncRaid, completeTutorial as completeTutorialRules,
 } from '@samchess/meta';
-import { RuleRejected, buyPassWithGold, claimPass, gainCard, passRef, pickPassCard, rejection } from '@samchess/meta';
-import type { PassGot, PassTicket, PassTrack } from '@samchess/meta';
+import { RuleRejected, buyPassWithGold, claimPass, gainCard, passRef, rejection } from '@samchess/meta';
+import type { PassGot, PassTrack } from '@samchess/meta';
 import { setContextRef } from './requestContext.ts';
 import type { Rejection } from '@samchess/meta';
 import type { BattleRewards, GachaFate, GachaPullKind, MarketBasket, PlayerProfile, StatPick, SurplusGrade, TutorialId } from '@samchess/meta';
@@ -496,15 +496,14 @@ export async function exchangeSurplusCards(uid: string, grade: SurplusGrade, see
 
 export type PassAction =
   | { kind: 'claim'; slot: number; track: PassTrack }
-  | { kind: 'buy' }
-  | { kind: 'pick'; ticket: PassTicket; officer: OfficerId };
+  | { kind: 'buy' };
 
 export type PassActionResult =
   | { ok: true; profile: PlayerProfile; got: PassGot[] }
   | ({ ok: false; status: number } & Rejection);
 
 /**
- * 칸 받기 · 금화로 패스 사기 · 지정권 쓰기. 두 번 받기 · 두 번 사기는 행 잠금 안의 규칙이 막는다.
+ * 칸 받기 · 금화로 패스 사기. 두 번 받기 · 두 번 사기는 행 잠금 안의 규칙이 막는다.
  * 장부의 짝(`passRef`)은 받은 칸이 정해지는 이 안에서 적는다 — 지급 대조가 읽는다.
  */
 export async function applyPassAction(uid: string, action: PassAction): Promise<PassActionResult> {
@@ -512,10 +511,6 @@ export async function applyPassAction(uid: string, action: PassAction): Promise<
     if (!profile) return { next: null, value: { ok: false, status: 404, reason: 'no profile' } };
     const now = Date.now();
     try {
-      if (action.kind === 'pick') {
-        const next = pickPassCard(profile, action.ticket, action.officer, now);
-        return { next, value: { ok: true, profile: next, got: [] } };
-      }
       if (action.kind === 'buy') {
         const next = buyPassWithGold(profile, now);
         setContextRef(passRef(next.pass!.season, [], 'paid'));

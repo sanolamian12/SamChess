@@ -1,5 +1,5 @@
 /**
- * 출정록 (2026-12-26, `passScore.ts` · `pass.ts`) — 점수 · 상한 · 카드 칸의 장수 · 칸 받기 · 사기 · 지정권 · 의상 해금 · 되접기 · 장부.
+ * 출정록 (2026-12-26, `passScore.ts` · `pass.ts`) — 점수 · 상한 · 카드 칸의 장수 · 칸 받기 · 사기 · 의상 해금 · 되접기 · 장부.
  * 동시에 두 번 사기 · 받기를 막는 것은 DB의 행 잠금이라 `npm run smoke:pass`가 본다.
  */
 import assert from 'node:assert/strict';
@@ -9,9 +9,9 @@ import { COLLECTIONS, SEASON_ITEMS, itemById, officerById } from '@samchess/data
 import type { OfficerId } from '@samchess/rules';
 import {
   ACTION_SOURCES, ERA_ROSTERS, PASS_BATTLE_ITEMS, PASS_COLLECTION_POINTS, PASS_GOLD, PASS_POINTS, PASS_SLOTS, SERVER_OWNED_FIELDS,
-  addCard, applyBattleResult, claimMail, closePass, applyBuyMarketItem, buyPassWithGold, canBuyMarketItem, canBuyProduct, canClaimPass, canPickPassCard, claimPass,
+  addCard, applyBattleResult, claimMail, closePass, applyBuyMarketItem, buyPassWithGold, canBuyMarketItem, canBuyProduct, canClaimPass, claimPass,
   createProfile, freshPass, gainCard, grainCap, grantProduct, grantStatus, ledgerDelta, ledgerValues, marketCapacity, migrateProfile, passGrantActual,
-  passGrantExpected, passRef, passRewardOf, passSlotPoints, passTicketTargets, pickPassCard, poolSeatsFree, productById, scorePassBattle,
+  passGrantExpected, passRef, passRewardOf, passSlotPoints, poolSeatsFree, productById, scorePassBattle,
   scorePassCollection, scorePassHeld, scorePassRaid, scorePassUpgrade, seasonById, seasonShelf, seasonsOfYear, shelfOf, unexpectedIncreases,
 } from '../src/index.ts';
 import type { Mail, PassState, PlayerProfile } from '../src/index.ts';
@@ -80,14 +80,13 @@ describe('점수', () => {
     assert.equal(scorePassCollection(q, other, T), q);
   });
 
-  it('시즌 밖에서는 계정이 그대로 · 새 시즌이면 새로 시작하고 지정권은 남는다 · 지난 시즌의 늦은 정산은 안 센다', () => {
+  it('시즌 밖에서는 계정이 그대로 · 새 시즌이면 새로 시작한다 · 지난 시즌의 늦은 정산은 안 센다', () => {
     const p = city();
     assert.equal(fight(p, { at: S.openAt - 1 }), p);
     const next = seasonById('2027-britain')!;
-    const old = withPass({ ...p, passTickets: [{ season: S.id, grade: 'S' }] }, { points: 900, free: [1], boughtAt: T, closed: true });
+    const old = withPass(p, { points: 900, free: [1], boughtAt: T, closed: true });
     const moved = fight(old, { at: next.openAt });
     assert.deepEqual([moved.pass!.season, moved.pass!.points, moved.pass!.free, moved.pass!.boughtAt], [next.id, 10, [], undefined]);
-    assert.equal(moved.passTickets!.length, 1);
     assert.equal(fight(moved, { at: T }), moved);
   });
 
@@ -232,29 +231,6 @@ describe('사기', () => {
   });
 });
 
-describe('지정권', () => {
-  const ticket = { season: S.id, grade: 'S' as const };
-  const A = ERA.S[1]!;
-  it('그 시즌 명단에서만 — 쓰면 한 장 줄고 카드가 든다', () => {
-    const p = big({ passTickets: [ticket, ticket] });
-    assert.deepEqual(passTicketTargets(ticket), ERA.S);
-    const q = pickPassCard(p, ticket, A, T);
-    assert.equal(q.passTickets!.length, 1);
-    assert.ok(q.roster[A]);
-    assert.equal(pickPassCard(q, ticket, A, T).passTickets, undefined);
-    const no = canPickPassCard(p, ticket, ERA_ROSTERS[4].S[0]!);
-    assert.equal(!no.ok && no.code, 'pass.notInRoster');
-    const none = canPickPassCard(big(), ticket, A);
-    assert.equal(!none.ok && none.code, 'pick.noTicket');
-  });
-  it('의상은 권의 시즌이 지금 열려 있을 때만 연다', () => {
-    const p = big({ passTickets: [ticket] });
-    assert.deepEqual(pickPassCard(p, ticket, A, T).skins?.owned[A], ['samguk']);
-    assert.equal(pickPassCard(p, ticket, A, S.closeAt).skins, undefined);
-    assert.equal(pickPassCard(p, ticket, A, seasonById('2027-britain')!.openAt).skins, undefined);
-  });
-});
-
 describe('의상 해금 — 카드가 들어오는 자리', () => {
   it('시즌 중에만 · 옷이 있는 사람만 · 두 번 안 적는다', () => {
     const p = big();
@@ -301,14 +277,14 @@ describe('저장 · 장부', () => {
     p = buyPassWithGold(fight(p, { won: true, officers: HOST }), T);
     p = scorePassRaid(claimPass(claimPass(p, 1, 'free', T).profile, 17, 'paid', T).profile, { won: true, direct: true }, T);
     const back = migrateProfile(JSON.parse(JSON.stringify(p)))!;
-    assert.deepEqual([back.pass, back.passTickets, back.skins], [p.pass, p.passTickets, p.skins]);
+    assert.deepEqual([back.pass, back.skins], [p.pass, p.skins]);
     assert.deepEqual(back.marketOwned, p.marketOwned, '시즌 아이템이 안 버려진다');
-    for (const k of ['pass', 'passTickets', 'skins'] as const) assert.ok(SERVER_OWNED_FIELDS.includes(k));
+    for (const k of ['pass', 'skins'] as const) assert.ok(SERVER_OWNED_FIELDS.includes(k));
   });
-  it('망가진 값은 다듬는다', () => {
-    const raw = { ...JSON.parse(JSON.stringify(big())), pass: { season: S.id, points: -5, free: [1, 1, 99, 'x'], paid: null }, passTickets: [{ season: 'x', grade: 'S' }, null], skins: { owned: { nobody: ['samguk'] } } };
+  it('망가진 값은 다듬는다 · 걷은 지정권(`passTickets`)은 버린다', () => {
+    const raw = { ...JSON.parse(JSON.stringify(big())), pass: { season: S.id, points: -5, free: [1, 1, 99, 'x'], paid: null }, passTickets: [{ season: S.id, grade: 'S' }], skins: { owned: { nobody: ['samguk'] } } };
     const back = migrateProfile(raw)!;
-    assert.deepEqual([back.pass!.points, back.pass!.free, back.pass!.paid, back.passTickets, back.skins], [0, [1], [], undefined, undefined]);
+    assert.deepEqual([back.pass!.points, back.pass!.free, back.pass!.paid, 'passTickets' in back, back.skins], [0, [1], [], false, undefined]);
   });
 
   it('지급 대조 — 칸이 약속한 양 = 장부가 바꾼 양(모든 칸 · 두 길), 양이 다르면 알아본다', () => {

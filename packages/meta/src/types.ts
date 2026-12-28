@@ -406,8 +406,6 @@ export interface PlayerProfile {
    * 새로 시작한다. 없으면 이번 시즌에 아무것도 안 했다. **서버 소유다** — 정산 · 칸 받기 · 구매만 바꾼다.
    */
   pass?: PassState;
-  /** **시대 카드 지정권** (2026-12-26) — 출정록이 준 것. 시즌이 지나도 남는다. **서버 소유다** — `POST /pass/pick`이 쓴다 */
-  passTickets?: PassTicket[];
   /**
    * **의상** (2026-12-26, 결정 18) — `owned`는 장수마다 연 갈래. 시즌 중에 카드가 들어오는 자리(`gainCard`)가 연다. **서버 소유다**.
    * 입는 것은 옷장(⑦)이 정한다.
@@ -534,9 +532,6 @@ export interface PassState {
   /** 시즌이 닫힌 뒤 못 받은 유료 칸을 우편으로 보냈다 — 한 번만의 고리(`closePass`) */
   closed?: true;
 }
-
-/** 시대 카드 지정권 하나 — 그 시즌의 시대 명단에서 그 등급을 고른다 */
-export interface PassTicket { season: string; grade: Grade }
 
 /** 녹봉 (`stipend.ts`) */
 export interface StipendState {

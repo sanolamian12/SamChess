@@ -11,7 +11,7 @@
  * 화면이 같은 값을 적고 `satisfies`로 이 타입에 묶어, 본체가 값을 바꾸면 화면의 typecheck가 깨진다(2026-10-22).
  * 리터럴이 될 수 없는 값(엑셀에서 오는 분 · 계정마다 다른 마감)은 응답에 **시각으로** 싣는다(`UserDetail.autoResolveAt`).
  */
-import type { EraNo, EraRoster, PackId, PassReward, PassTicket, PayProviderId, ProductKind } from '@samchess/meta';
+import type { EraNo, EraRoster, PackId, PassReward, PayProviderId, ProductKind } from '@samchess/meta';
 import type {
   BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, SEASON_ITEMS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
   SkinId,
@@ -284,13 +284,11 @@ export interface AdminPassStatus {
   /** 오늘(UTC) 전투로 얻은 점수 · 하루 상한 */
   dayPoints: number;
   dailyCap: number;
-  /** 남은 시대 카드 지정권 */
-  tickets: PassTicket[];
   /** 연 의상의 벌 수 */
   outfits: number;
 }
 
-export type { EraNo, PassReward, PassTicket } from '@samchess/meta';
+export type { EraNo, PassReward } from '@samchess/meta';
 export type { SkinId } from '@samchess/data';
 
 /** `GET /admin/season` — 읽기 전용(권한 `view`). 시즌 표는 코드 상수라 화면에서 고치는 것이 없다 */
