@@ -1102,6 +1102,10 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = 
     "방덕": {n: 1.08 for n in (0, 10, 11, 12, 13)},   # 1.2 → × 0.9 (12-28 둘째)
     "관흥": {4: (0.9, 1.0)},   # 이동 첫 칸이 순간 뚱뚱해 보였다 — 너비만(12-28, 키는 되돌림)
 }}
+# 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
+SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int]]] = {"samguk": {
+    "문빙": {n: -95 for n in (14, 15, 16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 투구 너비(95px)만큼 왼쪽으로(12-28)
+}}
 # 머리 맞춤 — 칸 → 「평상」(0칸 머리 자리) · 「가운데」(칸 가운데 — 재생판의 가운데 선) · (칸, …)(그 칸들의 오른발 자리 — 맞춘 뒤의). 머리는 0칸의 머리 그림을 본으로 떠 찾는다(`head_at`)
 _CAST = {n: "평상" for n in (10, 11, 12, 13)}
 SKIN_HEAD_AT: dict[str, dict[str, dict[int, str]]] = {"samguk": {
@@ -1290,6 +1294,9 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
                 ref, box = frames[0], (box[0] + dx, box[1], box[2] + dx, box[3])
                 hx_ref += dx
         report["cast_head"] = done
+    for n, dx in SKIN_CELL_NUDGE.get(sid, {}).get(name, {}).items():
+        frames[n] = move_cell(frames[n], dx)
+        report.setdefault("cell_nudge", {})[n] = dx
     hx0 = head_x(body_alpha(frames[0]))
     # ④ 공격은 머리를 평상 자세의 머리 자리에 — 몸통 중심으로 놓으면 몸을 젖힌 칸에서 사람이 뒤로 밀려 보였다(가후).
     # 세 칸(7 · 8 · 9)이 다 칸 안에 들 때만 — 하나라도 칸 밖으로 나가면(관우 · 마초의 넓은 마지막 칸) 그 장수는 그대로 둔다
@@ -1334,7 +1341,7 @@ def summary(rep: dict) -> str:
         out.append("다시 뜬 자세 " + " · ".join(f"{k}칸({v})" for k, v in rep["repose"].items()))
     if rep.get("head_anchor"):
         out.append(f"머리 맞춤 {rep['head_anchor']}")
-    for k, t in (("cast_head", "표 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움")):
+    for k, t in (("cast_head", "표 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움"), ("cell_nudge", "칸 옮김")):
         if rep.get(k):
             out.append(f"{t} {rep[k]}")
     return "; ".join(out)
