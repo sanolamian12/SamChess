@@ -5,6 +5,8 @@
     npm run anims [-- --only 가후 간옹] [--preview 대조.png]
     npm run anims -- --new --preview 대조.png    # 원본/에 새로 들어온 장수만
     npm run anims -- --archive                   # 원본/의 그림을 반영됨/으로 옮겨 원본/을 비운다(굽지 않는다)
+    python tools/build_anim_frames.py --skin samguk --new   # 시즌 의상(2026-12-28) — assets/Skins/{폴더}/꼬마/원본 → 구움/anims(-hd)/{id}@samguk
+                                                           # 바탕은 검정 · 마젠타 · 초록 · 파랑 · 흰색 무엇이든, `{이름}_공격(전용)`은 세 칸(셋째가 공격 자세)
 
 **원본/은 받은 편지함이다**(2026-11-16 기획자) — 기획자가 새 그림을 넣고 「반영해 줘」 하면 `--new`로 굽고, 확인이 끝나면
 `--archive`로 `반영됨/`에 옮겨 비운다. 굽기는 언제나 `원본/` → `반영됨/` 순으로 찾으므로 옮긴 뒤에도 전원 다시 굽기가 된다.
@@ -69,6 +71,13 @@ HD = Path(os.environ.get("ANIM_ACTIONS_HD") or ROOT / "packages" / "client" / "p
 OUT = Path(os.environ["ANIM_OUT"]) / "anims" if os.environ.get("ANIM_OUT") else ROOT / "packages" / "client" / "public" / "anims"
 OUT_HD = Path(os.environ["ANIM_OUT"]) / "anims-hd" if os.environ.get("ANIM_OUT") else ROOT / "packages" / "client" / "public" / "anims-hd"
 HD_QUALITY = 88     # build_action_sheets.py의 큰 시트와 같은 값
+# 시즌 의상(`--skin {갈래id}`, 2026-12-28) — 읽는 지금 자세 · 쓰는 시트 이름에 붙는 꼬리(`gwan-u@samguk`). 비면 지금 장수 그대로
+TAIL = ""
+SKIN = False
+# 공격을 세 칸으로 받은 장(`{이름}_공격(전용)`, 2026-12-28 기획자 — 의상 꼬마 관우 · 노숙 · 마초): 옛 공격 자세는 버리고 셋째 칸이 그 자리(9칸)를 대신한다
+ATK_SPECIAL = "(전용)"
+# 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
+CHROMA_TOL = (90, 50)
 
 CELL = 240          # 굽는 해상도(지금 시트와 같은 칸) — 마지막에 110으로 줄인다
 SIZE = 110
@@ -327,6 +336,20 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
         lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         return _clean(~np.isin(lab, edge[edge > 0]), rgb, area)
+    if bmed.max() >= 70:
+        # 초록 · 파랑 · 흰색 바탕(2026-12-28 기획자 — 의상 꼬마를 캐릭터의 색에 안 겹치는 바탕으로 받았다). 가장자리 빛깔에서
+        # 가까운 곳을 가장자리부터 잇는다 — 몸 안의 같은 빛깔은 외곽선에 막혀 남는다
+        tol = CHROMA_TOL[0] if bmed.max() - bmed.min() > 100 else CHROMA_TOL[1]
+        d = np.abs(rgb.astype(int) - bmed).max(-1)
+        lab, _ = ndimage.label(d < tol)
+        edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+        bg = np.isin(lab, edge[edge > 0])
+        # 팔과 몸 사이에 갇힌 넓은 바탕(더 가까운 빛깔만)
+        hole_lab, hn = ndimage.label((d < tol // 2) & ~bg)
+        if hn:
+            sizes = ndimage.sum(np.ones_like(hole_lab), hole_lab, range(1, hn + 1))
+            bg |= np.isin(hole_lab, np.nonzero(sizes >= HOLE_MIN * area)[0] + 1)
+        return _clean(~bg, rgb, area)
     # 바탕이 순검정이 아닌 장 — 가장자리의 밝기만큼 문턱을 올린다(2026-11-25, 왕평 피격: 바탕이 38~39의 짙은 회색이라
     # 네모 판째 몸으로 잡혔다). 무채색 바탕일 때만(가장자리까지 그린 장은 안 건드린다)
     border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(int)
@@ -721,10 +744,15 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     """refs — 머리를 찾을 기준 머리들(머리 특징점, 이 동작 기준 자세 머리에 대한 크기 비).
     stem · grid — 칸 하나만 받은 그림(`{이름}_칸{N}`)을 그 칸의 동작 기준으로 놓을 때."""
     stem = stem or f"{name}_{motion}"
-    path = next((p for d in (SRC, DONE) for p in (d / f"{stem}.{e}" for e in EXTS) if p.exists()), None)
+    path = None
+    special = False
+    if motion == "공격" and grid is None:   # `{이름}_공격(전용)` — 세 칸, 셋째가 공격 자세를 대신한다
+        path = next((p for d in (SRC, DONE) for p in (d / f"{stem}{ATK_SPECIAL}.{e}" for e in EXTS) if p.exists()), None)
+        special = path is not None
+    path = path or next((p for d in (SRC, DONE) for p in (d / f"{stem}.{e}" for e in EXTS) if p.exists()), None)
     if path is None:
         return None
-    rows, cols = grid or GRID_FOR.get((name, motion), GRID[motion])
+    rows, cols = (1, 3) if special else grid or GRID_FOR.get((name, motion), GRID[motion])
     trust = grid is not None or (name, motion) in TRUST
     if grid is None and (name, motion) in R2_PENDING and path.stat().st_mtime < R2_PENDING[(name, motion)]:
         rows, cols = GRID[motion]   # 2차 그림이 아직 안 왔다 — 옛 그림을 옛 꼴로
@@ -739,7 +767,7 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
         judge = cells
     flips = sum(float((signature(c) * sig).mean()) < float((signature(c[:, ::-1]) * sig).mean()) for c in judge)
     flip = flips * 2 > len(cells) and (name, motion) not in NO_FLIP and not trust
-    if "사이" in TURN.get(name, {}).get(motion, []) and not trust:
+    if "사이" in TURN.get(name, {}).get(motion, []) and not trust and not SKIN:
         flip = not flip
         rec["turn"] = True
     if flip:
@@ -783,7 +811,7 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     foot = float(np.nonzero(body_of(base_rgba[..., 3]).any(1))[0].max())
     shadow_x = measure(body_of(base_rgba[..., 3]))[1]   # 지금 자세에 구워진 그림자와 같은 자리
     anchor_x = base["cx"]
-    if motion == "공격" and grid is None and trust and idle_rgba is not None:
+    if motion == "공격" and grid is None and (trust or special) and idle_rgba is not None:
         # 새 공격 세 장은 평상 자세의 몸통 중심에 — 옛 공격 자세(앞으로 뛰어든 자세)에 맞추면 평상 → 공격 첫 칸에서 몸이
         # 뒤로 30 ~ 66px 물러났다(창 장수, 검토 문서 H 「창 공격이 뒤로 밀린다」, 2026-12-01). 셋째 칸이 그 자세를 대신하니 옛 자리를 따를 까닭이 없다
         anchor_x = person(idle_rgba[..., 3])["cx"]
@@ -874,7 +902,7 @@ def clean_pose(p: np.ndarray) -> np.ndarray:
 
 def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
     LAYERS.clear()
-    sheet = np.asarray(Image.open(HD / f"{o['id']}.webp").convert("RGBA"))
+    sheet = np.asarray(Image.open(HD / f"{o['id']}{TAIL}.webp").convert("RGBA"))
     # 지금 다섯 자세(240²) 위 · 양옆에 여백을 얹는다 — 크기 · 발 · 몸통 중심을 재는 기준도 이 칸
     poses = [np.pad(clean_pose(sheet[:, i * CELL:(i + 1) * CELL]), ((HEAD, 0), (SIDE, SIDE), (0, 0))) for i in range(5)]
     report: dict = {"name": o["name"], "id": o["id"], "motion": {}}
@@ -903,7 +931,8 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
                     if r is not None and 0.6 < r < 1.6:
                         refs.append((head_f[k], r))
             anchor = top_of(poses[0][..., 3]) if (o["name"], m) in ANCHOR_HEAD else None   # 평상 자세의 꼭대기 자리
-            got[m] = motion_frames(o["name"], m, poses[b], rec, shadow_w, refs, anchor, poses[0], raw[b])
+            # 의상은 받은 장을 **돌린 뒤의** 기준 자세와 견준다 — `TURN`의 「사이」(옛 그림을 잰 표)를 안 걸므로, 받은 장이 기준 자세를 따른다
+            got[m] = motion_frames(o["name"], m, poses[b], rec, shadow_w, refs, anchor, poses[0], poses[b] if SKIN else raw[b])
             if "기준" in turn.get(m, []):
                 rec["turn_base"] = True
             if got[m]:
@@ -1026,6 +1055,7 @@ def inbox() -> tuple[dict[str, list[Path]], list[Path]]:
         if not p.is_file():
             continue
         name, _, motion = p.stem.rpartition("_")
+        motion = motion.removesuffix(ATK_SPECIAL) if motion == "공격" + ATK_SPECIAL else motion
         one = motion.startswith("칸") and motion[1:].isdigit() and int(motion[1:]) < len(ANIM)   # 칸 하나(`{이름}_칸{N}`)
         if p.suffix.lower().lstrip(".") in EXTS and (motion in GRID or one) and name in names:
             found.setdefault(name, []).append(p)
@@ -1057,6 +1087,24 @@ def archive() -> int:
     return 0
 
 
+def use_skin(skin_id: str) -> None:
+    """시즌 의상으로 굽는다(2026-12-28) — 받은 편지함은 `assets/Skins/{폴더}/꼬마/원본`, 지금 자세는 구운 의상 시트,
+    결과는 `assets/Skins/{폴더}/구움/anims(-hd)/{id}@{갈래id}`. 손으로 맞춘 표는 전부 옛 그림(지금 장수의 꼬마)을 보고 적은 것이라 비운다 —
+    남기는 것은 지금 자세를 오른쪽으로 돌리는 `TURN`의 「기준」뿐(의상 시트의 자세는 지금 시트와 같은 쪽을 본다)."""
+    global SRC, DONE, HD, OUT, OUT_HD, TAIL, SKIN
+    from build_skin_prompts import SKIN_IDS
+    folder = {v: k for k, v in SKIN_IDS.items()}.get(skin_id)
+    if folder is None:
+        raise SystemExit(f"모르는 갈래 id: {skin_id} · 있는 것: {', '.join(SKIN_IDS.values())}")
+    base = ROOT / "assets" / "Skins" / folder
+    SRC, DONE = base / "꼬마" / "원본", base / "꼬마" / "반영됨"
+    HD, OUT, OUT_HD = base / "구움" / "actions-hd", base / "구움" / "anims", base / "구움" / "anims-hd"
+    TAIL, SKIN = "@" + skin_id, True
+    for t in (GRID_FOR, TRUST, R2_PENDING, ORDER, NO_FLIP, ANCHOR_HEAD, FULL_IDLE0, CELL_FLIP, CELL_FLIP2, CELL_FLIP3, CELL_TURN,
+              SWAP_89, GROUND_ERASE, CELL_SCALE, CELL_NUDGE, FIXES, EVEN_SIZE, DROP_BOTTOM, TINT_KEEP, SPLIT_BY_PART):
+        t.clear()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="+", metavar="이름")
@@ -1064,8 +1112,11 @@ def main() -> int:
     ap.add_argument("--report", type=Path, help="장수 · 동작 · 칸마다 잰 값(배율 · 잘림 · 든 것의 쪽 · 순서)을 JSON으로")
     ap.add_argument("--new", action="store_true", help="원본/에 들어 있는 장수만 굽는다")
     ap.add_argument("--archive", action="store_true", help="원본/의 그림을 반영됨/으로 옮긴다(굽지 않는다)")
+    ap.add_argument("--skin", metavar="갈래id", help="시즌 의상 — assets/Skins/{폴더}/꼬마/원본 → 구움/anims(-hd)/{id}@{갈래id}")
     a = ap.parse_args()
     check_names()
+    if a.skin:
+        use_skin(a.skin)
     if a.archive:
         return archive()
     if a.new:
@@ -1082,7 +1133,7 @@ def main() -> int:
     OUT_HD.mkdir(parents=True, exist_ok=True)
     previews, done, reports = [], [], []
     # 지금 시트가 있는 것 전부 — 장수 260명 + 명단 밖의 그림(도적 `bandit`)도 stub으로 채운다(화면이 18칸만 읽게)
-    sheets = sorted(p.stem for p in HD.glob("*.webp"))
+    sheets = sorted(p.stem.removesuffix(TAIL) for p in HD.glob(f"*{TAIL}.webp"))
     todo = [by_id.get(k, {"id": k, "name": EXTRA_NAMES.get(k, k)}) for k in sheets]
     for o in todo:
         if a.only and o["name"] not in a.only:
@@ -1090,8 +1141,8 @@ def main() -> int:
         big, rep, real = build(o)
         reports.append(rep)
         im = Image.fromarray(big, "RGBA").convert("RGBa")
-        im.resize((SIZE_W * len(ANIM), SIZE_H), Image.LANCZOS).convert("RGBA").save(OUT / f"{o['id']}.png", optimize=True)
-        Image.fromarray(big, "RGBA").save(OUT_HD / f"{o['id']}.webp", "WEBP", quality=HD_QUALITY, alpha_quality=100, method=6)
+        im.resize((SIZE_W * len(ANIM), SIZE_H), Image.LANCZOS).convert("RGBA").save(OUT / f"{o['id']}{TAIL}.png", optimize=True)
+        Image.fromarray(big, "RGBA").save(OUT_HD / f"{o['id']}{TAIL}.webp", "WEBP", quality=HD_QUALITY, alpha_quality=100, method=6)
         if real:
             done.append(o["name"])
             print(f"{o['name']}: {summary(rep)}", flush=True)
