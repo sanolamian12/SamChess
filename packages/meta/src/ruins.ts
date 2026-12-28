@@ -11,7 +11,7 @@
  * 순수 함수다. 시계 · 난수를 들이지 않는다.
  */
 
-import type { BattleConfig, OfficerId, PieceType, RosterEntry, ScenarioGoals, UnitId, Vec2 } from '@samchess/rules';
+import type { BattleConfig, OfficerId, PieceType, RosterEntry, ScenarioGoals, ScenarioSetup, UnitId, Vec2 } from '@samchess/rules';
 import { S_STAGES } from './tutorialSBattles.ts';
 
 /** 옛 전장에서 내 편은 언제나 역사의 반대편이다 */
@@ -21,6 +21,8 @@ export const RUINS_SIDE = 'P2' as const;
 export interface RuinsTuning {
   /** 판이 여럿인 장수(서서)의 몇째 판인가 */
   readonly stage?: number;
+  /** 튜토리얼과 다른 편성으로 다시 짠 판 — 편성 · 자리 · 시작 값을 통째로 바꿔 끼운다(지도와 고유기술 SP는 그대로) */
+  readonly cast?: Pick<BattleConfig, 'rosters'> & Pick<ScenarioSetup, 'positions' | 'overrides'>;
   /** 편성 순서대로 바꿔 끼울 레벨 */
   readonly levels?: Readonly<Record<'P1' | 'P2', readonly number[]>>;
   /** 튜토리얼의 승패 조건에서 덜 것 — `noTime` 날짜 제한 · `none` 전부(대장이 쓰러지거나 전멸하면 끝) */
@@ -31,19 +33,44 @@ export interface RuinsTuning {
   readonly fresh?: boolean;
 }
 
+const soldier = (officer: string, piece: PieceType, level: number, statPicks: RosterEntry['statPicks'], tactics: readonly string[] = []): RosterEntry =>
+  ({ officer: officer as OfficerId, piece, level, statPicks: [...statPicks], tactics: tactics as RosterEntry['tactics'] });
+/** 촉군 — 「회복」을 막 배운 Lv4. HP를 하나도 안 올려 최대 10이다 */
+const shu = (officer: string, piece: PieceType, at: number): RosterEntry =>
+  soldier(officer, piece, 4, Array.from({ length: 3 }, (_, i) => (i < at ? 'at' : 'mp')), ['hoe-bok']);
+
 /**
- * 여는 판과 맞춘 값 (2026-12-27 실측 — 기준은 그냥 두면 우리 편이 지고, Lv9 C급이 끼면 20번 가운데 5번 이상 이긴다).
- * 엔진이나 기준 AI를 고치면 `tools/balance_ruins.ts`로 다시 잰다. 육손(이릉)은 맞는 값을 못 찾아 아직 없다.
+ * 이릉 (2026-12-28 기획자) — 촉군 다섯은 HP 50%(5)로 서고, 육손이 첫 차례에 건 화소연영의 첫 불(2)에 **모두 3**이 된다.
+ * 저마다 「회복」으로 버티지만, 그냥 두면 HP가 가득한 오군 다섯에게 사흘쯤에 무너진다. **싸우기만 해서는 거의 못 이기고,
+ * 치료를 챙겨도 어렵게 이기는 판이다**(80판씩 — 회복을 배운 Lv9 24 · 약까지 들면 41 · 싸우기만 하면 3). 난이도는 치료하는 주인공으로 잰다.
+ */
+const YI_LING: NonNullable<RuinsTuning['cast']> = {
+  rosters: {
+    P1: [soldier('yuk-son', 'King', 1, []), soldier('son-hwan', 'Knight', 1, []), soldier('ju-tae', 'Rock', 1, []), soldier('seo-seong', 'Bishop', 1, []), soldier('han-dang', 'Queen', 1, [])],
+    P2: [shu('yu-bi', 'King', 0), shu('sa-ma-ga', 'Queen', 2), shu('o-ban', 'Rock', 2), shu('jin-sik', 'Knight', 2), shu('wang-bo', 'Pawn', 2)],
+  },
+  positions: {
+    P1: [{ x: 12, y: 10 }, { x: 15, y: 8 }, { x: 12, y: 8 }, { x: 9, y: 8 }, { x: 17, y: 8 }],
+    P2: [{ x: 12, y: 5 }, { x: 11, y: 3 }, { x: 13, y: 3 }, { x: 9, y: 3 }, { x: 15, y: 3 }],
+  },
+  overrides: { P1: [{ wt: 0 }], P2: [{ hp: 5 }, { hp: 5 }, { hp: 5 }, { hp: 5 }, { hp: 5 }] },
+};
+
+/**
+ * 여는 판과 맞춘 값 (2026-12-27 실측 — 기준은 그냥 두면 우리 편이 지고, Lv9 C급이 끼면 20번 가운데 5번 이상 이긴다.
+ * 12-28에 하나를 더했다: **가만히 선 Lv1은 못 이긴다** — 낮은 장수일수록 점수가 높아 순위가 무너진다).
+ * 엔진이나 기준 AI를 고치면 `tools/balance_ruins.ts`로 다시 잰다.
  */
 export const RUINS: Readonly<Record<string, RuinsTuning>> = {
   'bang-deok': { levels: { P1: [6, 2, 1], P2: [1, 1, 1, 1] }, goals: 'none' },
   'bang-tong': { levels: { P1: [5, 9], P2: [5, 5, 5, 5] }, fresh: true },
-  'ga-hu': { levels: { P1: [8, 8], P2: [2, 2] }, fresh: true },
+  // 가후 · 하후돈 — 내 장수가 대장을 맡는 판. 튜토리얼의 목표(조조 · 조성 격파)를 두면 가만히 선 Lv1도 이기거나, 어떤 장수로도 못 이긴다 (12-28)
+  'ga-hu': { levels: { P1: [7, 9], P2: [1, 2] }, goals: 'none', fresh: true },
   'gam-nyeong': { levels: { P1: [9, 3], P2: [1, 1, 1, 1] }, goals: 'noTime' },
   'gang-yu': { levels: { P1: [3], P2: [3, 3, 3, 3, 3] } },
   'gwak-ga': { levels: { P1: [1, 5, 3], P2: [1, 4, 1] }, goals: 'none' },
   'gwan-u': { levels: { P1: [3, 1], P2: [9, 1, 1] }, goals: 'none' },
-  'ha-hu-don': { levels: { P1: [9, 9, 9], P2: [9, 9, 9] } },
+  'ha-hu-don': { levels: { P1: [4, 3, 3], P2: [3, 3, 3] }, goals: 'none', fresh: true },
   'heo-jeo': { levels: { P1: [6, 3], P2: [2, 2, 2] } },
   'hwang-chung': { levels: { P1: [9, 7], P2: [3, 5, 5, 5] } },
   'jang-bi': { levels: { P1: [5, 5, 5], P2: [3, 1, 1, 1, 1] }, goals: 'none' },
@@ -65,6 +92,8 @@ export const RUINS: Readonly<Record<string, RuinsTuning>> = {
   'yeo-mong': { levels: { P1: [6, 5], P2: [1, 4, 4, 4, 4] }, goals: 'none' },
   'yeo-po': { levels: { P1: [8], P2: [2, 2, 2, 2] }, goals: 'none' },
   'yu-bi': { levels: { P1: [6], P2: [3] }, goals: 'none' },
+  // 이릉은 편성부터 새로 짰다 (12-28 기획자) — 날짜 제한은 던다. 내 장수는 유비 곁에서 시작한다(멀면 닿기 전에 유비가 쓰러진다)
+  'yuk-son': { cast: YI_LING, goals: 'noTime', spot: { x: 12, y: 4 } },
 };
 
 /** 연 판들 */
@@ -72,7 +101,12 @@ export const RUINS_IDS: readonly string[] = Object.keys(RUINS);
 
 const PIECES: readonly PieceType[] = ['King', 'Queen', 'Rock', 'Knight', 'Bishop', 'Pawn'];
 
-const stageOf = (id: string, tune: RuinsTuning): BattleConfig => S_STAGES[id]!()[tune.stage ?? 0]!.config;
+const stageOf = (id: string, tune: RuinsTuning): BattleConfig => {
+  const told = S_STAGES[id]!()[tune.stage ?? 0]!.config;
+  if (!tune.cast) return told;
+  const { rosters, ...setup } = tune.cast;
+  return { ...told, rosters, setup: { ...told.setup!, ...setup } };
+};
 
 /** 레벨을 바꾸면 성장도 그 길이로 — 이미 고른 것은 앞에서부터 남기고, 모자라면 HP로 채운다 */
 const atLevel = (e: RosterEntry, level: number | undefined): RosterEntry => level === undefined ? e : {

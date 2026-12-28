@@ -4,10 +4,10 @@
  *   BAND=day|dusk|night SHOTS=<dir> node --experimental-strip-types --env-file=.env tools/ruins_ux.ts
  *
  * 5173 · 게임 API(8787) 필요. 시험 계정을 만들고 끝나면 지운다. 약 2분.
- * 1. 메인 — 스물아홉 전장을 열 언어로 재고(글이 칸을 넘는가)  2. 장수 바꾸기 — 그 전장에만, 이미 선 장수는 안 눌린다
+ * 1. 메인 — 서른 전장을 열 언어로 재고(글이 칸을 넘는가)  2. 장수 바꾸기 — 그 전장에만, 이미 선 장수는 안 눌린다
  * 3. 전투 — 내 장수만 내가 두고, 새로 고치면 그 자리로 돌아온다. 물러난다  4. 이긴 판의 정산 — 점수 · 전공 · 순위 표 · 메인의 두 수 
  * 5. 내 장수가 쓰러진 뒤 — 차례를 안 기다리고 [항복]으로 물러난다
- * `BATTLE=0`이면 1 · 2만 한다.
+ * `BATTLE=0`이면 1 · 2만 한다. `STAGE=yuk-son`이면 3을 그 전장에서 한다. `ALL=1`이면 전장마다 메인을 찍는다.
  */
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -180,7 +180,7 @@ try {
     }
     if (process.env['ALL']) await page.screenshot({ path: `${SHOTS}/s-${id}.png` });
   }
-  check(bad.length === 0, `스물아홉 전장 × 열 언어가 칸 안에 든다 ${bad.slice(0, 12).join(' | ')}`);
+  check(bad.length === 0, `서른 전장 × 열 언어가 칸 안에 든다 ${bad.slice(0, 12).join(' | ')}`);
   check(heights.size === 1, `판 높이가 하나다 ${[...heights].join(' · ')}`);
 
   console.log('2. 장수 바꾸기');
@@ -233,6 +233,7 @@ try {
     };
 
     console.log('3. 전투');
+    if (process.env['STAGE']) await toStage(process.env['STAGE']);
     await click('[data-action="ruinsGo"]');
     await ready();
     check((await now()).grain === 17, '군량 3이 나갔다');
@@ -242,8 +243,10 @@ try {
     await page.waitForFunction(() => (window as unknown as { __battle: { scene: { debugPlayback: Pb } } }).__battle.scene.debugPlayback.phase === 'awaitingInput', undefined, { timeout: 80_000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOTS}/3-turn.png` });
-    await wait(2, 60_000);
-    check(await until((p) => (p.aiBattle?.intents?.length ?? 0) >= 2), '둔 수가 서버에 남는다');
+    const rests = process.env['STAGE'] === 'yuk-son' ? 1 : 2; // 이릉은 두 차례를 쉬면 유비가 쓰러져 판이 끝난다
+    await wait(rests, 120_000); // 화소연영처럼 연출이 긴 판이 있다
+    await page.screenshot({ path: `${SHOTS}/3-mid.png` });
+    check(await until((p) => (p.aiBattle?.intents?.length ?? 0) >= rests), '둔 수가 서버에 남는다');
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('.scr-title, #frame.battle', { timeout: 20_000 });
     if (await count('.scr-title')) await click('[data-action="loginOpen"]').catch(() => undefined);

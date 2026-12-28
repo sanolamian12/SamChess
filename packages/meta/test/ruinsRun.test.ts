@@ -75,7 +75,7 @@ test('못 나가는 까닭 — 이미 선 장수 · 없는 장수 · 닫힌 전�
   assert.equal(code(p, ID, hero), 'ok');
   assert.equal(code(barred, ID, 'yu-bi' as OfficerId), 'ruins.barred');
   assert.equal(code(p, ID, null), 'ruins.noOfficer');
-  assert.equal(code(p, 'yuk-son', hero), 'ruins.closed');
+  assert.equal(code(p, 'no-such', hero), 'ruins.closed');
   assert.equal(code(p, 'toString', hero), 'ruins.closed');
   assert.equal(code({ ...p, grain: 2 }, ID, hero), 'ruins.noGrain');
   assert.equal(code({ ...p, cityLevel: 2 }, ID, hero), 'camp.closed');
