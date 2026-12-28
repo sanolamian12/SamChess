@@ -45,7 +45,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
   freeRooms, hospitalRooms, hospitalWards,
-  isHealing, isInjured, buildingLevel, guideCue, pendingGuide,
+  isHealing, isInjured, buildingLevel, cityWorks, guideCue, pendingGuide,
 } from '@samchess/meta';
 import { useCue, useGuide } from './useGuide.tsx';
 import { cueSelect } from './guideScript.ts';
@@ -56,6 +56,7 @@ import { currentSession } from '../meta/auth.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
 import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
+import { WorkLine } from './WorkSeal.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { BusyVeil } from './BusyVeil.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
@@ -118,6 +119,8 @@ export function HospitalScreen({ profile, onBack, onChange }: {
    * 공실이 되면 곧장 넣는다(환자가 없으면 침상을 누를 때 의원이 말한다)
    */
   const admitBlocked = rooms <= 0 ? t('hospital.notBuilt') : null;
+  /** 휴면 도시(2026-12-28) — 입원실은 그대로 열리고(누운 장수는 끝까지 낫는다) **새 입원만** 막는다. 까닭은 의원이 말한다 */
+  const asleep = !cityWorks(profile, now);
 
   /** 서버에 시키고 받은 프로필로 갈아 끼운다 — 못 닿았으면 아무것도 안 바뀌었다고 말한다 */
   const run = (call: () => Promise<PlayerProfile | null>, after?: (next: PlayerProfile) => void): void => {
@@ -166,6 +169,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
             <span data-field="injured"><IconCount name="st-injured" label={t('hospital.summary.injured', { n: injured.length })} n={injured.length} /></span>
           </span>
         </div>
+        {rooms > 0 && <WorkLine profile={profile} now={now} />}
         {/* 아랫줄(치료실마다 상태 그림 + 남은 시간)은 2026-12-13 기획자 지정으로 걷었다 — 윗줄 한 줄만 */}
       </div>
 
@@ -173,7 +177,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
       <div className="place-body">
         {/* 공용 바닥 명령 판(2026-12-03) — 말풍선은 단추 수에 안 세게 `extra`로. 안 되는 이유는 의원이 말한다(2026-11-19 기획자) */}
         <CmdPanel className="hsp-home" extra={<>
-          <Say text={admitBlocked && rooms > 0 ? admitBlocked : null} who="doctor" level={profile.cityLevel} name="admitBlocked" />
+          <Say text={asleep && rooms > 0 && !guide.node ? t('reason.heal.asleep') : null} who="doctor" level={profile.cityLevel} name="asleep" />
           <Say text={error} who="doctor" level={profile.cityLevel} name="error" repeat />
         </>}>
             {/* [입원실 가기] — 병원이 있으면 늘 켠다 (2026-12-14 기획자, 옛 [입원시키기]는 환자 · 빈 방이 있을 때만 켜졌다) */}
@@ -233,7 +237,7 @@ export function HospitalScreen({ profile, onBack, onChange }: {
                   <div key={i} className="hsp-wrow" data-row={i} data-state="empty">
                     <span className="art">
                       <button className="hsp-bench-btn" data-action="pickPatient" title={t('hospital.pick.title')}
-                        onClick={() => { if (waiting === 0) { setError(t('hospital.admit.none')); return; } setError(null); setPicking(true); }}>
+                        onClick={() => { if (asleep) { setError(t('reason.heal.asleep')); return; } if (waiting === 0) { setError(t('hospital.admit.none')); return; } setError(null); setPicking(true); }}>
                         <GameIcon name="hosp-ward" label={t('hospital.pick.title')} />
                       </button>
                     </span>

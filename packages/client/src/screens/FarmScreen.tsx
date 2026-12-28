@@ -35,7 +35,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  buildingLevel, endsSoon, farmMode, firstRaidWaiting, guardAdvice, reclaimDaysLeft, stipendDaysLeft, guideCue, heldItemOf, pendingGuide, grainPerHour, guardSlots, guardsOf, isHealing, isInjured, officerDuty, officerRankRows,
+  buildingLevel, endsSoon, farmMode, firstRaidWaiting, guardAdvice, guideCue, heldItemOf, pendingGuide, grainPerHour, guardSlots, guardsOf, isHealing, isInjured, officerDuty, officerRankRows,
   raidWinsOf, raidWireOf, setGuards, toRosterEntries, unitSumPower, validateGuards,
 } from '@samchess/meta';
 import type { PlayerProfile, RosterPick } from '@samchess/meta';
@@ -47,6 +47,7 @@ import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { Say } from './Steward.tsx';
 import { CmdPanel } from './CmdPanel.tsx';
+import { WorkLine } from './WorkSeal.tsx';
 import { buildingBackdrop } from './backdrop.ts';
 import { ItemThumb } from './EquipThumb.tsx';
 import { useCue, useGuide } from './useGuide.tsx';
@@ -178,7 +179,7 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
   const [swapRow, setSwapRow] = useState<number | null>(null);
   /** 농지(현황 · 명령) · 보초병 배치 화면 (2026-12-10 기획자) */
   const [view, setView] = useState<'home' | 'guards'>('home');
-  /** 농지가 왜 그 속도인가 — 개간기 · 녹봉 · 쉬는 농지 (2026-12-20, `stipend.ts`) */
+  /** 도시가 도는 까닭 — 개간기 · 녹봉 · 휴면 (2026-12-20, `stipend.ts`) */
   const mode = farmMode(profile, now);
   /**
    * 농부의 한 마디 — 개간기 · 녹봉이 내일 끝난다, 또는 일꾼이 쉬고 있다(농지를 지은 뒤). 한 건물 안에서는 한 번(`Say`).
@@ -272,17 +273,12 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
         <div className="bst-top frm-top">
           <span data-field="level"><BuildingLevel id="farm" name={buildingNameText('farm')} level={level} /></span>
           {/* 군량 아이콘 — 장터·병영·출정하기와 같은 그림(`GrainCost`) */}
-          {/* 오른쪽 칸 = 시간당 군량 + 그 아래 농지가 왜 그 속도인가(개간기 n일 · 녹봉 n일 · 일꾼이 쉰다, 2026-12-20 수익 모델 ④) */}
+          {/* 오른쪽 칸 = 시간당 군량. 왜 그 속도인가(개간기 · 녹봉 · 휴면)는 맨 아랫줄 `WorkLine`이 네 건물 같은 꼴로 말한다 (2026-12-28) */}
           <span className="frm-rate-cell" data-field="farmMode" data-mode={mode}>
             <span className="frm-rate" data-field="grainPerHour" data-n={grainPerHour(profile, now)}>
               {/* 시간당 충전 = 군량 자루 + 「+」(`grain-rate`) */}
               <GameIcon name="grain-rate" label={t('main.grain')} className="frm-rate-icon" />
               {t('farm.summary.grain', { n: grainPerHour(profile, now) })}
-            </span>
-            <span className="frm-mode" data-mode={mode}>
-              {mode === 'stipend' ? t('farm.mode.stipend', { n: stipendDaysLeft(profile, now) })
-                : mode === 'reclaim' ? t('farm.mode.reclaim', { n: reclaimDaysLeft(profile, now) })
-                : t('farm.mode.idle')}
             </span>
           </span>
         </div>
@@ -316,6 +312,7 @@ export function FarmScreen({ profile, onBack, onChange, onRaid }: {
             </div>
           </dl>
         )}
+        {level > 0 && <WorkLine profile={profile} now={now} />}
       </div>
 
       <Say text={guardsView ? null : farmerSay} who="farm" level={profile.cityLevel} name={`farmMode-${soon ?? mode}`} />

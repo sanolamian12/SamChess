@@ -247,7 +247,7 @@ export interface UserDetail {
 
 /** `UserDetail.stipend` — 시각은 전부 ms */
 export interface AdminStipendStatus {
-  /** 농지가 왜 그 속도인가 — `reclaim` 개간기 · `stipend` 녹봉 · `idle` 일꾼이 쉰다(시간당 1) */
+  /** 농지가 왜 그 속도인가 — `reclaim` 개간기 · `stipend` 녹봉 · `idle` 휴면 도시(농지 시간당 1 · 태학 · 대장간 · 병원이 새 일을 못 한다, 2026-12-28) */
   farmMode: 'reclaim' | 'stipend' | 'idle';
   /** 지금 시간당 군량(게임의 `grainPerHour`) · 농지가 제대로 돌 때의 값(`farmRate`) */
   grainPerHour: number;

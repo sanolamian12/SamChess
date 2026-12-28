@@ -26,6 +26,7 @@ import { EQUIPMENT, buildingById, equipmentById } from '@samchess/data';
 import { freeResetsOf, payReset } from './freeReset.ts';
 import type { ItemData } from '@samchess/data';
 import { buildingLevel } from './city.ts';
+import { cityWorks } from './stipend.ts';
 import { cityBonus, shortenMs } from './cityBonus.ts';
 import type { ForgeState, MetaResult, PlayerProfile, ReasonParams } from './types.ts';
 import { rejectWith } from './reject.ts';
@@ -74,9 +75,11 @@ export function researchedWeapons(profile: PlayerProfile): Set<string> {
 
 /**
  * **장터 진열대에 오른 병기** — 연구를 끝내고 축하 화면까지 본 것. 해금 레벨 · 진열 순서대로.
+ * **휴면 도시면 비어 있다**(2026-12-28, `stipend.ts`) — 녹봉을 받으면 전부 돌아온다. 이미 산 병기는 안 건드린다.
  * 장터 레벨과는 무관하다(기획자 확정 — 장터 레벨은 장터 자체 아이템만 막는다).
  */
-export function forgeShelf(profile: PlayerProfile): ItemData[] {
+export function forgeShelf(profile: PlayerProfile, nowMs: number): ItemData[] {
+  if (!cityWorks(profile, nowMs)) return [];
   const f = forgeOf(profile);
   const unseen = new Set(f.notice ?? []);
   const done = new Set(f.done.flatMap((d) => d.items));
@@ -85,8 +88,8 @@ export function forgeShelf(profile: PlayerProfile): ItemData[] {
 }
 
 /** 진열대에 올랐나 — 장터 구매 판정이 부른다 */
-export const onForgeShelf = (profile: PlayerProfile, item: string): boolean =>
-  forgeShelf(profile).some((e) => e.id === item);
+export const onForgeShelf = (profile: PlayerProfile, item: string, nowMs: number): boolean =>
+  forgeShelf(profile, nowMs).some((e) => e.id === item);
 
 /** 아직 안 끝낸 가장 낮은 레벨. 다 끝냈으면 `FORGE_MAX_LEVEL + 1` */
 function firstUndone(f: ForgeState): number {
@@ -143,9 +146,10 @@ export function forgeResearchRemainingMs(profile: PlayerProfile, nowMs: number):
  * 고른 병기들로 연구를 시작할 수 있나 — **그 레벨의 몫과 정확히 같은 수**, 겹침 없이, 전부 후보여야 한다.
  * 레벨은 고른 것에서 짐작하지 않고 `nextForgeResearch()`가 정한 레벨이다(화면이 다음 레벨 하나만 보여 준다).
  */
-export function canStartForgeResearch(profile: PlayerProfile, items: readonly string[]): MetaResult {
+export function canStartForgeResearch(profile: PlayerProfile, items: readonly string[], nowMs: number): MetaResult {
   const have = forgeLevel(profile);
   if (have < 1) return no('대장간을 아직 짓지 않으셨습니다', 'notBuilt');
+  if (!cityWorks(profile, nowMs)) return asleep();
   const f = forgeOf(profile);
   if (f.research) return no('이미 다른 연구가 진행 중입니다', 'busy');
   const level = firstUndone(f);
@@ -166,7 +170,7 @@ export function canStartForgeResearch(profile: PlayerProfile, items: readonly st
 
 /** 연구를 시작한다 — 시작 시각을 찍는다. 무료다. **부르는 자리는 서버다**(`POST /forge/research`) */
 export function applyStartForgeResearch(profile: PlayerProfile, items: readonly string[], nowMs: number): PlayerProfile {
-  const check = canStartForgeResearch(profile, items);
+  const check = canStartForgeResearch(profile, items, nowMs);
   if (!check.ok) rejectWith(check);
   const f = forgeOf(profile);
   // 진열 순서로 적는다 — 고른 순서는 뜻이 없고, 같은 고름이 늘 같은 값이어야 되접기 · 비교가 곧다
@@ -191,11 +195,12 @@ export function applyStartForgeResearch(profile: PlayerProfile, items: readonly 
 }
 
 /** 대장간 연구 초기화를 살 수 있나 — 되돌릴 연구가 있고 금화가 있어야 한다 */
-export function canResetForge(profile: PlayerProfile): MetaResult {
+export function canResetForge(profile: PlayerProfile, nowMs: number): MetaResult {
   const f = forgeOf(profile);
   if (f.done.length === 0 && !f.research) {
     return forgeLevel(profile) < 1 ? no('대장간을 아직 짓지 않으셨습니다', 'notBuilt') : no('되돌릴 연구가 없습니다', 'nothing');
   }
+  if (!cityWorks(profile, nowMs)) return asleep(); // 되돌린 뒤 다시 제조할 수 없다 — 태학과 같은 까닭
   if (freeResetsOf(profile, 'forge') === 0 && profile.gold < FORGE_RESET_GOLD) {
     return no(`금화가 부족합니다 — ${profile.gold}/${FORGE_RESET_GOLD}`, 'gold', { have: profile.gold, need: FORGE_RESET_GOLD });
   }
@@ -207,8 +212,8 @@ export function canResetForge(profile: PlayerProfile): MetaResult {
  * **전에 끝냈던 레벨까지만** 기다림 없이 끝난다(진행 중이던 것은 안 센다 — 태학과 같은 결). 이미 사 둔 병기는 보관함에 그대로다 —
  * 진열대에서만 내려간다(`forgeShelf`). **부르는 자리는 서버다**(`POST /forge/reset`, 금화가 서버 소유라서다).
  */
-export function applyResetForge(profile: PlayerProfile): PlayerProfile {
-  const check = canResetForge(profile);
+export function applyResetForge(profile: PlayerProfile, nowMs: number): PlayerProfile {
+  const check = canResetForge(profile, nowMs);
   if (!check.ok) rejectWith(check);
   const earned = forgeOf(profile).done.length;
   return {
@@ -262,6 +267,9 @@ export function applyAckForge(profile: PlayerProfile): PlayerProfile {
   const { notice: _drop, ...rest } = f;
   return { ...profile, forge: rest };
 }
+
+/** 휴면 도시 — 개간기도 녹봉도 없다 (`stipend.ts`) */
+const asleep = (): MetaResult => no('녹봉이 없어 대장간이 쉬고 있습니다', 'asleep');
 
 const no = (reason: string, code: string, params?: ReasonParams): MetaResult =>
   ({ ok: false, reason, code: `forge.${code}`, ...(params ? { params } : {}) });

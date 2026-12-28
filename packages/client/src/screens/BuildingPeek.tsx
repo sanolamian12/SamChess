@@ -102,7 +102,7 @@ function peekLinesAll(profile: PlayerProfile, row: BuildingRow, future: boolean)
           {shown.map((e) => (
             <PeekBadge key={e.id} src={`blacksmith/${e.id}.png`} name={pickEquipName(e)} kind="equip" id={e.id} off={!future && !done.has(e.id)} />
           ))}</> },
-        { field: 'status', body: t('city.peek.forgeCount', { done: done.size, shelf: forgeShelf(profile).length }) },
+        { field: 'status', body: t('city.peek.forgeCount', { done: done.size, shelf: forgeShelf(profile, Date.now()).length }) },
       ];
     }
     case 'academy': {

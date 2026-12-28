@@ -70,14 +70,14 @@ describe('무료 연구 초기화', () => {
   it('있으면 금화 대신 하나를 쓴다 · 없으면 금화', () => {
     const p = applyAdjustment(researched(city()), { kind: 'academyReset', delta: 1 }, T0);
     assert.equal(freeResetsOf(p, 'academy'), 1);
-    assert.equal(canResetAcademy(p).ok, true, '금화 0이어도');
-    const r = applyResetAcademy(p);
+    assert.equal(canResetAcademy(p, T0).ok, true, '금화 0이어도');
+    const r = applyResetAcademy(p, T0);
     assert.equal(r.gold, 0);
     assert.equal(r.freeResets, undefined);
-    assert.equal(canResetAcademy(researched(r)).ok, false, '다 쓰면 금화가 든다');
-    const g = applyResetAcademy(researched(city({ gold: ACADEMY_RESET_GOLD })));
+    assert.equal(canResetAcademy(researched(r), T0).ok, false, '다 쓰면 금화가 든다');
+    const g = applyResetAcademy(researched(city({ gold: ACADEMY_RESET_GOLD })), T0);
     assert.equal(g.gold, 0);
-    const f = applyResetForge(applyAdjustment(researched(city()), { kind: 'forgeReset', delta: 1 }, T0));
+    const f = applyResetForge(applyAdjustment(researched(city()), { kind: 'forgeReset', delta: 1 }, T0), T0);
     assert.equal(f.gold, 0);
     assert.ok(FORGE_RESET_GOLD > 0);
   });

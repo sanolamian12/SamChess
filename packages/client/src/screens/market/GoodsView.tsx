@@ -179,7 +179,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
       desc: t('market.goods.grain.desc', { n: GRAIN_PACK }),
     },
     {
-      id: 'academyReset', icon: 'market/respec-scroll.png', gold: freeResetsOf(profile, 'academy') > 0 ? 0 : ACADEMY_RESET_GOLD, can: canResetAcademy(profile),
+      id: 'academyReset', icon: 'market/respec-scroll.png', gold: freeResetsOf(profile, 'academy') > 0 ? 0 : ACADEMY_RESET_GOLD, can: canResetAcademy(profile, now),
       desc: t('market.goods.academyReset.desc'),
     },
     // 「초심의 서」 (2026-09-25 개명) — 그림도 두루마리에서 책 한 권으로
@@ -188,7 +188,7 @@ export function GoodsView({ profile, onChange, busy, run, onBack }: {
     { id: 'cure', icon: 'icons/facility/hosp-admit.png', gold: CURE_GOLD, can: cureAny, desc: t('market.goods.cure.desc') },
     { id: 'wire', icon: 'market/wire.png', gold: RAID_WIRE_GOLD, can: canBuyRaidWire(profile), amount: 1, desc: t('market.goods.wire.desc') },
     {
-      id: 'forgeReset', icon: 'icons/facility/forge-craft.png', gold: freeResetsOf(profile, 'forge') > 0 ? 0 : FORGE_RESET_GOLD, can: canResetForge(profile),
+      id: 'forgeReset', icon: 'icons/facility/forge-craft.png', gold: freeResetsOf(profile, 'forge') > 0 ? 0 : FORGE_RESET_GOLD, can: canResetForge(profile, now),
       desc: t('market.goods.forgeReset.desc'),
     },
   ];

@@ -41,7 +41,10 @@ try {
   const height = (): Promise<number> => page.evaluate(() => Math.round(document.querySelector('.mkt-charge')!.getBoundingClientRect().height));
   const tag = (n: string): string => `${SHOTS}/${LANG}-${n}.png`;
   const next = async (): Promise<void> => { await page.click('.mkt-charge [data-dir="next"] button'); await page.waitForTimeout(500); };
-  for (const n of ['1', '2', '3']) { console.log(LANG, `${n}쪽 판 높이`, await height()); await page.screenshot({ path: tag(n) }); if (n !== '3') await next(); }
+  for (const n of ['1', '2', '3']) { console.log(LANG, `${n}쪽 판 높이`, await height()); await page.screenshot({ path: tag(n) });
+    const over = await page.locator('.mkt-offer-perk, .mkt-offer-goods').evaluateAll((els) => els.map((e) => Math.round([...e.children].at(-1)!.getBoundingClientRect().right - (e.closest('.mkt-pack')!.getBoundingClientRect().right - 8))).filter((d) => d > 0));
+    if (over.length) { console.log('✗', LANG, `${n}쪽 칸 밖으로 넘침`, over.join()); process.exitCode = 1; }
+    if (n !== '3') await next(); }
   if (process.env['STRIPE']) {
     await page.click('.mkt-charge [data-dir="prev"] button'); await page.waitForTimeout(400); await page.click('.mkt-charge [data-dir="prev"] button'); await page.waitForTimeout(400);
     const t0 = Date.now();

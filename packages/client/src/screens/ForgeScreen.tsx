@@ -33,7 +33,7 @@ import type { CSSProperties } from 'react';
 import { equipmentById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import {
-  guideCue, pendingGuide, FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, applyAckForge, canStartForgeResearch, forgeCandidates, forgeLevel, forgeOf,
+  guideCue, pendingGuide, FORGE_MAX_LEVEL, FORGE_RESEARCH_MS, applyAckForge, canStartForgeResearch, cityWorks, forgeCandidates, forgeLevel, forgeOf,
   isInstantForgeResearch,
   forgeResearchMs, forgeResearchRemainingMs, nextForgeResearch, syncCity,
 } from '@samchess/meta';
@@ -45,6 +45,7 @@ import {
 import { currentSession } from '../meta/auth.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
+import { WorkLine } from './WorkSeal.tsx';
 import { useCue, useGuide } from './useGuide.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { CmdPanel } from './CmdPanel.tsx';
@@ -188,7 +189,8 @@ export function ForgeScreen({ profile, onBack, onChange }: {
     .sort((a, b) => a.unlockLevel - b.unlockLevel || a.order - b.order);
 
   /** 연구 중이 아닐 때 [연구하기]가 안 되는 이유 — 되면 `null`. 대장장이가 말한다 */
-  const researchBlocked = next.state === 'open' || next.state === 'researching' ? null
+  const researchBlocked = next.state === 'open' && !cityWorks(profile, now) ? t('reason.forge.asleep')   // 휴면 도시 (2026-12-28)
+    : next.state === 'open' || next.state === 'researching' ? null
     : next.state === 'locked' ? t('forge.research.locked', { level: next.level })
     : next.state === 'allDone' ? t('forge.research.allDone')
     : t('forge.notBuilt');
@@ -233,7 +235,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
     setSheet((shownSheet + d + n) % n);
     setFlip((f) => f + 1);
   };
-  const pickedCheck = picked ? canStartForgeResearch(profile, [picked]) : null;
+  const pickedCheck = picked ? canStartForgeResearch(profile, [picked], now) : null;
   // 확인 팝업 둘(시작 · 취소)도 열 언어 가운데 가장 긴 것에 맞춘다 — 태학과 같다
   const askTtlRef = useRef<HTMLParagraphElement>(null);
   const askBodyRef = useRef<HTMLDivElement>(null);
@@ -387,6 +389,7 @@ export function ForgeScreen({ profile, onBack, onChange }: {
             </dd>
           </dl>
         )}
+        {level > 0 && <WorkLine profile={profile} now={now} />}
       </div>
 
       {/* 명령 판 — 화면 바닥 */}

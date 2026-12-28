@@ -37,7 +37,7 @@ import type { CSSProperties } from 'react';
 import { tacticById } from '@samchess/data';
 import type { TacticData } from '@samchess/data';
 import {
-  guideCue, pendingGuide, ACADEMY_MAX_LEVEL, academyLevel, academyOf, academyTopics, applyAckResearch, canStartResearch,
+  guideCue, pendingGuide, ACADEMY_MAX_LEVEL, academyLevel, academyOf, academyTopics, applyAckResearch, canStartResearch, cityWorks,
   isInstantResearch, nextResearch, researchMs, researchRemainingMs, upgradeDef,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
@@ -50,6 +50,7 @@ import { currentSession } from '../meta/auth.ts';
 import { pickTacticName, pickTacticText } from '../i18n/story.ts';
 import { reasonText } from '../i18n/reason.ts';
 import { Say } from './Steward.tsx';
+import { WorkLine } from './WorkSeal.tsx';
 import { useCue, useGuide } from './useGuide.tsx';
 import { guidesEnabled } from './guideScript.ts';
 import { CmdPanel } from './CmdPanel.tsx';
@@ -176,7 +177,8 @@ export function AcademyScreen({ profile, onBack, onChange }: {
    * [연구하기]가 안 되는 이유 — 되면 `null`. 이유는 제 단추 바로 밑에.
    * **연구 중에는 이유가 아니라 단추가 바뀐다** — 그 자리가 [연구 취소]다(2026-09-22 기획자 지정)
    */
-  const researchBlocked = next.state === 'open' || next.state === 'researching' ? null
+  const researchBlocked = next.state === 'open' && !cityWorks(profile, now) ? t('reason.academy.asleep')   // 휴면 도시 (2026-12-28)
+    : next.state === 'open' || next.state === 'researching' ? null
     : next.state === 'locked' ? t('academy.research.locked', { level: next.level })
     : next.state === 'allDone' ? t('academy.research.allDone')
     : t('academy.notBuilt');
@@ -221,7 +223,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
     setSheet((shownSheet + d + n) % n);
     setFlip((f) => f + 1);
   };
-  const pickedCheck = picked ? canStartResearch(profile, picked) : null;
+  const pickedCheck = picked ? canStartResearch(profile, picked, now) : null;
   useAllLangLayout([{ box: sizerRef }], `${inPick ? 1 : 0}:${topics.map((x) => x.id).join()}`);
   // 확인 팝업 둘(시작 · 취소)도 열 언어 가운데 가장 긴 것에 맞춘다 — 제목 · 안내 · 시간 줄마다 (2026-12-12 기획자)
   const askTtlRef = useRef<HTMLParagraphElement>(null);
@@ -378,6 +380,7 @@ export function AcademyScreen({ profile, onBack, onChange }: {
             </dd>
           </dl>
         )}
+        {level > 0 && <WorkLine profile={profile} now={now} />}
       </div>
 
       {/* 명령 판 — 화면 바닥 */}

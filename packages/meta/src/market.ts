@@ -29,7 +29,8 @@ import { ALL_ITEMS, itemById, marketItemsForMarket, seasonItemById } from '@samc
 import type { ItemData } from '@samchess/data';
 import type { InjuryHit, OfficerId } from '@samchess/rules';
 import { buildingLevel } from './city.ts';
-import { forgeShelf, onForgeShelf } from './forge.ts';
+import { forgeShelf, onForgeShelf, researchedWeapons } from './forge.ts';
+import { cityWorks } from './stipend.ts';
 import { seasonAt } from './season.ts';
 import type { CarriedBattle, InPlayItem, MetaResult, PlayerProfile, ReasonParams } from './types.ts';
 
@@ -54,8 +55,8 @@ export const marketItemsOf = (profile: PlayerProfile): ItemData[] =>
  * **진열대 전부** — 장터 자체 품목(장터 레벨) + 대장간이 연구하고 축하까지 본 병기(`forgeShelf`).
  * 장터가 없으면 아무것도 안 판다(병기도 장터에서 판다).
  */
-export const shelfOf = (profile: PlayerProfile): ItemData[] =>
-  marketLevel(profile) < MARKET_ITEM_MIN_LEVEL ? [] : [...marketItemsOf(profile), ...forgeShelf(profile)];
+export const shelfOf = (profile: PlayerProfile, nowMs: number): ItemData[] =>
+  marketLevel(profile) < MARKET_ITEM_MIN_LEVEL ? [] : [...marketItemsOf(profile), ...forgeShelf(profile, nowMs)];
 
 /** 보유 총량 상한 — `장터 Lv × 12`. 장터가 없으면 0이다 */
 export const marketCapacity = (profile: PlayerProfile): number =>
@@ -89,7 +90,10 @@ export function canBuyMarketItem(
   }
   // 병기는 장터 레벨이 아니라 **대장간 연구 + 축하를 본 것**이 연다(2026-11-28 기획자)
   if (def.source === 'forge') {
-    if (!onForgeShelf(profile, item)) {
+    if (!cityWorks(profile, nowMs) && researchedWeapons(profile).has(item)) {
+      return fail('녹봉이 없어 대장간이 쉬고 있습니다 — 병기를 팔지 않습니다', 'market.asleep');
+    }
+    if (!onForgeShelf(profile, item, nowMs)) {
       return fail(`대장간에서 연구한 병기만 팝니다 — ${def.name}`, 'market.unresearched', { equipment: item });
     }
   } else if (def.source === 'season') {

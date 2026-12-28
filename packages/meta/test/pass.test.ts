@@ -285,7 +285,7 @@ describe('시즌 아이템 사기', () => {
     assert.equal(!off.ok && off.code, 'market.notSeason');
     assert.equal(seasonShelf(lv1, T).length, 4);
     assert.equal(seasonShelf(lv1, S.closeAt).length, 0);
-    assert.ok(!shelfOf(big()).some((i) => i.source === 'season'));
+    assert.ok(!shelfOf(big(), 0).some((i) => i.source === 'season'));
   });
 });
 

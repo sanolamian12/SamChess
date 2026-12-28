@@ -93,6 +93,7 @@ import { allOfficersMilestone, fanOfficerEligible } from './milestone.ts';
 import { canLevelUp, poolSeatsFree } from './profile.ts';
 import { academyLevel, academyOf, upgradeDef } from './academy.ts';
 import { forgeLevel, forgeOf, forgeShelf } from './forge.ts';
+import { cityWorks } from './stipend.ts';
 import { tacticsOf } from './profile.ts';
 import { garrisonOf } from './garrison.ts';
 import { squadGrainCost } from './roster.ts';
@@ -459,16 +460,23 @@ const triedAcademy = (profile: PlayerProfile): boolean => guideSeen(profile, 'ac
 const raidLessonDone = (profile: PlayerProfile): boolean =>
   guideSeen(profile, 'raid.after') && guideGiftDue(profile)?.kind !== 'firstRaid' && !guideGiftWaiting(profile, 'firstRaid');
 
+/**
+ * 안내가 휴면(`cityWorks`)을 묻는 시각 — **마지막 정산 시각**이다. 안내는 시각을 안 받아서 계정에 적힌 군량 정산(`grainAt`)을 읽는다
+ * (자투리 탓에 한 시간쯤 늦을 수 있지만, 휴면으로 막힌 [연구하기]를 표지로 가리키지만 않으면 된다)
+ */
+const settledAt = (profile: PlayerProfile): number => profile.grainAt ?? 0;
+const cityAsleep = (profile: PlayerProfile): boolean => !cityWorks(profile, settledAt(profile));
+
 /** **마을에서 다음에 들를 건물** — 대장간, 그다음 태학. 거기서 하나를 시작해 볼 때까지 */
 export function villageNext(profile: PlayerProfile): 'forge' | 'academy' | null {
-  if (tourActive(profile) || !raidLessonDone(profile)) return null;
+  if (tourActive(profile) || !raidLessonDone(profile) || cityAsleep(profile)) return null;
   if (forgeLevel(profile) > 0 && !triedForge(profile)) return 'forge';
   return academyLevel(profile) > 0 && !triedAcademy(profile) ? 'academy' : null;
 }
 
 /** 첫 제조의 병기 — 축하까지 봐서 장터에 진열됐을 때만. 전투 아이템 판이 이것이 있는 쪽부터 편다 */
 export const firstForged = (profile: PlayerProfile): string | null => {
-  const shelf = new Set(forgeShelf(profile).map((x) => x.id));
+  const shelf = new Set(forgeShelf(profile, settledAt(profile)).map((x) => x.id));
   return forgeOf(profile).done.flatMap((d) => d.items).find((id) => shelf.has(id)) ?? null;
 };
 
@@ -742,7 +750,7 @@ function extCue(profile: PlayerProfile, quest: GuideQuest | null): GuideCue | nu
 function workshopCue(profile: PlayerProfile, b: 'forge' | 'academy'): GuideCue | null {
   const heard = (id: GuideId): boolean => guideSeen(profile, id);
   const a = b === 'forge' ? forgeOf(profile) : academyOf(profile);
-  if (!a.research && a.done.length === 0 && heard(`building.${b}`) && !heard(`${b}.started`)) return 'researchDoor';
+  if (!cityAsleep(profile) && !a.research && a.done.length === 0 && heard(`building.${b}`) && !heard(`${b}.started`)) return 'researchDoor';
   if (b === 'forge' && heard('forge.first') && craftGiftOpen(profile)) return 'homeBtn';
   if (!heard(`${b}.started`)) return null;
   const next = villageNext(profile);

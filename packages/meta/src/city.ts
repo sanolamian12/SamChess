@@ -46,7 +46,7 @@ import { ownedOfficers } from './profile.ts';
 import type { MetaResult, OfficerInstance, PlayerProfile } from './types.ts';
 import { rejectWith } from './reject.ts';
 import { scorePassUpgrade } from './passScore.ts';
-import { farmWorks, nextRateEdge, syncStipend } from './stipend.ts';
+import { cityWorks, nextRateEdge, syncStipend } from './stipend.ts';
 
 /** 한 시간. 생산량이 「시간당」이라 눈금의 단위가 이것이다 */
 export const MS_PER_HOUR = 3_600_000;
@@ -242,14 +242,14 @@ export const idleGrainRate = (profile: PlayerProfile): number =>
  *
  * | 때 | 속도 |
  * |---|---|
- * | 개간기(가입 뒤 14일) · 녹봉이 있는 동안 | 농지 레벨대로(`farmRate`, 2 ~ 10) |
+ * | 개간기(가입 뒤 한 달) · 녹봉이 있는 동안 | 농지 레벨대로(`farmRate`, 2 ~ 10) |
  * | 그 밖 | 1(`idleGrainRate`) |
  *
  * **요율을 정하는 자리는 여기 하나다** — 화면(농지 현황판)과 서버(정산)가 같은 함수를 지난다. 시각을 받는 것은 요율이 바뀌는 때
  * (개간기 끝 · 녹봉 끝)가 있어서다 — `syncGrain`이 그 경계에서 끊어 셈한다.
  */
 export const grainPerHour = (profile: PlayerProfile, atMs: number): number =>
-  (farmWorks(profile, atMs) ? farmRate(profile) : idleGrainRate(profile));
+  (cityWorks(profile, atMs) ? farmRate(profile) : idleGrainRate(profile));
 /** 병원 치료 room 수 ← **병원** (없으면 0) */
 export const hospitalRooms = (profile: PlayerProfile): number =>
   buildingEffect(profile, 'hospital');
@@ -489,6 +489,7 @@ export function canHeal(profile: PlayerProfile, officer: OfficerId, nowMs: numbe
   if (!inst) return { ok: false, reason: '없는 장수입니다' };
   if (!isInjured(inst, nowMs)) return { ok: false, reason: '다친 장수가 아닙니다', code: 'heal.notInjured' };
   if (isHealing(inst, nowMs)) return { ok: false, reason: '이미 치료 중입니다', code: 'heal.healing' };
+  if (!cityWorks(profile, nowMs)) return { ok: false, reason: '녹봉이 없어 병원이 쉬고 있습니다', code: 'heal.asleep' };
   if (freeRooms(profile, nowMs) <= 0) return { ok: false, reason: '빈 치료실이 없습니다', code: 'heal.noRoom' };
   return { ok: true };
 }

@@ -61,11 +61,14 @@ export function OfferOfficer({ id, card = false }: { id: OfficerId; card?: boole
 }
 
 /** 녹봉이 하는 일 — 농지 활성화 · 매일 금화. 카드와 구매 완료 화면이 같은 줄을 쓴다 */
+/** 녹봉이 깨우는 건물 넷 — 휴면 도시(2026-12-28, meta `cityWorks`) */
+const WORKS = ['farm', 'academy', 'forge', 'hospital'] as const;
+
 export function StipendPerks({ days }: { days: number }): React.JSX.Element {
   return (
     <>
       <span className="mkt-offer-perk" data-field="farmActive">
-        <GameIcon name="bld-farm" label={t('place.farm')} /><b>{t('market.offer.active')}</b><i>{t('market.offer.days', { n: days })}</i>
+        {WORKS.map((b) => <GameIcon key={b} name={`bld-${b}`} label={t(`place.${b}`)} />)}<b>{t('market.offer.active')}</b><i>{t('market.offer.days', { n: days })}</i>
       </span>
       <span className="mkt-offer-perk"><GameIcon name="res-gold" label={t('market.gold')} /><b>+{STIPEND_GOLD_DAILY}</b><i>{t('market.offer.daily')}</i></span>
     </>

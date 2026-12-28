@@ -98,29 +98,29 @@ describe('주제 표 (데이터)', () => {
 
 describe('연구 시작 · 취소', () => {
   it('태학이 없거나 레벨이 모자라면 거부한다 — 이유 코드와 함께', () => {
-    const none = canStartResearch(academy(0), T('증폭+'));
+    const none = canStartResearch(academy(0), T('증폭+'), T0);
     assert.equal(none.ok, false);
     assert.equal(!none.ok && none.code, 'academy.notBuilt');
-    const low = canStartResearch(academy(2), T('함정+'));
+    const low = canStartResearch(academy(2), T('함정+'), T0);
     assert.equal(!low.ok && low.code, 'academy.locked');
-    const unknown = canStartResearch(academy(2), 'no-such-plus');
+    const unknown = canStartResearch(academy(2), 'no-such-plus', T0);
     assert.equal(!unknown.ok && unknown.code, 'academy.unknown');
-    assert.equal(canStartResearch(academy(5), T('회복')).ok, false, '원본 id는 주제가 아니다');
+    assert.equal(canStartResearch(academy(5), T('회복'), T0).ok, false, '원본 id는 주제가 아니다');
   });
 
   it('Lv1부터 차례로 — 앞 레벨을 안 끝냈으면 거부한다 (2026-09-22 둘째 지정)', () => {
-    const skip = canStartResearch(academy(3), T('탈진+'));
+    const skip = canStartResearch(academy(3), T('탈진+'), T0);
     assert.equal(!skip.ok && skip.code, 'academy.order');
     assert.deepEqual(!skip.ok && skip.params, { level: 1 });
     const p = finish(academy(3), ['증폭+']);
-    assert.equal(canStartResearch(p, T('회복+')).ok, true, 'Lv1을 끝내면 Lv2');
-    assert.equal(canStartResearch(p, T('탈진+')).ok, false, 'Lv3은 아직');
+    assert.equal(canStartResearch(p, T('회복+'), T0).ok, true, 'Lv1을 끝내면 Lv2');
+    assert.equal(canStartResearch(p, T('탈진+'), T0).ok, false, 'Lv3은 아직');
   });
 
   it('동시에 하나 — 진행 중이면 다른 레벨의 주제도 막는다', () => {
     const p = applyStartResearch(academy(3), T('증폭+'), T0);
     assert.deepEqual(p.academy!.research, { level: 1, tactic: T('증폭+'), startedAt: T0 });
-    const busy = canStartResearch(p, T('회복+'));
+    const busy = canStartResearch(p, T('회복+'), T0);
     assert.equal(!busy.ok && busy.code, 'academy.busy');
   });
 
@@ -129,7 +129,7 @@ describe('연구 시작 · 취소', () => {
     const back = applyCancelResearch(p, T0 + 10);
     assert.equal(back.academy!.research, undefined);
     assert.equal(back.gold, p.gold);
-    assert.equal(canStartResearch(back, T('공포+')).ok, true);
+    assert.equal(canStartResearch(back, T('공포+'), T0).ok, true);
   });
 
   it('이미 끝난 연구는 취소로 지울 수 없다', () => {
@@ -154,9 +154,9 @@ describe('완료 — syncCity가 거둔다', () => {
 
   it('레벨마다 하나 — 끝낸 레벨의 다른 주제는 거부한다', () => {
     const p = finish(academy(2), ['공포+']);
-    const again = canStartResearch(p, T('증폭+'));
+    const again = canStartResearch(p, T('증폭+'), T0);
     assert.equal(!again.ok && again.code, 'academy.levelDone');
-    assert.equal(canStartResearch(p, T('회복+')).ok, true, '다음 레벨은 된다');
+    assert.equal(canStartResearch(p, T('회복+'), T0).ok, true, '다음 레벨은 된다');
   });
 
   it('ack가 notice를 비운다 — 비어 있으면 같은 객체', () => {
@@ -227,16 +227,16 @@ describe('되돌리기 · 서버 소유 · 되접기', () => {
     assert.equal(ACADEMY_RESET_GOLD, RESPEC_GOLD);
     let p = finish(academy(3), ['증폭+']);
     p = applyStartResearch(p, T('회복+'), T0 + HOUR);
-    const r = applyResetAcademy(p);
+    const r = applyResetAcademy(p, T0);
     assert.deepEqual(r.academy, { done: [], instantUntil: 1 }, '끝냈던 Lv1까지만 즉시 — 진행 중이던 Lv2는 안 센다');
     assert.equal(r.gold, p.gold - ACADEMY_RESET_GOLD);
-    assert.equal(canStartResearch(r, T('반감+')).ok, true, 'Lv1부터 다시 고른다');
-    assert.equal(canStartResearch(r, T('결계+')).ok, false, '되돌린 뒤에도 차례는 지킨다');
+    assert.equal(canStartResearch(r, T('반감+'), T0).ok, true, 'Lv1부터 다시 고른다');
+    assert.equal(canStartResearch(r, T('결계+'), T0).ok, false, '되돌린 뒤에도 차례는 지킨다');
   });
 
   it('되돌린 뒤에는 **전에 끝냈던 레벨까지** 기다림 없이 끝난다 — 그 위는 다시 1시간', () => {
     const NOW = T0 + 10 * HOUR;
-    let p = applyResetAcademy(finish(academy(3), ['증폭+', '회복+', '함정+']));
+    let p = applyResetAcademy(finish(academy(3), ['증폭+', '회복+', '함정+']), T0);
     assert.ok(isInstantResearch(p, 3) && !isInstantResearch(p, 4));
     p = applyStartResearch(p, T('반감+'), NOW);
     assert.equal(p.academy!.research, undefined, '진행 중이 아니라 바로 끝났다');
@@ -252,25 +252,25 @@ describe('되돌리기 · 서버 소유 · 되접기', () => {
 
   it('태학 레벨이 높아도 **끝낸 레벨 수**까지만 즉시다 (2026-09-22 셋째 지정)', () => {
     const NOW = T0 + 10 * HOUR;
-    let p = applyResetAcademy(finish(academy(5), ['증폭+', '회복+']));
+    let p = applyResetAcademy(finish(academy(5), ['증폭+', '회복+']), T0);
     assert.equal(p.academy!.instantUntil, 2, '태학 Lv5지만 끝낸 것은 둘');
     p = applyStartResearch(applyStartResearch(p, T('반감+'), NOW), T('결계+'), NOW);
     assert.equal(p.academy!.done.length, 2);
     p = applyStartResearch(p, T('탈진+'), NOW);
     assert.deepEqual(p.academy!.research, { level: 3, tactic: T('탈진+'), startedAt: NOW }, 'Lv3은 안 해 봤다 — 1시간');
     // 진행 중인 것만 있고 끝낸 것이 없으면 즉시가 없다
-    const fresh = applyResetAcademy(applyStartResearch(academy(5), T('증폭+'), T0));
+    const fresh = applyResetAcademy(applyStartResearch(academy(5), T('증폭+'), T0), T0);
     assert.deepEqual(fresh.academy, { done: [] });
   });
 
   it('되돌릴 것이 없거나 금화가 모자라면 거부한다', () => {
-    assert.equal(canResetAcademy(academy(3)).ok, false);
-    const none = canResetAcademy(academy(3));
+    assert.equal(canResetAcademy(academy(3), T0).ok, false);
+    const none = canResetAcademy(academy(3), T0);
     assert.equal(!none.ok && none.code, 'academy.nothing', '태학이 있으면 「되돌릴 연구가 없다」');
-    const unbuilt = canResetAcademy({ ...academy(3), buildings: { ...academy(3).buildings, academy: 0 } });
+    const unbuilt = canResetAcademy({ ...academy(3), buildings: { ...academy(3).buildings, academy: 0 } }, T0);
     assert.equal(!unbuilt.ok && unbuilt.code, 'academy.notBuilt', '태학이 없으면 그 말이 먼저');
     const poor = { ...syncCity(applyStartResearch(academy(1), T('증폭+'), T0), T0 + HOUR), gold: 9 };
-    const r = canResetAcademy(poor);
+    const r = canResetAcademy(poor, T0);
     assert.equal(!r.ok && r.code, 'academy.gold');
   });
 
@@ -307,10 +307,10 @@ describe('되돌리기 · 서버 소유 · 되접기', () => {
 
   it('이유 코드 목록이 규칙이 내는 코드를 전부 덮는다', () => {
     const codes = [
-      canStartResearch(academy(0), T('증폭+')),
-      canStartResearch(academy(1), T('회복+')),
-      canStartResearch(academy(3), T('회복+')),
-      canResetAcademy(academy(1)),
+      canStartResearch(academy(0), T('증폭+'), T0),
+      canStartResearch(academy(1), T('회복+'), T0),
+      canStartResearch(academy(3), T('회복+'), T0),
+      canResetAcademy(academy(1), T0),
     ].map((r) => (!r.ok ? r.code : null));
     for (const c of codes) assert.ok(ACADEMY_REASONS.includes(c as typeof ACADEMY_REASONS[number]), String(c));
   });

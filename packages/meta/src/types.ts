@@ -388,7 +388,7 @@ export interface PlayerProfile {
    */
   dailyWinDay?: string;
   /**
-   * **가입 시각** (2026-12-20, 수익 모델 결정 10 — `stipend.ts`) — 개간기(14일)의 기준. 서버의 첫 정산이 찍는다(meta는 시계를 안 읽는다).
+   * **가입 시각** (2026-12-20, 수익 모델 결정 10 — `stipend.ts`) — 개간기(한 달)의 기준. 서버의 첫 정산이 찍는다(meta는 시계를 안 읽는다).
    * **서버 소유다** — 앞당겨 고치면 개간기가 늘어난다.
    */
   joinedAt?: number;

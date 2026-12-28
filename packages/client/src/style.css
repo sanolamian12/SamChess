@@ -3953,6 +3953,9 @@ button.mkt-pack.mkt-offer {
 .mkt-offer-goods > .gic + .gic, .mkt-offer-goods > .gic:nth-of-type(2) { margin-left: .8rem; }
 .mkt-offer-perk > i { font-style: normal; white-space: nowrap; font-size: .95rem; font-weight: 700; color: #7a4f12; }
 .mkt-offer-perk[data-field="farmActive"] > b { color: #1f6a5a; }
+/* 녹봉이 깨우는 건물 넷 (2026-12-28) — 한 줄에 서게 작게, 서로 조금 겹친다 */
+.mkt-offer-perk[data-field="farmActive"] .gic img { width: 1.5rem; height: 1.5rem; }
+.mkt-offer-perk[data-field="farmActive"] .gic + .gic { margin-left: -.8rem; }
 /* 「한 번만」 — 종이 오른쪽 위 귀퉁이에 대각선으로 걸친 띠지 */
 .mkt-offer-once { position: absolute; z-index: 3; top: .1rem; right: .1rem; width: 5.6rem; height: 5.6rem; overflow: hidden; pointer-events: none; }
 .mkt-offer-once > b {
@@ -8986,11 +8989,17 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .frm-raid dd[data-tone="cleared"] .gic img { height: 1.74em; }
 /* 시간당 군량 — 「🌾 +2/시간」. 아이콘은 출정하기의 `.srt-grain`과 같은 그림 */
 .frm-rate { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
-/* 시간당 군량 + 그 아래 「개간기 n일 · 녹봉 n일 · 일꾼이 쉰다」 (2026-12-20, 수익 모델 ④) — 쉬는 농지는 붉은 갈색, 녹봉은 금빛 */
+/* 시간당 군량 칸 */
 .frm-rate-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem; min-width: 0; }
-.frm-mode { max-width: 100%; font-size: .9rem; font-weight: 700; color: #5b4630; text-align: center; overflow-wrap: anywhere; }   /* 긴 언어는 두 줄로 — 판 밖으로 안 민다 */
-.frm-mode[data-mode="stipend"] { color: #8a6412; }
-.frm-mode[data-mode="idle"] { color: #8a3a22; }
+/* 도시 작동 줄 — 네 건물 현황판의 맨 아랫줄 [인장] 정상 작동 … 녹봉 n일 (2026-12-28 기획자, `WorkSeal.tsx`) */
+.bst-work {
+  display: flex; align-items: center; gap: .45rem; margin: .4rem 0 0; padding-top: .35rem; border-top: 1px solid #3a2c1e33;
+  font-size: .9rem; line-height: 1.2; color: #1f6a3c; white-space: nowrap;
+}
+.bst-work > .work-emblem { flex: none; width: 1.9rem; height: 1.9rem; object-fit: contain; }
+.bst-work > span { margin-left: auto; font-weight: 700; color: #5b4630; }
+.bst-work[data-mode="stipend"] > span { color: #6b4405; }
+.bst-work[data-on="0"], .bst-work[data-on="0"] > span { color: #8a3a22; }
 /* 1.3배 (2026-09-25 둘째 지정 — 1.25em → 1.625em) */
 .frm-rate-icon { height: 2.1125em; width: auto; flex: none; margin: -.25em 0; }   /* 1.3배(2026-12-13 기획자, 1.625em → 2.1125em) — 줄 높이는 그대로 */
 /*
@@ -9381,12 +9390,10 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
    두루마리 축이 안 눌린다. 이름이 길면 이름 쪽이 말줄임으로 줄어든다 */
 .scr-main .city-head { display: flex; align-items: center; gap: .5rem; }
 .scr-main .city-head .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 녹봉 인장 (2026-12-20) — 이름 옆 붉은 도장 「祿」. 그림이 오면 갈아 끼운다 */
-.scr-main .city-head .city-stipend {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
-  border: 2px solid #f3d9b0; border-radius: .3rem; background: #a5261b; color: #fbe9c8;
-  font-size: 1.05rem; font-weight: 900; line-height: 1; box-shadow: 0 .1rem .3rem #0008; transform: rotate(-6deg);
-}
+/* 도시 작동 인장 (2026-12-28) — 이름 옆 등불. 켜지면 금빛이 번진다 (`WorkSeal.tsx`) */
+.scr-main .city-head .city-work { flex: none; display: inline-flex; width: 1.9rem; height: 1.9rem; }
+.city-work > .work-emblem { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .1rem .2rem #0009); }
+.city-work[data-on="1"] > .work-emblem { filter: drop-shadow(0 0 .35rem #ffc95ccc); }
 /* 도적떼 단추는 통계 줄의 오른쪽 끝 — 위 끝을 도시 Lv 줄(첫 줄)에 맞춘다 (2026-11-20 기획자, 옛 자리는 이름 오른쪽) */
 .scr-main .city-row { display: flex; align-items: flex-start; gap: .5rem; }
 .scr-main .city-row .city-alerts { margin-left: auto; }
@@ -9518,7 +9525,7 @@ button.mkt-pack:not(:disabled):hover { filter: drop-shadow(0 2px 3px #3a240f66) 
 .fplace-line { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; color: #3a2715; text-align: center; text-wrap: balance; word-break: keep-all; }
 /* 도시 정보 층은 화면 폭 전체라 중원 하늘의 [궁성으로]를 덮을 수 있다 — 빈 곳은 누르기를 그림으로 흘려보낸다 (2026-12-26) */
 .scr-main .city { pointer-events: none; }
-.scr-main .city :is(button, a, input, .stat, .city-stipend, .modal-back) { pointer-events: auto; }
+.scr-main .city :is(button, a, input, .stat, .city-work, .modal-back) { pointer-events: auto; }
 /* 받은 선전포고 — 알림 묶음 맨 위, 붉은 두루마리(`btn-forcedcancel.png`, 같은 틀 12% 11%)가 숨 쉰다. 누르면 병영 (2026-12-08 기획자) */
 .city-war-btn { border-image: url(ui/btn-forcedcancel.png) 12% 11% fill; color: #f6ecd2; text-shadow: 0 1px 2px #000a; }
 .city-war-btn .sub { color: #ffe08a; }

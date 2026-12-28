@@ -30,8 +30,8 @@ import { ITEMS, itemById } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
-  canBuyMarketBasket, canCarryItem, carryItem, firstForged, guideCue, guideQuest, itemLesson,
-  marketCapacity, marketOwnedCount, marketUnits, officerDuty, pendingGuide, seasonShelf, shelfOf, uncarryItem,
+  canBuyMarketBasket, canCarryItem, carryItem, cityWorks, firstForged, guideCue, guideQuest, itemLesson,
+  marketCapacity, marketOwnedCount, marketUnits, officerDuty, pendingGuide, researchedWeapons, seasonShelf, shelfOf, uncarryItem,
 } from '@samchess/meta';
 import type { MarketBasket, MarketUnit, PlayerProfile } from '@samchess/meta';
 import { Say } from '../Steward.tsx';
@@ -175,7 +175,7 @@ export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
 }): React.JSX.Element {
   // 첫 제조한 병기를 사 보라고 이끄는 동안은 그 병기가 있는 쪽부터 (2026-12-17 기획자)
   const [page, setPage] = useState(() => (guidesEnabled() && guideQuest(profile) === 'craft'
-    ? Math.max(0, Math.floor(shelfOf(profile).findIndex((i) => i.id === firstForged(profile)) / PAGE)) : 0));
+    ? Math.max(0, Math.floor(shelfOf(profile, Date.now()).findIndex((i) => i.id === firstForged(profile)) / PAGE)) : 0));
   /** 누른 카드 — 곧장 「구매할까요?」 판이 뜬다(2026-11-27 기획자 — 체크 · [결제하기]를 걷었다) */
   const [asking, setAsking] = useState<ItemData | null>(null);
   /** 막힌 카드를 눌렀을 때 내관이 하는 말 — 누를 때마다 다시 선다(용병 시장 · 도시 물자와 같은 몸짓) */
@@ -184,7 +184,7 @@ export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
   const [bought, setBought] = useState<ItemData | null>(null);
   const now = Date.now();
   // 시즌 아이템은 늘 마지막 쪽 — 앞 쪽이 덜 차도 섞지 않는다 (2026-12-26, 수익 모델 ⑥)
-  const shelf = shelfOf(profile);
+  const shelf = shelfOf(profile, now);
   const season = seasonShelf(profile, now);
   const items = [...shelf, ...season];
   const pages = [shelf, season].flatMap((list) => Array.from({ length: Math.ceil(list.length / PAGE) }, (_, i) => list.slice(i * PAGE, (i + 1) * PAGE)));
@@ -260,6 +260,8 @@ export function ItemShop({ profile, busy, run, onStorage, onBought, onBack }: {
           <span className="mkt-to-storage-t">{t('market.items.toStorage')}</span>
         </button>
       </div>
+      {/* 휴면 도시 — 만든 병기가 진열대에서 내려간 까닭을 들어온 순간 말한다 (2026-12-28) */}
+      <Say text={!cityWorks(profile, now) && researchedWeapons(profile).size > 0 ? t('reason.market.asleep') : null} level={profile.cityLevel} name="forgeAsleep" />
       <Say text={why?.text ?? null} level={profile.cityLevel} name="itemsWhy" code={why?.code} repeat />
 
       <section className="place-panel cmd-panel mkt-cmds">

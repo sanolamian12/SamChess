@@ -4,18 +4,30 @@
  *
  * | 규칙 | 값 | 자리 |
  * |---|---|---|
- * | 개간기 | 가입 뒤 **14일** — 누구나 농지가 제 속도 | `inReclaim` |
+ * | 개간기 | 가입 뒤 **한 달(30일)** — 누구나 도시가 정상 작동 (2026-12-28 기획자, 그전 14일) | `inReclaim` |
+ * | **휴면 도시** | 개간기도 녹봉도 없으면 건물은 서 있어도 일하지 않는다 — 아래 표 | `cityWorks` |
  * | 녹봉 없음 | 개간기 뒤 시간당 **1**(농지가 없을 때 값) | `city.ts`의 `grainPerHour` |
  * | 녹봉 있음 | 농지 레벨대로(2 ~ 10) | 〃 |
  * | 매월 채움 | 매월 1일(UTC) 뒤 **첫 정산**에서 군량을 병영 상한까지(넘쳐 있으면 그대로) — 녹봉과 무관하게 모두 | `syncStipend` |
  * | 녹봉 30일권 | US$4.99 · 산 순간 금화 **30** + 녹봉이 있는 날 들어오면 **우편으로 3**(월 약 120). 남아 있으면 30일을 이어 붙인다 | `grantStipend` · `takeStipendGold` |
+ *
+ * **휴면 도시** (2026-12-28 기획자, 로드맵 결정 39) — 판정은 `cityWorks()` 하나다. 연구 기록은 안 지워지고 녹봉을 받는 순간 전부 돌아온다:
+ *
+ * | 건물 | 휴면일 때 | 자리 |
+ * |---|---|---|
+ * | 농지 | 시간당 1 | `grainPerHour` |
+ * | 태학 | 새 연구 · 초기화를 못 한다. **끝낸 개량 책략은 전투에 그대로 쓴다**(전투 능력치를 돈으로 팔지 않는다 — 결정 5) | `canStartResearch` · `canResetAcademy` |
+ * | 대장간 | 새 제조 · 초기화를 못 하고 병기가 장터 진열대에서 내려간다. 이미 산 병기는 그대로 쓴다 | `canStartForgeResearch` · `canResetForge` · `forgeShelf` |
+ * | 병원 | 새 치료를 못 시작한다(부상은 한 판 쉬기 · 금화 1 요양으로 낫는다) | `canHeal` |
+ *
+ * 휴면이 되기 전에 시작한 연구 · 치료는 끝까지 간다.
  *
  * **녹봉 매일 금화는 우편이다**(로드맵 §7 ④⑤ 4번) — 정산(`syncAtServer`)에 넣으면 정산을 지나는 모든 라우트가 금화를 늘려 장부 징후가 뜬다.
  * 서버의 접속 핑(`server-api/src/stipendMail.ts`)이 그날(UTC) 처음 본 순간 `takeStipendGold`로 날을 적고 **같은 트랜잭션**에서 우편 한 통을 넣는다.
  * 「안 들어온 날 몫은 사라진다」(월정액의 표준) — 우편은 들어온 날에만 간다.
  *
  * **가입 시각(`joinedAt`)은 서버가 처음 정산할 때 찍는다** — meta는 시계를 안 읽어 `createProfile()`이 못 찍는다(`grainAt`과 같은 결).
- * 이 칸이 생기기 전의 계정도 그 첫 정산에서 찍혀 그때부터 14일이 개간기다(아직 배포 전이라 옛 계정은 시험 계정뿐이다).
+ * 이 칸이 생기기 전의 계정도 그 첫 정산에서 찍혀 그때부터 한 달이 개간기다(아직 배포 전이라 옛 계정은 시험 계정뿐이다).
  *
  * 순수 함수다 — 시각은 밖에서 받는다.
  */
@@ -25,8 +37,8 @@ import type { PlayerProfile } from './types.ts';
 
 const DAY_MS = 86_400_000;
 
-/** 개간기 — 가입 뒤 이만큼은 녹봉 없이도 농지가 제 속도로 돈다 (결정 10) */
-export const RECLAIM_DAYS = 14;
+/** 개간기 — 가입 뒤 이만큼은 녹봉 없이도 도시가 정상 작동한다 (결정 10 · 39 — 2026-12-28에 14일 → 한 달) */
+export const RECLAIM_DAYS = 30;
 export const RECLAIM_MS = RECLAIM_DAYS * DAY_MS;
 
 /** 녹봉 한 장의 길이 (결정 13 — 30일권 한 번 결제) */
@@ -82,8 +94,8 @@ export function reclaimDaysLeft(profile: PlayerProfile, nowMs: number): number {
   return Math.max(0, Math.ceil((end - nowMs) / DAY_MS));
 }
 
-/** 시각 `atMs`에 농지가 제 속도로 도는가 — 개간기이거나 녹봉이 있다. `grainPerHour`가 읽는다 */
-export const farmWorks = (profile: PlayerProfile, atMs: number): boolean => inReclaim(profile, atMs) || stipendActive(profile, atMs);
+/** 시각 `atMs`에 **도시가 정상 작동하는가** — 개간기이거나 녹봉이 있다. 아니면 휴면(농지 · 태학 · 대장간 · 병원, 머리말의 표) */
+export const cityWorks = (profile: PlayerProfile, atMs: number): boolean => inReclaim(profile, atMs) || stipendActive(profile, atMs);
 
 /**
  * `atMs` 뒤에 요율이 바뀔 수 있는 가장 이른 시각 — 개간기 끝 · 녹봉 끝. 없으면 `Infinity`.
@@ -97,7 +109,7 @@ export function nextRateEdge(profile: PlayerProfile, atMs: number): number {
   return edge;
 }
 
-/** 농지 현황판 · 메인이 무엇을 말하나 — 개간기 · 녹봉 · 쉬는 농지 */
+/** 작동 인장이 무엇을 말하나 — 개간기 · 녹봉 · 휴면. 도시 전체의 것이다(이름은 농지만 쉬던 2026-12-20의 것) */
 export type FarmMode = 'reclaim' | 'stipend' | 'idle';
 export function farmMode(profile: PlayerProfile, nowMs: number): FarmMode {
   if (stipendActive(profile, nowMs)) return 'stipend';

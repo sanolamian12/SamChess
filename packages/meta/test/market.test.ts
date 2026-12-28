@@ -56,10 +56,10 @@ describe('사기 — 금화 · 보유 총량 둘 (하루 매물은 2026-11-27에
     assert.equal(no.ok === false && no.code, 'market.unresearched');
     const done = collectForgeResearch(applyStartForgeResearch(p0, [W], T0), T0 + 3_600_000);
     assert.equal(canBuyMarketItem(done, W, T0).ok, false, '축하를 보기 전에는 진열되지 않는다');
-    assert.ok(!shelfOf(done).some((e) => e.id === W));
+    assert.ok(!shelfOf(done, T0).some((e) => e.id === W));
     const seen = applyAckForge(done);
     assert.equal(canBuyMarketItem(seen, W, T0).ok, true);
-    assert.ok(shelfOf(seen).some((e) => e.id === W));
+    assert.ok(shelfOf(seen, T0).some((e) => e.id === W));
   });
 
   it('아직 안 열린 품목은 거부한다', () => {

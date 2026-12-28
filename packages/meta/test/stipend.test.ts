@@ -44,7 +44,7 @@ describe('하루 · 달 — UTC (결정 23)', () => {
 });
 
 describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
-  it('개간기 14일은 농지 레벨대로, 끝나면 녹봉 없이는 1', () => {
+  it('개간기 한 달은 농지 레벨대로, 끝나면 녹봉 없이는 1', () => {
     const p = farm5();
     assert.equal(farmRate(p), 10);
     assert.equal(grainPerHour(p, T0), 10);
@@ -52,7 +52,7 @@ describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
     assert.equal(grainPerHour(p, T0 + RECLAIM_MS), 1);
     assert.equal(farmMode(p, T0), 'reclaim');
     assert.equal(farmMode(p, T0 + RECLAIM_MS), 'idle');
-    assert.equal(reclaimDaysLeft(p, T0), 14);
+    assert.equal(reclaimDaysLeft(p, T0), 30);
   });
 
   it('가입 시각을 아직 안 찍었으면 개간기로 본다(첫 정산이 찍는다)', () => {
@@ -61,7 +61,7 @@ describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
   });
 
   it('녹봉이 있으면 개간기 뒤에도 레벨대로', () => {
-    const p = grantStipend(farm5({ joinedAt: T0 - 20 * DAY }), T0);
+    const p = grantStipend(farm5({ joinedAt: T0 - RECLAIM_MS }), T0);
     assert.equal(grainPerHour(p, T0), 10);
     assert.equal(grainPerHour(p, T0 + STIPEND_MS - 1), 10);
     assert.equal(grainPerHour(p, T0 + STIPEND_MS), 1);
@@ -76,7 +76,7 @@ describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
   });
 
   it('★ 녹봉 끝도 같은 경계다 — 한 번에 셈하든 나눠 셈하든 같다', () => {
-    const p = grantStipend(farm5({ joinedAt: T0 - 20 * DAY }), T0);
+    const p = grantStipend(farm5({ joinedAt: T0 - RECLAIM_MS }), T0);
     const end = T0 + STIPEND_MS;
     const q = { ...p, grain: 0, grainAt: end - 2 * HOUR };   // 산 순간 채운 군량은 비우고 요율만 본다
     const once = syncGrain(q, end + 3 * HOUR);
@@ -87,7 +87,7 @@ describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
 
   it('★ 녹봉을 산 순간 군량을 상한까지 — 그 전에 옛 요율로 먼저 정산한다 (결정 32)', () => {
     // 개간기가 끝난 계정(녹봉 없음 = 시간당 1)이 3시간 30분 뒤에 산다 → 먼저 3톨(자투리 30분은 남긴다) → 그 위에 상한까지
-    const p = farm5({ joinedAt: T0 - 20 * DAY, grain: 5 });
+    const p = farm5({ joinedAt: T0 - RECLAIM_MS, grain: 5 });
     const buyAt = T0 + 3.5 * HOUR;
     const s = grantStipend(p, buyAt);
     assert.equal(s.grain, grainCap(p));
@@ -108,7 +108,7 @@ describe('농지 요율 — 개간기 · 녹봉 (결정 10 · 11)', () => {
   });
 
   it('상한은 그대로 — 쉬는 농지라도 넘쳐 쌓지 않는다', () => {
-    const p = farm5({ joinedAt: T0 - 20 * DAY, grain: grainCap(farm5()) });
+    const p = farm5({ joinedAt: T0 - RECLAIM_MS, grain: grainCap(farm5()) });
     assert.equal(syncGrain(p, T0 + 10 * HOUR).grain, grainCap(p));
   });
 });
@@ -180,7 +180,8 @@ describe('녹봉 매일 금화 — 우편 (결정 24 · 로드맵 §7 4번)', ()
     assert.equal(endsSoon(s, T0), null);
     const p = farm5();
     assert.equal(endsSoon(p, T0 + RECLAIM_MS - HOUR), 'reclaim');
-    assert.equal(endsSoon(s, T0 + RECLAIM_MS - HOUR), null, '녹봉이 이어 주면 말하지 않는다');
+    const later = grantStipend(farm5(), T0 + 10 * DAY);
+    assert.equal(endsSoon(later, T0 + RECLAIM_MS - HOUR), null, '녹봉이 이어 주면 말하지 않는다');
   });
 });
 

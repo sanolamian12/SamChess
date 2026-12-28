@@ -405,7 +405,7 @@ try {
   {
     // 상점 칸이 아직 없어 서버의 같은 규칙(`applyResetAcademy`)을 직접 부른다 — `POST /academy/reset`이 부르는 그 함수
     const p = (await getProfile(uid))!;
-    await saveProfileTrusted(uid, applyResetAcademy({ ...p, gold: Math.max(p.gold, ACADEMY_RESET_GOLD) }));
+    await saveProfileTrusted(uid, applyResetAcademy({ ...p, gold: Math.max(p.gold, ACADEMY_RESET_GOLD) }, Date.now()));
   }
   await page.reload({ waitUntil: 'networkidle' });
   await relogin();

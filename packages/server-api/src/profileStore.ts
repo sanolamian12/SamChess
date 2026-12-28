@@ -371,7 +371,7 @@ export async function applyForgeAction(uid: string, action: ForgeAction): Promis
       const next = action.kind === 'research' ? applyStartForgeResearch(profile, action.items, now)
         : action.kind === 'cancel' ? applyCancelForgeResearch(profile, now)
         : action.kind === 'ack' ? applyAckForge(profile)
-        : applyResetForge(profile);
+        : applyResetForge(profile, now);
       return { next, value: { ok: true, profile: next } };
     } catch (e) {
       // `canStartForgeResearch` · `canCancelForgeResearch`가 던진 사람 말이다
@@ -420,7 +420,7 @@ export async function applyAcademyAction(uid: string, action: AcademyAction): Pr
       const next = action.kind === 'research' ? applyStartResearch(profile, action.tactic, now)
         : action.kind === 'cancel' ? applyCancelResearch(profile, now)
         : action.kind === 'ack' ? applyAckResearch(profile)
-        : applyResetAcademy(profile);
+        : applyResetAcademy(profile, now);
       return { next, value: { ok: true, profile: next } };
     } catch (e) {
       // `canStartResearch`·`canCancelResearch`·`canResetAcademy`가 던진 사람 말이다

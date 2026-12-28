@@ -46,6 +46,7 @@ import {
 import type { TacticData } from '@samchess/data';
 import type { TacticId } from '@samchess/rules';
 import { buildingLevel } from './city.ts';
+import { cityWorks } from './stipend.ts';
 import { freeResetsOf, payReset } from './freeReset.ts';
 import { cityBonus, shortenMs } from './cityBonus.ts';
 import { tacticsOf } from './profile.ts';
@@ -79,7 +80,7 @@ export const ACADEMY_MAX_LEVEL: number = buildingById.get('academy')?.maxLevel ?
 /** 이 파일의 규칙이 낼 수 있는 이유 코드 — 화면 번역(`reason.{code}`)이 빠지면 테스트가 깨진다 */
 export const ACADEMY_REASONS = [
   'academy.unknown', 'academy.notBuilt', 'academy.locked', 'academy.levelDone', 'academy.busy',
-  'academy.idle', 'academy.nothing', 'academy.gold', 'academy.order',
+  'academy.idle', 'academy.nothing', 'academy.gold', 'academy.order', 'academy.asleep',
 ] as const;
 
 const EMPTY: AcademyState = { done: [] };
@@ -177,12 +178,13 @@ export function nextResearch(profile: PlayerProfile): AcademyNext {
 export const isInstantResearch = (profile: PlayerProfile, level: number): boolean =>
   level <= (academyOf(profile).instantUntil ?? 0);
 
-export function canStartResearch(profile: PlayerProfile, tactic: string): MetaResult {
+export function canStartResearch(profile: PlayerProfile, tactic: string, nowMs: number): MetaResult {
   const def = upgradeDef(tactic);
   if (!def || def.academyLevel === undefined) return no(`알 수 없는 연구 주제입니다 — ${tactic}`, 'unknown');
   const level = def.academyLevel;
   const have = academyLevel(profile);
   if (have < 1) return no('태학을 아직 짓지 않으셨습니다', 'notBuilt');
+  if (!cityWorks(profile, nowMs)) return asleep();
   if (level > have) return no(`태학 Lv${level}이 필요합니다 — 지금 Lv${have}`, 'locked', { level, have });
   const a = academyOf(profile);
   if (a.done.some((d) => d.level === level)) return no(`태학 Lv${level}의 연구는 이미 마치셨습니다`, 'levelDone', { level });
@@ -199,7 +201,7 @@ export function canStartResearch(profile: PlayerProfile, tactic: string): MetaRe
  * 축하 팝업(`notice`)도 똑같이 뜬다(「N명에게 일괄 적용」은 여기서도 알려 줄 값이다).
  */
 export function applyStartResearch(profile: PlayerProfile, tactic: string, nowMs: number): PlayerProfile {
-  const check = canStartResearch(profile, tactic);
+  const check = canStartResearch(profile, tactic, nowMs);
   if (!check.ok) rejectWith(check);
   const def = upgradeDef(tactic)!;
   const a = academyOf(profile);
@@ -275,12 +277,14 @@ export function applyAckResearch(profile: PlayerProfile): PlayerProfile {
   return { ...profile, academy: rest };
 }
 
-export function canResetAcademy(profile: PlayerProfile): MetaResult {
+export function canResetAcademy(profile: PlayerProfile, nowMs: number): MetaResult {
   const a = academyOf(profile);
   if (a.done.length === 0 && !a.research) {
     // 태학이 없으면 그 말이 먼저다 — 「되돌릴 연구가 없다」보다 까닭이 분명하다(2026-11-25 기획자, 장터 내관이 말한다)
     return academyLevel(profile) < 1 ? no('태학을 아직 짓지 않으셨습니다', 'notBuilt') : no('되돌릴 연구가 없습니다', 'nothing');
   }
+  // 휴면이면 되돌린 뒤 다시 연구할 수 없다 — 금화를 내고 쓰던 책략만 잃는다 (2026-12-28)
+  if (!cityWorks(profile, nowMs)) return asleep();
   if (freeResetsOf(profile, 'academy') === 0 && profile.gold < ACADEMY_RESET_GOLD) {
     return no(`금화가 부족합니다 — ${profile.gold}/${ACADEMY_RESET_GOLD}`, 'gold', { have: profile.gold, need: ACADEMY_RESET_GOLD });
   }
@@ -292,8 +296,8 @@ export function canResetAcademy(profile: PlayerProfile): MetaResult {
  * 다시 밟는다(되돌리기 전용 규칙이 없다 — 둔갑천서의 「되감기」와 같은 결).
  * **부르는 자리는 서버다**(`POST /academy/reset`, 금화가 서버 소유라서다).
  */
-export function applyResetAcademy(profile: PlayerProfile): PlayerProfile {
-  const check = canResetAcademy(profile);
+export function applyResetAcademy(profile: PlayerProfile, nowMs: number): PlayerProfile {
+  const check = canResetAcademy(profile, nowMs);
   if (!check.ok) rejectWith(check);
   // **전에 끝냈던 레벨까지만** 다시 고를 때 기다리지 않는다(`isInstantResearch`, 2026-09-22 셋째 지정).
   // 연구는 Lv1부터 차례로라 끝낸 수가 곧 끝낸 가장 높은 레벨이다. 진행 중이던 것은 안 센다 —
@@ -347,6 +351,9 @@ export function officersUsingUpgrade(profile: PlayerProfile, upgradeId: string):
   if (!base) return 0;
   return Object.values(profile.roster).filter((inst) => tacticsOf(inst).includes(base as TacticId)).length;
 }
+
+/** 휴면 도시 — 개간기도 녹봉도 없다 (`stipend.ts`) */
+const asleep = (): MetaResult => no('녹봉이 없어 태학이 쉬고 있습니다', 'asleep');
 
 const no = (reason: string, code?: string, params?: ReasonParams): MetaResult =>
   ({ ok: false, reason, ...(code ? { code: `academy.${code}` } : {}), ...(params ? { params } : {}) });
