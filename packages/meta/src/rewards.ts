@@ -205,9 +205,9 @@ export function applyBattleResult(
   // ── 누적 승리 (2026-11-14) — 증축 조건. **AI 대전도 센다**(위 전적과 다르다) ──
   if (result === 'win') next.battleWins = battleWinsOf(profile) + 1;
 
-  // ── 출정록 점수 (2026-12-26, `passScore.ts`) — 순수 AI 대전도 센다. 시즌이 안 열려 있으면 아무 일도 없다 ──
+  // ── 출정록 점수 (2026-12-26, `passScore.ts`) — AI 상대도 제 갈래로 센다. 시즌이 안 열려 있으면 아무 일도 없다 ──
   next = scorePassBattle(next, {
-    at: outcome.at, kind: opponent === 'field' ? 'field' : 'siege', won: result === 'win', officers: outcome.picks.map((p) => p.officer),
+    at: outcome.at, kind: outcome.board ?? (opponent === 'siege' ? 'siege' : 'field'), won: result === 'win', officers: outcome.picks.map((p) => p.officer),
   });
 
   // ── 부상 (GDD §5.7, 2026-12-14 기획자 개편) ──

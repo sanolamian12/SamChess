@@ -37,12 +37,14 @@ try {
   for (const id of BASICS_TAB) p = completeTutorial(p, id).profile;
   for (const id of GUIDE_IDS) p = markGuideSeen(p, id);
   await saveProfileTrusted(uid, {
-    ...p, gold: 1000, cityLevel: 7, buildings: { ...p.buildings, palace: 5, market: 5 },
+    ...p, gold: 100, cityLevel: 7, buildings: { ...p.buildings, palace: 5, market: 5 },
     // 여덟째 칸을 조금 지난 자리 — 앞 다섯은 받았고 무료 셋이 기다린다
     pass: { ...freshPass(ID), points: passSlotPoints(S, 8) + 60, free: [1, 2, 3, 4, 5] },
   });
   const page = await browser.newPage({ viewport: { ...MIN_SPEC_PORTRAIT }, deviceScaleFactor: MIN_SPEC.dpr });
   page.setDefaultTimeout(10_000);
+  // 다른 세션이 파일을 저장하면 Vite가 화면을 갈아 끼워 팝업이 사라진다 — 그 소식을 안 받는다
+  await page.routeWebSocket(/.*/, () => {});
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
@@ -111,11 +113,24 @@ try {
   // 잠긴 유료 칸을 누르면 사는 창 — 화면의 80% × 60%
   await page.click('.pas-row[data-finale] .pas-cell[data-track="paid"]');
   await page.waitForTimeout(500);
+  // 금화가 모자라다 — 금빛 [금화 충전하기] → 장터의 금화 꾸러미 → 채우고 돌아오면 사는 창이 다시 서고 옥색 단추
+  if (await page.$('[data-action="passBuyGold"]')) fail('금화가 모자란데 사기 단추가 섰다');
+  await shot('buy-short', '[data-modal="passBuy"] .modal');
+  await page.click('[data-action="passCharge"]');
+  await page.waitForSelector('.mkt-charge[data-page="2"]');
+  await page.waitForTimeout(800);
+  await shot('charge', '.scr-market');
+  await pool.query(`update profiles set data = jsonb_set(data, '{gold}', '1000') where uid = $1`, [uid]);
+  await page.click('.scr-market [data-action="backHome"]');
+  await page.waitForSelector('[data-screen="pass"]');
+  await page.waitForSelector('[data-modal="passBuy"] [data-action="passBuyGold"]:not([disabled])');
+  await page.waitForTimeout(500);
   await shot('buy', '[data-modal="passBuy"] .modal');
   await page.click('[data-action="passBuyGold"]');
   await celebrate('bought');
   const after = (await getProfile(uid))!;
   if (after.gold !== 870 || after.pass?.boughtAt === undefined || after.pass.paid.length) fail(`구매가 서버에 안 남았거나 유료 칸이 저절로 받아졌다 — 금화 ${after.gold}`);
+  while (await page.$('.pas-list [data-dir="next"] button:not([disabled]), .pas-list button[data-dir="next"]:not([disabled])')) { await page.click('.pas-list [data-dir="next"]'); await page.waitForTimeout(400); }
   await shot('paid-5', '.scr-pass');
   for (let i = 0; i < 4; i++) { await page.click('.pas-list [data-dir="prev"] button'); await page.waitForTimeout(400); if (i === 1 || i === 3) await shot(`paid-${4 - i}`, '.scr-pass'); }
   await page.click('.pas-row[data-slot="2"] .pas-cell[data-track="paid"]');

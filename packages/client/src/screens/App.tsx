@@ -190,9 +190,10 @@ export type Screen =
   | { name: 'ranking'; from: 'city' | 'main' }
   /** 랭킹 한 분야 — 전투 · 도시화 · 컬렉션 (2026-11-20) */
   /** `pay` — 결제창에서 돌아왔다(2026-12-20) — 금화 충전 판으로 열고 그 주문을 확정한다 */
-  | { name: 'market' }
-  /** 출정록 — 시즌 패스. 메인의 인장 · 이벤트 창에서 (2026-12-26). `pay`는 장터와 같다 */
-  | { name: 'pass' }
+  /** `charge` — 출정록의 [금화 충전하기]에서 왔다(2026-12-28). 금화 꾸러미로 열고 뒤로 가면 사는 창(`pass`의 `buy`)으로 돌아간다 */
+  | { name: 'market'; charge?: true }
+  /** 출정록 — 시즌 패스. 메인의 인장 · 이벤트 창에서 (2026-12-26) */
+  | { name: 'pass'; buy?: true }
   /** `officer`가 있으면 그 장수의 카드를 연 채로 들어온다 — 장터 초심의 서의 [궁궐로 이동] (2026-09-25) */
   | { name: 'officers'; officer?: OfficerId }
   | { name: 'squads' }
@@ -1221,7 +1222,8 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'board' ? (
         <BoardScreen
           profile={profile}
-          onBack={() => goMain()}
+          charge={screen.charge === true}
+          onBack={() => (screen.charge ? setScreen({ name: 'pass', buy: true }) : goMain())}
           onRanking={() => setScreen({ name: 'ranking', from: 'main' })}
           onCollection={() => setScreen({ name: 'collection' })}
         />
@@ -1248,6 +1250,8 @@ export function App(): React.JSX.Element {
         squadList
       ) : screen.name === 'garrisonPolicy' ? (
         (() => {
+          buying={screen.buy === true}
+          onCharge={() => setScreen({ name: 'market', charge: true })}
           // 부대 현황과 같은 결 — id로 들고 와 매번 다시 찾는다. 없어졌거나 수비군이 아니게 됐으면 목록으로
           const squad = squadById(profile, screen.id);
           if (!squad) return squadList;

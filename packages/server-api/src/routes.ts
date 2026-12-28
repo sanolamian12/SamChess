@@ -53,6 +53,7 @@ import { PASS_TRACKS, STARTER_ORDER_HOLD_MINUTES } from '@samchess/meta';
 import type { PassTicket, PassTrack } from '@samchess/meta';
 import { applyPassAction } from './profileStore.ts';
 import { sendPassClose } from './passCloseMail.ts';
+import { scoreHeldNow } from './passHeld.ts';
 import type { PassAction } from './profileStore.ts';
 import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
@@ -77,6 +78,8 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
 
     // 로그인은 **출몰의 문**이다 — 날이 바뀐 뒤 첫 접속에 도적떼가 온다 (GDD §5.11)
+    // 자리를 비운 사이 막아 낸 판의 출정록 점수 — 읽기 전에 세어야 이 응답에 실린다(2026-12-28)
+    await scoreHeldNow(user.uid, Date.now());
     const profile = await getProfile(user.uid, { spawnRaid: true });
     // 일별 접속 — 도시를 아직 안 만든 계정도 센다(가입 직후 이름 짓는 화면도 접속이다). 실패해도 읽기는 그대로
     await recordActive(user.uid);

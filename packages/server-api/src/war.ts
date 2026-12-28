@@ -29,6 +29,7 @@ import { getProfile } from './profileStore.ts';
 import { maintenanceNotice } from './maintenance.ts';
 import { deliverStipendGold } from './stipendMail.ts';
 import { deliverSiegeHeld } from './siegeHeldMail.ts';
+import { deliverPassHeld } from './passHeld.ts';
 import { deliverPassClose } from './passCloseMail.ts';
 
 export type WarAction<T> =
@@ -149,6 +150,7 @@ export async function pingAction(uid: string, busy: boolean, tutorial: TutorialI
     await deliverStipendGold(uid, nowMs).catch((e: unknown) => console.warn('녹봉 우편 실패 — 다음 핑에', e instanceof Error ? e.message : e));
     // 막아 낸 판의 군량(2026-12-25, `siegeHeldMail.ts`) — 켜 둔 채 날이 바뀐 사람에게도 닿게 핑에서도 본다
     await deliverSiegeHeld(uid, nowMs);
+    await deliverPassHeld(uid, nowMs);
     // 닫힌 시즌의 못 받은 유료 칸(2026-12-26, `passCloseMail.ts`)
     await deliverPassClose(uid, nowMs).catch((e: unknown) => console.warn('출정록 마무리 우편 실패 — 다음 핑에', e instanceof Error ? e.message : e));
     return { war: await deliveredWar(uid, busy, nowMs), seated, maintenance: maintenanceNotice(nowMs) };

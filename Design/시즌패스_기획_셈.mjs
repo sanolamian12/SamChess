@@ -103,7 +103,7 @@ const MARK = 17; // 무료 길 A급 카드 · 유료 길 S급 책사 칸
 
 // 2026-12-28 기획자 — 주간 과제를 걷고 농지전 · 공성전 · 야전의 참여 · 승리를 달리 준다. `packages/meta/src/passScore.ts`의 PASS_POINTS와 같은 값
 const PTS = {
-  farm: [20, 20], siege: [10, 10], field: [15, 20], eraMult: 1.5,
+  farm: [20, 20], siege: [10, 15], field: [10, 10], eraMult: 1.5,
   dailyCap: arg('--cap', 150), // 공성전 · 야전 점수의 하루 상한
   firstWin: 30,
 };

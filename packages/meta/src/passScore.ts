@@ -4,14 +4,16 @@
  * | 한 일 | 참여 | 승리 | 상한 | 세는 자리 |
  * |---|---|---|---|---|
  * | 농지전(도적떼) — 자동 전투는 승리 몫만 | 20 | +20 | 하루 1 | `settleRaid` · `autoRaid` |
- * | 공성전 | 10 | +10 | 야전과 합쳐 하루 150 | `applyBattleResult` — 모든 판의 정산이 지난다 |
- * | 야전 | 15 | +20 | 〃 | 〃 |
+ * | 공성전 | 10 | +15 | 야전과 합쳐 하루 150 | `applyBattleResult` — 모든 판의 정산이 지난다 |
+ * | 야전 | 10 | +10 | 〃 | 〃 |
+ * | 수성 성공 | | 2 | 막은 판마다(하루 상한 밖) | `scorePassHeld` ← `server-api/src/passHeld.ts` |
  * | 시대 부대 — 공성전 · 야전에 이번 시즌 명단 3명 이상 | × 1.5 | × 1.5 | 〃 | 〃 |
  * | 하루 첫 승리(공성전 · 야전) | | 30 | 하루 1 | 〃 |
  * | 이번 시대 컬렉션 완성 | 등급마다 30 ~ 250 | | 컬렉션마다 한 번 | `applyRegisterSlot` |
  * | 도시 증축 | 100 | | 증축마다 | `applyCityUpgrade` |
  *
- * **순수 AI 대전도 공성전으로 센다**(전적은 안 센다 — 전적을 따라가면 빠뜨린다). 튜토리얼 · 무효가 된 판 · 성립하지 않은 판은 정산을 안 지나 저절로 안 센다.
+ * **AI 상대도 제 갈래로 센다** — 야전 AI는 야전, 공성전 AI는 공성전(`BattleOutcome.board`. 전적은 안 센다). 야전 AI가 공성전 AI보다 쉬워서
+ * 야전의 점수가 더 낮다(2026-12-28 기획자) — 갈래를 뭉뚱그리면 쉬운 야전 AI가 공성전 점수를 받는다. 튜토리얼 · 무효가 된 판 · 성립하지 않은 판은 정산을 안 지나 저절로 안 센다.
  * 시즌이 안 열려 있으면 아무 일도 없다. 순수 함수다 — 시각은 부르는 쪽의 정산 시각.
  */
 import { gameDay } from './day.ts';
@@ -22,8 +24,10 @@ import type { PassState, PlayerProfile } from './types.ts';
 
 export const PASS_POINTS = {
   farm: { play: 20, win: 20 },
-  siege: { play: 10, win: 10 },
-  field: { play: 15, win: 20 },
+  siege: { play: 10, win: 15 },
+  field: { play: 10, win: 10 },
+  /** 수비대가 막아 낸 판 하나 */
+  held: 2,
   eraMult: 1.5,
   /** 「시대 부대」 — 나간 장수 중 이번 시즌 명단이 이만큼 */
   eraOfficers: 3,
@@ -92,6 +96,16 @@ export function scorePassBattle(
     };
   });
 }
+
+/**
+ * 수성 성공 — `total`은 이번 시즌에 막아 낸 판 수(방어 기록에서 센 것). 계정의 `held`가 **이미 센 수**라 모자란 만큼만 얹는다 —
+ * 같은 수를 몇 번 넣어도 한 번이고, 늦게 온 작은 수는 아무 일도 안 한다.
+ */
+export const scorePassHeld = (profile: PlayerProfile, total: number, atMs: number): PlayerProfile =>
+  edit(profile, atMs, (pass) => {
+    const fresh = total - (pass.held ?? 0);
+    return fresh > 0 ? { ...pass, held: total, points: pass.points + fresh * PASS_POINTS.held } : pass;
+  });
 
 /** 농지전 — 하루 한 번. 직접 싸우면 져도 참여 점수, 자동 전투는 막았을 때의 승리 점수만 */
 export const scorePassRaid = (profile: PlayerProfile, end: { won: boolean; direct: boolean }, atMs: number): PlayerProfile => {

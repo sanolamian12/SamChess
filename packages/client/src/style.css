@@ -12853,3 +12853,8 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 /* 장터의 시즌 아이템 — 종이 왼쪽 위에 걸친 띠 (그림이 오기 전의 임시 꼴) */
 .mkt-season-tag { position: absolute; z-index: 1; top: .5rem; left: -1.5rem; width: 5.4rem; padding: .05rem 0; background: linear-gradient(#c93a2a, #8f1d14); border-block: 1px solid #f0c674; color: #ffe9b0; font-size: .9rem; line-height: 1.2; text-align: center; transform: rotate(-45deg); box-shadow: 0 1px 3px #0007; }
 button.mkt-pack.mkt-item-card[data-season] { position: relative; overflow: hidden; }
+/* [금화 충전하기] — 금화가 모자랄 때의 금빛 두루마리 (두루마리 단추 셋의 같은 틀 `12% 11%`, 2026-12-28 기획자) */
+.modal.mkt-confirm.pas-buy .btn.pas-charge {
+  background: none; box-shadow: none; border: solid transparent; border-width: .45rem 1.3rem; border-radius: 0;
+  border-image: url(ui/btn-alert.png) 12% 11% fill; color: #4a2e12; text-shadow: 0 1px 0 #fff3c080;
+}

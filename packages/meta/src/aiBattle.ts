@@ -296,6 +296,7 @@ function outcomeOf(ai: AiBattleState, state: BattleState, result: BattleOutcome[
   return {
     // 공성전은 전적의 「공성전」 갈래, 순수 AI 대전은 세지 않는다(2026-10-28 기획자 확정)
     result, opponent: ai.defender ? 'siege' : 'ai', picks: ai.picks,
+    board: ai.defender || ai.ladder?.kind === 'siege' ? 'siege' : 'field',
     kills: countKills(state, 'P1'), injuries: countInjuries(state, 'P1'),
     power: { mine: rosterPower(ai.entries ?? []), theirs: ai.foe.power },
     at, opponentId: ai.defender?.uid ?? null, mySquad: squadName, theirSquad: ai.defender?.squadName ?? null,

@@ -524,6 +524,8 @@ export interface PassState {
   firstWin?: boolean;
   /** 오늘의 농지전을 셌다 */
   raid?: boolean;
+  /** 이번 시즌에 점수로 센 수성 성공 수(`scorePassHeld`) */
+  held?: number;
   /** 받은 칸 번호(1 ~ 20) */
   free: number[];
   paid: number[];
@@ -732,6 +734,8 @@ export interface BattleOutcome {
   result: BattleResult;
   /** `ai`면 전적 · 이력 · 승점에 안 센다 — 보상 · 부상만 */
   opponent: BattleOpponent;
+  /** 출정록 점수의 갈래 — AI 상대(`ai`)도 야전 판인지 공성전 판인지. 없으면 `opponent`가 정한다 */
+  board?: 'field' | 'siege';
   picks: readonly RosterPick[];
   /** 장수별 적 처치 수 (GDD §7 랭킹 지표) */
   kills?: Readonly<Record<string, number>>;

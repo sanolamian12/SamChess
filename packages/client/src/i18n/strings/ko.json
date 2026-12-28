@@ -2972,3 +2972,5 @@
   "pass.closing": "시즌이 {n}일 뒤에 닫힙니다.",
   "pass.closingReady": "시즌이 {n}일 뒤에 닫힙니다. 받으실 보상이 {m}개 남아 있습니다."
 }
+  "pass.how.held": "수비대가 막아 낼 때마다",
+  "pass.charge": "금화 충전하기",

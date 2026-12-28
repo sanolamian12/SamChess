@@ -12,7 +12,7 @@ import {
   addCard, applyBattleResult, claimMail, closePass, applyBuyMarketItem, buyPassWithGold, canBuyMarketItem, canBuyProduct, canClaimPass, canPickPassCard, claimPass,
   createProfile, freshPass, gainCard, grainCap, grantProduct, grantStatus, ledgerDelta, ledgerValues, marketCapacity, migrateProfile, passGrantActual,
   passGrantExpected, passRef, passRewardOf, passSlotPoints, passTicketTargets, pickPassCard, poolSeatsFree, productById, scorePassBattle,
-  scorePassCollection, scorePassRaid, scorePassUpgrade, seasonById, seasonShelf, seasonsOfYear, shelfOf, unexpectedIncreases,
+  scorePassCollection, scorePassHeld, scorePassRaid, scorePassUpgrade, seasonById, seasonShelf, seasonsOfYear, shelfOf, unexpectedIncreases,
 } from '../src/index.ts';
 import type { Mail, PassState, PlayerProfile } from '../src/index.ts';
 
@@ -36,15 +36,15 @@ const fight = (p: PlayerProfile, over: Partial<Parameters<typeof scorePassBattle
   scorePassBattle(p, { at: T, kind: 'siege', won: false, officers: OTHERS, ...over });
 
 describe('점수', () => {
-  it('공성전 10 + 10 · 야전 15 + 20 · 하루 첫 승리 30은 한 번', () => {
+  it('공성전 10 + 15 · 야전 10 + 10 · 하루 첫 승리 30은 한 번', () => {
     let p = fight(city());
     assert.equal(p.pass!.points, 10);
     p = fight(p, { won: true });
-    assert.equal(p.pass!.points, 10 + 20 + 30);
+    assert.equal(p.pass!.points, 10 + 25 + 30);
     p = fight(p, { kind: 'field' });
-    assert.equal(p.pass!.points, 60 + 15);
+    assert.equal(p.pass!.points, 65 + 10);
     p = fight(p, { kind: 'field', won: true });
-    assert.equal(p.pass!.points, 75 + 35);
+    assert.equal(p.pass!.points, 75 + 20);
   });
 
   it('시대 부대(명단 3명 이상)는 1.5배 — 2명이면 아니다', () => {
@@ -91,12 +91,27 @@ describe('점수', () => {
     assert.equal(fight(moved, { at: T }), moved);
   });
 
-  it('정산이 부른다 — 순수 AI 대전도 센다(전적은 안 센다)', () => {
+  it('수성 성공은 판마다 2점 — 같은 수를 다시 넣어도 한 번 · 하루 상한 밖 · 되접어도 남는다 · 새 시즌이면 처음부터', () => {
+    let p = city();
+    for (let i = 0; i < 30; i++) p = fight(p);
+    p = scorePassHeld(p, 3, T);
+    assert.deepEqual([p.pass!.points, p.pass!.dayPoints, p.pass!.held], [150 + 6, 150, 3]);
+    p = migrateProfile(JSON.parse(JSON.stringify(p)))!;
+    assert.equal(scorePassHeld(p, 3, T), p);
+    assert.equal(scorePassHeld(p, 2, T), p);
+    assert.equal(scorePassHeld(p, 5, T + DAY).pass!.points, 156 + 4);
+    assert.equal(scorePassHeld(city(), 0, T).pass, undefined);
+    assert.equal(scorePassHeld(p, 1, seasonById('2027-britain')!.openAt).pass!.points, 2);
+  });
+
+  it('정산이 부른다 — AI 상대도 제 갈래로 센다(전적은 안 센다)', () => {
     const p = city();
     const picks = Object.keys(p.roster).slice(0, 3).map((officer, i) => ({ piece: (['King', 'Rock', 'Pawn'] as const)[i]!, officer: officer as OfficerId }));
-    const out = applyBattleResult(p, { opponent: 'ai', result: 'win', picks, power: { mine: 500, theirs: 500 }, at: T, mode: '3v3' } as never, 1).profile;
-    assert.equal(out.pass!.points, 10 + 10 + 30);
-    assert.deepEqual(out.record, {});
+    const end = (over: object) => applyBattleResult(p, { opponent: 'ai', result: 'win', picks, power: { mine: 500, theirs: 500 }, at: T, ...over } as never, 1).profile;
+    const points = (over: object) => end(over).pass!.points - 30;
+    // 야전 AI가 공성전 점수를 받으면 쉬운 판으로 점수를 쌓는다
+    assert.deepEqual([points({ board: 'field' }), points({ board: 'siege' }), points({}), points({ opponent: 'siege' }), points({ opponent: 'field' })], [20, 25, 20, 25, 20]);
+    assert.deepEqual(end({ board: 'field' }).record, {});
   });
 });
 

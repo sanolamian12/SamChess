@@ -8,7 +8,7 @@
  * ```
  *
  * 보상은 **한 칸씩** 받는다(모두 받기는 없다). 유료 칸은 사기 전에는 잿빛, 산 뒤에는 제 색과 후광. 판정은 전부 규칙(`canClaimPass`)이 한다.
- * 패스는 금화로 산다 — 달러는 장터의 금화 충전이 받는다.
+ * 패스는 금화로 산다. 금화가 모자라면 그 단추가 금빛 [금화 충전하기]가 되어 장터의 금화 꾸러미로 곧장 가고, 돌아오면 사는 창이 다시 선다.
  */
 import { useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
@@ -20,7 +20,7 @@ import type { PassGot, PassTrack, PlayerProfile, Season } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { buyPassOnServer, claimPassOnServer } from '../meta/pass.ts';
 import type { PassResult } from '../meta/pass.ts';
-import { offlineSay } from '../meta/storage.ts';
+import { isOffline, loadProfile, offlineSay } from '../meta/storage.ts';
 import { t } from '../i18n/index.ts';
 import { errorText, reasonText } from '../i18n/reason.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -67,10 +67,14 @@ export function readyPassCells(profile: PlayerProfile, nowMs: number): { slot: n
   return out;
 }
 
-export function PassScreen({ profile, onChange, onBack }: {
+export function PassScreen({ profile, onChange, onBack, onCharge, buying: startBuying = false }: {
   profile: PlayerProfile;
   onChange: (next: PlayerProfile) => void;
   onBack: () => void;
+  /** [금화 충전하기] — 장터의 금화 꾸러미로 */
+  onCharge: () => void;
+  /** 충전하고 돌아왔다 — 사는 창을 연 채로 */
+  buying?: boolean;
 }): React.JSX.Element {
   useLang();
   const [now, setNow] = useState(() => Date.now());
@@ -84,7 +88,7 @@ export function PassScreen({ profile, onChange, onBack }: {
   /** 받은 칸, 또는 방금 유료 길을 열었다 */
   const [done, setDone] = useState<PassGot | 'opened' | null>(null);
   const [how, setHow] = useState(false);
-  const [buying, setBuying] = useState(false);
+  const [buying, setBuying] = useState(startBuying && pass?.boughtAt === undefined);
   const reached = season && pass ? passReached(season, pass.points) : 0;
   // 받을 것이 있는 첫 칸의 쪽부터
   const [page, setPage] = useState(() => Math.min(PAGES - 1, Math.floor(((readyPassCells(profile, now)[0]?.slot ?? reached + 1) - 1) / PER_PAGE)));
@@ -93,6 +97,7 @@ export function PassScreen({ profile, onChange, onBack }: {
   const work = (fn: () => Promise<void>): void => {
     if (inFlight.current) return;
     inFlight.current = true;
+    touched.current = true;
     setBusy(true);
     setNote(null);
     void fn().catch((e: unknown) => setNote(errorText(e))).finally(() => { inFlight.current = false; setBusy(false); });
@@ -100,6 +105,13 @@ export function PassScreen({ profile, onChange, onBack }: {
   const take = (r: PassResult | null): PassResult | null => { if (r) onChange(r.profile); else setNote(offlineSay()); return r; };
 
   const buy = (): void => { setBuying(false); work(async () => { if (take(await buyPassOnServer())) setDone('opened'); }); };
+
+  // 앱을 켜 둔 채 자리를 비운 사이 막아 낸 판의 점수는 서버가 읽을 때 센다. 그 사이 무엇을 눌렀으면 늦은 답이라 버린다
+  const touched = useRef(false);
+  useEffect(() => {
+    void loadProfile().then((p) => { if (p && !touched.current && !isOffline()) onChange(p); }).catch(() => {});
+    return () => { touched.current = true; };
+  }, []);
 
   // 화면을 연 채 시즌이 닫혔다 — 그릴 판이 없다
   useEffect(() => { if (!season) onBack(); }, [!season]);
@@ -109,6 +121,7 @@ export function PassScreen({ profile, onChange, onBack }: {
   const goal = passSlotPoints(season, PASS_SLOTS);
   const rows = Array.from({ length: PER_PAGE }, (_, i) => page * PER_PAGE + i + 1);
   const canPay = canBuyPassWithGold(profile, now);
+  const short = !canPay.ok && canPay.code === 'market.notEnoughGold';
 
   const tap = (slot: number, track: PassTrack): void => {
     switch (cellState(profile, slot, track, now)) {
@@ -180,10 +193,16 @@ export function PassScreen({ profile, onChange, onBack }: {
                 </button>
                 <div className="pas-buy-art"><SeasonHeroes season={season} halo /></div>
                 <p className="pas-buy-ttl">{t('pass.buyLead')}</p>
-                <button className="btn primary wide" data-action="passBuyGold" disabled={busy || !canPay.ok} onClick={buy}>
-                  <GoldCost gold={PASS_GOLD} times /><span className="lbl">{t('pass.buyGold')}</span>
-                </button>
-                <Say text={canPay.ok ? null : reasonText(canPay)} name="passBuyWhy" repeat />
+                {short ? (
+                  <button className="btn wide pas-charge" data-action="passCharge" disabled={busy} onClick={onCharge}>
+                    <GoldCost gold={PASS_GOLD} times /><span className="lbl">{t('pass.charge')}</span>
+                  </button>
+                ) : (
+                  <button className="btn primary wide" data-action="passBuyGold" disabled={busy || !canPay.ok} onClick={buy}>
+                    <GoldCost gold={PASS_GOLD} times /><span className="lbl">{t('pass.buyGold')}</span>
+                  </button>
+                )}
+                <Say text={canPay.ok || short ? null : reasonText(canPay)} name="passBuyWhy" repeat />
               </div>
             </div>
           </Layer>
@@ -240,6 +259,7 @@ function HowModal({ dayPoints, onClose }: { dayPoints: number; onClose: () => vo
             </tbody>
           </table>
           <ul>
+            <li data-kind="held"><span>{t('pass.how.held')}</span><b>+{P.held}</b></li>
             <li><span>{t('pass.how.first')}</span><b>+{P.firstWin}</b></li>
             <li><span>{t('pass.how.era', { n: P.eraOfficers })}</span><b>×{P.eraMult}</b></li>
             <li><span>{t('pass.how.collection')}</span><b>+{Math.min(...tiers)} ~ {Math.max(...tiers)}</b></li>

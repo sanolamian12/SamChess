@@ -26,6 +26,7 @@ import { useProvider } from '../src/pay/config.ts';
 import { fakeProvider } from '../src/pay/fake.ts';
 import { readSeasons, readUser } from '../src/admin/store.ts';
 import { sendPassClose } from '../src/passCloseMail.ts';
+import { scoreHeldNow } from '../src/passHeld.ts';
 
 if (samchessEnv(process.env) !== 'development') throw new Error('smoke:pass는 개발 DB에서만 돈다');
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
@@ -180,6 +181,23 @@ try {
   assert.match(refs[0]!.ref!, /^pay:/);
   assert.deepEqual((await pool.query('select kind, key from anomalies where uid = $1', [b.uid])).rows, []);
   ok('패스 주문 둘이 다 결제되어 동시에 넷이 확정 → 하나만 지급 · 하나는 failed passOnce(환불 대상) · 유료 칸 한 번');
+
+  // ── 수성 성공 — 막은 판마다 2점 ──
+  const h = await makeUser();
+  await saveProfileTrusted(h.uid, { ...rich(), pass: freshPass(ID) });
+  const log = (winner: string, at: number) => pool.query(
+    `insert into defense_log (defender_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, attacker_size, at)
+     values ($1, '시험성', 1, $2, 'settled', 1, 1, 'def', '{}', 3, $3)`, [h.uid, winner, new Date(at)]);
+  await log('P2', S.openAt - 1_000);   // 시즌 전 — 안 센다
+  await log('P1', Date.now());         // 뚫렸다 — 안 센다
+  await log('P2', Date.now()); await log('P2', Date.now());
+  const read = async () => ((await call('GET', '/profile', h.token)).body['pass'] as { points: number }).points;
+  assert.equal(await read(), 4, '들어오는 응답에 이미 실려 있다');
+  await log('P2', Date.now());
+  await Promise.all([1, 2, 3, 4].map(() => scoreHeldNow(h.uid, Date.now())));
+  assert.equal(await read(), 6);
+  assert.deepEqual((await pool.query('select kind, key from anomalies where uid = $1', [h.uid])).rows, []);
+  ok('수성 성공 — 이번 시즌에 막은 판만 2점씩 · 동시에 넷이 세도 한 번 · 이상 징후 없음');
 
   // ── 닫힌 뒤 — 못 받은 유료 칸 ──
   const f = await makeUser();

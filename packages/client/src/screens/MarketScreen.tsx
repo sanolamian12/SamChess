@@ -100,14 +100,16 @@ const priceText = (p: { currency: string; amount: number }): string =>
     : p.currency === 'USD' ? `US$${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
     : `${p.currency} ${(p.amount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 
-export function MarketScreen({ profile, onBack, onChange }: {
+export function MarketScreen({ profile, onBack, onChange, charge = false }: {
   profile: PlayerProfile;
+  /** 금화 꾸러미 쪽으로 곧장 — 출정록의 [금화 충전하기]. [뒤로 가기]는 장터 홈이 아니라 온 곳으로 간다 */
+  charge?: boolean;
   /** 「도시로」 */
   onBack: () => void;
   onChange: (next: PlayerProfile) => void;
 }): React.JSX.Element {
   useLang();
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>(charge ? 'gold' : 'home');
   const { busy, note, setNote, run } = useServerCall(onChange);
   /** 방금 산 상품 — 「구매 완료」 축하 화면을 띄운다(결제한 것만 — 개별 물품 구매는 가벼운 알림 그대로, 2026-11-20 기획자) */
   const [bought, setBought] = useState<Bought | null>(null);
@@ -129,7 +131,7 @@ export function MarketScreen({ profile, onBack, onChange }: {
     },
   });
   /** 금화 충전 판의 쪽 — 녹봉 · 하후 형제 | 사마 형제 · 원소의 팔 | 금화 꾸러미 여섯 (2026-12-27 기획자) */
-  const [goldPage, setGoldPage] = useState(0);
+  const [goldPage, setGoldPage] = useState(charge ? GOLD_PAGE : 0);
   const buy = (productId: string): void => {
     if (busy) return;
     const product = PRODUCTS.find((p) => p.id === productId)!;
@@ -148,7 +150,7 @@ export function MarketScreen({ profile, onBack, onChange }: {
   /** 이번 방문의 모집에서 이미 거느린 장수가 나왔다 — 첫 번이면 내관이 카드의 쓰임새를 말한다 */
   const [dup, setDup] = useState(false);
   const go = (v: View): void => { setNote(null); setView(v); };
-  const up = (): void => go(view === 'home' ? 'home' : PARENT[view]);
+  const up = (): void => (charge && view === 'gold') ? onBack() : go(view === 'home' ? 'home' : PARENT[view]);
   /**
    * 장터의 안내 — 홈과 안의 갈래 모두 화면 안의 상태(`view`)라 이 화면이 세운다 (2026-12-16 — 둘러보기가 금화 → 용병 → 물자 → 아이템으로
    * 홈을 오가며 이끈다. 그전에는 홈만 앱이 세웠다). 서버 일 · 축하 화면 중에는 미룬다
