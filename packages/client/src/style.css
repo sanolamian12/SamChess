@@ -3915,13 +3915,12 @@ button.mkt-pack.mkt-offer {
   position: relative; display: grid; grid-template-columns: 6.8rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   column-gap: .55rem; row-gap: .6rem; padding: .7rem .75rem .8rem .7rem; text-align: left;
 }
-/* 제목 띠 — 붉은 비단에 금빛 큰 글자, 4초마다 빛이 스친다. 받은 그림(`deal-title.png`)이 있으면 그것을 깐다 */
+/* 제목 띠 — 불꽃과 금화가 튀는 붉은 비단(`deal-title.png`, 2026-12-28). 비단만 띠의 높이에 맞고 불꽃 · 축은 위아래로 삐져나온다. 4초마다 빛이 스친다 */
 .mkt-offer-ttl {
-  grid-column: 1 / -1; position: relative; z-index: 2; display: flex; align-items: center; height: 2.1rem; padding: 0 1.5rem 0 .7rem; overflow: hidden;
-  background: linear-gradient(#d8432c, #a5201a 55%, #7d1512); clip-path: polygon(0 0, 100% 0, calc(100% - .8rem) 50%, 100% 100%, 0 100%);
+  grid-column: 1 / -1; position: relative; z-index: 2; display: flex; align-items: center; height: 2.1rem; padding: 0 2.4rem 0 1rem;
+  border: 0 solid transparent; border-image: url(market/deal-title.png) 0 230 0 45 fill / 0 3.37rem 0 .66rem / .76rem 0 .32rem 0 stretch;
 }
 .mkt-offer-ttl[data-once] { margin-right: 3.1rem; }
-.mkt-offer-ttl[data-art] { background: url(market/deal-title.png) center / 100% 100% no-repeat; clip-path: none; }
 .mkt-offer-ttl > b {
   flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 1.35rem; font-weight: 900; line-height: 1.15; letter-spacing: .02em;
   color: #ffe9a8; text-shadow: 0 .09rem 0 #5a0d0a, 0 0 .5rem #ffb03c99;
@@ -3940,7 +3939,11 @@ button.mkt-pack.mkt-offer {
 .mkt-offer-side > .mkt-pack-price, .mkt-offer-left { position: relative; z-index: 2; align-self: center; min-width: 5.8rem; text-align: center; }
 .mkt-offer-side > .mkt-pack-price { font-size: 1rem; }
 /* 녹봉이 도는 동안 — 가격 자리에 옥색으로 남은 날 */
-.mkt-offer-left { padding: .2rem .4rem; border-radius: .3rem; background: #1f6a5a; color: #e9fff4; font-size: .9rem; font-weight: 800; line-height: 1.2; }
+.mkt-offer-left {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 1.9rem; padding: 0 .55rem 0 1.5rem; white-space: nowrap;
+  border: 0 solid transparent; border-image: url(market/deal-left.png) 0 36 0 82 fill / 0 .62rem 0 1.42rem stretch;
+  color: #fff3c9; font-size: .9rem; font-weight: 800; line-height: 1.2;
+}
 .mkt-offer-ttl > .mkt-offer-left { flex: none; min-width: 0; margin-left: .5rem; white-space: nowrap; }   /* 끝나기 3일 전부터 — 가격 띠가 돌아와 제목 오른쪽으로 */
 .mkt-offer-body { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: .4rem; min-width: 0; }
 .mkt-offer-who { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: 1.1rem; color: #3a2210; line-height: 1.2; }
@@ -3956,24 +3959,12 @@ button.mkt-pack.mkt-offer {
 /* 녹봉이 깨우는 건물 넷 (2026-12-28) — 한 줄에 서게 작게, 서로 조금 겹친다 */
 .mkt-offer-perk[data-field="farmActive"] .gic img { width: 1.5rem; height: 1.5rem; }
 .mkt-offer-perk[data-field="farmActive"] .gic + .gic { margin-left: -.8rem; }
-/* 「한 번만」 — 종이 오른쪽 위 귀퉁이에 대각선으로 걸친 띠지 */
-.mkt-offer-once { position: absolute; z-index: 3; top: .1rem; right: .1rem; width: 5.6rem; height: 5.6rem; overflow: hidden; pointer-events: none; }
-.mkt-offer-once > b {
-  position: absolute; left: 50%; top: 50%; width: 8.6rem; padding: .16rem 0; translate: -50% -50%; transform: rotate(45deg) translateY(-1.25rem);
-  background: linear-gradient(#f3c64e, #d99a1f); border-block: .09rem solid #7d4a0c; box-shadow: 0 .12rem .25rem #0006;
-  color: #5a0d0a; font-size: .9rem; font-weight: 900; line-height: 1.15; text-align: center; white-space: nowrap;
-}
-img.mkt-offer-once { object-fit: contain; object-position: right top; }
+/* 「한 번만」 — 종이 오른쪽 위 귀퉁이에 걸친 띠지, 월계관 속 숫자 1(글자 없음 — 언어마다 길이가 달라서, 2026-12-28 기획자) */
+.mkt-offer-once { position: absolute; z-index: 3; top: .1rem; right: .1rem; width: 5rem; height: 5rem; object-fit: contain; object-position: right top; pointer-events: none; }
 /* 산 묶음 — 종이는 가라앉고 붉은 도장이 비스듬히 찍힌다. 도장은 흐리지 않게 칸이 아니라 안의 것들을 흐린다 */
 button.mkt-pack.mkt-offer:is([data-sold], [data-held]) { cursor: default; opacity: 1; }
-.mkt-offer[data-sold] > :not(.mkt-sold, .mkt-sold-art) { opacity: .45; filter: grayscale(.8); }
-.mkt-sold {
-  position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-11deg);
-  padding: .2rem .8rem; border: .2rem solid #b3261e; border-radius: .35rem; outline: 2px solid #b3261e; outline-offset: .14rem;
-  color: #b3261e; font-size: 1.75rem; font-weight: 900; letter-spacing: .08em; line-height: 1.15; white-space: nowrap;
-  mix-blend-mode: multiply; pointer-events: none;
-}
-.mkt-sold-art { position: absolute; z-index: 4; left: 50%; top: 50%; height: 88%; transform: translate(-50%, -50%) rotate(-11deg); pointer-events: none; }
+.mkt-offer[data-sold] > :not(.mkt-sold-art) { opacity: .45; filter: grayscale(.8); }
+.mkt-sold-art { position: absolute; z-index: 4; left: 50%; top: 50%; height: 64%; transform: translate(-50%, -50%) rotate(-11deg); pointer-events: none; }
 /* 셋째 쪽은 앞 두 쪽만큼 높다 — 남는 자리를 고루 나누고 그림을 키운다. 가격 띠의 대비책 바탕은 붓 획 밑으로 비쳐 걷는다 */
 .mkt-gold-pages .mkt-packs > .mkt-pack { justify-content: space-evenly; }
 .mkt-gold-pages .mkt-pack-art { width: 5.3rem; height: 5.3rem; }
@@ -3982,8 +3973,9 @@ button.mkt-pack.mkt-offer:is([data-sold], [data-held]) { cursor: default; opacit
 /* 금화 카드의 「+N%」 — 오른쪽 위 붉은 표지 */
 .mkt-packs > .mkt-pack { position: relative; }
 .mkt-pack-more {
-  position: absolute; z-index: 3; top: .3rem; right: .1rem; padding: .08rem .35rem; border-radius: .3rem; background: #a5261b; color: #fbe9c8;
-  font-size: .9rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px #0007; transform: rotate(6deg);
+  position: absolute; z-index: 3; top: -.15rem; right: -.35rem; width: 3.7rem; height: 2rem; display: grid; place-items: center;
+  background: url(market/deal-more.png) center / 100% 100% no-repeat; color: #fff3c9; text-shadow: 0 1px 1px #5a0d0a;
+  font-size: .9rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; transform: rotate(6deg);
 }
 /* 게임 안 결제창(`PayWindow`, 2026-12-27) — 나무 테 판 안에 결제사의 창. 안쪽은 결제사가 그리므로 흰 바탕을 깐다 */
 .modal-back.pay-back { padding: .3rem; }
@@ -4126,12 +4118,14 @@ button.mkt-pack.mkt-recruit[data-locked] > :not(.mkt-pack-lock) { filter: graysc
 /* 이름은 숨긴다 — 「궁궐 증축 필요」와 겹쳐 두 줄로 읽혔다 */
 button.mkt-pack.mkt-recruit[data-locked] > .mkt-pack-name { visibility: hidden; }
 .mkt-pack-lock {
-  position: absolute; inset: .4rem; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
-  background: #1a1108a6; border-radius: .3rem; pointer-events: none;
+  position: absolute; inset: .4rem; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  pointer-events: none;
 }
-.mkt-pack-lock .gic img { width: 2.4rem; height: 2.4rem; object-fit: contain; filter: drop-shadow(0 2px 3px #000); }
+/* 사슬에 매달린 자물쇠 판(2026-12-28) — 그림을 위(자물쇠) · 아래(글자 칸)로 갈라 아래만 글 길이만큼 늘어난다 */
+.mkt-pack-lock > img { width: 100%; display: block; }
 .mkt-pack-lock > span:last-child {
-  font-size: .9rem; font-weight: 800; white-space: nowrap; color: #f3e8c8; text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  box-sizing: border-box; width: 100%; min-height: 2.6rem; margin-top: -1px; padding: .25rem .55rem .35rem; display: grid; place-items: center; text-align: center; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
+  background: url(market/deal-locked-plate.png) center / 100% 100% no-repeat; font-size: .9rem; font-weight: 800; line-height: 1.1; color: #f3e8c8; text-shadow: 0 1px 3px #000;
 }
 /* ── 도시 물자 (2026-11-25 기획자 — 용병 시장의 꼴) — 첫 줄 건축 자재 · 군량 두 칸, 그 밑 연구 초기화 · 초심의 서가 한 줄씩.
    종이 카드 · 가격 띠는 용병 시장 그대로(`.mkt-pack` · `.mkt-pack-price`), 보유량은 머리 판(`GoodsStatus`)이 말한다 ── */
@@ -4294,7 +4288,10 @@ button.mkt-pack.mkt-item-card[data-locked]:not(:disabled):hover { filter: graysc
 /* 결과 칸의 표 — 새 장수(옥색) · 잉여 카드(잿빛 붉은) */
 .mkt-fate { display: inline-block; margin-top: .1rem; padding: .05rem .45rem; border-radius: .6rem; font-size: .9rem; font-weight: 800; white-space: nowrap; }
 .mkt-fate[data-fate="new"] { background: #2f7f6e; color: #f4ecd8; }
-.mkt-fate[data-fate="surplus"] { background: #7a3a2a; color: #f4ecd8; }
+.mkt-fate[data-fate="surplus"] {
+  box-sizing: border-box; height: 1.9rem; padding: 0 .65rem 0 1.95rem; line-height: 1.8rem; border: 0 solid transparent; border-radius: 0; color: #ffe9c4;
+  border-image: url(market/deal-surplus.png) 0 36 0 94 fill / 0 .68rem 0 1.78rem stretch;
+}
 
 /* ── 목록 판 (전투 아이템 · 보관함 · 도시 물자) ── */
 .mkt-list > .btn.primary.wide { margin-top: .45rem; }

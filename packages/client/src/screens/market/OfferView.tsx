@@ -37,11 +37,7 @@ const LOOK: Record<OfferId, { stroke: number; halo: BlinkTone }> = {
   stipend30: { stroke: 5, halo: 'blue' }, packHahu: { stroke: 4, halo: 'purple' }, packSama: { stroke: 7, halo: 'red' }, packWonso: { stroke: 6, halo: 'red' },
 };
 
-/**
- * 받은 꾸밈 그림 — `public/market/deal-{이름}.png`(`tools/build_offers.py`, 프롬프트는 `Design/금화충전_꾸밈_그림_프롬프트.html`).
- * 없는 것은 요청하지 않고(404가 남지 않게) CSS로 그린 띠 · 글자 도장이 선다. 그림을 굽고 여기에 이름을 적는다
- */
-const HAS_DEAL: ReadonlySet<'title' | 'ribbon' | 'sold' | 'left'> = new Set<'title' | 'ribbon' | 'sold' | 'left'>([]);
+/* 꾸밈 그림은 `public/market/deal-*.png`(`tools/build_offers.py`, 2026-12-28) — 제목 띠 · 남은 날 패는 CSS가 9분할로, 띠지 · 도장은 아래에서 통째로 */
 
 export const nameOf = (id: OfficerId): string => {
   const data = officerById.get(id);
@@ -91,7 +87,7 @@ export function OfferCard({ id, profile, priceText, disabled, onBuy }: {
   /** 도는 녹봉을 아직 못 산다 — 끝나기 3일 전까지 */
   const held = active && !stipendBuyable(profile, now);
   const left = active && (
-    <span className="mkt-offer-left" data-field="stipendLeft" data-art={HAS_DEAL.has('left') ? '' : undefined}>
+    <span className="mkt-offer-left" data-field="stipendLeft">
       {t('market.offer.stipendLeft', { n: stipendDaysLeft(profile, now) })}
     </span>
   );
@@ -101,7 +97,7 @@ export function OfferCard({ id, profile, priceText, disabled, onBuy }: {
     <button type="button" className="mkt-pack mkt-offer" data-product={id} data-amount={product.price.amount}
       data-action="buyOffer" data-sold={sold ? '1' : undefined} data-active={active ? '1' : undefined}
       data-held={held ? '1' : undefined} disabled={disabled || sold || held} onClick={() => onBuy(id)}>
-      <span className="mkt-offer-ttl" data-art={HAS_DEAL.has('title') ? '' : undefined} data-once={pack ? '' : undefined}><b ref={fit}>{name}</b>{!held && left}</span>
+      <span className="mkt-offer-ttl" data-once={pack ? '' : undefined}><b ref={fit}>{name}</b>{!held && left}</span>
       <span className="mkt-offer-side">
         <span className="mkt-offer-art">
           <BlinkGlow tone={LOOK[id].halo} className="mkt-offer-halo" />
@@ -128,12 +124,8 @@ export function OfferCard({ id, profile, priceText, disabled, onBuy }: {
         )}
       </span>
       {/* 띠지 그림은 글자 없이 「한 번만」을 뜻하는 표식까지 그려 받는다 — 언어마다 길이가 달라서 (2026-12-28 기획자) */}
-      {pack && (HAS_DEAL.has('ribbon')
-        ? <img className="mkt-offer-once" src="market/deal-ribbon.png" alt={t('market.offer.once')} />
-        : <span className="mkt-offer-once"><b>{t('market.offer.once')}</b></span>)}
-      {sold && (HAS_DEAL.has('sold')
-        ? <img className="mkt-sold-art" data-field="sold" src="market/deal-sold.png" alt={t('market.offer.sold')} />
-        : <span className="mkt-sold" data-field="sold">{t('market.offer.sold')}</span>)}
+      {pack && <img className="mkt-offer-once" src="market/deal-ribbon.png" alt={t('market.offer.once')} title={t('market.offer.once')} />}
+      {sold && <img className="mkt-sold-art" data-field="sold" src="market/deal-sold.png" alt={t('market.offer.sold')} />}
     </button>
   );
 }

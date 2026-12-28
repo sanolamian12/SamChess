@@ -251,7 +251,7 @@ export function MercView({ profile, run, busy, onBack, onDup }: {
                 onClick={() => askPull(kind)}>
                 {noSeat && (
                   <span className="mkt-pack-lock" data-field="noSeat">
-                    <GameIcon name="mk-lock" label="" />
+                    <img src="market/deal-locked.png" alt="" />
                     <span>{t('market.recruit.locked')}</span>
                   </span>
                 )}
