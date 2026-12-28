@@ -1054,6 +1054,20 @@ def build(o: dict) -> tuple[np.ndarray, dict, list[str]]:
 
 POSE_CELLS = {0: 0, 4: 1, 9: 2, 14: 4}   # 시트 칸 번호 → 지금 다섯 자세의 자리
 EDGE_HIT = 3        # 지금 자세가 240 칸 가장자리에 이만큼 넘게 닿았으면 잘린 것
+# 의상 꼬마의 손질 표 — 갈래 id → 장수 → 값(기획자가 재생판에서 짚은 것). 지금 꼬마의 표(`CELL_FLIP` …)는 옛 그림을 보고 적은 것이라 안 쓴다
+SKIN_CELL_FLIP: dict[str, dict[str, set[int]]] = {"samguk": {   # 칸 하나씩 좌우 뒤집기(몸통 중심 축) — 12-28
+    "감녕": {0}, "곽가": {0}, "문추": {0},
+    "고람": {14}, "노숙": {14}, "뇌동": {14}, "법정": {14},
+    "관우": {16, 17},
+    "마초": {7, 8, 9},   # 전용 공격이 왼쪽을 봤다 — 이동 · 공격은 전원 오른쪽
+}}
+SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float]]] = {"samguk": {   # 칸 하나씩 키우기(몸만, 발 자리 축) — 12-28
+    "마등": {n: 1.1 for n in (0, 1, 2, 3, 10, 11, 12, 13, 15, 16, 17)},
+    "방덕": {n: 1.2 for n in (0, 10, 11, 12, 13)},
+}}
+SKIN_CAST_HEAD: dict[str, set[str]] = {"samguk": {"간옹", "곽가", "관우", "노숙", "능통"}}   # 마법 10 ~ 13도 머리를 평상 머리 자리에(흔들림)
+SKIN_DROP_PART: dict[str, set[tuple[str, int]]] = {"samguk": {("법정", 14)}}   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
+DROP_PART_MIN = 500  # 이만큼(px, 408 × 360 칸) 넘는 떨어진 조각만 — 꽃잎 · 반짝이는 남긴다
 EDGE_ROOM = 6       # 머리 맞춤으로 옮긴 칸이 칸 가장자리에서 이만큼은 떨어져야 한다 — 닿으면 넓은 칸(관우 · 마초)이라 옮기지 않는다
 
 
@@ -1104,9 +1118,39 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
             f = mirror_about(f, person(body_alpha(f))["cx"])
         frames[n] = f
         report.setdefault("repose", {})[n] = rec.get("lost", 0)
-    # ② 공격은 머리를 평상 자세의 머리 자리에 — 몸통 중심으로 놓으면 몸을 젖힌 칸에서 사람이 뒤로 밀려 보였다(가후).
-    # 세 칸(7 · 8 · 9)이 다 칸 안에 들 때만 — 하나라도 칸 밖으로 나가면(관우 · 마초의 넓은 마지막 칸) 그 장수는 그대로 둔다
+    # ② 손질 표(기획자가 재생판에서 짚은 칸) — 지우기 → 키우기 → 뒤집기, 머리 맞춤보다 먼저(평상 0칸이 머리 맞춤의 기준이다)
+    sid = TAIL.lstrip("@")
+    for (nm, n) in SKIN_DROP_PART.get(sid, set()):
+        if nm == name:
+            def drop(b: np.ndarray) -> np.ndarray:
+                lab, k = ndimage.label(b[..., 3] > 24, structure=np.ones((3, 3)))
+                if k < 2:
+                    return b
+                s = ndimage.sum(np.ones_like(lab), lab, range(1, k + 1))
+                gone = [i + 1 for i in range(k) if s[i] >= DROP_PART_MIN and i != int(np.argmax(s))]
+                out = b.copy()
+                out[np.isin(lab, gone)] = 0
+                return out
+            frames[n] = retouch(frames[n], drop)
+            report.setdefault("drop_part", []).append(n)
+    for n, k in SKIN_CELL_SCALE.get(sid, {}).get(name, {}).items():
+        frames[n] = retouch(frames[n], lambda b, k=k: scale_about(b, person(b[..., 3])["cx"], FOOT, k))
+        report.setdefault("cell_scale", {})[n] = k
+    for n in sorted(SKIN_CELL_FLIP.get(sid, {}).get(name, set())):
+        frames[n] = retouch(frames[n], lambda b: mirror_about(b, person(b[..., 3])["cx"]))
+        report.setdefault("cell_flip", []).append(n)
+    # ③ 마법도(표에 적은 장수만) 머리를 평상 머리 자리에 — 네 칸을 이어 틀면 사람이 흔들렸다
     hx0 = head_x(body_alpha(frames[0]))
+    if name in SKIN_CAST_HEAD.get(sid, set()):
+        cast = {}
+        for n in (10, 11, 12, 13):
+            dx = round(hx0 - head_x(body_alpha(frames[n])))
+            xs = np.nonzero((frames[n][..., 3] > 24).any(0))[0]
+            cast[n] = dx if EDGE_ROOM <= xs.min() + dx and xs.max() + dx <= CELL_W - 1 - EDGE_ROOM else 0
+            frames[n] = shift_img(frames[n], cast[n], 0)
+        report["cast_head"] = cast
+    # ④ 공격은 머리를 평상 자세의 머리 자리에 — 몸통 중심으로 놓으면 몸을 젖힌 칸에서 사람이 뒤로 밀려 보였다(가후).
+    # 세 칸(7 · 8 · 9)이 다 칸 안에 들 때만 — 하나라도 칸 밖으로 나가면(관우 · 마초의 넓은 마지막 칸) 그 장수는 그대로 둔다
     moves = {}
     for n in (7, 8, 9):
         dx = round(hx0 - head_x(body_alpha(frames[n])))
@@ -1148,6 +1192,9 @@ def summary(rep: dict) -> str:
         out.append("다시 뜬 자세 " + " · ".join(f"{k}칸({v})" for k, v in rep["repose"].items()))
     if rep.get("head_anchor"):
         out.append(f"머리 맞춤 {rep['head_anchor']}")
+    for k, t in (("cast_head", "마법 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움")):
+        if rep.get(k):
+            out.append(f"{t} {rep[k]}")
     return "; ".join(out)
 
 
