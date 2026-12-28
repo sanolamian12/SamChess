@@ -4124,7 +4124,7 @@ button.mkt-pack.mkt-recruit[data-locked] > .mkt-pack-name { visibility: hidden; 
 /* 사슬에 매달린 자물쇠 판(2026-12-28) — 그림을 위(자물쇠) · 아래(글자 칸)로 갈라 아래만 글 길이만큼 늘어난다 */
 .mkt-pack-lock > img { width: 100%; display: block; }
 .mkt-pack-lock > span:last-child {
-  box-sizing: border-box; width: 100%; min-height: 2.6rem; margin-top: -1px; padding: .25rem .55rem .35rem; display: grid; place-items: center; text-align: center; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
+  box-sizing: border-box; width: 100%; min-height: 3.1rem; margin-top: -1px; padding: .25rem .55rem .35rem; display: grid; place-items: center; text-align: center; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
   background: url(market/deal-locked-plate.png) center / 100% 100% no-repeat; font-size: .9rem; font-weight: 800; line-height: 1.1; color: #f3e8c8; text-shadow: 0 1px 3px #000;
 }
 /* ── 도시 물자 (2026-11-25 기획자 — 용병 시장의 꼴) — 첫 줄 건축 자재 · 군량 두 칸, 그 밑 연구 초기화 · 초심의 서가 한 줄씩.

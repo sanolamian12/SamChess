@@ -2937,7 +2937,7 @@
   "pass.reward.ticket": "{grade}급 시대 카드",
   "pass.desc.grainMax": "군량을 창고 상한까지 채웁니다.",
   "pass.desc.materials": "도시를 증축할 때 쓰는 자재입니다.",
-  "pass.desc.wire": "대장간 연구에 쓰는 강철선입니다.",
+  "pass.desc.wire": "도적떼와 직접 싸울 때 치는 철조망입니다.",
   "pass.desc.ticket": "{era} 시대의 {grade}급 장수 가운데 한 명을 골라 카드를 받습니다.",
   "pass.closing": "시즌이 {n}일 뒤에 닫힙니다.",
   "pass.closingReady": "시즌이 {n}일 뒤에 닫힙니다. 받으실 보상이 {m}개 남아 있습니다.",

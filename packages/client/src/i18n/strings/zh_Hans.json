@@ -1924,7 +1924,7 @@
   "market.recruit.desc": "新武将或已有武将",
   "market.recruit.ask": "招募武将{n}人。",
   "market.recruit.n": "{n}人",
-  "market.recruit.locked": "需扩建宫殿",
+  "market.recruit.locked": "需扩建\u200b宫殿",
   "reason.market.recruit.noSeat": "宫殿空位不足（{free}/{need}）— 请扩建宫殿",
   "reason.officer.noSeat": "宫殿已满（{used}/{cap}）— 扩建前无法接纳新武将",
   "reason.mail.noSeat": "宫殿空位不足，无法接收新武将（{free}/{need}）",
