@@ -282,7 +282,7 @@ export function createBattle(config: BattleConfig): BattleState {
   // SP 상한 — **대전 · 공성전은 3v3 · 5v5 모두 15**(2026-11-05 기획자, GDD §3.11 — 5v5의 25에서는 SP MAX 버프가 공격의 1%에만 붙었다).
   // 도적떼 · 튜토리얼은 **제 진영** 인원 × 5, 바닥은 `SP_CAP_FLOOR`(파수꾼 수에 따라 달라야 하는 판이고, 버프도 없다)
   const duels = config.scenario === 'tutorial' && setup?.duels === true;
-  const spCapOf = (side: Side): number => duelRulesOn(duels ? { scenario: 'tutorial', duels } : config)
+  const spCapOf = (side: Side): number => config.scenario === 'rally' || duelRulesOn(duels ? { scenario: 'tutorial', duels } : config)
     ? FORMULA.battleSpCap
     : Math.max(config.rosters[side].length * FORMULA.spCapPerUnit, SP_CAP_FLOOR);
   // 컬렉션 「진영 SP +1로 시작」 — 켜진 것 중 **가장 큰 값 하나**(여럿 켜져도 +1, 기획 확정). 상한 안에서
@@ -1075,7 +1075,8 @@ export function apply(state: BattleState, side: Side, intent: Intent): { state: 
     case 'forceSkipTurn': {
       s.skips[side] += 1;
       events.push({ e: 'turnSkipped', by: side, count: s.skips[side] });
-      if (s.skips[side] >= SKIP_TO_WIN) endBattle(s, side, 'surrender', events);
+      // 영웅결집은 넘긴 횟수를 사람마다 방이 센다(`rally-room.ts`) — 한 사람 때문에 편이 지지 않는다
+      if (s.skips[side] >= SKIP_TO_WIN && s.scenario !== 'rally') endBattle(s, side, 'surrender', events);
       else endTurn(s, events);
       break;
     }

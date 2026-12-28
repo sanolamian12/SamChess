@@ -48,6 +48,7 @@ export * from './ruinsRun.ts';
 export * from './waves.ts';
 export * from './wavesRun.ts';
 export * from './arena.ts';
+export * from './rally.ts';
 export * from './season.ts';
 export * from './passScore.ts';
 export * from './pass.ts';
