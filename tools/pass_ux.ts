@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
+import { SEASON_ITEMS } from '@samchess/data';
 import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, freshPass, markGuideSeen, passSlotPoints, seasonById } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
@@ -59,9 +60,16 @@ try {
       const f = document.querySelector('#frame')!.getBoundingClientRect(), b = root.getBoundingClientRect();
       for (const e of root.querySelectorAll<HTMLElement>('*')) {
         const own = [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim());
-        if (!own || !e.getClientRects().length) continue;
+        if (!own || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
         const s = parseFloat(getComputedStyle(e).fontSize) / rem;
         if (s < min) { min = s; minT = e.textContent!.trim().slice(0, 12); }
+        // 글자가 저를 자르는 조상(칸 · 판) 밖으로 나갔나 — 제 상자만 재면 칸에 가려 잘린 것을 못 본다
+        const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect();
+        for (let a = e.parentElement; a && a !== root.parentElement; a = a.parentElement) {
+          if (getComputedStyle(a).overflow === 'visible' && !a.matches('.modal, .place-panel, .pas-cell, .city-pass')) continue;
+          const z = a.getBoundingClientRect();
+          if (q.right > z.right + 1 || q.left < z.left - 1 || q.bottom > z.bottom + 1 || q.top < z.top - 1) { cut.push(`${e.textContent!.trim()} ⊄ .${a.className.toString().split(' ')[0]}`); break; }
+        }
         if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') cut.push(e.textContent!.trim());
       }
       return { cut, min: `${min.toFixed(2)}rem 「${minT}」`, out: b.bottom > f.bottom + 1 || b.right > f.right + 1 || b.top < f.top - 1, over: root.scrollHeight - root.clientHeight };
@@ -98,6 +106,15 @@ try {
   await page.waitForSelector('[data-screen="pass"]');
   await page.waitForTimeout(900);
   await shot('pass', '.scr-pass');
+  // 뒤 시즌의 이름도 — [받기]가 있는 칸에 갈아 끼워 두 줄을 넘는 아이템 · 머리줄을 넘는 시즌 이름을 찾는다
+  const names = SEASON_ITEMS.map((x) => (LANG === 'ko' ? x.name : x.nameI18n?.[LANG as 'en'] ?? x.name));
+  const long = await page.evaluate((names) => {
+    const nm = document.querySelector('.pas-cell[data-state="ready"][data-kind="materials"] .pas-cell-nm')!, was = nm.textContent;
+    const bad = names.filter((n) => { nm.textContent = n; const r = document.createRange(); r.selectNodeContents(nm); return r.getBoundingClientRect().height > parseFloat(getComputedStyle(nm).lineHeight) * 2.4 || nm.scrollWidth > nm.clientWidth + 1; });
+    nm.textContent = was;
+    return bad;
+  }, names);
+  if (long.length) console.log(`★ 세 줄이 되는 시즌 아이템: ${long.join(' | ')}`);
 
   await page.click('[data-action="passHow"]');
   await page.waitForTimeout(400);

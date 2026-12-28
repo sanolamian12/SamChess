@@ -14,7 +14,8 @@ export const eraName = (s: Pick<Season, 'era'>): string => t(`collection.era.${s
 const LOCALE: Record<string, string> = { es_419: 'es-419', pt_BR: 'pt-BR', pt_PT: 'pt-PT', zh_Hans: 'zh-Hans', zh_Hant: 'zh-Hant' };
 /** 「4월 4일」 — 그 언어의 꼴. 시즌은 UTC로 여닫으므로 날짜도 UTC로 적는다 */
 const day = (ms: number): string =>
-  new Intl.DateTimeFormat(LOCALE[currentLang()] ?? currentLang(), { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(ms);
+  // 몽골어는 브라우저에 날짜 자료가 없어 기기의 언어로 물러난다 — 손으로 적는다
+  currentLang() === 'mn' ? `${new Date(ms).getUTCMonth() + 1} сарын ${new Date(ms).getUTCDate()}` : new Intl.DateTimeFormat(LOCALE[currentLang()] ?? currentLang(), { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(ms);
 /** 여는 날 ~ 닫는 날(마지막으로 열려 있는 날) */
 export const seasonPeriod = (s: Season): string => `${day(s.openAt)} ~ ${day(s.closeAt - 1)}`;
 /** 그 시각까지 남은 날 — 마지막 날이 1 */

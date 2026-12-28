@@ -12780,9 +12780,9 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 
 .scr-market.scr-pass .place-panel.pas-status { margin: 0 .75rem; padding: .1rem .5rem .2rem; border-width: 1.2rem 1rem; display: flex; flex-direction: column; gap: .3rem; }
 .pas-head { display: flex; align-items: baseline; gap: .5rem; }
-.pas-name { font-size: 1.25rem; white-space: nowrap; }
-.pas-era { font-size: .95rem; color: #6b4a2c; font-weight: 700; }
-.pas-left { margin-left: auto; font-size: .9rem; font-weight: 800; color: #8a2f17; white-space: nowrap; }
+.pas-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 1.25rem; white-space: nowrap; }
+.pas-era { flex: none; font-size: .95rem; color: #6b4a2c; font-weight: 700; white-space: nowrap; }
+.pas-left { flex: none; margin-left: auto; font-size: .9rem; font-weight: 800; color: #8a2f17; white-space: nowrap; }
 .pas-bar { position: relative; height: 1.6rem; border: 2px solid #5a3a20; border-radius: .8rem; background: #3a2414; overflow: hidden; }
 .pas-bar i { position: absolute; inset: 0; }
 /* 칸 눈금 — 스무 칸 */
@@ -12794,7 +12794,7 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 
 .scr-pass .place-body.pas-body { overflow: visible; }
 .scr-market.scr-pass .place-panel.pas-list { position: relative; flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 .1rem .9rem; display: flex; flex-direction: column; gap: .4rem; }
-.pas-thead, .pas-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem minmax(0, 1fr); gap: .3rem; align-items: center; }
+.pas-thead, .pas-row { display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); gap: .25rem; align-items: center; }
 .pas-thead { font-size: 1.1rem; font-weight: 800; text-align: center; }
 .pas-thead span { display: flex; align-items: center; justify-content: center; gap: .3rem; }
 .pas-thead span[data-paid] { color: #8a4a08; }
@@ -12807,16 +12807,16 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .pas-row[data-reached="1"] .pas-no b::before { content: ''; position: absolute; z-index: -1; inset: 11%; border-radius: 50%; background: var(--step); mix-blend-mode: multiply; }
 .pas-no i { font-style: normal; font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pas-cell {
-  position: relative; min-width: 0; min-height: 0; padding: .1rem 0; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); align-items: center; gap: .3rem; overflow: hidden;
-  border: .4rem solid transparent; border-image: url(season/ui/pass-cell-free.png) 26 fill / .75rem; background: none; color: #3a2210; font: inherit; cursor: pointer;
+  position: relative; min-width: 0; min-height: 0; padding: .1rem 0; display: grid; grid-template-columns: 3.3rem minmax(0, 1fr); align-items: center; gap: .2rem; overflow: hidden;
+  border: .3rem solid transparent; border-image: url(season/ui/pass-cell-free.png) 26 fill / .75rem; background: none; color: #3a2210; font: inherit; cursor: pointer;
 }
 .pas-cell[data-track="paid"] { border-image-source: url(season/ui/pass-cell-paid.png); }
 .pas-cell[data-state="far"], .pas-cell[data-state="claimed"] { cursor: default; }
 .pas-cell-art { position: relative; width: 100%; aspect-ratio: 1; display: block; }
 .pas-cell-halo { inset: 0; --blink-w: 2.3; }
 .pas-cell-halo .blink-halo, .pas-buy .sea-hero-halo .blink-halo { opacity: 1; animation: blink-turn 14s linear infinite; }   /* 밝은 종이 위라 다 밝힌다 */
-.pas-cell-txt { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
-.pas-cell-nm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .1rem .25rem; max-width: 100%; font-size: .9rem; font-weight: 700; line-height: 1.2; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.pas-cell-txt { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .18rem; }
+.pas-cell-nm { display: flex; align-items: center; justify-content: center; gap: .1rem .25rem; max-width: 100%; font-size: .9rem; font-weight: 700; line-height: 1.2; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
 .pas-cell-nm .gr { --gr: 1.3rem; flex: none; }
 /* 유료 칸 — 사기 전에는 잿빛 */
 .pas-cell[data-state="needPass"] { filter: grayscale(1); color: #5c554c; }
@@ -12824,14 +12824,16 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .pas-cell[data-state="claimed"] > :not(.pas-stamp) { opacity: .45; }
 .pas-stamp { position: absolute; inset: 0; margin: auto; height: 80%; max-width: 92%; object-fit: contain; transform: rotate(-10deg); }
 .pas-cell[data-state="ready"] { box-shadow: 0 0 .55rem .1rem #35e0a8cc; }
-.pas-take { padding: .12rem .1rem; border: solid transparent; border-width: 0 1.05rem; border-image: url(season/ui/pass-claim.png) 0 50 fill; color: #fff; font-size: .95rem; font-weight: 800; line-height: 1.5; white-space: nowrap; text-shadow: 0 1px 2px #000a; }
+/* 폭은 어느 언어나 같다 — 글이 길면 양끝 구름에 살짝 기댄다 */
+.pas-take { box-sizing: border-box; width: 100%; max-width: 4.8rem; border: 0 solid transparent; border-image: url(season/ui/pass-claim.png) 0 50 fill / 0 .95rem; color: #fff; font-size: .95rem; font-weight: 800; line-height: 1.5rem; letter-spacing: 0; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #000a; }
 
 /* 점수 얻는 법 */
 .modal.mkt-confirm.pas-how { width: min(23rem, 94%); }
 .pas-how table { width: 100%; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .pas-how th, .pas-how td { padding: .25rem .2rem; border-bottom: 1px solid #f3e8c826; text-align: center; }
-.pas-how tbody th { display: flex; align-items: center; gap: .4rem; font-weight: 700; text-align: left; }
+.pas-how tbody th { box-sizing: border-box; height: 3.2rem; line-height: 1.25; display: flex; align-items: center; gap: .4rem; font-weight: 700; text-align: left; }
 .pas-how tbody th img { width: 2rem; height: 2rem; object-fit: contain; }
+.pas-how thead th { white-space: nowrap; }
 .pas-how td { font-weight: 800; font-size: 1.1rem; color: #f0c674; }
 .pas-how ul { list-style: none; margin: .5rem 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; font-size: .95rem; }
 .pas-how li { display: flex; justify-content: space-between; gap: .5rem; }
@@ -12846,7 +12848,7 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .pas-buy .sea-hero { height: 46%; }
 .pas-buy .sea-hero[data-main] { height: 63%; }
 .pas-buy .sea-heroes { inset: 0 0 14%; }
-.pas-buy-ttl { margin: 0; font-size: 1.55rem; font-weight: 800; line-height: 1.3; text-align: center; color: #ffe9b0; text-shadow: 0 2px 4px #000; word-break: keep-all; }
+.pas-buy-ttl { min-height: 2.6em; display: grid; place-content: center; margin: 0; font-size: 1.55rem; font-weight: 800; line-height: 1.3; text-align: center; color: #ffe9b0; text-shadow: 0 2px 4px #000; word-break: keep-all; overflow-wrap: anywhere; }
 .pas-buy .btn { justify-content: center; }
 /* [금화 충전하기] — 금화가 모자랄 때의 금빛 두루마리 (두루마리 단추 셋의 같은 틀 `12% 11%`, 2026-12-28 기획자) */
 .modal.mkt-confirm.pas-buy .btn.pas-charge {

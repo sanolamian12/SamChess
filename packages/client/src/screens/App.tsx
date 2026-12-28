@@ -1204,12 +1204,15 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'market' ? (
         <MarketScreen
           profile={profile}
-          onBack={() => goMain()}
+          charge={screen.charge === true}
+          onBack={() => (screen.charge ? setScreen({ name: 'pass', buy: true }) : goMain())}
           onChange={setProfile}
         />
       ) : screen.name === 'pass' ? (
         <PassScreen
           profile={profile}
+          buying={screen.buy === true}
+          onCharge={() => setScreen({ name: 'market', charge: true })}
           onBack={() => setScreen({ name: 'main' })}
           onChange={setProfile}
         />
@@ -1222,8 +1225,7 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'board' ? (
         <BoardScreen
           profile={profile}
-          charge={screen.charge === true}
-          onBack={() => (screen.charge ? setScreen({ name: 'pass', buy: true }) : goMain())}
+          onBack={() => goMain()}
           onRanking={() => setScreen({ name: 'ranking', from: 'main' })}
           onCollection={() => setScreen({ name: 'collection' })}
         />
@@ -1250,8 +1252,6 @@ export function App(): React.JSX.Element {
         squadList
       ) : screen.name === 'garrisonPolicy' ? (
         (() => {
-          buying={screen.buy === true}
-          onCharge={() => setScreen({ name: 'market', charge: true })}
           // 부대 현황과 같은 결 — id로 들고 와 매번 다시 찾는다. 없어졌거나 수비군이 아니게 됐으면 목록으로
           const squad = squadById(profile, screen.id);
           if (!squad) return squadList;

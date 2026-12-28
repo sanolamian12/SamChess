@@ -21,7 +21,7 @@ import { currentSession } from '../meta/auth.ts';
 import { buyPassOnServer, claimPassOnServer } from '../meta/pass.ts';
 import type { PassResult } from '../meta/pass.ts';
 import { isOffline, loadProfile, offlineSay } from '../meta/storage.ts';
-import { t } from '../i18n/index.ts';
+import { currentLang, t } from '../i18n/index.ts';
 import { errorText, reasonText } from '../i18n/reason.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { BlinkGlow, officerBlink } from './BlinkGlow.tsx';
@@ -36,6 +36,7 @@ import { ScreenChrome } from './ScreenChrome.tsx';
 import { RewardArt, SeasonHeroes } from './SeasonArt.tsx';
 import { Say } from './Steward.tsx';
 import { GoldCost, Layer, LayerContext } from './market/parts.tsx';
+import { useFitText } from './useFitText.ts';
 import { daysUntil, eraName, rewardName, skinName } from './seasonText.ts';
 
 const PER_PAGE = 4;
@@ -80,6 +81,7 @@ export function PassScreen({ profile, onChange, onBack, onCharge, buying: startB
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(id); }, []);
   const season = seasonAt(now);
   const pass = passAt(profile, now);
+  const nameFit = useFitText<HTMLElement>(`${season?.id} ${currentLang()}`);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -139,7 +141,7 @@ export function PassScreen({ profile, onChange, onBack, onCharge, buying: startB
 
         <section className="place-panel pas-status" data-field="status" data-points={pass.points} data-reached={reached} data-bought={bought ? '1' : '0'}>
           <div className="pas-head">
-            <b className="pas-name">{skinName(season)}</b>
+            <b className="pas-name" ref={nameFit}>{skinName(season)}</b>
             <span className="pas-era">{eraName(season)}</span>
             <span className="pas-left" data-field="left">{t('event.closesIn', { n: daysUntil(season.closeAt, now) })}</span>
           </div>
@@ -230,7 +232,7 @@ function Cell({ season, profile, slot, track, now, busy, onTap }: {
       </span>
       <span className="pas-cell-txt">
         <span className="pas-cell-nm">{grade && <GradeBadge grade={grade} />}{name}</span>
-        {state === 'ready' && <span className="pas-take">{t('mail.claim')}</span>}
+        {state === 'ready' && <span className="pas-take">{t('pass.claim')}</span>}
       </span>
       {state === 'claimed' && <img className="pas-stamp" src="market/deal-sold.png" alt={t('pass.claimed')} />}
     </button>

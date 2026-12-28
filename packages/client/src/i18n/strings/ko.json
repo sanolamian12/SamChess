@@ -34,7 +34,6 @@
   "title.signupExists": "이미 가입한 계정이 있습니다.\n\n{email}",
   "title.toLogin": "입장하러 가기",
   "title.ok": "확인",
-
   "settings.title": "환 경 설 정",
   "settings.account": "ID",
   "settings.signedOut": "로그인 안 함",
@@ -638,7 +637,6 @@
   "guide.collection.intro.2": "하나를 완성하실 때마다\n전투나 도시에 이로움이 붙습니다.",
   "guide.ranking.intro.1": "도시 · 전투 · 컬렉션 세 갈래로\n다른 도시와 순위를 겨룹니다.",
   "guide.officerPick.intro.1": "장수를 누르면 능력이 보입니다.\n마음에 들면 [선택하기]로\n세우십시오.",
-
   "load.hawk": "서버를 기다리는 중",
   "load.rejoin": "끊긴 전투로 다시 가는 중...",
   "load.tutorial": "튜토리얼 전투로 가는 중...",
@@ -654,7 +652,6 @@
   "enter.title": "입성",
   "enter.auth": "계정을 확인하는 중…",
   "enter.city": "도시를 불러오는 중…",
-
   "main.cityLevel": "도시",
   "main.grain": "군량",
   "main.officers": "장수",
@@ -764,7 +761,6 @@
   "collection.fx.city.raidLoot": "도적떼 약탈률 −{v}%p ({from}% → {to}%)",
   "collection.fx.city.raidResp": "도적떼 응전 시간 +{v}분",
   "collection.fx.city.research": "태학 연구 시간 −{v}%",
-
   "place.palace": "궁궐",
   "place.barracks": "병영",
   "place.market": "장터",
@@ -879,12 +875,10 @@
   "reason.camp.notEnough": "전공이 모자랍니다 ({have}/{need})",
   "place.gacha": "가챠",
   "place.gacha.sub": "금화로 장수를 뽑는다",
-
   "barracks.sortie": "출정하기",
   "barracks.tutorial": "튜토리얼",
   "barracks.needGrain": "군량 {n}",
   "barracks.lowGrain": "군량이 모자라 출정하실 수 없습니다.",
-
   "sortie.empty": "공격대가 비어 있습니다.",
   "sortie.reseek": "대전상대 다시 찾기",
   "sortie.page.field": "온라인 전투",
@@ -979,7 +973,6 @@
   "war.err.foeUnready": "지금 응전할 수 없는 도시입니다.",
   "match.back": "← 뒤로 가기",
   "match.decline": "다시 찾기 (군량 {n}소모)",
-
   "barracks.squads": "부대 관리",
   "squads.col.ready": "준비",
   "squads.manage": "관리하기",
@@ -1165,12 +1158,10 @@
   "deploy.done.new": "편성 완료",
   "deploy.defaultConfirm.body": "부대가 기본 배치로 설정됩니다.",
   "deploy.defaultConfirm.ok": "확인",
-
   "palace.officers": "장수 일람",
   "palace.officers.sub": "정보 · 레벨업 · 전적",
   "palace.city": "도시 관리",
   "palace.city.sub": "도시 정보 · 증축 · 도시 전적",
-
   "city.back": "← 궁궐로",
   "city.emperor": "황제",
   "city.emperor.yes": "옹립",
@@ -1238,7 +1229,6 @@
   "city.rename.ok": "변경한다",
   "city.rename.cancel": "그만둔다",
   "city.nameTaken": "이미 다른 도시가 쓰는 이름입니다 — 다른 이름을 골라 주십시오.",
-
   "officers.title": "장수 일람",
   "officers.search": "장수 검색",
   "officers.sort": "정렬",
@@ -1257,16 +1247,13 @@
   "pager.page": "{cur} / {max}",
   "officers.pager.prev": "이전",
   "officers.pager.next": "다음",
-
   "officer.levels": "강화",
-
   "records.col.plays": "출전 수",
   "records.sum": "{plays}전 · {w}승 {d}무 {l}패 · 적격파 {k}",
   "records.ai": "AI",
   "records.result.win": "승",
   "records.result.draw": "무",
   "records.result.lose": "패",
-
   "ranking.back": "← 랭킹으로",
   "ranking.tab.city": "도시화 랭킹",
   "ranking.tab.battle": "전투 랭킹",
@@ -1278,8 +1265,6 @@
   "ranking.col.score": "점수",
   "ranking.note.city": "점수 = 도시 레벨 × {a} + 보유 장수 × {b} + 성숙도 × {c}. 성숙도는 장수들이 올린 레벨의 합(Lv1은 0)이다.",
   "ranking.note.collection": "점수 = 완성한 컬렉션마다 받은 점수의 합이다.",
-
-
   "ranking.search.city": "도시명으로 검색",
   "ranking.searchBtn": "검색",
   "ranking.sum.wins": "{w}승 ({p}%)",
@@ -1291,7 +1276,6 @@
   "ranking.col.wins": "승리",
   "ranking.col.registered": "등록 수",
   "ranking.sortBtn": "정렬 필터",
-
   "ranking.col.rank": "순위",
   "ranking.col.city": "도시명",
   "ranking.col.level": "레벨",
@@ -1309,14 +1293,10 @@
   "ranking.card.story.more": "(더보기)",
   "ranking.card.lifeUnknown": "Unknown",
   "ranking.card.noSkill": "고유 기술 없음",
-
-
   "ranking.sum.head": "{title} :",
   "ranking.sum.rank": "{n}위",
   "ranking.sum.ttl.city": "도시화",
   "ranking.sum.total": "{total} 점",
-
-
   "result.win": "승리",
   "result.draw": "무승부",
   "result.lose": "패배",
@@ -1346,7 +1326,6 @@
   "result.why.objective": "임무 완료",
   "result.why.surrender": "상대 항복",
   "result.why.timeLimit": "판정승",
-
   "skill.name": "기술 명",
   "skill.origin": "기술 유래",
   "skill.effect": "기술 효과",
@@ -1356,7 +1335,6 @@
   "skill.castDelay.after": "{d}일 후",
   "skill.preview": "영상 보기",
   "skill.close": "뒤로",
-
   "levelup.cards": "보유 카드 / 다음 레벨까지",
   "levelup.none": "없음",
   "levelup.done.title": "강화 완료",
@@ -1369,7 +1347,6 @@
   "levelup.trigger.illusion": "발동 % = (자신의 지력 - 적군의 지력 + 20) %",
   "levelup.trigger.terrain": "발동 % = (자신의 지력 - 10) %",
   "levelup.confirm": "확정",
-
   "market.back": "← 장터로",
   "market.gold": "금화",
   "market.charge.have": "보유",
@@ -1390,7 +1367,6 @@
   "market.buyMaterials.offline": "서버에 닿지 못했습니다 — 금화는 그대로입니다. 잠시 뒤 다시 시도해 주십시오.",
   "market.buyMaterials.busy": "건축 자재를 사는 중..",
   "server.offline": "서버에 닿지 못했습니다 — 아무것도 바뀌지 않았습니다. 잠시 뒤 다시 시도해 주십시오.",
-
   "barracks.held": "수성전에서 막은 판",
   "barracks.tutorial.sum": "기본 {basic}/{basicAll} · S급 {s}/{sOpen}",
   "barracks.col.record": "전적",
@@ -1439,16 +1415,13 @@
   "forge.done.title": "제조 완료",
   "forge.readyNotice": "제조가 끝났습니다. 대장간으로 와 주세요.",
   "forge.done.hint": "장터 [전투 아이템]에 진열되었습니다.",
-
   "officers.col.equip": "병기",
-
   "officers.col.status": "상태",
   "officers.col.affil": "소속",
   "officers.affil.none": "무소속",
   "officers.equip.none": "없음",
   "officers.equip.pick": "선택",
   "officers.equip.confirm": "선택하기",
-
   "battle.army.P1": "남군",
   "battle.army.P2": "북군",
   "battle.army.mine": "(나)",
@@ -1465,7 +1438,6 @@
   "battle.outcome.siegeHeld": "60일 버팀",
   "battle.outcome.draw": "무승부",
   "battle.outcome.objective": "목표 달성",
-
   "status.critical100.label": "크리티컬 100%",
   "status.critical100.desc": "공격이 반드시 크리티컬로 들어간다 (데미지 ×2).",
   "status.duelBoon.label": "일기토 효과",
@@ -1531,7 +1503,6 @@
   "status.itemZeroMp.desc": "책략을 MP 소모 없이 시전한다.",
   "status.itemCounter.label": "반격",
   "status.itemCounter.desc": "공격을 받으면 반드시 반격한다.",
-
   "terrain.fire.label": "화계",
   "terrain.fire.desc": "이 칸에 선 유닛의 HP가 1일마다 2씩 줄어든다.",
   "terrain.water.label": "수계",
@@ -1540,7 +1511,6 @@
   "terrain.rock.desc": "유닛이 들어갈 수 없는 칸이다. 이동 경로로도 쓸 수 없다.",
   "terrain.holy.label": "성지",
   "terrain.holy.desc": "이 칸에 선 유닛의 HP가 일정 주기마다 1씩 차오른다.",
-
   "log.moved": "{who} 이동했다. ({from} → {to})",
   "log.undone": "{who} 이동을 되돌렸다.",
   "log.attacked": "{who} 공격했다. ({hit})",
@@ -1582,7 +1552,6 @@
   "log.effect.terrainRemoved": "지형 제거",
   "log.effect.control": "{who} 조종",
   "log.effect.more": "{list} 외 {n}건",
-
   "hud.more": "시스템 대화 기록",
   "hud.info.day": "전투 {days}일차",
   "hud.info.dayNum": "{days}일",
@@ -1595,7 +1564,6 @@
   "ord.title": "순서",
   "prep.count": "{n}초 전",
   "ord.note.wait": "대기시간은 날이 흐르면 감소하고, 0이 되면 자기 차례가 된다.",
-
   "chip.remainTime": "{n} 남음",
   "chip.remainUses": "남은 횟수 {n}",
   "chip.untilCleansed": "해제되기 전까지 계속된다",
@@ -1615,13 +1583,10 @@
   "chip.control.turns": "{n}턴",
   "chip.control.byPermanent": "{who}에게 게임이 끝날 때까지 조종당한다",
   "chip.control.byTurns": "{who} · 남은 {n}턴",
-
   "card.noSkill": "고유기술 없음",
   "card.wait.turn": "차례",
   "card.wait.days": "{days}일",
-
   "ins.tacticTail": "Lv{level} · MP {mp}",
-
   "cmd.move": "이동",
   "cmd.move.hint": "이동 범위를 깔고 갈 칸을 고른다",
   "cmd.attack": "공격",
@@ -1674,13 +1639,11 @@
   "oc.might": "무",
   "oc.intellect": "지",
   "oc.leadership": "통",
-
   "focus.on": "켬",
   "focus.off": "끔",
   "focus.on.hint": "카메라를 다시 자동으로 맡긴다",
   "focus.off.hint": "카메라를 직접 잡는다 — 휠로 확대, 끌어서 이동",
   "hud.turnOf": "차례",
-
   "dice.title": "동점 — 순번 추첨",
   "prep.ready": "준비완료",
   "prep.begin": "전투 시작",
@@ -1692,12 +1655,10 @@
   "sk.title": "고유기술",
   "intel.title": "책략",
   "intel.intellect": "지력",
-
   "hist.title": "전투 기록",
   "hist.empty": "아직 기록이 없다.",
   "hist.surrender": "항복",
   "hist.surrender.confirm": "항복하시겠습니까? 이 판은 패배로 끝납니다.",
-
   "board.instantKill": "즉사",
   "board.criticalRate": "{n}%",
   "hospital.summary.level": "병원 Lv{level}",
@@ -1738,7 +1699,6 @@
   "city.cond.officers": "보유 장수",
   "city.cond.topOfficers": "S·A급 장수",
   "city.cond.wins": "전투 승리",
-
   "farm.summary.level": "농지 Lv{level}",
   "farm.summary.grain": "+{n}/시간",
   "farm.summary.guards": "보초병 {n}/{max}",
@@ -2688,7 +2648,6 @@
   "academy.research.allDone": "모든 연구를 마치셨습니다.",
   "reason.academy.order": "태학 Lv{level}의 연구를 먼저 마치셔야 합니다",
   "academy.pick.hours": "{time}",
-
   "market.status.cards": "장수 카드",
   "market.status.cards.v": "합 {n}장",
   "market.status.items": "보유 아이템",
@@ -2722,7 +2681,6 @@
   "market.buyGrain": "군량 구매",
   "market.buyGrain.sub": "{gold}냥 → 군량 {n}",
   "reason.market.grainFull": "군량 창고에 자리가 모자랍니다 — {have}/{max}",
-
   "market.status.level": "장터 Lv{level}",
   "market.shop.merc": "용병 시장",
   "market.shop.items": "전투 아이템",
@@ -2954,6 +2912,7 @@
   "pass.buy": "유료 칸 열기",
   "pass.buyLead": "유료 칸을 엽니다.",
   "pass.claimed": "받음",
+  "pass.claim": "받기",
   "pass.got": "보상을 받았습니다",
   "pass.opened": "유료 칸이 열렸습니다",
   "pass.how": "점수 얻는 법",
@@ -2962,15 +2921,15 @@
   "pass.how.farm": "농지전",
   "pass.how.siege": "공성전",
   "pass.how.field": "야전",
+  "pass.how.held": "수비대가 막아 낼 때마다",
   "pass.how.first": "하루 첫 승리",
   "pass.how.era": "시대 장수 {n}명과 출전",
   "pass.how.collection": "이 시대 컬렉션 완성",
   "pass.how.upgrade": "도시 증축",
   "pass.how.cap": "공성전 · 야전은 하루 {max}점까지\n(오늘 {n}점)",
   "pass.buyGold": "금화로 사기",
+  "pass.charge": "금화 충전하기",
   "pass.reward.grainMax": "군량 가득",
   "pass.closing": "시즌이 {n}일 뒤에 닫힙니다.",
   "pass.closingReady": "시즌이 {n}일 뒤에 닫힙니다. 받으실 보상이 {m}개 남아 있습니다."
 }
-  "pass.how.held": "수비대가 막아 낼 때마다",
-  "pass.charge": "금화 충전하기",

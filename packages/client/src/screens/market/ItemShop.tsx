@@ -134,9 +134,6 @@ export function StorageStatus({ profile }: { profile: PlayerProfile }): React.JS
  */
 const strokeOf = (gold: number): number => (gold >= 16 ? 8 : gold >= 8 ? 6 : gold >= 4 ? 7 : 5);
 
-/** 시즌 띠지 — 네 계절(a) · 별(c). 기획자가 견줘 보는 동안 주소의 `?ribbon=c`로 바꿔 본다 */
-const RIBBON = new URLSearchParams(location.search).get('ribbon') === 'c' ? 'c' : 'a';
-
 /**
  * 아이템 카드 한 장 — 도시 물자의 긴 칸(연구 초기화 · 초심의 서)과 같은 종이. 그림은 왼쪽 두 줄 높이, 첫 줄은 이름과 가격 띠가
  * 나란히, 그 밑 효과는 그림 오른쪽 종이 폭 전부를 쓴다 (2026-11-27 기획자 — 가격 띠가 오른쪽 칸을 따로 먹던 것을 걷었다)
@@ -160,7 +157,7 @@ export function ItemCard({ item, locked, busy, onClick, measure, price }: {
       tabIndex={measure ? -1 : undefined}
       onClick={onClick}
     >
-      {item.source === 'season' && <img className="mkt-season-tag" src={`season/ui/season-ribbon-${RIBBON}.png`} alt="" />}
+      {item.source === 'season' && <img className="mkt-season-tag" src="season/ui/season-ribbon-a.png" alt="" />}
       <ItemArt item={item} />
       <span className="mkt-item-nm">{itemName(item)}</span>
       <span className="mkt-pack-price" data-stroke={strokeOf(item.gold)} data-field="price">{price ?? <GoldCost gold={item.gold} times />}</span>
