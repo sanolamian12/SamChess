@@ -1101,11 +1101,11 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float]]] = {"samguk": {   # 칸 �
     "마등": {n: 1.1 for n in (0, 1, 2, 3, 10, 11, 12, 13, 15, 16, 17)},
     "방덕": {n: 1.08 for n in (0, 10, 11, 12, 13)},   # 1.2 → × 0.9 (12-28 둘째)
 }}
-# 머리 맞춤 — 칸 → 「평상」(0칸 머리 자리) · 「가운데」(칸 가운데 — 재생판의 가운데 선). 머리는 0칸의 머리 그림을 본으로 떠 찾는다(`head_at`)
+# 머리 맞춤 — 칸 → 「평상」(0칸 머리 자리) · 「가운데」(칸 가운데 — 재생판의 가운데 선) · (칸, …)(그 칸들의 머리 자리 — 맞춘 뒤의). 머리는 0칸의 머리 그림을 본으로 떠 찾는다(`head_at`)
 _CAST = {n: "평상" for n in (10, 11, 12, 13)}
 SKIN_HEAD_AT: dict[str, dict[str, dict[int, str]]] = {"samguk": {
     "간옹": _CAST, "곽가": _CAST, "노숙": _CAST, "능통": _CAST,   # 마법 네 칸을 이어 틀면 흔들렸다
-    "관우": {**_CAST, **{n: "가운데" for n in (14, 15, 16, 17)}},   # 피격이 오른쪽으로 쏠렸다
+    "관우": {**_CAST, 16: "가운데", 17: "가운데", 14: (16, 17), 15: (16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 14 · 15는 16 · 17의 머리 자리에(12-28 4차)
     "문추": {n: "가운데" for n in (0, 1, 2, 3)},                     # 평상이 왼쪽으로 치우쳤다
 }}
 SKIN_DROP_PART: dict[str, set[tuple[str, int]]] = {"samguk": {("법정", 14)}}   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
@@ -1238,14 +1238,14 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
         ref, box = frames[0], head_box(frames[0])
         hx_ref = (box[0] + box[2]) / 2
         done: dict = {}
-        order = sorted(want, key=lambda n: n != 0)
+        order = sorted(want, key=lambda n: (n != 0, isinstance(want[n], tuple)))   # 다른 칸을 따르는 칸(튜플)은 그 칸들 뒤에
         # 못 찾은 칸은 끝에 한 번 더 — 그사이 옆 칸이 맞춰졌다(아래 옆 칸 맞추기)
         for n in order + [m for m in order if m != 0]:
             if n in done and done[n] != "못 찾음":
                 continue
             # 「가운데」는 몸통 머리(`head_x`)로 — 피격 · 평상은 표정이 0칸과 달라 그림 맞추기가 빗나갔다(관우 피격, 12-28).
             # 「평상」(마법)은 0칸 머리 그림으로 — 머리 높이의 효과 · 무기가 몸통 띠를 끌었다
-            hx = (head_x(body_alpha(frames[n])) if want[n] == "가운데"
+            hx = (head_x(body_alpha(frames[n])) if want[n] == "가운데" or isinstance(want[n], tuple)
                   else hx_ref if n == 0 else head_at(frames[n], ref, box))
             if hx is None:   # 0칸과 못 맞으면 이미 맞춘 같은 동작의 옆 칸과(머리가 평상 자리에 있다) — 곽가 마법 10칸
                 for m in sorted(done, key=lambda m: abs(m - n)):
@@ -1256,7 +1256,8 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
             if hx is None:
                 done[n] = "못 찾음"
                 continue
-            target = CELL_W / 2 if want[n] == "가운데" else hx_ref
+            target = (float(np.mean([head_x(body_alpha(frames[m])) for m in want[n]])) if isinstance(want[n], tuple)
+                      else CELL_W / 2 if want[n] == "가운데" else hx_ref)
             dx = round(target - hx)
             moved = move_cell(frames[n], dx)
             if want[n] == "가운데":   # 칸 끝에 닿은 무기는 IN_PULL px 안에서 안쪽으로 더 — 머리는 가운데에서 그만큼만 비킨다(관우 피격 언월도)
