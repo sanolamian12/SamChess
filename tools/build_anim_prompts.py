@@ -320,6 +320,17 @@ def on_black(img: Image.Image) -> Image.Image:
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
 
 
+# 참고 그림의 픽셀을 또렷한 네모로 다시 세우는 장수 — 참고 그림이 흐릿해 Gemini가 픽셀 아트로 안 읽는다(위연, 기획자 12-29)
+CRISP_REF = {"위연": 4}   # 이름 → 픽셀 한 칸의 크기(px, 참고 그림 기준)
+
+
+def crisp(im: Image.Image, k: int) -> Image.Image:
+    """흐릿한 픽셀 그림을 k px 네모 칸으로 — 칸마다 평균색, 가장 가까운 이웃으로 키운다(색 수는 안 줄인다 — 줄이면 마법 효과의 색이 빠졌다)"""
+    rgb = im.convert("RGB")
+    small = rgb.resize((rgb.width // k, rgb.height // k), Image.BOX)
+    return small.resize((small.width * k, small.height * k), Image.NEAREST)
+
+
 def ref_images(oid: str, hd: Path = HD) -> dict[str, Image.Image]:
     sheet = Image.open(hd / f"{oid}.webp").convert("RGBA")
     out = {"sheet": on_black(sheet)}
@@ -392,6 +403,8 @@ def main() -> int:
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
         for k, im in ref_images(o["id"] + tail, hd).items():
+            if o["name"] in CRISP_REF:
+                im = crisp(im, CRISP_REF[o["name"]])
             im.save(OUT / "ref" / (f"{o['name']}.png" if k == "sheet" else f"{o['name']}_{k}.png"))
         n += 1
     (OUT / "README.md").write_text(README, encoding="utf-8")
