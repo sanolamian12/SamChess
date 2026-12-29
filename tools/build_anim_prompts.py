@@ -89,6 +89,15 @@ NEW_ONLY = (
 )
 
 
+# 장수마다 화풍을 더 붙잡는 한 문장 — 잔무늬가 많아 Gemini가 매끈하게 다시 그리는 장수(기획자 12-29)
+STYLE_LOCK = {
+    "위연": ("Style lock: the armor is covered in many small gold scales. Draw them exactly the way the reference does — "
+             "chunky pixel clusters at the SAME pixel size as the reference, flat 2–3 tone gold shading inside a dark outline. "
+             "No smooth gradients, no painterly or high-resolution rendering, no anti-aliasing, no added fine detail or shine; "
+             "if in doubt, simplify the scales rather than refine them."),
+}
+
+
 def style(o: dict, row: dict) -> str:
     holds = row["holds"]
     if holds.startswith("nothing"):
@@ -103,6 +112,7 @@ def style(o: dict, row: dict) -> str:
         "same weapon, same outline thickness, same pixel-art rendering and the same big-head chibi proportions. "
         "The attached reference picture is the only source of how this character looks: if anything written here "
         "(props, weapon, clothing) disagrees with the picture, follow the picture."
+        + (f" {STYLE_LOCK[o['name']]}" if o["name"] in STYLE_LOCK else "")
     )
 
 
