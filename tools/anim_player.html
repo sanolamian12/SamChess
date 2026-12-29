@@ -213,8 +213,9 @@ async function boot() {
     document.title = `의상 꼬마 재생판 — ${SKIN}`;
   }
   const FROM = QS.get('from'), TO = QS.get('to');   // ?from=비위&to=양수 — 이번에 받은 묶음만 (가나다 범위, 양끝 포함)
-  if (FROM || TO) officers = officers.filter(o =>
-    (!FROM || o.name.localeCompare(FROM, 'ko') >= 0) && (!TO || o.name.localeCompare(TO, 'ko') <= 0));
+  const PLUS = (QS.get('plus') || '').split(',').map(s => s.trim()).filter(Boolean);   // &plus=사마가,엄안 — 범위 밖에서 다시 받은 장수도 함께(12-30)
+  if (FROM || TO) officers = officers.filter(o => PLUS.includes(o.name) ||
+    ((!FROM || o.name.localeCompare(FROM, 'ko') >= 0) && (!TO || o.name.localeCompare(TO, 'ko') <= 0)));
   buildUI();
   const want = location.hash.slice(1);
   select(Math.max(0, officers.findIndex(o => o.id === want)));

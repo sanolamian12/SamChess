@@ -463,6 +463,29 @@ def cuts(profile: np.ndarray, n: int) -> list[int]:
     return out
 
 
+def bg_panels(rgb: np.ndarray) -> list[tuple[int, int]]:
+    """바탕 빛깔이 다른 세로 판들(검정 두 칸 옆에 초록 한 칸을 붙인 장 — 사마가 공격(전용), 12-30). 위 · 아래 가장자리 줄이
+    **같은 자리에서 함께** 빛깔이 크게 바뀌는 곳을 판의 경계로 — 한 판뿐이면 [(0, 폭)]"""
+    w = rgb.shape[1]
+    top, bot = rgb[1].astype(int), rgb[-2].astype(int)
+    def jumps(row: np.ndarray) -> set[int]:
+        out = set()
+        for x in range(8, w - 8):
+            a, c = np.median(row[x - 8:x], 0), np.median(row[x:x + 8], 0)
+            if np.abs(a - c).max() > 120 and np.abs(row[max(0, x - 40):x - 8] - a).max(-1).mean() < 30 \
+                    and np.abs(row[x + 8:x + 40] - c).max(-1).mean() < 30:
+                out.add(x)
+        return out
+    tj, bj = jumps(top), jumps(bot)
+    cuts_x = sorted({x for x in tj if any(abs(x - y) <= 6 for y in bj)})
+    merged: list[int] = []
+    for x in cuts_x:
+        if not merged or x - merged[-1] > 20:
+            merged.append(x)
+    edges = [0, *[x for x in merged if 0.1 * w < x < 0.9 * w], w]
+    return list(zip(edges[:-1], edges[1:]))
+
+
 def split_cells(path: Path, rows: int, cols: int, outline: bool = True) -> list[np.ndarray]:
     src = Image.open(path)
     if "A" in src.getbands() or "transparency" in src.info:
@@ -477,7 +500,14 @@ def split_cells(path: Path, rows: int, cols: int, outline: bool = True) -> list[
         rgb = np.asarray(Image.fromarray(rgb).resize((round(rgb.shape[1] * f), round(rgb.shape[0] * f)), Image.LANCZOS))
     magic = path.stem.endswith("_마법")
     outline = outline and path.stem.split("_")[0] not in OUTLINE_SKIP
-    fg = foreground(rgb, f * f, path.stem in TINT_KEEP, (OUTLINE_R_MAGIC if magic else OUTLINE_R) * OUTLINE_ON * outline, not magic)
+    args = (f * f, path.stem in TINT_KEEP, (OUTLINE_R_MAGIC if magic else OUTLINE_R) * OUTLINE_ON * outline, not magic)
+    panels = bg_panels(rgb)
+    if len(panels) > 1:   # 판마다 제 바탕 빛깔로 지운다 — 한 장의 가장자리 가운데값으로는 다른 빛깔 판이 통째로 남았다
+        fg = np.concatenate([foreground(np.ascontiguousarray(rgb[:, x0:x1]), *args) for x0, x1 in panels], axis=1)
+        for x0, _ in panels[1:]:   # 판 경계의 몇 px(빛깔이 섞인 이음매)는 바탕
+            fg[:, max(0, x0 - 3):x0 + 3] = False
+    else:
+        fg = foreground(rgb, *args)
     ys = cuts(fg.sum(1), rows)
     cells = []
     for r in range(rows):
@@ -1112,7 +1142,7 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = 
     "관흥": {4: (0.9, 1.0)},   # 이동 첫 칸이 순간 뚱뚱해 보였다 — 너비만(12-28, 키는 되돌림)
     # 12-29 비위 ~ 요화
     **{nm: {n: 1.05 for n in (1, 2, 3, 5, 6, 7, 8)} for nm in ("심배", "양망", "양수")},
-    "사마가": {9: 0.95}, "사마소": {3: 0.95}, "서서": {9: 0.9},
+    "사마소": {3: 0.95}, "서서": {9: 0.9},
     "여포": {n: 1.2 for n in range(18)},   # 머리 장식 때문에 전체가 작게 뽑혔다
 }}
 # 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
@@ -1131,7 +1161,7 @@ SKIN_HEAD_AT: dict[str, dict[str, dict[int, str]]] = {"samguk": {
     "문추": {n: "가운데" for n in (0, 1, 2, 3)},                     # 평상이 왼쪽으로 치우쳤다
 }}
 SKIN_DROP_PART: dict[str, set[tuple[str, int]]] = {"samguk": {("법정", 14),
-    ("사마의", 9), ("서황", 9), ("여몽", 9)}}   # 12-29 — 의상 원본에서부터 잘린 검기(몸과 떨어진 조각)   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
+    ("사마의", 9), ("서황", 9)}}   # 12-29 — 의상 원본에서부터 잘린 검기(몸과 떨어진 조각)   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
 DROP_PART_MIN = 500  # 이만큼(px, 408 × 360 칸) 넘는 떨어진 조각만 — 꽃잎 · 반짝이는 남긴다
 # 발 맞춤(늦은) — 공격 머리 맞춤 뒤에, 칸 → (칸, …)의 오른발 자리에(12-29 사마사 8칸: 앞발이 7 · 9칸과 어긋났다)
 SKIN_FOOT_LATE: dict[str, dict[str, dict[int, tuple[int, ...]]]] = {"samguk": {
