@@ -270,10 +270,51 @@ def s_hit_heonje(o, row):
     )
 
 
-SPECIAL = {"헌제": {"공격": s_attack_heonje, "피격": s_hit_heonje}}
+# 공격을 세 칸으로 다시 받는 장수 — 의상 공격 자세의 검기가 칸 끝에서 잘렸거나(되살릴 수 없다) 엉뚱한 소품이 든 장수.
+# 셋째 칸이 공격 자세를 대신한다(받은 그림은 `{이름}_공격(전용)` — build_anim_frames.py가 세 칸으로 굽는다, 기획자 12-29).
+# 값은 그 장수에게만 더하는 한 문장(없으면 빈 글)
+ATK3 = {
+    "사마가": "",
+    "엄안": "",
+    "여몽": "",
+    "요화": ("He attacks with the AXE only. The bow stays slung on his back exactly as in pose 1 (idle) in all 3 "
+             "frames — never in his hands, never in front of his body, never drawn as a curve next to the axe. "
+             "The only arc in the picture is the axe's own short slash trail."),
+}
+
+
+def s_attack3(o, row):
+    w = row["holds"]
+    weapon = "bare fists" if w.startswith("nothing") else w
+    extra = ATK3.get(o["name"], "")
+    return 3, (
+        f"ATTACK (3 frames) using {weapon} — the newly attached image shows pose 1 (idle, left) and pose 3 (attack, "
+        "right). Idle plays before frame 1, and frame 3 REPLACES pose 3 as the final attack pose (pose 3 itself will "
+        "not be used, because its slash trail is cut off at the picture edge). "
+        "Frame 1: WIND-UP — weight shifted back, the weapon pulled back, body coiled, eyes on the target. "
+        "Frame 2: the STRIKE starting — lunging forward, halfway between the wind-up and the final pose. "
+        "Frame 3 (final attack pose): the full strike, like pose 3 — the same body pose, the same hand and grip — "
+        "but redrawn so that EVERYTHING fits inside frame 3's own cell: the whole weapon from end to tip, and the "
+        "slash trail drawn as ONE short, compact crescent hugging the weapon's path, close to the body. Leave a clear "
+        "empty margin of background between the trail and every edge of the cell (about one tenth of the cell "
+        "width); if the trail would reach an edge, make it smaller and tighter instead of letting it touch or cross "
+        "the edge. Do NOT copy the long, cut-off trail of pose 3. No trail or weapon part may spill into a "
+        "neighbouring cell. "
+        + (f"{extra} " if extra else "")
+        + "The weapon is held in the SAME hand with the SAME grip in all 3 frames, and both arms keep natural, "
+        "anatomically consistent shapes (one elbow each, no extra or missing hands). Facial expression: fierce and "
+        "focused like pose 3 — NOT the pained expression of pose 5 (hit), and no hit sparks. "
+        "Facing: exactly as pose 3 (attack)."
+    )
+
+
+SPECIAL = {"헌제": {"공격": s_attack_heonje, "피격": s_hit_heonje},
+           **{n: {"공격": s_attack3} for n in ATK3}}
 # 작업판의 요청 설명 · 쓰러짐 줄 (SPECIAL과 함께 고친다)
 SPECIAL_WHAT = {"헌제": {"B": "<b>피격 다음 3칸</b> — 피격 → 새 3칸, 마지막은 <b>뒤의 의자에 털썩 앉음</b>",
                          "D": "<b>공격 3칸</b> — 평상 → 새 3칸, 내시가 튀어나와 몸통 박치기 · <b>셋째 칸이 공격 자세를 대신한다</b>"}}
+SPECIAL_WHAT.update({n: {"D": "<b>공격 3칸(전용)</b> — 평상 → 새 3칸 · <b>셋째 칸이 공격 자세를 대신한다</b> · 검기는 칸 안에 짧게"
+                         + (" · 활은 등에" if n == "요화" else "")} for n in ATK3})
 SPECIAL_FALL = {"헌제": "의자에 털썩 앉음(전용)"}
 
 # 요청 = 생성 한 번. 장수 하나 = 새 대화 하나에서 A → E.
@@ -393,7 +434,8 @@ def main() -> int:
     data = []
     for o in officers:
         row = table[o["name"]]
-        reqs = [{"key": k, "save": f"{o['name']}_{tag}", "parts": [part], "img": img,
+        reqs = [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else tag}",
+                 "parts": [part], "img": img,
                  "imgLabel": IMG_KO.get(img or ""), "text": request_text(o, row, part, img), "single": [],
                  **({"what": w} if (w := SPECIAL_WHAT.get(o["name"], {}).get(k)) else {})}
                 for k, tag, part, img in REQUESTS]

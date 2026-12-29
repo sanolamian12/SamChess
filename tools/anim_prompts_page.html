@@ -169,9 +169,13 @@ function probe(save) {
 }
 const state = (o, r) => (done[key(r.key, o.name)] ? "done" : found[r.save] ? "gen" : "");
 
+// ?only=사마가,엄안 — 다시 받을 장수만 목록에(기획자 12-29)
+const ONLY = new URLSearchParams(location.search).get("only")?.split(",").map((s) => s.trim()).filter(Boolean) || null;
+if (ONLY && !ONLY.includes(sel) && DATA.some((o) => o.name === ONLY[0])) sel = ONLY[0];
 function visible() {
   const q = $("#q").value.trim().toLowerCase(), g = $("#grade").value, only = $("#todo").checked;
   return DATA.filter((o) =>
+    (!ONLY || ONLY.includes(o.name)) &&
     (!q || o.name.includes(q) || o.en.toLowerCase().includes(q)) &&
     (!g || o.grade === g) &&
     (!only || KEYS.some((k) => !done[key(k, o.name)])));
