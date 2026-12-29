@@ -76,6 +76,7 @@ TAIL = ""
 SKIN = False
 # 공격을 세 칸으로 받은 장(`{이름}_공격(전용)`, 2026-12-28 기획자 — 의상 꼬마 관우 · 노숙 · 마초): 옛 공격 자세는 버리고 셋째 칸이 그 자리(9칸)를 대신한다
 ATK_SPECIAL = "(전용)"
+SPECIAL_GRID = {"공격": (1, 3), "피격": (1, 4)}   # `(전용)`이 붙은 장의 꼴 — 피격은 엄안(12-29)부터
 # 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
 CHROMA_TOL = (90, 50)
 MAGENTA_GAP = 60   # 마젠타 바탕의 「R · B 중 작은 쪽 − G」 — 바탕 ~250 · 가장자리 번짐 150 안팎 · 밝은 보라 천 50 남짓
@@ -812,13 +813,13 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     stem = stem or f"{name}_{motion}"
     path = None
     special = False
-    if motion == "공격" and grid is None:   # `{이름}_공격(전용)` — 세 칸, 셋째가 공격 자세를 대신한다
+    if motion in SPECIAL_GRID and grid is None:   # `{이름}_공격(전용)` 세 칸(셋째가 공격 자세) · `_피격(전용)` 네 칸(첫째가 피격 자세)
         path = next((p for d in (SRC, DONE) for p in (d / f"{stem}{ATK_SPECIAL}.{e}" for e in EXTS) if p.exists()), None)
         special = path is not None
     path = path or next((p for d in (SRC, DONE) for p in (d / f"{stem}.{e}" for e in EXTS) if p.exists()), None)
     if path is None:
         return None
-    rows, cols = (1, 3) if special else grid or GRID_FOR.get((name, motion), GRID[motion])
+    rows, cols = SPECIAL_GRID[motion] if special else grid or GRID_FOR.get((name, motion), GRID[motion])
     trust = grid is not None or (name, motion) in TRUST
     if grid is None and (name, motion) in R2_PENDING and path.stat().st_mtime < R2_PENDING[(name, motion)]:
         rows, cols = GRID[motion]   # 2차 그림이 아직 안 왔다 — 옛 그림을 옛 꼴로
@@ -1399,7 +1400,7 @@ def inbox() -> tuple[dict[str, list[Path]], list[Path]]:
         if not p.is_file():
             continue
         name, _, motion = p.stem.rpartition("_")
-        motion = motion.removesuffix(ATK_SPECIAL) if motion == "공격" + ATK_SPECIAL else motion
+        motion = motion.removesuffix(ATK_SPECIAL) if motion.removesuffix(ATK_SPECIAL) in SPECIAL_GRID else motion
         one = motion.startswith("칸") and motion[1:].isdigit() and int(motion[1:]) < len(ANIM)   # 칸 하나(`{이름}_칸{N}`)
         if p.suffix.lower().lstrip(".") in EXTS and (motion in GRID or one) and name in names:
             found.setdefault(name, []).append(p)

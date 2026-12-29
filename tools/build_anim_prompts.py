@@ -308,12 +308,34 @@ def s_attack3(o, row):
     )
 
 
+# 피격을 네 칸으로 다시 받는 장수 — 첫 칸이 피격 자세(14칸)를 대신한다(받은 그림은 `{이름}_피격(전용)`, 기획자 12-29 엄안)
+HIT4 = {"엄안"}
+
+
+def s_hit4(o, row):
+    k = fall_kind(o["grade"])
+    a, b = FALL_MID[k]
+    return 4, (
+        "HIT AND GOING DOWN (4 frames) — frame 1 REPLACES pose 5 (hit) as the hit pose, so draw it too (pose 5 itself "
+        "will not be used). Do not draw the idle pose. "
+        "Frame 1 (hit pose): the moment the blow lands — flinching back, pained expression, a small hit spark, like "
+        "pose 5 but facing the SAME way as pose 3 (attack). "
+        f"Frame 2: {a}. Frame 3: {b}. "
+        f"Frame 4 (final pose): the character {FALL[k]}.{FALL_HEIGHT[k].replace('frame 3', 'frame 4').replace('three frames', 'last three frames')} "
+        "The weapon stays in the same hand until it is planted or dropped, and stays whole and fully inside each "
+        "cell. Facing: all 4 frames face the SAME way as pose 3 (attack) — the character falls back away from the "
+        "blow without turning around."
+    )
+
+
 SPECIAL = {"헌제": {"공격": s_attack_heonje, "피격": s_hit_heonje},
            **{n: {"공격": s_attack3} for n in ATK3}}
+for _n in HIT4:
+    SPECIAL.setdefault(_n, {})["피격"] = s_hit4
 # 작업판의 요청 설명 · 쓰러짐 줄 (SPECIAL과 함께 고친다)
 SPECIAL_WHAT = {"헌제": {"B": "<b>피격 다음 3칸</b> — 피격 → 새 3칸, 마지막은 <b>뒤의 의자에 털썩 앉음</b>",
                          "D": "<b>공격 3칸</b> — 평상 → 새 3칸, 내시가 튀어나와 몸통 박치기 · <b>셋째 칸이 공격 자세를 대신한다</b>"}}
-SPECIAL_WHAT.update({n: {"D": "<b>공격 3칸(전용)</b> — 평상 → 새 3칸 · <b>셋째 칸이 공격 자세를 대신한다</b> · 검기는 칸 안에 짧게"
+SPECIAL_WHAT.update({n: {**({"B": "<b>피격 4칸(전용)</b> — <b>첫 칸이 피격 자세를 대신한다</b> → 쓰러짐 3칸 · 공격 자세와 같은 쪽"} if n in HIT4 else {}), "D": "<b>공격 3칸(전용)</b> — 평상 → 새 3칸 · <b>셋째 칸이 공격 자세를 대신한다</b> · 검기는 칸 안에 짧게"
                          + (" · 활은 등에" if n == "요화" else "")} for n in ATK3})
 SPECIAL_FALL = {"헌제": "의자에 털썩 앉음(전용)"}
 
@@ -434,7 +456,7 @@ def main() -> int:
     data = []
     for o in officers:
         row = table[o["name"]]
-        reqs = [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else tag}",
+        reqs = [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else tag}",
                  "parts": [part], "img": img,
                  "imgLabel": IMG_KO.get(img or ""), "text": request_text(o, row, part, img), "single": [],
                  **({"what": w} if (w := SPECIAL_WHAT.get(o["name"], {}).get(k)) else {})}
