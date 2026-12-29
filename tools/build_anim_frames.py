@@ -78,6 +78,8 @@ SKIN = False
 ATK_SPECIAL = "(전용)"
 # 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
 CHROMA_TOL = (90, 50)
+MAGENTA_GAP = 60   # 마젠타 바탕의 「R · B 중 작은 쪽 − G」 — 바탕 ~250 · 가장자리 번짐 150 안팎 · 밝은 보라 천 50 남짓
+SHADOW_COS = 0.998   # 바탕과 같은 빛깔의 그늘 — 0.95 · 0.99면 마젠타 바탕 위의 보라 천(사마가 상투, 86 · 22 · 103 = 0.993)까지 바탕이 됐다(12-29)
 PART_SHARE = 0.3    # 의상 칸 가르기 — 덩어리가 그 칸에 이만큼 넘게 들어야 그 칸이 조각을 갖는다
 
 CELL = 240          # 굽는 해상도(지금 시트와 같은 칸) — 마지막에 110으로 줄인다
@@ -343,11 +345,13 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
         tol = CHROMA_TOL[0] if bmed.max() - bmed.min() > 100 else CHROMA_TOL[1]
         d = np.abs(rgb.astype(int) - bmed).max(-1)
         key = d < tol
+        if bmed[0] > 170 and bmed[2] > 170 and bmed[1] < 90:   # 마젠타 — 초록이 확실히 낮은 것만(밝은 보라 천이 바탕이 됐다, 사마가 상투 12-29)
+            key &= (np.minimum(rgb[..., 0], rgb[..., 2]).astype(int) - rgb[..., 1]) > MAGENTA_GAP
         if bmed.max() - bmed.min() > 100:   # 빛깔 짙은 바탕 — 같은 빛깔의 그늘(바탕에 드리운 발밑 그림자)도 바탕(간옹 공격, 12-28)
             t = (bmed - bmed.min()).astype(float)
             q = (rgb.astype(int) - rgb.min(-1, keepdims=True)).astype(float)
             cos = (q @ t) / (np.linalg.norm(q, axis=-1) * np.linalg.norm(t) + 1e-6)
-            key |= (cos > 0.95) & (q.max(-1) > 60)
+            key |= (cos > SHADOW_COS) & (q.max(-1) > 60)
         lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         bg = np.isin(lab, edge[edge > 0])
@@ -1096,16 +1100,27 @@ SKIN_CELL_FLIP: dict[str, dict[str, set[int]]] = {"samguk": {   # 칸 하나씩 
     "간옹": {0}, "감녕": {0, 14},
     "관우": {16, 17},
     "마초": {7, 8, 9},   # 전용 공격이 왼쪽을 봤다 — 이동 · 공격은 전원 오른쪽
+    # 12-29 비위 ~ 요화
+    "비위": {0}, "손권": {0, 7, 8},
+    "사마소": {14}, "사마의": {14}, "서상": {14}, "순욱": {14, 7, 8},
+    "순우경": {7, 8},
 }}
 SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = {"samguk": {   # 칸 하나씩 키우기(몸만, 발 자리 축, 둘이면 가로 · 세로) — 12-28
     "마등": {n: 1.1 for n in (0, 1, 2, 3, 10, 11, 12, 13, 15, 16, 17)},
     "방덕": {n: 1.08 for n in (0, 10, 11, 12, 13)},   # 1.2 → × 0.9 (12-28 둘째)
     "관흥": {4: (0.9, 1.0)},   # 이동 첫 칸이 순간 뚱뚱해 보였다 — 너비만(12-28, 키는 되돌림)
+    # 12-29 비위 ~ 요화
+    **{nm: {n: 1.05 for n in (1, 2, 3, 5, 6, 7, 8)} for nm in ("심배", "양망", "양수")},
+    "사마가": {9: 0.95}, "사마소": {3: 0.95}, "서서": {9: 0.9},
+    "여포": {n: 1.2 for n in range(18)},   # 머리 장식 때문에 전체가 작게 뽑혔다
 }}
 # 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
 SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int]]] = {"samguk": {
     "문빙": {n: -48 for n in (14, 15, 16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 투구 너비(95px)만큼 왼쪽으로 옮겼다가 그 절반을 되돌림(12-28)
     "방덕": {n: -47 for n in (14, 15, 16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 문빙을 되돌린 만큼(47px) 왼쪽으로(12-28)
+    # 12-29 비위 ~ 요화
+    "손견": {n: -43 for n in (14, 15, 16, 17)}, "여몽": {n: -43 for n in (14, 15, 16, 17)} | {10: -6, 11: 4, 12: -12, 13: -8},   # 피격 머리 너비(86px)의 절반 · 마법은 모은 두 손(빛 구슬)을 칸 가운데로
+    "여포": {9: 60},   # 9칸 창이 7 · 8칸보다 왼쪽에 — 창 자리를 맞춘다
 }}
 # 머리 맞춤 — 칸 → 「평상」(0칸 머리 자리) · 「가운데」(칸 가운데 — 재생판의 가운데 선) · (칸, …)(그 칸들의 오른발 자리 — 맞춘 뒤의). 머리는 0칸의 머리 그림을 본으로 떠 찾는다(`head_at`)
 _CAST = {n: "평상" for n in (10, 11, 12, 13)}
@@ -1114,8 +1129,20 @@ SKIN_HEAD_AT: dict[str, dict[str, dict[int, str]]] = {"samguk": {
     "관우": {**_CAST, 16: "가운데", 17: "가운데", 14: (16, 17), 15: (16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 14 · 15는 16 · 17의 오른발 자리에(12-28 5차)
     "문추": {n: "가운데" for n in (0, 1, 2, 3)},                     # 평상이 왼쪽으로 치우쳤다
 }}
-SKIN_DROP_PART: dict[str, set[tuple[str, int]]] = {"samguk": {("법정", 14)}}   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
+SKIN_DROP_PART: dict[str, set[tuple[str, int]]] = {"samguk": {("법정", 14),
+    ("사마의", 9), ("서황", 9), ("여몽", 9)}}   # 12-29 — 의상 원본에서부터 잘린 검기(몸과 떨어진 조각)   # 몸과 떨어진 큰 조각을 지운다 — 의상 원본에서부터 잘린 두루마리
 DROP_PART_MIN = 500  # 이만큼(px, 408 × 360 칸) 넘는 떨어진 조각만 — 꽃잎 · 반짝이는 남긴다
+# 발 맞춤(늦은) — 공격 머리 맞춤 뒤에, 칸 → (칸, …)의 오른발 자리에(12-29 사마사 8칸: 앞발이 7 · 9칸과 어긋났다)
+SKIN_FOOT_LATE: dict[str, dict[str, dict[int, tuple[int, ...]]]] = {"samguk": {
+    "사마사": {8: (7, 9)},
+}}
+# 칸 순서 — 맨 끝에, 새 칸 → 옛 칸(기획자가 재생판의 번호로 짚은 것. 다른 손질은 다 옛 번호로 적는다)
+SKIN_CELL_ORDER: dict[str, dict[str, dict[int, int]]] = {"samguk": {
+    "서황": {8: 7, 9: 8, 7: 9}, "왕보": {8: 7, 9: 8, 7: 9},   # 7 → 8 · 8 → 9 · 9 → 7
+    "서상": {8: 9, 9: 8}, "양수": {8: 9, 9: 8},
+    "손견": {7: 9, 9: 7},
+    "순유": {7: 8, 8: 7}, "양회": {7: 8, 8: 7},
+}}
 EDGE_ROOM = 6       # 머리 맞춤으로 옮긴 칸이 칸 가장자리에서 이만큼은 떨어져야 한다 — 닿으면 넓은 칸(관우 · 마초)이라 옮기지 않는다
 
 
@@ -1295,9 +1322,24 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
                 ref, box = frames[0], (box[0] + dx, box[1], box[2] + dx, box[3])
                 hx_ref += dx
         report["cast_head"] = done
+    attack_head_anchor(frames, report)
+    # ⑤ 옮기기 · 발 맞춤 · 순서 — 공격 머리 맞춤 뒤에(앞에 두면 머리 맞춤이 되돌렸다, 여포 9칸 12-29)
     for n, dx in SKIN_CELL_NUDGE.get(sid, {}).get(name, {}).items():
         frames[n] = move_cell(frames[n], dx)
         report.setdefault("cell_nudge", {})[n] = dx
+    for n, ms in SKIN_FOOT_LATE.get(sid, {}).get(name, {}).items():
+        dx = round(float(np.mean([right_foot_x(body_alpha(frames[m])) for m in ms])) - right_foot_x(body_alpha(frames[n])))
+        frames[n] = move_cell(frames[n], dx)
+        report.setdefault("foot_late", {})[n] = dx
+    order = SKIN_CELL_ORDER.get(sid, {}).get(name, {})
+    if order:
+        old = list(frames)
+        for n, m in order.items():
+            frames[n] = old[m]
+        report["cell_order"] = order
+
+
+def attack_head_anchor(frames: list[np.ndarray], report: dict) -> None:
     hx0 = head_x(body_alpha(frames[0]))
     # ④ 공격은 머리를 평상 자세의 머리 자리에 — 몸통 중심으로 놓으면 몸을 젖힌 칸에서 사람이 뒤로 밀려 보였다(가후).
     # 세 칸(7 · 8 · 9)이 다 칸 안에 들 때만 — 하나라도 칸 밖으로 나가면(관우 · 마초의 넓은 마지막 칸) 그 장수는 그대로 둔다
@@ -1342,7 +1384,7 @@ def summary(rep: dict) -> str:
         out.append("다시 뜬 자세 " + " · ".join(f"{k}칸({v})" for k, v in rep["repose"].items()))
     if rep.get("head_anchor"):
         out.append(f"머리 맞춤 {rep['head_anchor']}")
-    for k, t in (("cast_head", "표 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움"), ("cell_nudge", "칸 옮김")):
+    for k, t in (("cast_head", "표 머리 맞춤"), ("cell_scale", "칸 키움"), ("drop_part", "조각 지움"), ("cell_nudge", "칸 옮김"), ("foot_late", "발 맞춤"), ("cell_order", "칸 순서")):
         if rep.get(k):
             out.append(f"{t} {rep[k]}")
     return "; ".join(out)
