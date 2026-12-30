@@ -1175,7 +1175,7 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = 
     "하후돈": {4: (1.0, 1.03), 5: (1.0, 0.95), 6: (1.0, 0.95), 7: 1.1, 8: 1.1, 9: 1.1},
     # 12-31 학소 ~ 황충
     "화웅": {7: 1.1, 8: 1.1, 9: 1.1},
-    "허저": {n: 1.1 for n in range(14)},   # 0 ~ 13칸(피격 빼고)
+    "허저": {n: 1.05 for n in range(14)},   # 0 ~ 13칸(피격 빼고) — 1.1은 관우 · 장비 · 여포 곁에서 너무 컸다
 }}
 # 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
 SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int | tuple[int, int]]]] = {"samguk": {
