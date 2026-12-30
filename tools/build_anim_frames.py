@@ -354,7 +354,7 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
             t = (bmed - bmed.min()).astype(float)
             q = (rgb.astype(int) - rgb.min(-1, keepdims=True)).astype(float)
             cos = (q @ t) / (np.linalg.norm(q, axis=-1) * np.linalg.norm(t) + 1e-6)
-            key |= (cos > SHADOW_COS) & (q.max(-1) > 60)
+            key |= (cos > SHADOW_COS) & (q.max(-1) > 60) & (rgb.max(-1) <= bmed.max() + 10)   # 바탕보다 밝은 것은 그림자가 아니다(이엄 평상의 옅은 하늘색 망토, 12-30)
         lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         bg = np.isin(lab, edge[edge > 0])
@@ -1139,6 +1139,7 @@ SKIN_CELL_FLIP: dict[str, dict[str, set[int]]] = {"samguk": {   # 칸 하나씩 
     "순우경": {7, 8},
     # 12-30 사마가 ~ 육손
     "우번": {7, 8}, "원소": {15}, "유비": {7, 8, 14}, "육손": {14},
+    "이엄": {14}, "이유": {0, 7, 8, 9}, "장료": {14}, "장비": {7, 8, 9}, "장완": {0, 14}, "장임": {14},
 }}
 SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = {"samguk": {   # 칸 하나씩 키우기(몸만, 발 자리 축, 둘이면 가로 · 세로) — 12-28
     "마등": {n: 1.1 for n in (0, 1, 2, 3, 10, 11, 12, 13, 15, 16, 17)},
@@ -1150,14 +1151,17 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = 
     "여포": {n: 1.2 for n in range(18)},   # 머리 장식 때문에 전체가 작게 뽑혔다
     # 12-30 사마가 ~ 육손
     "엄안": {n: 1.05 for n in (7, 8, 9)}, "위연": {5: 1.05, 6: 1.05}, "유표": {7: 1.1, 8: 1.1},
+    "이엄": {2: 0.97},
 }}
 # 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
-SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int]]] = {"samguk": {
+SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int | tuple[int, int]]]] = {"samguk": {
     "문빙": {n: -48 for n in (14, 15, 16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 투구 너비(95px)만큼 왼쪽으로 옮겼다가 그 절반을 되돌림(12-28)
     "방덕": {n: -47 for n in (14, 15, 16, 17)},   # 피격이 오른쪽으로 쏠렸다 — 문빙을 되돌린 만큼(47px) 왼쪽으로(12-28)
     # 12-29 비위 ~ 요화
     "손견": {n: -43 for n in (14, 15, 16, 17)}, "여몽": {n: -43 for n in (14, 15, 16, 17)} | {10: -6, 11: 4, 12: -12, 13: -8},   # 피격 머리 너비(86px)의 절반 · 마법은 모은 두 손(빛 구슬)을 칸 가운데로
     "여포": {9: 60},   # 9칸 창이 7 · 8칸보다 왼쪽에 — 창 자리를 맞춘다
+    "장료": {9: 58},   # 12-30 — 앞발을 7칸에
+    "이엄": {8: (0, -55), 9: (0, -55)},   # 12-30 — 머리 높이(110px)의 절반만큼 위로
 }}
 # 머리 맞춤 — 칸 → 「평상」(0칸 머리 자리) · 「가운데」(칸 가운데 — 재생판의 가운데 선) · (칸, …)(그 칸들의 오른발 자리 — 맞춘 뒤의). 머리는 0칸의 머리 그림을 본으로 떠 찾는다(`head_at`)
 _CAST = {n: "평상" for n in (10, 11, 12, 13)}
@@ -1173,6 +1177,7 @@ DROP_PART_MIN = 500  # 이만큼(px, 408 × 360 칸) 넘는 떨어진 조각만 
 SKIN_FOOT_LATE: dict[str, dict[str, dict[int, tuple[int, ...]]]] = {"samguk": {
     "사마사": {8: (7, 9)},
     "사마가": {8: (7, 9)},   # 12-30 — 8칸이 왼쪽으로 밀렸다, 굽힌 앞발을 7 · 9칸에
+    "장료": {3: (1,), 8: (7,)},   # 12-30 — 3 · 8칸이 왼쪽으로 밀렸다(9칸은 칼 궤적 끝을 발로 읽어 옮기기 표로)
 }}
 # 칸 순서 — 맨 끝에, 새 칸 → 옛 칸(기획자가 재생판의 번호로 짚은 것. 다른 손질은 다 옛 번호로 적는다)
 SKIN_CELL_ORDER: dict[str, dict[str, dict[int, int]]] = {"samguk": {
@@ -1181,6 +1186,8 @@ SKIN_CELL_ORDER: dict[str, dict[str, dict[int, int]]] = {"samguk": {
     "손견": {7: 9, 9: 7},
     "순유": {7: 8, 8: 7}, "양회": {7: 8, 8: 7},
     "유엽": {8: 7, 9: 8, 7: 9},   # 12-30 — 9 → 7 · 7 → 8 · 8 → 9
+    "이적": {9: 7, 7: 8, 8: 9},   # 12-30 — 7 → 9 · 8 → 7 · 9 → 8
+    "장로": {8: 9, 9: 8}, "장송": {8: 9, 9: 8}, "장수": {8: 9, 9: 8},
 }}
 EDGE_ROOM = 6       # 머리 맞춤으로 옮긴 칸이 칸 가장자리에서 이만큼은 떨어져야 한다 — 닿으면 넓은 칸(관우 · 마초)이라 옮기지 않는다
 
@@ -1364,8 +1371,12 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
     attack_head_anchor(frames, report)
     # ⑤ 옮기기 · 발 맞춤 · 순서 — 공격 머리 맞춤 뒤에(앞에 두면 머리 맞춤이 되돌렸다, 여포 9칸 12-29)
     for n, dx in SKIN_CELL_NUDGE.get(sid, {}).get(name, {}).items():
-        frames[n] = move_cell(frames[n], dx)
-        report.setdefault("cell_nudge", {})[n] = dx
+        dx, dy = dx if isinstance(dx, tuple) else (dx, 0)   # (가로, 세로) — 세로는 − 위로(이엄 8 · 9칸, 12-30)
+        frames[n] = move_cell(frames[n], dx) if dx else frames[n]
+        if dy:   # 몸만 올린다 — 그림자는 바닥에(뛰어오른 칸)
+            lay = LAYERS.get(id(frames[n]))
+            frames[n] = over_shadow(shift_img(lay[0], 0, dy), lay[1]) if lay and lay[2] is frames[n] else shift_img(frames[n], 0, dy)
+        report.setdefault("cell_nudge", {})[n] = [dx, dy] if dy else dx
     for n, ms in SKIN_FOOT_LATE.get(sid, {}).get(name, {}).items():
         dx = round(float(np.mean([right_foot_x(body_alpha(frames[m])) for m in ms])) - right_foot_x(body_alpha(frames[n])))
         frames[n] = move_cell(frames[n], dx)
