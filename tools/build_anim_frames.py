@@ -79,6 +79,9 @@ ATK_SPECIAL = "(전용)"
 SPECIAL_GRID = {"공격": (1, 3), "피격": (1, 4)}   # `(전용)`이 붙은 장의 꼴 — 피격은 엄안(12-29)부터
 # 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
 CHROMA_TOL = (90, 50)
+# 장마다 빛깔 바탕의 문턱(파일 이름 → 값) — 바탕과 가까운 옷 빛깔이 바탕으로 지워진 장(이엄 평상: 짙은 청록 소매가 파란 바탕에서 90 안, 12-30)
+KEY_TOL = {"이엄_평상": 55}
+_key_tol: int | None = None
 MAGENTA_GAP = 60   # 마젠타 바탕의 「R · B 중 작은 쪽 − G」 — 바탕 ~250 · 가장자리 번짐 150 안팎 · 밝은 보라 천 50 남짓
 SHADOW_COS = 0.998   # 바탕과 같은 빛깔의 그늘 — 0.95 · 0.99면 마젠타 바탕 위의 보라 천(사마가 상투, 86 · 22 · 103 = 0.993)까지 바탕이 됐다(12-29)
 PART_SHARE = 0.3    # 의상 칸 가르기 — 덩어리가 그 칸에 이만큼 넘게 들어야 그 칸이 조각을 갖는다
@@ -344,6 +347,7 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
         # 초록 · 파랑 · 흰색 바탕(2026-12-28 기획자 — 의상 꼬마를 캐릭터의 색에 안 겹치는 바탕으로 받았다). 가장자리 빛깔에서
         # 가까운 곳을 가장자리부터 잇는다 — 몸 안의 같은 빛깔은 외곽선에 막혀 남는다
         tol = CHROMA_TOL[0] if bmed.max() - bmed.min() > 100 else CHROMA_TOL[1]
+        tol = _key_tol or tol
         d = np.abs(rgb.astype(int) - bmed).max(-1)
         key = d < tol
         if bmed.max() < 70:   # 짙은 남색 — 파란 기가 있는 곳만(검은 모자 · 머리는 B − R이 작다, 우번 이동 12-30)
@@ -489,6 +493,8 @@ def bg_panels(rgb: np.ndarray) -> list[tuple[int, int]]:
 
 
 def split_cells(path: Path, rows: int, cols: int, outline: bool = True) -> list[np.ndarray]:
+    global _key_tol
+    _key_tol = KEY_TOL.get(path.stem)
     src = Image.open(path)
     if "A" in src.getbands() or "transparency" in src.info:
         # 투명 바탕 PNG — 검정 위에 합성해 다른 장(검정 바탕 jpg)과 같은 조건으로 읽는다. RGB만 읽으면 거의 투명한
@@ -1151,7 +1157,7 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = 
     "여포": {n: 1.2 for n in range(18)},   # 머리 장식 때문에 전체가 작게 뽑혔다
     # 12-30 사마가 ~ 육손
     "엄안": {n: 1.05 for n in (7, 8, 9)}, "위연": {5: 1.05, 6: 1.05}, "유표": {7: 1.1, 8: 1.1},
-    "이엄": {2: 0.97},
+    "이엄": {2: 0.97}, "장료": {8: 1.05, 9: 1.05},
 }}
 # 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
 SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int | tuple[int, int]]]] = {"samguk": {
