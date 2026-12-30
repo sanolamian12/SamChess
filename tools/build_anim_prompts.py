@@ -329,15 +329,34 @@ def s_hit4(o, row):
     )
 
 
+# 평상을 네 칸으로 다시 받는 장수 — 첫 칸이 평상 자세(0칸)를 대신한다(받은 그림은 `{이름}_평상(전용)`, 기획자 12-30 주태)
+IDLE4 = {"주태"}
+
+
+def s_idle4(o, row):
+    return 4, (
+        "IDLE (4 frames) — frame 1 REPLACES pose 1 (idle) as the standing idle pose, so draw it too (pose 1 itself "
+        "will not be used): the same calm standing pose as pose 1, same outfit, same size, same facing. "
+        f"Frames 2 to 4: the idle flourish played once when it becomes this character's turn: {row['idle_en']}. "
+        "Frame 2: already a good way into the action. Frame 3: the peak. Frame 4: winding down, halfway back to frame 1. "
+        "Make the movement big and easy to read at small sprite size. The character stays on the spot and keeps the "
+        "same height in all 4 frames. Facing: exactly as pose 1 (idle) in all 4 frames."
+    )
+
+
 SPECIAL = {"헌제": {"공격": s_attack_heonje, "피격": s_hit_heonje},
            **{n: {"공격": s_attack3} for n in ATK3}}
 for _n in HIT4:
     SPECIAL.setdefault(_n, {})["피격"] = s_hit4
+for _n in IDLE4:
+    SPECIAL.setdefault(_n, {})["평상"] = s_idle4
 # 작업판의 요청 설명 · 쓰러짐 줄 (SPECIAL과 함께 고친다)
 SPECIAL_WHAT = {"헌제": {"B": "<b>피격 다음 3칸</b> — 피격 → 새 3칸, 마지막은 <b>뒤의 의자에 털썩 앉음</b>",
                          "D": "<b>공격 3칸</b> — 평상 → 새 3칸, 내시가 튀어나와 몸통 박치기 · <b>셋째 칸이 공격 자세를 대신한다</b>"}}
 SPECIAL_WHAT.update({n: {**({"B": "<b>피격 4칸(전용)</b> — <b>첫 칸이 피격 자세를 대신한다</b> → 쓰러짐 3칸 · 공격 자세와 같은 쪽"} if n in HIT4 else {}), "D": "<b>공격 3칸(전용)</b> — 평상 → 새 3칸 · <b>셋째 칸이 공격 자세를 대신한다</b> · 검기는 칸 안에 짧게"
                          + (" · 활은 등에" if n == "요화" else "")} for n in ATK3})
+SPECIAL_WHAT.update({n: {**SPECIAL_WHAT.get(n, {}), "B": "<b>피격 4칸(전용)</b> — <b>첫 칸이 피격 자세를 대신한다</b> → 쓰러짐 3칸 · 공격 자세와 같은 쪽"} for n in HIT4})
+SPECIAL_WHAT.update({n: {**SPECIAL_WHAT.get(n, {}), "A": "<b>평상 4칸(전용)</b> — <b>첫 칸이 평상 자세를 대신한다</b> → 몸짓 3칸"} for n in IDLE4})
 SPECIAL_FALL = {"헌제": "의자에 털썩 앉음(전용)"}
 
 # 요청 = 생성 한 번. 장수 하나 = 새 대화 하나에서 A → E.
@@ -457,7 +476,7 @@ def main() -> int:
     data = []
     for o in officers:
         row = table[o["name"]]
-        reqs = [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else tag}",
+        reqs = [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
                  "parts": [part], "img": img,
                  "imgLabel": IMG_KO.get(img or ""), "text": request_text(o, row, part, img), "single": [],
                  **({"what": w} if (w := SPECIAL_WHAT.get(o["name"], {}).get(k)) else {})}
