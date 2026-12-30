@@ -34,6 +34,8 @@ main { display: grid; grid-template-columns: 230px 1fr; min-height: 0; }
 .row .g { width: 18px; text-align: center; font-weight: 700; color: var(--dim); }
 .row .g.S { color: #c58bf0; } .row .g.A { color: #f0f0f0; } .row .g.E { color: var(--accent); }
 .row .nm { flex: 1; }
+.row .todo { display: block; font-size: 12px; color: #f0b45a; }
+.todo-line { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid #f0b45a; color: #f0b45a; font-weight: 600; }
 .dots { display: flex; gap: 3px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #3a3d45; font-size: 0; }
 .dot.gen { background: var(--gen); } .dot.done { background: var(--ok); }
@@ -184,7 +186,7 @@ function visible() {
 function renderList() {
   $("#list").innerHTML = visible().map((o) => `
     <div class="row ${o.name === sel ? "sel" : ""}" data-name="${esc(o.name)}">
-      <span class="g ${o.grade}">${o.grade}</span><span class="nm">${esc(o.name)}</span>
+      <span class="g ${o.grade}">${o.grade}</span><span class="nm">${esc(o.name)}${o.todo ? `<span class="todo">${esc(o.todo)}</span>` : ""}</span>
       <span class="dots">${o.req.map((r) => `<span class="dot ${state(o, r)}" title="요청 ${r.key}">${r.key}</span>`).join("")}</span>
     </div>`).join("");
   const n = DATA.reduce((s, o) => s + KEYS.filter((k) => done[key(k, o.name)]).length, 0);
@@ -225,6 +227,7 @@ function renderView() {
     <div class="who"><h2>${esc(o.name)}</h2><span class="en">${esc(o.en)} · ${o.grade}급</span>
       ${o.scale ? `<span class="scale" title="그림 면적이 커서 메뉴에서 줄여 세우는 장수 — 그림은 참고와 같은 크기로 받고, 굽기에서 맞춘다">크기 보정 ×${o.scale}</span>` : ""}
       <div class="nav"><button data-step="-1">← 이전</button><button data-step="1">다음 →</button></div></div>
+    ${o.todo ? `<div class="todo-line">받을 것: ${esc(o.todo)}</div>` : ""}
     ${location.protocol === "file:" ? `<div class="warn">파일로 바로 열었습니다 — 그림 <b>복사</b>는 브라우저가 막습니다. <code>assets/CharsAnim/열기.bat</code>(또는 <code>npm run anim:page</code>)로 열어 주세요.</div>` : ""}
     <div class="steps">
       <dl class="look">

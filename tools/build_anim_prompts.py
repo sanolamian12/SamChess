@@ -329,6 +329,15 @@ def s_hit4(o, row):
     )
 
 
+# 다시 받을 것 — 작업판의 목록 · 장수 머리에 한 줄로 뜬다(받아 반영하면 그 줄을 지운다, 기획자 12-30).
+# 파일 이름은 굽는 도구가 읽는 이름(`{이름}_{평상|이동|공격|마법|피격}`, 칸 수가 다르면 `(전용)`)
+REDO = {
+    "육손": "D 공격 3칸(전용)만 다시 → 육손_공격(전용).jpeg",
+    "이회": "A 평상만 다시 → 이회_평상.jpeg (덮어쓰기)",
+    "장비": "B 피격 4칸(전용)만 다시 → 장비_피격(전용).jpeg",
+    "주태": "A 평상 4칸(전용)만 다시 → 주태_평상(전용).jpeg",
+}
+
 # 평상을 네 칸으로 다시 받는 장수 — 첫 칸이 평상 자세(0칸)를 대신한다(받은 그림은 `{이름}_평상(전용)`, 기획자 12-30 주태)
 IDLE4 = {"주태"}
 
@@ -483,7 +492,8 @@ def main() -> int:
                 for k, tag, part, img in REQUESTS]
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "scale": scale.get(o["id"]),
                      "idle": row["idle_ko"], "holdsKo": row["holds_ko"],
-                     "fall": SPECIAL_FALL.get(o["name"], FALL_KO[fall_kind(o["grade"])]), "req": reqs})
+                     "fall": SPECIAL_FALL.get(o["name"], FALL_KO[fall_kind(o["grade"])]), "req": reqs,
+                     **({"todo": REDO[o["name"]]} if o["name"] in REDO else {})})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
         for k, im in ref_images(o["id"] + tail, hd).items():
