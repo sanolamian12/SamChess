@@ -277,6 +277,7 @@ ATK3 = {
     "사마가": "",
     "엄안": "",
     "여몽": "",
+    "육손": "",   # 12-30
     "요화": ("He attacks with the AXE only. The bow stays slung on his back exactly as in pose 1 (idle) in all 3 "
              "frames — never in his hands, never in front of his body, never drawn as a curve next to the axe. "
              "The only arc in the picture is the axe's own short slash trail."),

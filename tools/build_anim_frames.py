@@ -340,12 +340,14 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
         lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         return _clean(~np.isin(lab, edge[edge > 0]), rgb, area)
-    if bmed.max() >= 70:
+    if bmed.max() >= 70 or (bmed.max() >= 40 and bmed.max() - bmed.min() >= 30):   # 짙은 남색 바탕도 빛깔로(우번 이동 12-30 — 검정 길은 무채색만 봐 판째 남았다)
         # 초록 · 파랑 · 흰색 바탕(2026-12-28 기획자 — 의상 꼬마를 캐릭터의 색에 안 겹치는 바탕으로 받았다). 가장자리 빛깔에서
         # 가까운 곳을 가장자리부터 잇는다 — 몸 안의 같은 빛깔은 외곽선에 막혀 남는다
         tol = CHROMA_TOL[0] if bmed.max() - bmed.min() > 100 else CHROMA_TOL[1]
         d = np.abs(rgb.astype(int) - bmed).max(-1)
         key = d < tol
+        if bmed.max() < 70:   # 짙은 남색 — 파란 기가 있는 곳만(검은 모자 · 머리는 B − R이 작다, 우번 이동 12-30)
+            key &= (rgb[..., 2].astype(int) - rgb[..., 0]) > 25
         if bmed[0] > 170 and bmed[2] > 170 and bmed[1] < 90:   # 마젠타 — 초록이 확실히 낮은 것만(밝은 보라 천이 바탕이 됐다, 사마가 상투 12-29)
             key &= (np.minimum(rgb[..., 0], rgb[..., 2]).astype(int) - rgb[..., 1]) > MAGENTA_GAP
         if bmed.max() - bmed.min() > 100:   # 빛깔 짙은 바탕 — 같은 빛깔의 그늘(바탕에 드리운 발밑 그림자)도 바탕(간옹 공격, 12-28)
@@ -1135,6 +1137,8 @@ SKIN_CELL_FLIP: dict[str, dict[str, set[int]]] = {"samguk": {   # 칸 하나씩 
     "비위": {0}, "손권": {0, 7, 8},
     "사마소": {14}, "사마의": {14}, "서상": {14}, "순욱": {14, 7, 8},
     "순우경": {7, 8},
+    # 12-30 사마가 ~ 육손
+    "우번": {7, 8}, "원소": {15}, "유비": {7, 8, 14}, "육손": {14},
 }}
 SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = {"samguk": {   # 칸 하나씩 키우기(몸만, 발 자리 축, 둘이면 가로 · 세로) — 12-28
     "마등": {n: 1.1 for n in (0, 1, 2, 3, 10, 11, 12, 13, 15, 16, 17)},
@@ -1144,6 +1148,8 @@ SKIN_CELL_SCALE: dict[str, dict[str, dict[int, float | tuple[float, float]]]] = 
     **{nm: {n: 1.05 for n in (1, 2, 3, 5, 6, 7, 8)} for nm in ("심배", "양망", "양수")},
     "사마소": {3: 0.95}, "서서": {9: 0.9},
     "여포": {n: 1.2 for n in range(18)},   # 머리 장식 때문에 전체가 작게 뽑혔다
+    # 12-30 사마가 ~ 육손
+    "엄안": {n: 1.05 for n in (7, 8, 9)}, "위연": {5: 1.05, 6: 1.05}, "유표": {7: 1.1, 8: 1.1},
 }}
 # 칸 옮기기(가로 px, − 왼쪽) — 머리 맞춤 뒤에. 놓기 전 그림에서 다시 놓아 잘렸던 끝도 되살린다(`move_cell`)
 SKIN_CELL_NUDGE: dict[str, dict[str, dict[int, int]]] = {"samguk": {
@@ -1166,6 +1172,7 @@ DROP_PART_MIN = 500  # 이만큼(px, 408 × 360 칸) 넘는 떨어진 조각만 
 # 발 맞춤(늦은) — 공격 머리 맞춤 뒤에, 칸 → (칸, …)의 오른발 자리에(12-29 사마사 8칸: 앞발이 7 · 9칸과 어긋났다)
 SKIN_FOOT_LATE: dict[str, dict[str, dict[int, tuple[int, ...]]]] = {"samguk": {
     "사마사": {8: (7, 9)},
+    "사마가": {8: (7, 9)},   # 12-30 — 8칸이 왼쪽으로 밀렸다, 굽힌 앞발을 7 · 9칸에
 }}
 # 칸 순서 — 맨 끝에, 새 칸 → 옛 칸(기획자가 재생판의 번호로 짚은 것. 다른 손질은 다 옛 번호로 적는다)
 SKIN_CELL_ORDER: dict[str, dict[str, dict[int, int]]] = {"samguk": {
@@ -1173,6 +1180,7 @@ SKIN_CELL_ORDER: dict[str, dict[str, dict[int, int]]] = {"samguk": {
     "서상": {8: 9, 9: 8}, "양수": {8: 9, 9: 8},
     "손견": {7: 9, 9: 7},
     "순유": {7: 8, 8: 7}, "양회": {7: 8, 8: 7},
+    "유엽": {8: 7, 9: 8, 7: 9},   # 12-30 — 9 → 7 · 7 → 8 · 8 → 9
 }}
 EDGE_ROOM = 6       # 머리 맞춤으로 옮긴 칸이 칸 가장자리에서 이만큼은 떨어져야 한다 — 닿으면 넓은 칸(관우 · 마초)이라 옮기지 않는다
 
