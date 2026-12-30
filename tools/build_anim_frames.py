@@ -76,11 +76,12 @@ TAIL = ""
 SKIN = False
 # 공격을 세 칸으로 받은 장(`{이름}_공격(전용)`, 2026-12-28 기획자 — 의상 꼬마 관우 · 노숙 · 마초): 옛 공격 자세는 버리고 셋째 칸이 그 자리(9칸)를 대신한다
 ATK_SPECIAL = "(전용)"
-SPECIAL_GRID = {"공격": (1, 3), "피격": (1, 4)}   # `(전용)`이 붙은 장의 꼴 — 피격은 엄안(12-29)부터
+SPECIAL_GRID = {"공격": (1, 3), "피격": (1, 4), "이동": (1, 3)}   # `(전용)`이 붙은 장의 꼴 — 피격은 엄안(12-29) · 이동은 제갈량 수레(12-30)부터 — 이동 셋째까지 4 ~ 6칸을 대신한다
 # 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
 CHROMA_TOL = (90, 50)
 # 장마다 빛깔 바탕의 문턱(파일 이름 → 값) — 바탕과 가까운 옷 빛깔이 바탕으로 지워진 장(이엄 평상: 짙은 청록 소매가 파란 바탕에서 90 안, 12-30)
 KEY_TOL = {"이엄_평상": 55}
+NAVY_TOL = 24   # 짙은 남색 바탕 — 바탕 빛깔에서 이만큼 안이 「어둠」
 _key_tol: int | None = None
 MAGENTA_GAP = 60   # 마젠타 바탕의 「R · B 중 작은 쪽 − G」 — 바탕 ~250 · 가장자리 번짐 150 안팎 · 밝은 보라 천 50 남짓
 SHADOW_COS = 0.998   # 바탕과 같은 빛깔의 그늘 — 0.95 · 0.99면 마젠타 바탕 위의 보라 천(사마가 상투, 86 · 22 · 103 = 0.993)까지 바탕이 됐다(12-29)
@@ -343,15 +344,17 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
         lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
         return _clean(~np.isin(lab, edge[edge > 0]), rgb, area)
-    if bmed.max() >= 70 or (bmed.max() >= 40 and bmed.max() - bmed.min() >= 30):   # 짙은 남색 바탕도 빛깔로(우번 이동 12-30 — 검정 길은 무채색만 봐 판째 남았다)
+    # 짙은 남색 바탕(우번 이동 · 진교, 12-30) — 검정 길은 무채색만 봐 판째 남았고, 빛깔 길은 바탕과 같은 빛깔의 외곽선까지 지워 몸이 조각났다.
+    # 검정 길로 보내되 「어둠」을 바탕 빛깔과의 거리로 잰다 — 원이 지나가는 넓은 길로만 넓혀 가는 외곽선은 남는다
+    navy = bmed.max() < 70 and bmed.max() >= 30 and bmed.max() - bmed.min() >= 20
+    dnav = np.abs(rgb.astype(int) - bmed).max(-1) if navy else None
+    if bmed.max() >= 70:
         # 초록 · 파랑 · 흰색 바탕(2026-12-28 기획자 — 의상 꼬마를 캐릭터의 색에 안 겹치는 바탕으로 받았다). 가장자리 빛깔에서
         # 가까운 곳을 가장자리부터 잇는다 — 몸 안의 같은 빛깔은 외곽선에 막혀 남는다
         tol = CHROMA_TOL[0] if bmed.max() - bmed.min() > 100 else CHROMA_TOL[1]
         tol = _key_tol or tol
         d = np.abs(rgb.astype(int) - bmed).max(-1)
         key = d < tol
-        if bmed.max() < 70:   # 짙은 남색 — 파란 기가 있는 곳만(검은 모자 · 머리는 B − R이 작다, 우번 이동 12-30)
-            key &= (rgb[..., 2].astype(int) - rgb[..., 0]) > 25
         if bmed[0] > 170 and bmed[2] > 170 and bmed[1] < 90:   # 마젠타 — 초록이 확실히 낮은 것만(밝은 보라 천이 바탕이 됐다, 사마가 상투 12-29)
             key &= (np.minimum(rgb[..., 0], rgb[..., 2]).astype(int) - rgb[..., 1]) > MAGENTA_GAP
         if bmed.max() - bmed.min() > 100:   # 빛깔 짙은 바탕 — 같은 빛깔의 그늘(바탕에 드리운 발밑 그림자)도 바탕(간옹 공격, 12-28)
@@ -375,10 +378,10 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
     bmx = np.median(border.max(-1))
     if BLACK - 8 < bmx < 70 and np.median(border.max(-1) - border.min(-1)) <= 6:
         lift = int(bmx) + 12 - BLACK
-    dark = mx <= BLACK + lift
+    dark = mx <= BLACK + lift if not navy else dnav < NAVY_TOL
     # 바탕이 순검정이 아니면(가장자리 밝기 12 이상) 바탕보다 **더 검은** 것은 바탕이 아니다 — 검은 머리(0 ~ 5)가 짙은 바탕(14 ~ 17)과
     # 함께 지워졌다(장막 이동, 검토 문서 H, 2026-12-01)
-    floor = mx >= int(bmx) - 8 if bmx >= 12 else True
+    floor = mx >= int(bmx) - 8 if bmx >= 12 and not navy else np.ones_like(mx, bool)
     dark &= floor
     if tint:
         dark &= (mx.astype(int) - rgb.min(-1)) <= TINT
@@ -394,7 +397,7 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
     bg |= np.isin(lab2, edge2[edge2 > 0])
     # 안쪽에 갇힌 넓고 **두꺼운** 순검정(팔과 몸 사이의 틈). 두께를 안 보면 검은 수염 · 눈 · 갑옷 줄이 넓이만으로 틈이 되어
     # 뚫렸다(검토 문서 B — 고람 · 고순 · 강유 …, 2026-12-01). 실측: 진짜 틈 두께 45~50px · 뚫린 곳 21px 이하(원본 픽셀)
-    hole_lab, hn = ndimage.label((mx <= HOLE_BLACK + lift) & ~bg & floor)
+    hole_lab, hn = ndimage.label(((mx <= HOLE_BLACK + lift) if not navy else dnav < NAVY_TOL // 2) & ~bg & floor)
     if hn:
         sizes = ndimage.sum(np.ones_like(hole_lab), hole_lab, range(1, hn + 1))
         thick = 2 * np.asarray(ndimage.maximum(ndimage.distance_transform_edt(hole_lab > 0), hole_lab, range(1, hn + 1)))
