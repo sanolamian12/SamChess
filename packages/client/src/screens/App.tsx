@@ -140,6 +140,7 @@ function guideChapterOf(screen: Screen): GuideChapter | null {
     case 'market': return 'market';
     case 'board': case 'collection': case 'ranking': return 'board';
     case 'building': return screen.building;
+    case 'field': return 'field';
     default: return null;
   }
 }
@@ -174,7 +175,8 @@ export type Screen =
   | { name: 'newgame' }
   | { name: 'main'; view?: 'core' | 'ext' | 'field' }
   /** 중원의 다섯 곳 (2026-12-27) — 뒤로는 성 안이 아니라 중원으로 돌아간다 */
-  | { name: 'field'; place: FieldPlaceId }
+  /** `after` — 옛 전장의 결과 화면에서 돌아왔다(첫 승리 · 첫 패배의 안내) */
+  | { name: 'field'; place: FieldPlaceId; after?: 'won' | 'lost' }
   | { name: 'place'; place: PlaceId }
   /** 확장 도시(산 너머) 건물 넷의 내부 — 안 지었어도 간다 (트랙 11h).
       **뒤로는 산 너머로 돌아간다** — `main`의 성 안/산 너머 구분은
@@ -1196,7 +1198,7 @@ export function App(): React.JSX.Element {
           onCity={() => setScreen({ name: 'city' })}
         />
       ) : screen.name === 'field' ? (
-        <JungwonScreen key={screen.place} place={screen.place} profile={profile} onChange={setProfile} onHome={() => goMain('field')}
+        <JungwonScreen key={screen.place} place={screen.place} after={screen.after} profile={profile} onChange={setProfile} onHome={() => goMain('field')}
           onRuins={(p, ai) => { setProfileState(p); setScreen({ name: 'ruinsBattle', ai }); }}
           onWaves={(p, ai) => { setProfileState(p); setScreen({ name: 'wavesBattle', ai }); }} onArena={enterArena} onRally={enterRally} />
       ) : screen.name === 'ruinsBattle' ? (
@@ -1219,7 +1221,7 @@ export function App(): React.JSX.Element {
       ) : screen.name === 'arenaResult' ? (
         <ArenaResultScreen {...screen.done} onBack={() => setScreen({ name: 'field', place: 'arena' })} />
       ) : screen.name === 'ruinsResult' ? (
-        <RuinsResultScreen profile={profile} {...screen.done} onBack={() => setScreen({ name: 'field', place: 'ruins' })} />
+        <RuinsResultScreen profile={profile} {...screen.done} onBack={() => setScreen({ name: 'field', place: 'ruins', ...(screen.done.report ? { after: screen.done.report.won ? 'won' as const : 'lost' as const } : {}) })} />
       ) : screen.name === 'building' ? (
         <BuildingScreen
           profile={profile}

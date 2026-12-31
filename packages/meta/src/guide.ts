@@ -9,7 +9,12 @@
  * 도시 Lv2·3·5·7·9  city.lvN     「축하 드립니다」 · 새로 쓸 수 있는 것
  * 산 너머 첫 건물    town.open    [마을로]를 눌러 보라
  * 산 너머 첫 입장    town.enter   [궁성으로] 돌아오는 길
- * 중원이 열렸다     field.open   [중원으로]를 눌러 보라 — 이때만 사람이 왼쪽(대자보 자리)에 선다 (2026-12-27)
+ * 중원이 열렸다     field.open   커진 곳을 다 둘러보고 상을 받은 뒤 — 이때만 사람이 왼쪽(대자보 자리)에 선다 (2026-12-31)
+ *
+ * 중원 (2026-12-31 기획자) — 중원 안은 모두 무관. 군막에서 장수 · 부대를 정하고 상점까지만 이끌고, 다섯 곳은 처음 들를 때 소개만 한다
+ * 중원 메인          field.enter → (군막 · 상점) → field.free
+ * 군막              camp.intro → camp.solo → camp.team → camp.ready → camp.shop · 첫 전공 뒤 camp.merit
+ * 나머지 네 곳       ruins.intro(· lost · won) · waves.intro · arena.intro · rally.intro     출정록  pass.intro
  *
  * 1차 묶음 — 첫 판과 첫 레벨업까지의 길 (2026-10-22 기획자)
  * 병영 첫 진입       barracks.intro       [출정하기]가 잠겼다 · 튜토리얼부터
@@ -99,6 +104,9 @@ import { garrisonOf } from './garrison.ts';
 import { squadGrainCost } from './roster.ts';
 import { marketOwnedCount } from './market.ts';
 import { attackSquadOf } from './squads.ts';
+import { CAMP_SHELF, campOwnedCount, campPrice, campSolo, campTeamReady, meritOf } from './camp.ts';
+import { JUNGWON_CITY_LEVEL } from './jungwon.ts';
+import { ruinsTotals } from './ruinsRun.ts';
 import { BASICS_TAB, S_TUTORIAL_OFFICERS, sTutorialId, tutorialStatus } from './tutorial.ts';
 import { surplusCost, surplusOf } from './surplus.ts';
 import { GROWTH } from '@samchess/data';
@@ -205,6 +213,9 @@ export const GUIDE_IDS = [
   'max.palace', 'max.barracks', 'max.market', 'max.academy', 'max.farm', 'max.hospital', 'max.forge',
   // 총정리에서 찾은 빈자리 (2026-12-18 기획자) — 하루 첫 승리의 상 · 장수 최고 레벨 · 잉여 카드 · 레벨 상한 · 첫 약탈 · 새 S급의 튜토리얼
   'main.dailyWin', 'card.maxed', 'main.surplus', 'market.toSurplus', 'merc.surplus', 'raid.looted', 'main.sTutorial',
+  // 중원 · 출정록 (2026-12-31 기획자) — 머리말의 표
+  'field.enter', 'camp.intro', 'camp.solo', 'camp.team', 'camp.ready', 'camp.shop', 'field.free',
+  'ruins.intro', 'ruins.lost', 'ruins.won', 'camp.merit', 'waves.intro', 'arena.intro', 'rally.intro', 'pass.intro',
 ] as const;
 export type GuideId = typeof GUIDE_IDS[number];
 
@@ -228,6 +239,7 @@ export const GUIDE_STEPS: ReadonlySet<GuideId> = new Set<GuideId>([
   'research.done', 'main.research', 'officers.research', 'academy.nobody', 'barracks.policy', 'squads.policy', 'squadEdit.policy', 'garrison.more',
   'city.promoted', 'grown.gift', 'city.crowned',
   'main.surplus', 'market.toSurplus', 'main.sTutorial',
+  'camp.solo', 'camp.team', 'camp.ready', 'field.free', 'ruins.lost', 'ruins.won', 'camp.merit',
 ]);
 
 /**
@@ -245,6 +257,8 @@ export const GUIDE_SCREENS = [
   'forgeRoom', 'academyRoom',
   // 병원의 입원실 (2026-12-18)
   'hospitalWard',
+  // 중원 메인 · 군막의 세 쪽 · 네 싸움터(비무대 · 영웅결집은 방 목록) · 출정록 (2026-12-31)
+  'field', 'camp', 'campUnits', 'campShop', 'ruins', 'laststand', 'arena', 'rally', 'pass',
 ] as const;
 export type GuideScreen = typeof GUIDE_SCREENS[number];
 
@@ -315,6 +329,10 @@ export const GUIDE_SCREEN_OF: Record<GuideId, GuideScreen> = {
   'max.hospital': 'building', 'max.forge': 'building',
   'main.dailyWin': 'main', 'card.maxed': 'officerCard', 'main.surplus': 'main', 'market.toSurplus': 'market', 'merc.surplus': 'marketMerc',
   'raid.looted': 'building', 'main.sTutorial': 'main',
+  'field.enter': 'field', 'field.free': 'field', 'camp.intro': 'camp', 'camp.merit': 'camp',
+  'camp.solo': 'campUnits', 'camp.team': 'campUnits', 'camp.ready': 'campUnits', 'camp.shop': 'campShop',
+  'ruins.intro': 'ruins', 'ruins.lost': 'ruins', 'ruins.won': 'ruins',
+  'waves.intro': 'laststand', 'arena.intro': 'arena', 'rally.intro': 'rally', 'pass.intro': 'pass',
 };
 
 /**
@@ -400,6 +418,31 @@ export function sTutorialNews(profile: PlayerProfile): OfficerId[] {
   const told = new Set(profile.guide?.sTold ?? []);
   return S_TUTORIAL_OFFICERS.filter((o) => !told.has(o) && tutorialStatus(profile, sTutorialId(o)) === 'open');
 }
+
+// ── 중원 (2026-12-31 기획자) ─────────
+
+/**
+ * **[중원으로]를 아직 감추나** — 도시 Lv3에서 커진 곳을 다 둘러보고 나라의 상을 받은 뒤에 보인다. 이미 [중원으로]를 배웠거나 중원에서
+ * 싸워 본 계정, 둘러보기를 건너뛰고 더 증축한 계정에서는 감추지 않는다
+ */
+export const fieldHeld = (profile: PlayerProfile): boolean =>
+  profile.cityLevel === JUNGWON_CITY_LEVEL && !guideSeen(profile, 'field.open') && !profile.jungwon
+  && cityGrown(profile).length > 0 && !profile.guideGifts?.cityTour?.claimed;
+
+/**
+ * **중원에서 이끄는 길의 지금 걸음** — 혼자 나갈 장수 → 함께 나갈 부대 → 상점 → 이제 마음대로. 저장하지 않고 계정에서 낸다.
+ * 옛 전장을 한 번이라도 이긴 사람은 이미 아는 사람이라 이끌지 않는다
+ */
+export function campPath(profile: PlayerProfile): 'solo' | 'team' | 'shop' | 'free' | null {
+  if (guideSeen(profile, 'field.free') || ruinsTotals(profile).cleared > 0) return null;
+  return !campSolo(profile) ? 'solo' : !campTeamReady(profile).ok ? 'team' : !guideSeen(profile, 'camp.shop') ? 'shop' : 'free';
+}
+
+const CAMP_CHEAPEST = Math.min(...CAMP_SHELF.map(campPrice));
+/** 첫 전공으로 하나 바꿀 수 있는데 아직 아무것도 안 바꿨다 */
+const meritLead = (profile: PlayerProfile): boolean =>
+  !campPath(profile) && meritOf(profile) >= CAMP_CHEAPEST && campOwnedCount(profile) === 0
+  && (guideSeen(profile, 'ruins.won') || ruinsTotals(profile).cleared === 0);
 
 export const levelMaxed = (profile: PlayerProfile, officer: OfficerId): boolean => (profile.roster[officer]?.level ?? 0) >= GROWTH.maxLevel;
 
@@ -662,7 +705,9 @@ export type GuideCue =
   // 시나리오 7 ~ 9 · 첫 제조 · 첫 연구 · 수성군의 방침 (2026-12-17)
   | 'forgeHot' | 'academyHot' | 'researchDoor' | 'startBtn' | 'forgedItem' | 'researchRow' | 'defenseDoor' | 'policyNext'
   // 시나리오 10 · 첫 병원 (2026-12-18)
-  | 'admitDoor';
+  | 'admitDoor'
+  // 중원 (2026-12-31)
+  | 'campHot' | 'campUnitsDoor' | 'campShopDoor' | 'campSoloBtn' | 'campTeamBtn' | 'campBack' | 'ruinsGo';
 
 /** 길 넷의 다음 누를 곳 — 컬렉션 목록의 줄은 안 단다(그 줄은 이미 노랑 · 초록으로 빛나고, 그 색을 방금 설명했다) */
 function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext): GuideCue | null {
@@ -735,6 +780,25 @@ function questCue(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext
       if (ctx.held) return heard('held.revoke') ? 'heldRevoke' : heard('held.pick') && !heard('card.itemHeld') ? 'heldDone' : null;
       return heard('held.revoke') ? 'heldDone' : heard('held.pick') ? 'heldCell' : null;
     case 'board': return collectionQuest(profile) ? 'collectionDoor' : null;
+    // 중원 (2026-12-31)
+    case 'field': {
+      const path = campPath(profile);
+      return (path && path !== 'free' && heard('field.enter')) || (heard('ruins.won') && !heard('camp.merit') && meritLead(profile)) ? 'campHot' : null;
+    }
+    case 'camp': {
+      if (!heard('camp.intro')) return null;
+      const path = campPath(profile);
+      return path === 'solo' || path === 'team' ? 'campUnitsDoor' : path === 'shop' ? 'campShopDoor' : path === 'free' ? 'homeBtn'
+        : heard('camp.merit') && meritLead(profile) ? 'campShopDoor' : null;
+    }
+    case 'campUnits': {
+      const path = campPath(profile);
+      return path === 'solo' ? (heard('camp.solo') ? 'campSoloBtn' : null) : path === 'team' ? (heard('camp.team') ? 'campTeamBtn' : null)
+        : path === 'shop' ? 'campBack' : null;
+    }
+    case 'campShop': return campPath(profile) === 'free' ? 'homeBtn' : null;
+    case 'ruins': return heard('ruins.won') && !heard('camp.merit') && meritLead(profile) ? 'homeBtn'
+      : profile.guide?.seen.at(-1) === 'ruins.intro' && ruinsTotals(profile).cleared === 0 ? 'ruinsGo' : null;
     default: return null;
   }
 }
@@ -896,6 +960,8 @@ export interface GuideContext {
    * 장수 상세 (2026-12-18) — 그 장수가 최고 레벨이다. 도시 레벨에 막힌 것은 안내가 아니라 장수 상세의 내관이 이미 말한다(`levelup.cityCap`)
    */
   maxed?: boolean;
+  /** 옛 전장 — 방금 끝난 판의 결말 (2026-12-31) */
+  after?: 'won' | 'lost';
 }
 
 /** 방침을 정하는 차례 — 수성군에 있는 기물만 이 차례로 한 걸음씩 (2026-12-16 기획자) */
@@ -921,6 +987,25 @@ const once = (profile: PlayerProfile, id: GuideId): GuideId | null => (guideSeen
 export function pendingGuide(profile: PlayerProfile, screen: GuideScreen, ctx: GuideContext = {}): GuideId | null {
   switch (screen) {
     case 'main': return pendingMainGuide(profile, ctx.view ?? 'core', ctx.extended ?? false, ctx);
+    // 중원 (2026-12-31 기획자)
+    case 'field': return once(profile, 'field.enter') ?? (campPath(profile) === 'free' ? 'field.free' : null);
+    case 'camp': return once(profile, 'camp.intro') ?? (meritLead(profile) ? once(profile, 'camp.merit') : null);
+    case 'campUnits': {
+      const path = campPath(profile);
+      if (path === 'solo' || path === 'team') return once(profile, `camp.${path}`);
+      // 이 길에서 정한 사람에게만 — 이미 다 정해 둔 사람에게 「끝났다」고 하지 않는다
+      return path === 'shop' && (guideSeen(profile, 'camp.solo') || guideSeen(profile, 'camp.team')) ? once(profile, 'camp.ready') : null;
+    }
+    case 'campShop': return once(profile, 'camp.shop');
+    case 'ruins': {
+      if (!guideSeen(profile, 'ruins.intro')) return 'ruins.intro';
+      const { cleared } = ruinsTotals(profile);
+      return ctx.after === 'won' && cleared === 1 ? once(profile, 'ruins.won') : ctx.after === 'lost' && cleared === 0 ? once(profile, 'ruins.lost') : null;
+    }
+    case 'laststand': return once(profile, 'waves.intro');
+    case 'arena': return once(profile, 'arena.intro');
+    case 'rally': return once(profile, 'rally.intro');
+    case 'pass': return once(profile, 'pass.intro');
     case 'barracks': {
       // 출정에 드는 판은 전투 기초 다섯(일기토 · 설전까지, 2026-11-14) — 다 끝내야 출진 준비가 열린다
       if (basicsDone(profile) < BASICS_TAB.length) return once(profile, 'barracks.intro');
@@ -1338,11 +1423,11 @@ export const guideHonor = (profile: PlayerProfile): GuideHonor => stewardTier(pr
 // 건물은 1단 → 3단이다. 병영은 그 안에서 열리는 화면(튜토리얼 · 부대 · 출정 · 첫 결과)까지, 궁궐은 장수 일람까지 품는다.
 // 표가 `Record<GuideId, …>`라 안내를 더하면서 분류를 빠뜨리면 타입 검사가 깨진다.
 
-export const GUIDE_CHAPTERS = ['main', 'palace', 'barracks', 'market', 'board', 'academy', 'farm', 'hospital', 'forge'] as const;
+export const GUIDE_CHAPTERS = ['main', 'palace', 'barracks', 'market', 'board', 'academy', 'farm', 'hospital', 'forge', 'field'] as const;
 export type GuideChapter = typeof GUIDE_CHAPTERS[number];
 
 /** 메인 화면의 2단 — 11종(2026-11-12에 「천하의 장수」, 2026-12-17에 「부상」 · 「수성전」을 더했다). 진급은 도시 레벨 안내 다섯을 셋으로 가른다(Lv2·3 / Lv5·7 / Lv9) */
-export const GUIDE_MAIN_TOPICS = ['intro', 'tour', 'ready', 'rank1', 'rank2', 'rank3', 'town', 'emperor', 'roster', 'injury', 'defense'] as const;
+export const GUIDE_MAIN_TOPICS = ['intro', 'tour', 'ready', 'rank1', 'rank2', 'rank3', 'town', 'emperor', 'roster', 'injury', 'defense', 'pass'] as const;
 export type GuideMainTopic = typeof GUIDE_MAIN_TOPICS[number];
 
 export type GuidePlace = { chapter: 'main'; topic: GuideMainTopic } | { chapter: Exclude<GuideChapter, 'main'> };
@@ -1452,6 +1537,12 @@ export const GUIDE_PLACE: Record<GuideId, GuidePlace> = {
   'main.dailyWin': { chapter: 'main', topic: 'tour' }, 'main.surplus': { chapter: 'main', topic: 'tour' }, 'main.sTutorial': { chapter: 'main', topic: 'tour' },
   'card.maxed': { chapter: 'palace' },
   'market.toSurplus': { chapter: 'market' }, 'merc.surplus': { chapter: 'market' }, 'raid.looted': { chapter: 'farm' },
+  'field.enter': { chapter: 'field' }, 'field.free': { chapter: 'field' },
+  'camp.intro': { chapter: 'field' }, 'camp.solo': { chapter: 'field' }, 'camp.team': { chapter: 'field' }, 'camp.ready': { chapter: 'field' },
+  'camp.shop': { chapter: 'field' }, 'camp.merit': { chapter: 'field' },
+  'ruins.intro': { chapter: 'field' }, 'ruins.lost': { chapter: 'field' }, 'ruins.won': { chapter: 'field' },
+  'waves.intro': { chapter: 'field' }, 'arena.intro': { chapter: 'field' }, 'rally.intro': { chapter: 'field' },
+  'pass.intro': { chapter: 'main', topic: 'pass' },
 };
 
 /** 지난 설명 목록 한 칸 — 1단(과 메인이면 2단)의 들은 안내. 비어 있는 칸은 안 낸다 */

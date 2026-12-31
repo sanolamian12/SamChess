@@ -5,7 +5,7 @@ import { officerById } from '@samchess/data';
 import { playedBy } from '@samchess/rules';
 import type { BattleState, Intent, OfficerId } from '@samchess/rules';
 import {
-  AI_ABANDON_MS, CAMP_SHELF, MERIT_PER_WIN, RUINS_GRAIN, RUINS_ORDER, RUINS_IDS, aiBattleState, appendAiIntents, canStartRuins, carryCampItem,
+  AI_ABANDON_MS, CAMP_SHELF, MERIT_PER_WIN, RUINS_GRAIN, RUINS_ORDER, RUINS_IDS, RUINS_STARS, aiBattleState, appendAiIntents, canStartRuins, carryCampItem,
   createProfile, forfeitAiBattle, migrateProfile, ruinsBarred, ruinsTotals, settleAiBattleIntents, startRuins, syncAiBattle, voidAiBattle,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
@@ -52,8 +52,11 @@ function playOut(p: PlayerProfile): { p: PlayerProfile; log: Intent[] } {
   throw new Error('판이 안 끝났다');
 }
 
-test('여는 차례는 역사 순서이고 연 판이 하나도 안 빠진다', () => {
+test('여는 차례는 별이 적은 것부터이고 연 판이 하나도 안 빠진다', () => {
   assert.deepEqual([...RUINS_ORDER].sort(), [...RUINS_IDS].sort());
+  assert.deepEqual(Object.keys(RUINS_STARS).sort(), [...RUINS_IDS].sort(), '별이 빠진 전장이 없다');
+  RUINS_ORDER.forEach((id, i) => assert.ok(i === 0 || RUINS_STARS[RUINS_ORDER[i - 1]!]! <= RUINS_STARS[id]!, id));
+  assert.equal(RUINS_ORDER[0], 'tae-sa-ja');
 });
 
 test('시작하면 군량 3과 든 아이템이 나가고 서버가 판을 굳힌다', () => {

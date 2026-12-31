@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { officerById } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
-import { RUINS_GRAIN, RUINS_ORDER, campSolo, canStartRuins, officerRankRows, ruinsBarred, ruinsPiece, ruinsTotals } from '@samchess/meta';
+import { RUINS_GRAIN, RUINS_ORDER, RUINS_STARS, campSolo, canStartRuins, officerRankRows, ruinsBarred, ruinsPiece, ruinsTotals } from '@samchess/meta';
 import type { AiBattleState, PlayerProfile } from '@samchess/meta';
 import { ruinsRanks, startRuinsOnServer } from '../meta/ruins.ts';
 import { t } from '../i18n/index.ts';
@@ -71,6 +71,7 @@ export function RuinsScreen({ profile, onChange, onHome, onStart }: {
   return (
     <FieldScreen
       place="ruins"
+      guide="ruins"
       onHome={onHome}
       top={(
         <div className="camp-top ruins-top">
@@ -113,6 +114,10 @@ export function RuinsScreen({ profile, onChange, onHome, onStart }: {
           <small>{[year, ...(best ? [t('ruins.points', { n: best.score })] : []), ...(ranks[id] ? [t('ranking.sum.rank', { n: ranks[id]! })] : [])].join(' · ')}</small>
         </p>
         <div className="ruins-field" style={map ? { '--ruins-map': `url(${tutorialMapUrl(map)})` } as React.CSSProperties : undefined}>
+          {/* 난이도 — 별 하나에서 다섯까지. 전장도 별이 적은 것부터 선다 (2026-12-31 기획자) */}
+          <span className="ruins-stars" data-field="stars" data-n={RUINS_STARS[id]} role="img" aria-label={t('ruins.stars', { n: RUINS_STARS[id]! })} title={t('ruins.stars', { n: RUINS_STARS[id]! })}>
+            {Array.from({ length: RUINS_STARS[id]! }, (_, i) => <i key={i} />)}
+          </span>
           <b>{t('ruins.foes')}</b><Faces id={id} who={text.foes} field="foes" />
           <b>{t('ruins.allies')}</b><Faces id={id} who={text.allies} field="allies" />
           <b>{t('tut.intro.goals')}</b><span className="ruins-goal" data-field="win">{text.win.map((x) => <span key={x}>{x}</span>)}</span>

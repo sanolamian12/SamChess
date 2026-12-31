@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  PASS_COLLECTION_POINTS, PASS_FINALE_SLOT, PASS_GOLD, PASS_POINTS, PASS_SLOTS, PASS_TRACKS, canBuyPassWithGold, canClaimPass, gameDay, passAt,
+  PASS_COLLECTION_POINTS, PASS_FINALE_SLOT, PASS_GOLD, PASS_POINTS, PASS_SLOTS, PASS_TRACKS, canBuyPassWithGold, canClaimPass, gameDay, guideCue, passAt, pendingGuide,
   passReached, passRewardOf, passSlotPoints, seasonAt,
 } from '@samchess/meta';
 import type { PassGot, PassTrack, PlayerProfile, Season } from '@samchess/meta';
@@ -35,6 +35,7 @@ import { PlaceBar } from './PlaceBar.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
 import { RewardArt, SeasonHeroes } from './SeasonArt.tsx';
 import { Say } from './Steward.tsx';
+import { ScreenGuide } from './useGuide.tsx';
 import { GoldCost, Layer, LayerContext } from './market/parts.tsx';
 import { useFitText } from './useFitText.ts';
 import { daysUntil, eraName, rewardName, skinName } from './seasonText.ts';
@@ -210,6 +211,7 @@ export function PassScreen({ profile, onChange, onBack, onCharge, buying: startB
         )}
         {done && <Layer><PassCelebrate season={season} got={done} onClose={() => setDone(null)} /></Layer>}
       </LayerContext.Provider>
+      {!buying && <ScreenGuide profile={profile} onChange={onChange} pending={pendingGuide(profile, 'pass')} cue={guideCue(profile, 'pass')} screenKey="pass" />}
       <BusyVeil busy={busy} scene="market" />
     </ScreenChrome>
   );

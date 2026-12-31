@@ -13,6 +13,7 @@
       order-numbers.png                   order.png      비무대 — 차례 번호 1 ~ 5 (다섯 칸 한 줄)
       plate-{south,north}.png             같은 이름      영웅결집 대기실 — 남군 · 북군 제목 줄
       ready-stamp.png                     같은 이름      영웅결집 대기실 — [준비] 호랑이 인장
+      star.png                            같은 이름      옛 전장 — 난이도 별 하나, 초록 바탕을 걷는다 (프롬프트 `Design/중원_안내/별아이콘_프롬프트.html`)
       gate-ride.png                       gate.png       [중원으로] · [궁성으로] 단추
       {곳}-{1,2}-{시간대}.jpg             같은 이름      다섯 곳으로 들어가는 길 (`screens/backdrop.ts`의 `introFrames`)
       {곳}-{시간대}.jpg                   같은 이름      다섯 곳의 화면 배경 — 들어가는 길의 셋째 장 (`screens/FieldScreen.tsx`)
@@ -24,9 +25,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from build_city_pan import ALPHA_CUT, PASS_SIZE, cover
+from build_offers import key_out
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'assets' / 'icons' / 'new' / '중원'
@@ -40,7 +43,7 @@ RIDE_W = 700
 GATE_W = 320
 #: 여백을 걷고 높이만 맞춰 굽는 것 — 나가는 이름 · 높이
 ICONS = {'wave-icon.png': ('wave.png', 160), 'rank-focus.png': ('rank.png', 120), 'swap-frame.png': ('swap.png', 99),
-         'plate-south.png': ('plate-south.png', 110), 'plate-north.png': ('plate-north.png', 110), 'ready-stamp.png': ('ready-stamp.png', 180)}
+         'plate-south.png': ('plate-south.png', 110), 'plate-north.png': ('plate-north.png', 110), 'ready-stamp.png': ('ready-stamp.png', 180), 'star.png': ('star.png', 96)}
 #: 비무대의 차례 번호 1 ~ 5 — 다섯 칸을 등분한 한 장이라 여백을 안 걷는다
 ORDER_SIZE = (1400, 280)
 
@@ -91,7 +94,9 @@ def main() -> int:
         elif name in ICONS:
             to, h = ICONS[name]
             out = OUT / to
-            im = Image.open(src).convert('RGBA')
+            im = Image.open(src)
+            # 별은 초록 바탕째 받았다
+            im = Image.fromarray(key_out(np.array(im.convert('RGB'))), 'RGBA') if name == 'star.png' else im.convert('RGBA')
             im = im.crop(solid(im))
             im.resize((round(im.width * h / im.height), h), Image.LANCZOS).save(out, optimize=True)
         elif name == 'merit.png':

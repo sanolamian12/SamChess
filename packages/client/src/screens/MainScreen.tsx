@@ -63,7 +63,7 @@
  * 들어갔다(`PlaceScreen`). 도시는 갈림길만 보여주고 하는 일은 각 자리가 맡는다.
  */
 
-import { CITY_TOUR_KINDS, buildingLevel, growthCue, guideGiftDue, townHeld, guideCue, guideQuest, hasEmperor, jungwonOpen, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
+import { CITY_TOUR_KINDS, buildingLevel, fieldHeld, growthCue, guideGiftDue, guideSeen, townHeld, guideCue, guideQuest, hasEmperor, jungwonOpen, mainLead, nextTourStop, pendingGuide, poolCap, poolUsed, gradeScore, tourActive } from '@samchess/meta';
 import { BUILDINGS } from '@samchess/data';
 import type { PlayerProfile, TourStop } from '@samchess/meta';
 import { clearCache } from '../meta/storage.ts';
@@ -170,7 +170,7 @@ const FIELD_H = 1536;
 
 /**
  * 중원의 다섯 곳 (2026-12-26 기획자, `Design/중원_기획.md`). 좌표는 `field-day.jpg`를 보고 잡았다.
- * 누르면 들어간다(`JungwonScreen`) — 아직 만든 곳이 없어 이름표 밑에도, 들어간 화면에도 「아직 열리지 않았다」가 선다.
+ * 누르면 들어간다(`JungwonScreen`). 이름표 밑에는 그곳의 한 줄 소개가 선다 (2026-12-31 기획자).
  */
 function fieldHotspots(onField: (place: FieldPlaceId) => void): CityHotspot[] {
   const spots: [FieldPlaceId, StringKey, CityHotspot['rect'], CityHotspot['label']][] = [
@@ -180,7 +180,7 @@ function fieldHotspots(onField: (place: FieldPlaceId) => void): CityHotspot[] {
     ['ruins', 'field.ruins', { x: 430, y: 920, w: 256, h: 245 }, { x: 506, y: 1115 }],
     ['camp', 'field.camp', { x: 300, y: 1175, w: 386, h: 270 }, { x: 492, y: 1300 }],
   ];
-  return spots.map(([key, nameKey, rect, label]) => ({ key, nameKey, sub: t('place.soon'), rect, label, onClick: () => onField(key) }));
+  return spots.map(([key, nameKey, rect, label]) => ({ key, nameKey, sub: t(`field.${key}.desc`), rect, label, onClick: () => onField(key) }));
 }
 
 interface CityHotspot {
@@ -417,19 +417,18 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onF
   // 둘러보기가 끝났으면 첫 증축의 길(2026-11-13) — 증축할 채비가 됐거나 첫 증축 뒤 아직 안 지었으면 궁궐 자리를 가리킨다(그 일을 할 때까지)
   // 도중에 만난 일(황제 · 아이템 · 컬렉션)의 길이 있으면 그쪽이 먼저다 — 가리킬 건물은 규칙이 하나로 정한다(`mainLead`, 2026-12-17)
   const lead = guidesOn && at === 'core' && !tourStop ? mainLead(profile) : null;
-  // 중원에는 아직 안내가 없다
-  const mainCue = at === 'field' ? null : guideCue(profile, 'main', { view: at });
-  const tourHot = guidesOn && mainCue === 'farmHot' ? 'farm' : mainCue === 'forgeHot' ? 'forge' : mainCue === 'academyHot' ? 'academy' : tourStop ? TOUR_HOT[tourStop] : lead ? TOUR_HOT[lead] : null;
+  const mainCue = at === 'field' ? guideCue(profile, 'field') : guideCue(profile, 'main', { view: at });
+  const tourHot = guidesOn && mainCue === 'campHot' ? 'camp' : guidesOn && mainCue === 'farmHot' ? 'farm' : mainCue === 'forgeHot' ? 'forge' : mainCue === 'academyHot' ? 'academy' : tourStop ? TOUR_HOT[tourStop] : lead ? TOUR_HOT[lead] : null;
   // 둘러보는 동안은 **이끄는 건물 하나만** 눌린다 — 나머지는 어둡게 (2026-12-16 기획자). 인사를 듣기 전에도 궁궐이다
   const tourOnly = guidesOn && at === 'core' && tourActive(profile) ? TOUR_HOT[tourStop ?? 'palace'] : null;
-  // [중원으로]는 급한 알림이 있어도 늘 선다 (2026-12-27 기획자) — 둘러보는 동안에만 감춘다
+  // [중원으로]는 급한 알림이 있어도 늘 선다 (2026-12-27 기획자) — 둘러보는 동안과, 진급으로 커진 곳을 다 보고 상을 받기 전에만 감춘다 (12-31 기획자)
   const alerts = Boolean(raid || forge || academy || war);
-  const fieldDoor = at === 'core' && jungwonOpen(profile) && !tourOnly;
+  const fieldDoor = at === 'core' && jungwonOpen(profile) && !tourOnly && !(guidesOn && !giftFailed && fieldHeld(profile));
   const targetArtOk = useTargetArt();
   const news = useDefenseNews();
   const guide = useGuide(
     profile, onChange,
-    at === 'field' ? null : pendingGuide(profile, 'main', { view: at, extended: extended && !held, fieldGate: fieldDoor, lost, attacks: news.attacks }),
+    at === 'field' ? pendingGuide(profile, 'field') : pendingGuide(profile, 'main', { view: at, extended: extended && !held, fieldGate: fieldDoor, lost, attacks: news.attacks }),
     at, { attacks: news }, news.open,
   );
   useCue(mainCue);
@@ -534,7 +533,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onF
           })}
           {/* 둘러보기의 다음 곳 — 그 자리의 이름표 위에 가리킴 아이콘이 들썩인다(다녀오면 사라진다). 눌리지 않는 표지다 */}
           {tourHot && hotspots.filter((h) => h.key === tourHot).map((h) => (
-            <g key="tour" className="guide-target" data-guide-target={mainCue === 'farmHot' ? 'raid-farm' : mainCue === 'forgeHot' ? 'next-forge' : mainCue === 'academyHot' ? 'next-academy' : tourStop ?? (guideQuest(profile) ? `quest-${guideQuest(profile)}` : `growth-${growthCue(profile)}`)} pointerEvents="none">
+            <g key="tour" className="guide-target" data-guide-target={mainCue === 'campHot' ? 'jungwon-camp' : mainCue === 'farmHot' ? 'raid-farm' : mainCue === 'forgeHot' ? 'next-forge' : mainCue === 'academyHot' ? 'next-academy' : tourStop ?? (guideQuest(profile) ? `quest-${guideQuest(profile)}` : `growth-${growthCue(profile)}`)} pointerEvents="none">
               {targetArtOk ? (
                 // 그림은 세로로 긴 노리개(약 1:4)를 정사각 칸에 세운 것이다 — 130칸이면 폭이 30남짓, 술 끝이 이름 바로 위에 온다
                 <image href="ui/guide-target.png" x={h.label.x - 65} y={h.label.y - 178} width={130} height={130} />
@@ -689,7 +688,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onF
       </footer>
       {/* [중원으로] — 안내하는 사람이 서는 오른쪽 아래. 사람이 서면 CSS가 감춘다(첫 소개는 사람이 왼쪽에 선다) (2026-12-27 기획자) */}
       {fieldDoor && !pan && (
-        <button className="field-gate field-door" data-action="jungwonGo" onClick={() => turnTo('field')}>
+        <button className="field-gate field-door" data-action="jungwonGo" data-new={guidesOn && !guideSeen(profile, 'field.open') && !profile.jungwon ? '' : undefined} onClick={() => turnTo('field')}>
           <img className="city-arrow" src="jungwon/gate.png" alt="" />
           <span className="lbl">{t('field.gate.go')}</span>
         </button>

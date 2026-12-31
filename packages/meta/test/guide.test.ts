@@ -243,18 +243,18 @@ describe('저장', () => {
 });
 
 describe('지난 설명의 3단 분류 (2026-10-23)', () => {
-  it('메인 2단 열한 칸에 저마다 안내가 있다 — 빈 색이 없다', () => {
+  it('메인 2단 열두 칸에 저마다 안내가 있다 — 빈 색이 없다', () => {
     for (const topic of GUIDE_MAIN_TOPICS) {
       assert.ok(GUIDE_IDS.some((id) => { const p = GUIDE_PLACE[id]; return p.chapter === 'main' && p.topic === topic; }), topic);
     }
-    assert.equal(GUIDE_MAIN_TOPICS.length, 11);
+    assert.equal(GUIDE_MAIN_TOPICS.length, 12);
   });
 
   it('1단은 안내가 서는 화면과 맞는다 — 메인 화면의 안내만 2단을 갖는다', () => {
     for (const id of GUIDE_IDS) {
       const place = GUIDE_PLACE[id];
-      // 방어 기록 팝업은 메인의 성문 단추가 여는 것이라 메인의 「수성전」 갈래다 (2026-12-17)
-      assert.equal(place.chapter === 'main', GUIDE_SCREEN_OF[id] === 'main' || GUIDE_SCREEN_OF[id] === 'defense', id);
+      // 방어 기록 팝업 · 출정록은 메인의 단추가 여는 것이라 메인의 「수성전」 · 「출정록」 갈래다 (2026-12-17 · 12-31)
+      assert.equal(place.chapter === 'main', ['main', 'defense', 'pass'].includes(GUIDE_SCREEN_OF[id]), id);
       assert.ok((GUIDE_CHAPTERS as readonly string[]).includes(place.chapter), id);
     }
   });

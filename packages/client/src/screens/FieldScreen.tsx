@@ -10,7 +10,9 @@
  * - 들어오고 나가는 모션은 `App`의 `enterWithIntro` · `goMain`이 건물과 같은 길(`introFrames`)로 한다.
  * - 화풍은 병영의 부대 관리(`scr-squads`)를 그대로 입는다. 이 틀만의 규칙은 `.scr-fplace`로 적는다(`scr-field`는 중원 메인의 것).
  */
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
+import { guideCue, pendingGuide } from '@samchess/meta';
+import type { GuideContext, GuideScreen, PlayerProfile } from '@samchess/meta';
 import { currentSession } from '../meta/auth.ts';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
@@ -19,9 +21,15 @@ import type { FieldPlaceId } from './backdrop.ts';
 import { CmdPanel } from './CmdPanel.tsx';
 import { PlaceBar } from './PlaceBar.tsx';
 import { ScreenChrome } from './ScreenChrome.tsx';
+import { ScreenGuide } from './useGuide.tsx';
 
-export function FieldScreen({ place, title, top, actions, layer, onHome, children }: {
+/** 중원의 안내가 읽고 적는 계정 (2026-12-31) — `JungwonScreen`이 넣는다. `after`는 옛 전장에서 방금 끝난 판의 결말 */
+export const FieldGuideContext = createContext<{ profile: PlayerProfile; onChange: (p: PlayerProfile) => void; after?: GuideContext['after'] } | null>(null);
+
+export function FieldScreen({ place, guide, title, top, actions, layer, onHome, children }: {
   place: FieldPlaceId;
+  /** 이 쪽에 서는 안내 — 상대가 기다리는 대기실처럼 말하지 않을 곳은 안 넘긴다 */
+  guide?: GuideScreen;
   /** 명패의 글 — 없으면 장소 이름. 대기실은 방 제목을 넘긴다 */
   title?: string;
   /** 상단 판의 내용. 없으면 판을 안 세운다 */
@@ -37,6 +45,7 @@ export function FieldScreen({ place, title, top, actions, layer, onHome, childre
   useLang();
   // 들어온 때의 시간대로 머문다 — 메인과 같다. 머무는 동안 그림이 갈리지 않는다
   const [band] = useState(currentBand);
+  const told = useContext(FieldGuideContext);
   return (
     <ScreenChrome backdrop={fieldPlaceBackdrop(place, band)} className={`scr-squads scr-fplace scr-fplace-${place}`} account={currentSession()?.email ?? null}>
       <PlaceBar title={title ?? t(`field.${place}`)} home={t('field.gate.go')} onHome={onHome} data={{ 'data-screen': 'field', 'data-field-place': place }} />
@@ -46,6 +55,10 @@ export function FieldScreen({ place, title, top, actions, layer, onHome, childre
         {actions && <CmdPanel>{actions}</CmdPanel>}
       </div>
       {layer}
+      {guide && told && (
+        <ScreenGuide profile={told.profile} onChange={told.onChange} screenKey={guide} cue={guideCue(told.profile, guide)}
+          pending={pendingGuide(told.profile, guide, told.after ? { after: told.after } : {})} />
+      )}
     </ScreenChrome>
   );
 }

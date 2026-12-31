@@ -162,7 +162,7 @@ try {
     check(r.lines <= 3 && r.gap >= 0 && r.right >= 0 && r.apart >= 0, `소개 ${lang} — ${r.lines}줄 · 말풍선과 ${Math.round(r.gap)}px · 오른쪽 ${Math.round(r.right)}px (${r.text})`);
     await page.screenshot({ path: `${SHOTS}/04-intro-${lang}.png` });
   }
-  await page.click('[data-action="guideNext"]', { force: true });
+  for (let n = 0; n < 2; n += 1) { await page.click('[data-action="guideNext"]', { force: true }); await page.waitForTimeout(400); }
   await page.waitForSelector('.stw', { state: 'detached', timeout: 5000 });
   await page.waitForTimeout(1500);
   check((await getProfile(uid))!.guide?.seen.includes('field.open') === true, '한 번 들으면 적힌다');
@@ -264,22 +264,8 @@ try {
       const way = await page.evaluate(() => (window as unknown as { __in: string[] }).__in);
       check(way.slice(0, 4).join() === ['-', `${place}-1-${band}`, `${place}-2-${band}`, `${place}-${band}`].join(), `${place} — 들어가는 길 (${way.join(' → ')})`);
       check(await page.$eval('.scr-art', (e, f) => (e as HTMLElement).style.backgroundImage.includes(f), `jungwon/${place}-${band}.jpg`), `${place} — 배경이 셋째 장과 같다`);
-      // 군막은 제 화면이 있다 — 안은 `camp_ux.ts`가 본다
-      for (const lang of place === 'camp' ? [] : LANGS) {
-        await page.evaluate(async ([l, url]) => { (await import(/* @vite-ignore */ url!)).setLang(l); }, [lang, i18nUrl]);
-        await page.waitForTimeout(150);
-        const r = await page.evaluate(() => {
-          const f = document.querySelector('#frame')!.getBoundingClientRect();
-          const q = [...document.querySelectorAll<HTMLElement>('.scr-fplace .place-nm, .scr-fplace .place-home, .scr-fplace .place-panel, .scr-fplace .place-panel .lbl, .fplace-line')];
-          const bad = q.filter((e) => { const b = e.getBoundingClientRect(); return b.left < f.left - 1 || b.right > f.right + 1 || b.bottom > f.bottom + 1 || e.scrollWidth > e.clientWidth + 2; }).map((e) => e.className);
-          const ps = [...document.querySelectorAll('.scr-fplace .place-panel')].map((e) => e.getBoundingClientRect());
-          return { bad, over: ps.some((p, i) => i > 0 && p.top < ps[i - 1]!.bottom - 1), n: ps.length, nm: document.querySelector('.place-nm')!.textContent, home: document.querySelector('.place-home')!.textContent, desc: document.querySelector('.fplace-top')!.textContent, mid: document.querySelector('.fplace-mid')!.textContent, foot: Math.round(f.bottom - ps.at(-1)!.bottom) };
-        });
-        const s = JSON.parse(readFileSync(new URL(`../packages/client/src/i18n/strings/${lang}.json`, import.meta.url), 'utf8')) as Record<string, string>;
-        check(r.n === 3 && r.bad.length === 0 && !r.over && r.nm === s[`field.${place}`] && r.home === s['field.gate.go'] && r.desc === s[`field.${place}.desc`] && r.mid === s['place.soon'] && r.foot >= 0 && r.foot < 40, `${place} ${lang} — 판 ${r.n} · ${r.nm} · ${r.desc} · 바닥 ${r.foot}px ${r.bad.join()}${r.over ? ' 판이 겹친다' : ''}`);
-        if (lang === 'ko' || lang === 'mn' || place === 'rally') await page.screenshot({ path: `${SHOTS}/30-${place}-${lang}.png` });
-      }
-      await page.click(place === 'ruins' ? '[data-action="fieldBack"]' : '[data-action="home"]');
+      // 안은 곳마다 제 도구가 본다 — `camp_ux` · `ruins_ux` · `waves_ux` · `arena_ux` · `rally_ux`
+      await page.click('[data-action="home"]');
       await page.waitForSelector('.intro-enter[data-back]', { timeout: 3000 });
       await page.waitForSelector('.city-hots[data-view="field"]', { timeout: 5000 });
       await page.waitForSelector('.intro-enter', { state: 'detached', timeout: 5000 });

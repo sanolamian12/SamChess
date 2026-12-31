@@ -99,6 +99,18 @@ export const RUINS: Readonly<Record<string, RuinsTuning>> = {
 /** 연 판들 */
 export const RUINS_IDS: readonly string[] = Object.keys(RUINS);
 
+/**
+ * 난이도 — 별 하나(쉽다)에서 다섯(어렵다)까지 (2026-12-31 기획자). `tools/rate_ruins.ts`가 잰 승률을 **손으로 옮겨 적은 것**이다:
+ * S · A · B · C급 × Lv3 · 6 · 9의 평균이 60% 이상 하나 · 45% 둘 · 31% 셋 · 22% 넷 · 그 밑 다섯. 판이나 기준 AI를 고치면 다시 잰다.
+ */
+export const RUINS_STARS: Readonly<Record<string, 1 | 2 | 3 | 4 | 5>> = {
+  'tae-sa-ja': 1, 'ju-yu': 1, 'gang-yu': 1, 'jang-bi': 1, 'hwang-chung': 1,
+  'seo-hwang': 2, 'ga-hu': 2, 'bang-deok': 2, 'sun-uk': 2, 'ha-hu-don': 2, 'gam-nyeong': 2,
+  'jang-hap': 3, 'jo-jo': 3, 'seo-seo': 3, 'je-gal-ryang': 3, 'jo-un': 3, 'gwan-u': 3, 'sa-ma-ui': 3, 'yeo-po': 3, 'gwak-ga': 3, 'bang-tong': 3, 'ma-cho': 3,
+  'jang-ryo': 4, 'son-gwon': 4, 'yu-bi': 4, 'no-suk': 4, 'heo-jeo': 4, 'son-gyeon': 4,
+  'yeo-mong': 5, 'yuk-son': 5,
+};
+
 const PIECES: readonly PieceType[] = ['King', 'Queen', 'Rock', 'Knight', 'Bishop', 'Pawn'];
 
 const stageOf = (id: string, tune: RuinsTuning): BattleConfig => {

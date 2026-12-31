@@ -63,7 +63,7 @@ export function CampScreen({ profile, onChange, onHome }: Props): React.JSX.Elem
     case 'units': return <Units {...step} />;
     case 'team': return <TeamEdit {...step} />;
     case 'main': return (
-      <FieldScreen place="camp" onHome={onHome} top={<Purse profile={profile} />} actions={<>
+      <FieldScreen place="camp" guide="camp" onHome={onHome} top={<Purse profile={profile} />} actions={<>
         <button className="btn wide primary" data-action="campShop" onClick={() => setView('shop')}><span className="lbl">{t('camp.shop')}</span></button>
         <button className="btn wide" data-action="campUnits" onClick={() => setView('units')}><span className="lbl">{t('barracks.squads')}</span></button>
       </>}>
@@ -125,7 +125,7 @@ function Units({ profile, onChange, onHome, onBack, go }: StepProps): React.JSX.
   const team = campTeam(profile);
   const ready = campTeamReady(profile);
   return (
-    <FieldScreen place="camp" title={t('barracks.squads')} onHome={onHome} actions={<Back onClick={onBack} />}
+    <FieldScreen place="camp" guide="campUnits" title={t('barracks.squads')} onHome={onHome} actions={<Back onClick={onBack} />}
       layer={picking && (
         <OfficerPickModal profile={profile} onChange={onChange} title={t('squad.pickPrompt')} pageSize={6} arrows direct health healthStats
           onPick={(o) => { onChange(setCampSolo(profile, o)); setPicking(false); }} onClose={() => setPicking(false)} />
@@ -272,14 +272,14 @@ function Shop({ profile, onChange, onHome, onBack, go }: StepProps): React.JSX.E
   };
   const [yes, yesTail = ''] = t('market.order.yesFor', { cost: '\u0000' }).split('\u0000');
   return (
-    <FieldScreen place="camp" title={t('camp.shop')} onHome={onHome} top={<Purse profile={profile} />} actions={<Back onClick={onBack} />} layer={<>
+    <FieldScreen place="camp" guide="campShop" title={t('camp.shop')} onHome={onHome} top={<Purse profile={profile} />} actions={<Back onClick={onBack} />} layer={<>
       {asking && (
         <ConfirmModal title={itemName(asking)} field="campAsk" className="mkt-item-ask" disabled={busy} onClose={() => setAsking(null)}
           okLabel={<span className="mkt-buy-lbl">{yes}<MeritCost item={asking} />{yesTail}</span>}
           onConfirm={() => run(() => buyCampItemOnServer(asking.id), () => { setBought(asking); setAsking(null); })}>
           <span className="mkt-item-ask-art"><ItemArt item={asking} /></span>
           <p className="mkt-confirm-ask mkt-item-ask-q">{t('market.items.askBuy')}</p>
-          <Say text={note} level={profile.cityLevel} name="campBuyNote" repeat />
+          <Say text={note} who="army" level={profile.cityLevel} name="campBuyNote" repeat />
         </ConfirmModal>
       )}
       {bought && <ItemBoughtDone item={bought} coins={false} onClose={() => setBought(null)} />}

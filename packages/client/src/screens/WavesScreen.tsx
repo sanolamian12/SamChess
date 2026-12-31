@@ -57,6 +57,7 @@ export function WavesScreen({ profile, onHome, onStart }: {
   return (
     <FieldScreen
       place="laststand"
+      guide="laststand"
       onHome={onHome}
       top={(
         <TeamStrip bg="field" mine field="wavesTeam" members={team.map(({ piece, officer }) => {

@@ -76,7 +76,7 @@ export function RoomList<R extends Row>({ place, profile, busy, say, can, pull, 
   const pages = Math.max(1, Math.ceil(rooms.length / PAGE));
   const at = Math.min(page, pages - 1);
   return (
-    <FieldScreen place={place} onHome={onHome} top={<Count list={list} />}
+    <FieldScreen place={place} guide={place} onHome={onHome} top={<Count list={list} />}
       actions={<button className="btn wide primary" data-action="arenaMake" disabled={!can.ok || isFull(list)} onClick={onMake}><span className="lbl">{t('arena.make')}</span></button>}
       layer={<>
         {say}

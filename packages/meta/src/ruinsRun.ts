@@ -16,7 +16,7 @@ import type { BattleState, OfficerId } from '@samchess/rules';
 import { MERIT_PER_WIN, campEntries, gainMerit, giveCampItems, takeCampItems } from './camp.ts';
 import { grainCap } from './city.ts';
 import { jungwonOpen } from './jungwon.ts';
-import { RUINS, RUINS_IDS, RUINS_SIDE, ruinsBarred, ruinsConfig, ruinsPiece, ruinsScoreParts } from './ruins.ts';
+import { RUINS, RUINS_IDS, RUINS_SIDE, RUINS_STARS, ruinsBarred, ruinsConfig, ruinsPiece, ruinsScoreParts } from './ruins.ts';
 import type { RuinsScoreParts } from './ruins.ts';
 import { S_TUTORIAL_HISTORY, sortieGate } from './tutorial.ts';
 import type { AiBattleState, MetaResult, PlayerProfile, ReasonParams, RuinsBest } from './types.ts';
@@ -24,8 +24,8 @@ import type { AiBattleState, MetaResult, PlayerProfile, ReasonParams, RuinsBest 
 /** 한 판에 드는 군량 — 1인 참가는 언제나 3이다 (12-26 기획자). 전투가 시작될 때 나간다 */
 export const RUINS_GRAIN = 3;
 
-/** 전장의 차례 — 역사 순서 (튜토리얼 목록과 같다) */
-export const RUINS_ORDER: readonly string[] = S_TUTORIAL_HISTORY.filter((id) => RUINS_IDS.includes(id));
+/** 전장의 차례 — 별이 적은 것부터, 별이 같으면 역사 순서 (2026-12-31 기획자) */
+export const RUINS_ORDER: readonly string[] = S_TUTORIAL_HISTORY.filter((id) => RUINS_IDS.includes(id)).sort((a, b) => RUINS_STARS[a]! - RUINS_STARS[b]!);
 
 const no = (reason: string, code: string, params?: ReasonParams): Extract<MetaResult, { ok: false }> =>
   ({ ok: false, reason, code, ...(params ? { params } : {}) });

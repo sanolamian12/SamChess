@@ -14,6 +14,7 @@ import {
   BASICS_TAB, UPGRADE_PICKS, WIRE_GIFT, cardsToLevelUp, guardAdvice, lessonOfficer, FAN_OFFICER_SEATS, GUIDE_BUILDINGS, GUIDE_PLACE, firstRaidWaiting, GRAIN_PACK, HEAL_MS, MAX_CITY_LEVEL, MAX_CITY_LEVEL_NO_EMPEROR, allOfficersMilestone, buildingLevel, buildingValue, canUpgradeCity, grainPackCost, grainPerHour, farmRate,
   SIEGE_HELD_GRAIN, officerLevelCap, poolCap, WAR_ANSWER_MS, sTutorialNews, surplusCost, surplusOf,
   FORGE_GIFT_GOLD, firstForged, researchLesson, forgeOf, forgeResearchMs, academyOf, researchMs, skillsTabOpen, tacticsTabOpen,
+  MERIT_PER_WAVE, WAVES_ABANDON_MS, campPath,
   ROOM_CYCLE_MS, cityGrown, upgradeGrown, hasEmperor, upgradeCost, hospitalRooms, tourGiftWaiting, CITY_TOUR_GIFTS, freeRooms, grainCap, guideRankLevel, isHealing, isInjured, stewardTier,
 } from '@samchess/meta';
 import type { BuildingId } from '@samchess/data';
@@ -21,6 +22,7 @@ import type { DefenseUnseen, GuideChapter, GuideCue, GuideHonor, GuideId, GuideM
 import { OFFICERS, itemById, skillById } from '@samchess/data';
 import { pickOfficerNameById, pickTacticNameById } from '../i18n/story.ts';
 import { itemName } from './itemText.ts';
+import { CONTROL_MS } from '@samchess/rules';
 import type { DefenseStance, PieceType } from '@samchess/rules';
 import { t } from '../i18n/index.ts';
 import type { StringKey } from '../i18n/index.ts';
@@ -191,6 +193,25 @@ export const SPOT_SELECTOR = {
   allMaxLine: '[data-field="topList"] .cty-up-row',
   upgradeOk: '[data-action="upgradeConfirm"]',
   cond: '',
+  // 중원 · 출정록 (2026-12-31) — 중원 메인의 군막 · 옛 전장 자리 · 군막의 두 판과 단추 · 옛 전장의 별과 내 장수
+  campHot: '.city-hot[data-place="camp"]',
+  ruinsHot: '.city-hot[data-place="ruins"]',
+  campSoloPanel: '[data-field="camp-solo"]',
+  campTeamPanel: '[data-field="camp-team"]',
+  campUnitsDoor: '[data-action="campUnits"]',
+  campShopDoor: '[data-action="campShop"]',
+  campSoloBtn: '[data-action="campSolo"]',
+  campTeamBtn: '[data-action="campTeam"]',
+  campBack: '[data-action="campBack"]',
+  campStorageDoor: '[data-action="campStorage"]',
+  ruinsStars: '.ruins-stars',
+  ruinsHero: '[data-action="ruinsHero"]',
+  ruinsGo: '[data-action="ruinsGo"]',
+  wavesBoard: '[data-field="waves"]',
+  wavesGo: '[data-action="wavesGo"]',
+  roomMake: '[data-action="arenaMake"]',
+  passCells: '.pas-list',
+  passHow: '[data-action="passHow"]',
 } as const satisfies Record<GuideCue, string> & Record<string, string>;
 export type GuideSpot = keyof typeof SPOT_SELECTOR;
 
@@ -489,7 +510,64 @@ export function guideLines(id: GuideId, profile: PlayerProfile, opts: GuideLineO
     case 'town.open':
       return [{ text: t('guide.town.open.1'), spot: 'gate' }];
     case 'field.open':
-      return [{ text: t('guide.field.open.1'), spot: 'fieldGate' }];
+      return [{ text: t('guide.field.open.1'), spot: 'fieldGate' }, { text: t('guide.field.open.2'), spot: 'fieldGate' }];
+    // 중원 (2026-12-31 기획자) — 이끄는 마디는 첫 길을 걷는 사람에게만(`campPath`)
+    case 'field.enter':
+      return [
+        { text: t('guide.field.enter.1') }, { text: t('guide.field.enter.2') },
+        ...(campPath(profile) ? go({ text: t('guide.field.enter.3'), spot: 'campHot' }) : []),
+      ];
+    case 'field.free':
+      return [{ text: t('guide.field.free.1') }, { text: t('guide.field.free.2'), spot: 'ruinsHot' }];
+    case 'camp.intro': {
+      const path = campPath(profile);
+      return [
+        { text: t('guide.camp.intro.1') },
+        { text: t('guide.camp.intro.2'), spot: 'campSoloPanel' },
+        // 말풍선을 옮기지 않는다 — 부대 판을 덮어도 제자리 (기획자)
+        { text: t('guide.camp.intro.3'), spot: 'campTeamPanel', home: true },
+        ...(path === 'solo' || path === 'team' ? go({ text: t('guide.camp.intro.4'), spot: 'campUnitsDoor' }) : []),
+      ];
+    }
+    case 'camp.solo': return [{ text: t('guide.camp.solo.1'), spot: 'campSoloBtn' }];
+    case 'camp.team': return [{ text: t('guide.camp.team.1'), spot: 'campTeamBtn', home: true }];
+    case 'camp.ready': return [{ text: t('guide.camp.ready.1'), spot: 'campBack' }];
+    case 'camp.shop':
+      return [{ text: t('guide.camp.shop.1') }, { text: t('guide.camp.shop.2') }, { text: t('guide.camp.shop.3'), spot: 'campStorageDoor' }];
+    case 'camp.merit': return [{ text: t('guide.camp.merit.1'), spot: 'campShopDoor' }];
+    case 'ruins.intro':
+      return [
+        { text: t('guide.ruins.intro.1') },
+        { text: t('guide.ruins.intro.2'), spot: 'ruinsHero' },
+        { text: t('guide.ruins.intro.3'), spot: 'ruinsStars' },
+        ...go({ text: t('guide.ruins.intro.4'), spot: 'ruinsGo' }),
+      ];
+    case 'ruins.lost': return [{ text: t('guide.ruins.lost.1') }, { text: t('guide.ruins.lost.2'), spot: 'ruinsHero', home: true }];
+    case 'ruins.won': return [{ text: t('guide.ruins.won.1') }, { text: t('guide.ruins.won.2'), spot: 'homeBtn' }];
+    case 'waves.intro':
+      return [
+        { text: t('guide.waves.intro.1') }, { text: t('guide.waves.intro.2') },
+        { text: t('guide.waves.intro.3', { n: MERIT_PER_WAVE }), spot: 'wavesBoard' },
+        { text: t('guide.waves.intro.4', { h: WAVES_ABANDON_MS / 3_600_000 }), spot: 'wavesGo' },
+      ];
+    case 'arena.intro':
+      return [
+        { text: t('guide.arena.intro.1') }, { text: t('guide.arena.intro.2') }, { text: t('guide.arena.intro.3') },
+        { text: t('guide.arena.intro.4'), spot: 'roomMake' },
+      ];
+    case 'rally.intro':
+      return [
+        { text: t('guide.rally.intro.1') }, { text: t('guide.rally.intro.2') },
+        { text: t('guide.rally.intro.3', { s: CONTROL_MS / 1000 }) },
+        { text: t('guide.rally.intro.4'), spot: 'roomMake' },
+      ];
+    // 출정록을 처음 열었을 때 (2026-12-31)
+    case 'pass.intro':
+      return [
+        { text: t('guide.pass.intro.1') },
+        { text: t('guide.pass.intro.2'), spot: 'passCells', home: true },
+        { text: t('guide.pass.intro.3'), spot: 'passHow' },
+      ];
     case 'town.enter': {
       // 지은 건물만 이어 적고 그 자리를 빛낸다. 하나도 없을 수는 없다(산 너머는 지어야 열린다)
       const built = GUIDE_BUILDINGS.filter((b) => buildingLevel(profile, b) > 0);
@@ -1029,7 +1107,7 @@ export const GUIDE_HOLD: Partial<Record<GuideId, string>> = {
   'officers.level': '#frame .ofcard',
   // 우편함을 열어 둔 채 다음 말이 서지 않게
   'level.gift': '#frame [data-modal="mail"]', 'main.level': '#frame [data-modal="mail"]', 'city.giftGo': '#frame [data-modal="mail"]',
-  'wire.gift': '#frame [data-modal="mail"]',
+  'wire.gift': '#frame [data-modal="mail"]', 'field.open': '#frame [data-modal="mail"]',
   'main.craft': '#frame [data-modal="mail"]', 'forge.first': '#frame .cel-back', 'academy.nobody': '#frame .cel-back', 'officers.research': '#frame .ofcard',
 };
 
@@ -1044,8 +1122,8 @@ export const GUIDE_ABOVE: ReadonlySet<GuideId> = new Set<GuideId>([
 /** **팝업을 안 기다리는 안내** — 선전포고는 답할 시간이 흐르고 있고, 둘째는 그 판(`warInbox`) 안을 가리킨다. 앞사람의 말만 기다린다 */
 export const GUIDE_NOW: ReadonlySet<GuideId> = new Set<GuideId>(['war.call', 'war.inbox']);
 
-/** **왼쪽(대자보 자리)에 서는 안내** — 사람이 늘 서는 오른쪽 아래가 [중원으로]의 자리라, 그것을 가리킬 때만 비켜 선다 (2026-12-27 기획자) */
-export const GUIDE_LEFT: ReadonlySet<GuideId> = new Set<GuideId>(['field.open']);
+/** **왼쪽(대자보 자리)에 서는 안내** — 사람이 늘 서는 오른쪽 아래가 [중원으로]와 군막 · 옛 전장의 자리라, 그것을 가리킬 때만 비켜 선다 (2026-12-27 기획자) */
+export const GUIDE_LEFT: ReadonlySet<GuideId> = new Set<GuideId>(['field.open', 'field.enter', 'field.free']);
 
 /** [사용 안내] 목록의 제목 */
 /**
@@ -1061,7 +1139,7 @@ export type GuideSpeaker = 'steward' | 'army' | 'school' | 'farm' | 'doctor' | '
  * 갈래로 바꿨다 — 병영 갈래(병영 · 튜토리얼 목록 · 부대 관리 · 첫 편성 · 출정 · 첫 결과)에 안내를 더하면 저절로 무관이 선다.
  */
 const CHAPTER_SPEAKER: Partial<Record<GuideChapter, GuideSpeaker>> = {
-  barracks: 'army', academy: 'school', farm: 'farm', hospital: 'doctor', forge: 'blacksmith',
+  barracks: 'army', academy: 'school', farm: 'farm', hospital: 'doctor', forge: 'blacksmith', field: 'army',
 };
 
 export const guideSpeaker = (id: GuideId | undefined): GuideSpeaker =>
@@ -1089,10 +1167,10 @@ export const guideTopicTitle = (topic: GuideMainTopic): string => t(`guide.topic
  * 건물은 기획자가 정한 색, 메인 화면은 여덟 갈래가 여덟 색을 하나씩 나눠 갖는다.
  */
 export const GUIDE_STROKE: Record<Exclude<GuideChapter, 'main'> | GuideMainTopic, number> = {
-  palace: 8, barracks: 2, market: 1, board: 4, academy: 6, farm: 5, hospital: 3, forge: 7,
+  palace: 8, barracks: 2, market: 1, board: 4, academy: 6, farm: 5, hospital: 3, forge: 7, field: 4,
   intro: 5, tour: 1, ready: 2, rank1: 3, rank2: 7, rank3: 6, town: 4, emperor: 8,
   // 색이 여덟뿐이라 「천하의 장수」는 황제와 같은 색이다 — 둘 다 메인의 큰 소식이다
-  roster: 8, injury: 3, defense: 2,
+  roster: 8, injury: 3, defense: 2, pass: 1,
 };
 export const guideStrokeUrl = (key: keyof typeof GUIDE_STROKE): string => `ui/era-stroke-b-${GUIDE_STROKE[key]}.png`;
 
