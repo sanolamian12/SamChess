@@ -46,9 +46,9 @@ const self = { kind: 'self' };
 
 /** 월드컵 해가 스포츠의 1 · 2단 자리에 갈아 끼우는 둘 — 3 · 4단은 올림픽 해와 함께 쓴다 */
 const WORLD_CUP: readonly [Row, Row] = [
-  ['goalkeeper-gloves', '골키퍼 장갑', 'tool', '자신 1일간 받는 데미지 반감', '오늘 하루는 무엇이 날아와도 손끝에 걸린다. 창도 공이라고 생각하면 편하다.',
+  ['goalkeeper-gloves', '골키퍼 장갑', 'tool', '자신 1일간 받는 데미지 반감', '오늘 하루는 무엇이 날아와도 손끝에 걸린다.',
     [{ t: 'applyStatus', target: self, status: 'itemIncomingHalf', duration: 90 }]],
-  ['football', '축구공', 'tool', '상하좌우 4칸 줄 위의 적 1명 공격 · 결정타 100%', '감아 찰 것도 없다. 룩처럼 곧게 날아가 골대 대신 머리를 맞힌다.',
+  ['football', '축구공', 'tool', '상하좌우 4칸 줄 위의 적 1명 공격 · 결정타 100%', '총알슛처럼 곧게 날아가 상대 머리를 맞힌다.',
     [{ t: 'strike', target: { kind: 'enemyOne', lines: { dirs: 4, length: 4, blocked: true } }, critical: true }]],
 ];
 

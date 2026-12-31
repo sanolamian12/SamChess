@@ -421,8 +421,8 @@ details{margin:.6rem 0}details summary{cursor:pointer}
 <tr><td class="c">2 · 3금 <span class="b new">2차</span></td><td>야구공</td><td>Rock의 한 번 이동 범위(상하좌우 4칸 줄)와 같은 반경의 적 1명 공격 · 결정타 100% <span class="b bad">엔진</span></td><td>직구. 룩처럼 곧게 날아가 반드시 머리에 맞는다.</td><td><code>{t:'strike', target:{kind:'enemyOne', lines:{dirs:4,length:4,blocked:true}}, critical:true}</code></td></tr>
 <tr><td class="c">3 · 5금 <span class="b new">2차</span></td><td>옐로카드</td><td>8방향 적 1명 WT +150 <span class="b warn">밸런스</span></td><td>「경고! 하루 출전 정지.」</td><td><code>{t:'modifyWt', target:{kind:'enemyOne',withinRadius:1}, delta:150, turns:1}</code></td></tr>
 <tr><td class="c">4 · 8금 <span class="b new">2차</span></td><td>응원봉</td><td>8방향 아군 1명 3일간 피격 시 반격</td><td>사흘 내내 응원받는 장수는 맞으면 꼭 돌려준다.</td><td><code>{t:'applyStatus', target:{kind:'allyOne',withinRadius:1}, status:'itemCounter', duration:290}</code></td></tr>
-<tr class="fix"><td rowspan="2"><b>스포츠 — 월드컵 해</b> <span class="b new">12-31</span><br><span class="small">2030 · 2034 … 5 · 8금은 옐로카드 · 응원봉 그대로</span></td><td class="c">1 · 1금</td><td>골키퍼 장갑</td><td>자신이 1일간 받는 데미지 반감</td><td class="small">해설은 코드(<code>seasonItems.ts</code>)에 — 기획자 확인 전</td><td><code>{t:'applyStatus', target:{kind:'self'}, status:'itemIncomingHalf', duration:90}</code></td></tr>
-<tr class="fix"><td class="c">2 · 3금</td><td>축구공</td><td>야구공과 같다</td><td class="small">위와 같음</td><td><span class="small">야구공의 효과 그대로</span></td></tr>
+<tr class="fix"><td rowspan="2"><b>스포츠 — 월드컵 해</b> <span class="b new">12-31</span><br><span class="small">2030 · 2034 … 5 · 8금은 옐로카드 · 응원봉 그대로</span></td><td class="c">1 · 1금</td><td>골키퍼 장갑</td><td>자신이 1일간 받는 데미지 반감</td><td>오늘 하루는 무엇이 날아와도 손끝에 걸린다.</td><td><code>{t:'applyStatus', target:{kind:'self'}, status:'itemIncomingHalf', duration:90}</code></td></tr>
+<tr class="fix"><td class="c">2 · 3금</td><td>축구공</td><td>야구공과 같다</td><td>총알슛처럼 곧게 날아가 상대 머리를 맞힌다.</td><td><span class="small">야구공의 효과 그대로</span></td></tr>
 </tbody></table>
 
 <h3>6-2. 엔진에 새로 넣을 것 · 세기를 재 볼 것 <small>⑥ 구현 세션 몫</small></h3>
