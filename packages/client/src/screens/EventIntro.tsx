@@ -4,8 +4,8 @@
  * 시대 쪽의 장수 셋은 그 시즌의 S급 보상 셋(유료 12 · 끝 칸 · 유료 17)이라 시즌마다 바뀐다 — 글은 장수마다 한 줄(`intro.hero.{id}`)이다.
  * 갈래 쪽은 수묵 지도 위에 글을 얹는다. 글이 없는 쪽은 `introReady()`가 거짓이라 운영에서는 단추가 안 서고 개발에서는 「준비 중」이 선다.
  */
-import { COLLECTIONS, SKIN_IDS } from '@samchess/data';
-import type { SkinId } from '@samchess/data';
+import { COLLECTIONS, SEASON_EDITIONS } from '@samchess/data';
+import type { SeasonEdition } from '@samchess/data';
 import { seasonsOfYear } from '@samchess/meta';
 import type { EraNo, Season } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
@@ -15,11 +15,6 @@ import { OfficerStand } from './OfficerArt.tsx';
 import { eraArt, seasonHeroes } from './SeasonArt.tsx';
 
 export const ERAS: readonly EraNo[] = [1, 2, 3, 4, 5, 6, 7];
-/** 소개가 있는 갈래 — 그리스 · 페르시아(`hellas`)는 아직 시즌 표에 없다(⑥-6이 `SKIN_IDS`에 넣으면 이 유니언과 아래 덧붙임을 걷는다) */
-export type IntroSkin = SkinId | 'hellas' | 'sports2';
-export const SKINS: readonly IntroSkin[] = [...new Set<IntroSkin>([...SKIN_IDS, 'sports2', 'hellas'])];
-/** 스포츠 대회는 한 갈래를 두 대회 해가 함께 쓴다(2026-12-31 기획자) — 올림픽 해는 `sports`, 월드컵 해(2030 · 2034 …)는 축구 그림 · 글 `sports2` */
-export const introSkinOf = (s: Pick<Season, 'skin' | 'year'>): IntroSkin => (s.skin === 'sports' && s.year % 4 === 2 ? 'sports2' : s.skin);
 /** 그림이 아직 안 온 갈래 — 깨진 그림 표시 대신 빈 자리로 둔다 */
 const blank = (e: React.SyntheticEvent<HTMLImageElement>): void => { e.currentTarget.style.visibility = 'hidden'; };
 
@@ -34,7 +29,7 @@ const ERA_SCENES: Record<EraNo, readonly [string, string]> = {
   7: ['ga-jeong', 'gong-seong-gye'],
 };
 
-export type Intro = { page: 'era'; era: EraNo } | { page: 'skin'; skin: IntroSkin };
+export type Intro = { page: 'era'; era: EraNo } | { page: 'skin'; skin: SeasonEdition };
 /** 없는 문구는 키가 그대로 온다 */
 const hasText = (key: string): boolean => t(key as StringKey) !== key;
 export const introReady = (i: Intro): boolean => hasText(i.page === 'era' ? `intro.era.${i.era}` : `intro.skin.${i.skin}`);
@@ -46,7 +41,7 @@ function seasonOfEra(from: Season, era: EraNo): Season {
 }
 
 /** 그 갈래의 때 — 평행 삼국의 넷만. 시대 쪽의 연도와 같은 자리(간판 밑, 삽화 위)에 선다 (2026-12-31 기획자) */
-const SKIN_YEARS: Partial<Record<IntroSkin, string>> = {
+const SKIN_YEARS: Partial<Record<SeasonEdition, string>> = {
   hellas: 'BC 499 ~ 386', samguk: 'BC 57 ~ AD 676', britain: 'AD 1639 ~ 1651', sengoku: 'AD 1467 ~ 1603',
 };
 
@@ -78,7 +73,7 @@ export function EraIntro({ season, era }: { season: Season; era: EraNo }): React
   );
 }
 
-export function SkinIntro({ skin }: { skin: IntroSkin }): React.JSX.Element {
+export function SkinIntro({ skin }: { skin: SeasonEdition }): React.JSX.Element {
   if (!introReady({ page: 'skin', skin })) return <Pending />;
   // 스포츠 대회는 그해의 대회가 정해지면 적는다 (2026-12-31 기획자) — 그때까지 운영에서는 소개글만 선다
   const points = (['a', 'b', 'c'] as const).filter((k) => hasText(`intro.skin.${skin}.${k}`));

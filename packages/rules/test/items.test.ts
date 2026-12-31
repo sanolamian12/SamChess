@@ -471,6 +471,53 @@ test('야구공 — 네 칸 줄 위의 적 · 앞이 막히면 못 던진다 · 
   assert.ok(hit?.e === 'attacked' && hit.critical);
 });
 
+test('★ 불사대 — 둘레 아군 전원이 사흘 동안 하루 한 번 HP +3, 세 번으로 끝', () => {
+  let s = structuredClone(apply(giveControl(fight('immortals'), U('P1-King')), 'P1', { t: 'useItem' }).state);
+  const king = U('P1-King'), rock = U('P1-Rock'), pawn = U('P1-Pawn');
+  assert.deepEqual([king, rock, pawn, U('P2-King')].map((u) => hasStatus(s.units[u]!, 'regen')), [true, true, false, false]);
+  const from = s.time;
+  for (const u of Object.values(s.units)) { u.maxHp = 100; u.hp = 50; u.wt = 1000; }
+  s.units[rock]!.hp = 99;                                      // 최대치를 안 넘는다
+  s.units[U('P2-Queen')]!.wt = 89;
+  s = apply(s, 'P1', { t: 'endTurn' }).state;
+  const ticks: number[] = [];
+  let last = 50;
+  while (s.time < from + 400) {
+    s = structuredClone(s);
+    s.units[U('P2-Queen')]!.wt = 1;                            // 눈금마다 멈춰 본다
+    for (const u of [king, rock, pawn, U('P2-King'), U('P2-Bishop')]) s.units[u]!.wt = 1000;
+    s = apply(advanceTime(s).state, 'P2', { t: 'endTurn' }).state;
+    const hp = s.units[king]!.hp;
+    if (hp !== last) { ticks.push(s.time - from); assert.equal(hp, last + 3); last = hp; }
+  }
+  // 차례가 끝날 때마다 시간이 1 흘러 눈금을 한 칸 넘겨 볼 수 있다
+  assert.deepEqual(ticks.map((t) => [Math.floor(t / 90), t % 90 <= 1]), [[1, true], [2, true], [3, true]], ticks.join());
+  assert.equal(s.units[rock]!.hp, 100);
+  assert.equal(s.units[pawn]!.hp, 50);
+  assert.equal(hasStatus(s.units[king]!, 'regen'), false, '290에 풀린다');
+});
+
+test('매일 회복은 같은 시각의 지속 피해보다 늦다 — 죽을 장수를 살리지 않는다', () => {
+  let s = structuredClone(apply(giveControl(fight('immortals'), U('P1-King')), 'P1', { t: 'useItem' }).state);
+  const rock = s.units[U('P1-Rock')]!;
+  rock.hp = 1;
+  rock.statuses.push({ status: 'dot', magnitude: 1, period: 90, lastTickedAt: s.time });
+  s = apply(s, 'P1', { t: 'endTurn' }).state;
+  s = structuredClone(s);
+  for (const u of Object.values(s.units)) u.wt = 95;
+  s = advanceTime(s).state;
+  assert.equal(s.units[U('P1-Rock')]!.alive, false);
+});
+
+test('골키퍼 장갑 — 하루 동안 받는 피해 반감 · 고갯길의 방진 — 둘레 아군 전원 이틀 반격', () => {
+  const glove = apply(giveControl(fight('goalkeeper-gloves'), U('P1-King')), 'P1', { t: 'useItem' }).state;
+  assert.equal(findStatus(glove.units[U('P1-King')]!, 'itemIncomingHalf')?.expiresAt, glove.time + 90);
+  assert.equal(hasStatus(glove.units[U('P1-Rock')]!, 'itemIncomingHalf'), false);
+  const wall = apply(giveControl(fight('pass-phalanx'), U('P1-King')), 'P1', { t: 'useItem' }).state;
+  for (const u of ['P1-King', 'P1-Rock']) assert.equal(findStatus(wall.units[U(u)]!, 'itemCounter')?.expiresAt, wall.time + 190, u);
+  assert.equal(hasStatus(wall.units[U('P1-Pawn')]!, 'itemCounter'), false);
+});
+
 test('백파이프 — 둘레의 적 전원만 늦춘다', () => {
   const s = apply(giveControl(fight('bagpipes'), U('P1-King')), 'P1', { t: 'useItem' }).state;
   assert.deepEqual(s.units[U('P2-King')]!.wtModifiers, [{ delta: 15, turnsLeft: 1 }]);

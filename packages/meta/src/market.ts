@@ -25,7 +25,7 @@
  * 장수 하나는 아이템 하나만 든다 — 가르는 자리는 `heldFor()` 하나이고 `toRosterEntries()`가 그것만 부른다.
  */
 
-import { ALL_ITEMS, itemById, marketItemsForMarket, seasonItemById } from '@samchess/data';
+import { ALL_ITEMS, itemById, marketItemsForMarket, seasonItemsOf } from '@samchess/data';
 import type { ItemData } from '@samchess/data';
 import type { InjuryHit, OfficerId } from '@samchess/rules';
 import { buildingLevel } from './city.ts';
@@ -98,7 +98,8 @@ export function canBuyMarketItem(
     }
   } else if (def.source === 'season') {
     // 시즌 아이템은 장터 레벨이 아니라 **지금 열린 시즌**이 연다 (2026-12-26, `season.ts`)
-    if (seasonAt(nowMs)?.skin !== seasonItemById.get(item)?.season) {
+    const season = seasonAt(nowMs);
+    if (!season || !seasonItemsOf(season.edition).some((x) => x.id === item)) {
       return fail(`지금 시즌에 파는 아이템이 아닙니다 — ${def.name}`, 'market.notSeason');
     }
   } else if (def.unlockLevel > lv) {
@@ -139,9 +140,9 @@ export const putInStore = (profile: PlayerProfile, item: string, nowMs: number):
 
 /** 지금 장터에서 파는 시즌 아이템 — 단 차례. 쉼이거나 장터가 없으면 비어 있다. 하루 첫 승리 후보(`shelfOf`)에는 안 든다 */
 export function seasonShelf(profile: PlayerProfile, nowMs: number): ItemData[] {
-  const skin = seasonAt(nowMs)?.skin;
-  if (!skin || marketLevel(profile) < MARKET_ITEM_MIN_LEVEL) return [];
-  return [...seasonItemById.values()].filter((x) => x.season === skin);
+  const season = seasonAt(nowMs);
+  if (!season || marketLevel(profile) < MARKET_ITEM_MIN_LEVEL) return [];
+  return [...seasonItemsOf(season.edition)];
 }
 
 // ── 한 번에 여럿 사기 — 장바구니 (2026-09-24, pptx 82·83쪽) ──────────────

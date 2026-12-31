@@ -7,12 +7,13 @@
  * **금화 · 녹봉 · 스타트업 패키지는 싣지 않는다.**
  */
 import { useState } from 'react';
+import { SEASON_EDITIONS } from '@samchess/data';
 import { eventCardKey } from '@samchess/meta';
 import type { EventCard } from '@samchess/meta';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { pickOfficerNameById } from '../i18n/story.ts';
-import { ERAS, EraIntro, SKINS, SkinIntro, introReady, introSkinOf } from './EventIntro.tsx';
+import { ERAS, EraIntro, SkinIntro, introReady } from './EventIntro.tsx';
 import type { Intro } from './EventIntro.tsx';
 import { PageArrow } from './PageArrow.tsx';
 import { SeasonPreview, eraArt, eventTitleArt } from './SeasonArt.tsx';
@@ -47,13 +48,13 @@ export function EventModal({ cards, nowMs, onPass, onClose }: {
   const [side, setSide] = useState<Intro | null>(null);
   const cur = Math.min(page, cards.length - 1);
   const { kind, season } = cards[cur]!;
-  const left: Intro = { page: 'era', era: season.era }, right: Intro = { page: 'skin', skin: introSkinOf(season) };
+  const left: Intro = { page: 'era', era: season.era }, right: Intro = { page: 'skin', skin: season.edition };
   // 글이 없는 쪽 — 운영에서는 단추가 안 서고, 개발에서는 「준비 중」이 선다
   const open = (i: Intro): boolean => DEV || introReady(i);
   const prev = side === null ? (open(left) ? left : undefined) : side.page === 'skin' ? null : undefined;
   const next = side === null ? (open(right) ? right : undefined) : side.page === 'era' ? null : undefined;
   const nameOf = (i: Intro | null): string => (i === null ? t(`event.kind.${kind}`) : i.page === 'era' ? eraName(i) : skinName({ skin: i.skin === 'sports2' ? 'sports' : i.skin }));
-  const flip = (by: number): void => setSide(side!.page === 'era' ? { page: 'era', era: step(ERAS, side!.era, by) } : { page: 'skin', skin: step(SKINS, side!.skin, by) });
+  const flip = (by: number): void => setSide(side!.page === 'era' ? { page: 'era', era: step(ERAS, side!.era, by) } : { page: 'skin', skin: step(SEASON_EDITIONS, side!.skin, by) });
   const sign = nameOf(side ?? right);
   const signFit = useFitText<HTMLElement>(`${lang}/${sign}`);
   // 단추가 아닌 곳은 어디를 눌러도 닫힌다 (2026-12-31 기획자)

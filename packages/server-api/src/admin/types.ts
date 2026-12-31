@@ -313,6 +313,8 @@ export interface AdminSeason {
   roster: EraRoster;
   /** 끝 칸(유료 20)의 장수 */
   finale: OfficerId;
+  /** 그 시즌의 아이템 넷(id) — 1 → 4단. 화면이 갈래로 찾지 않는다(월드컵 해의 스포츠는 앞 둘이 다르다) */
+  items: readonly string[];
   /** 칸 1 ~ 20 — 닿는 점수 · 무료 · 유료 */
   slots: { points: number; free: PassReward; paid: PassReward }[];
 }

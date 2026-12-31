@@ -187,7 +187,7 @@ export function claimPass(
     }
     case 'materials': next = { ...next, materials: next.materials + reward.count }; break;
     case 'wire': next = { ...next, raidWire: (next.raidWire ?? 0) + reward.count }; break;
-    case 'seasonItem': got.item = seasonItemOf(season.skin, reward.tier).id; break;
+    case 'seasonItem': got.item = seasonItemOf(season.edition, reward.tier).id; break;
     case 'battleItem': got.item = reward.item; break;
     case 'officer': next = gainCard(next, reward.officer, 1, nowMs); break;
   }
@@ -248,7 +248,7 @@ export function closePass(profile: PlayerProfile, nowMs: number): { profile: Pla
       case 'materials': case 'wire': count[r.kind] += r.count; break;
       case 'officer': officers.push({ kind: 'cards', officer: r.officer, delta: 1 }); break;
       case 'seasonItem': case 'battleItem': {
-        const id = r.kind === 'battleItem' ? r.item : seasonItemOf(season.skin, r.tier).id;
+        const id = r.kind === 'battleItem' ? r.item : seasonItemOf(season.edition, r.tier).id;
         held.set(id, (held.get(id) ?? 0) + 1);
       }
     }

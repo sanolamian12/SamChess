@@ -9,7 +9,7 @@ export type TickKind = 'heal' | 'hurt' | 'fire' | 'wire';
  * 최대 HP 비율로 깎는 것(화소연영)은 불, 정해진 양(식소사번 · 질병 · 탈진)은 즉사 아이콘. 둘 다 걸려 있으면 양으로 가른다.
  */
 export function tickKind(state: BattleState, ev: Extract<BattleEvent, { e: 'hpChanged' }>): TickKind | null {
-  if (ev.reason === 'terrain:holy') return ev.delta > 0 ? 'heal' : null;
+  if (ev.reason === 'terrain:holy' || ev.reason === 'regen') return ev.delta > 0 ? 'heal' : null;
   if (ev.reason === 'terrain:fire') return 'fire';
   if (ev.reason === 'wire') return 'wire';           // 도적단 판의 철조망(2026-12-14, 엔진의 `crossWire`)
   if (ev.reason !== 'dot') return null;

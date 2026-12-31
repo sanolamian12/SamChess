@@ -266,6 +266,11 @@ export function describeEvents(state: BattleState, events: readonly BattleEvent[
           push(t('log.wired', { who: subj(name(ev.unit)), amount: Math.abs(ev.delta) }), 'bad');
           break;
         }
+        // 불사대도 제 문장이다 — 「매일 회복」에는 「으로」가 붙는다(2026-12-31)
+        if (ev.reason === 'regen') {
+          push(t('log.regen', { who: subj(name(ev.unit)), amount: ev.delta }), 'good');
+          break;
+        }
         const reason = reasonLabel(ev.reason);
         if (!reason) break;
         const vars = { who: subj(name(ev.unit)), reason, amount: Math.abs(ev.delta) };

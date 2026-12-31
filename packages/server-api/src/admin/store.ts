@@ -8,6 +8,7 @@
 import { withCheckout } from '../checkout.ts';
 import { pool } from '../db.ts';
 import type { PoolClient } from 'pg';
+import { seasonItemsOf } from '@samchess/data';
 import { CityNameTakenError, mutateProfile, syncAtServer } from '../profileStore.ts';
 import {
   ERA_ROSTERS, PASS_POINTS, PASS_SLOTS, SEASON_TUNING, gameDay, nextSeason, passReached, passRewardOf, passSlotPoints, seasonAt, seasonById,
@@ -215,6 +216,7 @@ function passStatus(p: PlayerProfile, now: number): AdminPassStatus {
 
 const adminSeason = (s: Season): AdminSeason => ({
   id: s.id, skin: s.skin, era: s.era, openAt: s.openAt, closeAt: s.closeAt, days: s.days, finale: s.finale, roster: ERA_ROSTERS[s.era],
+  items: seasonItemsOf(s.edition).map((x) => x.id),
   slots: Array.from({ length: PASS_SLOTS }, (_, i) => ({
     points: passSlotPoints(s, i + 1), free: passRewardOf(s, i + 1, 'free'), paid: passRewardOf(s, i + 1, 'paid'),
   })),

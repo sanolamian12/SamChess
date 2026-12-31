@@ -241,6 +241,8 @@ export type StatusId =
   | 'itemZeroMp'
   /** 육도삼략 — 피격 시 반격(확률 없이). 읽는 자리는 `resolveAttack`의 반격 */
   | 'itemCounter'
+  /** 불사대(시즌 아이템, 2026-12-31) — `period`마다 HP가 `magnitude`만큼 찬다(`dot`의 짝). 읽는 자리는 `collectTicks` · `applyTick` */
+  | 'regen'
   | 'bitterPartner'        // 고육지책(짝 쪽) — 주유에게 맞으면 1일 동안 크리 100% · 적의 공격 대상 안 됨. sourceUnit = 주유
   /**
    * 영웅론(조조) — **게임이 끝날 때까지** 고유기술을 쓸 수 없다 (2026-09-25).
@@ -301,6 +303,7 @@ export const STATUS_META: Readonly<Record<StatusId, {
   itemIncomingHalf: { kind: 'buff', label: '받는 피해 반감', desc: '받는 데미지가 절반이 된다. 다른 반감과 겹친다.' },
   itemZeroMp: { kind: 'buff', label: '책략 MP 0', desc: '책략을 MP 소모 없이 시전한다.' },
   itemCounter: { kind: 'buff', label: '반격', desc: '공격을 받으면 반드시 반격한다.' },
+  regen: { kind: 'buff', label: '매일 회복', desc: '하루에 한 번 HP가 찬다.' },
 };
 
 export type Effect =
@@ -308,7 +311,7 @@ export type Effect =
    * 상태이상 부여.
    * - `duration` 미지정 = 해제 전까지 영구 (탈진·질병)
    * - `charges` 지정 = N회 소모형 (증폭·반감)
-   * - `period` 지정 = DoT 정산 주기
+   * - `period` 지정 = 정산 주기 (`dot` · `regen`)
    */
   | { t: 'applyStatus'; target: TargetSpec; status: StatusId; duration?: Time; magnitude?: number; magnitudePct?: number; charges?: number; period?: Time; cleansable?: boolean }
   /** 상태이상 해제. 「결계」가 탈진·질병(dot)을 푸는 데 쓴다. `cleansable: false`인 것은 남는다. */

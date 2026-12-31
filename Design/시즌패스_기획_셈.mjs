@@ -23,7 +23,7 @@ const byId = new Map(OFFICERS.map((o) => [o.id, o]));
 // ════════════════════════════════════════════════════════════════
 // 1. 시즌 · 시대 명단 — 문서 §2 · §3의 표와 같아야 한다
 //    기획자 12-25 5차: 한 해 일곱 자리 = 오늘의 날 넷(해마다 같은 날) + 평행 삼국 셋(봄 · 초여름 · 가을).
-//    수능 · 근로자의 날은 뺐다. 스포츠는 큰 대회가 있는 해에만 그해 여름휴가 자리를 대신한다.
+//    수능 · 근로자의 날은 뺐다. 여름 자리(4)만 네 해 주기로 갈린다(12-31 기획자 — SUMMER).
 //    시대 일곱 × 자리 일곱이라 그냥 이으면 해마다 같은 짝이 된다 → 해마다 한 칸 민다(eraAt)
 // ════════════════════════════════════════════════════════════════
 const D = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
@@ -31,20 +31,22 @@ const SEASONS = [ // 한 해의 자리 일곱 — 달력 차례. open/close는 �
   { slot: 1, mon: '2월', skin: '밸런타인 · 화이트데이', strand: '날', open: (y) => D(y, 2, 14), close: (y) => D(y, 3, 14) },
   { slot: 2, mon: '4월', skin: '평행 삼국 — 한국 삼국(고구려 · 백제 · 신라)', strand: '역사', open: (y) => D(y, 4, 4), close: (y) => D(y, 5, 1) },
   { slot: 3, mon: '5월', skin: '평행 삼국 — 세 왕국 전쟁(잉글랜드 · 스코틀랜드 · 아일랜드)', strand: '역사', open: (y) => D(y, 5, 23), close: (y) => D(y, 6, 19) },
-  { slot: 4, mon: '7월', skin: '여름휴가', strand: '날', open: (y) => D(y, 7, 11), close: (y) => D(y, 8, 7) },
+  { slot: 4, mon: '7월' }, // 해마다 다르다 — SUMMER
   { slot: 5, mon: '9월', skin: '한가위 · 한복', strand: '날', open: (y) => D(y, 9, 5), close: (y) => D(y, 10, 3) },
   { slot: 6, mon: '10월', skin: '평행 삼국 — 전국 세 영걸(오다 · 도요토미 · 도쿠가와)', strand: '역사', open: (y) => D(y, 10, 18), close: (y) => D(y, 11, 14) },
   { slot: 7, mon: '12월', skin: '크리스마스 · 연말연시', strand: '날', open: (y) => D(y, 12, 6), close: (y) => D(y + 1, 1, 2) },
 ];
-/** 큰 대회가 있는 해 — 그해 여름휴가 자리(4)를 스포츠가 대신하고 날짜를 대회에 맞춘다(5차 물음 5). 2030은 대회 날짜가 굳으면 다시 본다 */
-const SPORTS_YEARS = {
-  2028: { why: '유로 2028(6 ~ 7월) · LA 올림픽(7/14 ~ 7/30)', open: D(2028, 7, 4), close: D(2028, 7, 31) },
-  2030: { why: '월드컵 2030(6 ~ 7월, 스페인 · 포르투갈 · 모로코)', open: D(2030, 7, 4), close: D(2030, 7, 31) },
+/** 여름 자리의 네 해 주기(12-31 기획자 최종) — 해 ÷ 4의 나머지. 대회 날짜가 굳어 어긋나면(2032 올림픽 · 2034 월드컵) 그해를 다시 본다 */
+const JULY = { open: (y) => D(y, 7, 11), close: (y) => D(y, 8, 7) }, GAMES = { strand: '대회', open: (y) => D(y, 7, 4), close: (y) => D(y, 7, 31) };
+const SUMMER = {
+  3: { id: 'hellas', mark: '그리스·페르시아', skin: '평행 삼국 — 그리스 · 페르시아(페르시아 · 스파르타 · 아테네)', strand: '역사', ...JULY },
+  0: { id: 'sports', mark: '스포츠·올림픽', skin: '스포츠 — 하계 올림픽 해', ...GAMES },
+  1: { id: 'summer', mark: '여름휴가', skin: '여름휴가', strand: '날', ...JULY },
+  2: { id: 'sports', mark: '스포츠·월드컵', skin: '스포츠 — 월드컵 해', ...GAMES },
 };
 function seasonAt(year, slot) {
   const s = SEASONS[slot - 1];
-  const sp = slot === 4 && SPORTS_YEARS[year];
-  return sp ? { ...s, skin: '스포츠 — 특별 대회', strand: '대회', open: () => sp.open, close: () => sp.close } : s;
+  return slot === 4 ? { ...s, ...SUMMER[year % 4] } : s;
 }
 const LAUNCH = { year: 2027, slot: 2, era: 3 }; // 2027-02-24 출시 → 첫 시즌은 2027-04-04 ③ 관도 × 한국 삼국(출시 뒤 5주 반은 예고). 2027 밸런타인은 출시 전이라 없다
 /** 그 해 그 자리의 시대 — 해마다 한 칸 민다: (자리 + 해 − 출시 해 + 1) mod 7 + 1. 출시 전이면 0 */
@@ -197,7 +199,7 @@ console.log(`명단 사람 수 ${total} (겹침 없음 — 셈이 확인) · S�
 
 console.log('\n── 1-2. 달력 — 시즌 날짜 · 앞의 쉼(2주 이상이어야 한다) ──');
 const day = 864e5, fmt = (t) => `${t.getUTCMonth() + 1}/${t.getUTCDate()}`;
-for (let y = LAUNCH.year; y < LAUNCH.year + 8; y++) {
+for (let y = LAUNCH.year; y <= 2040; y++) {
   let prevClose = SEASONS[6].close(y - 1);
   const row = [];
   for (const x of SEASONS) {
@@ -206,7 +208,7 @@ for (let y = LAUNCH.year; y < LAUNCH.year + 8; y++) {
     if (gap < 14) throw new Error(`${y} 자리 ${x.slot}의 앞 쉼이 ${gap}일 — 2주가 안 된다`);
     prevClose = c;
     const e = eraAt(y, x.slot);
-    row.push(`${s.strand === '대회' ? '[스포츠] ' : ''}${fmt(o)}~${fmt(c)}(${len}일·쉼${gap}${e ? '·' + e : ''})`);
+    row.push(`${s.mark ? `[${s.mark}] ` : ''}${fmt(o)}~${fmt(c)}(${len}일·쉼${gap}${e ? '·' + e : ''})`);
   }
   console.log(`${y} | ${row.join(' ')}`);
 }

@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { SEASON_ITEMS } from '@samchess/data';
+import { SEASON_ITEMS, seasonItemsOf } from '@samchess/data';
 import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, freshPass, markGuideSeen, passSlotPoints, seasonById } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
@@ -26,6 +26,8 @@ const headers = { apikey: SECRET, Authorization: `Bearer ${SECRET}`, 'Content-Ty
 const dev = (await (await fetch(`${API}/season/dev`)).json()) as { test: { id: string } | null };
 const ID = dev.test?.id ?? fail('게임 API에 SAMCHESS_DEV_SEASON이 없다');
 const S = seasonById(ID)!;
+/** 장터의 시즌 쪽 — 그 시즌의 첫째와 마지막(가장 비싼) 아이템으로 짚는다 */
+const ITEMS_NOW = seasonItemsOf(S.edition), FIRST = ITEMS_NOW[0]!.id, LAST = ITEMS_NOW[3]!.id;
 
 const email = `pass-ux-${randomUUID()}@samchess.test`, password = randomUUID();
 const made = await fetch(`${URL_}/auth/v1/admin/users`, { method: 'POST', headers, body: JSON.stringify({ email, password, email_confirm: true }) });
@@ -159,20 +161,20 @@ try {
   await page.click('[data-place="market"]', { force: true });
   await page.click('[data-action="openItems"]');
   await page.waitForSelector('.mkt-item-cards');
-  for (let i = 0; i < 20 && !(await page.$('.mkt-item-cards [data-item="eulji-poem"]')); i++) {
+  for (let i = 0; i < 20 && !(await page.$(`.mkt-item-cards [data-item="${LAST}"]`)); i++) {
     await page.click('[data-field="itemShop"] [data-dir="next"] button');
     await page.waitForTimeout(150);
-    if (await page.$('.mkt-item-cards [data-item="hwarang-feather"]')) { await page.waitForTimeout(700); await shot('season-shop', '[data-field="itemShop"]'); }
+    if (await page.$(`.mkt-item-cards [data-item="${FIRST}"]`)) { await page.waitForTimeout(700); await shot('season-shop', '[data-field="itemShop"]'); }
   }
   await page.waitForTimeout(500);
-  await page.click('.mkt-item-cards [data-item="eulji-poem"]');
+  await page.click(`.mkt-item-cards [data-item="${LAST}"]`);
   await page.waitForTimeout(500);
   await shot('season-ask', '.modal.mkt-confirm');
   await page.click('.modal.mkt-confirm .btn.primary');
   await page.waitForSelector('[data-modal="bought"]');
   await page.waitForTimeout(3_500);
   await shot('season-bought', '[data-modal="bought"]');
-  if (((await getProfile(uid))!.marketOwned?.['eulji-poem'] ?? 0) < 1) fail('장터에서 산 시즌 아이템이 서버에 없다');
+  if (((await getProfile(uid))!.marketOwned?.[LAST] ?? 0) < 1) fail('장터에서 산 시즌 아이템이 서버에 없다');
   await page.goto(`${BASE}/?result=win&pass=45&lang=${LANG}`);
   await page.waitForTimeout(3_000);
   for (let i = 0; i < 6 && !(await page.isVisible('[data-field="gain-pass"]').catch(() => false)); i++) { await page.mouse.click(196, 600); await page.waitForTimeout(1_500); }

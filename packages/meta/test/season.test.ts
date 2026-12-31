@@ -4,10 +4,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
-import { ALL_ITEMS, FEMALE_OFFICERS, ITEMS, SEASON_ITEMS, SKIN_IDS, itemById, officerById } from '@samchess/data';
+import { ALL_ITEMS, FEMALE_OFFICERS, ITEMS, SEASON_EDITIONS, SEASON_ITEMS, SKIN_IDS, itemById, officerById, seasonItemOf, seasonItemsOf } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import {
-  ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, SEASON_TUNING, eraAt, hasOutfit, nextSeason, passSlotPoints, seasonAt, seasonById, seasonsOfYear,
+  ERA_ROSTERS, PASS_SLOTS, SEASON_LAUNCH, SEASON_SLOTS, SEASON_TUNING, canBuyMarketItem, claimPass, closePass,
+  createProfile, eraAt, freshPass, hasOutfit, nextSeason, passSlotPoints, seasonAt, seasonById, seasonShelf, seasonsOfYear,
 } from '../src/index.ts';
 
 const nameOf = (id: OfficerId): string => officerById.get(id)!.name;
@@ -18,7 +19,7 @@ const doc = (() => {
   const src = readFileSync(new URL('../../../Design/시즌패스_기획_셈.mjs', import.meta.url), 'utf8');
   const cut = src.slice(src.indexOf('const D = '), src.indexOf('/** 열전(시대 8'));
   return new Function(`${cut}; return { seasonAt, eraAt, ROSTERS };`)() as {
-    seasonAt: (y: number, s: number) => { open: (y: number) => Date; close: (y: number) => Date };
+    seasonAt: (y: number, s: number) => { id?: string; open: (y: number) => Date; close: (y: number) => Date };
     eraAt: (y: number, s: number) => number;
     ROSTERS: Record<string, Record<string, string[]>>;
   };
@@ -58,11 +59,30 @@ describe('시즌 표 — 근거 셈과 같다', () => {
     assert.equal(passSlotPoints({ days: 29 }, 20), 4143);
   });
 
-  it('갈래는 해마다 일곱, 대회 해만 여름 대신 스포츠', () => {
+  it('여름 자리는 네 해 주기 — 그리스 · 페르시아 → 스포츠(올림픽) → 여름휴가 → 스포츠(월드컵), 2027 ~ 2040', () => {
+    const summer = (y: number) => seasonsOfYear(y).find((s) => s.slot === 4)!;
+    const cycle = [['hellas', 'hellas', '7/11'], ['sports', 'sports', '7/4'], ['summer', 'summer', '7/11'], ['sports', 'sports2', '7/4']];
+    for (let y = 2027; y <= 2040; y++) {
+      const s = summer(y), d = new Date(s.openAt);
+      assert.deepEqual([s.skin, s.edition, `${d.getUTCMonth() + 1}/${d.getUTCDate()}`], cycle[(y - 2027) % 4], String(y));
+      assert.equal(doc.seasonAt(y, 4).id, s.skin, `${y} 셈의 갈래`);
+      assert.equal(seasonById(s.id)?.openAt, s.openAt);
+      const all = seasonsOfYear(y);
+      assert.equal(all.length, y === 2027 ? 6 : 7);
+      for (const x of all) { assert.ok(x.days >= 28 && x.days <= 30, x.id); if (x.slot !== 4) assert.equal(x.edition, x.skin); }
+      all.slice(1).forEach((x, i) => assert.ok(x.openAt - all[i]!.closeAt >= 14 * DAY, `${x.id} 앞 쉼`));
+    }
+  });
+
+  it('여름 자리의 시대 · 끝 칸은 갈래가 갈려도 그대로 — 네 해 주기를 넣기 전에 뽑아 둔 값', () => {
+    const got = Array.from({ length: 14 }, (_, i) => { const s = seasonsOfYear(2027 + i).find((x) => x.slot === 4)!; return `${s.era}${nameOf(s.finale)}`; });
+    assert.deepEqual(got, ['5손권', '6헌제', '7장합', '1조조', '2순욱', '3장료', '4주유', '5황충', '6헌제', '7사마의', '1장비', '2여포', '3관우', '4노숙']);
+  });
+
+  it('갈래는 해마다 일곱, 네 해면 아홉 갈래를 다 만난다', () => {
     const skins = (y: number) => seasonsOfYear(y).map((s) => s.skin);
-    assert.deepEqual(skins(2027), ['samguk', 'britain', 'summer', 'hangawi', 'sengoku', 'winter']);
-    for (const y of [2028, 2030]) assert.ok(skins(y).includes('sports') && !skins(y).includes('summer'));
-    assert.deepEqual(new Set([...skins(2028), ...skins(2029)]), new Set(SKIN_IDS));
+    assert.deepEqual(skins(2027), ['samguk', 'britain', 'hellas', 'hangawi', 'sengoku', 'winter']);
+    assert.deepEqual(new Set([2028, 2029, 2030, 2031].flatMap(skins)), new Set(SKIN_IDS));
   });
 });
 
@@ -102,7 +122,7 @@ describe('열려 있나 — UTC 경계', () => {
   });
   it('모르는 시각 · 이름', () => {
     assert.equal(seasonAt(NaN), null);
-    for (const id of ['', '2027-summer2', '2027-valentine', '2027-sports', '2028-summer']) assert.equal(seasonById(id), null, id);
+    for (const id of ['', '2027-summer2', '2027-valentine', '2027-sports', '2027-summer', '2028-summer', '2030-sports2']) assert.equal(seasonById(id), null, id);
   });
   it('시험용으로 옮긴 시즌 — 길이 · 명단은 그대로, 걷으면 원래대로', () => {
     const at = Date.UTC(2026, 11, 26);
@@ -131,17 +151,37 @@ describe('옷이 있는 사람 (결정 18)', () => {
 });
 
 describe('시즌 아이템 표', () => {
-  it('갈래마다 넷 · 값 1 · 3 · 5 · 8 · id 고유 · 장터 진열에는 안 섞인다', () => {
-    assert.equal(SEASON_ITEMS.length, 32);
+  it('판마다 넷 · 값 1 · 3 · 5 · 8 · id 고유 · 장터 진열에는 안 섞인다', () => {
+    assert.equal(SEASON_ITEMS.length, 38);
     assert.equal(new Set(ALL_ITEMS.map((x) => x.id)).size, ALL_ITEMS.length);
-    for (const skin of SKIN_IDS) assert.deepEqual(SEASON_ITEMS.filter((x) => x.season === skin).map((x) => x.gold), [1, 3, 5, 8]);
+    for (const e of SEASON_EDITIONS) assert.deepEqual(seasonItemsOf(e).map((x) => [x.tier, x.gold]), [[1, 1], [2, 3], [3, 5], [4, 8]], e);
     assert.ok(!ITEMS.some((x) => x.source === 'season'));
     for (const x of SEASON_ITEMS) assert.equal(itemById.get(x.id), x);
   });
-  it('서른둘 모두 효과가 있다 · 여자 장수는 이명 · 축융', () => {
+  it('월드컵 해의 스포츠 — 앞 둘은 축구, 뒤 둘은 올림픽 해와 함께', () => {
+    const names = (e: Parameters<typeof seasonItemsOf>[0]) => seasonItemsOf(e).map((x) => x.name);
+    assert.deepEqual(names('sports'), ['이온 음료', '야구공', '옐로카드', '응원봉']);
+    assert.deepEqual(names('sports2'), ['골키퍼 장갑', '축구공', '옐로카드', '응원봉']);
+    assert.deepEqual(seasonItemOf('sports2', 2).effects, seasonItemOf('sports', 2).effects, '축구공 = 야구공의 효과');
+  });
+  it('장터 · 출정록 칸 · 닫기 우편이 같은 넷 — 2028과 2030을 가른다', () => {
+    const base = { ...createProfile('시험성', 1), gold: 500, cityLevel: 7 };
+    const p = { ...base, buildings: { ...base.buildings, palace: 5, market: 5 } };
+    for (const [id, first] of [['2027-hellas', 'marathon-sandals'], ['2028-sports', 'sports-drink'], ['2030-sports', 'goalkeeper-gloves']] as const) {
+      const s = seasonById(id)!, now = s.openAt + DAY, four = seasonItemsOf(s.edition).map((x) => x.id);
+      assert.equal(four[0], first);
+      assert.deepEqual(seasonShelf(p, now).map((x) => x.id), four, `${id} 진열`);
+      for (const x of SEASON_ITEMS) assert.equal(canBuyMarketItem(p, x.id, now).ok, four.includes(x.id), `${id} ${x.id}`);
+      const pass = { ...freshPass(id), points: passSlotPoints(s, PASS_SLOTS), boughtAt: now };
+      assert.equal(claimPass({ ...p, pass }, 1, 'paid', now).got.item, first, `${id} 유료 1칸`);
+      const mailed = closePass({ ...p, pass }, s.closeAt + 1)!.mails.flat().flatMap((m) => (m.kind === 'item' && SEASON_ITEMS.some((x) => x.id === m.item) ? [m.item] : []));
+      assert.ok(mailed.includes(first) && mailed.every((x) => four.includes(x)), `${id} 닫기 우편`);
+    }
+  });
+  it('서른여덟 모두 효과가 있다 · 여자 장수는 이명 · 축융', () => {
     assert.ok(SEASON_ITEMS.every((x) => x.effects!.length > 0));
     for (const x of SEASON_ITEMS) {
-      for (const texts of [x.nameI18n!, x.textI18n!]) {
+      for (const texts of [x.nameI18n!, x.textI18n!, ...(x.loreI18n ? [x.loreI18n] : [])]) {
         assert.equal(Object.keys(texts).length, 9, x.id);
         for (const s of Object.values(texts)) assert.ok(s && !/[가-힣{}]|undefined|NaN/.test(s), `${x.id}: ${s}`);
       }

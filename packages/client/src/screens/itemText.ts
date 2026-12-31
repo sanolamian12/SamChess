@@ -14,9 +14,15 @@ export const itemName = (item: ItemData): string => (isForged(item) ? pickEquipN
 export const itemText = (item: ItemData): string => (isForged(item) ? pickEquipText(item) : pickMarketItemText(item));
 export const itemLore = (item: ItemData): string => (isForged(item) ? pickEquipLore(item) : pickMarketItemLore(item));
 
+/**
+ * **그림을 아직 못 받은 아이템** — 없는 파일을 부르지 않고 물자 상자로 선다. `python tools/build_pass.py`가 그림을 구우면 여기서 지운다
+ * (그리스 · 페르시아 2027-06-11 · 월드컵 해 둘 2030-06-04 마감).
+ */
+const NO_ART: ReadonlySet<string> = new Set(['marathon-sandals', 'gold-daric', 'immortals', 'pass-phalanx', 'goalkeeper-gloves', 'football']);
+
 /** 정사각 그림 — 보관함 · 장수 상세 · 부대의 칸 */
 export const itemImage = (item: ItemData): string =>
-  isForged(item) ? `blacksmith/${item.id}.png` : `market-items/${item.id}.png`;
+  NO_ART.has(item.id) ? 'ui/cel-stock.png' : isForged(item) ? `blacksmith/${item.id}.png` : `market-items/${item.id}.png`;
 
 /** 금테 메달 — 산 순간의 축하 */
 export const itemMedal = (item: ItemData): string =>

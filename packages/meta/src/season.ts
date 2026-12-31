@@ -1,7 +1,7 @@
 /**
  * **시즌 표** (2026-12-26, 수익 모델 트랙 ⑥ — `docs/수익모델/로드맵.md` 결정 4 · 6 · 16 · 18 · 34, `Design/시즌패스_기획.html` §2 · §3).
  *
- * 한 해의 자리 일곱(대회 해에는 여름 자리를 스포츠로 갈아 끼운다) → 갈래(의상) · 시대 · 여닫는 시각 · 끝 칸 장수.
+ * 한 해의 자리 일곱(여름 자리는 네 해 주기로 갈린다 — `SUMMER_CYCLE`) → 갈래(의상) · 시대 · 여닫는 시각 · 끝 칸 장수.
  * **시대와 끝 칸은 적지 않고 낸다** — 시대는 해마다 한 칸 밀리고(`eraAt`), 끝 칸은 순환에서 나온다(`finaleOf`).
  * 근거 셈 `Design/시즌패스_기획_셈.mjs`와 같은 표인지는 `test/season.test.ts`가 그 파일을 읽어 맞춘다.
  *
@@ -10,7 +10,7 @@
  * 날의 경계는 UTC. 순수 함수다 — 시각은 밖에서 받는다.
  */
 import { OFFICERS, officerById } from '@samchess/data';
-import type { SkinId } from '@samchess/data';
+import type { SeasonEdition, SkinId } from '@samchess/data';
 import type { Grade, OfficerId } from '@samchess/rules';
 
 const DAY_MS = 86_400_000;
@@ -58,23 +58,29 @@ const EMPEROR_ERA: EraNo = 6;
 // ── 자리 ─────────────────────────────────────────────────────
 
 /** 한 해의 자리 — 여는 날 · 닫는 날(`[월, 일]`, UTC, **닫는 날도 든다**). 닫는 달이 여는 달보다 앞이면 다음 해 */
-interface SlotRow { skin: SkinId; open: readonly [number, number]; close: readonly [number, number] }
-const SLOTS: readonly SlotRow[] = [
+interface SlotRow { skin: SkinId; /** 갈래와 다를 때만 — 월드컵 해의 스포츠 */ edition?: SeasonEdition; open: readonly [number, number]; close: readonly [number, number] }
+/** 여름 자리(4)는 여기 없다 — 해마다 달라 `SUMMER_CYCLE`이 낸다 */
+const SUMMER_SLOT = 4;
+const SLOTS: readonly (SlotRow | null)[] = [
   { skin: 'valentine', open: [2, 14], close: [3, 14] },
   { skin: 'samguk', open: [4, 4], close: [5, 1] },
   { skin: 'britain', open: [5, 23], close: [6, 19] },
-  { skin: 'summer', open: [7, 11], close: [8, 7] },
+  null,
   { skin: 'hangawi', open: [9, 5], close: [10, 3] },
   { skin: 'sengoku', open: [10, 18], close: [11, 14] },
   { skin: 'winter', open: [12, 6], close: [1, 2] },
 ];
 export const SEASON_SLOTS = SLOTS.length;
-const SUMMER_SLOT = 4;
-/** 큰 대회가 있는 해 — 여름 자리를 스포츠가 대신한다. 2030은 대회 날짜가 굳으면 다시 본다 */
-const SPORTS_YEARS: Readonly<Record<number, SlotRow>> = {
-  2028: { skin: 'sports', open: [7, 4], close: [7, 31] },
-  2030: { skin: 'sports', open: [7, 4], close: [7, 31] },
-};
+/**
+ * **여름 자리의 네 해 주기** — 해 ÷ 4의 나머지가 곧 줄이다(2026-12-31 기획자): 0 하계 올림픽 해 · 1 여름휴가 · 2 월드컵 해 · 3 그리스 · 페르시아.
+ * 해를 적지 않으니 표가 끝나는 해가 없다. 대회 날짜가 굳어 4주 안에 안 들면(2032 올림픽 · 2034 월드컵) 그해를 다시 본다.
+ */
+const SUMMER_CYCLE: readonly [SlotRow, SlotRow, SlotRow, SlotRow] = [
+  { skin: 'sports', open: [7, 4], close: [7, 31] },
+  { skin: 'summer', open: [7, 11], close: [8, 7] },
+  { skin: 'sports', edition: 'sports2', open: [7, 4], close: [7, 31] },
+  { skin: 'hellas', open: [7, 11], close: [8, 7] },
+];
 
 /** 첫 시즌 — 2027-04-04 ③ 관도 × 한국 삼국 (결정 16) */
 export const SEASON_LAUNCH = { year: 2027, slot: 2, era: 3 } as const;
@@ -115,6 +121,8 @@ export interface Season {
   year: number;
   slot: number;
   skin: SkinId;
+  /** 시즌 아이템 넷 · 이벤트 창의 소개를 고르는 판 — 월드컵 해의 스포츠만 갈래와 다르다(`sports2`) */
+  edition: SeasonEdition;
   era: EraNo;
   openAt: number;
   /** 닫히는 시각 — **이 순간부터는 닫혔다**(닫는 날의 다음 날 0시 UTC) */
@@ -127,13 +135,12 @@ export interface Season {
 /** 그 해 그 자리의 시즌 — 첫 시즌 전이면 `null` */
 export function seasonOf(year: number, slot: number): Season | null {
   const era = eraAt(year, slot);
-  const base = SLOTS[slot - 1];
-  if (era === null || !base) return null;
-  const row = slot === SUMMER_SLOT ? SPORTS_YEARS[year] ?? base : base;
+  const row = slot === SUMMER_SLOT ? SUMMER_CYCLE[year % 4] : SLOTS[slot - 1];
+  if (era === null || !row) return null;
   const openAt = Date.UTC(year, row.open[0] - 1, row.open[1]);
   const closeAt = Date.UTC(row.close[0] < row.open[0] ? year + 1 : year, row.close[0] - 1, row.close[1]) + DAY_MS;
   return {
-    id: `${year}-${row.skin}`, year, slot, skin: row.skin, era, openAt, closeAt,
+    id: `${year}-${row.skin}`, year, slot, skin: row.skin, edition: row.edition ?? row.skin, era, openAt, closeAt,
     days: (closeAt - openAt) / DAY_MS, finale: finaleOf(year, slot, era),
   };
 }

@@ -26,10 +26,10 @@ export const passGain = (before: PlayerProfile | null, after: PlayerProfile): nu
   Math.max(0, (after.pass?.points ?? 0) - (before?.pass && before.pass.season === after.pass?.season ? before.pass.points : 0));
 
 /** 보상의 아이템 id — 아이템 칸이 아니면 `null` */
-export const rewardItem = (season: Pick<Season, 'skin'>, r: PassReward): string | null =>
-  r.kind === 'seasonItem' ? seasonItemOf(season.skin, r.tier).id : r.kind === 'battleItem' ? r.item : null;
+export const rewardItem = (season: Pick<Season, 'edition'>, r: PassReward): string | null =>
+  r.kind === 'seasonItem' ? seasonItemOf(season.edition, r.tier).id : r.kind === 'battleItem' ? r.item : null;
 
-export function rewardName(season: Pick<Season, 'skin'>, r: PassReward): string {
+export function rewardName(season: Pick<Season, 'edition'>, r: PassReward): string {
   switch (r.kind) {
     case 'grainMax': return t('pass.reward.grainMax');
     case 'materials': return t('city.materials');

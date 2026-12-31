@@ -20,6 +20,7 @@ const HWA_SO = { status: 'dot', magnitudePct: 0.1, period: 100, cleansable: fals
 
 test('성채 · 성지의 회복은 heal, 시간이 아닌 변화는 null', () => {
   assert.equal(tickKind(stateWith([]), hp(1, 'terrain:holy')), 'heal');
+  assert.equal(tickKind(stateWith([]), hp(3, 'regen')), 'heal');   // 불사대
   assert.equal(tickKind(stateWith([]), hp(-4, 'attack')), null);
   assert.equal(tickKind(stateWith([HWA_SO]), hp(-3, 'skill:yuk-son')), null);   // 화소연영 즉시분은 공격과 같은 자리
 });

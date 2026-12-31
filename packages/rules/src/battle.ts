@@ -332,6 +332,7 @@ type Tick =
   | { at: Time; prio: 0; wt: number; unit: UnitState; control: true }               // 시간제 조종이 풀린다(연애편지)
   | { at: Time; prio: 1; wt: number; unit: UnitState; status: ActiveStatus }        // DoT
   | { at: Time; prio: 2; wt: number; tile: TerrainTile }                            // 지형
+  | { at: Time; prio: 2; wt: number; unit: UnitState; status: ActiveStatus }        // 매일 회복(`regen`)
   | { at: Time; prio: 3; wt: number }                                               // SP 충전
   | { at: Time; prio: 4; wt: number; pending: PendingEffect }                       // 예약 효과
   | { at: Time; prio: 5; wt: number; regen: true };                                 // 전의 · 정신력 회복 (GDD §3.11 R24)
@@ -339,12 +340,15 @@ type Tick =
 /**
  * `(state.time, target]` 구간에 일어나는 주기 정산을 모두 모은다.
  *
- * 정렬 규칙: 시각 → 종류(만료 → DoT → 지형 → SP) → **WT 오름차순** → id.
+ * 정렬 규칙: 시각 → 종류(만료 → DoT → 지형 · 매일 회복 → SP) → **WT 오름차순** → id.
  * WT 오름차순은 GDD §3.9의 "DoT 동시 정산은 WT가 작은 유닛부터"를 그대로 구현한 것이다.
  * 이 순서가 곧 동시 사망의 승패를 가르므로 결정적이어야 한다.
  */
 /** 지형마다 정산 주기 — 불은 1일, 성지 · 성채는 0.9일 (2026-11-09) */
 const terrainPeriodOf = (tile: TerrainTile): number => (tile.terrain === 'fire' ? FORMULA.firePeriod : FORMULA.terrainPeriod);
+
+/** 주기마다 정산하는 상태 — 깎는 `dot`, 채우는 `regen` */
+const isPeriodic = (st: ActiveStatus): st is ActiveStatus & { period: Time } => (st.status === 'dot' || st.status === 'regen') && !!st.period;
 
 function collectTicks(state: BattleState, target: Time): Tick[] {
   const ticks: Tick[] = [];
@@ -357,9 +361,10 @@ function collectTicks(state: BattleState, target: Time): Tick[] {
       if (st.expiresAt !== undefined && st.expiresAt <= target) {
         ticks.push({ at: Math.max(st.expiresAt, state.time), prio: 0, wt: u.wt, unit: u, status: st });
       }
-      if (st.status === 'dot' && st.period) {
+      if (isPeriodic(st)) {
+        // 같은 시각이면 깎는 것이 먼저다 — 회복이 죽을 장수를 살리지 않는다
         for (let t = (st.lastTickedAt ?? state.time) + st.period; t <= target; t += st.period) {
-          ticks.push({ at: t, prio: 1, wt: u.wt, unit: u, status: st });
+          ticks.push(st.status === 'dot' ? { at: t, prio: 1, wt: u.wt, unit: u, status: st } : { at: t, prio: 2, wt: u.wt, unit: u, status: st });
         }
       }
     }
@@ -425,6 +430,12 @@ function applyTick(state: BattleState, tick: Tick, events: BattleEvent[]): void 
       damageUnit(state, tick.unit, dotAmount(tick.unit, tick.status), 'dot', events);
       return;
     case 2: {
+      if ('status' in tick) {
+        if (!tick.unit.statuses.includes(tick.status)) return;
+        tick.status.lastTickedAt = tick.at;
+        healUnit(state, tick.unit, tick.status.magnitude ?? 0, 'regen', events);
+        return;
+      }
       tick.tile.lastTickedAt = tick.at;
       const victim = unitAt(state, tick.tile.pos);
       if (!victim) return;
@@ -504,7 +515,7 @@ function advanceBy(state: BattleState, dt: Time, events: BattleEvent[]): void {
   // 사망·종료로 건너뛴 정산이 나중에 몰아서 터지지 않도록 기준점을 맞춰 둔다
   for (const u of Object.values(state.units)) {
     for (const st of u.statuses) {
-      if (st.status === 'dot' && st.period) {
+      if (isPeriodic(st)) {
         const last = st.lastTickedAt ?? state.time;
         st.lastTickedAt = last + Math.floor((target - last) / st.period) * st.period;
       }
