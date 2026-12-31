@@ -428,6 +428,91 @@ def ref_images(oid: str, hd: Path = HD) -> dict[str, Image.Image]:
         out[k] = on_black(strip)
     return out
 
+# ───────────────────────────── 동작을 베끼는 판(세 왕국 전쟁부터) ─────────────────────────────
+# 지난 갈래에서 확정한 꼬마 애니(18칸, 손질까지 끝난 것)를 동작의 본으로 붙이고, 새 옷의 자세 한 칸과 함께 「이 칸들을 이 옷으로
+# 다시 그려라」고 한다(기획자 12-31). 사이 칸을 새로 짓게 하던 판(위)은 칸마다 방향 · 순서 · 크기가 흔들려 한국 삼국에서 손질이
+# 128명 중 절반 넘게 들었다 — 이미 맞춰 둔 칸을 베끼면 그 손질을 다시 안 한다. 요청 다섯이 모두 그 동작의 칸을 통째로 받는다
+# (`(전용)` — build_anim_frames.py의 `SPECIAL_GRID`, 마법은 원래 넷이다). 갈래의 `motion_from`(build_skin_prompts.py의 SKINS)이 켠다.
+# (요청, 동작, 저장 꼬리, 새 옷 시트의 자세 칸, 본으로 붙일 애니 칸, 받을 격자)
+MOTION_REQS = [
+    ("A", "평상", "평상(전용)", 0, (0, 1, 2, 3), (1, 4)),
+    ("B", "피격", "피격(전용)", 4, (14, 15, 16, 17), (1, 4)),
+    ("C", "이동", "이동(전용)", 1, (4, 5, 6), (1, 3)),
+    ("D", "공격", "공격(전용)", 2, (7, 8, 9), (1, 3)),
+    ("E", "마법", "마법", 3, (10, 11, 12, 13), (2, 2)),
+]
+MOTION_EN = {"평상": "idle (played when it becomes this character's turn)", "피격": "getting hit and going down",
+             "이동": "walking cycle", "공격": "attack", "마법": "spell-casting loop"}
+MOTION_KO = {"평상": "평상 4칸", "피격": "피격 4칸", "이동": "이동 3칸", "공격": "공격 3칸", "마법": "마법 4칸(2×2)"}
+ANIM_CELL = (408, 360)
+ANIM_ORIGIN = (84, 120)   # 액션 시트 칸(240)이 애니 칸 안에 놓이는 자리 — 새 옷 자세를 애니 칸과 같은 크기로 보인다
+MOTION_GAP = 60
+
+
+def motion_sheet(oid: str, src_skin: str) -> Image.Image:
+    """본으로 쓸 18칸 — 지난 갈래의 확정 애니, 없는 장수(그 해 명단의 C · D)는 지금 꼬마 애니"""
+    from build_skin_prompts import SKIN_IDS
+    folder = {v: k for k, v in SKIN_IDS.items()}[src_skin]
+    p = ROOT / "assets" / "Skins" / folder / "구움" / "anims-hd" / f"{oid}@{src_skin}.webp"
+    return Image.open(p if p.is_file() else ROOT / "packages" / "client" / "public" / "anims-hd" / f"{oid}.webp").convert("RGBA")
+
+
+def motion_ref(outfit: Image.Image, anim: Image.Image, pose: int, cells, shape) -> Image.Image:
+    """위 줄 = 새 옷의 그 자세(애니 칸 크기로) · 아래 = 본으로 베낄 칸들(받을 격자 꼴 그대로), 검정 바탕 2배"""
+    cw, ch = ANIM_CELL
+    rows, cols = shape
+    w = cw * cols + MOTION_GAP * (cols - 1)
+    h = ch * (rows + 1) + MOTION_GAP * rows
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    top = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    top.alpha_composite(outfit.crop((pose * CELL, 0, (pose + 1) * CELL, CELL)), ANIM_ORIGIN)
+    out.alpha_composite(top, ((w - cw) // 2, 0))
+    for i, c in enumerate(cells):
+        r, k = divmod(i, cols)
+        out.alpha_composite(anim.crop((c * cw, 0, (c + 1) * cw, ch)), (k * (cw + MOTION_GAP), (r + 1) * (ch + MOTION_GAP)))
+    out = out.convert("RGB")
+    return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
+
+
+def motion_text(o: dict, row: dict, part: str, n: int, shape) -> str:
+    rows, cols = shape
+    where = "the row below it" if rows == 1 else f"the {rows} × {cols} grid below it"
+    holds = row["holds"]
+    gear = "" if holds.startswith("nothing") else f" Key props: {holds}."
+    lock = f" {STYLE_LOCK[o['name']]}" if o["name"] in STYLE_LOCK else ""
+    return (
+        f"Attached image — TOP (one figure): {o['nameI18n']['en']} as they look NOW, in the new outfit. It is the only "
+        "source of how the character looks: face, hairstyle, headwear, outfit, colors, weapon and held items." + gear + "\n"
+        f"BELOW ({where}): {n} frames of this character's finished {MOTION_EN[part]} animation, still drawn in LAST "
+        "season's costume. They are the only source of the motion.\n\n"
+        "IMPORTANT: the background must be solid pure BLACK (#000000) — never white, never grey, never transparent.\n\n"
+        f"Redraw those {n} frames one by one with the TOP character. In every frame copy the frame below exactly: the "
+        "same pose, body angle, facing and head direction, the same size and the same position inside the cell, the "
+        "weapon in the same place, and every effect (slash trail, magic particles, summoned beast, companion figure or "
+        "prop, hit spark, dust) the same. Change ONLY the character's look, to match the TOP figure — none of last "
+        "season's costume (its armor, helmet, cap, neck guard, fur mantle, straps, medallions or belt) may remain. "
+        "Do not add the TOP figure as an extra frame, do not reorder the frames, and never mirror or flip a frame.\n\n"
+        "Pixel-art chibi sprite frames: the same pixel-art rendering, the same fine pixel grid and outline thickness as "
+        "the attached image, the same big-head chibi proportions. Do not enlarge the pixels or smooth them into a "
+        "painterly or high-resolution look." + lock + "\n\n"
+        f"{grid(rows, cols)}\n\n{BG}"
+    )
+
+
+def motion_data(o: dict, row: dict) -> list[dict]:
+    return [{"key": k, "save": f"{o['name']}_{tag}", "parts": [part], "img": f"m{k}",
+             "imgLabel": f"새 옷 + {MOTION_KO[part]}", "single": [],
+             "what": f"<b>{MOTION_KO[part]}(전용)</b> — 위 칸의 새 옷으로 아래 칸들을 그대로 다시 그린다",
+             "text": motion_text(o, row, part, len(cells), shape)}
+            for k, part, tag, _, cells, shape in MOTION_REQS]
+
+
+def motion_refs(oid: str, outfit_hd: Path, src_skin: str) -> dict[str, Image.Image]:
+    outfit = Image.open(outfit_hd).convert("RGBA")
+    anim = motion_sheet(oid, src_skin)
+    # 위 칸은 언제나 새 옷의 평상 자세 — 그 동작의 자세를 올리면 헌제 공격(내시가 없다)처럼 아래 칸과 엇갈려 헷갈린다
+    return {f"m{k}": motion_ref(outfit, anim, 0, cells, shape) for k, _, _, _, cells, shape in MOTION_REQS}
+
 # ───────────────────────────── 쓰기 ─────────────────────────────
 
 def stand_scale() -> dict[str, float]:
@@ -444,10 +529,13 @@ def main() -> int:
     ap.add_argument("--only", help="이 장수 이름만 참고 그림을 다시 굽는다")
     ap.add_argument("--no-ref", action="store_true", help="참고 그림을 다시 굽지 않는다")
     ap.add_argument("--skin", metavar="갈래id", help="시즌 의상 — 구운 의상 시트로 assets/Skins/{폴더}/꼬마/에 판을 만든다")
+    ap.add_argument("--motion-from", metavar="갈래id", help="(--skin) 동작을 이 갈래의 확정 애니에서 베낀다 — 없으면 갈래의 motion_from")
+    ap.add_argument("--out", type=Path, help="판을 이 폴더에(시험용)")
     a = ap.parse_args()
 
     global OUT
     hd, tail, port = HD, "", 5180
+    motion_from = None
     officers = json.loads(OFFICERS.read_text(encoding="utf-8")) + EXTRA
     if a.skin:
         from build_skin_prompts import SKIN_IDS   # 갈래 id의 정본
@@ -457,6 +545,10 @@ def main() -> int:
             return 1
         skin = ROOT / "assets" / "Skins" / folder
         hd, tail, port, OUT = skin / "구움" / "actions-hd", "@" + a.skin, 5182, skin / "꼬마"
+        from build_skin_prompts import SKINS
+        motion_from = a.motion_from or SKINS[folder].get("motion_from")
+    if a.out:
+        OUT = a.out
     scale = stand_scale()
     with TABLE.open(encoding="utf-8", newline="") as f:
         rd = csv.reader(f, delimiter="\t")
@@ -480,7 +572,7 @@ def main() -> int:
     data = []
     for o in officers:
         row = table[o["name"]]
-        reqs = [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
+        reqs = motion_data(o, row) if motion_from else [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
                  "parts": [part], "img": img,
                  "imgLabel": IMG_KO.get(img or ""), "text": request_text(o, row, part, img), "single": [],
                  **({"what": w} if (w := SPECIAL_WHAT.get(o["name"], {}).get(k)) else {})}
@@ -491,7 +583,9 @@ def main() -> int:
                      **({"todo": REDO[o["name"]]} if o["name"] in REDO else {})})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
-        for k, im in ref_images(o["id"] + tail, hd).items():
+        refs = (motion_refs(o["id"], hd / f"{o['id']}{tail}.webp", motion_from) if motion_from
+                else ref_images(o["id"] + tail, hd))
+        for k, im in refs.items():
             if o["name"] in CRISP_REF:
                 im = crisp(im, CRISP_REF[o["name"]])
             im.save(OUT / "ref" / (f"{o['name']}.png" if k == "sheet" else f"{o['name']}_{k}.png"))

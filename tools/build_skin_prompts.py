@@ -156,7 +156,7 @@ OTHER_COLOR = ("cream white", "크림 흰색")   # 무소속 · 마등 · 공손
 
 # ───────────────────────────── 틀 ─────────────────────────────
 
-FRAME = """Attached image: the current 5-pose action strip of this character — the reference.
+FRAME = """{HEAD}
 
 Redraw this exact pixel-art chibi character sheet with a NEW OUTFIT ONLY.
 
@@ -177,6 +177,14 @@ Layout: one wide horizontal strip (about 5 : 1), five equal panels side by side,
 its panel with the full body from head to feet, a clear empty gap between panels, nothing crossing into a \
 neighbouring panel, no borders between panels.
 {BG}"""
+
+# 참고 그림이 지난 갈래의 꼬마 애니(확정한 0 ~ 17칸)에서 뜬 다섯 칸일 때의 머리(기획자 12-31 — 세 왕국 전쟁부터).
+# 그 그림은 지난 갈래의 옷을 입고 있으니 그 옷을 하나도 남기지 말라고 함께 적는다.
+FRAME_MOTION_HEAD = ("Attached image: five frames taken from this character's finished animation — idle, walking, attacking, "
+                     "casting and getting hit — the reference for the poses, size, face and drawing style. In it the character "
+                     "still wears LAST season's event costume: replace that costume completely — keep none of its armor, helmet, "
+                     "cap, neck guard, fur mantle, straps, medallions or belt.")
+FRAME_HEAD = "Attached image: the current 5-pose action strip of this character — the reference."
 
 # 색 규칙(12-25 기획자, 관우 첫 그림을 보고) — ① 투구와 갑옷은 한 벌의 같은 색(Gemini가 속옷을 투구 색에 맞추고
 # 갑옷은 따로 칠했다) ② 망토 · 갑옷 안의 옷은 원래 캐릭터의 색 그대로(관우: 초록 → 보라로 바뀌었다). 그래서 이 줄을 쓰는 갈래의
@@ -324,6 +332,7 @@ SKINS = {
         "face": "제갈량",
         "season": "④ × 세 왕국 전쟁 (2027-05-23) · 주인공 문장은 그 시즌 앞에",
         "event": EVENT_HISTORY,
+        "motion_from": "samguk",   # 참고 그림을 한국 삼국에서 확정한 꼬마 애니(0 ~ 17칸)에서 뜬다(기획자 12-31)
         "nations": {   # 기획 문서 §7-7
             "wei": ("잉글랜드", "an English cavalier's outfit: a {COLOR} doublet with a wide lace collar, tall leather boots "
                                "and a broad-brimmed hat with a big feather",
@@ -473,7 +482,7 @@ def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
 
 
 def prompt_of(skin: dict, outfit: str, bg: str) -> str:
-    return FRAME.format(OUTFIT=outfit, COLORS=COLOR_RULE if skin.get("color_rule") else "", EVENT=skin["event"],
+    return FRAME.format(HEAD=FRAME_MOTION_HEAD if skin.get("motion_from") else FRAME_HEAD, OUTFIT=outfit, COLORS=COLOR_RULE if skin.get("color_rule") else "", EVENT=skin["event"],
                         BG=BACKGROUNDS[bg]["line"])
 
 
@@ -488,8 +497,28 @@ REF_FROM_ANIM = {"등현": (0, 4, 9, 12, 14), "마속": (0, 4, 9, 12, 14),
                  "법정": (0, 4, 9, 12, 14)}   # 법정 — 2차(12-03) 마법 · 공격 다시(액션 시트 마법은 허리 아래가 잘려 발이 없다)   # 평상 · 이동 · 공격 · 마법 · 피격
 
 
-def _sheet_of(oid: str, name: str) -> Image.Image:
-    """참고 그림의 바탕 — 지금 액션 시트(5칸 × 240), 표에 있으면 애니 칸으로 다시 짠 것"""
+# 지난 갈래의 확정 꼬마 애니에서 뜨는 다섯 칸(평상 · 이동 · 공격 · 마법 · 피격) — 0 평상 자세 · 4 이동 자세 · 9 공격의 끝(친 자리) ·
+# 10 마법 첫 칸 · 14 피격 자세. 칸은 408 × 360을 통째로 — 240 상자로 자르면 128명 중 95명의 무기 · 검기가 잘린다(12-31 실측).
+# 굽는 도구(build_action_sheets)는 칸마다 몸 키를 재서 맞추므로 칸 꼴이 달라도 된다. 그 갈래 애니가 없는 장수(그 해 명단의 C · D)는
+# 지금 꼬마 애니(public/anims-hd)에서 같은 칸을 뜬다.
+MOTION_CELLS = (0, 4, 9, 10, 14)
+
+
+def _motion_sheet(oid: str, src_skin: str) -> Image.Image:
+    folder = {v: k for k, v in SKIN_IDS.items()}[src_skin]
+    p = OUT_ROOT / folder / "구움" / "anims-hd" / f"{oid}@{src_skin}.webp"
+    anim = Image.open(p if p.is_file() else ANIM_HD / f"{oid}.webp").convert("RGBA")
+    cw, ch = ANIM_CELL
+    out = Image.new("RGBA", (cw * len(MOTION_CELLS), ch), (0, 0, 0, 0))
+    for i, c in enumerate(MOTION_CELLS):
+        out.alpha_composite(anim.crop((c * cw, 0, (c + 1) * cw, ch)), (i * cw, 0))
+    return out
+
+
+def _sheet_of(oid: str, name: str, motion_from: str | None = None) -> Image.Image:
+    """참고 그림의 바탕 — 지금 액션 시트(5칸 × 240), 표에 있으면 애니 칸으로 다시 짠 것, 갈래가 정하면 지난 갈래의 확정 애니"""
+    if motion_from:
+        return _motion_sheet(oid, motion_from)
     sheet = Image.open(HD / f"{oid}.webp").convert("RGBA")
     cells = REF_FROM_ANIM.get(name)
     if not cells:
@@ -504,9 +533,9 @@ def _sheet_of(oid: str, name: str) -> Image.Image:
     return out
 
 
-def ref_image(oid: str, bg_key: str, name: str = "") -> Image.Image:
+def ref_image(oid: str, bg_key: str, name: str = "", motion_from: str | None = None) -> Image.Image:
     """참고 그림도 받을 바탕 위에 놓는다 — Gemini가 바탕을 참고 그림에서 따라 그린다"""
-    sheet = _sheet_of(oid, name)
+    sheet = _sheet_of(oid, name, motion_from)
     bg = Image.new("RGBA", sheet.size, BACKGROUNDS[bg_key]["rgb"] + (255,))
     bg.alpha_composite(sheet)
     out = bg.convert("RGB")
@@ -629,7 +658,7 @@ def main() -> int:
                      "outfitKo": ko, "outfitEn": en, "face": o["name"] == skin.get("face"), "text": prompt_of(skin, en, bg)})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
-        ref_image(o["id"], bg, o["name"]).save(out / "ref" / f"{o['name']}.png")
+        ref_image(o["id"], bg, o["name"], skin.get("motion_from")).save(out / "ref" / f"{o['name']}.png")
         n += 1
     # 주인공을 앞에(문서 §7-5 표의 차례), 그 뒤는 명단 차례
     order = list(skin["heroes"])
