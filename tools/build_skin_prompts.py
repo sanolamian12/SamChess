@@ -125,6 +125,7 @@ SKIN_IDS = {
     "한국삼국": "samguk",
     "세왕국전쟁": "britain",
     "전국세영걸": "sengoku",
+    "그리스페르시아": "hellas",   # 12-31 평행 삼국 넷째 — 대회 없는 해에만 여름 자리에 선다(2027 · 2031 …)
     "밸런타인": "valentine",
     "여름휴가": "summer",
     "한가위": "hangawi",
@@ -366,6 +367,56 @@ SKINS = {
         },
         "heroes": {},
     },
+    # 평행 삼국 넷째(12-31 기획자, history/2026-12-31_시즌패스_그리스페르시아.md · 기획 문서 §7-7b). 여름 자리가 네 해 주기 —
+    # 2027 이 갈래 → 2028 스포츠 → 2029 여름휴가 → 2030 스포츠 → 2031 이 갈래. 예민한 곳 다섯 문장(결정 42)을 문장에 지킨다:
+    # 페르시아는 악역이 아니다 · 페르세폴리스 부조의 궁정복(가면 · 쇠사슬 · 피어싱 · 괴물 몸 없음) · 스파르타도 맨몸이 아니다 ·
+    # 영화는 분위기만(이름 · Λ · 고유 디자인 없음) · 우스움은 몸짓 · 소품에서만. 극적인 명암은 소개 삽화에만 — 시트는 지금 틀.
+    "그리스페르시아": {
+        "title": "그리스 · 페르시아(페르시아 · 스파르타 · 아테네)",
+        "due": "2027-06-11",
+        "slot": 4,   # 여름 자리 — 2027은 대회 없는 해라 이 갈래가 선다
+        "face": "손권",   # ⑤ 2027 여름 자리의 끝 칸(결정 34)
+        "first": ("조조", "관우", "주유", "제갈량"),   # 시험 그림 넷(12-31 기획자) — 꼬마 크기에서 스파르타 · 아테네 · 책사가 갈리는지
+        "season": "⑤ × 그리스 · 페르시아 (2027-07-11) · 주인공 문장은 그 시즌 앞에",
+        "event": EVENT_HISTORY,
+        "motion_from": "samguk",
+        "color_rule": True,   # 망토 · 속옷은 원래 그림 색, 투구 = 갑옷. 아테네의 흰 리넨 갑옷 · 학자의 흰 히마티온은 표지라 예외(문장에 적는다)
+        "nations": {
+            "wei": ("페르시아", "an Achaemenid Persian court costume as on the Persepolis reliefs: a long, flowing pleated "
+                               "robe with wide sleeves and finely embroidered borders, a tall fluted cylindrical hat, gold "
+                               "armlets and a gold torque, with a coat of small metal scales worn over the robe as armor "
+                               "(the tall hat and the scale coat are one matching set) and a tall wicker shield; dignified, "
+                               "noble and elegant, never grotesque — no mask, no piercings, no chains, no monstrous features",
+                    "페르세폴리스 부조의 궁정복 — 주름 긴 옷 · 넓은 소매 · 수 놓은 단 · 높은 원통 모자 · 금 팔찌 · 금 목걸이 + 옷 위에 비늘 갑옷 · 높은 고리버들 방패(품위 · 가면 · 쇠사슬 없음)"),
+            "shu": ("스파르타", "a heroic Spartan hoplite outfit full of courage: a sculpted bronze breastplate over a short "
+                               "tunic (not bare-chested), a leather war belt with a skirt of leather strips, bronze greaves, "
+                               "a long flowing cloak, a bronze Corinthian helmet with a tall horsehair crest (helmet and "
+                               "breastplate the same bronze), and a large round bronze shield with a plain polished face — "
+                               "no letters, no symbols on it",
+                    "스파르타 중장보병 — 청동 흉갑(맨몸 아님) · 짧은 키톤 · 가죽 띠 치마 · 청동 정강이받이 · 긴 망토(원래 색) · 말총 볏 코린트 투구 · 무늬 없는 둥근 청동 방패"),
+            "wu": ("아테네", "an Athenian hoplite outfit of the classical age: a white linen cuirass with shoulder flaps and "
+                            "a skirt of leather strips over a short pleated tunic, an open-faced bronze helmet with a crest, "
+                            "bronze greaves and a round bronze shield with a small painted owl (the white linen cuirass is "
+                            "part of the costume — keep it white)",
+                   "아테네 중장보병 — 흰 리넨 흉갑(어깨 덮개 · 가죽 띠 치마, 흰색은 예외) · 주름 짧은 키톤 · 볏 달린 열린 청동 투구 · 정강이받이 · 작은 올빼미 그린 둥근 방패"),
+        },
+        # 책사(지력 − 무력 > 20)는 쪽마다 갑옷 없는 차림 — 기준은 고구려 문관과 같다. 노장 황충 · 엄안은 전투복(12-31 기획자)
+        "officials": {
+            "wei": ("an Achaemenid Persian courtier's costume as on the Persepolis reliefs: a long, flowing pleated robe "
+                    "with wide sleeves and finely embroidered borders, a soft rounded cloth hood or a tall fluted hat, gold "
+                    "armlets and a gold torque, holding a clay tablet, NO armor; dignified, noble and elegant — no mask, "
+                    "no piercings, no chains",
+                    "페르시아 궁정 신하 — 주름 긴 옷 · 수 놓은 단 · 천 두건 또는 높은 모자 · 금 장신구 · 점토판 · 갑옷 없음"),
+            "shu": ("a Greek sage's outfit in the Athenian style: a himation draped over one shoulder over a long chiton, "
+                    "in his own original robe colors (not white), sandals, holding a scroll, NO armor and no helmet",
+                    "스파르타 쪽 책사 — 아테네식 히마티온(원래 옷 색, 흰색 아님) · 긴 키톤 · 샌들 · 두루마리 · 갑옷 없음"),
+            "wu": ("an Athenian philosopher's outfit: a white himation draped over one shoulder over a long white chiton "
+                   "(the white is part of the costume — keep it white), sandals, holding a scroll, NO armor and no helmet",
+                   "아테네 학자 — 흰 히마티온 · 흰 키톤(흰색은 예외) · 샌들 · 두루마리 · 갑옷 없음"),
+        },
+        "official_skip": ("황충", "엄안"),
+        "heroes": {},
+    },
     # ── ③ 특별 대회 — 2028 대회(마감 2028-06-04)까지 보관. 2028의 주인공은 순환으로 ⑥이라 그때 새로 쓴다 ──
     "스포츠": {
         "title": "스포츠(특별 대회 — 2028 보관)",
@@ -448,6 +499,12 @@ def common_of(skin: dict, o: dict) -> tuple[str, str]:
 
 def official_of(skin: dict, o: dict) -> tuple[str, str] | None:
     """고구려 쪽 책사(지력 − 무력 > margin)면 문관 차림 (영문, 한국어) — 주인공은 제 문장이 있어 여기 안 온다"""
+    fs = skin.get("officials")
+    if fs:   # 쪽마다 한 벌(그리스 · 페르시아) — 기준은 고구려 문관과 같다
+        side = side_for(skin, o)
+        if side not in fs or o["intellect"] - o["might"] <= 20 or o["name"] in skin.get("official_skip", ()):
+            return None
+        return fs[side]
     f = skin.get("official")
     if not f or side_for(skin, o) != f["side"] or o["intellect"] - o["might"] <= f["margin"] \
             or o["name"] in f.get("skip", ()):
@@ -673,7 +730,10 @@ def main() -> int:
         n += 1
     # 주인공을 앞에(문서 §7-5 표의 차례), 그 뒤는 명단 차례
     order = list(skin["heroes"])
-    data.sort(key=lambda d: (0, 0 if d["face"] else 1, order.index(d["name"])) if d["hero"] else (1, 0, 0))
+    # 끝 칸(얼굴)은 주인공이 아직 없는 갈래에서도 맨 앞, 그다음 시험 그림(first), 나머지는 명단 차례
+    first = list(skin.get("first", ()))
+    data.sort(key=lambda d: (0 if d["face"] else 1 + (first.index(d["name"]) if d["name"] in first else len(first)),
+                             0 if d["hero"] else 1, order.index(d["name"]) if d["hero"] else 0))
 
     meta = {"skin": a.skin, "id": SKIN_IDS[a.skin], "title": skin["title"], "due": skin["due"], "season": skin["season"],
             "era": era, "drawn": len(officers),
