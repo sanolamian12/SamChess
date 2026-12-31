@@ -1181,6 +1181,19 @@ describe('시나리오 11 — 셋째 증축부터 · 최고 레벨 건물 · 마
     assert.equal(pendingGuide({ ...up, materials: 0, grownTour: { level: 3, ids: ['market'] } } as PlayerProfile, 'city'), 'city.needMaterials', '지난 레벨의 기록이면 말하지 않는다');
   });
 
+  it('새 S급 — 증축해도 전한 소식은 남는다(옛 S급이 「새로 거느린」 장수로 다시 나오지 않는다)', () => {
+    const S_NEW = S_TUTORIAL_OFFICERS.find((o) => !fresh().roster[o])!;
+    const got = city(5, mid, 'barracks.sortieOpen');
+    const p = markGuideSeen({ ...got, materials: 999, roster: { ...got.roster, [S_NEW]: { officer: S_NEW, level: 1, growth: [] } } } as PlayerProfile, 'main.sTutorial');
+    assert.ok(p.guide!.sTold!.includes(S_NEW));
+    assert.deepEqual(sTutorialNews(p), []);
+    assert.ok(canUpgradeCity(p).ok, JSON.stringify(canUpgradeCity(p)));
+    const up = applyCityUpgrade(p, 1_000, ['market', 'farm', 'forge']);
+    assert.equal(up.cityLevel, 6);
+    assert.deepEqual(up.guide!.sTold, p.guide!.sTold);
+    assert.deepEqual(sTutorialNews(up), []);
+  });
+
   it('막힌 조건 — 셋째 증축부터 조건마다 처음 한 번, 표의 차례대로', () => {
     const base = fresh();
     // S·A급이 모자라고 자재도 모자란 Lv3 — 장수 수 · 승리는 찼다

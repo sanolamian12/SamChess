@@ -626,9 +626,21 @@ const RUNS: Record<string, () => Promise<void>> = {
   async blocked() {
     await enter((p) => s11City(p, 4, { palace: 3, barracks: 2, market: 2, academy: 2, farm: 2, forge: 2, hospital: 1 }, 45, 3, 25, 0));
     await drain(5_000);
+    // 막힌 까닭이 먼저, 스타트업 패키지 권유(하루 한 번)는 그 말을 들은 뒤 다음 방문부터 (2027-01-01 기획자)
     for (let i = 0; i < 2; i++) {
       await page.click('.city-hot[data-place="palace"]', { force: true }); await drain(3_000);
-      await click('[data-action="city"]'); await drain(6_000); await shot(`blocked-${i}`);
+      await click('[data-action="city"]');
+      const offer = '.stw[data-say="starterOffer"]';
+      if (i === 1) {
+        await page.waitForSelector(`${offer}[data-phase="in"]`, { timeout: 6_000 }).catch(() => fail('둘째 방문에 패키지 권유가 안 섰다'));
+        await page.waitForTimeout(1_500); await shot('blocked-offer');
+        await page.click(`${offer} [data-action="guideNext"]`, { force: true });
+      }
+      await drain(6_000); await shot(`blocked-${i}`);
+      if (i === 0) {
+        if (heard.join() !== 'city.needTop') fail(`첫 방문에 들은 것 ${heard.join(' · ') || '없음'}`);
+        if (await page.$(offer)) fail('막힌 까닭을 처음 들은 방문에 패키지 권유가 섰다');
+      }
       await toMain(); await drain(3_000);
     }
     told('city.needTop', 'city.needMaterials');

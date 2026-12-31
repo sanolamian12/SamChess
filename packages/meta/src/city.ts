@@ -789,7 +789,8 @@ export function applyCityUpgrade(profile: PlayerProfile, nowMs: number, picks: r
     cityLevel: to,
     materials: synced.materials - cost,
     buildings,
-    ...(seen ? { guide: { seen } } : {}),
+    // 들은 목록만 갈고 나머지(`sTold` — S급 소식을 전한 장수)는 그대로 — 버리면 증축할 때마다 옛 S급이 「새로 거느린」 장수로 다시 나온다
+    ...(seen ? { guide: { ...synced.guide, seen } } : {}),
     grownTour: { level: to, ids: grownIds },
   }, nowMs);
 }
