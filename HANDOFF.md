@@ -8,7 +8,12 @@
 > 지난 세션에 **무엇을 왜 그렇게 정했는지**와 **어디서 넘어졌는지**는 [`history/`](history/)에 있다.
 >
 >
-> 최종 갱신 **2026-09-24** ★ **장터/상점 UI 재구성 (pptx 75~88쪽 「UI update 260924」).**
+> 최종 갱신 **2026-12-31** ★ **중원 다섯 곳이 게임에 들어왔고, 12월의 변화를 이 문서와 GDD에 옮겼다.**
+> 11-30부터 큰 것만: **부대 통합**(3 ~ 5명 · 공격대 · 수비대 둘) → **전투 화면 개편 2**(명령 돌림판 · 순서 트랙) → **출정하기 지도와 AI 상대** →
+> **부상 개편 · 대장간 셋 중 하나** → **안내 총점검** → **운영 준비**(입장 대기열 · 과부하 · 점검) · **게임용 AI** → **수익 모델**(진행 중) → **중원**(12-26 ~ 28).
+> 규칙은 GDD(중원은 §8.9), 이어 할 일은 §7 맨 위 「다음 세션은 여기서 (2026-12-31)」.
+>
+> 이전 갱신 **2026-09-24** ★ **장터/상점 UI 재구성 (pptx 75~88쪽 「UI update 260924」).**
 > 도시의 장터 자리가 곧장 **장터 홈**(현황판 + [금화 충전]·[상품 구매])을 열고, [상품 구매]가
 > 배너 셋(용병 시장 · 전투 아이템 · 도시 물자)으로 갈린다. 화풍은 궁궐과 같다. 규칙 변경 셋 —
 > **10연 → 8연 72냥**(`gachaPull.multi`, 키 이름도 `ten` → `multi`) · **카드 정리는 풀 장수가 0장까지**
@@ -252,15 +257,15 @@
 ## 새 대화를 여는 프롬프트
 
 아래를 그대로 붙여 넣으면 된다. 읽는 순서와 하지 말아야 할 것이 다 들어 있다.
-(2026-12-11 갱신 — 부대 통합 트랙(3v3 · 5v5 걷기, 11-30 ~ 12-11) 끝 기준. 그 전의 판은 2026-10-31 공성전 단계 1~6 · 관리자 연동이었다.)
+(2026-12-31 갱신 — 중원 트랙 끝 · 수익 모델 트랙 진행 중 기준. 그 전의 판은 2026-12-11 부대 통합 끝이었다.)
 
 ```
 SamChess 작업을 이어간다. 먼저 이 순서로 읽고 시작해줘.
 
 1. HANDOFF.md — 현재 상태의 정본. 진행 상태는 §2 표와 §7 로드맵이 정한다
 2. history/ 의 **가장 최근 문서** — 지난 세션이 어디서 넘어졌는지가 거기 있다
-   (파일 이름의 날짜순. 같은 날은 `b`·`c`… 꼬리 — 지금은 2026-12-11i_smoke_ui_지금화면)
-3. 이어 할 일 — §7 맨 위 「다음 세션은 여기서 (2026-12-11)」. 부대 통합 트랙(docs/부대통합/로드맵.md)은 **끝났다**
+   (파일 이름의 날짜순. 같은 날은 `b`·`c`… 꼬리 — 2026-12-31 기준 중원은 2026-12-29_중원_세션정리)
+3. 이어 할 일 — §7 맨 위 「다음 세션은 여기서 (2026-12-31)」. 수익 모델은 docs/수익모델/로드맵.md, 중원은 Design/중원_기획.md 가 정본이다
    관리자 화면(../SamChessAdmin)을 만지면 그쪽 docs/본체_인수인계.md 를 먼저
 4. Design/GDD.md — 구현 기준. 수치가 의심스러우면 packages/data/generated/*.json(← 엑셀)이 정본
    docs/작업계획.md는 결정 로그(§5)다 — 「왜 그렇게 정했나」를 찾을 때만
@@ -272,9 +277,11 @@ SamChess 작업을 이어간다. 먼저 이 순서로 읽고 시작해줘.
   npm run smoke:raid · smoke:online   (online은 서버를 제 안에서 띄운다)
   공성전을 만지면 smoke:siege-ux · smoke:war-ux · smoke:defense-ux, 관리자를 만지면 smoke:admin
   결제를 만지면 smoke:pay (진짜 Supabase · 앱은 제 안에서 · 가짜 결제사 — 확정 둘 + 웹훅 하나를 동시에 보내 금화가 한 번만 들어오는가)
+  출정록을 만지면 smoke:pass, 중원을 만지면 smoke:arena · smoke:rally 와 tools/{jungwon,camp,ruins,waves,arena,rally}_ux.ts (화면)
 
-지금 기대값 (2026-12-11, 부대 통합 6단계 끝):
-  · npm test → **1586 pass / 0 fail** · typecheck · typecheck:admin 통과
+지금 기대값 (2026-12-31):
+  · npm test → **1958 pass / 0 fail** · typecheck · typecheck:admin 통과
+  · 중원(12-28): smoke:arena · smoke:rally · smoke:online 통과. **smoke:meta · smoke:ui는 영웅결집의 마지막 수정 전에 통과한 것**이고 그 뒤로 안 돌렸다 — 먼저 한 번 돌려 본다
   · 12-11 ~ 12에 완주: smoke:ui · smoke:meta(세 번씩) · smoke:online(두 번) · smoke:admin(두 번) — 지금 화면(명령 바퀴 · 출정 지도 · 선전포고)으로 다시 고정했다.
     smoke:raid · war-ux · siege-ux · defense-ux · policy-ux는 이번 트랙에서 다시 돌려 보지 않았다 — 만지면 먼저 한 번 돌려 본다
     (각각 「…스모크 통과」·「완주」 줄을 보고 나서 통과라고 한다 — 첫 ✗에서 멈춰 뒤가 안 돈다)
@@ -297,7 +304,7 @@ SamChess 작업을 이어간다. 먼저 이 순서로 읽고 시작해줘.
 작업은 브랜치에서 하고, 검사·보고 뒤 main에 --ff-only 로 합치고 브랜치를 지운다.
 ```
 
-**세션에 따라 보태는 줄.** 앞의 프롬프트 뒤에 이어 붙인다. 고를 수 있는 일 목록은 §7 맨 위 「다음 세션은 여기서 (2026-12-11)」이다. 아래 블록들은 그 전에 남긴 것이다.
+**세션에 따라 보태는 줄.** 앞의 프롬프트 뒤에 이어 붙인다. 고를 수 있는 일 목록은 §7 맨 위 「다음 세션은 여기서 (2026-12-31)」이다. 아래 블록들은 그 전에 남긴 것이다.
 
 ```
 [다음 세션 — 공성전 실전 관찰 (출시 · 플레이테스트 뒤)]
@@ -320,6 +327,7 @@ SamChess 작업을 이어간다. 먼저 이 순서로 읽고 시작해줘.
 ```
 
 ```
+(끝남 — 2026-12-02 전투 화면 개편 2 `docs/전투UI개편2/설계.md` · 12-16 전투 팝업 개선. 아래는 10-08의 기록이다)
 [다음 세션 — 전투 중 화면 UI 개선 (기획자가 화면을 하나씩 본다)]
 
 전투 그래픽 마감 1차(2026-10-07 ~ 08)로 **배치 · 정찰 화면과 순서 판**이 끝났다 — history/2026-10-08_전투그래픽마감_배치화면_순서판.md.
@@ -343,20 +351,19 @@ pptx 쪽 그림은 PowerPoint COM으로 뜬다(`$pres.Slides.Item(n).Export(...)
 **그 밖에 밀려 있는 것** (2026-10-31 기준 — §7 「다음 세션은 여기서 (2026-10-31)」와 같은 목록):
 
 - **운영 배포 준비** — 배포 때 반드시 할 일은 [`docs/배포_체크리스트.md`](docs/배포_체크리스트.md)가 정본이다(`npm run db:migrate:prod`가 게임 API보다 **먼저**). 위치 · 비용 · Supabase를 떠나는 시점은 [`docs/인프라_계획.md`](docs/인프라_계획.md), 운영 Supabase는 배포 직전에 새로 만든다(`docs/운영_Supabase.md`).
-- **GDD §12 미해결** — 시장/대장간 품목 표 · 외교 · 「부대 전투력이 부상을 안 본다」를 편성·출전 화면이
-  말하는 것 · 보관함→풀 이관 UI. 전부 기획자 확인이 필요하다.
-- **3v3 Pawn 보강 여부** — 원거리 개편 뒤 약 4점(≈1%p) 약해졌다(GDD §11-9). 손본다면 사거리 쪽.
+- **GDD §12 미해결** — 외교 · 「부대 전투력이 부상을 안 본다」를 편성·출전 화면이
+  말하는 것 등. 기획자 확인이 필요하다. (시장/대장간 품목 표는 11-28에, 보관함→풀 이관은 11-24에 닫혔다)
+- ~~**3v3 Pawn 보강 여부**~~ — 부대 통합(11-30)으로 3v3이 없어졌다. 기물 균형은 GDD §11-9.
 - **황궁 내부 화면**(pptx 59쪽) — 규칙·배경은 끝났고 그림이 없다.
 - **G3 튜토리얼 — S급 30판** — **플레이테스트는 2026-11-11에 끝났다**(시트 `Design/S급튜토리얼_플레이테스트.md`, 정리 `history/2026-11-11_S급튜토리얼_플레이테스트_세션정리.md`).
   **문구 번역(`tut.*` 598키 · 아홉 언어)은 2026-11-11에 끝났다**(워크트리 `../SamChess-tut`, `history/2026-11-11b_튜토리얼_문구번역.md`).
   **튜토리얼 대사 더빙은 하지 않기로 했다**(2026-11-11 기획자) — 튜토리얼 판의 장수 대사는 글로만 띄운다. **S급 KR 음성(고유기술 시전 · 포커스 차례)도
   새로 받지 않고 원래 음원을 쓴다.** 10-30에 준비한 더빙 도구 · 대본(`tools/tutorial_dub_*` · `Design/튜토리얼더빙/`)은 1년쯤 뒤 다시 쓸 수 있어 **git에 담아 보관한다**
   (README 맨 위 「보류」 참조).
-- **현금결제 연동**(9d) — UI 작업을 마친 뒤로 보류. 다시 시작할 때 `history/2026-09-25_현금결제연동_1차검토.md` §7·§8부터.
+- ~~**현금결제 연동**(9d) 보류~~ — 2026-12-19부터 수익 모델 트랙이 맡았다(Stripe, `docs/수익모델/로드맵.md`).
 
-**알려진 공백** (§7 참조) — ~~`/battle/draw-result`~~는 2026-10-27에 없어졌다(무승부는 패배 줄). 남은 것은 **대기열(자동 매칭)
-경로의 `enlist.entries`**(로스터 자체)가 클라이언트가 대는 값이라는 것 하나다 — AI 대전 · 공성전(서버에 굳힌 판)과 선전포고 방(`war` 옵션, 계정에서 명단을 낸다)은
-서버가 만든다. 손대게 되면 기획자에게 먼저 묻는다.
+**알려진 공백** — 대기열 경로의 `enlist.entries`(로스터를 클라이언트가 대던 것)는 **2026-12-01에 대기열이 없어지며 닫혔다.** 지금은 AI 대전 · 공성전 ·
+선전포고 · 중원 모두 서버가 계정에서 명단을 낸다.
 
 ## 두 문서의 역할이 갈린다 ★
 
@@ -493,6 +500,14 @@ PC(웹) · Android · iOS 단일 코드베이스. 수집/육성 메타(도시·�
 | **부대 개편 — 칸 넷(모드마다 공격대 · 수비대) · 이름 없음 · 2 × 2 목록** | ✅ 2026-11-14 — 저장 형식 v8(옛 부대 여럿은 수비대 = 옛 수비군 · 공격대 = 최근에 싸운 → 전투력 최고 → 수비대 복사로 접는다) · 수비군 = 수비대 칸 · 남에게 보이는 부대 이름 = 도시 이름 · 이력의 `mySquad` = 칸 id(온라인은 enlist `squadId`) · 선전포고 거는 쪽 공격대 / 받는 쪽 수비대 · 이름 화면 삭제 · 출정은 그 구성의 공격대 · 열 언어 문구 · 관리자 화면(`picked` 걷음) · `history/2026-11-14c_부대개편_공격대수비대.md` |
 | **사람은 언제나 남군 기준 — 북군 화면은 판을 돌려 그린다 · 배치 편집의 진영 탭 걷음** | ✅ 2026-11-18 — 공격대는 남군 배치 하나만 저장하고 북군 자리에서는 180° 돌려 깐다(meta `deployCells` · 온라인 방 `orientDeploy` — 예전에는 대기열의 남군 좌표가 북군 구역에서 걸려 **북군은 언제나 기본 배치**였다). 북군으로 앉은 사람의 전투 화면은 판을 돌려 그린다(`BoardDims.flip` — 칸 ↔ 화면은 `cellCenter` · `cellCorner` · `cellAt`, 눈금 Y…A · 20…1, 장수가 보는 쪽 `screenDir`). 엔진 · 서버 · 리플레이 버전 그대로. 수비대 · 수성전 판은 안 돌린다(성채가 위). 옛 공격대 북군 배치는 되접기가 버린다. 검사 `rules/test/rotate.test.ts`(회전 대칭) · `boardFlip.test.ts` · `tools/flip_ux.ts`(데모 판 `?side=P2`). **배포 때 게임 API · 대전 서버 함께 재시작.** `history/2026-11-18b_남군기준_판돌리기.md` |
 | **부대 통합 — 3v3 · 5v5 걷기 · 공격대 · 수성군 3 ~ 5명 · 장수 겹침 금지 · 튜토리얼 보상 새 장수** | ✅ 2026-11-30 ~ 12-11 — 진도 · 결정은 [`docs/부대통합/로드맵.md`](docs/부대통합/로드맵.md) (여섯 단계). **1 엔진**(인원 3 ~ 5 · 배치 구역 가로 전체) · **1.5 판 15행** · **2 전투력**(3 ~ 5명 한 모델 `rosterPower` · 수성전 다시 잼) · **3 meta**(칸 둘 `atk` · `def` · 한 장수는 한 자리 · 참가비 = 인원 · 랭킹 하나 · 저장 형식 v9 · 튜토리얼 보상 D → S 새 장수) · **4 서버**(튜토리얼 재생 검증 · 나만의 AI 단계전 · 야전 = 선전포고 · 대기열 · 순수 AI 대전 걷기 · 개발 계정 초기화) · **5 화면**(병영 · 출정 · 선전포고 · 결과 · 랭킹 · 컬렉션 · 농지, 안 쓰는 문구 186키 · CSS 697규칙 걷기 — 12-01 ~ 12-10) · **6 관리자 · 도구 · 문서**(관리자 전적 0전 · 밸런스 도구 `--size` · GDD · CLAUDE.md · 작은 확인 도구 26개 · smoke_online(선전포고) · smoke_meta · smoke_ui — 12-10 ~ 12-11, history 12-11c · f · h · i). **남은 것** — 안내 문구(5명 편성 기본 · 공격대 → 수성군)는 화면 일이 끝난 뒤 안내 문구 전체를 새로 쓸 때 함께 |
+| **전투 화면 개편 2 — 정보 줄 · 순서 트랙 · 명령 돌림판 · 미니맵** | ✅ 2026-12-02 — 설계 `docs/전투UI개편2/설계.md`, 기록 `history/2026-12-02_전투화면개편2.md`. 배치 단계를 없앰(12-15) · 이동 되돌리기와 팝업 개선(12-16, `history/2026-12-16c`)이 뒤를 이었다 |
+| **출정하기 지도 — 온라인 · 오프라인 두 쪽과 AI 상대 다섯** | ✅ 2026-12-07 — `meta/ladder.ts`, GDD §8.8 「지금의 출정하기」. 대기열은 12-01에 없어졌다 |
+| **대자보 · 컬렉션 · 농지 화면** | ✅ 2026-12-09 ~ 13 — `history/2026-12-09c` · `09d` · `12-10` · `11b` · `13`. 자동 전투 · 막아 낸 횟수 · 완성 축하 |
+| **부상 개편 · 요양 · 철조망 · 대장간 셋 중 하나 · 성채는 제 진영만** | ✅ 2026-12-14 — `history/2026-12-14` · `14c` · `14d`, 정본 `rules/wounds.ts` · `meta/forge.ts`. 연구는 둘 다 10분(12-13b) |
+| **안내 총점검 — 시나리오 1 ~ 11** | ✅ 2026-12-16 ~ 18 — 문관 · 무관 안내를 새로 썼다. 총정리 `Design/안내_총점검_2/전체안내_총정리.html`, 기록 `history/2026-12-16d` ~ `18m`. **중원은 그 뒤에 생겨 안내가 없다** |
+| **운영 준비 — 병목 · 부하 · 입장 대기열 · 과부하 · 점검과 멈춤** | 🔶 2026-12-17 ~ 18 — 코드는 섰고 운영 서버 만들기가 남았다. 이어 받을 문서 `docs/운영준비_인수인계.md` |
+| **게임용 AI — 방어형 · 공격형 · 도적** | ✅ 2026-12-18 — `rules/gameAi.ts`, `history/2026-12-18j`. 기준 AI(`ai.ts`)는 측정 · 튜토리얼용으로 남는다 |
+| **중원 — 영웅결집 · 비무대 · 배수진 · 옛 전장 · 군막** | ✅ 2026-12-26 ~ 28 — 도시 Lv3에 열린다. 규칙의 정본 [`Design/중원_기획.md`](Design/중원_기획.md) · 요지 GDD §8.9 · 정리 [`history/2026-12-29_중원_세션정리.md`](history/2026-12-29_중원_세션정리.md). 관리자 쪽은 「시스템 · 중원 방」과 「전투」의 야전 |
 | **수익 모델 — 안 B(녹봉 월정액 + 시즌 패스 「출정록」 + 의상) · Stripe 결제** | 🔶 2026-12-19 ~ — **진도 · 결정의 정본은 [`docs/수익모델/로드맵.md`](docs/수익모델/로드맵.md)**(결정 20 · 트랙 ①~⑧ · 전용 세션 프롬프트, 마스터 세션이 든다). 끝난 것: ① 시즌 패스 기획(`Design/시즌패스_기획.html` — 출시 2027-02-24 · 첫 시즌 2027-04-04 한국 삼국 · 한 해 일곱 시즌 · 칸 20 · 의상 E · S · A · B 126명 전원 + 그 시즌 명단의 C · D(결정 18) · 끝 칸은 시즌마다 정한 카드(결정 34 · 35) · 여덟 갈래 · 카드로만 · 이벤트 창) · ② 공성전 격차 완화 기획(`Design/공성전_격차완화.html` — **원칙 0: 공성전은 빼앗지 않는다** · 중과부적 80% · 같은 도시 하루 1번 · 막아 낸 판 × 군량 1 · 도적떼 약탈 상한 8시간치) · ③ 결제 기반 첫 단계(`meta/payment.ts` 상품 표 · `payment_orders` · `payment_events` · Stripe Checkout + 가짜 결제사 · `grantOrder()` 한 트랜잭션 · 장터 실제 결제 · 관리자 「과금」 탭 · `npm run smoke:pay`, `history/2026-12-20_결제기반_Stripe.md`). ③-2 Stripe 진짜 왕복(12-26, `history/2026-12-26d_Stripe_진짜왕복.md` — 시험 카드로 세 상품 · 창 닫기 · 만료 · Managed Payments, 다시 하는 도구 `tools/stripe_trip.ts`, 늦게 오는 AUD는 `pay/lateAud.ts`가 5분마다, 닫은 결제창은 `pay/openOrders.ts`가 닫고 새로 연다 · 세금은 값에 포함 결정 36, 코드는 ③-4). ⑥-1 출정록 규칙 · 서버 · 관리자(12-26, `history/2026-12-26c_출정록_1_규칙_서버_관리자.md` · `npm run smoke:pass`) · ⑥-2 이벤트 창 · 메인 인장 · 출정록 판 · 시즌 아이템 · 엔진 새것 셋(12-26, `history/2026-12-26e` · `tools/pass_ux.ts` — 그림 · 아홉 언어는 ⑥-3에서 끝(12-28)). ④⑤ 녹봉(US$4.99 · 매일 금화 우편) · 개간기 한 달(결정 39) · 날 UTC(`gameDay`) · 약탈 상한 8시간치 · 명장 초빙(US$1.99 · 지정권 — 12-28 스타트업 패키지 셋으로 갈음, 결정 37) · 금화 USD · 관리자 AUD(12-21). ⑧ 격차 완화(12-25, `history/2026-12-25c_공성전_격차완화_구현.md` — 중과부적 80% · 같은 도시 하루 한 번 · 가까운 전투력 정렬 · 막아 낸 판마다 군량 1 우편 `siege:held`, ⚠ 중과부적 그림은 아직 「뚫림」). ④⑤-2 다듬기(12-25, `history/2026-12-25e` — 60냥 US$3.29 · 녹봉 산 순간 군량 상한까지 · 명장 초빙 권유 하루 한 번(기기마다) · 수성 상은 공격대 4명 이상 `defense_log.attacker_size`). ③-4 게임 안 결제창(12-28, `history/2026-12-28d` — 장터 위 Stripe 창 · 세금 포함 결정 36 · **명장 초빙 → 스타트업 패키지 셋** 결정 37 · 녹봉 끝나기 3일 전 다시 사기 38 · **휴면 도시 · 개간기 한 달** 39 `cityWorks()`, `history/2026-12-28e_휴면_도시` · **출정록 개편** 40 — 갈래마다 참여 · 승리 점수 · 지정권 없음 · 끝 칸 유료 20 · 한 칸씩 · 출정록 안은 금화 130만, `history/2026-12-28f`) · ⑥-3 출정록 그림 · 시즌 아이템 32장 · 아홉 언어 끝 · ⑥-4 지정권 걷기 끝(결정 41 — `passTickets` · `/pass/pick` · 장부 묶음 `ticket` · 관리자 지정권 칸, `history/2026-12-28h`). **다음**: ⑦ 의상 (로드맵 §2) |
 
 ---
@@ -504,7 +519,7 @@ PC(웹) · Android · iOS 단일 코드베이스. 수집/육성 메타(도시·�
 | 레이어 | 선택 | 비고 |
 |---|---|---|
 | 언어 | TypeScript (모노레포, npm workspaces) | |
-| 전투 렌더 | Phaser 3 | 20×25 그리드, 줌/스크롤, 픽셀아트 |
+| 전투 렌더 | Phaser 3 | 15×25 그리드(판마다 다르다 — `state.boardSize`), 줌/스크롤, 픽셀아트 |
 | 메타 UI | React + CSS | 도시/상점/랭킹은 DOM이 훨씬 빠름 |
 | 룰 엔진 | 순수 TS (`packages/rules`) | I/O·`Date.now()`·`Math.random()` 금지 |
 | 실시간 | Colyseus | 방 기반 권위 서버, 상태 동기화·재접속 내장 |
@@ -1081,10 +1096,13 @@ npm run actions -- --sheet 대조.png        # 눈으로 볼 대조 시트
 
 ## 6. 현재 상태
 
+> **2026-12-31** — 검사 세 줄(typecheck · test · typecheck:admin)은 지금 값이다. 그 아래 스모크 설명은 그 스모크를 세울 때의 기록이라 화면 이름이 옛것일 수 있다.
+> 새로 생긴 것: `smoke:pay` · `smoke:pass`(결제 · 출정록) · `smoke:arena` · `smoke:rally`(비무대 · 영웅결집, 서버는 제 안에서 띄운다).
+
 ```
 npm run extract   →  검증 통과 — 문제 없음
 npm run typecheck →  exit 0
-npm test          →  802/802 pass (2026-10-06)
+npm test          →  1958/1958 pass (2026-12-31)
 npm run balance   →  5000판 20초 (결과는 §7)
 npm run power     →  모드당 2만 판 488초 (결과는 §7 「부대 전투력 산출식」)
 npm run smoke:ui  →  통과 — 전투 화면 · **세 칸 무대**(2026-10-06, 전투 UI 개편 2단계) · **순서 판 · 게임 정보**(3단계 —
@@ -1683,7 +1701,25 @@ tools/
   · 날의 경계는 **UTC**(결정 12, 12-21 ④⑤) — 「하루」를 묻는 자리는 `meta/src/day.ts`의 `gameDay()` 하나(`raidDay`는 그 다른 이름), SQL은 `GAME_DAY_TZ`.
   · 농지 요율은 `grainPerHour(profile, atMs)` 하나 — 가입 한 달(개간기, 결정 39) · 녹봉이면 농지 레벨대로, 아니면 1. 녹봉 매일 금화는 핑 → 우편(`stipendMail.ts`).
 
-### 다음 세션은 여기서 (2026-12-11)
+### 다음 세션은 여기서 (2026-12-31)
+
+중원 트랙이 끝났다(아래). 고를 수 있는 일:
+  · **중원 안내** — 별도 세션이 맡는다. 입구는 [`Design/중원_안내/인수인계.md`](Design/중원_안내/인수인계.md) — 갈래 지도와 점검판부터, 코드는 기획자 피드백 뒤
+  · **사람이 해 보기** — 이릉의 난이도 · 배수진 한 판의 길이 · 영웅결집의 20초/30초. 지금까지는 AI끼리 둔 값과 자동 검사로만 봤다. 비무대는 둘, 영웅결집은 여섯이 필요하다
+  · **`smoke:meta` · `smoke:ui` 다시 돌리기** — 영웅결집 마지막 수정(12-28)과 그 뒤 다른 트랙의 커밋을 안 지났다
+  · **수익 모델** — 마스터 세션의 몫(아래 절)
+  · **운영 서버 · 배포** — `docs/운영준비_인수인계.md` → `docs/배포_체크리스트.md`. `db:migrate:prod`가 서버보다 먼저다(중원 표도 여기서 생긴다)
+  · **나중에** — 영웅결집 · 비무대의 전투력 차 막기(`ARENA_POWER_GAP`, 꺼 둠)를 켤지 · 지난 달 배수진 순위는 홈페이지를 만들 때
+
+### 끝남 (2026-12-25 ~ 28) — 중원
+
+처음 구상부터 다섯 곳 · 전장 서른 판까지 한 세션이 만들었다. 커밋과 기획자 결정은 [`history/2026-12-29_중원_세션정리.md`](history/2026-12-29_중원_세션정리.md). 꼭 알 것:
+  · 방의 규칙은 `meta/arena.ts` · `meta/rally.ts`와 `server/rally-room.ts` · `*-lobby.ts`에 있고 시각을 인자로 받는다 — 껍데기는 `ArenaRoom` · `RallyRoom`이다. `room-logic.ts`와 같은 결
+  · **옛 전장 · 배수진의 판도 AI 대전 경로를 탄다** — 서버가 굳히고, 끝난 뒤 다시 두어 확인한다. 전용 정산을 새로 만들지 않는다
+  · 비무대의 **차례는 판에 싣지 않는다** — 실으면 손댄 화면이 상대의 다음 장수를 읽는다
+  · 전장의 값은 `ruins.ts`가 정본이고 `tools/balance_ruins.ts`가 잰다. 「가만히 선 Lv1은 못 이긴다」를 단위 시험이 서른 판 모두에서 본다
+
+### 지난 것 (2026-12-11 ~ 18) — 그때 고를 수 있던 일
 
 부대 통합 트랙이 끝났다(아래). 고를 수 있는 일:
   · **운영 준비** — 병목 넷(로그인 · 야전 목록 · DB 연결 · 랭킹)은 12-17에 고쳤다(`history/2026-12-17f`). **싸우는 AI 대전 · 도적떼의 수도 계정에서 떼어 냈다**(`fight_log` 표, `history/2026-12-17j`). 다음은 부하 시험 · 운영 프로젝트. 기획자가 정할 것은 [`docs/인프라_계획.md`](docs/인프라_계획.md) §8
@@ -3538,16 +3574,16 @@ H3b·H3c가 각각 매칭 재화(참가비·거절·환불)와 AI 대전 결과�
 | ~~성장의 `AT` 몰빵이 등급 격차를 반토막 낸다~~ | ✅ **`AT` 성장을 0.5로 내렸다** (2026-08-12) |
 | **`assets/icons/map/지형_돌.png`을 어떻게 할지** — 엔진의 지형은 `fire`/`water`/`holy` 셋뿐이라 놓을 자리가 없다. 새 지형(장애물?)인지, 다른 용도인지 | 지형을 더 붙일 때 |
 | ~~`assets/Audio/`의 배경음악~~ | ✅ **화면마다 한 곡으로 붙였다** (2026-08-14) |
-| **`effects/`가 비어 있다** — 효과음을 넣을 것인지, 어떤 것부터인지 | 효과음을 붙일 때 |
+| ~~**`effects/`가 비어 있다** — 효과음을 넣을 것인지, 어떤 것부터인지~~ | ✅ 효과음을 붙였다 — 전투 · 연출 · 화면 전환 (`packages/client/src/audio/`) |
 | **고유기술 음성이 5개 언어 × 3곡뿐이다** — 40종을 다 채울 것인지, 언어는 어떻게 고를지 (`KR/가후지잭`은 오타로 보인다) | 음성을 붙일 때 |
 | ~~음소거 단추를 화면 어디에 둘지~~ | ✅ **환경설정 팝업에 넣었다** (2026-08-15). `M` 키도 그대로 |
-| **다국어 문구** — 영어·포르투갈어·일본어·중국어. 틀은 있고 표만 비어 있다 | 별도 세션(기획자 예고) |
-| **계정 생성·로그인** — SSO 포함. 지금 「입장」은 곧바로 들어간다 | 별도 세션(기획자 예고) |
-| **`eachBackground` 넷째 칸(게시판)을 어디에 이을지** | 기획자가 알려주기로 함 |
-| **장터에 무엇을 둘지** — 상점·가챠(GDD §6)가 그대로 들어오는가 | 메타/경제 단계 |
+| ~~**다국어 문구** — 영어·포르투갈어·일본어·중국어. 틀은 있고 표만 비어 있다~~ | ✅ 열 언어가 채워졌다 |
+| ~~**계정 생성·로그인** — SSO 포함. 지금 「입장」은 곧바로 들어간다~~ | ✅ Supabase 이메일 로그인 (2026-08-20 H3a) |
+| ~~**`eachBackground` 넷째 칸(게시판)을 어디에 이을지**~~ | ✅ 대자보(랭킹 · 컬렉션)가 됐다 |
+| ~~**장터에 무엇을 둘지** — 상점·가챠(GDD §6)가 그대로 들어오는가~~ | ✅ 용병 시장 · 도시 물자 · 전투 아이템 (GDD §6) |
 | **지력의 값어치가 무력에 비해 낮다** — B급을 올릴지, 지력 쓰임새를 늘릴지 | 밸런스 조정할 때 |
 | **E급(헌제)이 책략전에서 35.8%로 무너진다** — 그대로 둘지 | 밸런스 조정할 때 |
-| 1:1 대전의 기물 구성 | 1:1 모드 만들 때 |
+| ~~1:1 대전의 기물 구성~~ | ✅ 대전의 1:1은 없앴고(2026-08-04), 비무대의 연승전이 섰다 (GDD §8.9) |
 | 레벨업 실패 시 카드 처리 | 메타/경제 단계 |
 | ~~AI 대전 보상 (온라인 대비)~~ | ✅ **온라인과 완전히 같다** (2026-08-18) |
 
@@ -3675,12 +3711,12 @@ H3b·H3c가 각각 매칭 재화(참가비·거절·환불)와 AI 대전 결과�
 | `packages/meta/src/officers.ts` | **장수 일람의 규칙** — 검색·정렬·등급 요약·**AT 범위**. 화면은 부르기만 한다 |
 | `packages/meta/test/officers.test.ts` | 장수 일람 회귀 13건 — 눈으로 못 보는 정렬·경계를 고정한다 |
 | `packages/client/src/screens/OfficerListScreen.tsx` | 장수 일람 (pptx 37·38) — 표 6열 · 검색 · 정렬 4종 · 레벨업 Flag |
-| `packages/client/src/screens/OfficerDetailScreen.tsx` | 장수 상세 (pptx 38) — 서사·전적은 **자리만** |
+| ~~`packages/client/src/screens/OfficerDetailScreen.tsx`~~ | **없어졌다** — 지금은 `OfficerDetail.tsx`(어디서나 같은 장수 상세) |
 | `packages/client/src/screens/SkillModal.tsx` | 고유기술 팝업 (pptx 38) — 배너·효과·유래 자리 |
-| `packages/client/src/screens/LevelUpScreen.tsx` | 레벨/스킬 관리 · 재설계 (pptx 39) — 관리 · 고르기 두 걸음. **숫자는 meta가 낸다** |
+| ~~`packages/client/src/screens/LevelUpScreen.tsx`~~ | **없어졌다** — 지금은 `LevelUpPanel.tsx` |
 | `packages/meta/src/squads.ts` | **부대 편성 · 배치 프리셋** (42·43쪽) — `validateRoster`를 감싼다. 어긋난 배치는 `null`로 물러난다 |
 | `packages/meta/test/squads.test.ts` | 부대 회귀 27건 — 상한 · 하향 = 진짜 · **저장된 부대가 `createBattle`을 통과하는가** |
-| `packages/client/src/screens/SquadListScreen.tsx` · `SquadNameScreen.tsx` · `SquadEditScreen.tsx` · `SquadDeployScreen.tsx` | 부대 목록 · 이름/모드 · 편성(수정=신규) · 배치 프리셋 (42·43쪽) |
+| `packages/client/src/screens/SquadListScreen.tsx` · `SquadMembersScreen.tsx` · `SquadDeployScreen.tsx` | 부대 목록 · 부대 편집 · 배치 (GDD §8.6) |
 | `packages/meta/src/migrate.ts` | **저장된 계정을 지금 형식으로 되접는다** — 버리지 않는다. 멱등. 필드 추가는 여기 한 줄 |
 | `packages/meta/test/growth.test.ts` | 성장 스택 회귀 29건 — 되접기 · 불변식 · **재설계(되감기)** · **레벨 하향**(E의 전제) |
 | `packages/client/src/meta/storage.ts` | 계정 저장. **온라인이 붙으면 이 파일만 서버 API가 된다.** 되접기는 meta에 있다 |
@@ -3688,16 +3724,23 @@ H3b·H3c가 각각 매칭 재화(참가비·거절·환불)와 AI 대전 결과�
 | `tools/smoke_meta.ts` | 메타 연동 스모크 — 계정→편성→전투→레벨업→저장 |
 | `packages/client/index.html` | `#root` 하나. 프레임(1:2)은 React가 그린다 |
 | `packages/client/src/style.css` | 화면 스타일. 전부 `rem`, 기준값은 `useFrameFit`이 준다 |
-| `packages/client/src/ui/cardStrip.ts` | 판 위·아래 캐릭터 카드 — **카드 한 장 = 벽보 한 장**. 고유기술 3색 · 차례/퇴각 |
-| `packages/client/src/ui/panelSlot.ts` | 커맨드/상태 패널의 사분면 — 가릴 것을 피해 대칭으로 |
+| ~~`packages/client/src/ui/cardStrip.ts`~~ | **없어졌다** — 전투 UI 개편 |
+| ~~`packages/client/src/ui/panelSlot.ts`~~ | **없어졌다** — 전투 UI 개편 |
 | `packages/client/src/ui/focusToggle.ts` | 자동 포커싱 ON/OFF 토글 — 판 왼쪽 위 반투명 버튼 |
-| `packages/client/src/ui/controlModal.ts` | 커맨드 패널 — 판 안 플로팅, 세로 5줄 · 시전 · 조준 |
-| `packages/client/src/ui/hud.ts` | 상단 HUD 한 줄 — 절대시간 · 차례 · 북군/남군 SP · ⋯ |
+| `packages/meta/src/jungwon.ts` · `camp.ts` · `ruins.ts` · `ruinsRun.ts` · `waves.ts` · `wavesRun.ts` · `arena.ts` · `rally.ts` | **중원의 규칙** — 여는 조건 · 전공과 군막 · 옛 전장(값 · 판) · 배수진 · 비무대 · 영웅결집 |
+| `packages/rules/src/waves.ts` · `arena.ts` | 이어지는 판 — Wave 사이 · 연승전의 싸움 사이에 무엇이 넘어가나 |
+| `packages/rules/src/gameAi.ts` · `wounds.ts` | 사람과 두는 판의 AI · 부상이 깎는 값 |
+| `packages/server/src/ArenaRoom.ts` · `RallyRoom.ts` · `arena-lobby.ts` · `rally-lobby.ts` · `rally-room.ts` · `fieldRooms.ts` | 중원의 방 — 껍데기 둘 · 대기실과 싸움의 규칙 · 최대 방 수 |
+| `packages/server-api/src/arena.ts` · `ruins.ts` · `waves.ts` | 중원의 군량 · 정산 · 순위 |
+| `packages/server-api/src/entry.ts` · `overload.ts` · `maintenance.ts` · `heartbeat.ts` · `fightLog.ts` | 입장 대기열 · 과부하 · 점검 · 멈춤 · 싸우는 판의 수 |
+| `packages/client/src/screens/JungwonScreen.tsx` · `Field*.tsx` · `Camp*.tsx` · `Ruins*.tsx` · `Waves*.tsx` · `Arena*.tsx` · `Rally*.tsx` | 중원 화면 — `Field*`가 함께 쓰는 틀 |
+| ~~`packages/client/src/ui/controlModal.ts`~~ | **없어졌다** — 지금은 `commandFlow.ts`(흐름) · `commandWheel.ts`(돌림판) |
+| ~~`packages/client/src/ui/hud.ts`~~ | **없어졌다** — 지금은 `infoBar.ts` · `raceTrack.ts` |
 | `packages/client/src/ui/systemLog.ts` | 판 **좌하단** 말풍선(최근 1줄) + 전체 기록 + 항복. 간격은 연출 길이가 정한다 |
-| `packages/client/src/ui/prepPanel.ts` | 배치·정찰 패널 — 남은 시간 · 준비완료 · 전투 시작 |
+| ~~`packages/client/src/ui/prepPanel.ts`~~ | **없어졌다** — 지금은 `deployPanel.ts` |
 | `packages/client/src/ui/eventText.ts` | `BattleEvent[]` → 대화 문장 (칸 이름 A~Y / 1~20) |
 | `packages/client/src/ui/skillFx.ts` | 고유기술 두루마리 연출 — 펴기 1.6 · 장면 3 · 라벨+효과 2 · 말기 1.6초, 그동안 판이 멈춘다. 시작 효과음·성우 대사도 이 시간표가 튼다 |
-| `packages/client/src/ui/burstFx.ts` | 일회성 시각 효과 — 판 영역 한가운데 4프레임 (화면 좌표) |
+| ~~`packages/client/src/ui/burstFx.ts`~~ | **없어졌다** — 전투 UI 개편 |
 | `packages/client/src/battle/visualEffect.ts` | **지속형 링 판정** — 상태→그림, 2초 스왑, 장수별 예외 셋 |
 | `packages/client/src/battle/terrain.ts` | **지형 그림 표** — 지형→그림·크기. 링과 달리 **칸**에 붙는다 |
 | `packages/client/src/audio/bgm.ts` | **배경음악** — 화면·단계 → 곡, 페이드, 첫 조작에 풀기, `M` 음소거 |
@@ -3705,17 +3748,17 @@ H3b·H3c가 각각 매칭 재화(참가비·거절·환불)와 AI 대전 결과�
 | `packages/client/src/screens/TitleScreen.tsx` | 간판 (pptx 33·34) — 단추 셋(언어·크레딧·입장)만 있고 나머지는 팝업이다 |
 | `packages/client/src/screens/LoginModal.tsx` | 입장 팝업 — 이메일·비밀번호·[비밀번호 초기화]·[계정 생성] (2026-09-11) |
 | `packages/client/src/screens/LanguageModal.tsx` | 언어 팝업 — 환경설정까지 안 가고 첫 화면에서 바로 고르는 지름길 |
-| `packages/client/src/screens/CreditsModal.tsx` | 크레딧 팝업 — **아직 「준비 중이다」 한 줄**. 화면은 따로 만든다 |
+| ~~`packages/client/src/screens/CreditsModal.tsx`~~ | **없어졌다** — 지금은 `screens/credits/`(크레딧 화면) |
 | `packages/client/src/screens/PlaceScreen.tsx` | 궁궐·병영·장터 (pptx 35·36). 병영이 전투 길의 입구 |
 | `packages/client/src/screens/ScreenChrome.tsx` | 배경 + 「제목·기어」 헤더 + 환경설정. 배경 화면 넷이 함께 쓴다 |
 | `packages/client/src/screens/SettingsModal.tsx` | 환경설정 — 언어·음소거는 동작, ID·화면 모드는 자리만 |
-| `packages/client/src/i18n/index.ts` | **다국어** — 5개 언어. 한국어만 채워져 있고 없으면 한국어로 물러난다 |
+| `packages/client/src/i18n/index.ts` | **다국어** — 열 언어. 없는 문구는 한국어로 물러난다 |
 | `packages/client/test/visualEffect.test.ts` | 시각 효과 회귀 20건 — 눈으로 못 보는 규칙을 여기서 고정한다 |
 | `packages/client/test/terrain.test.ts` | 지형 그림 회귀 4건 — 표에 빠진 지형이 없는가 |
 | `packages/client/test/bgm.test.ts` | 배경음악 회귀 5건 — 기획자 지정 다섯 줄을 그대로 고정한다 |
 | `packages/client/test/backdrop.test.ts` | 화면 배경·다국어 회귀 9건 — 눈으로 못 보는 경계(밤·Lv5)를 고정한다 |
 | `packages/client/src/ui/statusChips.ts` · `statusPopup.ts` | 버프/디버프 배지와, 눌러서 보는 설명 |
 | `packages/client/src/ui/art.ts` | 그림 경로와 대체 규칙 (수묵화 → 초상화 → 빈자리) |
-| `packages/client/src/ui/inspectPanel.ts` | 상태 팝업 — 커맨드의 대칭 자리. **적 책략은 가린다** |
+| ~~`packages/client/src/ui/inspectPanel.ts`~~ | **없어졌다** — 지금은 `unitPopup.ts` |
 | `packages/client/test/poses.test.ts` · `camera.test.ts` | 연출 시간표 20건 · 카메라 15건 |
 | `packages/rules/src/types.ts` `STATUS_META` | 상태이상 22종의 **버프/디버프 구분과 표시 이름** |
