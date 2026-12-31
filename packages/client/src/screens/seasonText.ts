@@ -8,7 +8,7 @@ import { itemName } from './itemText.ts';
 
 const DAY_MS = 86_400_000;
 
-export const skinName = (s: Pick<Season, 'skin'>): string => t(`season.skin.${s.skin}` as StringKey);
+export const skinName = (s: { skin: string }): string => t(`season.skin.${s.skin}` as StringKey);
 export const eraName = (s: Pick<Season, 'era'>): string => t(`collection.era.${s.era}` as StringKey);
 
 const LOCALE: Record<string, string> = { es_419: 'es-419', pt_BR: 'pt-BR', pt_PT: 'pt-PT', zh_Hans: 'zh-Hans', zh_Hant: 'zh-Hant' };

@@ -4,7 +4,8 @@ import { itemById, officerById } from '@samchess/data';
 import type { SkinId } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
 import { seasonCards } from '@samchess/meta';
-import type { EraNo, PassReward, Season } from '@samchess/meta';
+import type { EraNo, EventCard, PassReward, Season } from '@samchess/meta';
+import type { Lang } from '../i18n/index.ts';
 import { BlinkGlow, officerBlink } from './BlinkGlow.tsx';
 import { itemImage } from './itemText.ts';
 import { OfficerStand } from './OfficerArt.tsx';
@@ -19,8 +20,17 @@ const ERA_ART: Record<EraNo, string> = {
 };
 export const eraArt = (s: Pick<Season, 'era'>): string => `collections/${ERA_ART[s.era]}.jpg`;
 
+/** 이벤트 창 장 이름의 붓글씨(`tools/build_event.py` → `public/season/title/`) — 안 온 언어 · 글자가 틀린 줄은 `null`이고 붓 글꼴로 물러난다 */
+const TITLE_LANGS: ReadonlySet<Lang> = new Set<Lang>(['ko', 'en', 'es_419', 'it', 'ja', 'mn', 'zh_Hans', 'zh_Hant']);
+/** 몽골어 「Тусгай」의 й가 ú로 쓰였다 */
+const TITLE_WRONG: ReadonlySet<string> = new Set(['mn-sports']);
+export function eventTitleArt(lang: Lang, kind: EventCard['kind']): string | null {
+  const name = `${lang}-${kind}`;
+  return TITLE_LANGS.has(lang) && !TITLE_WRONG.has(name) ? `season/title/${name}.png` : null;
+}
+
 /** 홍보의 세 장수 — 유료 길의 S급 셋(끝 칸이 가운데) */
-const heroes = (season: Season): readonly [OfficerId, OfficerId, OfficerId] => {
+export const seasonHeroes = (season: Season): readonly [OfficerId, OfficerId, OfficerId] => {
   const c = seasonCards(season);
   return [c.paid12!, season.finale, c.paid17!];
 };
@@ -30,7 +40,7 @@ export function SeasonHeroes({ season, halo = false }: { season: Season; halo?: 
   const drawn = SEASON_ART[season.skin] !== undefined;
   return (
     <span className="sea-heroes" data-skin={season.skin} data-art={drawn ? 'outfit' : 'stand'}>
-      {heroes(season).map((o, i) => (
+      {seasonHeroes(season).map((o, i) => (
         <span key={o} className="sea-hero" data-officer={o} data-main={i === 1 ? '' : undefined}>
           {halo && <BlinkGlow tone={officerBlink(officerById.get(o)!.grade)} className="sea-hero-halo" />}
           {drawn ? <img src={`season/${season.skin}/${o}.webp`} alt="" draggable={false} /> : <OfficerStand officer={o} />}

@@ -12819,9 +12819,89 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .city-pass-txt { position: absolute; left: 32.5%; right: 4%; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; line-height: 1.25; font-size: .9rem; white-space: nowrap; text-shadow: 0 1px 2px #000; }
 .city-pass-txt b { font-size: 1rem; font-weight: 800; overflow: hidden; }
 
-.modal.evt-modal { width: min(24rem, 96%); align-items: stretch; text-align: center; --page-arrow-bar: 3.4rem; }
-.evt-kind { margin: 0; font-size: .95rem; font-weight: 800; color: #a5261b; }
-.evt-ttl { margin: 0; font-size: 1.5rem; line-height: 1.25; color: #3a2210; }
+/* 이벤트 창의 틀 (2026-12-31 기획자) — 판 크기는 쪽 · 언어와 무관하게 하나. 그림은 `tools/build_event.py` */
+.evt-back { flex-direction: column; gap: .9rem; padding: 2.2rem 0 0; }
+/* 한 낱말 안에서 글꼴이 섞이지 않게 — 송명에 없는 글자(일본 · 중국 한자, ç · ê)를 그 언어의 명조로 */
+:root:not([data-lang="mn"]) .evt-back { --serif: 'Song Myung', 'PT Serif', serif; }
+:root[data-lang="ja"] .evt-back { --serif: 'Noto Serif JP', serif; }
+:root[data-lang="zh_Hans"] .evt-back { --serif: 'Noto Serif SC', serif; }
+:root[data-lang="zh_Hant"] .evt-back { --serif: 'Noto Serif TC', serif; }
+.modal.evt-modal {
+  flex: 0 1 auto; width: 24rem; max-width: 94%; height: 45rem; max-height: calc(100% - 5.4rem); align-items: stretch; text-align: center; gap: 0;
+  border-top-width: 4.2rem; padding: 2.35rem .1rem 0; --page-arrow-bar: 3.4rem;
+}
+/* 죽간 윗변의 패널 — 그림 아래 38%는 술이라 글자 자리는 위쪽 */
+.evt-plate { position: absolute; z-index: 1; left: 50%; top: -5.75rem; width: 14rem; aspect-ratio: 860 / 244; transform: translateX(-50%); background: url(season/ui/evt-topplate.png) center / 100% 100% no-repeat; }
+.evt-plate > * { position: absolute; left: 12%; right: 12%; top: 8%; height: 46%; }
+.evt-plate > img { width: 76%; height: 46%; object-fit: contain; filter: drop-shadow(0 1px 2px #0009); }
+.evt-plate > span { display: flex; align-items: center; justify-content: center; font-family: 'Marck Script', 'Nanum Brush Script', var(--serif); font-size: 1.45rem; line-height: 1; color: #fff; white-space: nowrap; }
+/* 시즌 이름 간판 — 종이 폭의 80%, 판때기의 가운데가 종이 윗변에 온다. 그림 위 28%는 줄 */
+.evt-sign { position: absolute; z-index: 2; left: 50%; top: -3.95rem; width: 16.2rem; aspect-ratio: 1000 / 320; transform: translateX(-50%); margin: 0; background: url(season/ui/evt-signboard.png) center / 100% 100% no-repeat; }
+.evt-sign > b { position: absolute; left: 7%; right: 7%; top: 38%; height: 50%; display: block; line-height: 2.6rem; overflow: hidden; white-space: nowrap; font-size: 1.5rem; font-synthesis: none; /* 송명을 억지로 굵히면 「탁」의 속이 빈다 */ color: #ffe9b8; text-shadow: 0 1px 2px #000; }
+/* 양옆 단추 — 종이 옆 죽간 위, 세로 가운데 */
+.evt-nav { position: absolute; z-index: 5; top: 50%; width: 2.8rem; padding: 0; border: 0; background: none; cursor: pointer; transform: translateY(-50%); }
+.evt-nav[data-dir="prev"] { left: -2.75rem; }
+.evt-nav[data-dir="next"] { right: -2.75rem; }
+.evt-nav img { display: block; width: 100%; filter: drop-shadow(0 2px 3px #000a); }
+.evt-nav:active img { scale: .92; }
+.evt-tap { flex: none; padding: .2rem 1rem; border: 0; background: none; cursor: pointer; font-family: var(--serif); font-size: 1.5rem; font-weight: 700; line-height: 1.25; color: #fff; text-shadow: 0 1px 3px #000; }
+/* 위 꺾쇠 — 종이 윗변은 간판이 덮으므로 간판 밑변에 걸친다 */
+.evt-modal > .page-arrow-row[data-dir="prev"] { top: .6rem; }
+/* 개발에서만 서는 꺾쇠 — 금빛 꺾쇠를 파랗게 */
+.evt-modal:not([data-page="card"]) .page-arrow img { filter: grayscale(1) sepia(1) hue-rotate(178deg) saturate(5) drop-shadow(0 2px 3px #000a); }
+.evt-card, .evi { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.evt-card { gap: .9rem; }
+.evt-card .evt-period { font-size: 1.3rem; }
+.evt-card .evt-left { margin-top: -.7rem; font-size: 1.1rem; }
+.evt-card .evt-facts { flex: 1; margin: 0; padding-bottom: .9rem; font-size: 1.1rem; }
+.evt-card .evt-go { flex: none; margin-bottom: .4rem; }
+.evt-pending { margin: auto; font-size: 1.3rem; font-weight: 700; color: #6b4a2c; }
+/* 소개 쪽 — 시대 */
+.evi { position: relative; justify-content: space-between; gap: .3rem; text-align: left; color: #2c2013; word-break: keep-all; overflow-wrap: anywhere; }
+.evi-years { position: relative; z-index: 1; margin: 0; text-shadow: 0 0 3px #fff6e4, 0 0 4px #fff6e4, 0 0 8px #fff6e4; text-align: center; font-size: 1rem; font-weight: 700; color: #8a2f17; }
+/* 일본어 · 중국어는 글자 사이에서 접는다 — 낱말 단위로 두면 쉼표에서만 접혀 「。」가 혼자 떨어진다 */
+html:is([data-lang="ja"], [data-lang^="zh"]) .evi { word-break: normal; line-break: strict; }
+/* 삽화는 가장자리를 녹여 종이에 스미게 — 간판 바로 밑에서 시작하고 연도가 그 위에 얹힌다 (2026-12-31 기획자) */
+.evi-strip {
+  display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 9% 91%, #0000), linear-gradient(#0000, #000 20% 80%, #0000); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, #0000, #000 9% 91%, #0000), linear-gradient(#0000, #000 20% 80%, #0000); mask-composite: intersect;
+}
+.evi-body { margin: 0; font-size: 1rem; line-height: 1.5; }
+/* 삽화 · 소개글만 그려지는 자리를 올린다 — 흐름의 높이는 그대로라 아래 장수들의 자리가 안 움직인다(늘어난 삽화 높이는 음수 여백이 갚는다) */
+.evi-era .evi-strip { position: relative; top: -2.5rem; margin-bottom: calc(100% / 3.4 - 100% / 3); }
+.evi-era .evi-body { position: relative; top: -1.4rem; font-size: .95rem; line-height: 1.42; }
+/* 수묵 둘을 위아래로 깔고(역사 순서) 장수 셋이 왼쪽 · 오른쪽 · 왼쪽으로 덮여 선다 (2026-12-31 기획자) */
+.evi-scene { position: relative; flex: 1; min-height: 0; margin-top: .3rem; }
+.evi-scene-art { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
+/* 그림의 흰 바탕은 곱하기로 종이색이 되고, 가장자리와 두 장의 이음매는 녹인다 — 종이 두 장을 붙인 것처럼 보이지 않게 (2026-12-31 기획자) */
+.evi-scene-art img {
+  display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; opacity: .5; mix-blend-mode: multiply; filter: brightness(1.06);
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 9% 91%, #0000), linear-gradient(#0000, #000 18% 82%, #0000); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, #0000, #000 9% 91%, #0000), linear-gradient(#0000, #000 18% 82%, #0000); mask-composite: intersect;
+}
+.evi-heroes { position: relative; height: 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.evi-heroes li { width: 96%; display: grid; grid-template-columns: 4.1rem minmax(0, 1fr); gap: .3rem; align-items: center; }
+.evi-heroes li:nth-child(2) { align-self: flex-end; grid-template-columns: minmax(0, 1fr) 4.1rem; text-align: right; }
+.evi-heroes li:nth-child(2) .ofc-stand { order: 1; }
+.evi-heroes .ofc-stand { width: 5rem; height: 5rem; margin: 0 -.45rem; background-repeat: no-repeat; filter: drop-shadow(0 0 .2rem #fff6e4) drop-shadow(0 0 .2rem #fff6e4); }
+.evi-heroes span:not(.ofc-stand) { font-size: .95rem; line-height: 1.35; text-shadow: 0 0 3px #fff6e4, 0 0 3px #fff6e4, 0 0 6px #fff6e4, 0 0 6px #fff6e4, 0 0 10px #fff6e4; }
+.evi-heroes b { display: block; font-size: 1.15rem; color: #8a2f17; }
+/* 소개 쪽 — 의상 갈래. 지도는 삽화 밑 전체에 깔고 가장자리를 녹인다 */
+.evi-skin { justify-content: flex-start; gap: .5rem; }
+.evi-skin > .evi-years { position: absolute; left: 0; right: 0; top: 0; }
+.evi-skin > .evi-strip { flex: none; margin-top: -.7rem; }
+.evi-land { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .8rem; }
+.evi-map {
+  position: absolute; inset: -.4rem -.3rem; background: center / cover no-repeat; opacity: .6;
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 8% 92%, #0000), linear-gradient(#0000, #000 6% 94%, #0000); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, #0000, #000 8% 92%, #0000), linear-gradient(#0000, #000 6% 94%, #0000); mask-composite: intersect;
+}
+.evi-land > :not(.evi-map) { position: relative; }
+.evi-skin .evi-body, .evi-points { text-shadow: 0 0 3px #fff6e4, 0 0 4px #fff6e4, 0 0 8px #fff6e4, 0 0 12px #fff6e4; }
+.evi-points { flex: 1; margin: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.evi-points dt { font-size: 1.15rem; font-weight: 800; color: #8a2f17; }
+.evi-points dd { margin: .1rem 0 0; font-size: 1rem; line-height: 1.5; }
 .evt-period { margin: .2rem 0 0; font-weight: 700; font-size: 1rem; }
 .evt-left { margin: 0; font-size: .95rem; color: #8a2f17; font-weight: 700; }
 .evt-facts { position: relative; list-style: none; margin: .3rem 0; padding: .5rem .6rem; min-height: 6.6rem; display: flex; flex-direction: column; justify-content: flex-end; gap: .2rem; font-size: 1rem; }
