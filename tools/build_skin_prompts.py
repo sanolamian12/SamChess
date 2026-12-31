@@ -502,16 +502,27 @@ REF_FROM_ANIM = {"등현": (0, 4, 9, 12, 14), "마속": (0, 4, 9, 12, 14),
 # 굽는 도구(build_action_sheets)는 칸마다 몸 키를 재서 맞추므로 칸 꼴이 달라도 된다. 그 갈래 애니가 없는 장수(그 해 명단의 C · D)는
 # 지금 꼬마 애니(public/anims-hd)에서 같은 칸을 뜬다.
 MOTION_CELLS = (0, 4, 9, 10, 14)
+MOTION_GAP = 24   # 칸 사이 · 둘레 틈(애니 칸 px) — 붙으면 굽는 도구가 두 사람을 한 덩어리로 본다
 
 
 def _motion_sheet(oid: str, src_skin: str) -> Image.Image:
     folder = {v: k for k, v in SKIN_IDS.items()}[src_skin]
     p = OUT_ROOT / folder / "구움" / "anims-hd" / f"{oid}@{src_skin}.webp"
     anim = Image.open(p if p.is_file() else ANIM_HD / f"{oid}.webp").convert("RGBA")
+    # 칸을 통째로(408 × 360) 두면 사람 둘레가 비어 그림이 5.7 : 1로 길어지고, Gemini가 같은 크기 안에 그리느라
+    # 사람 하나가 작아진다(12-31 기획자). 칸마다 사람 · 무기 · 검기가 든 자리만 꼭 맞게 잘라 MOTION_GAP 틈으로 잇는다 —
+    # 위아래는 다섯 칸을 함께 재서 발바닥 줄이 한 높이로 선다. 굽는 도구는 사람을 덩어리로 찾으므로 칸 폭이 달라도 된다.
     cw, ch = ANIM_CELL
-    out = Image.new("RGBA", (cw * len(MOTION_CELLS), ch), (0, 0, 0, 0))
-    for i, c in enumerate(MOTION_CELLS):
-        out.alpha_composite(anim.crop((c * cw, 0, (c + 1) * cw, ch)), (i * cw, 0))
+    cells = [anim.crop((c * cw, 0, (c + 1) * cw, ch)) for c in MOTION_CELLS]
+    boxes = [cell.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox() or (0, 0, cw, ch) for cell in cells]
+    top, bottom = min(b[1] for b in boxes), max(b[3] for b in boxes)
+    g = MOTION_GAP
+    w = sum(b[2] - b[0] for b in boxes) + g * (len(cells) + 1)
+    out = Image.new("RGBA", (w, bottom - top + g * 2), (0, 0, 0, 0))
+    x = g
+    for cell, b in zip(cells, boxes):
+        out.alpha_composite(cell.crop((b[0], top, b[2], bottom)), (x, g))
+        x += b[2] - b[0] + g
     return out
 
 
