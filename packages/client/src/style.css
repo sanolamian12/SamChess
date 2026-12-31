@@ -12834,7 +12834,6 @@ html, body, #root, #frame, .scr { overflow: hidden !important; }
 .evt-plate { position: absolute; z-index: 1; left: 50%; top: -5.75rem; width: 14rem; aspect-ratio: 860 / 244; transform: translateX(-50%); background: url(season/ui/evt-topplate.png) center / 100% 100% no-repeat; }
 .evt-plate > * { position: absolute; left: 12%; right: 12%; top: 8%; height: 46%; }
 .evt-plate > img { width: 76%; height: 46%; object-fit: contain; filter: drop-shadow(0 1px 2px #0009); }
-.evt-plate > span { display: flex; align-items: center; justify-content: center; font-family: 'Marck Script', 'Nanum Brush Script', var(--serif); font-size: 1.45rem; line-height: 1; color: #fff; white-space: nowrap; }
 /* 시즌 이름 간판 — 종이 폭의 80%, 판때기의 가운데가 종이 윗변에 온다. 그림 위 28%는 줄 */
 .evt-sign { position: absolute; z-index: 2; left: 50%; top: -3.95rem; width: 16.2rem; aspect-ratio: 1000 / 320; transform: translateX(-50%); margin: 0; background: url(season/ui/evt-signboard.png) center / 100% 100% no-repeat; }
 .evt-sign > b { position: absolute; left: 7%; right: 7%; top: 38%; height: 50%; display: block; line-height: 2.6rem; overflow: hidden; white-space: nowrap; font-size: 1.5rem; font-synthesis: none; /* 송명을 억지로 굵히면 「탁」의 속이 빈다 */ color: #ffe9b8; text-shadow: 0 1px 2px #000; }

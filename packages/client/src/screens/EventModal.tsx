@@ -56,7 +56,6 @@ export function EventModal({ cards, nowMs, onPass, onClose }: {
   const flip = (by: number): void => setSide(side!.page === 'era' ? { page: 'era', era: step(ERAS, side!.era, by) } : { page: 'skin', skin: step(SKINS, side!.skin, by) });
   const sign = nameOf(side ?? right);
   const signFit = useFitText<HTMLElement>(`${lang}/${sign}`);
-  const art = eventTitleArt(lang, kind);
   // 단추가 아닌 곳은 어디를 눌러도 닫힌다 (2026-12-31 기획자)
   const tap = (e: React.MouseEvent): void => { if (!(e.target as Element).closest('button')) onClose(); };
   const nav = (dir: 'prev' | 'next', to: Intro | null | undefined): React.JSX.Element | false => to !== undefined && (
@@ -68,7 +67,7 @@ export function EventModal({ cards, nowMs, onPass, onClose }: {
     <div className="modal-back evt-back" onClick={tap}>
       <div className="modal mail-modal evt-modal" data-modal="event" data-card={kind} data-season={season.id} data-page={side?.page ?? 'card'}>
         <div className="evt-plate" data-field="kind">
-          {art ? <img src={art} alt={t(`event.kind.${kind}`)} draggable={false} /> : <span>{t(`event.kind.${kind}`)}</span>}
+          <img src={eventTitleArt(lang, kind)} alt={t(`event.kind.${kind}`)} draggable={false} />
         </div>
         <h2 className="evt-sign"><b ref={signFit} data-field="sign">{sign}</b></h2>
         {nav('prev', prev)}

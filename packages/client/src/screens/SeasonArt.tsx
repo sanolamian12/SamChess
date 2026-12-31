@@ -20,14 +20,8 @@ const ERA_ART: Record<EraNo, string> = {
 };
 export const eraArt = (s: Pick<Season, 'era'>): string => `collections/${ERA_ART[s.era]}.jpg`;
 
-/** 이벤트 창 장 이름의 붓글씨(`tools/build_event.py` → `public/season/title/`) — 안 온 언어 · 글자가 틀린 줄은 `null`이고 붓 글꼴로 물러난다 */
-const TITLE_LANGS: ReadonlySet<Lang> = new Set<Lang>(['ko', 'en', 'es_419', 'it', 'ja', 'mn', 'zh_Hans', 'zh_Hant']);
-/** 몽골어 「Тусгай」의 й가 ú로 쓰였다 */
-const TITLE_WRONG: ReadonlySet<string> = new Set(['mn-sports']);
-export function eventTitleArt(lang: Lang, kind: EventCard['kind']): string | null {
-  const name = `${lang}-${kind}`;
-  return TITLE_LANGS.has(lang) && !TITLE_WRONG.has(name) ? `season/title/${name}.png` : null;
-}
+/** 이벤트 창 장 이름의 붓글씨(`tools/build_event.py` → `public/season/title/`) — 포르투갈어 둘은 글이 같아 한 벌을 함께 쓴다 */
+export const eventTitleArt = (lang: Lang, kind: EventCard['kind']): string => `season/title/${lang.startsWith('pt') ? 'pt' : lang}-${kind}.png`;
 
 /** 홍보의 세 장수 — 유료 길의 S급 셋(끝 칸이 가운데) */
 export const seasonHeroes = (season: Season): readonly [OfficerId, OfficerId, OfficerId] => {

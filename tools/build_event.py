@@ -11,7 +11,7 @@
 | `evt-title-{언어}` (흰 붓글씨 네 줄 — 첫 · 다음 · 이번 · 특별) | `season/title/{언어}-{first|next|now|sports}.png` |
 | `intro/{갈래}-scene` (3 : 1) · `intro/{갈래}-map` (3 : 4) | `season/intro/` 같은 이름 `.jpg` |
 
-어느 언어의 붓글씨가 왔는가는 화면의 `eventTitleArt()`(`screens/SeasonArt.tsx`)에도 적는다 — 안 온 언어 · 틀린 줄은 붓 글꼴로 물러난다.
+붓글씨는 언어마다 한 장이고 포르투갈어 둘은 `pt` 한 장을 함께 쓴다 — 고르는 자리는 화면의 `eventTitleArt()`(`screens/SeasonArt.tsx`).
 크리스마스는 `-b`(유래 판)만 왔으면 그것을 쓴다.
 """
 import sys
