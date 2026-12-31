@@ -407,9 +407,11 @@ SKINS = {
                     "armlets and a gold torque, holding a clay tablet, NO armor; dignified, noble and elegant — no mask, "
                     "no piercings, no chains",
                     "페르시아 궁정 신하 — 주름 긴 옷 · 수 놓은 단 · 천 두건 또는 높은 모자 · 금 장신구 · 점토판 · 갑옷 없음"),
-            "shu": ("a Greek sage's outfit in the Athenian style: a himation draped over one shoulder over a long chiton, "
-                    "in his own original robe colors (not white), sandals, holding a scroll, NO armor and no helmet",
-                    "스파르타 쪽 책사 — 아테네식 히마티온(원래 옷 색, 흰색 아님) · 긴 키톤 · 샌들 · 두루마리 · 갑옷 없음"),
+            # 12-31 기획자 — 결정판 초안의 「스파르타 노인 튜닉」으로(물음의 뜻은 「책사는 전투복이 아니다」였다)
+            "shu": ("a Spartan elder's outfit instead of battle gear: a knee-length tunic fastened on one shoulder, a long "
+                    "flowing cloak, bronze greaves and sandals, no helmet, holding a wooden staff or a scroll — the tunic "
+                    "and cloak in his own original colors (not white), NO breastplate and no shield",
+                    "스파르타 노인 튜닉 — 한쪽 어깨를 여민 무릎 길이 튜닉 · 긴 망토(원래 옷 색, 흰색 아님) · 정강이받이 · 샌들 · 투구 없음 · 지팡이나 두루마리 · 흉갑 · 방패 없음"),
             "wu": ("an Athenian philosopher's outfit: a white himation draped over one shoulder over a long white chiton "
                    "(the white is part of the costume — keep it white), sandals, holding a scroll, NO armor and no helmet",
                    "아테네 학자 — 흰 히마티온 · 흰 키톤(흰색은 예외) · 샌들 · 두루마리 · 갑옷 없음"),
