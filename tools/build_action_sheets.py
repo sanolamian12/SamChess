@@ -478,6 +478,12 @@ def find_bodies(alpha: np.ndarray) -> list[dict] | None:
     picked.sort(key=lambda b: b["cx"])
     if sorted({min(FRAMES - 1, int(b["cx"] // (w / FRAMES))) for b in picked}) == list(range(FRAMES)):
         return picked
+    # 칸 폭이 고르지 않은 그림(2027-01-01, 세 왕국 황권 — 참고 그림을 칸마다 꼭 맞게 자르자 Gemini가 칸을 제각각
+    # 넓이로 그렸다): 큰 덩어리 5개가 서로 가로로 안 겹치고 크기가 고만고만하면 그대로 몸통이다. 등분하면 이웃 동작이 잘려 들어왔다.
+    sz = sorted(sizes[b["label"] - 1] for b in picked)
+    spans = [objs[b["label"] - 1][1] for b in picked]
+    if sz[0] >= 0.3 * sz[-1] and all(spans[k].stop <= spans[k + 1].start for k in range(FRAMES - 1)):
+        return picked
 
     # 큰 덩어리 5개가 칸마다 하나씩이 아니다 — 무언가가 칸을 가로질러 붙어 있다.
     # 균등분할로 물러난다. 칸을 넘는 무기는 잘리지만 그림이 통째로 사라지는 것보다 낫다.
