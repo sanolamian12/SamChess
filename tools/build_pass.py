@@ -11,6 +11,7 @@
 | `season-ribbon-*` (왼쪽 위 귀퉁이 띠지 — 귀퉁이에 맞춰 둔다) | `public/season/ui/season-ribbon-*.png` |
 | `pass-bg` · `event-bg-{갈래}` (꽉 찬 그림) | `public/season/ui/pass-bg.jpg` · `public/season/{갈래}/bg.jpg` |
 | `season_{갈래}` (2 × 2, 검은 바탕 — 왼쪽 위부터 1 ~ 4단) | `public/market-items/{id}.png` · `medal-{id}.png` |
+| `season_sports2` (가로 2 × 1, 검은 바탕 — 월드컵 해에 1 · 3금을 갈아 끼우는 둘, `WORLD_CUP` 표 차례) | 같은 자리 |
 
 갈래의 아이템 id와 차례는 `packages/data/src/seasonItems.ts`의 표를 읽는다. 그림이 온 갈래는 화면의 `SEASON_ART`
 (`screens/SeasonArt.tsx`)에도 적는다.
@@ -111,6 +112,7 @@ def main() -> None:
                 im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(dst, quality=86, optimize=True, progressive=True)
             print(f"{dst.relative_to(OUT)} {dst.stat().st_size // 1024}KB")
     made = []
+    src_text = (ROOT / "packages/data/src/seasonItems.ts").read_text(encoding="utf-8")
     for season, ids in season_ids().items():
         if not (src := SRC / f"season_{season}.png").exists():
             continue
@@ -121,6 +123,17 @@ def main() -> None:
         for i, item in enumerate(ids):
             r, c = divmod(i, 2)
             save(off_black(sheet[r * h:(r + 1) * h, c * w:(c + 1) * w], item not in DARK), ITEM_SIZE, ITEMS / f"{item}.png")
+            made.append({"id": item})
+    # 월드컵 해 둘 — 스포츠 넷 중 1 · 3금 자리를 갈아 끼운다(seasonItems.ts의 `WORLD_CUP`). 가로 한 줄
+    if (src := SRC / "season_sports2.png").exists():
+        body = src_text[src_text.index("const WORLD_CUP"):src_text.index("const TABLE")]
+        ids = re.findall(r"\['([a-z-]+)', '", body)
+        assert len(ids) == 2, ids
+        with Image.open(src) as im:
+            sheet = np.array(im.convert("RGB"))
+        w = sheet.shape[1] // 2
+        for c, item in enumerate(ids):
+            save(off_black(sheet[:, c * w:(c + 1) * w], item not in DARK), ITEM_SIZE, ITEMS / f"{item}.png")
             made.append({"id": item})
     print("\n".join(build_medals(made, True)))
 

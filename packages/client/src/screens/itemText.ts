@@ -16,9 +16,9 @@ export const itemLore = (item: ItemData): string => (isForged(item) ? pickEquipL
 
 /**
  * **그림을 아직 못 받은 아이템** — 없는 파일을 부르지 않고 물자 상자로 선다. `python tools/build_pass.py`가 그림을 구우면 여기서 지운다
- * (그리스 · 페르시아 2027-06-11 · 월드컵 해 둘 2030-06-04 마감).
+ * (2027-01-01 — 그리스 · 페르시아 넷 · 월드컵 해 둘을 받아 비었다. 새 아이템을 그림보다 먼저 들이면 여기 적는다).
  */
-const NO_ART: ReadonlySet<string> = new Set(['marathon-sandals', 'gold-daric', 'immortals', 'pass-phalanx', 'goalkeeper-gloves', 'football']);
+const NO_ART: ReadonlySet<string> = new Set<string>();
 
 /** 정사각 그림 — 보관함 · 장수 상세 · 부대의 칸 */
 export const itemImage = (item: ItemData): string =>
