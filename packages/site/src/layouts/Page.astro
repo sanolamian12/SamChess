@@ -20,9 +20,9 @@ const url = (l: Lang, p = path) => `/${l}/${p}`;
   </head>
   <body>
     <header class:list={['top', { over: hero }]}>
-      <a class="brand" href={url(lang, '')}>{brand}</a>
+      <a class="brand" href={url(lang, '')} title={copy.nav.home}>{brand}</a>
       <nav>
-        <a href={url(lang, '')} aria-current={path === '' ? 'page' : undefined}>{copy.nav.home}</a>
+        {(['battle', 'officers', 'city', 'stories'] as const).map((k) => <a class="jump" href={`${url(lang, '')}#${k}`}>{copy.nav[k]}</a>)}
         <a href={url(lang, 'pricing/')} aria-current={path === 'pricing/' ? 'page' : undefined}>{copy.nav.pricing}</a>
       </nav>
       <details class="langs">

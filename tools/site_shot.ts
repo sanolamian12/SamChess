@@ -13,7 +13,7 @@ const DIST = join(import.meta.dirname, '../packages/site/dist');
 const out = process.argv[2];
 if (!out || !existsSync(DIST)) throw new Error('쓰는 법: site_shot.ts <나갈 폴더> — 먼저 사이트를 만든다');
 mkdirSync(out, { recursive: true });
-const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 const fileOf = (url: string): string | null => {
   const p = join(DIST, decodeURIComponent(new URL(url, 'http://x').pathname));
   const f = existsSync(p) && statSync(p).isDirectory() ? join(p, 'index.html') : p;
@@ -39,8 +39,8 @@ try {
       const p = await ctx.newPage(), at = `${size} /${l}/${pg}`;
       p.on('console', (m) => { if (m.type() === 'error') bad.push(`${at} 콘솔: ${m.text()}`); });
       await p.goto(`${base}/${l}/${pg}`, { waitUntil: 'networkidle' });
-      await p.evaluate(() => { document.querySelectorAll('img').forEach((i) => { i.loading = 'eager'; }); });
-      await p.waitForLoadState('networkidle');
+      // 늦게 받는 그림까지 하나씩 끝을 본다 — networkidle은 줄 선 그림을 안 기다린다
+      await p.evaluate(() => Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.complete ? null : new Promise((ok) => { i.onload = i.onerror = ok; }); })));
       const r = await p.evaluate(() => ({
         over: document.documentElement.scrollWidth - innerWidth,
         broken: [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src),
@@ -51,6 +51,19 @@ try {
       r.broken.forEach((s) => bad.push(`${at} 그림이 없다: ${s}`));
       r.links.filter((h) => h.startsWith(base) && !fileOf(h)).forEach((h) => bad.push(`${at} 끊긴 링크: ${h}`));
       if (r.hero && r.hero.includes('wide') !== viewport.width >= viewport.height) bad.push(`${at} 첫 그림의 방향이 화면과 다르다: ${r.hero}`);
+      // 만져 본다 — 기물 · 장수 · 도시 하늘 · 영상
+      if (!pg) {
+        const before = await p.locator('.name b').innerText(), moves = await p.locator('.board .m').count();
+        await p.click('.pieces [data-piece="King"]');
+        if (await p.locator('.board .m').count() === moves) bad.push(`${at} 기물을 골라도 판이 그대로다`);
+        await p.click('.faces [data-id="yeo-po"]');
+        await p.waitForFunction((b) => document.querySelector('.name b')!.textContent !== b, before, { timeout: 5000 }).catch(() => bad.push(`${at} 장수를 골라도 그대로다`));
+        await p.click('.bands [data-b="night"]');
+        if (await p.locator('.city').getAttribute('data-band') !== 'night') bad.push(`${at} 도시의 하늘이 안 바뀐다`);
+        await p.locator('.film video').scrollIntoViewIfNeeded();
+        await p.waitForFunction(() => document.querySelector<HTMLVideoElement>('.film video')!.currentTime > .2, null, { timeout: 8000 }).catch(() => bad.push(`${at} 전투 영상이 안 돈다`));
+        await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      }
       const name = `${size}_${l}_${pg.replace('/', '') || 'home'}`;
       await p.screenshot({ path: join(out, `${name}.png`) });
       await p.screenshot({ path: join(out, `${name}_full.png`), fullPage: true });

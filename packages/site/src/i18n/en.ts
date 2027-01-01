@@ -1,18 +1,30 @@
 import type { Copy } from './index.ts';
 
 export const en: Copy = {
-  nav: { home: 'The Game', pricing: 'Products & Prices', language: 'Language' },
+  nav: { battle: 'Battle', officers: 'Officers', city: 'City', stories: 'Stories', pricing: 'Prices', language: 'Language', home: 'Home' },
   home: {
-    lead: 'Gather 260 officers, build your city, and fight tactical battles with chess-like moves in the Three Kingdoms.',
+    lead: 'Gather {n} officers of the Three Kingdoms and outplay your rivals, one chess-like move at a time.',
     release: 'Launches 24 February 2027',
-    see: 'See products and prices',
-    features: [
-      { title: 'Every move counts', body: 'Each officer takes the board as one of six pieces, with its own way of moving and its own reach. Officers with higher command act sooner.' },
-      { title: 'A city of your own', body: 'Expand the palace to welcome more officers, harvest grain from your farmland, and prepare for battle at the academy and the forge.' },
-      { title: 'Collect the stories', body: 'Bring together officers who share a bond to complete their story. There are {n} stories to collect.' },
-    ],
-    play: 'Play alone or together',
-    playBody: 'Fight the AI, attack other players’ cities, or challenge someone who is online right now.',
+    platform: 'A download for your PC',
+    see: 'See the battle',
+    battle: {
+      title: 'Move like chess. Turn the tide with a unique skill.',
+      body: 'Each officer takes the board as one of six pieces. The piece decides where they walk and what they can strike; their unique skill changes everything else.',
+      pick: 'Choose a piece',
+      move: 'Can move here', attack: 'Can strike here', video: 'Battle footage from the game', pause: 'Pause video', resume: 'Resume video',
+    },
+    officers: {
+      title: '{n} legends, each with a unique skill',
+      might: 'Might', intellect: 'Intellect', leadership: 'Command', voice: 'Hear the line', pick: 'Choose an officer',
+    },
+    duel: { title: 'Ride out for a duel', body: 'In the middle of a battle, two officers can meet one on one. Read your rival, win, and ride back to the board with the momentum.' },
+    city: {
+      title: 'A city where the sun sets on your time',
+      body: 'Expand the palace to welcome more officers and harvest grain from your farmland. Study tactics at the academy and prepare weapons at the forge. The sky over your city follows your own clock.',
+      day: 'Day', dusk: 'Dusk', night: 'Night',
+    },
+    stories: { title: 'Gather the officers, unroll the story', body: 'Bring together everyone who shares a bond to complete their story. There are {n} to collect.', prev: 'Previous story', next: 'Next story' },
+    end: { title: 'The gates open on 24 February', body: 'Free to start.' },
   },
   pricing: {
     title: 'Products & Prices',

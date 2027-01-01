@@ -1,34 +1,111 @@
 ---
-import { COLLECTIONS } from '@samchess/data';
+// 첫 화면. 장수 · 기술 · 기물 · 이야기는 전부 게임 데이터에서 읽는다 — 무엇을 보일지만 show.json이 정한다.
+import '@fontsource/nanum-brush-script/400.css';
+import '../../home.css';
+import { COLLECTIONS, OFFICERS, PIECES, UNIQUE_SKILLS } from '@samchess/data';
+import show from '../../show.json';
 import Page from '../../layouts/Page.astro';
 import { fill, langInfo, langPaths, type Lang } from '../../i18n/index.ts';
 export const getStaticPaths = langPaths;
 const { lang } = Astro.props as { lang: Lang };
-const { copy: { home: t }, game } = langInfo(lang);
-const scenes = [['scene-battle', 1100, 379], ['scene-city', 1100, 544], ['scene-tale', 1100, 467]] as const;
+const { copy: { home: t }, game, tag, data: dl, voice } = langInfo(lang);
+const text = (ko: string, i18n: object | undefined): string => (dl === 'ko' ? ko : (i18n as Record<string, string> | undefined)?.[dl] ?? ko);
+const must = <T,>(v: T | undefined, what: string): T => { if (v === undefined) throw new Error(`데이터에 없다: ${what}`); return v; };
+const g = game as Record<string, string>;
+const stars = OFFICERS.filter((o) => o.grade === 'S').map((o) => {
+  const s = must(UNIQUE_SKILLS.find((u) => u.id === o.uniqueSkill), o.uniqueSkill!);
+  return { id: o.id, name: text(o.name, o.nameI18n), hanja: (o.nameI18n as Record<string, string>)['zh_Hant']!, might: o.might, intellect: o.intellect, leadership: o.leadership,
+    story: must((o.story as Record<string, string>)[dl], `${o.id} 열전`), skill: s.id, skillName: text(s.name, s.nameI18n), skillHanja: s.hanja, skillText: text(s.text, s.textI18n) };
+});
+const stats = ['might', 'intellect', 'leadership'] as const;
+const first = must(stars.find((o) => o.id === 'gwan-u'), 'gwan-u');
+const pieces = PIECES.map((p) => {
+  const [, note] = must(g[`tut.b1.${p.type}.move`], `${p.type} 설명`).split(' — ');
+  return { type: p.type, note: must(note, `${p.type} 설명`), move: p.moveMask.map((m) => `${m.x},${m.y}`), attack: p.attackMask.map((m) => `${m.x},${m.y}`) };
+});
+const R = 4, span = Array.from({ length: R * 2 + 1 }, (_, i) => i - R);
+const cells = span.flatMap((y) => span.map((x) => `${x},${y}`));
+const piece0 = must(pieces.find((p) => p.type === 'Queen'), 'Queen');
+const stories = show.stories.map((id) => { const c = must(COLLECTIONS.find((x) => x.id === id), id); return { id, title: text(c.displayTitle, c.displayTitleI18n), hanja: c.hanja, desc: text(c.desc, c.descI18n) }; });
+const title = g['game.title']!, n = OFFICERS.length;
+const words = [title.split(' ')[0]!, title.split(' ').slice(1).join(' ')].filter(Boolean); // 두 줄 — 첫 낱말 / 나머지
 ---
-<Page lang={lang} path="" description={t.lead} hero>
+<Page lang={lang} path="" description={fill(t.lead, { n })} hero>
   <section class="hero">
     <picture>
       <source media="(min-aspect-ratio: 1/1)" srcset="/img/hero-wide.webp" />
       <img src="/img/hero-tall.webp" alt="" fetchpriority="high" />
     </picture>
-    <div>
-      <h1>{game['game.title']}</h1>
-      <p class="lead">{t.lead}</p>
-      <span class="when">{t.release}</span><a href={`/${lang}/pricing/`}>{t.see}</a>
+    <div class="words">
+      <h1 lang={tag}>{words.map((w, i) => <span style={`--i:${i}`}>{w} </span>)}</h1>
+      <p class="lead">{fill(t.lead, { n })}</p>
+      <p class="when"><strong>{t.release}</strong><span>{t.platform}</span></p>
+      <a class="go" href="#battle">{t.see}</a>
+    </div>
+    <div class="march" aria-hidden="true"><div>{[0, 1].map(() => <span>{show.march.map((id) => <i style={`background-image:url(/img/walk-${id}.webp)`} />)}</span>)}</div></div>
+  </section>
+
+  <section class="battle" id="battle">
+    <div class="in">
+      <div class="say"><h2>{t.battle.title}</h2><p>{t.battle.body}</p></div>
+      <figure class="film">
+        <video muted loop playsinline preload="none" poster={`/video/battle-${lang}.webp`} data-src={`/video/battle-${lang}.mp4`} aria-label={t.battle.video}></video>
+        <figcaption>{t.battle.video}<button type="button" data-pause={t.battle.pause} data-resume={t.battle.resume}>{t.battle.resume}</button></figcaption>
+      </figure>
+      <div class="try">
+        <div class="pieces" role="group" aria-label={t.battle.pick}>{pieces.map((p) => <button type="button" aria-pressed={p === piece0 ? 'true' : 'false'} data-piece={p.type}><img src={`/img/piece-${p.type.toLowerCase()}.webp`} width="128" height="128" alt="" />{p.type}</button>)}</div>
+        <div class="board" aria-hidden="true">{cells.map((c) => <i data-c={c} class:list={[piece0.move.includes(c) && 'm', piece0.attack.includes(c) && 'a']}>{c === '0,0' && <img src={`/img/piece-${piece0.type.toLowerCase()}.webp`} alt="" />}</i>)}</div>
+        <p class="key"><span class="m">{t.battle.move}</span><span class="a">{t.battle.attack}</span></p>
+        <p class="note" aria-live="polite">{piece0.note}</p>
+      </div>
     </div>
   </section>
-  <div class="wrap">
-    {t.features.map((f, i) => (
-      <section class="feature">
-        <img src={`/img/${scenes[i]![0]}.webp`} width={scenes[i]![1]} height={scenes[i]![2]} alt="" loading="lazy" />
-        <div><h2>{f.title}</h2><p>{fill(f.body, { n: COLLECTIONS.length })}</p></div>
-      </section>
+
+  <section class="officers" id="officers">
+    <div class="in">
+      <h2>{fill(t.officers.title, { n: stars.length })}</h2>
+      <article>
+        <img class="ink" src={`/img/ink-${first.id}.webp`} width="760" height="760" alt={first.name} loading="lazy" />
+        <div class="who">
+          <p class="name"><b>{first.name}</b><span lang="zh-Hant">{first.hanja}</span></p>
+          <p class="story">{first.story}</p>
+          <dl>{stats.map((k) => <div><dt>{t.officers[k]}</dt><dd data-stat={k} style={`--v:${first[k]}`}>{first[k]}</dd></div>)}</dl>
+        </div>
+        <i class="doll" aria-hidden="true" style={`background-image:url(/img/loop-${first.id}.webp)`}></i>
+        <div class="skill">
+          <div class="reel">{[1, 2, 3, 4].map((k) => <img src={`/img/skill-${first.skill}-${k}.webp`} width="640" height="360" alt="" loading="lazy" />)}</div>
+          <p class="hanja" lang="zh-Hant">{first.skillHanja}</p>
+          <p class="sname">{first.skillName}</p><p class="stext">{first.skillText}</p>
+          <button type="button" class="voice" data-voice={voice}>{t.officers.voice}</button>
+        </div>
+      </article>
+      <div class="faces" role="group" aria-label={t.officers.pick}>{stars.map((o) => <button type="button" data-id={o.id} aria-pressed={o === first ? 'true' : 'false'}><img src={`/img/face-${o.id}.webp`} width="120" height="120" alt="" loading="lazy" />{o.name}</button>)}</div>
+    </div>
+  </section>
+
+  <section class="duel">
+    <div class="reel">{[1, 2, 3, 4, 5].map((k) => <img src={`/img/duel-${k}.webp`} width="640" height="640" alt="" loading="lazy" />)}</div>
+    <div><h2>{t.duel.title}</h2><p>{t.duel.body}</p></div>
+  </section>
+
+  <section class="city" id="city" data-band="dusk">
+    {(['day', 'dusk', 'night'] as const).map((b) => (
+      <picture data-b={b}><source media="(min-aspect-ratio: 1/1)" srcset={`/img/city-${b}-wide.webp`} /><img src={`/img/city-${b}-tall.webp`} alt="" loading="lazy" /></picture>
     ))}
-  </div>
-  <section class="band"><div class="wrap">
-    <div class="crew">{['yu-bi', 'gwan-u', 'jo-jo', 'yeo-po', 'son-gwon'].map((id) => <img src={`/img/officer-${id}.webp`} width="96" height="120" alt="" loading="lazy" />)}</div>
-    <h2>{t.play}</h2><p>{t.playBody}</p>
-  </div></section>
+    <div class="say"><h2>{t.city.title}</h2><p>{t.city.body}</p>
+      <div class="bands" role="group">{(['day', 'dusk', 'night'] as const).map((b) => <button type="button" data-b={b} aria-pressed={b === 'dusk' ? 'true' : 'false'}>{t.city[b]}</button>)}</div></div>
+  </section>
+
+  <section class="stories" id="stories">
+    <div class="in"><div><h2>{t.stories.title}</h2><p>{fill(t.stories.body, { n: COLLECTIONS.length })}</p></div>
+      <div class="turn"><button type="button" data-step="-1" aria-label={t.stories.prev}>‹</button><button type="button" data-step="1" aria-label={t.stories.next}>›</button></div></div>
+    <ol tabindex="0" aria-label={t.stories.title}>{stories.map((s) => <li><img src={`/img/story-${s.id}.webp`} alt="" loading="lazy" /><p class="hanja" lang="zh-Hant">{s.hanja}</p><h3>{s.title}</h3><p>{s.desc}</p></li>)}</ol>
+  </section>
+
+  <section class="end">
+    <h2>{t.end.title}</h2><p>{t.end.body}</p>
+    <a class="go" href={`/${lang}/pricing/`}>{langInfo(lang).copy.pricing.title}</a>
+  </section>
+  <script type="application/json" id="data" set:html={JSON.stringify({ stars, pieces }).replace(/</g, '\\u003c')} />
+  <script src="../../home.ts"></script>
 </Page>

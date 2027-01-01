@@ -8,11 +8,11 @@ import { ko } from './ko.ts';
 import { en } from './en.ts';
 
 export type Copy = typeof ko;
-/** slug = 주소, tag = html lang, name = 목록에 보일 그 언어의 이름 */
+/** slug = 주소, tag = html lang, name = 목록에 보일 그 언어의 이름, data = 게임 데이터의 언어 열쇠, voice = 고유기술 대사의 언어 */
 const COPY = {
-  en: { tag: 'en', name: 'English', copy: en, game: gameEn },
-  ko: { tag: 'ko', name: '한국어', copy: ko, game: gameKo },
-} satisfies Record<string, { tag: string; name: string; copy: Copy; game: Record<string, string> }>;
+  en: { tag: 'en', name: 'English', data: 'en', voice: 'EN', copy: en, game: gameEn },
+  ko: { tag: 'ko', name: '한국어', data: 'ko', voice: 'KR', copy: ko, game: gameKo },
+} satisfies Record<string, { tag: string; name: string; data: string; voice: string; copy: Copy; game: Record<string, string> }>;
 
 export type Lang = keyof typeof COPY;
 export const LANGS = Object.keys(COPY) as Lang[];
