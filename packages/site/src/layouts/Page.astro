@@ -1,7 +1,7 @@
 ---
 import '@fontsource/song-myung/400.css';
 import '../site.css';
-import { DRAFT, legal } from '../legal.ts';
+import { DOCS, DRAFT, legal } from '../legal.ts';
 import { LANGS, langInfo, type Lang } from '../i18n/index.ts';
 interface Props { lang: Lang; path: string; title?: string; description: string; hero?: boolean }
 const { lang, path, title, description, hero = false } = Astro.props;
@@ -34,7 +34,7 @@ const url = (l: Lang, p = path) => `/${l}/${p}`;
       </details>
     </header>
     <main><slot /></main>
-    <footer><p class="brand">{brand}</p><a href={url(lang, 'pricing/')}>{copy.nav.pricing}</a>{law && (['refund', 'terms'] as const).map((k) => <a href={url(lang, `${k}/`)}>{law[k].title}</a>)}<a href={`mailto:${mail}`}>{copy.nav.contact} {mail}</a></footer>
+    <footer><p class="brand">{brand}</p><a href={url(lang, 'pricing/')}>{copy.nav.pricing}</a>{law && DOCS.map((k) => <a href={url(lang, `${k}/`)}>{law[k].title}</a>)}<a href={`mailto:${mail}`}>{copy.nav.contact} {mail}</a></footer>
     {hero && <script>
       // 머리는 늘 따라온다 — 맨 위에서만 그림 위에 비친다
       const top = document.querySelector('.top')!;

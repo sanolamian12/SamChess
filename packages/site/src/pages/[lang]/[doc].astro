@@ -1,10 +1,10 @@
 ---
-// 환불 · 이용약관 — 글은 legal.ts. 확정 전에는 SITE_DRAFT=1일 때만 만든다.
+// 환불 · 이용약관 · 개인정보 — 글은 legal.ts. 확정 전에는 SITE_DRAFT=1일 때만 만든다.
 import Page from '../../layouts/Page.astro';
 import { LANGS, type Lang } from '../../i18n/index.ts';
-import { DRAFT, legal } from '../../legal.ts';
-export const getStaticPaths = () => (DRAFT ? LANGS.flatMap((lang) => (['refund', 'terms'] as const).map((doc) => ({ params: { lang, doc }, props: { lang, doc } }))) : []);
-const { lang, doc } = Astro.props as { lang: Lang; doc: 'refund' | 'terms' };
+import { DOCS, DRAFT, legal } from '../../legal.ts';
+export const getStaticPaths = () => (DRAFT ? LANGS.flatMap((lang) => DOCS.map((doc) => ({ params: { lang, doc }, props: { lang, doc } }))) : []);
+const { lang, doc } = Astro.props as { lang: Lang; doc: typeof DOCS[number] };
 const t = legal(lang, `support@${Astro.site!.hostname}`);
 const d = t[doc];
 ---
@@ -17,6 +17,7 @@ const d = t[doc];
       <h2>{x.h}</h2>
       {x.p?.map((s) => <p>{s}</p>)}
       {x.li && <ul>{x.li.map((s) => <li>{s}</li>)}</ul>}
+      {x.tail?.map((s) => <p>{s}</p>)}
       {x.after && <><p>{x.after[0]}</p><p><a class="ask" href={t.request}>{t.write}</a></p></>}
     </section>)}
   </div>

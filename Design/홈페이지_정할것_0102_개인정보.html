@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>홈페이지 정할 것 — 개인정보</title>
+<style>
+body{margin:0;font:16px/1.65 "Malgun Gothic",system-ui,sans-serif;color:#2a1a10;background:#faf6ec;word-break:keep-all}
+main{max-width:820px;margin:0 auto;padding:2rem 1.2rem 7rem}h1{font-size:1.7rem;margin:0 0 .4rem}h2{font-size:1.2rem;margin:0 0 .3rem}
+fieldset{margin:1.4rem 0;padding:1.1rem 1.2rem;background:#fff;border:1px solid #ddcfae;border-radius:8px}fieldset p{margin:.2rem 0 .7rem}
+label{display:block;margin:.4rem 0;padding:.6rem .8rem;border:1px solid #e4dac3;border-radius:6px;cursor:pointer}label:has(:checked){border-color:#b3261c;background:#fdf1ea}label small{display:block;font-size:.93rem;color:#5d4b3a}
+em{font-style:normal;padding:.05rem .45rem;color:#fff;background:#b3261c;border-radius:4px;font-size:.85rem}
+textarea{width:100%;min-height:3rem;box-sizing:border-box;padding:.5rem;font:inherit;border:1px solid #ddcfae;border-radius:6px}
+#bar{position:fixed;inset:auto 0 0;display:flex;gap:1rem;align-items:center;justify-content:center;padding:.8rem;background:#21101f;color:#fff4dc}button{padding:.65rem 1.5rem;font:inherit;font-weight:700;color:#fff;background:#b3261c;border:0;border-radius:6px;cursor:pointer}
+</style></head><body><main>
+<h1>개인정보에서 정할 것 다섯</h1>
+<p>초안은 미리보기에 있습니다: <a href="http://127.0.0.1:5183/ko/privacy/">개인정보 처리방침</a>. 모두 추천대로 써 두었고, 답에 따라 고칩니다. 이 글로 법을 다 지킨다는 뜻은 아니며, 공개 전에 전문가에게 보이는 것이 좋습니다.</p>
+<p>결제 기록은 호주 세금 규정에 맞춰 5년으로 적었습니다. 고르실 것이 아니라 여기에는 넣지 않았습니다.</p>
+<div id="qs"></div>
+</main><div id="bar"><span id="n"></span><button type="button">답 복사</button></div>
+<script>
+const Q=[
+['지운 계정의 사본','지금은 계정을 지워도 이메일과 게임 기록 전체가 관리자 기록에 끝없이 남습니다. 손님이 「지워 달라」고 했는데 남아 있으면 약속과 어긋납니다.',
+ [['90일 뒤에 지운다','초안이 이렇습니다. 실수로 지운 계정을 되살리고 다툼을 풀 시간을 둡니다. 저절로 지우는 기능을 새로 만들어야 합니다.'],['바로 지운다','가장 깔끔하지만 실수를 되돌릴 수 없습니다.'],['30일 뒤에 지운다','짧게 두고 싶을 때의 가운데 안입니다.']]],
+['접속 기록(IP 주소)','게임 서버가 손님의 접속 주소를 기록에 남깁니다. 지우는 기한이 아직 없습니다.',
+ [['30일','초안이 이렇습니다. 장애와 부정한 이용을 살피기에 대체로 넉넉합니다.'],['90일','오래된 부정 이용까지 볼 수 있지만 개인정보를 더 오래 쥡니다.']]],
+['계정 삭제를 청하는 길','지금 게임 안에는 계정을 지우는 단추가 없고 관리자만 지울 수 있습니다.',
+ [['메일로 받고 30일 안에 지운다','초안이 이렇습니다. 지금 있는 관리자 기능으로 할 수 있습니다.'],['게임 안에 삭제 단추를 만든다','손님에게 편하고 손이 덜 가지만 새로 만들어야 합니다. 나중에 휴대폰 앱을 내면 필요할 수 있습니다.']]],
+['게임의 글꼴','지금 게임은 글꼴을 Google에서 받아 옵니다. 그때마다 손님의 접속 주소가 Google에 전해집니다. 홈페이지는 이미 글꼴을 직접 둡니다.',
+ [['게임 안에 글꼴을 넣는다','초안은 이렇게 된다고 보고 썼습니다. 인터넷이 느려도 글꼴이 나오고 적을 것도 줄어듭니다. 게임 쪽 작업이 필요합니다.'],['Google에서 받고 방침에 적는다','작업은 없지만 유럽 손님에게 문제가 될 수 있어 전문가에게 물어야 합니다.']]],
+['문의 메일 보관','환불이나 다툼이 나중에 다시 올 수 있어 얼마 동안 둘지입니다.',
+ [['끝난 뒤 2년','초안이 이렇습니다.'],['끝난 뒤 1년','짧게 둡니다. 오래된 결제 다툼에서는 근거가 없을 수 있습니다.'],['끝난 뒤 5년','결제 기록과 맞추지만 개인정보를 오래 쥡니다.']]]
+];
+const box=document.getElementById('qs');
+Q.forEach(([t,w,o],i)=>{const f=document.createElement('fieldset');f.innerHTML=`<h2>${i+1}. ${t}</h2><p>${w}</p>`+o.map(([a,b],k)=>`<label><input type="radio" name="q${i}" value="${a}"> <b>${a}</b> ${k?'':'<em>추천</em>'}<small>${b}</small></label>`).join('')+`<textarea aria-label="의견" placeholder="의견(적지 않아도 됩니다)"></textarea>`;box.append(f)});
+const fs=[...document.querySelectorAll('fieldset')],KEY='samchess-site-0102b';
+const get=()=>fs.map(f=>[f.querySelector(':checked')?.value||'',f.querySelector('textarea').value.trim()]);
+const show=()=>{n.textContent=`고른 것 ${get().filter(x=>x[0]).length} / ${Q.length}`};
+try{(JSON.parse(localStorage.getItem(KEY))||[]).forEach(([r,t],i)=>{fs[i].querySelectorAll('input').forEach(x=>x.checked=x.value===r);fs[i].querySelector('textarea').value=t})}catch{}
+show();box.oninput=()=>{try{localStorage.setItem(KEY,JSON.stringify(get()))}catch{}show()};
+document.querySelector('button').onclick=async e=>{const s='[홈페이지 개인정보 정할 것 — 2027-01-02 답]\n'+get().map(([r,t],i)=>`- ${i+1}. ${Q[i][0]}: ${r||'(고르지 않음)'}${t?' / 의견: '+t:''}`).join('\n');
+try{await navigator.clipboard.writeText(s)}catch{const a=document.createElement('textarea');a.value=s;document.body.append(a);a.select();document.execCommand('copy');a.remove()}e.target.textContent='복사됨';setTimeout(()=>e.target.textContent='답 복사',1200)};
+</script></body></html>
