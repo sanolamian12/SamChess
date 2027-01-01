@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>수익 모델 — 정할 것 (2027-01-01 환불)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#8a5a00;--warnbg:#fbf1dc;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:980px;margin:0 auto;padding:1.5rem 1.2rem 6rem}
+h1{font-size:1.5rem;margin:.2rem 0 .3rem}
+h2{font-size:1.15rem;margin:2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:.8rem 0}
+.card h3{margin:0 0 .4rem;font-size:1.02rem}
+.why{color:var(--sub);font-size:.9rem;margin:.2rem 0 .6rem}
+label.opt{display:block;padding:.35rem .5rem;border-radius:6px;cursor:pointer}
+label.opt:hover{background:#f6f4ef}
+label.opt input{margin-right:.45rem}
+.rec{color:var(--ok);font-weight:700;font-size:.85rem;margin-left:.3rem}
+textarea{width:100%;min-height:2.6rem;margin-top:.5rem;font:inherit;padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;resize:vertical}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:.4rem 0}
+th,td{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
+th{background:#f6f4ef}
+td.n{text-align:right}
+.note{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+.fact{background:var(--newbg);color:var(--new);border-radius:6px;padding:.45rem .6rem;font-size:.88rem;margin:.5rem 0}
+pre{white-space:pre-wrap;background:#faf8f4;border:1px solid var(--line);border-radius:8px;padding:.7rem .8rem;font:13.5px/1.6 "Pretendard","Malgun Gothic",monospace;margin:.4rem 0}
+button{font:inherit;font-weight:700;border:0;border-radius:7px;padding:.45rem .9rem;cursor:pointer;background:var(--ok);color:#fff}
+button.ghost{background:#e8e4da;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#23211dee;color:#fff;padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:center;z-index:5}
+#bar span{font-size:.9rem}
+.who{display:inline-block;background:var(--newbg);color:var(--new);font-weight:700;border-radius:5px;padding:.05rem .45rem;font-size:.85rem}
+</style></head>
+<body>
+<main>
+<h1>수익 모델 — 정할 것 (2027-01-01 환불)</h1>
+<p class="sub">홈페이지 세션이 환불 규정 글을 쓰려다 멈췄습니다. 「이미 쓴 금화」를 어떻게 할지가 아직 정해지지 않았기 때문입니다(③-3 결제 둘레). 약관 · 환불 글 · 게임 안 구매 확인창 · 관리자 환불이 모두 이 답을 따릅니다. 법률 검토를 대신하지 않습니다 — 고른 규칙은 나중에 전문가에게 보일 초안입니다.</p>
+<div class="fact">나라마다 다른 것(요약): <b>한국</b> — 청약철회 7일, 쓴 아이템은 제외할 수 있음(구매 화면에 미리 알려야 함). <b>EU</b> — 14일, 다만 「바로 받고, 그러면 철회권을 잃는다」에 구매 때 동의하면 디지털 상품은 철회 없음. <b>호주</b> — 마음이 바뀐 것에 대한 법정 환불 의무는 없고, 상품이 고장 났으면 고쳐 주거나 환불해야 함. 그래서 <b>한 규칙을 온 세계에</b> 쓰려면 가장 엄한 쪽에 맞추는 것이 편합니다.</div>
+
+<h2>J. 환불</h2>
+<div class="card" data-q="J1 사람이 환불을 청하면">
+<h3>J1. 사람이 환불을 청하면 — 무엇을 돌려주나</h3>
+<p class="why">상품: 금화 꾸러미 여섯 · 녹봉 30일권 · 스타트업 패키지 셋 · 시즌 패스. 금화 꾸러미는 「그만큼 금화가 남아 있나」로 안 쓴 것을 가릴 수 있고, 녹봉 · 패키지 · 패스는 사는 순간 금화 · 군량 · 카드 · 칸을 줍니다.</p>
+<label class="opt"><input type="radio" name="J1" value="7일 안 · 안 쓴 것만(금화는 그만큼 남아 있을 때, 녹봉 · 패키지 · 패스는 받은 것을 하나도 안 썼을 때)"> <b>7일 안 · 안 쓴 것만</b><span class=rec>추천</span><br><span class="why">한국 기준(7일)에 맞춰 온 세계에 같은 규칙. 금화는 잔액이 산 만큼 있으면 전액 · 그 금화를 거둡니다. 녹봉 · 패키지 · 패스는 사자마자 주는 것이 있어 사실상 「받은 것을 아직 안 썼을 때」만. EU는 구매 확인창의 동의로 맞춥니다.</span></label>
+<label class="opt"><input type="radio" name="J1" value="14일 안 · 안 쓴 것만"> <b>14일 안 · 안 쓴 것만</b><br><span class="why">EU 기간에 맞춘 넉넉한 안. 7일보다 환불 청구가 늘 수 있습니다.</span></label>
+<label class="opt"><input type="radio" name="J1" value="원칙은 환불 없음 · 법이 요구하거나 오류일 때만(구매 확인창 동의)"> <b>원칙은 환불 없음 · 법이 요구하거나 오류일 때만</b><br><span class="why">게임들이 흔히 쓰는 꼴. 한국 사용자에게는 7일 미사용 철회가 법으로 남아 결국 나라별 예외가 생깁니다.</span></label>
+<textarea placeholder="의견(없으면 비워 두세요)"></textarea>
+</div>
+
+<div class="card" data-q="J2 Stripe가 스스로 환불하거나 카드사 지불 거절이 오면">
+<h3>J2. Stripe가 스스로 환불하거나 카드사 지불 거절(차지백)이 오면</h3>
+<p class="why">Managed Payments에서는 Stripe가 거래 뒤 60일 안에 일부 경우 환불할 수 있고, 상품 문의에 48시간 안에 답하지 않으면 우리 승인 없이 환불될 수 있습니다(홈페이지 세션이 Stripe 문서에서 읽음). <b>지금 코드는 환불 · 지불 거절 사건을 받지 않아, 돈이 돌아가도 금화가 계정에 남습니다.</b> 어떤 답이든 ③-3에서 웹훅에 그 사건을 더합니다.</p>
+<label class="opt"><input type="radio" name="J2" value="준 것을 거둔다 · 금화가 모자라면 빚(음수)으로 남기고 다음 충전에서 메운다 · 녹봉 남은 날과 패스 유료 길은 멈춘다"> <b>거둔다 · 모자라면 금화 빚</b><span class=rec>추천</span><br><span class="why">돈을 돌려받고 금화로 산 것까지 쓰는 길을 막습니다. 빚이 있는 동안 금화를 쓰는 일만 막히고 게임은 그대로 합니다. 받은 장수 카드는 풀이 얽혀 거두지 않고 금화 값으로 셉니다.</span></label>
+<label class="opt"><input type="radio" name="J2" value="거두되 0에서 멈춘다(남은 손해는 감수)"> <b>거두되 0에서 멈춘다</b><br><span class="why">화면에 빚이 안 보여 단순합니다. 사고 바로 쓰고 환불받는 길이 남습니다.</span></label>
+<label class="opt"><input type="radio" name="J2" value="자동으로는 안 거두고 관리자에게 징후로 띄운다(손으로 처리)"> <b>자동으로는 안 거두고 관리자가 손으로</b><br><span class="why">출시 초 건수가 적을 때는 가능하지만, 48시간 안에 답하지 못하면 놓칩니다.</span></label>
+<textarea placeholder="의견(없으면 비워 두세요)"></textarea>
+</div>
+
+<div class="card" data-q="J3 지불 거절이 되풀이되는 계정">
+<h3>J3. 지불 거절이 되풀이되는 계정</h3>
+<p class="why">지불 거절은 건마다 수수료가 붙고, 많으면 Stripe 계정 자체가 위험해집니다.</p>
+<label class="opt"><input type="radio" name="J3" value="두 번째 지불 거절에서 그 계정의 결제를 막고 관리자 징후로 띄운다"> <b>두 번째에서 결제만 막고 관리자 징후</b><span class=rec>추천</span><br><span class="why">게임은 계속 하되 더 사지 못합니다. 관리자가 풀 수 있습니다.</span></label>
+<label class="opt"><input type="radio" name="J3" value="첫 지불 거절에서 결제를 막는다"> <b>첫 번째에서 결제를 막는다</b><br><span class="why">엄하지만 카드 분실 · 가족 결제 같은 선의의 경우도 걸립니다.</span></label>
+<label class="opt"><input type="radio" name="J3" value="막지 않고 징후만"> <b>막지 않고 징후만</b></label>
+<textarea placeholder="의견(없으면 비워 두세요)"></textarea>
+</div>
+
+<h2>K. Stripe에 물을 것</h2>
+<div class="card" data-q="K1 Stripe에 언제 묻나">
+<h3>K1. Managed Payments가 게임 안 화폐 · 확률형 모집을 받는지</h3>
+<p class="why">Stripe 문서는 「도박 · 복권 게임 제외」만 적고, 게임 안 화폐(금화)와 확률형 모집(가챠)이 되는지는 적지 않았습니다. 안 된다면 결제 구조를 다시 봐야 하므로 활성화 전에 알아야 합니다. 대시보드 오른쪽 위 ? → Contact support에서 아래 글을 그대로 붙이시면 됩니다.</p>
+<pre id="q1">Hello,
+I'm a sole trader in Australia (ABN holder) preparing to launch a browser strategy game (later also iOS/Android) on 24 February 2027, and I plan to use Managed Payments.
+Before activating, could you confirm:
+1. Is selling in-game currency ("gold", a virtual currency with no cash value, not redeemable or transferable) supported under Managed Payments?
+2. The game also has a randomised recruitment feature (players spend in-game gold to draw characters; published odds; no cash-out, no real-money prizes). Is this allowed, or is it treated as gambling/lottery?
+3. We also sell a 30-day in-game stipend (one-time payment, not auto-renewing) and a 6-week season pass. Is tax code txcd_10201000 (video games — downloaded/online) correct for all of these, or should any use a different code?
+4. Under Managed Payments, when Stripe refunds a customer directly, which webhook events should we listen to so that we can reverse the in-game goods?
+Thank you.</pre>
+<button type="button" data-copy="q1">문의 글 복사</button>
+<label class="opt"><input type="radio" name="K1" value="지금 묻는다(샌드박스 계정으로도 문의 가능)"> <b>지금 묻는다</b><span class=rec>추천</span><br><span class="why">답에 며칠 걸릴 수 있고, 답에 따라 홈페이지 · 약관 글이 달라집니다.</span></label>
+<label class="opt"><input type="radio" name="K1" value="활성화 양식을 낼 때 함께 묻는다"> <b>활성화 양식을 낼 때 함께</b></label>
+<textarea placeholder="의견(답이 오면 여기에 붙여 주셔도 됩니다)"></textarea>
+</div>
+</main>
+<div id="bar"><span id="cnt">고른 것 0 / 4</span><button id="copyAll" type="button">고른 것 모두 복사</button><button id="clr" class="ghost" type="button">지우기</button></div>
+<script>
+(() => {
+  const KEY = 'samchess-rev-decide-0101';
+  const cards = [...document.querySelectorAll('.card[data-q]')];
+  const save = () => {
+    const st = cards.map(c => ({ r: (c.querySelector('input:checked') || {}).value || '', t: c.querySelector('textarea').value }));
+    localStorage.setItem(KEY, JSON.stringify(st)); count();
+  };
+  const count = () => {
+    const n = cards.filter(c => c.querySelector('input:checked')).length;
+    document.getElementById('cnt').textContent = `고른 것 ${n} / 4`;
+  };
+  try {
+    const st = JSON.parse(localStorage.getItem(KEY) || '[]');
+    cards.forEach((c, i) => { const s = st[i]; if (!s) return;
+      c.querySelectorAll('input').forEach(x => { if (x.value === s.r) x.checked = true; });
+      c.querySelector('textarea').value = s.t || ''; });
+  } catch (e) {}
+  count();
+  document.addEventListener('input', save); document.addEventListener('change', save);
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok; }
+  }
+  const flash = (b, ok) => { const o = b.textContent; b.textContent = ok ? '복사됨' : '실패'; setTimeout(() => b.textContent = o, 1200); };
+  document.getElementById('copyAll').onclick = async e => {
+    const lines = ['[수익 모델 정할 것 — 2027-01-01 환불 답]'];
+    cards.forEach(c => {
+      const r = (c.querySelector('input:checked') || {}).value || '';
+      const t = c.querySelector('textarea').value.trim();
+      if (!r && !t) return;
+      lines.push(`- ${c.dataset.q}: ${r || '(고르지 않음)'}${t ? ' / 의견: ' + t : ''}`);
+    });
+    flash(e.target, await copy(lines.join('\n')));
+  };
+  document.getElementById('clr').onclick = () => { if (!confirm('고른 것과 의견을 지울까요?')) return;
+    localStorage.removeItem(KEY); cards.forEach(c => { c.querySelectorAll('input').forEach(x => x.checked = false); c.querySelector('textarea').value = ''; }); count(); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () =>
+    flash(b, await copy(document.getElementById(b.dataset.copy).textContent)));
+})();
+</script>
+</body></html>
