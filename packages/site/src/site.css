@@ -35,6 +35,13 @@ h1, h2, h3, .brand { font-family: var(--title); font-weight: 400; line-height: 1
 .goods .price { font-weight: 700; font-variant-numeric: tabular-nums; }
 .goods p { grid-column: 1; margin: 0; }
 
+.legal .before { margin-bottom: 1.6rem; }
+.legal h2 { margin-bottom: .5rem; font-size: 1.45rem; }
+.legal p { margin: .5rem 0; }
+.legal ul { margin: .5rem 0; padding-left: 1.3rem; }
+.legal li { margin: .35rem 0; }
+.legal .ask { display: inline-block; margin-top: .4rem; padding: .6rem 1.4rem; color: #fff; background: #b3261c; border-radius: 4px; font-weight: 700; text-decoration: none; }
+
 footer { display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: baseline; padding: 2rem clamp(1.2rem, 4vw, 3rem); color: #f0dfc0; background: var(--dusk); }
 footer p { margin: 0; font-size: 1.2rem; }
 

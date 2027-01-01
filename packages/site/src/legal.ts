@@ -1,0 +1,185 @@
+/**
+ * 환불 · 이용약관의 글 — **초안이다.** 기획자가 확정하기 전에는 `SITE_DRAFT=1`로 만들 때만 쪽이 생긴다(그냥 올리면 안 나간다).
+ * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 환불 규칙의 정본은 수익 모델 로드맵 결정 43.
+ * 운영자의 이름과 ABN은 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER`로 넣는다.
+ */
+import { gachaDeckBase } from '@samchess/meta';
+import { fill, type Lang } from './i18n/index.ts';
+
+export const DRAFT = process.env['SITE_DRAFT'] === '1';
+export const RULES = { days: 7, age: 16, reply: 3, notice: 30, close: 60 };
+/** Stripe Managed Payments가 받지 않는 나라 · 지역 — 2027-01-02 docs.stripe.com/payments/managed-payments/eligibility */
+const BLOCKED = ['CN', 'RU', 'CU', 'IR', 'KP', 'SY', 'XK', 'AC', 'TA'];
+
+interface Part { h: string; p?: string[]; li?: string[]; after?: string[] }
+export interface Doc { title: string; intro: string; parts: Part[] }
+interface Legal { draft: string; seller: string; write: string; form: { subject: string; lines: string[] }; blocked: string; refund: Doc; terms: Doc }
+
+const ko: Legal = {
+  draft: '초안입니다. 아직 확정되지 않았고 공개되지 않았습니다.',
+  seller: '[운영자 이름 · ABN — 공개할 때 넣습니다]',
+  write: '환불 신청 메일 쓰기',
+  form: { subject: '환불 신청', lines: ['가입한 이메일', '결제에 쓴 이메일(영수증이 온 주소)', '도시 이름', '산 날짜', '상품', '금액과 통화', '영수증 번호(있으면)', '까닭(적지 않아도 됩니다)'] },
+  blocked: '{list}에서는 결제할 수 없습니다.',
+  refund: {
+    title: '환불',
+    intro: '산 날부터 {days}일 안이고 아직 쓰지 않았다면 환불해 드립니다. 어느 나라에서 샀든 같습니다.',
+    parts: [
+      { h: '환불받을 수 있을 때', li: [
+        '금화: 산 만큼의 금화가 계정에 남아 있을 때. 환불하면서 그 금화를 거둡니다.',
+        '녹봉 30일권: 녹봉으로 받은 금화를 하나도 쓰지 않았을 때.',
+        '패키지: 받은 장수, 금화, 자재를 하나도 쓰지 않았을 때.',
+        '시즌 패스: 패스로 받은 유료 보상을 하나도 쓰지 않았을 때. 금화로 연 패스는 돈으로 환불하지 않습니다.',
+      ] },
+      { h: '{days}일이 지났거나 이미 썼더라도', p: ['아래와 같은 때에는 알려 주십시오. 확인한 뒤 고쳐 드리거나, 다시 드리거나, 환불해 드립니다.'], li: [
+        '돈을 냈는데 상품을 받지 못했을 때',
+        '받은 상품이 설명과 다르거나 제대로 쓸 수 없을 때',
+        '본인이 하지 않은 결제일 때',
+        '미성년자가 보호자의 동의 없이 결제했을 때',
+      ] },
+      { h: '신청하는 법', p: ['{mail}로 아래 내용을 보내 주십시오. 영수증 번호는 영수증 메일의 「Receipt #」 줄에 있습니다.'], li: ['@form'], after: ['카드 번호나 비밀번호는 보내지 마십시오. 저희는 묻지 않습니다.'] },
+      { h: '신청한 뒤', p: ['영업일 {reply}일 안에 답해 드립니다. 환불이 정해지면 결제한 수단으로 돌려드리고, 상품은 계정에서 거둡니다. 돈이 들어오는 날은 카드사나 은행에 따라 다릅니다.'] },
+      { h: '카드사에 결제 취소를 청하기 전에', p: [
+        '먼저 저희에게 알려 주시면 더 빨리 풀 수 있습니다. 카드사나 결제 회사를 거쳐 돈이 돌아가면 그 상품을 계정에서 거둡니다. 금화를 이미 썼다면 모자란 만큼은 다음에 얻는 금화에서 채웁니다.',
+        '이런 취소가 두 번 생긴 계정은 결제가 막힙니다. 게임은 계속할 수 있고, 잘못 막혔다면 문의로 풀 수 있습니다.',
+      ] },
+      { h: '법이 정한 권리', p: ['이 규정은 사는 곳의 법이 주는 권리를 줄이지 않습니다. 그 법이 더 긴 기간이나 더 넓은 환불을 정하고 있으면 그 법을 따릅니다. 호주 소비자에게는 호주 소비자법이 정한, 계약으로 없앨 수 없는 보장이 있습니다.'] },
+    ],
+  },
+  terms: {
+    title: '이용약관',
+    intro: '만인의 삼국지를 즐기는 동안 저희와 이용자가 서로 지킬 약속입니다.',
+    parts: [
+      { h: '1. 운영자', p: ['이 게임과 홈페이지는 호주의 개인사업자 {seller}가 운영합니다. 문의는 {mail}로 받습니다.'] },
+      { h: '2. 나이와 계정', li: [
+        '만 {age}세부터 이용할 수 있습니다.',
+        '성년이 아니라면 결제하기 전에 보호자의 동의를 받아야 합니다.',
+        '계정은 본인만 쓸 수 있으며, 팔거나 빌려주거나 넘길 수 없습니다.',
+        '비밀번호를 안전하게 지켜 주십시오. 다른 사람이 계정을 쓴 것 같으면 바로 알려 주십시오.',
+      ] },
+      { h: '3. 금화와 게임 안의 물건', li: [
+        '금화, 장수, 카드, 아이템은 게임 안에서만 쓸 수 있습니다.',
+        '현금으로 바꾸거나 다른 계정에 넘기거나 게임 밖에서 사고팔 수 없습니다.',
+        '저희는 이용자가 이것들을 게임 안에서 쓰도록 허락합니다. 소유권을 파는 것은 아닙니다.',
+      ] },
+      { h: '4. 구매', p: [
+        '값과 내용은 사기 전에 보여 드립니다. 상품은 결제가 확인되면 계정에 들어갑니다. 자동으로 갱신되는 상품은 없습니다.',
+        '결제는 Stripe가 맡습니다. 결제창과 영수증에 Stripe의 서비스인 Link가 판매자로 나올 수 있습니다. 환불은 환불 규정을 따릅니다.',
+      ] },
+      { h: '5. 장수 모집', p: ['장수 모집에서는 금화를 내고 카드를 뽑습니다. 모든 계정은 똑같은 카드 {slots}장을 받고, 카드가 나오는 차례만 계정마다 다르게 섞입니다. 뽑은 카드는 다시 들어가지 않습니다. 등급마다 몇 장이 들었는지 공개합니다.'] },
+      { h: '6. 하지 말아야 할 일', li: [
+        '프로그램을 고치거나 자동 조작 프로그램을 쓰는 일',
+        '오류를 알면서 이득을 얻는 데 쓰는 일',
+        '승패를 짜고 치르거나 순위를 조작하는 일',
+        '계정이나 게임 안의 물건을 돈을 받고 거래하는 일',
+        '남을 괴롭히거나, 남을 사칭하거나, 불쾌한 도시 이름을 쓰는 일',
+        '서버를 공격하거나 다른 사람의 이용을 방해하는 일',
+      ] },
+      { h: '7. 어겼을 때', p: ['어긴 정도에 맞추어 도시 이름을 바꾸거나, 부당하게 얻은 것을 거두거나, 계정을 일정 기간 또는 영구히 정지할 수 있습니다. 까닭을 알려 드리며, 잘못되었다고 생각하면 {mail}로 다시 살펴 달라고 할 수 있습니다.'] },
+      { h: '8. 게임의 변경, 점검, 종료', li: [
+        '게임의 균형을 맞추거나 고치기 위해 장수, 기술, 아이템의 내용을 바꿀 수 있습니다.',
+        '점검은 되도록 미리 알립니다. 급한 문제는 알리기 전에 점검할 수 있습니다.',
+        '게임을 끝낼 때는 적어도 {close}일 전에 알리고, 알린 날부터 판매를 멈춥니다. 남은 유료 상품을 어떻게 처리하는지도 그때 함께 알립니다.',
+      ] },
+      { h: '9. 저작권', p: ['게임의 그림, 글, 소리, 프로그램에 대한 권리는 저희 또는 권리를 가진 이에게 있습니다. 게임 화면을 찍어 올리거나 방송하는 것은 환영합니다. 다만 저희가 만든 공식 영상처럼 보이게 하지는 말아 주십시오.'] },
+      { h: '10. 책임', p: [
+        '저희는 게임을 정성껏 운영하지만, 언제나 끊김이나 오류가 없다고 약속할 수는 없습니다. 법이 허락하는 범위에서, 저희가 미리 알 수 없었던 손해는 책임지지 않습니다.',
+        '이 약관은 사는 곳의 소비자법이 주는 권리와 보장을 없애거나 줄이지 않습니다. 호주 소비자법이 정한 소비자 보장도 마찬가지입니다.',
+      ] },
+      { h: '11. 약관을 바꿀 때', p: ['이용자에게 불리하게 바꿀 때는 적어도 {notice}일 전에 홈페이지나 게임에서 알립니다. 바뀐 약관에 동의하지 않으면 이용을 멈추고 계정 삭제를 청할 수 있습니다. 이미 산 것에 대한 권리는 없어지지 않습니다.'] },
+      { h: '12. 따르는 법과 언어', p: ['이 약관은 호주법을 따릅니다. 다만 사는 곳의 법이 소비자에게 주는 보호와, 그곳 법원에 호소할 권리는 그대로입니다. 여러 언어의 글이 서로 다르면 영어 글을 기준으로 하되, 사는 곳의 법이 달리 정하면 그 법을 따릅니다.'] },
+    ],
+  },
+};
+
+const en: Legal = {
+  draft: 'This is a draft. It is not final and has not been published.',
+  seller: '[operator’s name · ABN — added on publication]',
+  write: 'Write a refund request',
+  form: { subject: 'Refund request', lines: ['Email you signed up with', 'Email used for payment (where the receipt was sent)', 'City name', 'Date of purchase', 'Product', 'Amount and currency', 'Receipt number (if you have it)', 'Reason (optional)'] },
+  blocked: 'Purchases are not available in {list}.',
+  refund: {
+    title: 'Refunds',
+    intro: 'If you bought something within the last {days} days and have not used it, we will refund it. The same rule applies in every country.',
+    parts: [
+      { h: 'When you can get a refund', li: [
+        'Gold: your account still holds at least as much gold as you bought. We remove that gold when we refund you.',
+        '30-day stipend: you have not spent any of the gold it gave you.',
+        'Packs: you have not used any of the officers, gold or materials you received.',
+        'Season pass: you have not used any of its paid rewards. A pass unlocked with gold is not refunded in money.',
+      ] },
+      { h: 'After {days} days, or after use', p: ['Tell us if any of these happened. We will check, then fix it, replace it or refund you.'], li: [
+        'You paid but did not receive the product.',
+        'The product does not match its description or does not work properly.',
+        'You did not make the payment.',
+        'A minor made the payment without a parent’s or guardian’s permission.',
+      ] },
+      { h: 'How to ask', p: ['Send these details to {mail}. The receipt number is on the “Receipt #” line of your receipt email.'], li: ['@form'], after: ['Do not send card numbers or passwords. We will never ask for them.'] },
+      { h: 'What happens next', p: ['We reply within {reply} business days. If a refund is approved, the money goes back to the payment method you used and the product is removed from your account. How soon it arrives depends on your bank or card issuer.'] },
+      { h: 'Before you dispute a charge', p: [
+        'Please contact us first; it is usually quicker. If your card issuer or the payment company returns the money, we remove the product from your account. If you have already spent the gold, the shortfall is taken from gold you receive later.',
+        'After a second disputed payment, the account can no longer make purchases. You can keep playing, and you can ask us to review the block if it is a mistake.',
+      ] },
+      { h: 'Your rights under the law', p: ['This policy does not reduce the rights you have under the law where you live. If that law gives you a longer period or a wider right to a refund, that law applies. Consumers in Australia have guarantees under the Australian Consumer Law that cannot be excluded.'] },
+    ],
+  },
+  terms: {
+    title: 'Terms of Service',
+    intro: 'These are the promises you and we make to each other while you play.',
+    parts: [
+      { h: '1. Who we are', p: ['This game and website are run by {seller}, a sole trader in Australia. You can reach us at {mail}.'] },
+      { h: '2. Age and accounts', li: [
+        'You must be at least {age} years old to play.',
+        'If you are not yet an adult where you live, get permission from a parent or guardian before you pay for anything.',
+        'Your account is for you alone. You may not sell, lend or transfer it.',
+        'Keep your password safe, and tell us straight away if you think someone else has used your account.',
+      ] },
+      { h: '3. Gold and in-game items', li: [
+        'Gold, officers, cards and items can only be used inside the game.',
+        'They cannot be exchanged for cash, transferred to another account or traded outside the game.',
+        'We give you permission to use them in the game. We do not sell you ownership of them.',
+      ] },
+      { h: '4. Purchases', p: [
+        'We show the price and contents before you buy. Products are added to your account once payment is confirmed. Nothing renews automatically.',
+        'Payments are handled by Stripe. Link, a Stripe service, may appear as the seller at checkout and on your receipt. Refunds follow our refund policy.',
+      ] },
+      { h: '5. Recruiting officers', p: ['You spend gold to draw officer cards. Every account has the same {slots} cards; only the order is shuffled differently. Cards you draw do not go back in. We publish how many cards of each grade there are.'] },
+      { h: '6. What you must not do', li: [
+        'Modify the program or use automated play tools.',
+        'Knowingly take advantage of a bug.',
+        'Fix matches or manipulate rankings.',
+        'Trade accounts or in-game items for money.',
+        'Harass or impersonate others, or use an offensive city name.',
+        'Attack the servers or stop other people from playing.',
+      ] },
+      { h: '7. If you break these rules', p: ['Depending on how serious it is, we may change your city name, remove what was gained unfairly, or suspend your account for a time or permanently. We will tell you why, and you can ask for a review at {mail}.'] },
+      { h: '8. Changes, maintenance and closure', li: [
+        'We may change officers, skills and items to balance or repair the game.',
+        'We announce maintenance in advance where we can. Urgent problems may need maintenance without notice.',
+        'If we close the game, we will tell you at least {close} days before and stop selling from that day. We will also explain what happens to paid products you still have.',
+      ] },
+      { h: '9. Copyright', p: ['The art, text, sound and software belong to us or to the people who license them to us. You are welcome to share screenshots and stream the game, as long as it does not look like an official video from us.'] },
+      { h: '10. Our responsibility', p: [
+        'We run the game with care, but we cannot promise that it will never be interrupted or contain errors. To the extent the law allows, we are not responsible for losses we could not reasonably have foreseen.',
+        'Nothing in these terms removes or limits the rights and guarantees that consumer law gives you where you live, including the consumer guarantees under the Australian Consumer Law.',
+      ] },
+      { h: '11. Changes to these terms', p: ['If a change is to your disadvantage, we will announce it on this website or in the game at least {notice} days before. If you do not agree, you can stop playing and ask us to delete your account. You keep your rights in anything you have already bought.'] },
+      { h: '12. Law and language', p: ['Australian law applies to these terms. You keep the consumer protection of the law where you live and the right to go to court there. If translations differ, the English text applies, unless the law where you live says otherwise.'] },
+    ],
+  },
+};
+
+const ALL: Record<Lang, Legal> = { ko, en };
+export function legal(lang: Lang, mail: string) {
+  const t = ALL[lang], seller = process.env['SITE_SELLER'] ?? t.seller;
+  if (!DRAFT && !process.env['SITE_SELLER']) throw new Error('SITE_SELLER(운영자 이름 · ABN)가 없다 — 약관을 공개할 수 없다');
+  const v = { ...RULES, mail, seller, slots: gachaDeckBase().length.toLocaleString(lang) };
+  const f = (s: string): string => fill(s, v);
+  const doc = (d: Doc): Doc => ({ title: d.title, intro: f(d.intro), parts: d.parts.map((x) => ({ h: f(x.h), p: x.p?.map(f), li: x.li?.flatMap((s) => (s === '@form' ? t.form.lines : [f(s)])), after: x.after?.map(f) })) });
+  const names = new Intl.DisplayNames([lang], { type: 'region' });
+  return {
+    draft: DRAFT ? t.draft : null, write: t.write, refund: doc(t.refund), terms: doc(t.terms),
+    blocked: fill(t.blocked, { list: new Intl.ListFormat(lang).format(BLOCKED.map((c) => names.of(c)!)) }),
+    request: `mailto:${mail}?subject=${encodeURIComponent(t.form.subject)}&body=${encodeURIComponent(t.form.lines.map((l) => `${l}: `).join('\r\n'))}`,
+  };
+}

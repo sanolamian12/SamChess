@@ -4,6 +4,7 @@ import { OFFICERS } from '@samchess/data';
 import { PRODUCTS, onSale, STIPEND_DAYS, STIPEND_GOLD_NOW, STIPEND_GOLD_DAILY, PACK_GOLD, PACK_MATERIALS, PASS_GOLD, isPackId, packOfficers, type Product } from '@samchess/meta';
 import Page from '../../layouts/Page.astro';
 import { fill, langInfo, langPaths, type Lang } from '../../i18n/index.ts';
+import { DRAFT, legal } from '../../legal.ts';
 export const getStaticPaths = langPaths;
 const { lang } = Astro.props as { lang: Lang };
 const { copy: { pricing: t }, game, tag } = langInfo(lang);
@@ -30,5 +31,6 @@ const name = (p: Product) => (p.kind === 'pass' ? t.pass : gameText(offers[p.id]
     <h2>{t.packs}</h2>
     <ul class="goods">{goods.filter((p) => p.kind !== 'gold').map((p) => <li><b>{name(p)}</b><span class="price">{price(p)}</span><p>{body(p)}</p></li>)}</ul>
     <p>{t.tax}</p>
+    {DRAFT && <p>{legal(lang, '').blocked}</p>}
   </div>
 </Page>
