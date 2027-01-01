@@ -70,12 +70,13 @@ button.ghost{background:#e8e4da;color:var(--ink)}
 <h3>K1. Managed Payments가 게임 안 화폐 · 확률형 모집을 받는지</h3>
 <p class="why">Stripe 문서는 「도박 · 복권 게임 제외」만 적고, 게임 안 화폐(금화)와 확률형 모집(가챠)이 되는지는 적지 않았습니다. 안 된다면 결제 구조를 다시 봐야 하므로 활성화 전에 알아야 합니다. 대시보드 오른쪽 위 ? → Contact support에서 아래 글을 그대로 붙이시면 됩니다.</p>
 <pre id="q1">Hello,
-I'm a sole trader in Australia (ABN holder) preparing to launch a browser strategy game (later also iOS/Android) on 24 February 2027, and I plan to use Managed Payments.
+I'm a sole trader in Australia (ABN holder) preparing to launch a strategy game for Windows PC in the first half of 2027. Players download the desktop app from our own website, https://everyonesamguk.com, not from Steam or another store (the site is live; refund, terms and privacy pages are being added). I plan to use Managed Payments.
 Before activating, could you confirm:
 1. Is selling in-game currency ("gold", a virtual currency with no cash value, not redeemable or transferable) supported under Managed Payments?
 2. The game also has a recruitment feature where players spend in-game gold to draw character cards. It is not an open-ended random draw: each account has the same fixed, finite deck of 25,200 cards (126 characters x 200 cards each). The deck is shuffled once per account and cards are drawn without replacement, so there is a maximum number of draws, and any player who draws the whole deck ends up with exactly the same cards as everyone else - only the order in which cards arrive differs. Odds are published, nothing can be cashed out, traded or transferred, and there are no real-money prizes. Is this allowed under Managed Payments, or would it be treated as gambling/lottery?
-3. We also sell a 30-day in-game stipend (one-time payment, not auto-renewing) and a 6-week season pass. Is tax code txcd_10201000 (video games — downloaded/online) correct for all of these, or should any use a different code?
+3. We also sell a 30-day in-game stipend (one-time payment, not auto-renewing) and a season pass for each roughly 4-week season (one-time payment). Is tax code txcd_10201000 (video games — downloaded/online) correct for all of these, or should any use a different code?
 4. Under Managed Payments, when Stripe refunds a customer directly, which webhook events should we listen to so that we can reverse the in-game goods?
+5. Purchases start inside the Windows desktop app. Can we show Stripe Checkout inside the app's embedded web view (the page is loaded from our own https site), or must we open it in the player's system browser and return to the app afterwards? Is the answer the same for Managed Payments?
 Thank you.</pre>
 <button type="button" data-copy="q1">문의 글 복사</button>
 <label class="opt"><input type="radio" name="K1" value="지금 묻는다(샌드박스 계정으로도 문의 가능)"> <b>지금 묻는다</b><span class=rec>추천</span><br><span class="why">답에 며칠 걸릴 수 있고, 답에 따라 홈페이지 · 약관 글이 달라집니다.</span></label>
