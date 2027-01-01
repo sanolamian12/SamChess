@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>게임 홈페이지 — 단계 · 자원 · 정할 것 (2027-01-01)</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#23211d;--sub:#6b665c;--line:#ddd8cd;--ok:#1f6f5c;--okbg:#e6f2ed;--warn:#7a4f00;--warnbg:#fbf1dc;--new:#2b4f8c;--newbg:#e7eef9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Pretendard","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1000px;margin:0 auto;padding:1.5rem 1.2rem 7rem}
+h1{font-size:1.6rem;margin:.2rem 0 .3rem}
+h2{font-size:1.25rem;margin:2.6rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+.sub{color:var(--sub)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;margin:.9rem 0}
+.card h3{margin:0 0 .3rem;font-size:1.08rem}
+.why{color:var(--sub);font-size:.95rem;margin:.2rem 0 .6rem}
+label.opt{display:block;padding:.4rem .5rem .4rem 2rem;text-indent:-1.5rem;border-radius:6px;cursor:pointer}
+label.opt:hover{background:#f6f4ef}
+label.opt input{margin:0 .5rem 0 0;width:1rem;height:1rem;vertical-align:-.1rem;text-indent:0}
+.rec{color:var(--ok);font-weight:700;font-size:.88rem;margin-left:.3rem}
+textarea{width:100%;min-height:2.8rem;margin-top:.5rem;font:inherit;padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;resize:vertical}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.94rem;margin:.5rem 0;background:var(--card)}
+th,td{border:1px solid var(--line);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{background:#ebe7dd}
+.note{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:.55rem .75rem;margin:.6rem 0}
+.fact{background:var(--newbg);color:var(--new);border-radius:6px;padding:.55rem .75rem;margin:.6rem 0}
+button{font:inherit;font-weight:700;border:0;border-radius:7px;padding:.5rem 1rem;cursor:pointer;background:var(--ok);color:#fff}
+button.ghost{background:#e8e4da;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#23211df2;color:#fff;padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:center;z-index:5}
+/* 시안 */
+.mocks{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem;margin:.6rem 0}
+@media(max-width:760px){.mocks{grid-template-columns:1fr}table{min-width:640px}}
+.mock{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.mock figcaption{padding:.45rem .6rem;font-size:.92rem;font-weight:700}
+figure{margin:0}
+.scr{height:330px;position:relative;overflow:hidden;font-family:"Nanum Myeongjo","Batang",serif}
+.scr .nav{position:absolute;inset:0 0 auto 0;height:30px;display:flex;gap:.8rem;align-items:center;padding:0 .8rem;font:700 12px "Malgun Gothic",sans-serif;z-index:2}
+.scr .nav i{margin-left:auto;font-style:normal}
+.a{background:#f5efdf;color:#2b1d10}
+.a .nav{border-bottom:1px solid #cdbf9d}
+.a .hang{position:absolute;right:16px;top:44px;width:104px;height:226px;border:5px solid #7b2f22;border-width:10px 4px;background:center/cover}
+.a b{position:absolute;left:16px;top:66px;font-size:25px;line-height:1.3}
+.a p{position:absolute;left:16px;top:142px;width:140px;font-size:13px;margin:0}
+.a .ink{position:absolute;left:0;right:0;bottom:0;height:78px;background:center/cover;mix-blend-mode:multiply;opacity:.55}
+.a .go{left:16px;top:212px;background:#7b2f22;color:#fff}
+.go{position:absolute;padding:.3rem .8rem;border-radius:3px;font:700 13px "Malgun Gothic",sans-serif}
+.b{background:center 30%/cover;color:#fff;text-shadow:0 1px 5px #000c}
+.b .nav{background:#0006}
+.b b{position:absolute;left:0;right:0;bottom:100px;text-align:center;font-size:27px}
+.b p{position:absolute;left:0;right:0;bottom:72px;text-align:center;font-size:13px;margin:0}
+.b .go{left:50%;transform:translateX(-50%);bottom:26px;background:#c9973d;color:#231704;text-shadow:none}
+.b:after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(#0000,#120a05e6)}.b>*{z-index:1}
+.c{background:#1d140d center/cover;color:#f4ecd8}
+.c .nav{background:#2c1c10}
+.c b{position:absolute;left:0;right:0;top:48px;text-align:center;font-size:23px}
+.c .row{position:absolute;left:8px;right:8px;bottom:56px;display:flex;justify-content:center;align-items:end}
+.c .row img{width:25%;image-rendering:pixelated}
+.c .go{left:50%;transform:translateX(-50%);bottom:14px;background:#2f7d6b;color:#fff}
+.c p{position:absolute;left:0;right:0;top:88px;text-align:center;font-size:13px;margin:0}
+</style></head><body><main>
+<h1>게임 홈페이지 — 단계 · 자원 · 정할 것</h1>
+<p class="sub">2027-01-01 · 홈페이지 마스터 세션. 아래 표를 훑고 §5의 아홉 가지를 고른 뒤, 맨 아래 [답 복사]를 눌러 대화에 붙여 주세요. 코드는 답을 받고 시작합니다.</p>
+
+<div class="card"><h3>먼저 볼 것 세 가지</h3>
+<ol style="margin:.3rem 0;padding-left:1.3rem">
+<li><b>가장 급한 것은 도메인입니다.</b> Stripe에 적을 주소이고 문의 메일도 그 위에 섭니다. 나머지는 제가 먼저 만들어 둘 수 있습니다.</li>
+<li><b>사이트에 누구 이름으로 파는지 정해야 합니다.</b> 호주에서는 본인 성과 이름이 아닌 이름으로 장사하려면 사업 이름을 등록합니다(1년 A$47).</li>
+<li><b>문의 메일은 날마다 봐야 합니다.</b> Managed Payments에서는 상품 문의에 48시간 안에 답하지 않으면 우리 승인 없이 환불될 수 있습니다.</li>
+</ol></div>
+
+<h2>1. 벤치마킹에서 배운 것</h2>
+<p>리니지2M 한국 사이트를 오늘 브라우저로 열어 읽었습니다. 구성만 참고하고 그림 · 글 · 로고는 가져오지 않습니다.</p>
+<div class="tw"><table>
+<tr><th style="width:17%">자리</th><th style="width:41%">그 사이트</th><th>우리는</th></tr>
+<tr><td>위 메뉴</td><td>게임소개 · 소식 · 이벤트 · 가이드북 · 시세 · 커뮤니티 · 미디어 등 12개. 오른쪽에 로그인 · 고객지원 · 다운로드</td><td>L0은 넷(게임 소개 · 상품과 가격 · 고객지원 · 언어). L1에서 소식과 [게임 시작]을 더한다</td></tr>
+<tr><td>첫 화면 차례</td><td>새해 팝업 → 영상 → 이벤트 → 소식 → 게임 이야기 → 가이드 → 바닥글</td><td>제목과 한 줄 소개 → 게임의 특징 → 화면 사진 → 상품과 가격 → 바닥글. 팝업은 쓰지 않는다</td></tr>
+<tr><td>바닥글</td><td>이용약관 · 개인정보처리방침 · 청소년보호 · 확률 정보 · 운영정책 · 이용등급 · 사업자 이름과 번호 · 주소 · 전화 · 메일</td><td>모든 쪽에 이용약관 · 개인정보 · 환불 · 확률 · 문의 · 사업자 표시(ABN)</td></tr>
+<tr><td>고객센터</td><td>게임별 질문 모음으로 따로 간다</td><td>L0은 문의 쪽 한 장과 메일 주소, L1에서 자주 묻는 질문</td></tr>
+<tr><td>다국어</td><td>이 사이트 안에서는 언어 바꾸기를 찾지 못했다</td><td>주소를 언어별로 나누고(<code>/en/</code> · <code>/ko/</code>) 모든 쪽 위에서 바꾼다</td></tr>
+</table></div>
+
+<h2>2. 단계 표</h2>
+<p><b>나누는 기준:</b> Stripe 심사나 법이 요구하면 L0, 출시 날 없으면 손님이 불편하면 L1, 없어도 게임이 도는 것은 L2입니다.</p>
+<div class="tw"><table>
+<tr><th style="width:12%">단계</th><th style="width:37%">담는 것</th><th style="width:25%">분량</th><th>늦어도</th></tr>
+<tr><td><b>L0 필수</b></td><td>① 첫 화면(소개) ② 상품과 가격 ③ 환불 규정 ④ 이용약관 ⑤ 개인정보 처리방침 ⑥ 문의 · 사업자 표시 ⑦ 모집 확률 공개(§5의 8번)</td><td>7쪽 × 언어 2 = 14쪽. 만드는 것은 제가 답을 받은 날 초안까지 낼 수 있고, 시간이 드는 것은 검토와 가입이다</td><td><b>1월 20일</b> 공개 → 2월 초 Stripe 활성화</td></tr>
+<tr><td><b>L1 출시</b></td><td>[게임 시작] · 공지와 소식 · 시즌 소개(게임의 시즌 표에서 만든다) · 화면 사진 · 자주 묻는 질문 · 지원 기기</td><td>새 쪽 5종. 소식은 글 하나가 파일 하나. 공지 글은 기획자와 함께 쓴다</td><td>2월 17일(출시 한 주 전)</td></tr>
+<tr><td><b>L2 나중</b></td><td>장수 도감(260명) · 공개 랭킹 · 지난 달 배수진 순위 · 260명 달성자의 장수 신청란 · 업데이트 노트 · 사전 등록 · 쿠폰 · 커뮤니티 · 보도 자료</td><td>하나씩 따로 정한다. 도감은 게임 데이터로 저절로 만들 수 있다. 랭킹 · 신청란 · 사전 등록 · 쿠폰은 서버 일이 함께 든다</td><td>정하지 않음</td></tr>
+</table></div>
+<div class="note"><b>사전 등록은 L2로 미뤘습니다.</b> 메일 주소를 모으는 순간 개인정보 글과 서버가 더 필요해 L0이 늦어집니다. 출시 전에 꼭 하고 싶으면 8번 의견 칸에 적어 주세요.</div>
+
+<h2>3. 서버 현황과 자원 표</h2>
+<p><b>지금 인터넷에 떠 있는 것은 없습니다.</b> 게임 API · 대전 서버 · 관리자 API는 이 컴퓨터에서만 돌고, 데이터베이스는 개발용 Supabase 하나입니다. 운영 Supabase와 Oracle 서버는 아직 없고, 홈페이지에는 둘 다 필요 없습니다.</p>
+<div class="tw"><table>
+<tr><th style="width:21%">자원</th><th style="width:37%">무엇에 쓰나</th><th style="width:21%">비용</th><th>언제</th></tr>
+<tr><td><b>도메인</b></td><td>홈페이지 · 문의 메일 · 게임 주소의 뿌리</td><td>.com 한 해 약 US$10 ~ 11(살 때 화면의 값을 확인)</td><td><b>지금</b></td></tr>
+<tr><td><b>Cloudflare 계정 · DNS</b></td><td>도메인을 사고 주소를 나누는 곳. 인프라 계획에서 이미 정한 회사</td><td>무료</td><td><b>지금</b></td></tr>
+<tr><td><b>사이트를 둘 곳</b></td><td>Cloudflare의 정적 파일 자리. 게임 서버와 따로 떠서, 게임이 죽어도 약관 · 환불 쪽은 열린다</td><td>무료(정적 파일 요청은 무제한, 파일 2만 개 · 하나에 25MB까지)</td><td>L0 공개 날</td></tr>
+<tr><td><b>문의 메일함</b></td><td>손님에게 우리 도메인 주소로 답장까지 한다</td><td>월 US$1 ~ A$9.90(§5의 3번)</td><td>L0 공개 전</td></tr>
+<tr><td><b>사업 이름 등록</b></td><td>본인 이름을 앞세우지 않고 팔 때(§5의 2번)</td><td>1년 A$47 · 3년 A$108</td><td>L0 공개 전</td></tr>
+<tr><td>가입 확인 메일 발송</td><td>게임이 보내는 메일. 문의 메일과 다른 일이다</td><td>배포 때 정함</td><td>게임 배포 때</td></tr>
+<tr><td>Supabase Pro · Oracle 도쿄</td><td>게임 자체</td><td>둘을 합쳐 월 약 US$53부터(인프라 계획)</td><td>게임 배포 때</td></tr>
+</table></div>
+<p><b>주소 나누기 제안</b> (도메인을 <code>우리도메인.com</code>이라 하면)</p>
+<div class="tw"><table>
+<tr><th style="width:32%">주소</th><th>쓰임</th></tr>
+<tr><td><code>우리도메인.com</code></td><td>홈페이지. <code>www</code>로 와도 이리로 온다. <b>Stripe에 적는 주소</b></td></tr>
+<tr><td><code>play.우리도메인.com</code></td><td>게임 화면. 애플페이 · 구글페이 도메인 등록은 이 주소로 한다</td></tr>
+<tr><td><code>api.</code> · <code>match.</code></td><td>게임 API와 대전 서버. 서버를 옮겨도 손님은 모른다</td></tr>
+<tr><td><code>support@우리도메인.com</code></td><td>문의 주소. 기획자의 개인 메일은 어디에도 쓰지 않는다</td></tr>
+</table></div>
+
+<h2>4. 법적 문서 — 나라마다 볼 것</h2>
+<div class="note">제가 쓰는 약관 · 개인정보 · 환불 글은 <b>초안</b>입니다. 이 글로 법을 지킨다고 말할 수 없고, 마지막 칸은 전문가에게 보일 자리입니다.</div>
+<div class="tw"><table>
+<tr><th style="width:15%">나라</th><th style="width:45%">초안에 넣을 것</th><th>전문가에게 물을 것</th></tr>
+<tr><td>호주</td><td>「환불 불가」라고 쓰지 않는다. 그런 표시는 위법이고, 디지털 상품도 소비자 보증을 받는다는 것이 규제 기관(ACCC)의 입장이다. 단순 변심은 따로 적을 수 있다</td><td>개인정보법은 연 매출 A$300만 이하 소규모 사업자를 대체로 빼 주는데 우리가 예외에 걸리는지 · 해외 판매의 GST</td></tr>
+<tr><td>EU</td><td>개인정보 글에 처리 목적과 근거 · 받는 회사 · 나라 밖 이전 · 보관 기간 · 권리를 적는다. 디지털 상품은 14일 철회권과 그것이 사라지는 조건을 적는다</td><td>EU 안에 대리인을 두어야 하는지 · 결제 순간의 철회권 동의 문구</td></tr>
+<tr><td>한국</td><td>7일 청약철회와 쓴 금화의 처리 · 확률 공개 · 미성년자 결제 취소</td><td>호주 사업자에게 어디까지 적용되는지 · 등급분류 · 국내대리인 기준</td></tr>
+<tr><td>그 밖</td><td>Stripe가 판매자가 되면 환불 요청은 Stripe의 Link 고객지원으로도 간다. 거래 뒤 60일 안에 Stripe가 환불할 수 있다고 적는다</td><td>우리 환불 글과 Stripe의 환불이 어긋날 때 · 이용 나이 · 준거법</td></tr>
+</table></div>
+<p class="sub">한국 줄은 저장소의 앞선 조사와 일반 지식으로 적었고 이번에 법령 원문을 다시 읽지 않았습니다. 호주 개인정보법 줄은 검색 요약으로 확인했고 원문은 열지 못했습니다.</p>
+
+<h2>5. 정할 것</h2>
+
+<div class="card" data-q="1. 도메인"><h3>1. 도메인을 사셨나요?</h3>
+<p class="why">아직이면 Cloudflare에서 사는 것을 권합니다. 원가에 팔고, 등록자 정보를 기본으로 가려 주고, 사이트 · DNS와 한 곳에서 다룹니다. 이름은 짧고 영어로 읽히는 .com이 좋습니다. 비어 있는지는 살 때 그 화면에서 확인합니다.</p>
+<label class="opt"><input type="radio" name="q1" value="이미 샀다(이름과 산 곳을 의견에)">이미 샀다 — 이름과 산 곳을 아래에 적기</label>
+<label class="opt"><input type="radio" name="q1" value="아직 — Cloudflare에서 산다">아직 — Cloudflare에서 산다. 원하는 이름을 아래에 두세 개 적기<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q1" value="아직 — 이름 후보를 더 보고 싶다">아직 — 이름 후보를 더 보고 싶다</label>
+<textarea placeholder="예: everyonesthreekingdoms.com(영어 제목 그대로, 24자) · maninsamguk.com(한국어 제목 소리, 11자)"></textarea></div>
+
+<div class="card" data-q="2. 사업자 표시"><h3>2. 사이트에 누구 이름으로 파나요?</h3>
+<p class="why">ABN은 어느 쪽이든 적습니다. 사업 이름을 등록해도 정부의 ABN 조회에서는 본인 이름이 보입니다. 사이트 · 영수증에 앞세우는 이름이 달라질 뿐입니다. 집 주소는 적지 않는 것으로 시작합니다. Stripe는 연락 수단 하나 이상을 요구하고, 사업장 주소는 권장으로 적어 두었습니다.</p>
+<label class="opt"><input type="radio" name="q2" value="사업 이름을 등록해 쓴다">사업 이름을 등록해 쓴다(예: ○○ Games) · 1년 A$47<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q2" value="본인 이름 그대로">본인 성과 이름 그대로 · 등록 없음</label>
+<label class="opt"><input type="radio" name="q2" value="이미 등록한 사업 이름이 있다">이미 등록한 사업 이름이 있다 — 아래에 적기</label>
+<textarea placeholder="사업 이름 후보 · 의견"></textarea></div>
+
+<div class="card" data-q="3. 문의 메일"><h3>3. 문의 메일을 어디에 둘까요?</h3>
+<p class="why">받은 메일을 넘겨받기만 하면 답장할 때 개인 주소가 드러납니다. 그래서 우리 주소로 답장할 수 있는 메일함이 필요합니다.</p>
+<label class="opt"><input type="radio" name="q3" value="Zoho Mail Lite">Zoho Mail Lite · 월 US$1(한 해치를 한 번에). 가입할 때 우리 도메인으로 보내기가 되는지 함께 확인<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q3" value="Google Workspace">Google Workspace Starter · 월 A$9.90. Gmail 화면 그대로 쓴다</label>
+<label class="opt"><input type="radio" name="q3" value="Cloudflare로 받기만">Cloudflare로 받기만 · 무료. 답장할 때 개인 주소가 드러난다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="4. 코드 자리"><h3>4. 코드를 어디에 둘까요?</h3>
+<p class="why">가격 · 상품 · 시즌 · 확률은 이 저장소의 규칙 코드가 정본입니다. 같은 저장소면 사이트가 바로 읽어 만들고, 가격이 바뀌면 사이트를 다시 올리는 것만으로 맞습니다.</p>
+<label class="opt"><input type="radio" name="q4" value="이 저장소의 packages/site">이 저장소의 새 패키지 <code>packages/site</code><span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q4" value="새 저장소">새 저장소 — 관리자 화면처럼 옆 폴더에서 읽어 온다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="5. 만들 도구"><h3>5. 무엇으로 만들까요?</h3>
+<p class="why">어느 쪽이든 결과는 서버 없이 열리는 HTML 파일입니다.</p>
+<label class="opt"><input type="radio" name="q5" value="작은 생성기를 직접">이 저장소의 방식대로 작은 생성기를 직접 쓴다 — 새 도구가 늘지 않고 규칙 코드를 그대로 읽는다. L2까지 커지면 다시 본다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q5" value="Astro">Astro(정적 사이트 도구) — 소식 · 도감이 많아질 때 편하다. 배울 것과 판올림이 늘어난다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="6. L0 언어"><h3>6. L0은 어떤 언어로 열까요?</h3>
+<p class="why">Stripe 심사는 영어로 봅니다. 법적 글은 언어가 늘수록 검토할 것이 늡니다. 게임은 열 언어이므로 소개 쪽은 나중에 넓히기 쉽습니다.</p>
+<label class="opt"><input type="radio" name="q6" value="영어 + 한국어">영어 + 한국어. 첫 주소는 영어로 열고 위에서 바꾼다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q6" value="소개 · 가격은 열 언어, 법적 글은 영어 + 한국어">소개 · 가격은 열 언어, 법적 글은 영어 + 한국어</label>
+<label class="opt"><input type="radio" name="q6" value="전부 열 언어">전부 열 언어</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="7. 디자인 방향"><h3>7. 디자인 방향은 어느 쪽이 좋으세요?</h3>
+<p class="why">지금 있는 게임 그림으로 만든 작은 시안입니다. 느낌만 보시고, 고른 뒤 첫 화면을 휴대폰과 PC 크기로 제대로 만들어 보여 드립니다.</p>
+<div class="mocks">
+<figure class="mock"><div class="scr a"><div class="nav">만인의 삼국지<i>한국어 · EN</i></div><div class="ink" style="background-image:url('../packages/client/public/collections/a-beo-ji-ui-won-su.jpg')"></div><div class="hang" style="background-image:url('../packages/client/public/backgrounds/main-dusk.jpg')"></div><b>만인의<br>삼국지</b><p>장수 260명으로 겨루는 전술 대전</p><span class="go">2027. 2. 24. 출시</span></div><figcaption>가. 두루마리 — 종이와 수묵</figcaption></figure>
+<figure class="mock"><div class="scr b" style="background-image:url('../packages/client/public/backgrounds/main-dusk.jpg')"><div class="nav">만인의 삼국지<i>한국어 · EN</i></div><b>만인의 삼국지</b><p>장수 260명으로 겨루는 전술 대전</p><span class="go">2027. 2. 24. 출시</span></div><figcaption>나. 노을의 도성 — 화면 가득한 그림</figcaption></figure>
+<figure class="mock"><div class="scr c"><div class="nav">만인의 삼국지<i>한국어 · EN</i></div><b>만인의 삼국지</b><p>장수 260명으로 겨루는 전술 대전</p><div class="row"><img alt="유비" src="../packages/client/public/portraits/yu-bi.png"><img alt="관우" src="../packages/client/public/portraits/gwan-u.png"><img alt="조조" src="../packages/client/public/portraits/jo-jo.png"><img alt="여포" src="../packages/client/public/portraits/yeo-po.png"></div><span class="go">2027. 2. 24. 출시</span></div><figcaption>다. 꼬마 장수 — 어두운 판 위의 캐릭터</figcaption></figure>
+</div>
+<label class="opt"><input type="radio" name="q7" value="가. 두루마리">가. 두루마리 — 법적 글처럼 긴 글이 가장 잘 읽힌다. 세로로 긴 게임 그림을 족자로 걸어 PC에서도 잘리지 않는다</label>
+<label class="opt"><input type="radio" name="q7" value="나. 노을의 도성">나. 노을의 도성 — 첫인상이 가장 세다. 세로 그림이라 PC에서는 위아래가 많이 잘린다</label>
+<label class="opt"><input type="radio" name="q7" value="다. 꼬마 장수">다. 꼬마 장수 — 게임의 캐릭터가 바로 보인다. 긴 글은 어두운 바탕이라 덜 편하다</label>
+<label class="opt"><input type="radio" name="q7" value="섞기 — 첫 화면은 나, 나머지 쪽은 가">섞기 — 첫 화면 위쪽만 나, 그 아래와 다른 쪽은 가(장수는 소개 칸에)<span class="rec">추천</span></label>
+<textarea placeholder="의견 · 좋아하는 게임 사이트가 있으면 주소"></textarea></div>
+
+<div class="card" data-q="8. 단계 나누기"><h3>8. 단계를 이대로 나눌까요?</h3>
+<p class="why">모집 확률 공개를 L0에 넣었습니다. 게임의 모집은 금화로 하는 확률형이라 심사하는 사람이 물을 수 있고, 한국은 홈페이지에도 확률을 적게 합니다. 숫자는 게임 코드에서 읽으므로 한 쪽이면 됩니다.</p>
+<label class="opt"><input type="radio" name="q8" value="표대로 (확률 공개는 L0)">표대로, 확률 공개는 L0<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q8" value="표대로, 확률 공개만 L1로">표대로, 확률 공개만 L1로</label>
+<label class="opt"><input type="radio" name="q8" value="옮길 것이 있다(의견에)">옮길 것이 있다 — 아래에 적기</label>
+<textarea placeholder="의견"></textarea></div>
+
+<div class="card" data-q="9. 출시 전 표시"><h3>9. 출시 전에 공개하는 사이트에 무엇이라고 적을까요?</h3>
+<p class="why">Stripe는 비밀번호로 잠긴 사이트를 받지 않고, 미완성 사이트는 활성화가 늦어질 수 있다고 합니다. 그래서 「준비 중」 한 장이 아니라 상품 · 가격 · 규정이 다 있는 사이트로 엽니다. 게임을 할 수 없는 동안은 살 수도 없다고 분명히 적습니다.</p>
+<label class="opt"><input type="radio" name="q9" value="2027년 2월 24일 출시를 적는다">「2027년 2월 24일 출시」를 적는다<span class="rec">추천</span></label>
+<label class="opt"><input type="radio" name="q9" value="2027년 2월 출시로만 적는다">「2027년 2월 출시」로만 적는다 — 며칠 밀려도 고칠 것이 없다</label>
+<label class="opt"><input type="radio" name="q9" value="주소를 Stripe에만 알리고 검색에 안 걸리게 한다">날짜는 적되 검색에 안 걸리게 해 두고 주소는 Stripe에만 알린다</label>
+<textarea placeholder="의견"></textarea></div>
+
+<h2>6. 답을 받으면</h2>
+<ol>
+<li>저는 바로 첫 화면 시안과 14쪽 초안을 만들어 휴대폰 · PC 사진으로 보입니다. 도메인을 기다리지 않습니다.</li>
+<li>동시에 가입 워크북(Cloudflare → 도메인 → 메일함 → 사업 이름)을 드립니다. 가입과 결제는 기획자가 하고, 비밀번호나 키는 대화에 붙이지 않습니다.</li>
+<li>초안을 읽고 고치신 뒤 공개하고, 그 주소를 수익 모델 마스터에게 넘겨 Stripe 활성화와 Managed Payments 신청을 잇습니다.</li>
+</ol>
+
+<h2>근거</h2>
+<p class="sub">2027-01-01에 읽음. Stripe: <a href="https://docs.stripe.com/get-started/checklist/website">웹사이트 점검표</a> · <a href="https://support.stripe.com/questions/business-website-for-account-activation-faq">활성화 FAQ</a> · <a href="https://docs.stripe.com/payments/managed-payments/eligibility.md">Managed Payments 대상</a> · <a href="https://docs.stripe.com/payments/managed-payments/how-it-works.md">환불 · 48시간</a> / Cloudflare: <a href="https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/">정적 파일 요금</a> · <a href="https://developers.cloudflare.com/workers/platform/limits/">한도</a> · <a href="https://developers.cloudflare.com/registrar/">도메인</a> · <a href="https://developers.cloudflare.com/email-routing/">메일</a> / 메일: <a href="https://www.zoho.com/mail/zohomail-pricing.html">Zoho</a> · <a href="https://workspace.google.com/pricing">Google</a> / 호주: <a href="https://business.gov.au/registrations/register-a-business-name">사업 이름 등록과 값</a> · <a href="https://asic.gov.au/for-business/registering-a-business-name/before-you-register-a-business-name/">등록이 필요 없는 경우</a>(검색 요약) · <a href="https://www.accc.gov.au/media-release/booktopia-in-court-for-alleged-false-or-misleading-claims-on-refund-rights">디지털 상품 환불</a>(검색 요약) · <a href="https://www.oaic.gov.au/privacy/privacy-for-organisations/small-business">소규모 사업자</a>(검색 요약) / EU: <a href="https://gdpr-info.eu/art-13-gdpr/">GDPR 13조</a> · <a href="https://gdpr-info.eu/art-27-gdpr/">27조</a> · <a href="https://europa.eu/youreurope/citizens/consumers/shopping/returns/index_en.htm">철회권</a>. .com 값은 <a href="https://www.whtop.com/plans/cloudflare.com/135912">제3자 기록</a>입니다.</p>
+</main>
+<div id="bar"><span id="cnt"></span><button id="copyAll">답 복사</button><button class="ghost" id="clr">지우기</button></div>
+<script>
+(() => {
+  const KEY = 'samchess-site-decide-0101';
+  const cards = [...document.querySelectorAll('.card[data-q]')];
+  const picked = c => (c.querySelector('input:checked') || {}).value || '';
+  const count = () => { document.getElementById('cnt').textContent = `고른 것 ${cards.filter(picked).length} / ${cards.length}`; };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cards.map(c => ({ r: picked(c), t: c.querySelector('textarea').value })))); } catch (e) {} count(); };
+  try { JSON.parse(localStorage.getItem(KEY) || '[]').forEach((s, i) => { const c = cards[i]; if (!c) return;
+    c.querySelectorAll('input').forEach(x => { x.checked = x.value === s.r; }); c.querySelector('textarea').value = s.t || ''; }); } catch (e) {}
+  count(); document.addEventListener('input', save); document.addEventListener('change', save);
+  async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
+  document.getElementById('copyAll').onclick = async e => {
+    const lines = ['[홈페이지 정할 것 — 2027-01-01 답]'];
+    cards.forEach(c => { const t = c.querySelector('textarea').value.trim(); lines.push(`- ${c.dataset.q}: ${picked(c) || '(고르지 않음)'}${t ? ' / 의견: ' + t : ''}`); });
+    const b = e.target, ok = await copy(lines.join('\n')); b.textContent = ok ? '복사됨' : '실패'; setTimeout(() => { b.textContent = '답 복사'; }, 1200); };
+  document.getElementById('clr').onclick = () => { if (!confirm('고른 것과 의견을 지울까요?')) return;
+    cards.forEach(c => { c.querySelectorAll('input').forEach(x => { x.checked = false; }); c.querySelector('textarea').value = ''; }); save(); };
+})();
+</script></body></html>
