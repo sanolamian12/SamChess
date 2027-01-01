@@ -1,0 +1,34 @@
+---
+import { COLLECTIONS } from '@samchess/data';
+import Page from '../../layouts/Page.astro';
+import { fill, langInfo, langPaths, type Lang } from '../../i18n/index.ts';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const { copy: { home: t }, game } = langInfo(lang);
+const scenes = [['scene-battle', 1100, 379], ['scene-city', 1100, 544], ['scene-tale', 1100, 467]] as const;
+---
+<Page lang={lang} path="" description={t.lead} hero>
+  <section class="hero">
+    <picture>
+      <source media="(min-aspect-ratio: 1/1)" srcset="/img/hero-wide.webp" />
+      <img src="/img/hero-tall.webp" alt="" fetchpriority="high" />
+    </picture>
+    <div>
+      <h1>{game['game.title']}</h1>
+      <p class="lead">{t.lead}</p>
+      <span class="when">{t.release}</span><a href={`/${lang}/pricing/`}>{t.see}</a>
+    </div>
+  </section>
+  <div class="wrap">
+    {t.features.map((f, i) => (
+      <section class="feature">
+        <img src={`/img/${scenes[i]![0]}.webp`} width={scenes[i]![1]} height={scenes[i]![2]} alt="" loading="lazy" />
+        <div><h2>{f.title}</h2><p>{fill(f.body, { n: COLLECTIONS.length })}</p></div>
+      </section>
+    ))}
+  </div>
+  <section class="band"><div class="wrap">
+    <div class="crew">{['yu-bi', 'gwan-u', 'jo-jo', 'yeo-po', 'son-gwon'].map((id) => <img src={`/img/officer-${id}.webp`} width="96" height="120" alt="" loading="lazy" />)}</div>
+    <h2>{t.play}</h2><p>{t.playBody}</p>
+  </div></section>
+</Page>

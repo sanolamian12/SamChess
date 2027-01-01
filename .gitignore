@@ -104,3 +104,8 @@ Design/안내_총점검_2/shots/
 /Design/중원_화면시안.png
 # 이벤트 창 · 출정록의 의상 장수 — tools/build_season_art.py가 굽는다
 packages/client/public/season/
+
+# 홈페이지 — 만든 것과 구운 그림(tools/build_site_images.py)
+packages/site/dist/
+packages/site/.astro/
+packages/site/public/img/

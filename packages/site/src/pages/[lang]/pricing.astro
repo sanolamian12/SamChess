@@ -1,0 +1,34 @@
+---
+// 가격 · 내용물은 전부 meta의 상품 표에서 읽는다 — 여기에 숫자를 적지 않는다.
+import { OFFICERS } from '@samchess/data';
+import { PRODUCTS, onSale, STIPEND_DAYS, STIPEND_GOLD_NOW, STIPEND_GOLD_DAILY, PACK_GOLD, PACK_MATERIALS, PASS_GOLD, isPackId, packOfficers, type Product } from '@samchess/meta';
+import Page from '../../layouts/Page.astro';
+import { fill, langInfo, langPaths, type Lang } from '../../i18n/index.ts';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const { copy: { pricing: t }, game, tag } = langInfo(lang);
+const goods = (PRODUCTS as readonly Product[]).filter(onSale);
+const price = (p: Product) => `US$${(p.price.amount / 100).toFixed(2)}`;
+if (goods.some((p) => p.price.currency !== 'USD')) throw new Error('달러가 아닌 상품이 있다 — 가격 표시를 고친다');
+const gameText = (k: string): string => { const s = (game as Record<string, string>)[k]; if (!s) throw new Error(`게임 문구가 없다: ${k}`); return s; };
+const officer = (id: string): string => { const o = OFFICERS.find((x) => x.id === id); if (!o) throw new Error(`없는 장수: ${id}`); return (o.nameI18n as Record<string, string> | undefined)?.[tag] ?? o.name; };
+const body = (p: Product): string => {
+  if (p.kind === 'stipend') return fill(t.stipendBody, { days: STIPEND_DAYS, now: STIPEND_GOLD_NOW, daily: STIPEND_GOLD_DAILY });
+  if (isPackId(p.id)) return fill(t.packBody, { officers: packOfficers(p.id).map(officer).join(' · '), gold: PACK_GOLD, materials: PACK_MATERIALS });
+  return fill(t.passBody, { gold: PASS_GOLD });
+};
+const offers: Record<string, string> = { stipend30: 'market.offer.stipend', packHahu: 'market.offer.packHahu', packSama: 'market.offer.packSama', packWonso: 'market.offer.packWonso' };
+const name = (p: Product) => (p.kind === 'pass' ? t.pass : gameText(offers[p.id] ?? `market.offer.${p.id}`));
+---
+<Page lang={lang} path="pricing/" title={t.title} description={t.intro}>
+  <div class="wrap doc">
+    <h1>{t.title}</h1>
+    <p>{t.intro}</p>
+    <p class="before">{t.before}</p>
+    <h2>{t.gold}</h2><p>{t.goldSub}</p>
+    <ul class="goods">{goods.filter((p) => p.kind === 'gold').map((p) => <li><b>{fill(t.goldName, { n: p.gold })}</b><span class="price">{price(p)}</span></li>)}</ul>
+    <h2>{t.packs}</h2>
+    <ul class="goods">{goods.filter((p) => p.kind !== 'gold').map((p) => <li><b>{name(p)}</b><span class="price">{price(p)}</span><p>{body(p)}</p></li>)}</ul>
+    <p>{t.tax}</p>
+  </div>
+</Page>

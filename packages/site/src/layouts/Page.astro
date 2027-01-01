@@ -1,0 +1,36 @@
+---
+import '@fontsource/song-myung/400.css';
+import '../site.css';
+import { LANGS, langInfo, type Lang } from '../i18n/index.ts';
+interface Props { lang: Lang; path: string; title?: string; description: string; hero?: boolean }
+const { lang, path, title, description, hero = false } = Astro.props;
+const { copy, game, tag } = langInfo(lang);
+const brand = game['game.title'];
+const url = (l: Lang, p = path) => `/${l}/${p}`;
+---
+<!doctype html>
+<html lang={tag}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} — ${brand}` : brand}</title>
+    <meta name="description" content={description} />
+    {Astro.site && <link rel="canonical" href={new URL(url(lang), Astro.site)} />}
+    {Astro.site && LANGS.map((l) => <link rel="alternate" hreflang={langInfo(l).tag} href={new URL(url(l), Astro.site)} />)}
+  </head>
+  <body>
+    <header class:list={['top', { over: hero }]}>
+      <a class="brand" href={url(lang, '')}>{brand}</a>
+      <nav>
+        <a href={url(lang, '')} aria-current={path === '' ? 'page' : undefined}>{copy.nav.home}</a>
+        <a href={url(lang, 'pricing/')} aria-current={path === 'pricing/' ? 'page' : undefined}>{copy.nav.pricing}</a>
+      </nav>
+      <details class="langs">
+        <summary aria-label={copy.nav.language}>{langInfo(lang).name}</summary>
+        <ul>{LANGS.map((l) => <li><a href={url(l)} lang={langInfo(l).tag} aria-current={l === lang ? 'true' : undefined}>{langInfo(l).name}</a></li>)}</ul>
+      </details>
+    </header>
+    <main><slot /></main>
+    <footer><p class="brand">{brand}</p><a href={url(lang, 'pricing/')}>{copy.nav.pricing}</a></footer>
+  </body>
+</html>

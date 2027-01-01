@@ -1,0 +1,16 @@
+{
+  "name": "@samchess/site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 5180",
+    "build": "astro build",
+    "preview": "astro preview --port 5181"
+  },
+  "dependencies": {
+    "@fontsource/song-myung": "^5.2.0",
+    "@samchess/meta": "*",
+    "astro": "^6.4.8"
+  }
+}
