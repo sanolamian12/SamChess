@@ -446,7 +446,8 @@ MOTION_EN = {"평상": "idle (played when it becomes this character's turn)", "�
 MOTION_KO = {"평상": "평상 4칸", "피격": "피격 4칸", "이동": "이동 3칸", "공격": "공격 3칸", "마법": "마법 4칸(2×2)"}
 ANIM_CELL = (408, 360)
 ANIM_ORIGIN = (84, 120)   # 액션 시트 칸(240)이 애니 칸 안에 놓이는 자리 — 새 옷 자세를 애니 칸과 같은 크기로 보인다
-MOTION_GAP = 60
+MOTION_GAP = 20   # 칸 사이 · 둘레 틈(애니 칸 px) — 칸은 사람 · 무기 · 효과가 든 자리만 남긴다(01-01 기획자: 틈이 넓으면 사람이 작아지거나 그림이 커진다)
+MOTION_PAD = 6    # 잘라 낸 상자 둘레에 남기는 여백(애니 칸 px)
 
 
 def motion_sheet(oid: str, src_skin: str) -> Image.Image:
@@ -457,19 +458,36 @@ def motion_sheet(oid: str, src_skin: str) -> Image.Image:
     return Image.open(p if p.is_file() else ROOT / "packages" / "client" / "public" / "anims-hd" / f"{oid}.webp").convert("RGBA")
 
 
+def _box(im: Image.Image) -> tuple[int, int, int, int] | None:
+    return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+
+
 def motion_ref(outfit: Image.Image, anim: Image.Image, pose: int, cells, shape) -> Image.Image:
-    """위 줄 = 새 옷의 그 자세(애니 칸 크기로) · 아래 = 본으로 베낄 칸들(받을 격자 꼴 그대로), 검정 바탕 2배"""
+    """위 줄 = 새 옷의 그 자세 · 아래 = 본으로 베낄 칸들(받을 격자 꼴 그대로), 검정 바탕 2배.
+    칸을 통째로(408 × 360) 두면 사람 둘레가 비어 그림이 커진다(01-01 기획자) — 아래 칸들은 **다 함께 잰 한 상자**로 잘라
+    칸 폭 · 칸 안의 자리가 서로 같게 둔다(「같은 자리에 그려라」가 그대로 선다). 위 사람은 제 상자로 자르고 아래 칸과 같은 배율이다."""
     cw, ch = ANIM_CELL
     rows, cols = shape
-    w = cw * cols + MOTION_GAP * (cols - 1)
-    h = ch * (rows + 1) + MOTION_GAP * rows
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    frames = [anim.crop((c * cw, 0, (c + 1) * cw, ch)) for c in cells]
+    boxes = [b for b in map(_box, frames) if b]
+    p = MOTION_PAD
+    x0, y0 = max(0, min(b[0] for b in boxes) - p), max(0, min(b[1] for b in boxes) - p)
+    x1, y1 = min(cw, max(b[2] for b in boxes) + p), min(ch, max(b[3] for b in boxes) + p)
+    frames = [f.crop((x0, y0, x1, y1)) for f in frames]
     top = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     top.alpha_composite(outfit.crop((pose * CELL, 0, (pose + 1) * CELL, CELL)), ANIM_ORIGIN)
-    out.alpha_composite(top, ((w - cw) // 2, 0))
-    for i, c in enumerate(cells):
+    tb = _box(top) or (0, 0, cw, ch)
+    top = top.crop((max(0, tb[0] - p), max(0, tb[1] - p), min(cw, tb[2] + p), min(ch, tb[3] + p)))
+    fw, fh = x1 - x0, y1 - y0
+    g = MOTION_GAP
+    w = max(fw * cols + g * (cols - 1), top.width) + g * 2
+    h = g + top.height + g + fh * rows + g * (rows - 1) + g
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    out.alpha_composite(top, ((w - top.width) // 2, g))
+    left = (w - (fw * cols + g * (cols - 1))) // 2
+    for i, f in enumerate(frames):
         r, k = divmod(i, cols)
-        out.alpha_composite(anim.crop((c * cw, 0, (c + 1) * cw, ch)), (k * (cw + MOTION_GAP), (r + 1) * (ch + MOTION_GAP)))
+        out.alpha_composite(f, (left + k * (fw + g), g + top.height + g + r * (fh + g)))
     out = out.convert("RGB")
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
 
@@ -514,7 +532,11 @@ def motion_refs(oid: str, outfit_hd: Path, src_skin: str) -> dict[str, Image.Ima
     outfit = Image.open(outfit_hd).convert("RGBA")
     anim = motion_sheet(oid, src_skin)
     # 위 칸은 언제나 새 옷의 평상 자세 — 그 동작의 자세를 올리면 헌제 공격(내시가 없다)처럼 아래 칸과 엇갈려 헷갈린다
-    return {f"m{k}": motion_ref(outfit, anim, 0, cells, shape) for k, _, _, _, cells, shape in MOTION_REQS}
+    refs = {f"m{k}": motion_ref(outfit, anim, 0, cells, shape) for k, _, _, _, cells, shape in MOTION_REQS}
+    sheet = Image.new("RGBA", outfit.size, (0, 0, 0, 255))   # 판 머리의 「지금 다섯 자세」 — 새 옷 시트(검정 바탕)
+    sheet.alpha_composite(outfit)
+    refs["sheet"] = sheet.convert("RGB")
+    return refs
 
 # ───────────────────────────── 쓰기 ─────────────────────────────
 
