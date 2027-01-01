@@ -48,7 +48,7 @@
 2. **Auth 설정을 개발과 같게** — 코드 밖이라 손으로 맞춘다. 개발에서 `npm run db:check`가 찍는 줄이 기준이다(2026-10-22: 이메일 가입 열림 · 다른 로그인 없음 · **확인 메일 켜짐**).
    - Authentication → Sign In / Providers: Email 켬, 「Confirm email」 개발과 같게, 익명 로그인 끔
    - Authentication → URL Configuration: Site URL · Redirect URLs = 게임 화면의 배포 주소(확인 메일의 링크가 여기로 온다)
-   - 확인 메일을 켜 두면 **메일 발송 설정(SMTP)이 필수다** — 기본 메일은 시간당 2통이고 우리 팀 주소로만 간다
+   - 확인 메일을 켜 두면 **메일 발송 설정(SMTP)이 필수다** — 기본 메일은 시간당 2통이고 우리 팀 주소로만 간다. 넣을 값은 [`운영_메일발송.md`](운영_메일발송.md)(Resend, 2027-01-01 준비 끝)
 3. **`SamChess/.env.production`을 만든다** — `.env.example`을 복사해 위 표대로. **운영 값을 `.env`에 넣지 않는다.**
 4. `npm run db:migrate:prod` — `schema.sql`을 그대로(여러 번 돌려도 안전).
 5. **관리자 계정** — 운영에서 가입(게임 화면이든 Supabase 대시보드든) → `npm run admin:role:prod -- <이메일>` → 관리자 화면에서 첫 로그인 때 TOTP 등록.
