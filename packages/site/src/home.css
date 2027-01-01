@@ -10,6 +10,8 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
 .say p { max-width: 36rem; margin: 0; font-size: 1.125rem; }
 .go { display: inline-block; padding: .8rem 1.9rem; color: #fff8e6; background: var(--jade); border: 1px solid #f0c67a; border-radius: 3px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .go:hover { background: #26826c; }
+.go:disabled { color: #e6d8c6; background: #3a2632d9; border-color: #e6d8c666; cursor: not-allowed; }
+.acts { display: flex; flex-wrap: wrap; gap: .8rem; margin: 0; }
 .hanja { font-family: "Kaiti TC", "KaiTi", "STKaiti", "BiauKai", "Noto Serif TC", serif; }
 
 /* 들머리 */
@@ -157,7 +159,7 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
   .duel > div:last-child { padding-top: 1rem; }
 }
 @media (max-width: 40rem) {
-  .hero .go { display: none; }   /* 여포의 얼굴을 가린다 — 휴대폰은 내리면 바로 전투다 */
+  .hero .acts { display: none; }   /* 여포의 얼굴을 가린다 — 휴대폰은 내리면 바로 전투다 */
   .march i { width: 118px; height: 104px; margin: 0 -11px; }
   .try { grid-template-columns: minmax(0, 1fr); }
   .pieces { grid-column: 1; grid-row: auto; grid-template-columns: repeat(3, 1fr); }
@@ -175,7 +177,7 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
   .hero h1:lang(en) { font-size: 3.5rem; }
   .hero .lead { margin: .7rem 0 .4rem; font-size: 1rem; }
   .hero .when { margin-bottom: .6rem; } .hero .when strong { font-size: 1.25rem; }
-  .hero .go { display: none; }
+  .hero .acts { display: none; }
   .march i { width: 92px; height: 81px; }
 }
 @media (prefers-reduced-motion: reduce) {

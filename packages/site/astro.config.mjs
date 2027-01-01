@@ -1,8 +1,8 @@
 import { defineConfig } from 'astro/config';
 
-// 주소는 도메인을 산 뒤 SITE_URL로 넣는다 — 없으면 정식 주소(canonical) 표지를 안 단다.
+// 문의 주소(support@)도 이 도메인에서 낸다 — layouts/Page.astro
 export default defineConfig({
-  site: process.env.SITE_URL || undefined,
+  site: 'https://everyonesamguk.com',
   output: 'static',
   trailingSlash: 'always',
 });

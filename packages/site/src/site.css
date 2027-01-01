@@ -1,13 +1,16 @@
 :root { --ink: #2a1a10; --paper: #f7efe0; --dusk: #21101f; --gold: #d9a441; --line: #d8c6a4; --title: "Song Myung", "Nanum Myeongjo", Georgia, serif; }
 * { box-sizing: border-box; }
-html { background: var(--dusk); }
+html { background: var(--dusk); scroll-padding-top: 3.9rem; } /* 따라오는 머리의 높이 */
 body { margin: 0; color: var(--ink); background: var(--paper); font: 1.0625rem/1.7 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; overflow-wrap: break-word; }
 a { color: inherit; }
 a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 h1, h2, h3, .brand { font-family: var(--title); font-weight: 400; line-height: 1.25; text-wrap: balance; }
 
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.6rem; padding: .8rem clamp(1rem, 4vw, 3rem); color: #fff4dc; background: var(--dusk); }
-.top.over { position: absolute; inset: 0 0 auto; z-index: 2; background: linear-gradient(#21101fd9, #21101f00); padding-bottom: 2.4rem; }
+.top { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.6rem; padding: .8rem clamp(1rem, 4vw, 3rem); color: #fff4dc; background: var(--dusk); }
+.top.over { position: fixed; inset: 0 0 auto; background: none; transition: background-color .25s; }
+.top.over::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -1.6rem; background: linear-gradient(#21101fd9, #21101f00); pointer-events: none; transition: opacity .25s; }
+.top.solid { background: var(--dusk); box-shadow: 0 1px 0 #fff4dc26; }
+.top.solid::before { opacity: 0; }
 .top a { text-decoration: none; }
 .top .brand { font-size: 1.35rem; }
 .top nav { display: flex; gap: 1.3rem; }
@@ -17,7 +20,7 @@ h1, h2, h3, .brand { font-family: var(--title); font-weight: 400; line-height: 1
 .langs summary { cursor: pointer; padding: .35rem .8rem; border: 1px solid #fff4dc80; border-radius: 4px; list-style: none; }
 .langs summary::-webkit-details-marker { display: none; }
 .langs summary::after { content: ""; display: inline-block; margin: 0 0 .15em .5em; border: .3em solid transparent; border-top-color: currentColor; border-bottom: 0; }
-.langs ul { position: absolute; right: 0; z-index: 3; margin: .3rem 0 0; padding: .3rem; min-width: 10rem; list-style: none; color: var(--ink); background: var(--paper); border-radius: 4px; box-shadow: 0 8px 24px #0006; }
+.langs ul { position: absolute; right: 0; z-index: 3; margin: .3rem 0 0; padding: .3rem; min-width: 10rem; max-height: calc(100svh - 5rem); overflow-y: auto; list-style: none; color: var(--ink); background: var(--paper); border-radius: 4px; box-shadow: 0 8px 24px #0006; }
 .langs li a { display: block; padding: .4rem .7rem; border-radius: 3px; }
 .langs li a:hover, .langs li a[aria-current] { background: #ead9b8; }
 
@@ -38,5 +41,6 @@ footer p { margin: 0; font-size: 1.2rem; }
 @media (max-width: 52rem) {
   .top nav { order: 3; width: 100%; gap: 1.1rem; justify-content: space-between; }
   .top .brand { font-size: 1.15rem; }
-  .top { column-gap: .6rem; }
+  .top { column-gap: .6rem; row-gap: 0; padding-block: .5rem .3rem; }
+  html { scroll-padding-top: 6.05rem; }
 }

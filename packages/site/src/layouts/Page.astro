@@ -6,6 +6,7 @@ interface Props { lang: Lang; path: string; title?: string; description: string;
 const { lang, path, title, description, hero = false } = Astro.props;
 const { copy, game, tag } = langInfo(lang);
 const brand = game['game.title'];
+const mail = `support@${Astro.site!.hostname}`;
 const url = (l: Lang, p = path) => `/${l}/${p}`;
 ---
 <!doctype html>
@@ -15,8 +16,8 @@ const url = (l: Lang, p = path) => `/${l}/${p}`;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title ? `${title} — ${brand}` : brand}</title>
     <meta name="description" content={description} />
-    {Astro.site && <link rel="canonical" href={new URL(url(lang), Astro.site)} />}
-    {Astro.site && LANGS.map((l) => <link rel="alternate" hreflang={langInfo(l).tag} href={new URL(url(l), Astro.site)} />)}
+    <link rel="canonical" href={new URL(url(lang), Astro.site)} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={langInfo(l).tag} href={new URL(url(l), Astro.site)} />)}
   </head>
   <body>
     <header class:list={['top', { over: hero }]}>
@@ -31,6 +32,13 @@ const url = (l: Lang, p = path) => `/${l}/${p}`;
       </details>
     </header>
     <main><slot /></main>
-    <footer><p class="brand">{brand}</p><a href={url(lang, 'pricing/')}>{copy.nav.pricing}</a></footer>
+    <footer><p class="brand">{brand}</p><a href={url(lang, 'pricing/')}>{copy.nav.pricing}</a><a href={`mailto:${mail}`}>{copy.nav.contact} {mail}</a></footer>
+    {hero && <script>
+      // 머리는 늘 따라온다 — 맨 위에서만 그림 위에 비친다
+      const top = document.querySelector('.top')!;
+      const fit = () => top.classList.toggle('solid', scrollY > 24);
+      addEventListener('scroll', fit, { passive: true });
+      fit();
+    </script>}
   </body>
 </html>

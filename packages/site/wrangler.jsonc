@@ -1,0 +1,8 @@
+// 사이트 올리기 — 이 컴퓨터에서 만들어 올린다(그림이 git에 없다). 순서는 docs/홈페이지/로드맵.md §5
+{
+  "name": "everyonesamguk-site",
+  "compatibility_date": "2026-12-01",
+  "main": "./worker.js",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/video/*", "/voice/*"] },
+  "routes": [{ "pattern": "everyonesamguk.com", "custom_domain": true }]
+}

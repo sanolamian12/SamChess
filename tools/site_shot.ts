@@ -62,7 +62,16 @@ try {
         if (await p.locator('.city').getAttribute('data-band') !== 'night') bad.push(`${at} 도시의 하늘이 안 바뀐다`);
         await p.locator('.film video').scrollIntoViewIfNeeded();
         await p.waitForFunction(() => document.querySelector<HTMLVideoElement>('.film video')!.currentTime > .2, null, { timeout: 8000 }).catch(() => bad.push(`${at} 전투 영상이 안 돈다`));
+        // 머리는 내려도 따라오고, 그때는 비치지 않는다. 내려받기는 아직 꺼 둔다
+        await p.evaluate(() => scrollTo({ top: 2400, behavior: 'instant' }));
+        await p.waitForTimeout(400);
+        const top = await p.evaluate(() => { const t = document.querySelector('.top')!; return { y: t.getBoundingClientRect().top, bg: getComputedStyle(t).backgroundColor, h: t.getBoundingClientRect().height, pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) }; });
+        if (top.y !== 0 || top.bg !== 'rgb(33, 16, 31)') bad.push(`${at} 머리가 안 따라온다: ${JSON.stringify(top)}`);
+        if (Math.abs(top.h - top.pad) > 6) bad.push(`${at} 머리 높이 ${top.h}와 건너뛰는 여백 ${top.pad}가 다르다`);
+        if (!await p.locator('.acts button').isDisabled()) bad.push(`${at} 내려받기가 켜져 있다`);
+        await p.screenshot({ path: join(out, `${size}_${l}_scrolled.png`) });
         await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await p.waitForTimeout(400);
       }
       const name = `${size}_${l}_${pg.replace('/', '') || 'home'}`;
       await p.screenshot({ path: join(out, `${name}.png`) });

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>홈페이지 첫 문구 고르기</title>
+<style>
+@font-face{font-family:Brush;src:url(../node_modules/@fontsource/nanum-brush-script/files/nanum-brush-script-korean-400-normal.woff2)}
+body{margin:0;font:16px/1.6 "Malgun Gothic",system-ui,sans-serif;color:#222;background:#faf8f3;word-break:keep-all}
+#hero{position:sticky;top:0;z-index:2;height:min(52vh,30rem);overflow:hidden;color:#fff6e0;background:#c9543a url(../packages/site/public/img/hero-wide.webp) 60% 18%/cover;text-shadow:0 2px 14px #5a1c20}
+#hero div{position:absolute;left:4vw;top:12%;width:min(46vw,36rem)}
+#hero b{display:block;font:400 clamp(3.2rem,7vw,6.2rem)/.85 Brush,cursive}#big{margin:1.3rem 0 .2rem;font-size:clamp(1.2rem,2.1vw,1.9rem);font-weight:700;line-height:1.35}#small{margin:0}
+main{max-width:860px;margin:0 auto;padding:1.2rem 1.2rem 6rem}
+label{display:block;margin:.7rem 0;padding:.8rem 1rem;background:#fff;border:1px solid #ddd3b8;border-radius:8px;cursor:pointer}label:has(:checked){border-color:#1d6a58;background:#eef5ee}
+label strong{font-size:1.15rem}label span{display:block;color:#555}.rec{display:inline!important;padding:.1rem .5rem;color:#fff!important;background:#b3261c;border-radius:4px;font-size:.9rem}
+textarea{width:100%;min-height:4rem;box-sizing:border-box;font:inherit}button{padding:.7rem 1.4rem;font:inherit;font-weight:700;color:#fff;background:#1d6a58;border:0;border-radius:6px;cursor:pointer}
+</style></head><body>
+<section id="hero"><div><b>만인의<br>&nbsp;삼국지</b><p id="big"></p><p id="small"></p></div></section>
+<main><h1>첫 문구 고르기</h1>
+<p>고르면 위의 그림에 바로 얹힙니다. 큰 문구가 눈길을 잡고, 그 아래 작은 줄이 어떤 게임인지 알려 줍니다. 작은 줄은 어느 안이든 함께 둡니다.</p>
+<form></form>
+<p><label style="all:unset">의견 · 직접 쓴 문구<textarea></textarea></label></p>
+<button type="button">답 복사</button></main>
+<script>
+const sub='삼국지 장수 260명을 모아 체스처럼 겨루는 전술 대전';
+const C=[['여포도 한 수 앞은 못 봤다.','Even Lü Bu never saw it coming.','첫 그림이 여포라 그림과 글이 한 몸이 됩니다. 힘보다 수읽기라는 게임의 핵심이 한 줄에 들어갑니다.'],
+['한 수에 천하가 뒤집힌다.','One move turns the realm.','고유기술로 판이 뒤집히는 맛을 바로 말합니다. 힘 있지만 다른 전략 게임도 쓸 법한 말입니다.'],
+['천하의 다음 한 수, 당신 차례입니다.','The realm awaits your move.','손님에게 말을 겁니다. 부드럽고, 다운로드 단추로 이어지기 좋습니다.'],
+['장수는 260명, 길은 당신의 한 수.','260 officers. One move is yours.','모으는 재미를 앞에 둡니다. 대신 긴장감은 덜합니다.']];
+const f=document.querySelector('form'),T=document.querySelector('textarea');
+C.forEach(([k,e,w],i)=>{const l=document.createElement('label');l.innerHTML=`<input type="radio" name="q" value="${i}"> <strong>${k}</strong> ${i?'':'<span class="rec">추천</span>'}<span>${e}</span><span>${w}</span>`;f.append(l)});
+const show=i=>{big.textContent=C[i][0];small.textContent=sub};f.onchange=e=>show(+e.target.value);show(0);
+document.querySelector('button').onclick=async e=>{const r=f.querySelector(':checked');const s=`[홈페이지 첫 문구 — 답]\n- 문구: ${r?C[r.value][0]:'(고르지 않음)'}${T.value.trim()?' / 의견: '+T.value.trim():''}`;
+try{await navigator.clipboard.writeText(s)}catch{const a=document.createElement('textarea');a.value=s;document.body.append(a);a.select();document.execCommand('copy');a.remove()}e.target.textContent='복사됨';setTimeout(()=>e.target.textContent='답 복사',1200)};
+</script></body></html>

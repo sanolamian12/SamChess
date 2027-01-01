@@ -1,10 +1,10 @@
 export const ko = {
-  nav: { battle: '전투', officers: '장수', city: '도시', stories: '이야기', pricing: '상품과 가격', language: '언어', home: '첫 화면' },
+  nav: { battle: '전투', officers: '장수', city: '도시', stories: '이야기', pricing: '상품과 가격', language: '언어', home: '첫 화면', contact: '문의' },
   home: {
     lead: '삼국지 장수 {n}명을 모아, 체스처럼 한 수씩 겨룹니다.',
-    release: '2027년 2월 24일 출시',
-    platform: 'PC에 내려받아 즐기는 게임',
-    see: '전투 보기',
+    release: '2027년 상반기 출시',
+    platform: 'Windows PC에 내려받아 즐기는 게임',
+    see: '전투 보기', download: '다운로드',
     battle: {
       title: '체스처럼 걷고, 고유기술로 뒤집습니다',
       body: '장수를 여섯 기물 가운데 하나로 세웁니다. 기물이 걷는 칸과 치는 칸을 정하고, 장수의 고유기술이 판을 바꿉니다.',
@@ -22,12 +22,12 @@ export const ko = {
       day: '낮', dusk: '노을', night: '밤',
     },
     stories: { title: '장수를 모으면 이야기가 펼쳐집니다', body: '인연이 있는 장수를 모두 모으면 그 이야기가 완성됩니다. 모을 이야기는 {n}편입니다.', prev: '앞 이야기', next: '다음 이야기' },
-    end: { title: '성문은 2월 24일에 열립니다', body: '무료로 시작할 수 있습니다.' },
+    end: { title: '성문은 2027년 상반기에 열립니다', body: '무료로 시작할 수 있습니다.' },
   },
   pricing: {
     title: '상품과 가격',
     intro: '게임은 무료로 시작할 수 있습니다. 아래 상품은 게임 안에서 쓰는 디지털 상품이며, 게임 안의 장터와 출정록에서 삽니다.',
-    before: '게임은 2027년 2월 24일에 출시합니다. 그 전에는 살 수 없습니다.',
+    before: '게임은 2027년 상반기에 출시합니다. 그 전에는 살 수 없습니다.',
     gold: '금화', goldSub: '장수 모집과 장터의 물건을 사는 데 씁니다.',
     goldName: '금화 {n}냥',
     stipendBody: '{days}일 동안 받습니다. 산 날 금화 {now}냥, 그 뒤 날마다 {daily}냥. 자동으로 갱신되지 않습니다.',

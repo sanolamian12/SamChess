@@ -1,12 +1,12 @@
 import type { Copy } from './index.ts';
 
 export const en: Copy = {
-  nav: { battle: 'Battle', officers: 'Officers', city: 'City', stories: 'Stories', pricing: 'Prices', language: 'Language', home: 'Home' },
+  nav: { battle: 'Battle', officers: 'Officers', city: 'City', stories: 'Stories', pricing: 'Prices', language: 'Language', home: 'Home', contact: 'Contact' },
   home: {
     lead: 'Gather {n} officers of the Three Kingdoms and outplay your rivals, one chess-like move at a time.',
-    release: 'Launches 24 February 2027',
-    platform: 'A download for your PC',
-    see: 'See the battle',
+    release: 'Coming in the first half of 2027',
+    platform: 'A download for Windows PC',
+    see: 'See the battle', download: 'Download',
     battle: {
       title: 'Move like chess. Turn the tide with a unique skill.',
       body: 'Each officer takes the board as one of six pieces. The piece decides where they walk and what they can strike; their unique skill changes everything else.',
@@ -24,12 +24,12 @@ export const en: Copy = {
       day: 'Day', dusk: 'Dusk', night: 'Night',
     },
     stories: { title: 'Gather the officers, unroll the story', body: 'Bring together everyone who shares a bond to complete their story. There are {n} to collect.', prev: 'Previous story', next: 'Next story' },
-    end: { title: 'The gates open on 24 February', body: 'Free to start.' },
+    end: { title: 'The gates open in the first half of 2027', body: 'Free to start.' },
   },
   pricing: {
     title: 'Products & Prices',
     intro: 'The game is free to start. The items below are digital products used inside the game, sold in its Market and season pass screens.',
-    before: 'The game launches on 24 February 2027. Nothing can be purchased before then.',
+    before: 'The game launches in the first half of 2027. Nothing can be purchased before then.',
     gold: 'Gold', goldSub: 'Used to recruit officers and buy goods in the Market.',
     goldName: '{n} gold',
     stipendBody: 'Lasts {days} days: {now} gold on the day you buy it, then {daily} gold every day. It does not renew automatically.',

@@ -108,4 +108,5 @@ packages/client/public/season/
 # 홈페이지 — 만든 것과 구운 그림(tools/build_site_images.py)
 packages/site/dist/
 packages/site/.astro/
+packages/site/.wrangler/
 packages/site/public/

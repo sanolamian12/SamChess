@@ -37,8 +37,10 @@ h1{font-size:1.6rem;margin-bottom:.2rem}h2{font-size:1.25rem;margin-top:2.2rem;b
 <div class="step" data-k="e2"><label><input type="checkbox">support 주소를 만들어 게임 전용 메일로 넘긴다</label><p>Custom address에 <b>support</b>, 받을 곳에 1번의 메일. 확인 메일이 오면 링크를 누릅니다.</p></div>
 <div class="step" data-k="e3"><label><input type="checkbox">다른 메일에서 support 주소로 한 통 보내 들어오는지 본다</label><p>스팸함도 봅니다. 출시 뒤에는 <b>날마다</b> 확인합니다. 상품 문의에 48시간 안에 답하지 않으면 Stripe가 우리 승인 없이 환불할 수 있습니다.</p></div>
 
-<h2>5. 사이트 올리기 — 아직 하지 않습니다</h2>
-<p>초안을 읽고 고친 뒤에 이 아래를 채워 드립니다.</p>
+<h2>5. 사이트 올리기 준비 — Cloudflare 로그인 한 번</h2>
+<div class="step" data-k="u1"><label><input type="checkbox">브라우저에서 게임 전용 메일의 Cloudflare 계정으로 로그인해 둔다</label><p>everyonesamguk.com을 산 그 계정이어야 합니다.</p></div>
+<div class="step" data-k="u2"><label><input type="checkbox"><span>VS Code의 터미널(SamChess 폴더)에 <code>npx wrangler@4 login</code>을 친다</span></label><p>「설치할까요(y)」를 물으면 y. 브라우저가 열리면 계정 이름을 확인하고 <b>Allow</b>(허용)를 누릅니다. 이 컴퓨터가 그 계정에 사이트를 올릴 수 있게 됩니다. 터미널에 「Successfully logged in」이 뜨면 끝입니다.</p></div>
+<div class="note"><b>대화에 「로그인했다」고만 알려 주세요.</b> 올리기와 도메인 연결은 세션이 명령 한 번으로 하고, 열린 것을 확인해 알려 드립니다. 대시보드에서 DNS 줄을 직접 더하지 않습니다.</div>
 <script>
 const steps=[...document.querySelectorAll('.step')],K='samchess-site-workbook';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 const draw=()=>{steps.forEach(s=>s.classList.toggle('done',s.querySelector('input').checked));document.getElementById('progress').textContent=`한 것 ${steps.filter(s=>s.querySelector('input').checked).length} / ${steps.length}`};
