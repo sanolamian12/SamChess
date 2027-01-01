@@ -32,6 +32,7 @@ button.ghost{background:#e8e4da;color:var(--ink)}
 </style></head>
 <body>
 <main>
+<p style="background:#fde68a;padding:.6rem 1rem;margin:0 0 1rem;font-weight:700">답 받음(01-01) — 결정 43. K1의 문의 글은 기획자 의견대로 모집 설명(유한 배열 · 끝까지 뽑으면 누구나 같은 카드)을 고쳤다. 고친 글을 복사해 보내면 된다.</p>
 <h1>수익 모델 — 정할 것 (2027-01-01 환불)</h1>
 <p class="sub">홈페이지 세션이 환불 규정 글을 쓰려다 멈췄습니다. 「이미 쓴 금화」를 어떻게 할지가 아직 정해지지 않았기 때문입니다(③-3 결제 둘레). 약관 · 환불 글 · 게임 안 구매 확인창 · 관리자 환불이 모두 이 답을 따릅니다. 법률 검토를 대신하지 않습니다 — 고른 규칙은 나중에 전문가에게 보일 초안입니다.</p>
 <div class="fact">나라마다 다른 것(요약): <b>한국</b> — 청약철회 7일, 쓴 아이템은 제외할 수 있음(구매 화면에 미리 알려야 함). <b>EU</b> — 14일, 다만 「바로 받고, 그러면 철회권을 잃는다」에 구매 때 동의하면 디지털 상품은 철회 없음. <b>호주</b> — 마음이 바뀐 것에 대한 법정 환불 의무는 없고, 상품이 고장 났으면 고쳐 주거나 환불해야 함. 그래서 <b>한 규칙을 온 세계에</b> 쓰려면 가장 엄한 쪽에 맞추는 것이 편합니다.</div>
@@ -72,7 +73,7 @@ button.ghost{background:#e8e4da;color:var(--ink)}
 I'm a sole trader in Australia (ABN holder) preparing to launch a browser strategy game (later also iOS/Android) on 24 February 2027, and I plan to use Managed Payments.
 Before activating, could you confirm:
 1. Is selling in-game currency ("gold", a virtual currency with no cash value, not redeemable or transferable) supported under Managed Payments?
-2. The game also has a randomised recruitment feature (players spend in-game gold to draw characters; published odds; no cash-out, no real-money prizes). Is this allowed, or is it treated as gambling/lottery?
+2. The game also has a recruitment feature where players spend in-game gold to draw character cards. It is not an open-ended random draw: each account has the same fixed, finite deck of 25,200 cards (126 characters x 200 cards each). The deck is shuffled once per account and cards are drawn without replacement, so there is a maximum number of draws, and any player who draws the whole deck ends up with exactly the same cards as everyone else - only the order in which cards arrive differs. Odds are published, nothing can be cashed out, traded or transferred, and there are no real-money prizes. Is this allowed under Managed Payments, or would it be treated as gambling/lottery?
 3. We also sell a 30-day in-game stipend (one-time payment, not auto-renewing) and a 6-week season pass. Is tax code txcd_10201000 (video games — downloaded/online) correct for all of these, or should any use a different code?
 4. Under Managed Payments, when Stripe refunds a customer directly, which webhook events should we listen to so that we can reverse the in-game goods?
 Thank you.</pre>
