@@ -37,15 +37,15 @@ faces.forEach((b) => b.addEventListener('click', () => {
   press(faces, b);
   line?.pause();
   const ink = $<HTMLImageElement>('.officers .ink'), art = $('.officers article');
-  const next = new Image();
-  next.src = `/img/ink-${o.id}.webp`;
-  void next.decode().catch(() => undefined).then(() => {
+  // 초상과 기술의 네 장면을 다 받은 뒤 한꺼번에 바꾼다 — 따로 오면 두 장수의 장면이 섞인다
+  const [next, ...frames] = [`ink-${o.id}`, ...[1, 2, 3, 4].map((k) => `skill-${o.skill}-${k}`)].map((n) => { const i = new Image(); i.src = `/img/${n}.webp`; return i; }) as [HTMLImageElement, ...HTMLImageElement[]];
+  void Promise.all([next, ...frames].map((i) => i.decode().catch(() => undefined))).then(() => {
     if (now !== o.id) return; // 그 사이 다른 장수를 골랐다
     ink.src = next.src; ink.alt = o.name;
     $('.name b').textContent = o.name; $('.name span').textContent = o.hanja; $('.story').textContent = o.story;
     all('.who dd').forEach((d) => { const v = o[d.dataset['stat'] as 'might' | 'intellect' | 'leadership']; d.textContent = String(v); d.style.setProperty('--v', String(v)); });
     $('.doll').style.backgroundImage = `url(/img/loop-${o.id}.webp)`;
-    all<HTMLImageElement>('.skill .reel img').forEach((im, i) => { im.src = `/img/skill-${o.skill}-${i + 1}.webp`; });
+    all<HTMLImageElement>('.skill .reel img').forEach((im, i) => { im.src = frames[i]!.src; im.getAnimations().forEach((a) => { a.currentTime = 0; }); }); // 첫 장면부터
     $('.skill .hanja').textContent = o.skillHanja; $('.sname').textContent = o.skillName; $('.stext').textContent = o.skillText;
     if (!still) art.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
   });

@@ -84,10 +84,16 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
 .skill { position: relative; padding: 0 0 1rem; }
 .reel { position: relative; overflow: hidden; background: #cfc8bb; }
 .skill .reel { aspect-ratio: 16 / 9; border-radius: 3px; }
-.reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; animation: reel 8s infinite; }
-.reel img:first-child { opacity: 1; animation: none; }
-.reel img:nth-child(2) { animation-delay: -6s; } .reel img:nth-child(3) { animation-delay: -4s; } .reel img:nth-child(4) { animation-delay: -2s; }
-@keyframes reel { 0%, 20% { opacity: 1; } 26%, 94% { opacity: 0; } }
+.reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+/* 한 장에 2초. 다음 장이 위에서 다 덮은 뒤에야 앞 장이 사라진다 — 먼저 흐려지면 맨 밑의 첫 장이 비쳐 순서가 튄다. 마지막 장만 흐려지며 첫 장으로 돌아간다 */
+.reel img:first-child { opacity: 1; }
+.reel img:nth-child(n+2) { animation: reel4 8s linear infinite; }
+.reel img:nth-child(2) { animation-delay: 2s; } .reel img:nth-child(3) { animation-delay: 4s; } .reel img:nth-child(4) { animation-delay: 6s; } .reel img:nth-child(5) { animation-delay: 8s; }
+.skill .reel img:last-child { animation-name: reel4end; }
+@keyframes reel4 { 0% { opacity: 0; } 6%, 32% { opacity: 1; } 32.01%, 100% { opacity: 0; } }
+@keyframes reel4end { 0% { opacity: 0; } 6%, 25% { opacity: 1; } 31%, 100% { opacity: 0; } }
+@keyframes reel5 { 0% { opacity: 0; } 5%, 26% { opacity: 1; } 26.01%, 100% { opacity: 0; } }
+@keyframes reel5end { 0% { opacity: 0; } 5%, 20% { opacity: 1; } 25%, 100% { opacity: 0; } }
 .skill .hanja { position: absolute; z-index: 1; right: .8rem; top: .6rem; margin: 0; color: #fff; font-size: clamp(1.5rem, 2.6vw, 2.3rem); line-height: 1.1; writing-mode: vertical-rl; max-height: 92%; text-shadow: 0 0 10px #000, 0 2px 4px #000; }
 .sname { margin: .8rem 0 .1rem; font: 400 1.7rem/1.3 var(--title); }
 .stext { min-height: 3.4em; margin: 0 0 .7rem; }
@@ -103,7 +109,8 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
 .duel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; color: #2a0f10; background: linear-gradient(100deg, #e8743f, #f9b767 70%); overflow: hidden; }
 .duel .reel { aspect-ratio: 1.12; background: none; isolation: isolate; }
 .duel .reel { mix-blend-mode: multiply; -webkit-mask: linear-gradient(90deg, #000 84%, #0000); mask: linear-gradient(90deg, #000 84%, #0000); }
-.duel .reel img { animation-duration: 10s; }
+.duel .reel img:nth-child(n+2) { animation-name: reel5; animation-duration: 10s; }
+.duel .reel img:last-child { animation-name: reel5end; }
 .duel > div:last-child { max-width: 34rem; padding: 3rem clamp(1.2rem, 4vw, 3rem); font-size: 1.125rem; }
 
 /* 도시 */

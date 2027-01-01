@@ -58,6 +58,19 @@ try {
         if (await p.locator('.board .m').count() === moves) bad.push(`${at} 기물을 골라도 판이 그대로다`);
         await p.click('.faces [data-id="yeo-po"]');
         await p.waitForFunction((b) => document.querySelector('.name b')!.textContent !== b, before, { timeout: 5000 }).catch(() => bad.push(`${at} 장수를 골라도 그대로다`));
+        // 넘어가는 장면의 차례 — 두 바퀴. 겹쳐 넘어갈 때도 앞 장이 온전히 깔려 있어야 첫 장이 안 비친다
+        const reels = await p.evaluate(() => ['.skill .reel', '.duel .reel'].flatMap((q) => {
+          const im = [...document.querySelectorAll<HTMLElement>(`${q} img`)], n = im.length, out: string[] = [];
+          const at = (t: number): number[] => { im.forEach((i) => i.getAnimations().forEach((a) => { a.pause(); a.currentTime = t; })); return im.map((i) => Number(getComputedStyle(i).opacity)); };
+          for (let k = 0; k < n * 2; k++) {
+            const mid = at(k * 2000 + 1000).lastIndexOf(1) % n, turn = at(k * 2000 + 240).lastIndexOf(1), want = k % n;
+            if (mid !== want) out.push(`${q} ${k}째에 ${want + 1}이 아니라 ${mid + 1}번 장면`);
+            if (want && turn !== want - 1) out.push(`${q} ${want + 1}번으로 넘어갈 때 ${turn + 1}번이 비친다`);
+          }
+          im.forEach((i) => i.getAnimations().forEach((a) => { a.currentTime = 0; a.play(); }));
+          return out;
+        }));
+        reels.forEach((s) => bad.push(`${at} ${s}`));
         await p.click('.bands [data-b="night"]');
         if (await p.locator('.city').getAttribute('data-band') !== 'night') bad.push(`${at} 도시의 하늘이 안 바뀐다`);
         await p.locator('.film video').scrollIntoViewIfNeeded();
