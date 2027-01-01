@@ -41,6 +41,9 @@ h1{font-size:1.6rem;margin-bottom:.2rem}h2{font-size:1.25rem;margin-top:2.2rem;b
 <div class="step" data-k="u1"><label><input type="checkbox">브라우저에서 게임 전용 메일의 Cloudflare 계정으로 로그인해 둔다</label><p>everyonesamguk.com을 산 그 계정이어야 합니다.</p></div>
 <div class="step" data-k="u2"><label><input type="checkbox"><span>VS Code의 터미널(SamChess 폴더)에 <code>npx wrangler@4 login</code>을 친다</span></label><p>「설치할까요(y)」를 물으면 y. 브라우저가 열리면 계정 이름을 확인하고 <b>Allow</b>(허용)를 누릅니다. 이 컴퓨터가 그 계정에 사이트를 올릴 수 있게 됩니다. 터미널에 「Successfully logged in」이 뜨면 끝입니다.</p></div>
 <div class="note"><b>대화에 「로그인했다」고만 알려 주세요.</b> 올리기와 도메인 연결은 세션이 명령 한 번으로 하고, 열린 것을 확인해 알려 드립니다. 대시보드에서 DNS 줄을 직접 더하지 않습니다.</div>
+
+<h2>6. 공개 뒤 — 안전한 주소로만 열기</h2>
+<div class="step" data-k="h1"><label><input type="checkbox">Cloudflare → everyonesamguk.com → SSL/TLS → Edge Certificates → <b>Always Use HTTPS</b>를 켠다</label><p>http://로 들어온 손님을 자물쇠가 있는 https://로 보냅니다.</p></div>
 <script>
 const steps=[...document.querySelectorAll('.step')],K='samchess-site-workbook';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 const draw=()=>{steps.forEach(s=>s.classList.toggle('done',s.querySelector('input').checked));document.getElementById('progress').textContent=`한 것 ${steps.filter(s=>s.querySelector('input').checked).length} / ${steps.length}`};

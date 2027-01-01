@@ -1,7 +1,8 @@
 export const ko = {
   nav: { battle: '전투', officers: '장수', city: '도시', stories: '이야기', pricing: '상품과 가격', language: '언어', home: '첫 화면', contact: '문의' },
   home: {
-    lead: '삼국지 장수 {n}명을 모아, 체스처럼 한 수씩 겨룹니다.',
+    call: '천하를 제패할 다음 한 수,\n당신 차례입니다.',
+    lead: '삼국지 장수 {n}명을 모아 체스처럼 겨루는 전술 대전',
     release: '2027년 상반기 출시',
     platform: 'Windows PC에 내려받아 즐기는 게임',
     see: '전투 보기', download: '다운로드',

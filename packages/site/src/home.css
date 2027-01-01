@@ -26,7 +26,8 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
 .hero h1:lang(en) { font-size: clamp(4rem, 7.2vw, 8rem); }
 .hero h1:lang(en) span + span { margin-left: .2em; }
 @keyframes write { from { clip-path: inset(-20% 100% -20% -5%); } to { clip-path: inset(-20% -20% -20% -5%); } }
-.hero .lead { margin: 1.6rem 0 1rem; font-size: clamp(1.1rem, 1.5vw, 1.4rem); line-height: 1.55; font-weight: 600; }
+.hero .call { margin: 1.6rem 0 .5rem; font-size: clamp(1.35rem, 2vw, 1.9rem); line-height: 1.35; font-weight: 700; text-wrap: balance; white-space: pre-line; }
+.hero .lead { margin: 0 0 1rem; font-size: 1.125rem; line-height: 1.5; }
 .hero .when { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem 1rem; margin: 0 0 1.3rem; }
 .hero .when strong { font: 400 1.6rem/1.3 var(--title); }
 .hero .go { text-shadow: none; }
@@ -143,7 +144,8 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
   .hero .words { top: max(6.9rem, 11%); width: auto; right: 1.2rem; }
   .hero h1 { font-size: clamp(5rem, 23vw, 13rem); }
   .hero h1:lang(en) { font-size: clamp(3.4rem, 17vw, 10rem); }
-  .hero .lead { margin: 1rem 0 .7rem; max-width: 30rem; }
+  .hero .call { margin: 1rem 0 .35rem; }
+  .hero .lead { margin: 0 0 .5rem; max-width: 30rem; }
   .hero .when { margin-bottom: .9rem; }
 }
 @media (max-width: 60rem) {
@@ -162,6 +164,7 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
   .hero .acts { display: none; }   /* 여포의 얼굴을 가린다 — 휴대폰은 내리면 바로 전투다 */
   .march i { width: 118px; height: 104px; margin: 0 -11px; }
   .try { grid-template-columns: minmax(0, 1fr); }
+  .hero .lead { font-size: 1rem; letter-spacing: -.02em; }
   .pieces { grid-column: 1; grid-row: auto; grid-template-columns: repeat(3, 1fr); }
   .pieces button { padding-right: .3rem; gap: .2rem; }
   .pieces button img { width: 2.4rem; height: 2.4rem; }
@@ -175,7 +178,8 @@ button:focus-visible, ol:focus-visible { outline: 3px solid var(--sun); outline-
   .hero .words { top: 4rem; width: 46vw; }
   .hero h1 { font-size: 4.6rem; }
   .hero h1:lang(en) { font-size: 3.5rem; }
-  .hero .lead { margin: .7rem 0 .4rem; font-size: 1rem; }
+  .hero .call { margin: .7rem 0 .2rem; font-size: 1.2rem; }
+  .hero .lead { margin: 0 0 .3rem; font-size: 1rem; }
   .hero .when { margin-bottom: .6rem; } .hero .when strong { font-size: 1.25rem; }
   .hero .acts { display: none; }
   .march i { width: 92px; height: 81px; }

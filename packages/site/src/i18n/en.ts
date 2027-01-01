@@ -3,6 +3,7 @@ import type { Copy } from './index.ts';
 export const en: Copy = {
   nav: { battle: 'Battle', officers: 'Officers', city: 'City', stories: 'Stories', pricing: 'Prices', language: 'Language', home: 'Home', contact: 'Contact' },
   home: {
+    call: 'The next move could win the realm. It’s yours.',
     lead: 'Gather {n} officers of the Three Kingdoms and outplay your rivals, one chess-like move at a time.',
     release: 'Coming in the first half of 2027',
     platform: 'A download for Windows PC',
