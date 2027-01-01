@@ -479,6 +479,8 @@ def motion_text(o: dict, row: dict, part: str, n: int, shape) -> str:
     where = "the row below it" if rows == 1 else f"the {rows} × {cols} grid below it"
     holds = row["holds"]
     gear = "" if holds.startswith("nothing") else f" Key props: {holds}."
+    if part == "공격" and row.get("swap"):   # 갈래가 든 것을 바꾼 장수(SKINS의 anim_props) — 본 칸의 옛 동작 대신
+        gear += " " + row["swap"]
     lock = f" {STYLE_LOCK[o['name']]}" if o["name"] in STYLE_LOCK else ""
     return (
         f"Attached image — TOP (one figure): {o['nameI18n']['en']} as they look NOW, in the new outfit. It is the only "
@@ -489,7 +491,8 @@ def motion_text(o: dict, row: dict, part: str, n: int, shape) -> str:
         f"Redraw those {n} frames one by one with the TOP character. In every frame copy the frame below exactly: the "
         "same pose, body angle, facing and head direction, the same size and the same position inside the cell, the "
         "weapon in the same place, and every effect (slash trail, magic particles, summoned beast, companion figure or "
-        "prop, hit spark, dust) the same. Change ONLY the character's look, to match the TOP figure — none of last "
+        "prop, hit spark, dust) the same" + (" — except the held item and the attack effect, which change as the Key props "
+        "line above says" if part == "공격" and row.get("swap") else "") + ". Change ONLY the character's look, to match the TOP figure — none of last "
         "season's costume (its armor, helmet, cap, neck guard, fur mantle, straps, medallions or belt) may remain. "
         "Do not add the TOP figure as an extra frame, do not reorder the frames, and never mirror or flip a frame.\n\n"
         "Pixel-art chibi sprite frames: the same pixel-art rendering, the same fine pixel grid and outline thickness as "
@@ -572,6 +575,9 @@ def main() -> int:
     data = []
     for o in officers:
         row = table[o["name"]]
+        if a.skin and o["name"] in SKINS[folder].get("anim_props", {}):   # 그 갈래에서 든 것을 바꿨다(세 왕국 01-01)
+            ko, en, swap = SKINS[folder]["anim_props"][o["name"]]
+            row = {**row, "holds": en, "holds_ko": ko, "swap": swap}
         reqs = motion_data(o, row) if motion_from else [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
                  "parts": [part], "img": img,
                  "imgLabel": IMG_KO.get(img or ""), "text": request_text(o, row, part, img), "single": [],

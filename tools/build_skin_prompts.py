@@ -196,6 +196,12 @@ COLOR_RULE = ("Colors: the cape or cloak and the clothes worn under the armor ke
 
 # 날 · 대회 갈래의 이벤트 줄(§7-5 틀 그대로)과 평행 삼국의 줄(12-25 — 실재 민족의 옷이라 우스움은 몸짓 · 소품에서,
 # 국기 · 종교 휘장 · 실제 가문 문장은 그리지 않는다, history 2026-12-25 §3)
+# 총으로 바꾼 장수의 꼬마 공격 줄(01-01) — 본 칸에서 옛 소품을 휘두르거나 활을 쏘던 자리에서 총을 쏜다
+PISTOL = ("수발총 권총", "a 17th-century flintlock pistol with a wooden grip and brass fittings (it replaces the horsehair whisk)",
+          "Where the frames below swing the old whisk, fire the pistol instead: a small muzzle flash and a puff of white smoke, no other effect.")
+MUSKET = ("Where the frames below draw and shoot the bow, aim the musket at the shoulder and fire it instead: a small muzzle flash and a puff "
+          "of white smoke — no bow, no arrows, no quiver.")
+
 EVENT_HOLIDAY = ("The outfit should look cute and a little funny, like a holiday event costume in a mobile game.\n"
                  "No text, no letters, no logos, no real brand names, no national flags.")
 EVENT_HISTORY = ("The outfit should look cute and a little funny, like a historical costume event in a mobile game — "
@@ -366,6 +372,19 @@ SKINS = {
                      "brass telescope sight on top of the barrel; in the attacking pose he aims through the sight and fires "
                      "with a small muzzle flash and a puff of white smoke — no phoenix, no bird or animal spirit, no quiver, "
                      "no arrows"),
+        },
+        # 꼬마 요청판(build_anim_prompts.py --skin britain)의 「손에 든 것」 줄 — 본으로 베끼는 한국 삼국 칸은 옛 소품을 들고 있어
+        # 그대로 두면 옛 소품이 돌아온다(01-01). (한국어, 든 것, 공격 칸에서 바꿀 것)
+        "anim_props": {
+            **{n: ("깃펜", "a long white feather quill pen (it replaces the writing brush seen in the frames below)", "") for n in ("조식", "진림")},
+            **{n: ("가죽 장정 책", "a thick leather-bound book (it replaces the bamboo-slip scroll seen in the frames below)", "") for n in ("서상", "진궁")},
+            **{n: PISTOL for n in ("순욱", "장소", "허사", "정욱")},
+            "축융": ("긴 창 + 수발총 권총", "her long spear and a 17th-century flintlock pistol (the pistol replaces the short throwing spear)",
+                     "Where the frames below throw the short spear, fire the pistol instead: a small muzzle flash and a puff of white smoke."),
+            "주유": ("금장 장총", "an expensive-looking 17th-century musket covered in engraved gold (it replaces the bow)", MUSKET),
+            "하후연": ("나무 카빈", "a short 17th-century cavalry carbine with a plain wooden stock (it replaces the bow)", MUSKET),
+            "황충": ("조준경 저격 장총", "a very long 17th-century sniper musket with a long brass telescope sight (it replaces the bow)",
+                     MUSKET + " No phoenix, no bird or animal spirit."),
         },
         "heroes": {},
     },
