@@ -1,23 +1,29 @@
 /**
- * 환불 · 이용약관 · 개인정보의 글 — **초안이다.** 기획자가 확정하기 전에는 `SITE_DRAFT=1`로 만들 때만 쪽이 생긴다(그냥 올리면 안 나간다).
+ * 문의 · 환불 · 이용약관 · 개인정보 · 모집 확률의 글 — **초안이다.** 기획자가 확정하기 전에는 `SITE_DRAFT=1`로 만들 때만 쪽이 생긴다(그냥 올리면 안 나간다).
  * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 값 일곱은 2027-01-02 기획자가 정했다(홈페이지 로드맵 §3의 15). 환불 규칙의 바탕은 수익 모델 로드맵 결정 43이고 기간만 14일로 바뀌었다.
  * 운영자의 이름과 ABN은 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER`로 넣는다.
  */
 import { gachaDeckBase } from '@samchess/meta';
-import { fill, type Lang } from './i18n/index.ts';
+import { fill, langPaths, type Lang } from './i18n/index.ts';
 
 export const DRAFT = process.env['SITE_DRAFT'] === '1';
+/** 확정 전인 쪽의 주소 — 초안으로 만들 때만 */
+export const draftPaths = () => (DRAFT ? langPaths() : []);
 export const RULES = { days: 14, age: 16, reply: 3, notice: 30, close: 60,
   /** 개인정보(01-02 기획자): 지운 계정의 사본 · 접속 기록(일) · 문의 메일(년) · 삭제와 열람 요청(일) */
   purge: 90, logs: 30, mails: 2, erase: 30 };
 /** 바닥글에 서는 차례 */
-export const DOCS = ['refund', 'terms', 'privacy'] as const;
+export const DOCS = ['contact', 'refund', 'terms', 'privacy'] as const;
 /** Stripe Managed Payments가 받지 않는 나라 · 지역 — 2027-01-02 docs.stripe.com/payments/managed-payments/eligibility */
 const BLOCKED = ['CN', 'RU', 'CU', 'IR', 'KP', 'SY', 'XK', 'AC', 'TA'];
 
 interface Part { h: string; p?: string[]; li?: string[]; after?: string[]; /** 목록 뒤의 글 */ tail?: string[] }
 export interface Doc { title: string; intro: string; parts: Part[] }
-interface Legal { draft: string; seller: string; write: string; form: { subject: string; lines: string[] }; blocked: string; refund: Doc; terms: Doc; privacy: Doc }
+interface Odds {
+  title: string; intro: string; how: string; howP: string[]; grades: string; cols: string[]; grade: string; first: string; each: string;
+  cost: string; costLi: string; surplus: string; surplusP: string[]; surplusLi: string; surplusTail: string[]; list: string; count: string;
+}
+interface Legal { draft: string; seller: string; write: string; form: { subject: string; lines: string[] }; blocked: string; refund: Doc; terms: Doc; privacy: Doc; contact: Doc; odds: Odds }
 
 const ko: Legal = {
   draft: '초안입니다. 아직 확정되지 않았고 공개되지 않았습니다.',
@@ -134,6 +140,42 @@ const ko: Legal = {
       { h: '10. 기기에 저장하는 것', p: ['게임은 로그인 상태, 언어, 소리 크기 같은 설정과 마지막 게임 기록의 사본을 기기에 저장합니다. 이 홈페이지는 광고나 방문 추적용 쿠키를 쓰지 않습니다.'] },
       { h: '11. 안전과 변경', p: ['정보를 주고받을 때 암호화하고, 관리자만 계정 정보를 볼 수 있게 합니다. 정보가 새어 나가 이용자에게 해가 될 수 있으면 법에 따라 알립니다.', '이 방침을 크게 바꿀 때는 적어도 {notice}일 전에 홈페이지나 게임에서 알립니다.'] },
     ],
+  },
+  contact: {
+    title: '문의 · 사업자',
+    intro: '궁금한 것, 불편한 것, 환불 신청을 모두 한 주소로 받습니다.',
+    parts: [
+      { h: '문의하는 곳', p: ['{mail}', '한국어나 영어로 보내 주십시오. 영업일 {reply}일 안에 답해 드립니다.'] },
+      { h: '이렇게 적어 주시면 빨리 도와드릴 수 있습니다', li: [
+        '게임 문제: 도시 이름, 문제가 생긴 때, 하던 일, 가능하면 화면 사진',
+        '환불: 환불 쪽에 적힌 내용',
+        '계정 삭제나 개인정보: 반드시 가입한 이메일에서 보내 주십시오',
+        '정지나 결제 막힘을 다시 살펴 달라는 요청: 도시 이름과 까닭',
+      ], tail: ['비밀번호와 카드 번호는 보내지 마십시오.'] },
+      { h: '사업자', li: ['운영: {seller}', '형태: 호주의 개인사업자', '만드는 것: 만인의 삼국지, Windows PC용 게임'] },
+    ],
+  },
+  odds: {
+    title: '모집 확률',
+    intro: '금화로 장수를 모집할 때 어떤 카드가 얼마나 나오는지 적었습니다.',
+    how: '카드가 나오는 방식',
+    howP: [
+      '모든 계정은 똑같은 카드 {total}장을 받습니다. 장수 {officers}명의 카드가 {slots}장씩 들어 있습니다. 처음 모집할 때 차례를 한 번 섞고, 그 뒤에는 다시 섞지 않습니다.',
+      '뽑은 카드는 다시 들어가지 않습니다. 끝까지 뽑으면 누구나 같은 카드를 갖게 되고, 다른 것은 나오는 차례뿐입니다.',
+      '한 번에 여러 명을 모집해도 같은 차례에서 이어서 나옵니다. 값만 싸고 확률은 같습니다.',
+    ],
+    grades: '등급마다 나올 확률', cols: ['등급', '장수', '카드', '확률'], grade: '{g}급',
+    first: '첫 카드를 뽑을 때의 확률입니다. 뽑은 카드가 빠지므로 그 뒤에는 남은 카드에 따라 조금씩 달라집니다. C급과 D급은 모집에서 나오지 않습니다.',
+    each: '장수 한 명이 나올 확률은 등급과 상관없이 모두 {p}입니다. 카드 {total}장 가운데 {slots}장입니다.',
+    cost: '모집에 드는 금화', costLi: '{n}명 모집: 금화 {gold}냥',
+    surplus: '잉여 카드 모집',
+    surplusP: ['가장 높은 레벨이 된 장수의 카드를 더 받으면 잉여 카드가 됩니다. 잉여 카드를 모아 등급을 골라 모집할 수 있습니다.'],
+    surplusLi: '{g}급 카드 1장: 잉여 카드 {n}장',
+    surplusTail: [
+      '그 등급에서 이미 거느린 장수 가운데 한 명의 카드가 나옵니다. 가장 높은 레벨이 된 장수는 빠집니다. 받을 수 있는 장수가 모두 같은 확률이라, 4명이면 한 명에 25%입니다.',
+      'E급은 헌제 한 명뿐이며, 헌제를 거느릴 때만 모집할 수 있습니다.',
+    ],
+    list: '모집에서 나오는 장수', count: '{n}명',
   },
 };
 
@@ -253,6 +295,42 @@ const en: Legal = {
       { h: '11. Security and changes', p: ['We encrypt information in transit, and only administrators can view account information. If a leak could cause you harm, we will notify you as the law requires.', 'We announce major changes to this policy on this website or in the game at least {notice} days before.'] },
     ],
   },
+  contact: {
+    title: 'Contact & Business Details',
+    intro: 'Questions, problems and refund requests all go to one address.',
+    parts: [
+      { h: 'Where to write', p: ['{mail}', 'You can write in English or Korean. We reply within {reply} business days.'] },
+      { h: 'What helps us answer faster', li: [
+        'A problem in the game: your city name, when it happened, what you were doing and, if possible, a screenshot',
+        'A refund: the details listed on the refund page',
+        'Account deletion or privacy: please write from the email address you signed up with',
+        'A review of a suspension or payment block: your city name and why you think it is a mistake',
+      ], tail: ['Please do not send passwords or card numbers.'] },
+      { h: 'Business details', li: ['Operator: {seller}', 'Type: sole trader in Australia', 'Product: Everyone’s Three Kingdoms, a game for Windows PC'] },
+    ],
+  },
+  odds: {
+    title: 'Recruitment Odds',
+    intro: 'This page shows how often each card appears when you spend gold to recruit officers.',
+    how: 'How cards are drawn',
+    howP: [
+      'Every account has the same {total} cards: {slots} for each of {officers} officers. They are shuffled once, when you first recruit, and never reshuffled.',
+      'Cards you draw do not go back in. Anyone who draws them all ends up with the same cards; only the order differs.',
+      'Recruiting several officers at once continues through the same order. It costs less per card, but the odds are the same.',
+    ],
+    grades: 'Odds by grade', cols: ['Grade', 'Officers', 'Cards', 'Chance'], grade: '{g}',
+    first: 'These are the odds for your first card. Because drawn cards are removed, later odds shift slightly with what is left. Grades C and D do not appear in recruitment.',
+    each: 'Every officer has the same chance of {p}, whatever their grade: {slots} cards out of {total}.',
+    cost: 'Cost in gold', costLi: 'Recruit {n}: {gold} gold',
+    surplus: 'Recruiting with surplus cards',
+    surplusP: ['Cards you receive for an officer already at the highest level become surplus cards. You can trade them for a card of a grade you choose.'],
+    surplusLi: 'One grade {g} card: {n} surplus cards',
+    surplusTail: [
+      'The card belongs to one of the officers of that grade you already have, leaving out those at the highest level. Each has an equal chance: with four such officers, 25% each.',
+      'Emperor Xian is the only grade E officer, and you must already have him to recruit at that grade.',
+    ],
+    list: 'Officers you can recruit', count: '{n}',
+  },
 };
 
 const ALL: Record<Lang, Legal> = { ko, en };
@@ -264,7 +342,7 @@ export function legal(lang: Lang, mail: string) {
   const doc = (d: Doc): Doc => ({ title: d.title, intro: f(d.intro), parts: d.parts.map((x) => ({ h: f(x.h), p: x.p?.map(f), li: x.li?.flatMap((s) => (s === '@form' ? t.form.lines : [f(s)])), after: x.after?.map(f), tail: x.tail?.map(f) })) });
   const names = new Intl.DisplayNames([lang], { type: 'region' });
   return {
-    draft: DRAFT ? t.draft : null, write: t.write, refund: doc(t.refund), terms: doc(t.terms), privacy: doc(t.privacy),
+    draft: DRAFT ? t.draft : null, write: t.write, refund: doc(t.refund), terms: doc(t.terms), privacy: doc(t.privacy), contact: doc(t.contact), odds: t.odds, mail,
     blocked: fill(t.blocked, { list: new Intl.ListFormat(lang).format(BLOCKED.map((c) => names.of(c)!)) }),
     request: `mailto:${mail}?subject=${encodeURIComponent(t.form.subject)}&body=${encodeURIComponent(t.form.lines.map((l) => `${l}: `).join('\r\n'))}`,
   };

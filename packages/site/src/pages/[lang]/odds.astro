@@ -1,0 +1,40 @@
+---
+// 모집 확률 — 숫자와 명단은 게임이 쓰는 배열(meta의 gachaDeckBase)을 세어 낸다(odds.ts). 여기에 숫자를 적지 않는다.
+import { gachaPullCost, GACHA_GRADES, GACHA_PULL_KINDS, SURPLUS_GRADES, surplusCost } from '@samchess/meta';
+import Page from '../../layouts/Page.astro';
+import { fill, langInfo, type Lang } from '../../i18n/index.ts';
+import { draftPaths, legal } from '../../legal.ts';
+import { pct, pool, slots, total } from '../../odds.ts';
+export const getStaticPaths = draftPaths; // 식을 바로 적으면 Astro가 다음 줄까지 밖으로 끌어내 만들기가 깨진다
+const { lang } = Astro.props as { lang: Lang };
+const { tag } = langInfo(lang);
+const all = legal(lang, `support@${Astro.site!.hostname}`), t = all.odds;
+const num = (n: number) => n.toLocaleString(lang);
+const v = { total: num(total), officers: pool.length, slots };
+const name = (o: (typeof pool)[number]) => (o.nameI18n as Record<string, string> | undefined)?.[tag] ?? o.name;
+const rows = GACHA_GRADES.map((g) => { const who = pool.filter((o) => o.grade === g); return { g: fill(t.grade, { g }), who, cards: who.length * slots }; });
+---
+<Page lang={lang} path="odds/" title={t.title} description={t.intro}>
+  <div class="wrap doc legal">
+    {all.draft && <p class="before">{all.draft}</p>}
+    <h1>{t.title}</h1>
+    <p>{t.intro}</p>
+    <section><h2>{t.how}</h2>{t.howP.map((s) => <p>{fill(s, v)}</p>)}</section>
+    <section>
+      <h2>{t.grades}</h2>
+      <table>
+        <thead><tr>{t.cols.map((c) => <th scope="col">{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r) => <tr><td>{r.g}</td><td>{r.who.length}</td><td>{num(r.cards)}</td><td>{pct(r.cards, 2)}</td></tr>)}</tbody>
+      </table>
+      <p>{t.first}</p><p>{fill(t.each, { ...v, p: pct(slots, 4) })}</p>
+    </section>
+    <section><h2>{t.cost}</h2><ul>{GACHA_PULL_KINDS.map(gachaPullCost).map((c) => <li>{fill(t.costLi, { n: c.count, gold: c.gold })}</li>)}</ul></section>
+    <section>
+      <h2>{t.surplus}</h2>
+      {t.surplusP.map((s) => <p>{s}</p>)}
+      <ul>{SURPLUS_GRADES.map((g) => <li>{fill(t.surplusLi, { g, n: surplusCost(g) })}</li>)}</ul>
+      {t.surplusTail.map((s) => <p>{s}</p>)}
+    </section>
+    <section><h2>{t.list}</h2>{rows.map((r) => <><h3>{r.g} · {fill(t.count, { n: r.who.length })}</h3><p>{r.who.map(name).join(', ')}</p></>)}</section>
+  </div>
+</Page>
