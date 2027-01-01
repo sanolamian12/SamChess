@@ -9,7 +9,7 @@ em{font-style:normal;padding:.05rem .45rem;color:#fff;background:#b3261c;border-
 textarea{width:100%;min-height:3rem;box-sizing:border-box;padding:.5rem;font:inherit;border:1px solid #ddcfae;border-radius:6px}
 #bar{position:fixed;inset:auto 0 0;display:flex;gap:1rem;align-items:center;justify-content:center;padding:.8rem;background:#21101f;color:#fff4dc}button{padding:.65rem 1.5rem;font:inherit;font-weight:700;color:#fff;background:#b3261c;border:0;border-radius:6px;cursor:pointer}
 </style></head><body><main>
-<h1>환불 · 약관에서 정할 것 여섯</h1>
+<h1>환불 · 약관에서 정할 것 일곱</h1>
 <p>초안은 미리보기에 있습니다: <a href="http://127.0.0.1:5183/ko/refund/">환불</a> · <a href="http://127.0.0.1:5183/ko/terms/">이용약관</a>. 지금 초안은 환불 7일, 나머지는 추천대로 써 두었습니다. 답에 따라 고칩니다. 이 글로 법을 다 지킨다는 뜻은 아니며, 공개 전에 전문가에게 보이는 것이 좋습니다.</p>
 <div id="qs"></div>
 </main><div id="bar"><span id="n"></span><button type="button">답 복사</button></div>
@@ -26,7 +26,9 @@ const Q=[
 ['게임을 끝낼 때','미리 알리는 기간과, 그때 남은 금화를 어떻게 할지입니다.',
  [['60일 전에 알리고 판매를 멈춘다. 남은 금화 처리는 그때 알린다','초안이 이렇습니다. 약속을 적게 하는 대신 손님에게는 덜 분명합니다.'],['60일 전에 알리고, 알리기 전 90일 안에 사서 안 쓴 금화는 환불한다','손님에게 더 분명합니다. 끝낼 때 그만큼 돈이 나갑니다.']],0],
 ['답장 기한','혼자 처리하시므로 지킬 수 있는 약속이어야 합니다. Stripe가 저희에게 물어 올 때는 48시간 안에 답하지 않으면 Stripe가 먼저 환불할 수 있습니다.',
- [['영업일 3일 안','초안이 이렇습니다.'],['영업일 5일 안','여유가 있지만 손님이 카드사로 먼저 갈 수 있습니다.']]]
+ [['영업일 3일 안','초안이 이렇습니다.'],['영업일 5일 안','여유가 있지만 손님이 카드사로 먼저 갈 수 있습니다.']]],
+['녹봉은 언제 「안 쓴 것」인가','녹봉을 사면 금화가 들어오고 군량이 가득 차며, 그때부터 농지와 다른 건물도 일합니다. 「받은 것을 하나도 안 썼을 때」를 어디까지로 볼지입니다.',
+ [['받은 금화만 본다','초안이 이렇습니다. 손님이 알기 쉽고 관리자가 확인하기 쉽습니다. 채워진 군량과 그동안 거둔 군량은 덤으로 남습니다.'],['군량까지 본다','녹봉으로 얻은 군량도 안 썼어야 환불합니다. 군량은 출전할 때마다 쓰므로 며칠만 놀아도 환불받기 어렵고, 어느 군량이 녹봉 몫인지 가리기 어렵습니다.']]]
 ];
 const box=document.getElementById('qs');
 Q.forEach(([t,w,o],i)=>{const f=document.createElement('fieldset');f.innerHTML=`<h2>${i+1}. ${t}</h2><p>${w}</p>`+o.map(([a,b],k)=>`<label><input type="radio" name="q${i}" value="${a}"> <b>${a}</b> ${k?'':'<em>추천</em>'}<small>${b}</small></label>`).join('')+`<textarea aria-label="의견" placeholder="의견(적지 않아도 됩니다)"></textarea>`;box.append(f)});
