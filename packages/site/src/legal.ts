@@ -1,13 +1,13 @@
 /**
  * 환불 · 이용약관의 글 — **초안이다.** 기획자가 확정하기 전에는 `SITE_DRAFT=1`로 만들 때만 쪽이 생긴다(그냥 올리면 안 나간다).
- * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 환불 규칙의 정본은 수익 모델 로드맵 결정 43.
+ * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 값 일곱은 2027-01-02 기획자가 정했다(홈페이지 로드맵 §3의 15). 환불 규칙의 바탕은 수익 모델 로드맵 결정 43이고 기간만 14일로 바뀌었다.
  * 운영자의 이름과 ABN은 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER`로 넣는다.
  */
 import { gachaDeckBase } from '@samchess/meta';
 import { fill, type Lang } from './i18n/index.ts';
 
 export const DRAFT = process.env['SITE_DRAFT'] === '1';
-export const RULES = { days: 7, age: 16, reply: 3, notice: 30, close: 60 };
+export const RULES = { days: 14, age: 16, reply: 3, notice: 30, close: 60 };
 /** Stripe Managed Payments가 받지 않는 나라 · 지역 — 2027-01-02 docs.stripe.com/payments/managed-payments/eligibility */
 const BLOCKED = ['CN', 'RU', 'CU', 'IR', 'KP', 'SY', 'XK', 'AC', 'TA'];
 

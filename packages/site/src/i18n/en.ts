@@ -33,7 +33,7 @@ export const en: Copy = {
     before: 'The game launches in the first half of 2027. Nothing can be purchased before then.',
     gold: 'Gold', goldSub: 'Used to recruit officers and buy goods in the Market.',
     goldName: '{n} gold',
-    stipendBody: 'Lasts {days} days: {now} gold on the day you buy it, then {daily} gold every day. It does not renew automatically.',
+    stipendBody: 'Lasts {days} days: {now} gold and a full grain store the moment you buy it, then {daily} gold by in-game mail on each day you log in. Every building in your city keeps working throughout. It does not renew automatically.',
     packBody: '{officers} · {gold} gold · {materials} building materials. One purchase per account.',
     packs: 'Packs', pass: 'Season pass', passBody: 'Unlocks the paid rewards of one open season. It can also be bought with {gold} gold. Sold only while a season is open.',
     tax: 'Prices are in US dollars and include tax. At checkout you can pay in your local currency, in which case a conversion fee may apply.',
