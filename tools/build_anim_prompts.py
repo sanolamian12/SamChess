@@ -46,6 +46,7 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +68,12 @@ REF_SCALE = 2       # 참고 그림은 두 배로 키워 준다(Gemini가 작은
 
 POSES = ("this character's 5 existing poses, left to right: pose 1 = idle, pose 2 = walk, pose 3 = attack, "
          "pose 4 = spell casting, pose 5 = hit")
+
+def bg_text(c: tuple = None) -> str:
+    """바탕 문장 — 동작을 베끼는 판은 장수마다 옷에 없는 빛깔(`pick_bg`), 옛 판은 검정"""
+    name, hx = (c or ("pure black", "#000000"))[:2]
+    return BG.replace("pure black (#000000)", f"{name} ({hx})").replace("the black background", f"the {name} background")
+
 
 BG = (
     "Background: solid flat pure black (#000000) filling the whole image, completely uniform. "
@@ -116,11 +123,11 @@ def style(o: dict, row: dict) -> str:
     )
 
 
-def grid(rows: int, cols: int) -> str:
+def grid(rows: int, cols: int, gap: str = "black") -> str:
     shape = (f"ONE single horizontal row of {cols} frames" if rows == 1 else
              f"a grid of {rows} rows × {cols} columns, read left to right, top to bottom")
     return (
-        f"Layout: {shape}. Every frame sits in its own cell of equal size, with a wide empty black gap between "
+        f"Layout: {shape}. Every frame sits in its own cell of equal size, with a wide empty {gap} gap between "
         "cells (at least a quarter of a cell) — nothing, not even an effect or a dropped weapon, crosses into another "
         "cell. Every frame shows the full body from head to feet, centered in its cell. Scale: exactly the same "
         "size as the reference sheet in every frame — same head size, same body height; never bigger, smaller or "
@@ -392,7 +399,7 @@ def request_text(o, row, part: str, img: str | None) -> str:
                  "(If the sheet is not in this conversation, it is attached again.)\n\n")
     head += ("IMPORTANT: the background must be solid pure BLACK (#000000) — never white, never grey, never "
              "transparent.\n\n")
-    return (f"{head}{style(o, row)}\n\n{NEW_ONLY}\n\n{body}\n\n{FACING}\n\n{grid(rows, cols)}\n\n{BG}")
+    return (f"{head}{style(o, row)}\n\n{NEW_ONLY}\n\n{body}\n\n{FACING}\n\n{grid(rows, cols)}\n\n{bg_text()}")
 
 # ───────────────────────────── 참고 그림 ─────────────────────────────
 
@@ -492,7 +499,7 @@ def motion_ref(outfit: Image.Image, anim: Image.Image, pose: int, cells, shape) 
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
 
 
-def motion_text(o: dict, row: dict, part: str, n: int, shape) -> str:
+def motion_text(o: dict, row: dict, part: str, n: int, shape, bg: tuple) -> str:
     rows, cols = shape
     where = "the row below it" if rows == 1 else f"the {rows} × {cols} grid below it"
     holds = row["holds"]
@@ -505,7 +512,7 @@ def motion_text(o: dict, row: dict, part: str, n: int, shape) -> str:
         "source of how the character looks: face, hairstyle, headwear, outfit, colors, weapon and held items." + gear + "\n"
         f"BELOW ({where}): {n} frames of this character's finished {MOTION_EN[part]} animation, still drawn in LAST "
         "season's costume. They are the only source of the motion.\n\n"
-        "IMPORTANT: the background must be solid pure BLACK (#000000) — never white, never grey, never transparent.\n\n"
+        f"IMPORTANT: the background must be solid {bg[0]} ({bg[1]}) — never any other colour, never transparent.\n\n"
         f"Redraw those {n} frames one by one with the TOP character. In every frame copy the frame below exactly: the "
         "same pose, body angle, facing and head direction, the same size and the same position inside the cell, the "
         "weapon in the same place, and every effect (slash trail, magic particles, summoned beast, companion figure or "
@@ -516,15 +523,41 @@ def motion_text(o: dict, row: dict, part: str, n: int, shape) -> str:
         "Pixel-art chibi sprite frames: the same pixel-art rendering, the same fine pixel grid and outline thickness as "
         "the attached image, the same big-head chibi proportions. Do not enlarge the pixels or smooth them into a "
         "painterly or high-resolution look." + lock + "\n\n"
-        f"{grid(rows, cols)}\n\n{BG}"
+        f"{grid(rows, cols, bg[0])}\n\n{bg_text(bg)}\n\n"
+        f"Background colour: make the whole background solid {bg[0]} ({bg[1]}) — it is chosen to be a colour this "
+        "character does not use. Do not change any of the character's own colours."
     )
 
 
-def motion_data(o: dict, row: dict) -> list[dict]:
+# 동작을 베끼는 판의 바탕 — 장수마다 옷 · 효과에 없는 빛깔 하나(01-01 기획자: 받은 그림에서 사람을 깔끔히 떼려고 한국 삼국 때
+# 손으로 「배경을 초록색으로」를 붙였다). 굽기(build_anim_frames.py)는 다섯 바탕을 다 안다. (영어, 값, 한국어, RGB)
+BG_CHOICES = [("chroma green", "#00B140", "초록", (0, 177, 64)), ("magenta", "#FF00FF", "마젠타", (255, 0, 255)),
+              ("pure blue", "#0000FF", "파랑", (0, 0, 255)), ("pure white", "#FFFFFF", "흰색", (255, 255, 255)),
+              ("pure black", "#000000", "검정", (0, 0, 0))]
+BG_LEAN = 40   # 그 바탕 쪽으로 이만큼 기운 옷 빛깔을 「바탕과 헷갈린다」로 센다 — 굽기가 바탕을 가르는 잣대와 같은 꼴
+               # (마젠타는 「R · B 중 작은 쪽 − G」 — 밝은 보라 천이 마젠타 바탕에 지워졌다, 사마가 상투 12-29)
+
+
+def _lean(rgb, i: int):
+    r, g, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
+    return [g - np.maximum(r, b), np.minimum(r, b) - g, b - np.maximum(r, g),
+            rgb.min(-1) - 215 + BG_LEAN, 40 + BG_LEAN - rgb.max(-1)][i]
+
+
+def pick_bg(outfit_hd: Path) -> tuple:
+    """새 옷 시트(다섯 자세 · 효과까지)에서 그 바탕 쪽으로 기운 빛깔이 가장 적은 것 — 같으면 BG_CHOICES 차례.
+    외곽선이 검정이라 검정은 거의 안 뽑힌다."""
+    a = np.asarray(Image.open(outfit_hd).convert("RGBA"), dtype=np.int32)
+    px = a[a[..., 3] > 128][:, :3]
+    share = [round(float((_lean(px, i) > BG_LEAN).mean()), 3) for i in range(len(BG_CHOICES))]
+    return BG_CHOICES[min(range(len(share)), key=lambda i: (share[i], i))]
+
+
+def motion_data(o: dict, row: dict, bg: tuple) -> list[dict]:
     return [{"key": k, "save": f"{o['name']}_{tag}", "parts": [part], "img": f"m{k}",
              "imgLabel": f"새 옷 + {MOTION_KO[part]}", "single": [],
-             "what": f"<b>{MOTION_KO[part]}(전용)</b> — 위 칸의 새 옷으로 아래 칸들을 그대로 다시 그린다",
-             "text": motion_text(o, row, part, len(cells), shape)}
+             "what": f"<b>{MOTION_KO[part]}(전용)</b> — 위 칸의 새 옷으로 아래 칸들을 그대로 다시 그린다 · 바탕 <b>{bg[2]}</b>",
+             "text": motion_text(o, row, part, len(cells), shape, bg)}
             for k, part, tag, _, cells, shape in MOTION_REQS]
 
 
@@ -600,7 +633,8 @@ def main() -> int:
         if a.skin and o["name"] in SKINS[folder].get("anim_props", {}):   # 그 갈래에서 든 것을 바꿨다(세 왕국 01-01)
             ko, en, swap = SKINS[folder]["anim_props"][o["name"]]
             row = {**row, "holds": en, "holds_ko": ko, "swap": swap}
-        reqs = motion_data(o, row) if motion_from else [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
+        bg = pick_bg(hd / f"{o['id']}{tail}.webp") if motion_from else None
+        reqs = motion_data(o, row, bg) if motion_from else [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
                  "parts": [part], "img": img,
                  "imgLabel": IMG_KO.get(img or ""), "text": request_text(o, row, part, img), "single": [],
                  **({"what": w} if (w := SPECIAL_WHAT.get(o["name"], {}).get(k)) else {})}
@@ -608,6 +642,7 @@ def main() -> int:
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "scale": scale.get(o["id"]),
                      "idle": row["idle_ko"], "holdsKo": row["holds_ko"],
                      "fall": SPECIAL_FALL.get(o["name"], FALL_KO[fall_kind(o["grade"])]), "req": reqs,
+                     **({"bgKo": bg[2]} if bg else {}),
                      **({"todo": REDO[o["name"]]} if o["name"] in REDO else {})})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
