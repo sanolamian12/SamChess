@@ -8,7 +8,7 @@ import { fill, type Lang } from './i18n/index.ts';
 
 export const DRAFT = process.env['SITE_DRAFT'] === '1';
 export const RULES = { days: 14, age: 16, reply: 3, notice: 30, close: 60,
-  /** 개인정보(제안값 — 01-02에 묻는 중): 지운 계정의 사본 · 접속 기록(일) · 문의 메일(년) · 삭제와 열람 요청(일) */
+  /** 개인정보(01-02 기획자): 지운 계정의 사본 · 접속 기록(일) · 문의 메일(년) · 삭제와 열람 요청(일) */
   purge: 90, logs: 30, mails: 2, erase: 30 };
 /** 바닥글에 서는 차례 */
 export const DOCS = ['refund', 'terms', 'privacy'] as const;
@@ -128,7 +128,7 @@ const ko: Legal = {
         '결제 기록: 5년. 호주 세법이 정한 기간입니다.',
         '문의 메일: 문의가 끝난 뒤 {mails}년',
       ] },
-      { h: '7. 계정을 지우려면', p: ['가입한 이메일로 {mail}에 「계정 삭제」라고 보내 주십시오. 본인인지 확인한 뒤 {erase}일 안에 지웁니다. 남은 금화와 상품도 함께 사라집니다. 마음이 바뀌면 {purge}일 안에 알려 주십시오. 그 뒤에는 되살릴 수 없습니다.', '다른 이용자의 전투 기록과 달성 기록에 적힌 도시 이름은 남을 수 있습니다. 그것도 지우고 싶으면 함께 적어 주십시오.'] },
+      { h: '7. 계정을 지우려면', p: ['게임 안의 [계정 삭제]를 누르면 계정이 지워집니다. 게임에 들어갈 수 없으면 가입한 이메일로 {mail}에 「계정 삭제」라고 보내 주십시오. 본인인지 확인한 뒤 {erase}일 안에 지웁니다.', '남은 금화와 상품도 함께 사라집니다. 마음이 바뀌면 {purge}일 안에 알려 주십시오. 그 뒤에는 되살릴 수 없습니다.', '다른 이용자의 전투 기록과 달성 기록에 적힌 도시 이름은 남을 수 있습니다. 그것도 지우고 싶으면 {mail}로 알려 주십시오.'] },
       { h: '8. 이용자의 권리', p: ['자기 정보를 보여 달라거나, 고치거나, 지우거나, 사본을 달라거나, 쓰지 말라고 청할 수 있습니다. {erase}일 안에 답합니다. 사는 곳의 법이 더 많은 권리를 주면 그 권리도 그대로 쓸 수 있습니다.', '저희의 답이 충분하지 않으면 호주 개인정보 감독기관(OAIC)이나 사는 곳의 감독기관에 알릴 수 있습니다.'] },
       { h: '9. 어린 이용자', p: ['만 {age}세가 되지 않은 사람의 정보는 모으지 않습니다. 모은 것을 알게 되면 지웁니다.'] },
       { h: '10. 기기에 저장하는 것', p: ['게임은 로그인 상태, 언어, 소리 크기 같은 설정과 마지막 게임 기록의 사본을 기기에 저장합니다. 이 홈페이지는 광고나 방문 추적용 쿠키를 쓰지 않습니다.'] },
@@ -246,7 +246,7 @@ const en: Legal = {
         'Payment records: 5 years, as Australian tax law requires',
         'Support emails: {mails} years after the matter is closed',
       ] },
-      { h: '7. Deleting your account', p: ['Email “Delete my account” to {mail} from the address you signed up with. We will confirm it is you and delete the account within {erase} days. Any remaining gold and products go with it. If you change your mind, tell us within {purge} days; after that the account cannot be restored.', 'Your city name may remain in other players’ battle records and in the list of achievements. Tell us if you want it removed from there too.'] },
+      { h: '7. Deleting your account', p: ['Choose Delete account in the game to delete your account. If you cannot get into the game, email “Delete my account” to {mail} from the address you signed up with. We will confirm it is you and delete the account within {erase} days.', 'Any remaining gold and products go with it. If you change your mind, tell us within {purge} days; after that the account cannot be restored.', 'Your city name may remain in other players’ battle records and in the list of achievements. Email {mail} if you want it removed from there too.'] },
       { h: '8. Your rights', p: ['You can ask to see, correct, delete or receive a copy of your information, or object to how we use it. We reply within {erase} days. If the law where you live gives you more rights, you keep those too.', 'If our answer does not resolve your concern, you can contact the Office of the Australian Information Commissioner (OAIC) or the authority where you live.'] },
       { h: '9. Younger players', p: ['We do not collect information from anyone under {age}. If we learn that we have, we delete it.'] },
       { h: '10. What is stored on your device', p: ['The game stores your login, settings such as language and volume, and a copy of your latest game record on your device. This website does not use cookies for advertising or tracking.'] },
