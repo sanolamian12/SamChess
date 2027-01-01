@@ -416,6 +416,7 @@ export class BattleScene extends Phaser.Scene {
     // 북군으로 앉으면 판을 돌려 그린다(`boardFlipFor`, 2026-11-18) — 보는 쪽은 `bootBattle`이 실어 둔다
     this.board = boardDims(this.registry.get('boardSize') as Vec2 | undefined, this.registry.get('flip') === true);
     this.poses.restFacing = screenDir(1, this.board);
+    warmBoardFont();
     this.drawBoard();
     this.drawBuoys();
     this.drawWire();
@@ -2780,6 +2781,15 @@ function actOf(events: readonly BattleEvent[]): { by: UnitId; to: UnitId | null;
 /** 판 위 글자의 명조 묶음 — `style.css`의 `--serif`를 그대로 읽는다(몽골어는 키릴 명조가 앞에 선다). */
 function serifFont(): string {
   return getComputedStyle(document.documentElement).getPropertyValue('--serif').trim() || "'Song Myung', serif";
+}
+
+/**
+ * 판 위 글자(치명률 · 즉사 · 시간 HP)의 글꼴 조각을 판이 설 때 미리 받는다 — 캔버스는 그린 뒤 도착한 글꼴로 **다시 그리지 않아**,
+ * 조각이 늦으면 그 글자만 대체 글꼴로 남는다(DOM 글자는 저절로 바뀐다). 첫 글자는 정찰이 끝난 뒤라 그 전에 온다.
+ */
+function warmBoardFont(): void {
+  void document.fonts?.load(`bold 34px ${serifFont()}`, `+-0123456789${t('board.criticalRate', { n: 0 })}${t('board.instantKill')}`)
+    .catch(() => { /* 못 받으면 대체 글꼴로 그린다 */ });
 }
 
 /** 두 색을 채널별로 섞는다. WT 게이지가 회색 → 흰색으로 넘어가는 데 쓴다. */

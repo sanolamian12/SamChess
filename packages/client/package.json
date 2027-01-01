@@ -9,6 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/cinzel-decorative": "^5.3.1",
+    "@fontsource/nanum-brush-script": "^5.3.1",
+    "@fontsource/nanum-myeongjo": "^5.3.1",
+    "@fontsource/noto-serif-jp": "^5.3.2",
+    "@fontsource/noto-serif-sc": "^5.3.2",
+    "@fontsource/noto-serif-tc": "^5.3.2",
+    "@fontsource/pt-serif": "^5.3.1",
+    "@fontsource/song-myung": "^5.3.2",
     "@samchess/data": "*",
     "@samchess/meta": "*",
     "@samchess/rules": "*",

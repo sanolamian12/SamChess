@@ -29,6 +29,7 @@ import { DemoBattle } from './screens/DemoBattle.tsx';
 import { TutorialDemo } from './screens/TutorialDemo.tsx';
 import { ResultDemo } from './screens/ResultDemo.tsx';
 import { LoadingDemo } from './screens/LoadingDemo.tsx';
+import './fonts.ts';
 import './style.css';
 // 가로 모드 가안(2026-11-14) — `:root[data-orient="landscape"]` 아래에서만 걸린다. 세로 화면은 그대로다
 import './landscape.css';
