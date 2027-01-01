@@ -211,7 +211,7 @@ function renderView() {
     <div class="steps">
       <dl class="look">
         ${o.nation ? `<dt>나라</dt><dd>${esc(o.nation)}</dd>` : ""}
-        <dt>옷</dt><dd class="outfit">${esc(o.outfitKo)}</dd>
+        <dt>옷</dt><dd class="outfit">${esc(o.outfitKo)}</dd>${o.propKo ? `<dt>소품</dt><dd class="outfit">${esc(o.propKo)}</dd>` : ''}
         <dt>진영 색</dt><dd>${esc(o.color)} <span class="hint">(${esc(o.colorEn)})</span></dd>
         <dt>바탕</dt><dd><span class="bgc big" style="background:${o.bgCss}"></span> ${esc(o.bg)}${o.bgClash ? ' <span class="clash">⚠ 옷에 분홍 · 보라와 초록이 함께 들어 맞는 바탕이 없다 — 문장을 고쳐 달라고 한다</span>' : ""}</dd>
       </dl>

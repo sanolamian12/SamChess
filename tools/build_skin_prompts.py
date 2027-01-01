@@ -345,6 +345,28 @@ SKINS = {
                               "linen shirt, and a small shamrock on the chest",
                    "{COLOR} 양모 망토 · 큰 둥근 브로치 · 리넨 셔츠 · 가슴에 작은 세잎클로버"),
         },
+        # 든 것을 그 시대 것으로(2027-01-01 기획자 — 1640년대 영국 · 아일랜드에 죽간 · 붓 · 불진 · 활은 없다). 자세는 그대로,
+        # 손에 든 것만 바꾼다. 장총 셋은 장수마다 다른 총, 쏠 때 봉황 같은 짐승 기운 없이(황충의 공격 칸에 봉황이 날았다).
+        "props": {
+            **{n: ("붓 → 깃펜", "the writing brush he holds becomes a long white feather quill pen") for n in ("조식", "진림")},
+            **{n: ("죽간 → 가죽 장정 책", "the bamboo-slip scroll he holds becomes a thick leather-bound book") for n in ("서상", "진궁")},
+            **{n: ("불진 → 수발총 권총", "the horsehair whisk he holds becomes a 17th-century flintlock pistol with a wooden grip "
+                   "and brass fittings; in the attacking pose he fires it one-handed with a small muzzle flash and a puff of "
+                   "white smoke") for n in ("순욱", "장소", "허사", "정욱")},
+            "축융": ("창은 그대로 · 던지는 단창 → 수발총 권총", "she keeps her long spear, but the short throwing spear becomes a "
+                     "17th-century flintlock pistol with a wooden grip and brass fittings; in the attacking pose she fires the "
+                     "pistol with a small muzzle flash and a puff of white smoke"),
+            "주유": ("활 → 금장 장총", "the bow becomes an expensive-looking 17th-century musket, its long barrel and stock "
+                     "covered in engraved gold; in the attacking pose he aims it at the shoulder and fires with a small muzzle "
+                     "flash and a puff of white smoke — no quiver, no arrows"),
+            "하후연": ("활 → 나무 카빈", "the bow becomes a short 17th-century cavalry carbine with a plain wooden stock and a "
+                      "dark iron barrel; in the attacking pose he aims it at the shoulder and fires with a small muzzle flash "
+                      "and a puff of white smoke — no quiver, no arrows"),
+            "황충": ("활 → 조준경 달린 긴 저격 장총", "the bow becomes a very long 17th-century sniper musket with a long "
+                     "brass telescope sight on top of the barrel; in the attacking pose he aims through the sight and fires "
+                     "with a small muzzle flash and a puff of white smoke — no phoenix, no bird or animal spirit, no quiver, "
+                     "no arrows"),
+        },
         "heroes": {},
     },
     "전국세영걸": {
@@ -540,8 +562,14 @@ def outfit_of(skin: dict, o: dict) -> tuple[str, str, bool]:
     return en.format(COLOR=en_c), ko.format(COLOR=ko_c), False
 
 
-def prompt_of(skin: dict, outfit: str, bg: str) -> str:
-    return FRAME.format(HEAD=FRAME_MOTION_HEAD if skin.get("motion_from") else FRAME_HEAD, OUTFIT=outfit, COLORS=COLOR_RULE if skin.get("color_rule") else "", EVENT=skin["event"],
+def prompt_of(skin: dict, outfit: str, bg: str, prop: str | None = None) -> str:
+    """prop — 손에 든 것을 바꾸는 장수(갈래의 `props`): 「든 것은 그대로」를 빼고 바꿀 것을 옷 줄 뒤에 적는다"""
+    frame = FRAME
+    if prop:
+        frame = (frame.replace("coloring style, the weapon or item the character holds, ", "coloring style, ")
+                 .replace("{OUTFIT}\n", "{OUTFIT}\nAlso change the held item: " + prop.replace("{", "{{").replace("}", "}}")
+                          + ". Keep the hand and arm positions of every pose exactly the same.\n"))
+    return frame.format(HEAD=FRAME_MOTION_HEAD if skin.get("motion_from") else FRAME_HEAD, OUTFIT=outfit, COLORS=COLOR_RULE if skin.get("color_rule") else "", EVENT=skin["event"],
                         BG=BACKGROUNDS[bg]["line"])
 
 
@@ -678,6 +706,7 @@ def main() -> int:
     ap.add_argument("skin", nargs="?", default="한국삼국", choices=list(SKINS))
     ap.add_argument("--only", help="이 장수 이름만 참고 그림을 다시 굽는다")
     ap.add_argument("--no-ref", action="store_true", help="참고 그림을 다시 굽지 않는다")
+    ap.add_argument("--pick", nargs="+", metavar="이름", help="작업판에 이 장수만 싣는다(다시 받을 판). 'props'면 갈래의 props 전원")
     a = ap.parse_args()
 
     skin = SKINS[a.skin]
@@ -699,6 +728,9 @@ def main() -> int:
         print(f"⚠ 주인공인데 이 시즌 시대({era}번 시대) 명단에 없는 C · D: {sorted(hero_cd - cd)} — 개별 문장이 있어 그대로 그린다")
     # 그릴 사람만 판에 — 명단 밖 C · D는 안 그린다(이미 받은 그림 · 참고 그림은 지우지 않는다, 12-26)
     officers = [o for o in officers if o["grade"] in ALL_GRADES or o["name"] in cd or o["name"] in skin["heroes"]]
+    if a.pick:
+        pick = set(skin.get("props", {})) if a.pick == ["props"] else set(a.pick)
+        officers = [o for o in officers if o["name"] in pick]
 
     out = OUT_ROOT / a.skin
     for d in ("ref", "원본", "반영됨"):
@@ -725,7 +757,8 @@ def main() -> int:
         data.append({"name": o["name"], "en": o["nameI18n"]["en"], "grade": o["grade"], "faction": o["faction"],
                      "nation": skin.get("special_nation", {}).get(o["name"]) or nation_of(skin, o), "color": col_ko, "colorEn": col_en, "hero": hero,
                      "bg": BACKGROUNDS[bg]["ko"], "bgCss": BACKGROUNDS[bg]["css"], "bgClash": clash,
-                     "outfitKo": ko, "outfitEn": en, "face": o["name"] == skin.get("face"), "text": prompt_of(skin, en, bg)})
+                     "outfitKo": ko, "outfitEn": en, "face": o["name"] == skin.get("face"), "text": prompt_of(skin, en, bg, skin.get("props", {}).get(o["name"], (None, None))[1]),
+                     "propKo": skin.get("props", {}).get(o["name"], (None, None))[0]})
         if a.no_ref or (a.only and o["name"] != a.only):
             continue
         ref_image(o["id"], bg, o["name"], skin.get("motion_from")).save(out / "ref" / f"{o['name']}.png")
