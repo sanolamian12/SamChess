@@ -55,3 +55,9 @@ footer p { margin: 0; font-size: 1.2rem; }
   .top { column-gap: .6rem; row-gap: 0; padding-block: .5rem .3rem; }
   html { scroll-padding-top: 6.05rem; }
 }
+
+/* 호주 등급을 받기 전의 표시 — 색 · 모양은 법령의 상자 그대로(unrated.ts) */
+.ctc { display: flex; align-items: center; justify-content: center; margin: 0; aspect-ratio: 31 / 10; color: #1a1208; background: rgb(255 127 0); border: 2px solid #fff; border-radius: .5em; box-shadow: 0 0 0 4px #000; font: 700 1em/1 "Arial Narrow", "Roboto Condensed", Arial, sans-serif; white-space: nowrap; }
+.ctc.corner { position: fixed; z-index: 9; left: 14px; bottom: 14px; width: 10.5rem; font-size: .9rem; pointer-events: none; }
+footer { padding-bottom: 6rem; }
+footer .unrated { flex-basis: 100%; font-size: .95rem; }

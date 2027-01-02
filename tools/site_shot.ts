@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright';
+import { UNRATED } from '../packages/site/src/unrated.ts';
 import { MIN_SPEC_LANDSCAPE, MIN_SPEC_PORTRAIT } from './minSpec.ts';
 
 const DIST = join(import.meta.dirname, '../packages/site/dist');
@@ -22,7 +23,11 @@ const fileOf = (url: string): string | null => {
 const server = createServer((q, r) => {
   const f = fileOf(q.url ?? '/');
   if (!f) { r.writeHead(404).end(); return; }
-  r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f));
+  const body = readFileSync(f), type = TYPES[extname(f)] ?? 'application/octet-stream';
+  const range = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? ''); // 영상 건너뛰기는 나눠 받기가 있어야 된다
+  if (!range) { r.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes' }).end(body); return; }
+  const from = Number(range[1]), to = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+  r.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${body.length}` }).end(body.subarray(from, to + 1));
 });
 await new Promise<void>((ok) => { server.listen(0, '127.0.0.1', ok); });
 const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -51,6 +56,9 @@ try {
       r.broken.forEach((s) => bad.push(`${at} 그림이 없다: ${s}`));
       r.links.filter((h) => h.startsWith(base) && !fileOf(h)).forEach((h) => bad.push(`${at} 끊긴 링크: ${h}`));
       if (r.hero && r.hero.includes('wide') !== viewport.width >= viewport.height) bad.push(`${at} 첫 그림의 방향이 화면과 다르다: ${r.hero}`);
+      // 호주 등급 전 표시 — 왼쪽 아래에 보이고, 글이 상자 안에 든다
+      const ctc = await p.evaluate(() => { const c = document.querySelector<HTMLElement>('.ctc.corner'); if (!c) return null; const r = c.getBoundingClientRect(); return { left: r.left, gap: innerHeight - r.bottom, fits: c.scrollWidth <= c.clientWidth }; });
+      if (UNRATED && (!ctc || ctc.left > 30 || ctc.gap > 30 || ctc.gap < 0 || !ctc.fits)) bad.push(`${at} 등급 전 표시가 제자리에 없다: ${JSON.stringify(ctc)}`);
       // 만져 본다 — 기물 · 장수 · 도시 하늘 · 영상
       if (!pg) {
         const before = await p.locator('.name b').innerText(), moves = await p.locator('.board .m').count();
@@ -75,6 +83,16 @@ try {
         if (await p.locator('.city').getAttribute('data-band') !== 'night') bad.push(`${at} 도시의 하늘이 안 바뀐다`);
         await p.locator('.film video').scrollIntoViewIfNeeded();
         await p.waitForFunction(() => document.querySelector<HTMLVideoElement>('.film video')!.currentTime > .2, null, { timeout: 8000 }).catch(() => bad.push(`${at} 전투 영상이 안 돈다`));
+        if (UNRATED) {
+          const film = (q: string) => p.evaluate((s) => { const c = document.querySelector<HTMLElement>(`.screen ${s}`)!, r = c.getBoundingClientRect(); return { on: getComputedStyle(c).visibility === 'visible', h: r.height, share: r.height / document.querySelector('.film video')!.clientHeight, fits: c.scrollWidth <= c.clientWidth && r.width <= document.querySelector('.film video')!.clientWidth }; }, q);
+          const seek = (t: number) => p.evaluate((x) => new Promise<void>((ok) => { const v = document.querySelector<HTMLVideoElement>('.film video')!; v.pause(); v.addEventListener('seeked', () => setTimeout(ok, 60), { once: true }); v.currentTime = x; }), t);
+          await seek(1); const open = await film('.opening');
+          await p.locator('.film').screenshot({ path: join(out, `${size}_${l}_film_open.png`) });
+          await seek(10); const tick = await film('.ticker'), gone = !(await film('.opening')).on;
+          await p.locator('.film').screenshot({ path: join(out, `${size}_${l}_film_tick.png`) });
+          if (!open.on || open.share < .15 || !open.fits) bad.push(`${at} 영상 처음의 등급 표시: ${JSON.stringify(open)}`);
+          if (!tick.on || tick.share < .05 || tick.h < 32 || !tick.fits || !gone) bad.push(`${at} 영상의 등급 띠: ${JSON.stringify({ ...tick, gone })}`);
+        }
         // 머리는 내려도 따라오고, 그때는 비치지 않는다. 내려받기는 아직 꺼 둔다
         await p.evaluate(() => scrollTo({ top: 2400, behavior: 'instant' }));
         await p.waitForTimeout(400);

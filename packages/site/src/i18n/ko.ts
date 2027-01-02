@@ -1,5 +1,5 @@
 export const ko = {
-  nav: { battle: '전투', officers: '장수', city: '도시', stories: '이야기', pricing: '상품과 가격', language: '언어', home: '첫 화면', contact: '문의' },
+  nav: { battle: '전투', officers: '장수', city: '도시', stories: '이야기', pricing: '상품과 가격', language: '언어', home: '첫 화면', contact: '문의', unrated: '호주에서 아직 등급분류를 받지 않은 게임입니다. 「Check the Classification」은 출시 전에 등급을 확인하라는 호주의 표시입니다.' },
   home: {
     call: '천하를 제패할 다음 한 수,\n당신 차례입니다.',
     lead: '삼국지 장수 {n}명을 모아 체스처럼 겨루는 전술 대전',

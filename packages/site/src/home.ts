@@ -20,6 +20,9 @@ pieceButtons.forEach((b) => b.addEventListener('click', () => {
 
 // 전투 영상 — 보일 때만 받고, 보일 때만 돈다. 사람이 멈추면 다시 켜지 않는다
 const video = $<HTMLVideoElement>('.film video'), toggle = $<HTMLButtonElement>('.film button');
+// 호주 등급 전 표시 — 영상의 처음 몇 초는 크게(unrated.ts). 시각은 띄엄띄엄 오므로 조금 더 둔다
+const screen = $<HTMLElement>('.screen'), mark = () => screen.classList.toggle('open', video.currentTime < Number(screen.dataset.ctcOpen) + .2);
+for (const e of ['playing', 'timeupdate', 'seeked']) video.addEventListener(e, mark);
 let held = still;
 const label = (): void => { toggle.textContent = toggle.dataset[video.paused ? 'resume' : 'pause']!; };
 const play = (): void => { if (!video.src) video.src = video.dataset['src']!; video.play().catch(() => label()); };

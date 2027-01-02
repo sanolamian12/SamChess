@@ -4,6 +4,7 @@ import '@fontsource/nanum-brush-script/400.css';
 import '../../home.css';
 import { COLLECTIONS, OFFICERS, PIECES, UNIQUE_SKILLS } from '@samchess/data';
 import show from '../../show.json';
+import { CTC, CTC_OPEN, UNRATED } from '../../unrated.ts';
 import Page from '../../layouts/Page.astro';
 import { fill, langInfo, langPaths, type Lang } from '../../i18n/index.ts';
 export const getStaticPaths = langPaths;
@@ -50,7 +51,10 @@ const words = [title.split(' ')[0]!, title.split(' ').slice(1).join(' ')].filter
     <div class="in">
       <div class="say"><h2>{t.battle.title}</h2><p>{t.battle.body}</p></div>
       <figure class="film">
+        <div class="screen" data-ctc-open={CTC_OPEN}>
         <video muted loop playsinline preload="none" poster={`/video/battle-${lang}.webp`} data-src={`/video/battle-${lang}.mp4`} aria-label={t.battle.video}></video>
+        {UNRATED && <><p class="ctc opening" lang="en">{CTC}</p><p class="ctc ticker" lang="en" aria-hidden="true">{CTC}</p></>}
+        </div>
         <figcaption>{t.battle.video}<button type="button" data-pause={t.battle.pause} data-resume={t.battle.resume}>{t.battle.resume}</button></figcaption>
       </figure>
       <div class="try">
