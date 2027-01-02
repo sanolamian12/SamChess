@@ -15,7 +15,7 @@ import test, { describe, it } from 'node:test';
 import { ECONOMY, OFFICERS } from '@samchess/data';
 import {
   addCard, buyGacha, canPullGacha, createProfile, drawGacha, gachaDeckBase, gachaPullCost, poolSeatsFree,
-  gachaSlotsPerOfficer, migrateProfile, shuffledGachaDeck,
+  GACHA_GRADES, gachaOdds, gachaSlotsPerOfficer, migrateProfile, shuffledGachaDeck,
 } from '../src/index.ts';
 import type { PlayerProfile } from '../src/index.ts';
 
@@ -212,4 +212,48 @@ test('gachaPool이 망가졌으면 없는 것으로 — 다음 가챠가 새로 
   for (const bad of [{ seed: 1.5, drawn: 0 }, { seed: 1, drawn: -1 }, { seed: '1', drawn: 0 }, 'x']) {
     assert.equal(migrateProfile(JSON.parse(JSON.stringify({ ...base, gachaPool: bad })))?.gachaPool, undefined, JSON.stringify(bad));
   }
+});
+
+describe('지금의 모집 확률', () => {
+  it('처음 값은 홈페이지 「모집 확률」과 같다', async () => {
+    // 홈페이지는 타입 검사 밖이라 주소로 부른다
+    const site = await import(new URL('../../site/src/odds.ts', import.meta.url).href) as
+      { total: number; slots: number; pool: { id: string; grade: string }[]; pct: (cards: number, digits: number) => string };
+    const now = gachaOdds(profile());
+    assert.equal(now.left, site.total);
+    assert.equal(now.slots, site.slots);
+    assert.deepEqual(now.officers.map((o) => o.officer), site.pool.map((o) => o.id));
+    for (const o of now.officers) assert.equal(`${(o.rate * 100).toFixed(4)}%`, site.pct(site.slots, 4));
+    for (const g of now.grades) {
+      const n = site.pool.filter((o) => o.grade === g.grade).length;
+      assert.equal(g.officers, n);
+      assert.equal(`${(g.rate * 100).toFixed(4)}%`, site.pct(n * site.slots, 4));
+    }
+  });
+
+  it('뽑은 만큼 줄고, 합은 언제나 남은 전체 · 100%', () => {
+    const r = drawGacha(profile(), 5_000, 42);
+    const now = gachaOdds(r.profile);
+    assert.equal(now.left, 20_200);
+    for (const o of now.officers) {
+      const left = 200 - r.drawn.filter((id) => id === o.officer).length;
+      assert.deepEqual([o.left, o.rate], [left, left / 20_200], o.officer);
+    }
+    assert.deepEqual(now.grades.map((g) => g.grade), [...GACHA_GRADES]);
+    for (const rows of [now.grades, now.officers]) {
+      assert.equal(rows.reduce((a, x) => a + x.left, 0), now.left);
+      assert.ok(Math.abs(rows.reduce((a, x) => a + x.rate, 0) - 1) < 1e-9);
+    }
+  });
+
+  it('다 뽑았으면 전부 0 — 나누기 0이 안 된다', () => {
+    const now = gachaOdds({ ...profile(), gachaPool: { seed: 3, drawn: gachaDeckBase().length } });
+    assert.equal(now.left, 0);
+    assert.ok(now.officers.every((o) => o.left === 0 && o.rate === 0) && now.grades.every((g) => g.rate === 0));
+  });
+
+  it('시드를 안 싣는다', () => {
+    const p = drawGacha(profile(), 1, 987_654_321).profile;
+    assert.ok(!JSON.stringify(gachaOdds(p)).includes('987654321'));
+  });
 });

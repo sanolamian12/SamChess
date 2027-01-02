@@ -11,7 +11,7 @@ import type {
 import type { RankBoard, ReasonParams } from '@samchess/meta';
 import { RANK_BOARDS, SEASON_TUNING, maintenanceGate } from '@samchess/meta';
 import { maintenanceNotice, outagesNow } from './maintenance.ts';
-import { LADDER_KINDS, RECORD_FILTERS, SIEGE_TABS, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
+import { LADDER_KINDS, RECORD_FILTERS, SIEGE_TABS, gachaOdds, isGachaPullKind, isSurplusGrade, isTutorialId, replayTutorial } from '@samchess/meta';
 import type { LadderKind, RecordFilter, SiegeTab } from '@samchess/meta';
 import { officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
@@ -61,6 +61,8 @@ import {
   cancelWarAction, declareWarAction, getWarAction, listFieldTargetsAction, openWarRoomAction, pingAction, replyWarAction,
 } from './war.ts';
 
+import { hideGachaSeed } from './hideSeed.ts';
+
 /**
  * 규칙의 거절을 응답 몸으로 — **코드 · 값까지 싣는다** (2026-11-20). 예전에는 문장(`error`)만 실어, 번역 문구가 있어도
  * 화면이 열 언어 전부에서 한국어를 띄웠다. 받는 쪽은 클라이언트 `meta/city.ts`의 `post()`.
@@ -69,6 +71,8 @@ const refusal = (r: { reason: string; code?: string | undefined; params?: Reason
   ({ error: r.reason, ...(r.code ? { code: r.code } : {}), ...(r.params ? { params: r.params } : {}) });
 
 export function registerRoutes(app: FastifyInstance): void {
+  // 모집 시드(`gachaPool`)는 어느 응답에도 안 실린다(2027-01-02, `hideSeed.ts`)
+  hideGachaSeed(app);
   // 정지된 계정 → 403 account_banned (`verifyToken`이 던진다, `ban.ts`)
   registerBanReply(app);
 
@@ -653,6 +657,14 @@ export function registerRoutes(app: FastifyInstance): void {
     const r = await pullGacha(user.uid, b.kind, randomInt(1, 2 ** 31 - 1));
     if (!r.ok) return reply.code(r.status).send(refusal(r));
     return { profile: r.profile, drawn: r.drawn, fates: r.fates, exhausted: r.exhausted };
+  });
+
+  /** 지금의 모집 확률 — 장수마다 남은 카드와 확률 · 등급 합계 (2027-01-02). 기기에는 시드가 없어 서버가 낸다 */
+  app.get('/market/odds', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const profile = await getProfile(user.uid);
+    return profile ? gachaOdds(profile) : reply.code(404).send({ error: 'no profile' });
   });
 
   /**

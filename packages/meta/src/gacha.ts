@@ -96,6 +96,44 @@ export function drawGacha(profile: PlayerProfile, count: number, newSeed: number
   return { profile: next, drawn, exhausted: take < count };
 }
 
+// ── 지금의 확률 (2027-01-02, 수익 모델 ⑨) ──────────────────────
+
+/** `rate`는 0 ~ 1 — 다음 한 장이 여기서 나올 확률(남은 카드 ÷ 남은 카드 전체) */
+export interface GachaOddsRow { left: number; rate: number }
+export interface GachaOdds {
+  /** 남은 카드 전체 */
+  left: number;
+  /** 장수 한 명의 처음 카드 수 */
+  slots: number;
+  /** 센 등급부터(`GACHA_GRADES`) */
+  grades: (GachaOddsRow & { grade: string; officers: number })[];
+  /** 모집에 나오는 장수 전부 — 카드가 다 나온 장수도 0으로 남는다 */
+  officers: (GachaOddsRow & { officer: OfficerId })[];
+}
+
+/**
+ * 이 계정의 지금 모집 확률. 아직 모집한 적이 없으면 처음 값이다(홈페이지 「모집 확률」과 같다).
+ * **시드도 순서도 안 싣는다** — 이미 뽑은 카드를 센 수뿐이라 다음 카드를 셈할 수 없다.
+ */
+export function gachaOdds(profile: PlayerProfile): GachaOdds {
+  const slots = gachaSlotsPerOfficer();
+  const pool = OFFICERS.filter((o) => GACHA_GRADES.includes(o.grade));
+  const leftOf = new Map<string, number>(pool.map((o) => [o.id, slots]));
+  const gp = profile.gachaPool;
+  if (gp) for (const id of shuffledGachaDeck(gp.seed).slice(0, gp.drawn)) leftOf.set(id, leftOf.get(id)! - 1);
+
+  const left = [...leftOf.values()].reduce((a, b) => a + b, 0);
+  const row = (n: number): GachaOddsRow => ({ left: n, rate: left > 0 ? n / left : 0 });
+  return {
+    left, slots,
+    grades: GACHA_GRADES.map((grade) => {
+      const of = pool.filter((o) => o.grade === grade);
+      return { grade, officers: of.length, ...row(of.reduce((a, o) => a + leftOf.get(o.id)!, 0)) };
+    }),
+    officers: pool.map((o) => ({ officer: o.id as OfficerId, ...row(leftOf.get(o.id)!) })),
+  };
+}
+
 // ── 골드 구매 (상점 UI, 트랙 9) ────────────────────────────────
 
 /**

@@ -14,8 +14,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { SORTIE_TUTORIALS, createProfile } from '@samchess/meta';
+import type { GachaOdds } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
-import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import type { AdminGachaResponse } from '../packages/server-api/src/admin/types.ts';
 import { adminSession, cleanupUsers, makeAdmin, makeUser } from './adminLook.ts';
 
@@ -42,6 +43,7 @@ try {
       method: 'POST', headers: { Authorization: `Bearer ${u.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }),
     });
     assert.equal(r.status, 200, `가챠 ${r.status} ${await r.clone().text()}`);
+    assert.ok(!(await r.clone().text()).includes('gachaPool'), '모집 응답에 시드가 실렸다');
     return ((await r.json()) as { drawn: string[] }).drawn;
   };
 
@@ -67,6 +69,17 @@ try {
   assert.equal(p3.drawn, 2 + p2.multiCount);
   assert.equal(Object.values(p3.drawnByGrade).reduce((a, b) => a + b, 0), p3.drawn, '등급별 합이 뽑은 수와 다르다');
   ok(`${p2.multiCount}연 = 관리자가 본 범위 · 뽑은 수 ${p3.drawn} · 등급별 합 일치`);
+
+  // 기기로는 시드가 안 나간다 — 받기도, 시드 없이 올린 저장의 답도(2027-01-02, `hideSeed.ts`). 저장된 것은 그대로다
+  const H = { Authorization: `Bearer ${u.token}`, 'Content-Type': 'application/json' };
+  const mine = await (await fetch(`${GAME_API}/profile`, { headers: H })).text();
+  const put = await (await fetch(`${GAME_API}/profile`, { method: 'PUT', headers: H, body: mine })).text();
+  for (const text of [mine, put]) assert.ok(text.includes('cityName') && !text.includes('gachaPool'), '계정 응답에 시드가 실렸다');
+  assert.equal((await getProfile(u.uid))!.gachaPool?.drawn, p3.drawn, '저장된 배열이 지워졌다');
+  assert.deepEqual((await peek()).slots, p3.slots, '배열이 새로 섞였다');
+  const odds = (await (await fetch(`${GAME_API}/market/odds`, { headers: H })).json()) as GachaOdds;
+  assert.equal(odds.left, p3.total - p3.drawn);
+  ok(`시드는 기기로 안 나가고 저장은 그대로 · 지금의 확률은 남은 ${odds.left}장 기준`);
 
   const last = await peek(p3.pages);
   assert.equal(last.page, p3.pages);
