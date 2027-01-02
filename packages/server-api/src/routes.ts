@@ -16,6 +16,7 @@ import type { LadderKind, RecordFilter, SiegeTab } from '@samchess/meta';
 import { officerById } from '@samchess/data';
 import type { BuildingId } from '@samchess/data';
 import { verifyToken } from './auth.ts';
+import { eraseOwnAccount } from './accountErase.ts';
 import { registerBanReply } from './ban.ts';
 import { verifyInternalSecret } from './internalAuth.ts';
 import {
@@ -886,6 +887,18 @@ export function registerRoutes(app: FastifyInstance): void {
 
     await deleteProfile(user.uid);
     return { ok: true };
+  });
+
+  /**
+   * 계정 삭제 (2027-01-02 기획자) — 로그인 계정째 지운다. 지우는 것은 **토큰의 계정**뿐이다(본문으로 누구인지 안 받는다).
+   * 본문 `{ confirm }` = 그 계정의 이메일. 지금 지울 수 없으면 409 + 까닭(`accountErase.ts`)
+   */
+  app.post('/account/delete', async (req, reply) => {
+    const user = await verifyToken(req.headers.authorization);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const confirm = (req.body as { confirm?: unknown } | null)?.confirm;
+    const r = await eraseOwnAccount(user.uid, typeof confirm === 'string' ? confirm : '');
+    return r.ok ? { ok: true } : reply.code(r.status).send({ error: r.reason, code: r.code });
   });
 
   /**

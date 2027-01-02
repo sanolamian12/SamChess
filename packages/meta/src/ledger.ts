@@ -143,6 +143,8 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 계정 — 저장은 서버 소유 칸을 버린다(`guardServerOwned`). 새 계정은 따로 본다(`creationViolations`)
   'PUT /profile': [],
   'DELETE /profile': [],
+  // 계정째 지운다(2027-01-02, `accountErase.ts`) — 장부도 함께 사라진다
+  'POST /account/delete': [],
   // 핑 — 녹봉 매일 금화 우편의 날을 적는다(2026-12-20, `stipendMail.ts`). 금화는 우편 받기에서 늘어 여기는 못 늘린다.
   // 닫힌 시즌의 못 받은 유료 칸도 우편으로 간다(2026-12-26, `passCloseMail.ts`)
   'POST /presence': [],

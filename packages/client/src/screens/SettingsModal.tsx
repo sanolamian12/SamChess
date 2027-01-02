@@ -114,13 +114,15 @@ function useSteadyBoxes(): React.RefObject<HTMLDivElement | null> {
   return ref;
 }
 
-export function SettingsModal({ signedIn, onClose, onCredits, onLogout }: {
+export function SettingsModal({ signedIn, onClose, onCredits, onLogout, onDelete }: {
   signedIn: string | null;
   onClose: () => void;
   /** [크레딧 보기] — 이 팝업을 접고 크레딧을 덮는다 (2026-12-17). 전투 화면은 안 넘긴다(단추가 없다) */
   onCredits?: (() => void) | undefined;
   /** [로그아웃] — 메인에서 연 설정에만 있다(2026-11-18 기획자 — 메인 바닥의 단추를 옮겨 왔다). 확인 팝업은 메인이 띄운다 */
   onLogout?: (() => void) | undefined;
+  /** [계정 삭제] — [로그아웃] 옆 (2027-01-02 기획자). 이 팝업을 접고 삭제 팝업(`AccountDeleteModal`)을 띄운다 */
+  onDelete?: (() => void) | undefined;
 }): React.JSX.Element {
   const lang = useLang();
   const dub = useDubLang();
@@ -156,9 +158,12 @@ export function SettingsModal({ signedIn, onClose, onCredits, onLogout }: {
         </div>
         {/* [로그아웃] — 노란(금빛) 두루마리, [닫기]와 같은 크기 */}
         {onLogout && (
-          <button className="btn wide set-logout" data-action="logout" onClick={onLogout}>
-            <GameIcon name="mk-logout" label={t('main.logout')} text />
-          </button>
+          <div className="set-acct">
+            <button className="btn wide set-logout" data-action="logout" onClick={onLogout}>
+              <GameIcon name="mk-logout" label={t('main.logout')} text />
+            </button>
+            {onDelete && <button className="btn wide set-delete" data-action="accountDelete" onClick={onDelete}>{t('erase.title')}</button>}
+          </div>
         )}
         </section>
 

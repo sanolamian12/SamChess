@@ -78,6 +78,9 @@ export type AdminAuditAction =
 /** 거르기의 묶음 — 서버가 `adjust`를 `adjust.*`로 넓힌다 */
 export type AdminAuditActionGroup = AdminAuditAction extends infer A ? (A extends `${infer G}.${string}` ? G : never) : never;
 
+/** 감사 로그의 자격 — 역할 둘에 `self`(게임 안에서 본인이 지운 계정, 2027-01-02. 그 줄의 `adminEmail`은 `(본인)`) */
+export type AuditRole = AdminRole | 'self';
+
 /** 관리자 API를 부른 사람 — 역할은 `admin` · `cs`(2026-10-21c) */
 export interface AdminUser {
   uid: string;
@@ -491,7 +494,7 @@ export interface AuditQuery {
   /** `ban` · `adjust.gold`처럼 하나, 또는 `adjust` · `resolve`처럼 묶음 */
   action?: AdminAuditAction | AdminAuditActionGroup;
   /** 그 자격으로 한 것만 */
-  role?: AdminRole;
+  role?: AuditRole;
   /** ISO 꼴(`2026-10-21T00:00:00.000Z`)만 — `from` 이상 `to` 미만 */
   from?: string;
   to?: string;
@@ -509,7 +512,7 @@ export interface AuditRow {
   at: string;
   adminEmail: string;
   /** 그때의 자격 — 역할 나누기(2026-10-21c) 전의 줄은 전부 `admin` */
-  adminRole: AdminRole;
+  adminRole: AuditRole;
   targetUid: string | null;
   targetCity: string | null;
   /** DB 칸은 `text`라 이 화면보다 새 서버가 적은 이름이 올 수도 있다 — 화면은 모르는 이름이면 원문을 띄운다 */
@@ -793,7 +796,8 @@ export interface MarketUnitsResponse {
  * `POST /admin/users/:uid/delete` — 본문 `{ reason, confirm }`, 권한 `delete`(관리자만). `confirm`은 그 계정의 **이메일 그대로**
  * (이메일이 없는 계정은 uid) — 잘못 누른 단추 하나로 계정이 사라지지 않게 서버가 다시 본다.
  * `auth.users` 줄을 지우고(계정의 표는 전부 `on delete cascade` · `set null`) 감사 로그 `account.delete`를 **같은 트랜잭션**에 적는다 —
- * `before`에 지우기 전 계정 전체(`{ email, createdAt, profile }`)가 남아 손으로 되살릴 근거가 된다. 관리자 · CS · 자기 계정은 400.
+ * `before`에 지우기 전 계정 전체(`{ email, createdAt, profile }`)가 남아 손으로 되살릴 근거가 된다. **90일 뒤 비운다**(2027-01-02, `accountErase.ts`) —
+ * 줄은 남고 `before`와 `params.email`이 사라지며 `params.purgedAt`(ISO)이 선다. 관리자 · CS · 자기 계정은 400.
  */
 export interface DeleteAccountResponse {
   auditId: number;

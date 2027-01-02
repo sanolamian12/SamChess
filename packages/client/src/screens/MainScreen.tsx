@@ -439,6 +439,7 @@ export function MainScreen({ profile, onChange, onGo, onBuilding, onRanking, onF
       className={(pan?.to ?? at) === 'field' ? 'scr-main scr-field' : 'scr-main'}
       account={currentSession()?.email ?? null}
       onLogout={() => setAskLogout(true)}
+      erase={{ profile, onDeleted: onReset }}
       headLeft={
         <button className="head-tool head-credits" data-action="creditsOpen" aria-label={t('title.credits')} title={t('title.credits')} onClick={() => setCredits(true)}>
           <span className="head-credits-glow" aria-hidden="true"><img src="icons/credits.png" alt="" /></span>

@@ -79,6 +79,11 @@ export const ADJUST_BATCH_MAX = 50;
  * 남길 것만 빼고 한 번에 지운다. 더 많으면 화면이 이 크기로 나눠 보낸다. 리터럴(화면이 `satisfies DeleteBatchMax`로 묶는다)
  */
 export const DELETE_BATCH_MAX = 200;
+/**
+ * 지운 계정의 사본(감사 로그의 계정 내용 · 이메일)을 두는 날 (2027-01-02 기획자). 개인정보 처리방침(`packages/site/src/legal.ts`의 `purge`)의 약속이라
+ * 둘이 같아야 한다 — 회귀가 견준다(`server-api/test/accountErase.test.ts`). 비우는 자리는 `server-api/src/accountErase.ts`
+ */
+export const ERASED_COPY_DAYS = 90;
 /** 일괄 삭제의 확인 글자 — 지울 수를 그대로 적게 한다(잘못 누른 단추 하나로 수백 계정이 사라지지 않게). 화면 · 서버가 같은 꼴 */
 export const deleteBatchConfirm = (count: number): string => `삭제 ${count}`;
 

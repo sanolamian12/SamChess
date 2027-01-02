@@ -27,7 +27,7 @@ import {
 import type { Adjustment, CsUsage, DefenseResult, MailDraft, MailReward, MailText, PlayerProfile } from '@samchess/meta';
 import { replayable } from '@samchess/rules';
 import type {
-  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPassStatus, AdminPayments, AdminSeason, AdminSeasonResponse, AdminStipendStatus, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
+  AdminAnomaly, AdminAuditAction, AdminDefenseResponse, AdminPaymentRow, AdminPassStatus, AdminPayments, AdminSeason, AdminSeasonResponse, AdminStipendStatus, PayProviderId, ProductKind, AdminMaintenanceList, AdminMaintenanceRow, MaintenanceResponse, AdminDefenseRow, AdminGrantCheck, AdminLedgerRow, AdminMarketUnit, AdminMail, AdminRole, AnomalyKind, AnomalyListResponse, AnomalyStatus, LedgerScope, DefenseSide, AdminUser, AuditRole, AuditRow, CsLimitError, MailAudience, RoleForbiddenError, MailStatus, Stats, Trend, UserDetail, UserRow,
 } from './types.ts';
 
 /** 시험 계정 — 스모크 · 확인 도구가 만드는 주소. 목록에서 가려 보이게 표시만 한다 */
@@ -581,7 +581,7 @@ export interface AuditFilter {
   /** `ban` · `adjust.gold`처럼 하나, 또는 `adjust` · `resolve`처럼 묶음(그 아래 전부) */
   action?: string;
   /** 그 자격으로 한 것만 */
-  role?: AdminRole;
+  role?: AuditRole;
   /** ISO — `from` 이상 `to` 미만 */
   from?: string;
   to?: string;
@@ -592,7 +592,7 @@ export interface AuditFilter {
 /** 최신부터. `beforeId`를 주면 그보다 오래된 것(다음 쪽) */
 export async function listAudit(opts: AuditFilter): Promise<AuditRow[]> {
   const r = await pool.query<{
-    id: string; at: Date; admin_email: string; admin_role: AdminRole; target_uid: string | null; city: string | null;
+    id: string; at: Date; admin_email: string; admin_role: AuditRole; target_uid: string | null; city: string | null;
     // 적는 길이 `insertAudit()` 하나이고 그 인자가 `AdminAuditAction`이라 그대로 믿는다(`admin_role`과 같은 결)
     action: AdminAuditAction; params: unknown; reason: string; before: unknown; after: unknown;
   }>(
@@ -1180,6 +1180,7 @@ export type DeleteResult = { ok: true; auditId: number; email: string | null } |
 /**
  * **계정을 지운다** — `auth.users` 한 줄을 지우면 계정의 표가 전부 따라간다(`on delete cascade`, 방어 기록의 공격자 · 260명 달성은 `set null`).
  * 감사 로그는 **같은 트랜잭션**이고 `target_uid`에 외래 키가 없어 지운 뒤에도 남는다 — `before`에 지우기 전 계정 전체를 싣는다.
+ * 그 사본은 90일 뒤 비운다(`accountErase.ts`의 `purgeErasedCopies`) — 줄은 남는다. 본인이 게임 안에서 지우는 길은 `eraseOwnAccount`.
  * 정지(`banTx`)처럼 `auth.users`를 SQL로 직접 다룬다(REST로 지우면 감사 로그와 한 트랜잭션이 못 된다).
  * `confirm`은 이메일(없으면 uid)과 같아야 한다 — 화면이 이미 묻지만 서버가 다시 본다.
  * 일괄 삭제(`{ testOnly: true }`, 2026-11-23)는 확인 글자를 요청 하나에 한 번 받는 대신 **시험 계정(`isTestEmail`)만** 지운다.

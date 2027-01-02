@@ -13,6 +13,7 @@ import { payProblems } from './pay/config.ts';
 import { startLateAudTimer } from './pay/lateAud.ts';
 import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
+import { startPurgeTimer } from './accountErase.ts';
 import { startAnomalyTimer } from './anomaly.ts';
 import { attachTraffic, registerHealth } from './health.ts';
 import { attachOverload, currentLoad } from './overload.ts';
@@ -82,6 +83,8 @@ app.listen({ port: PORT, host: '0.0.0.0' }).then(() => {
   }
   // 이상 징후 점검 — 1시간마다(2026-11-12, `anomaly.ts`). 여러 대가 떠도 DB 잠금으로 한 번만 돈다. 버거우면 계정 묶음 사이에 기다린다
   startAnomalyTimer(() => currentLoad() > 0);
+  // 지운 지 90일이 지난 계정의 사본 비우기 — 1시간마다(2027-01-02, `accountErase.ts`). 개인정보 처리방침의 약속이다
+  startPurgeTimer();
   // 지급할 때 아직 없던 AUD 정산액 — 5분마다(2026-12-26, `pay/lateAud.ts`)
   startLateAudTimer(() => currentLoad() > 0);
 });

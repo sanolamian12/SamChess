@@ -282,7 +282,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
 
   /**
    * `?target=uid`면 그 계정 것만. `?before=id`로 다음 쪽. 거르기: `?admin=`(관리자 이메일, 정확히 같은 것) · `?action=`(`ban` · `adjust.gold`
-   * 하나, 또는 `adjust` · `resolve` 묶음) · `?role=admin|cs`(그 자격으로 한 것) · `?from=` · `?to=`(ISO, from 이상 to 미만). CS도 전부 본다
+   * 하나, 또는 `adjust` · `resolve` 묶음) · `?role=admin|cs|self`(그 자격으로 한 것 — `self`는 본인이 지운 계정) · `?from=` · `?to=`(ISO, from 이상 to 미만). CS도 전부 본다
    */
   app.get('/admin/audit', async (req, reply) => {
     if (!await requireAdmin(req, reply, 'view')) return;
@@ -297,7 +297,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     const to = query['to'] || undefined;
     for (const t of [from, to]) if (t !== undefined && (!ISO_TIME.test(t) || Number.isNaN(Date.parse(t)))) return reply.code(400).send({ error: 'invalid from/to' });
     const role = query['role'] || undefined;
-    if (role !== undefined && !isAdminRole(role)) return reply.code(400).send({ error: 'invalid role' });
+    if (role !== undefined && role !== 'self' && !isAdminRole(role)) return reply.code(400).send({ error: 'invalid role' });
     const admin = query['admin']?.trim() || undefined;
     const rows: AuditRow[] = await listAudit({
       ...(target ? { targetUid: target } : {}), limit: clampInt(query['limit'], 50, 200), ...(before ? { beforeId: before } : {}),

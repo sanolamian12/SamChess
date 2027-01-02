@@ -42,10 +42,10 @@ export async function setTxId(orderId: string, txId: string): Promise<void> {
   await pool.query(`update payment_orders set provider_tx_id = $2 where order_id = $1 and provider_tx_id is null`, [orderId, txId]);
 }
 
-/** 이 계정이 지난 `minutes`분 안에 연(아직 안 끝난) 같은 종류의 주문들 — 한 번만 사는 상품의 결제창 둘 열기를 막는다(`openOrders.ts`) */
-export async function openOrders(uid: string, kind: string, minutes: number): Promise<OrderRow[]> {
+/** 이 계정이 지난 `minutes`분 안에 연(아직 안 끝난) 같은 종류의 주문들(`kind`가 `null`이면 전부 — 계정 삭제) — 한 번만 사는 상품의 결제창 둘 열기를 막는다(`openOrders.ts`) */
+export async function openOrders(uid: string, kind: string | null, minutes: number): Promise<OrderRow[]> {
   const r = await pool.query<OrderRow>(
-    `select ${COLS} from payment_orders where uid = $1 and kind = $2 and status = 'created'
+    `select ${COLS} from payment_orders where uid = $1 and ($2::text is null or kind = $2) and status = 'created'
        and created_at > now() - make_interval(mins => $3) order by created_at`, [uid, kind, minutes]);
   return r.rows;
 }

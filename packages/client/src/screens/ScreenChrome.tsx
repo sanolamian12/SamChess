@@ -31,6 +31,8 @@ import { createPortal } from 'react-dom';
 import { backdropStyle } from './backdrop.ts';
 import { driftTransform, DRIFT_MS } from './backdropMotion.ts';
 import { useBackdropDrift } from './useBackdropDrift.ts';
+import type { PlayerProfile } from '@samchess/meta';
+import { AccountDeleteModal } from './AccountDeleteModal.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
 import { useHeadTools } from './HeadTools.tsx';
 import { t } from '../i18n/index.ts';
@@ -46,7 +48,7 @@ export function CreditsLayer({ onClose }: { onClose: () => void }): React.JSX.El
   );
 }
 
-export function ScreenChrome({ backdrop, className, account, artOverlay, headLeft, onLogout, children }: {
+export function ScreenChrome({ backdrop, className, account, artOverlay, headLeft, onLogout, erase, children }: {
   /** `backgrounds/…png`. 없으면(에셋 미수신) 바탕색만 남는다 */
   backdrop: string;
   className: string;
@@ -61,10 +63,14 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, headLef
   headLeft?: React.ReactNode;
   /** 넘기면 환경설정에 [로그아웃]이 선다 — 메인만 넘긴다(2026-11-18 기획자). 설정을 닫고 부른다 */
   onLogout?: (() => void) | undefined;
+  /** 넘기면 환경설정에 [계정 삭제]가 선다 — [로그아웃]이 서는 화면(메인 · 간판)과 같다 (2027-01-02 기획자) */
+  erase?: { profile: PlayerProfile | null; onDeleted: () => void } | undefined;
   children: React.ReactNode;
 }): React.JSX.Element {
   const [settings, setSettings] = useState(false);
   const [credits, setCredits] = useState(false);
+  /** 지우는 중인 계정의 이메일 — 지운 뒤에는 `account`가 비므로 열 때의 값을 쥔다 */
+  const [erasing, setErasing] = useState<string | null>(null);
   const [gearArt, setGearArt] = useState(true);
   const step = useBackdropDrift();
   /** 기어 **왼쪽**에 나란히 서는 우편함 · 사용 안내 — `App`의 `HeadToolsLayer`가 내려 준다(2026-10-23 — 메인만이 아니라 모든 화면). 오른쪽 끝은 언제나 기어다 */
@@ -100,7 +106,10 @@ export function ScreenChrome({ backdrop, className, account, artOverlay, headLef
 
       {settings && <SettingsModal signedIn={account ?? null} onClose={() => setSettings(false)}
         onCredits={() => { setSettings(false); setCredits(true); }}
-        onLogout={onLogout ? () => { setSettings(false); onLogout(); } : undefined} />}
+        onLogout={onLogout ? () => { setSettings(false); onLogout(); } : undefined}
+        onDelete={erase && account ? () => { setSettings(false); setErasing(account); } : undefined} />}
+      {erase && erasing !== null && <AccountDeleteModal email={erasing} profile={erase.profile}
+        onClose={() => setErasing(null)} onDeleted={() => { setErasing(null); erase.onDeleted(); }} />}
       {credits && <CreditsLayer onClose={() => setCredits(false)} />}
     </div>
   );

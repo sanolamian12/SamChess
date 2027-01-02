@@ -85,6 +85,8 @@
     "look:system": "node --experimental-strip-types --env-file=.env tools/system_ux.ts",
     "smoke:admin": "node --experimental-strip-types --env-file=.env tools/smoke_admin.ts",
     "smoke:pay": "node --experimental-strip-types --env-file=.env tools/smoke_pay.ts",
+    "smoke:erase": "node --experimental-strip-types --env-file=.env tools/smoke_erase.ts",
+    "look:erase": "node --experimental-strip-types --env-file=.env tools/erase_ux.ts",
     "smoke:pass": "node --experimental-strip-types --env-file=.env packages/server-api/smoke/pass.ts"
   },
   "devDependencies": {

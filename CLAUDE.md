@@ -60,6 +60,7 @@ npm run admin-api    # 관리자 API (http://localhost:8788) — 화면은 별�
 npm run typecheck:admin  # 관리자 화면의 typecheck — 관리자 계약 · PlayerProfile · 우편 계약을 바꾼 뒤
 npm run smoke:admin  # 관리자 스모크 — 권한 · 검색 · 조정 · 감사 로그 (진짜 Supabase)
 npm run smoke:pay    # 결제 스모크 — 가짜 결제사로 주문 → 확정 둘 + 웹훅 하나 동시 → 금화 한 번 · 금액 위조 · 서명 (진짜 Supabase · 앱은 제 안에서 띄운다 · 표가 없으면 먼저 db:migrate)
+npm run smoke:erase  # 계정 삭제 스모크 — 본인만 · 대전 중 · 결제 중이면 거절 · 결제 기록과 감사 줄은 남음 · 90일 지난 사본 비우기 (진짜 Supabase · 앱은 제 안에서 띄운다). 화면은 npm run look:erase(5173 · 게임 API)
 npm run smoke:pass   # 출정록 스모크 — 같은 칸 · 구매를 동시에 여럿 보내 한 번씩만 되는지 · 장부 짝 (진짜 Supabase · 앱은 제 안에서 띄운다 · 시즌은 제 안에서만 옮긴다)
 npm run smoke:arena  # 비무대 스모크 — 계정 둘로 방 만들기 → 들어가기 → 연승전 끝까지 → 정산 (진짜 Supabase · 서버는 제 안에서 띄운다). 화면은 tools/arena_ux.ts(PART=lobby|battle · BAND)
 npm run smoke:rally  # 영웅결집 스모크 — 여섯이 방에 모여 자리 · 준비 · 내보내기 · 턴 스틸 · 퇴장 · 재접속 · 정산 (진짜 Supabase · 서버는 제 안에서 띄운다 · PART=lobby|fight로 나눠 동시에). 화면은 tools/rally_ux.ts(PART=lobby|battle|result · BAND)

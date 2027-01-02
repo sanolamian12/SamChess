@@ -16,6 +16,8 @@ import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { INTERNAL_SECRET_MIN, samchessEnv } from './environment.ts';
 import { readJwks } from './jwt.ts';
+import { ERASED_COPY_DAYS } from '@samchess/meta';
+import { erasedCopies, lastPurge } from './accountErase.ts';
 import { KEEP_DAYS, SCAN_EVERY_MS } from './anomaly.ts';
 import type { InfraCheck, InfraGroup } from './admin/types.ts';
 
@@ -106,6 +108,20 @@ export async function runInfraChecks(env: Env, pool: Pool): Promise<InfraCheck[]
     const days = oldest ? Math.floor((Date.now() - oldest.getTime()) / 86_400_000) : 0;
     if (days > KEEP_DAYS + 1) add('jobs', 'retention', 'warn', `보관 정리 — ${days}일 된 기록이 남아 있다(보관 ${KEEP_DAYS}일)`, '이상 징후 점검이 함께 지운다 — 점검이 돌고 있는지 먼저');
     else add('jobs', 'retention', 'ok', `보관 정리 — 가장 오래된 거절 · 점검 기록 ${days}일(보관 ${KEEP_DAYS}일)`);
+  }
+
+  // 지운 계정의 사본(2027-01-02, `accountErase.ts`) — 개인정보 처리방침이 90일 뒤 지운다고 약속한다. 마지막 실행과 **남은 사본** 둘 다 본다
+  if (tables.some((t) => t.name === 'admin_audit_log') && tables.some((t) => t.name === 'game_settings')) {
+    const run = await lastPurge();
+    const left = await erasedCopies();
+    const days = left.oldest ? Math.floor((Date.now() - left.oldest.getTime()) / 86_400_000) : 0;
+    const have = left.count ? `남은 사본 ${left.count}개 · 가장 오래된 것 ${days}일` : '남은 사본 없음';
+    const when = run?.okAt ? `${Math.round((Date.now() - Date.parse(run.okAt)) / 60_000)}분 전` : null;
+    if (run?.error) add('jobs', 'erasedCopies', 'fail', '지운 계정의 사본 — 마지막 정리가 실패했다', `${run.error} · ${have}`);
+    else if (days > ERASED_COPY_DAYS) add('jobs', 'erasedCopies', 'fail', `지운 계정의 사본 — ${days}일 된 것이 남아 있다(기한 ${ERASED_COPY_DAYS}일)`, '게임 API가 1시간마다 지운다 — 켜져 있는지 먼저');
+    else if (!run?.okAt) add('jobs', 'erasedCopies', 'warn', '지운 계정의 사본 — 정리가 아직 한 번도 안 돌았다', `게임 API가 뜨고 1분 30초 뒤 처음, 그 뒤 1시간마다 · ${have}`);
+    else if (Date.now() - Date.parse(run.okAt) > SCAN_STALE_MS) add('jobs', 'erasedCopies', 'warn', `지운 계정의 사본 — 정리가 ${when}에 마지막으로 돌았다`, `1시간마다 도는 일이다 · ${have}`);
+    else add('jobs', 'erasedCopies', 'ok', `지운 계정의 사본 — ${have}(기한 ${ERASED_COPY_DAYS}일)`, `정리 ${when}`);
   }
 
   // ── Auth 설정 ──

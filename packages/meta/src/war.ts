@@ -93,12 +93,15 @@ export interface WarRecord {
   endedAt: number | null;
 }
 
+/** 걸음을 내는 데 드는 것만 — 계정 삭제는 줄 전체를 안 읽는다 */
+export type WarClock = Pick<WarRecord, 'status' | 'createdAt' | 'acceptedAt'>;
+
 /** 시간 제한이 끝나는 순간 — 열린 걸음에만 뜻이 있다 */
-const deadlineOf = (w: WarRecord): number =>
+const deadlineOf = (w: WarClock): number =>
   (w.status === 'accepted' ? (w.acceptedAt ?? w.createdAt) + WAR_JOIN_MS : w.createdAt + WAR_ANSWER_MS);
 
 /** 지금의 걸음 — 적힌 걸음에 시간을 대 본다 */
-export function warStatusAt(w: WarRecord, nowMs: number): WarStatus {
+export function warStatusAt(w: WarClock, nowMs: number): WarStatus {
   if (isWarOpen(w.status) && nowMs >= deadlineOf(w)) return 'expired';
   return w.status;
 }
