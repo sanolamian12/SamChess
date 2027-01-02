@@ -60,6 +60,10 @@ npm run admin-api    # 관리자 API (http://localhost:8788) — 화면은 별�
 npm run typecheck:admin  # 관리자 화면의 typecheck — 관리자 계약 · PlayerProfile · 우편 계약을 바꾼 뒤
 npm run smoke:admin  # 관리자 스모크 — 권한 · 검색 · 조정 · 감사 로그 (진짜 Supabase)
 npm run smoke:pay    # 결제 스모크 — 가짜 결제사로 주문 → 확정 둘 + 웹훅 하나 동시 → 금화 한 번 · 금액 위조 · 서명 (진짜 Supabase · 앱은 제 안에서 띄운다 · 표가 없으면 먼저 db:migrate)
+npm run smoke:refund # 환불 · 지불 거절 스모크 — 같은 되돌림 웹훅 셋을 동시에 보내 한 번만 거두는지 · 비례 환불 · 지불 거절 판정과 14일 뒤 빚 · 맞추기 · 동의 (진짜 Supabase · 가짜 결제사 · 먼저 db:migrate)
+npm run look:consent # 동의 화면 눈 확인 — 가입 확인란 · 입장 때 약관 동의 · 결제 전 확인 · 지불 거절 우편, 열 언어 판 높이(5173 · 게임 API 가짜 결제사 · PART=join|pay)
+npm run look:payAdmin # 관리자 「결제」 눈 확인 — 주문을 심고 화면에서 환불 · 막힘 풀기(5174 · 8788 가짜 결제사 필요, 게임 API는 제 안에서)
+npm run trip:refund  # Stripe 샌드박스 진짜 환불 · 지불 거절 왕복(.env 시험 키 · Stripe CLI 로그인 필요, MANAGED=1이면 결제창으로 산 것을) — 시험 키가 아니면 멈춘다
 npm run smoke:erase  # 계정 삭제 스모크 — 본인만 · 대전 중 · 결제 중이면 거절 · 결제 기록과 감사 줄은 남음 · 90일 지난 사본 비우기 (진짜 Supabase · 앱은 제 안에서 띄운다). 화면은 npm run look:erase(5173 · 게임 API)
 npm run smoke:pass   # 출정록 스모크 — 같은 칸 · 구매를 동시에 여럿 보내 한 번씩만 되는지 · 장부 짝 (진짜 Supabase · 앱은 제 안에서 띄운다 · 시즌은 제 안에서만 옮긴다)
 npm run smoke:arena  # 비무대 스모크 — 계정 둘로 방 만들기 → 들어가기 → 연승전 끝까지 → 정산 (진짜 Supabase · 서버는 제 안에서 띄운다). 화면은 tools/arena_ux.ts(PART=lobby|battle · BAND)
