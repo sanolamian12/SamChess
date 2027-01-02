@@ -17,7 +17,7 @@ export const DOCS = ['contact', 'refund', 'terms', 'privacy'] as const;
 /** Stripe Managed Payments가 받지 않는 나라 · 지역 — 2027-01-02 docs.stripe.com/payments/managed-payments/eligibility */
 const BLOCKED = ['CN', 'RU', 'CU', 'IR', 'KP', 'SY', 'XK', 'AC', 'TA'];
 
-interface Part { h: string; p?: string[]; li?: string[]; after?: string[]; /** 목록 뒤의 글 */ tail?: string[] }
+interface Part { h: string; p?: string[]; /** 회사마다 한 장 — 휴대폰에서도 읽히게 표 대신 */ cards?: { name: string; rows: string[][] }[]; li?: string[]; after?: string[]; /** 목록 뒤의 글 */ tail?: string[] }
 export interface Doc { title: string; intro: string; parts: Part[] }
 interface Odds {
   title: string; intro: string; how: string; howP: string[]; grades: string; cols: string[]; grade: string; first: string; each: string;
@@ -107,7 +107,7 @@ const ko: Legal = {
     title: '개인정보 처리방침',
     intro: '게임과 홈페이지가 어떤 정보를 왜 모으고, 얼마나 두며, 어떻게 지울 수 있는지 적었습니다. 개인정보를 팔지 않고, 광고에 쓰지 않습니다.',
     parts: [
-      { h: '1. 누가 다루나', p: ['호주의 개인사업자 {seller}가 개인정보를 다룹니다. 물음과 요청은 {mail}로 받습니다.'] },
+      { h: '1. 누가 다루나', p: ['호주의 개인사업자 {seller}가 개인정보를 다룹니다.', '개인정보 보호책임자는 운영자 본인입니다. 물음과 요청, 불만은 {mail}이나 {phone}로 받습니다.'] },
       { h: '2. 무엇을 모으나', li: [
         '계정: 이메일, 비밀번호, 가입한 때와 마지막으로 접속한 때. 비밀번호는 알아볼 수 없게 바꾸어 저장하며 저희도 볼 수 없습니다.',
         '게임 기록: 도시 이름, 장수와 물건, 전투와 순위, 금화가 들고 난 기록.',
@@ -122,27 +122,30 @@ const ko: Legal = {
         '세금 기록을 남기려고. (법이 정한 의무입니다.)',
       ] },
       { h: '4. 다른 이용자에게 보이는 것', p: ['도시 이름, 도시 레벨, 순위, 장수와 전투 기록은 게임 안의 다른 이용자에게 보입니다. 이메일은 보이지 않습니다. 도시 이름에 본명이나 연락처를 쓰지 마십시오.'] },
-      { h: '5. 함께 일하는 회사', p: ['아래 회사가 저희를 대신해 필요한 정보만 다룹니다.'], li: [
-        'Supabase: 로그인과 게임 기록 보관(일본 도쿄)',
-        'Oracle: 게임 서버(일본 도쿄)',
-        'Cloudflare: 홈페이지와 게임 파일 전송, 문의 메일 전달',
-        'Resend: 가입 확인 메일과 비밀번호 메일 발송(일본 도쿄)',
-        'Google: 문의 메일함',
-        'Stripe: 결제. Stripe와 그 서비스인 Link는 자기 방침에 따라서도 정보를 다룹니다.',
-      ], tail: ['이 회사들은 미국과 다른 나라에서도 정보를 다룰 수 있습니다. 이 회사들과 다른 이용자에게 보이는 것(4절)을 빼면, 법이 요구하거나 허락할 때만 다른 이에게 정보를 줍니다.', '한국 이용자의 정보는 가입하고 게임하고 결제하고 문의할 때 암호화한 통신으로 이 회사들에 전해지며, 6절의 기간 동안 보관됩니다. 이용자와 맺은 계약을 지키는 데 필요한 위탁과 보관입니다(개인정보 보호법 제28조의8 제1항 제3호). 가입하지 않거나 계정을 지워 거부할 수 있지만, 그때는 게임을 이용할 수 없습니다.'] },
+      { h: '5. 함께 일하는 회사와 해외 보관', p: ['아래 회사가 저희를 대신해 맡은 일에 필요한 정보만 다룹니다.'], cards: [
+        { name: 'Supabase Pte. Ltd.', rows: [['연락처', 'privacy@supabase.com'], ['나라', '싱가포르 회사, 일본(도쿄)에 저장'], ['맡긴 일', '로그인, 게임 기록 보관'], ['정보', '이메일, 알아볼 수 없게 바꾼 비밀번호, 접속 기록, 게임 기록, 주문과 동의 기록'], ['기간', '6절의 기간']] },
+        { name: 'Oracle Corporation', rows: [['연락처', 'oracle.com/legal/data-privacy-inquiry-form'], ['나라', '미국 회사, 일본(도쿄)에서 처리'], ['맡긴 일', '게임 서버'], ['정보', '인터넷 주소(IP), 서버에 보낸 요청, 게임하는 동안 오가는 정보'], ['기간', '접속 기록 {logs}일']] },
+        { name: 'Cloudflare, Inc.', rows: [['연락처', 'dpo@cloudflare.com'], ['나라', '미국, 접속한 곳과 가까운 나라'], ['맡긴 일', '홈페이지와 게임 파일 전송, 문의 메일 전달'], ['정보', '인터넷 주소(IP), 접속한 시각과 요청, 전달하는 메일'], ['기간', '전송과 보안에 필요한 동안, Cloudflare가 정한 기간']] },
+        { name: 'Plus Five Five, Inc. (Resend)', rows: [['연락처', 'privacy@resend.com'], ['나라', '미국에 저장, 일본(도쿄)에서 발송'], ['맡긴 일', '가입 확인 메일과 비밀번호 메일 발송'], ['정보', '이메일, 메일 내용, 보낸 기록'], ['기간', '30일']] },
+        { name: 'Google LLC', rows: [['연락처', 'policies.google.com/privacy'], ['나라', '미국과 Google 서버가 있는 나라'], ['맡긴 일', '문의 메일함'], ['정보', '문의한 메일의 주소와 내용'], ['기간', '문의가 끝난 뒤 {mails}년, 불만이나 다툼은 3년']] },
+      ], tail: [
+        '결제는 Stripe(호주에서는 Stripe Payments Australia Pty Ltd, 미국 본사 Stripe, LLC)와 그 서비스인 Link가 처리합니다. 결제할 때 적은 이름, 이메일, 나라, 카드 정보와 주문 내용을 받으며, 자기 방침에 따라 스스로 책임지고 다룹니다. 미국, 아일랜드와 그 밖의 나라에서 다룰 수 있습니다. 연락처는 dpo@stripe.com입니다.',
+        '위 회사들은 지원과 보안을 위해 다른 나라에서도 정보를 다룰 수 있습니다. 이 회사들과 다른 이용자에게 보이는 것(4절)을 빼면, 법이 요구하거나 허락할 때만 다른 이에게 정보를 줍니다.',
+        '한국 이용자에게: 위 정보는 가입하고, 접속하고, 결제하고, 문의할 때마다 암호화한 통신으로 해외의 이 회사들에 전해집니다. 이용자와 맺은 계약을 지키는 데 필요한 위탁과 보관입니다(개인정보 보호법 제28조의8 제1항 제3호). 원하지 않으면 가입하지 않거나 계정을 지워 거부할 수 있지만, 그때는 게임을 이용할 수 없습니다.',
+      ] },
       { h: '6. 얼마나 두나', li: [
         '계정과 게임 기록: 계정을 지울 때까지',
-        '지운 계정의 사본: 지운 뒤 {purge}일. 잘못 지운 계정을 되살리고 다툼을 풀기 위한 것입니다.',
+        '지운 계정의 사본: 지운 뒤 {purge}일까지, 백업까지 포함해서. 잘못 지운 계정을 되살리고 다툼을 풀기 위한 것입니다.',
         '접속 기록: {logs}일',
         '게임 안 재화의 변화 기록: 90일. 계정마다 마지막 한 줄은 계정을 지울 때까지 둡니다.',
         '결제 기록: 5년. 호주 세법이 정한 기간입니다.',
         '문의 메일: 문의가 끝난 뒤 {mails}년. 불만이나 다툼에 관한 것은 3년',
       ] },
       { h: '7. 계정을 지우려면', p: ['게임 안의 [계정 삭제]를 누르면 계정이 지워집니다. 게임에 들어갈 수 없으면 가입한 이메일로 {mail}에 「계정 삭제」라고 보내 주십시오. 본인인지 확인한 뒤 {erase}일 안에 지웁니다.', '기간이 지난 기록은 되살릴 수 없게 지웁니다.', '남은 금화와 상품도 함께 사라지므로, 받을 환불이 있으면 먼저 청해 주십시오. 계정을 지워도 법이 주는 환불 권리는 없어지지 않습니다. 마음이 바뀌면 {purge}일 안에 알려 주십시오. 그 뒤에는 되살릴 수 없습니다.', '다른 이용자의 전투 기록과 달성 기록에 적힌 도시 이름은 남을 수 있습니다. 그것도 지우고 싶으면 {mail}로 알려 주십시오.'] },
-      { h: '8. 이용자의 권리', p: ['자기 정보를 보여 달라거나, 고치거나, 지우거나, 사본을 달라거나, 쓰지 말라고 청할 수 있습니다. {erase}일 안에 답하며, 한국 이용자가 자기 정보를 보여 달라고 하면 10일 안에 답합니다. 사는 곳의 법이 더 많은 권리를 주면 그 권리도 그대로 쓸 수 있습니다.', '저희의 답이 충분하지 않으면 사는 곳의 감독기관에 알릴 수 있습니다. 한국은 개인정보보호위원회, 호주는 그 기관이 다룰 수 있는 일이면 개인정보 감독기관(OAIC)입니다.'] },
+      { h: '8. 이용자의 권리', p: ['자기 정보를 보여 달라거나, 고치거나, 지우거나, 사본을 달라거나, 쓰지 말라고 청할 수 있습니다. {erase}일 안에 답하며, 한국 이용자가 자기 정보를 보여 달라고 하면 10일 안에 답합니다. 사는 곳의 법이 더 많은 권리를 주면 그 권리도 그대로 쓸 수 있습니다.', '저희의 답이 충분하지 않으면 사는 곳의 감독기관에 알릴 수 있습니다. 한국은 개인정보보호위원회, 호주는 그 기관이 다룰 수 있는 일이면 개인정보 감독기관(OAIC)입니다.', '한국에서는 개인정보분쟁조정위원회(1833-6972, kopico.go.kr)와 개인정보침해신고센터(118, privacy.kisa.or.kr)에서도 도움을 받을 수 있습니다.'] },
       { h: '9. 어린 이용자', p: ['만 {age}세가 되지 않은 사람은 가입할 수 없습니다. 가입한 것을 알게 되면 계정을 닫고, 결제를 환불하고, 법에 따라 남겨야 하는 것을 뺀 정보를 지웁니다.'] },
       { h: '10. 기기에 저장하는 것', p: ['게임은 로그인 상태, 언어, 소리 크기 같은 설정과 마지막 게임 기록의 사본을 기기에 저장합니다. 이 홈페이지는 광고나 방문 추적용 쿠키를 쓰지 않습니다.'] },
-      { h: '11. 안전과 변경', p: ['정보를 주고받을 때 암호화하고, 관리자만 계정 정보를 볼 수 있게 합니다. 정보가 새어 나가 이용자에게 해가 될 수 있으면 법에 따라 알립니다.', '이 방침을 크게 바꿀 때는 적어도 {notice}일 전에 홈페이지나 게임에서 알립니다.'] },
+      { h: '11. 안전과 변경', p: ['정보를 주고받을 때 암호화합니다. 계정 정보는 2단계 인증을 거친 관리자만 볼 수 있고, 관리자가 계정을 바꾸면 기록이 남습니다. 정보가 새어 나가 이용자에게 해가 될 수 있으면 법에 따라 알립니다.', '이 방침을 크게 바꿀 때는 적어도 {notice}일 전에 홈페이지나 게임에서 알립니다.'] },
     ],
   },
   contact: {
@@ -265,7 +268,7 @@ const en: Legal = {
     title: 'Privacy Policy',
     intro: 'This explains what the game and website collect, why, how long we keep it and how to have it deleted. We do not sell personal information or use it for advertising.',
     parts: [
-      { h: '1. Who is responsible', p: ['{seller}, a sole trader in Australia, is responsible for your personal information. Send questions and requests to {mail}.'] },
+      { h: '1. Who is responsible', p: ['{seller}, a sole trader in Australia, is responsible for your personal information.', 'The operator is also the privacy officer. Send questions, requests and complaints to {mail} or call {phone}.'] },
       { h: '2. What we collect', li: [
         'Account: email, password, when you signed up and when you last logged in. Your password is stored in a scrambled form that we cannot read.',
         'Game records: city name, officers and items, battles and rankings, and how your gold was gained and spent.',
@@ -280,27 +283,30 @@ const en: Legal = {
         'To keep tax records. (Required by law.)',
       ] },
       { h: '4. What other players can see', p: ['Your city name, city level, rankings, officers and battle records are visible to other players. Your email is not. Do not use your real name or contact details as a city name.'] },
-      { h: '5. Companies we work with', p: ['These companies handle only the information they need to work for us.'], li: [
-        'Supabase: login and game records (Tokyo, Japan)',
-        'Oracle: game servers (Tokyo, Japan)',
-        'Cloudflare: delivery of the website and game files, and forwarding of support email',
-        'Resend: sign-up and password emails (Tokyo, Japan)',
-        'Google: our support mailbox',
-        'Stripe: payments. Stripe and its service Link also handle information under their own policies.',
-      ], tail: ['These companies may also handle information in the United States and other countries. Apart from these companies and what other players can see (section 4), we give your information to others only when the law requires or allows it.', 'For players in Korea: your information is sent to these companies over encrypted connections when you sign up, play, pay or contact us, and is kept for the periods in section 6. This is processing and storage needed to perform our contract with you (Personal Information Protection Act, Article 28-8(1)3). You can refuse by not signing up or by deleting your account, but you cannot play without it.'] },
+      { h: '5. Companies we work with and storage overseas', p: ['These companies work for us and handle only the information they need.'], cards: [
+        { name: 'Supabase Pte. Ltd.', rows: [['Contact', 'privacy@supabase.com'], ['Where', 'Singapore company; stored in Japan (Tokyo)'], ['Work', 'Login and storage of game records'], ['Information', 'Email, scrambled password, connection records, game records, orders and agreements'], ['How long', 'The periods in section 6']] },
+        { name: 'Oracle Corporation', rows: [['Contact', 'oracle.com/legal/data-privacy-inquiry-form'], ['Where', 'US company; handled in Japan (Tokyo)'], ['Work', 'Game servers'], ['Information', 'IP address, requests to our servers, information exchanged while you play'], ['How long', 'Connection records: {logs} days']] },
+        { name: 'Cloudflare, Inc.', rows: [['Contact', 'dpo@cloudflare.com'], ['Where', 'United States and countries near where you connect'], ['Work', 'Delivery of the website and game files; forwarding of support email'], ['Information', 'IP address, time and content of requests, emails being forwarded'], ['How long', 'As long as needed for delivery and security, as set by Cloudflare']] },
+        { name: 'Plus Five Five, Inc. (Resend)', rows: [['Contact', 'privacy@resend.com'], ['Where', 'Stored in the United States; sent from Japan (Tokyo)'], ['Work', 'Sign-up and password emails'], ['Information', 'Email address, message content, sending records'], ['How long', '30 days']] },
+        { name: 'Google LLC', rows: [['Contact', 'policies.google.com/privacy'], ['Where', 'United States and other countries with Google servers'], ['Work', 'Our support mailbox'], ['Information', 'Address and content of emails you send us'], ['How long', '{mails} years after the matter is closed; 3 years for complaints and disputes']] },
+      ], tail: [
+        'Payments are processed by Stripe (Stripe Payments Australia Pty Ltd in Australia; its US parent is Stripe, LLC) and its service Link. They receive the name, email, country and card details you enter, and your order. They are responsible for that information under their own policies, and may handle it in the United States, Ireland and other countries. Contact: dpo@stripe.com.',
+        'The companies above may also handle information in other countries for support and security. Apart from these companies and what other players can see (section 4), we give your information to others only when the law requires or allows it.',
+        'For players in Korea: this information is sent overseas to these companies over encrypted connections whenever you sign up, connect, pay or contact us. This is processing and storage needed to perform our contract with you (Personal Information Protection Act, Article 28-8(1)3). You can refuse by not signing up or by deleting your account, but you cannot play without it.',
+      ] },
       { h: '6. How long we keep it', li: [
         'Account and game records: until the account is deleted',
-        'A copy of a deleted account: {purge} days after deletion, to reverse mistakes and settle disputes',
+        'A copy of a deleted account: up to {purge} days after deletion, including backups, to reverse mistakes and settle disputes',
         'Connection records: {logs} days',
         'History of changes to in-game goods: 90 days. The latest entry for each account stays until the account is deleted.',
         'Payment records: 5 years, as Australian tax law requires',
         'Support emails: {mails} years after the matter is closed, or 3 years for complaints and disputes',
       ] },
       { h: '7. Deleting your account', p: ['Choose Delete account in the game to delete your account. If you cannot get into the game, email “Delete my account” to {mail} from the address you signed up with. We will confirm it is you and delete the account within {erase} days.', 'When a retention period ends, we delete the records so that they cannot be recovered.', 'Any remaining gold and products go with the account, so please ask for any refund first. Deleting your account does not take away refund rights the law gives you. If you change your mind, tell us within {purge} days; after that the account cannot be restored.', 'Your city name may remain in other players’ battle records and in the list of achievements. Email {mail} if you want it removed from there too.'] },
-      { h: '8. Your rights', p: ['You can ask to see, correct, delete or receive a copy of your information, or object to how we use it. We reply within {erase} days, or within 10 days if you are in Korea and ask to see your information. If the law where you live gives you more rights, you keep those too.', 'If our answer does not resolve your concern, you can contact the authority where you live: in Korea, the Personal Information Protection Commission; in Australia, the Office of the Australian Information Commissioner (OAIC), where it has authority over the matter.'] },
+      { h: '8. Your rights', p: ['You can ask to see, correct, delete or receive a copy of your information, or object to how we use it. We reply within {erase} days, or within 10 days if you are in Korea and ask to see your information. If the law where you live gives you more rights, you keep those too.', 'If our answer does not resolve your concern, you can contact the authority where you live: in Korea, the Personal Information Protection Commission; in Australia, the Office of the Australian Information Commissioner (OAIC), where it has authority over the matter.', 'In Korea, you can also get help from the Personal Information Dispute Mediation Committee (1833-6972, kopico.go.kr) and the Privacy Infringement Report Center (118, privacy.kisa.or.kr).'] },
       { h: '9. Younger players', p: ['The game is not for anyone under {age}. If we learn that a younger person has signed up, we close the account, refund their purchases and delete their information, except what the law requires us to keep.'] },
       { h: '10. What is stored on your device', p: ['The game stores your login, settings such as language and volume, and a copy of your latest game record on your device. This website does not use cookies for advertising or tracking.'] },
-      { h: '11. Security and changes', p: ['We encrypt information in transit, and only administrators can view account information. If a leak could cause you harm, we will notify you as the law requires.', 'We announce major changes to this policy on this website or in the game at least {notice} days before.'] },
+      { h: '11. Security and changes', p: ['We encrypt information in transit. Only administrators who pass two-step verification can view account information, and any change they make to an account is recorded. If a leak could cause you harm, we will notify you as the law requires.', 'We announce major changes to this policy on this website or in the game at least {notice} days before.'] },
     ],
   },
   contact: {
@@ -348,7 +354,7 @@ export function legal(lang: Lang, mail: string) {
   for (const k of ['SITE_SELLER', 'SITE_ADDRESS', 'SITE_PHONE']) if (!DRAFT && !process.env[k]) throw new Error(`${k}(운영자 이름 · ABN · 주소 · 전화)가 없다 — 약관을 공개할 수 없다`);
   const v = { ...RULES, mail, seller, address, phone, pass: PASS_SLOTS, slots: gachaDeckBase().length.toLocaleString(lang) };
   const f = (s: string): string => fill(s, v);
-  const doc = (d: Doc): Doc => ({ title: d.title, intro: f(d.intro), parts: d.parts.map((x) => ({ h: f(x.h), p: x.p?.map(f), li: x.li?.flatMap((s) => (s === '@form' ? t.form.lines : [f(s)])), after: x.after?.map(f), tail: x.tail?.map(f) })) });
+  const doc = (d: Doc): Doc => ({ title: d.title, intro: f(d.intro), parts: d.parts.map((x) => ({ h: f(x.h), p: x.p?.map(f), cards: x.cards?.map((k) => ({ name: k.name, rows: k.rows.map((r) => r.map(f)) })), li: x.li?.flatMap((s) => (s === '@form' ? t.form.lines : [f(s)])), after: x.after?.map(f), tail: x.tail?.map(f) })) });
   const names = new Intl.DisplayNames([lang], { type: 'region' });
   return {
     draft: DRAFT ? t.draft : null, write: t.write, refund: doc(t.refund), terms: doc(t.terms), privacy: doc(t.privacy), contact: doc(t.contact), odds: t.odds, mail,

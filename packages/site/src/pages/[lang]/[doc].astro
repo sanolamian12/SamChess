@@ -18,6 +18,7 @@ const cut = (s: string) => s.split(t.mail).flatMap((x, i) => (i ? [null, x] : [x
     {d.parts.map((x) => <section>
       <h2>{x.h}</h2>
       {x.p?.map((s) => <p>{cut(s).map((y) => y ?? <a href={`mailto:${t.mail}`}>{t.mail}</a>)}</p>)}
+      {x.cards?.map((k) => <div class="firm"><h3>{k.name}</h3><dl>{k.rows.map(([a, v]) => <><dt>{a}</dt><dd>{v}</dd></>)}</dl></div>)}
       {x.li && <ul>{x.li.map((s) => <li>{s}</li>)}</ul>}
       {x.tail?.map((s) => <p>{s}</p>)}
       {x.after && <><p>{x.after[0]}</p><p><a class="ask" href={t.request}>{t.write}</a></p></>}

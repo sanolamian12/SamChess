@@ -58,7 +58,7 @@ try {
       if (r.hero && r.hero.includes('wide') !== viewport.width >= viewport.height) bad.push(`${at} 첫 그림의 방향이 화면과 다르다: ${r.hero}`);
       // 호주 등급 전 표시 — 왼쪽 아래에 보이고, 글이 상자 안에 든다
       const ctc = await p.evaluate(() => { const c = document.querySelector<HTMLElement>('.ctc.corner'); if (!c) return null; const r = c.getBoundingClientRect(); return { left: r.left, gap: innerHeight - r.bottom, fits: c.scrollWidth <= c.clientWidth }; });
-      if (UNRATED && (!ctc || ctc.left > 30 || ctc.gap > 30 || ctc.gap < 0 || !ctc.fits)) bad.push(`${at} 등급 전 표시가 제자리에 없다: ${JSON.stringify(ctc)}`);
+      if (UNRATED && (!pg || pg === 'pricing/') && (!ctc || ctc.left > 30 || ctc.gap > 30 || ctc.gap < 0 || !ctc.fits)) bad.push(`${at} 등급 전 표시가 제자리에 없다: ${JSON.stringify(ctc)}`);
       // 만져 본다 — 기물 · 장수 · 도시 하늘 · 영상
       if (!pg) {
         const before = await p.locator('.name b').innerText(), moves = await p.locator('.board .m').count();

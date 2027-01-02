@@ -61,3 +61,8 @@ footer p { margin: 0; font-size: 1.2rem; }
 .ctc.corner { position: fixed; z-index: 9; left: 14px; bottom: 14px; width: 10.5rem; font-size: .9rem; pointer-events: none; }
 footer { padding-bottom: 6rem; }
 footer .unrated { flex-basis: 100%; font-size: .95rem; }
+.firm { margin: .9rem 0; padding: .9rem 1.1rem; border: 1px solid var(--line); border-radius: 4px; }
+.firm h3 { margin: 0 0 .4rem; font-size: 1.2rem; }
+.firm dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem 1rem; margin: 0; }
+.firm dt { font-weight: 700; }
+.firm dd { margin: 0; overflow-wrap: anywhere; }

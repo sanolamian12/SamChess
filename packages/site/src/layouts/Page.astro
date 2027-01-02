@@ -36,7 +36,7 @@ const url = (l: Lang, p = path) => `/${l}/${p}`;
     </header>
     <main><slot /></main>
     <footer><p class="brand">{brand}</p><a href={url(lang, 'pricing/')}>{copy.nav.pricing}</a>{law && ([...DOCS, 'odds'] as const).map((k) => <a href={url(lang, `${k}/`)}>{law[k].title}</a>)}<a href={`mailto:${mail}`}>{copy.nav.contact} {mail}</a>{UNRATED && <p class="unrated">{copy.nav.unrated}</p>}</footer>
-    {UNRATED && <p class="ctc corner" lang="en">{CTC}</p>}
+    {UNRATED && (hero || path === 'pricing/') && <p class="ctc corner" lang="en">{CTC}</p>}
     {hero && <script>
       // 머리는 늘 따라온다 — 맨 위에서만 그림 위에 비친다
       const top = document.querySelector('.top')!;
