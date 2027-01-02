@@ -1,7 +1,7 @@
 /**
  * 문의 · 환불 · 이용약관 · 개인정보 · 모집 확률의 글 — **초안이다.** 기획자가 확정하기 전에는 `SITE_DRAFT=1`로 만들 때만 쪽이 생긴다(그냥 올리면 안 나간다).
  * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 값 일곱은 2027-01-02 기획자가 정했다(홈페이지 로드맵 §3의 15). 환불 규칙의 바탕은 수익 모델 로드맵 결정 43이고 기간만 14일로 바뀌었다.
- * 운영자의 이름과 ABN은 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER`로 넣는다.
+ * 운영자의 이름과 ABN · 주소 · 전화는 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER` · `SITE_ADDRESS` · `SITE_PHONE`으로 넣는다.
  */
 import { MIN_AGE, REFUND_DAYS, gachaDeckBase } from '@samchess/meta';
 import { fill, langPaths, type Lang } from './i18n/index.ts';
@@ -23,11 +23,11 @@ interface Odds {
   title: string; intro: string; how: string; howP: string[]; grades: string; cols: string[]; grade: string; first: string; each: string;
   cost: string; costLi: string; surplus: string; surplusP: string[]; surplusLi: string; surplusTail: string[]; list: string; count: string;
 }
-interface Legal { draft: string; seller: string; write: string; form: { subject: string; lines: string[] }; blocked: string; refund: Doc; terms: Doc; privacy: Doc; contact: Doc; odds: Odds }
+interface Legal { draft: string; seller: string; address: string; phone: string; write: string; form: { subject: string; lines: string[] }; blocked: string; refund: Doc; terms: Doc; privacy: Doc; contact: Doc; odds: Odds }
 
 const ko: Legal = {
   draft: '초안입니다. 아직 확정되지 않았고 공개되지 않았습니다.',
-  seller: '[운영자 이름 · ABN — 공개할 때 넣습니다]',
+  seller: '[운영자 이름 · ABN — 공개할 때 넣습니다]', address: '[주소 — 공개할 때 넣습니다]', phone: '[전화번호 — 공개할 때 넣습니다]',
   write: '환불 신청 메일 쓰기',
   form: { subject: '환불 신청', lines: ['가입한 이메일', '결제에 쓴 이메일(영수증이 온 주소)', '도시 이름', '산 날짜', '상품', '금액과 통화', '영수증 번호(있으면)', '까닭(적지 않아도 됩니다)'] },
   blocked: '{list}에서는 결제할 수 없습니다.',
@@ -56,7 +56,7 @@ const ko: Legal = {
         '정당한 까닭이 없는 취소가 두 번 있으면 새 결제를 막을 수 있습니다. 본인이 하지 않은 결제, 보호자의 동의가 없었던 결제, 받지 못했거나 문제가 있는 상품, 카드사가 받아들이지 않은 취소는 세지 않습니다. 막기 전에 까닭을 알려 드리고, 청하시면 영업일 {reply}일 안에 다시 살핍니다. 게임은 계속할 수 있습니다.',
       ] },
       { h: '살 때 동의하는 것', p: ['결제하기 전에 아래 두 가지를 확인받습니다.', '「저는 성년입니다(한국 만 19세, 호주 만 18세부터. 다른 곳은 그곳의 법을 따릅니다).」', '「결제하면 상품을 곧바로 계정에 넣어 주십시오. 환불 규정을 읽었습니다. 쓰지 않은 만큼은 산 날부터 {days}일 안에 환불 규정에 따라 환불받을 수 있으며, 이 동의로 사는 곳의 법이 주는 권리가 줄지 않습니다.」'] },
-      { h: '법이 정한 권리', p: ['이 규정은 사는 곳의 법이 주는 권리를 줄이지 않습니다. 그 법이 더 긴 기간이나 더 넓은 환불을 정하고 있으면 그 법을 따릅니다.', '호주 이용자에게 (호주 법이 정한 영어 문구의 번역): 저희 상품과 서비스에는 호주 소비자법에 따라 없앨 수 없는 보장이 따릅니다. 서비스에 중대한 문제가 있으면 계약을 취소하고, 쓰지 않은 부분의 환불이나 줄어든 가치의 보상을 받을 수 있습니다. 상품에 중대한 문제가 있으면 환불과 교체 가운데 고를 수 있습니다. 중대하지 않은 문제는 적절한 기간 안에 고침을 받을 수 있고, 그렇지 않으면 상품을 환불받고 서비스 계약을 취소하여 쓰지 않은 부분을 환불받을 수 있습니다. 상품이나 서비스의 문제로 생긴, 합리적으로 내다볼 수 있었던 그 밖의 손해도 보상받을 수 있습니다.'] },
+      { h: '법이 정한 권리', p: ['이 규정은 사는 곳의 법이 주는 권리를 줄이지 않습니다. 그 법이 더 긴 기간이나 더 넓은 환불을 정하고 있으면 그 법을 따릅니다.', '호주 이용자에게 (호주 법이 정한 영어 문구의 번역): 저희 상품과 서비스에는 호주 소비자법에 따라 없앨 수 없는 보장이 따릅니다. 서비스에 중대한 문제가 있으면 계약을 취소하고, 쓰지 않은 부분의 환불이나 줄어든 가치의 보상을 받을 수 있습니다. 상품에 중대한 문제가 있으면 환불과 교체 가운데 고를 수 있습니다. 중대하지 않은 문제는 적절한 기간 안에 고침을 받을 수 있고, 그렇지 않으면 상품을 환불받고 서비스 계약을 취소하여 쓰지 않은 부분을 환불받을 수 있습니다. 상품이나 서비스의 문제로 생긴, 합리적으로 내다볼 수 있었던 그 밖의 손해도 보상받을 수 있습니다.', '이 보장에 따른 요청은 {seller}, {address}, {phone}, {mail}로 받습니다. 청하는 데 저희가 받는 비용은 없습니다.'] },
     ],
   },
   terms: {
@@ -156,7 +156,7 @@ const ko: Legal = {
         '계정 삭제나 개인정보: 되도록 가입한 이메일에서 보내 주십시오. 쓸 수 없으면 다른 방법으로 본인을 확인합니다',
         '정지나 결제 막힘을 다시 살펴 달라는 요청: 도시 이름과 까닭',
       ], tail: ['비밀번호와 카드 번호는 보내지 마십시오.'] },
-      { h: '사업자', li: ['운영: {seller}', '형태: 호주의 개인사업자', '만드는 것: 만인의 삼국지, Windows PC용 게임'] },
+      { h: '사업자', li: ['운영: {seller}', '형태: 호주의 개인사업자', '주소: {address}', '전화: {phone} (메일로 보내시면 더 빨리 답해 드립니다)', '만드는 것: 만인의 삼국지, Windows PC용 게임'] },
     ],
   },
   odds: {
@@ -185,7 +185,7 @@ const ko: Legal = {
 
 const en: Legal = {
   draft: 'This is a draft. It is not final and has not been published.',
-  seller: '[operator’s name · ABN — added on publication]',
+  seller: '[operator’s name · ABN — added on publication]', address: '[address — added on publication]', phone: '[phone number — added on publication]',
   write: 'Write a refund request',
   form: { subject: 'Refund request', lines: ['Email you signed up with', 'Email used for payment (where the receipt was sent)', 'City name', 'Date of purchase', 'Product', 'Amount and currency', 'Receipt number (if you have it)', 'Reason (optional)'] },
   blocked: 'Purchases are not available in {list}.',
@@ -214,7 +214,7 @@ const en: Legal = {
         'After two disputes without a valid reason, we may block new purchases. We do not count payments you did not make, payments by a minor without permission, products that were missing or faulty, or disputes your card issuer rejects. We will tell you why before we block purchases and review it within {reply} business days if you ask. You can keep playing.',
       ] },
       { h: 'What you agree to when you buy', p: ['Before you pay, we ask you to confirm two things:', '“I am an adult: at least 19 in Korea, 18 in Australia, or the age of majority where I live.”', '“Please add my purchase to my account as soon as I pay. I have read the refund policy. I can get a refund for what I have not used within {days} days of purchase, as set out in that policy. Agreeing to this does not reduce my rights under the law where I live.”'] },
-      { h: 'Your rights under the law', p: ['This policy does not reduce the rights you have under the law where you live. If that law gives you a longer period or a wider right to a refund, that law applies.', 'For customers in Australia: Our goods and services come with guarantees that cannot be excluded under the Australian Consumer Law. For major failures with the service, you are entitled: to cancel your service contract with us; and to a refund for the unused portion, or to compensation for its reduced value. You are also entitled to choose a refund or replacement for major failures with goods. If a failure with the goods or a service does not amount to a major failure, you are entitled to have the failure rectified in a reasonable time. If this is not done you are entitled to a refund for the goods and to cancel the contract for the service and obtain a refund of any unused portion. You are also entitled to be compensated for any other reasonably foreseeable loss or damage from a failure in the goods or service.'] },
+      { h: 'Your rights under the law', p: ['This policy does not reduce the rights you have under the law where you live. If that law gives you a longer period or a wider right to a refund, that law applies.', 'For customers in Australia: Our goods and services come with guarantees that cannot be excluded under the Australian Consumer Law. For major failures with the service, you are entitled: to cancel your service contract with us; and to a refund for the unused portion, or to compensation for its reduced value. You are also entitled to choose a refund or replacement for major failures with goods. If a failure with the goods or a service does not amount to a major failure, you are entitled to have the failure rectified in a reasonable time. If this is not done you are entitled to a refund for the goods and to cancel the contract for the service and obtain a refund of any unused portion. You are also entitled to be compensated for any other reasonably foreseeable loss or damage from a failure in the goods or service.', 'To make a claim, contact {seller}, {address}, {phone}, {mail}. We do not charge you for making a claim.'] },
     ],
   },
   terms: {
@@ -314,7 +314,7 @@ const en: Legal = {
         'Account deletion or privacy: please write from the email address you signed up with if you can. If you no longer have it, we will confirm who you are another way',
         'A review of a suspension or payment block: your city name and why you think it is a mistake',
       ], tail: ['Please do not send passwords or card numbers.'] },
-      { h: 'Business details', li: ['Operator: {seller}', 'Type: sole trader in Australia', 'Product: Everyone’s Three Kingdoms, a game for Windows PC'] },
+      { h: 'Business details', li: ['Operator: {seller}', 'Type: sole trader in Australia', 'Address: {address}', 'Phone: {phone} (email is usually quicker)', 'Product: Everyone’s Three Kingdoms, a game for Windows PC'] },
     ],
   },
   odds: {
@@ -344,8 +344,9 @@ const en: Legal = {
 const ALL: Record<Lang, Legal> = { ko, en };
 export function legal(lang: Lang, mail: string) {
   const t = ALL[lang], seller = process.env['SITE_SELLER'] ?? t.seller;
-  if (!DRAFT && !process.env['SITE_SELLER']) throw new Error('SITE_SELLER(운영자 이름 · ABN)가 없다 — 약관을 공개할 수 없다');
-  const v = { ...RULES, mail, seller, slots: gachaDeckBase().length.toLocaleString(lang) };
+  const address = process.env['SITE_ADDRESS'] ?? t.address, phone = process.env['SITE_PHONE'] ?? t.phone;
+  for (const k of ['SITE_SELLER', 'SITE_ADDRESS', 'SITE_PHONE']) if (!DRAFT && !process.env[k]) throw new Error(`${k}(운영자 이름 · ABN · 주소 · 전화)가 없다 — 약관을 공개할 수 없다`);
+  const v = { ...RULES, mail, seller, address, phone, slots: gachaDeckBase().length.toLocaleString(lang) };
   const f = (s: string): string => fill(s, v);
   const doc = (d: Doc): Doc => ({ title: d.title, intro: f(d.intro), parts: d.parts.map((x) => ({ h: f(x.h), p: x.p?.map(f), li: x.li?.flatMap((s) => (s === '@form' ? t.form.lines : [f(s)])), after: x.after?.map(f), tail: x.tail?.map(f) })) });
   const names = new Intl.DisplayNames([lang], { type: 'region' });
