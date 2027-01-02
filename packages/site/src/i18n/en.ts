@@ -30,8 +30,8 @@ export const en: Copy = {
   pricing: {
     title: 'Products & Prices',
     intro: 'The game is free to start. The items below are digital products used inside the game, sold in its Market and season pass screens.',
-    before: 'The game launches in the first half of 2027. Nothing can be purchased before then.',
-    gold: 'Gold', goldSub: 'Used to recruit officers and buy goods in the Market.',
+    before: 'We aim to launch in the first half of 2027. The game opens in each country after it receives the rating required there, and nothing can be purchased before then.',
+    gold: 'Gold', goldSub: 'Used to recruit officers and buy goods in the Market. Recruitment is random: you cannot choose which officer you get.',
     goldName: '{n} gold',
     stipendBody: 'Lasts {days} days: {now} gold and a full grain store the moment you buy it, then {daily} gold by in-game mail on each day you log in. Every building in your city keeps working throughout. It does not renew automatically.',
     packBody: '{officers} · {gold} gold · {materials} building materials. One purchase per account.',
