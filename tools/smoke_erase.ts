@@ -15,7 +15,7 @@ import type { PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { SELF_LABEL, erasedCopies, lastPurge, purgeErasedCopies } from '../packages/server-api/src/accountErase.ts';
-import { listAudit } from '../packages/server-api/src/admin/store.ts';
+import { deleteAccount, listAudit } from '../packages/server-api/src/admin/store.ts';
 import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { registerRoutes } from '../packages/server-api/src/routes.ts';
 import { attachRequestContext } from '../packages/server-api/src/requestContext.ts';
@@ -116,7 +116,15 @@ try {
   useProvider(fake);
   ok('방금 결제됐으면 지급하고 한 번 멈춘다 · 결제창을 못 닫으면 못 지운다');
 
-  // ── 지운다 ──
+  // ── 지운다 ── 계정 밖의 표에 줄을 심는다 — 사본에 그대로 담겨야 한다
+  const SEED = '9007199254740993';   // 2^53 + 1 — JS 숫자로 지나가면 뭉개진다
+  await pool.query(`insert into ruins_scores (uid, stage, score, officer, level) values ($1, 'smoke', 321, 'x', 3)`, [payer.uid]);
+  const log = async (defender: string, attacker: string): Promise<string> => (await pool.query<{ id: string }>(
+    `insert into defense_log (defender_id, attacker_id, attacker_city, seed, winner, reason, attacker_power, defender_power, defender_squad, replay, attacker_size)
+     values ($1, $2, '스모크', $3, 'P2', 'settled', 1, 1, 'def', '{}', 3) returning id`, [defender, attacker, SEED])).rows[0]!.id;
+  const [defended, attacked] = [await log(payer.uid, other.uid), await log(other.uid, payer.uid)];
+  const ledgerRows = (await pool.query('select 1 from account_ledger where uid = $1', [payer.uid])).rowCount!;
+  assert.ok(ledgerRows > 0, '장부 줄이 없으면 이 검사는 아무것도 안 본다');
   assert.deepEqual((await erase(payer)).body, { ok: true });
   assert.ok(!await exists(payer.uid));
   const orders = (await pool.query<{ order_id: string; status: string; fail_code: string | null }>(
@@ -127,6 +135,14 @@ try {
   assert.deepEqual([row.action, row.adminRole, row.adminEmail, (row.params as { email: string }).email], ['account.delete', 'self', SELF_LABEL, payer.email]);
   assert.ok((row.before as { profile: PlayerProfile }).profile.cityName.startsWith('결제'));
   assert.equal((await pool.query('select 1 from profiles where uid = $1', [payer.uid])).rowCount, 0);
+  const kept = (await pool.query<{ score: string; ledger: number; log: string; seed: string; attacked: string }>(
+    `select r.records->'ruins_scores'->0->>'score' as score, jsonb_array_length(r.records->'account_ledger') as ledger,
+            (select string_agg(d.id::text, ',') from jsonb_populate_recordset(null::defense_log, r.records->'defense_log') d) as log,
+            (select min(d.seed)::text from jsonb_populate_recordset(null::defense_log, r.records->'defense_log') d) as seed,
+            r.records->'attacked'->>0 as attacked
+       from erased_records r where r.audit_id = $1`, [row.id])).rows[0];
+  assert.deepEqual(kept, { score: '321', ledger: ledgerRows, log: defended, seed: SEED, attacked });
+  ok('계정 밖의 기록(옛 전장 점수 · 방어 기록 · 장부 · 내가 공격한 기록의 번호)이 사본에 그대로 담겼다');
   ok('지우면 계정 · 도시가 사라지고, 결제 기록과 감사 줄(자격 self)은 남는다 · 열어 둔 결제창은 닫힌다');
 
   assert.deepEqual((await erase(fighter)).body, { ok: true });
@@ -159,6 +175,9 @@ try {
   assert.equal(old.length, 2, '감사 줄 자체가 사라졌다');
   for (const r of old) assert.deepEqual([r.before, r.after], [null, null]);
   assert.ok(!JSON.stringify(old).includes(payer.email), '이메일이 남았다');
+  const recordsOf = async (uid: string): Promise<number> => (await pool.query(
+    'select 1 from erased_records r join admin_audit_log l on l.id = r.audit_id where l.target_uid = $1', [uid])).rowCount!;
+  assert.deepEqual([await recordsOf(payer.uid), await recordsOf(twice.uid)], [0, 1], '기록 사본 — 91일 된 것만 사라져야 한다');
   assert.ok((old.find((r) => r.action === 'account.delete')!.params as { purgedAt?: string }).purgedAt);
   assert.equal((old.find((r) => r.action === 'adjust.gold')!.params as { delta: number }).delta, 5);
   const young = (await listAudit({ targetUid: twice.uid, limit: 5 }))[0]!;
@@ -184,6 +203,11 @@ try {
   assert.ok(run?.okAt && run.error === null && Date.now() - Date.parse(run.okAt) < 60_000);
   ok('91일 된 사본만 비운다(줄은 남는다) · 89일 된 것은 그대로 · 마지막 실행이 적힌다');
   ok('개인 우편도 그때 지운다(본인 · 관리자가 지운 계정 · 이미 비운 계정) · 89일 된 계정 · 다른 계정 · 전체 우편은 그대로');
+  // ── 관리자가 지워도 같은 사본 ──
+  const del = await deleteAccount(other.uid, { uid: staff.uid, email: staff.email, role: 'admin' }, '스모크', { confirm: other.email });
+  assert.ok(del.ok, JSON.stringify(del));
+  assert.equal(await recordsOf(other.uid), 1);
+  ok('관리자가 지운 계정도 기록 사본이 남는다');
   console.log('\n계정 삭제 스모크 통과');
 } finally {
   await pool.query('delete from mail where id = any($1::bigint[])', [mails]);

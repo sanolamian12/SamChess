@@ -17,6 +17,7 @@ import type { FieldRoomPlace, Season } from '@samchess/meta';
 import { FIELD_ROOMS_DEFAULT, validRoomCap } from '@samchess/meta';
 import { roomCapKey } from '../arena.ts';
 import { isFighting, joinFights, readFights } from '../fightLog.ts';
+import { keepRecords } from '../erasedRecords.ts';
 import { grantsOfAccount } from '../grants.ts';
 import { defenseSummary } from '../defense.ts';
 import { deleteMaintenance, insertMaintenance, refreshOutages } from '../maintenance.ts';
@@ -1179,7 +1180,7 @@ export type DeleteResult = { ok: true; auditId: number; email: string | null } |
 
 /**
  * **계정을 지운다** — `auth.users` 한 줄을 지우면 계정의 표가 전부 따라간다(`on delete cascade`, 방어 기록의 공격자 · 260명 달성은 `set null`).
- * 감사 로그는 **같은 트랜잭션**이고 `target_uid`에 외래 키가 없어 지운 뒤에도 남는다 — `before`에 지우기 전 계정 전체를 싣는다.
+ * 감사 로그는 **같은 트랜잭션**이고 `target_uid`에 외래 키가 없어 지운 뒤에도 남는다 — `before`에 지우기 전 계정 전체를 싣고, 함께 사라지는 표들의 줄은 `erased_records`에 담는다(`erasedRecords.ts`).
  * 그 사본은 90일 뒤 비운다(`accountErase.ts`의 `purgeErasedCopies`) — 줄은 남는다. 본인이 게임 안에서 지우는 길은 `eraseOwnAccount`.
  * 정지(`banTx`)처럼 `auth.users`를 SQL로 직접 다룬다(REST로 지우면 감사 로그와 한 트랜잭션이 못 된다).
  * `confirm`은 이메일(없으면 uid)과 같아야 한다 — 화면이 이미 묻지만 서버가 다시 본다.
@@ -1213,6 +1214,7 @@ export async function deleteAccount(
         targetUid: uid, action: 'account.delete', params: { email: cur.email }, reason,
         before: { email: cur.email, createdAt: cur.created_at.toISOString(), profile: cur.data ?? null }, after: null,
       });
+      await keepRecords(client, uid, auditId);
       await client.query('delete from auth.users where id = $1', [uid]);
       await client.query('commit');
       return { ok: true, auditId, email: cur.email };

@@ -14,7 +14,7 @@
  *
  * ② `purgeErasedCopies` — 지운 지 `ERASED_COPY_DAYS`일이 지난 사본(계정 내용 · 이메일)을 비운다. **감사 줄 자체는 남는다**(누가 · 언제 · 왜).
  *    그 계정에 했던 다른 조정의 전후 값도 그 계정의 내용이라 함께 비운다. **그 계정에게 보낸 개인 우편**도 지우고(전체 우편은 그대로), 감사 줄
- *    `mail.send`에 적힌 우편의 글도 뺀다 — 이 셋은 표지(`purgedAt`)가 아니라 「지운 지 90일이 지났고 지금 없는 계정인가」로 골라, 늦게 온 것도 다음 번에 지운다. 이상 징후 점검과 **따로** 돈다 — 점검이 실패해도 약속한 기한은 지킨다.
+ *    `mail.send`에 적힌 우편의 글도 뺀다. 계정 밖 표의 사본(`erasedRecords.ts`)도 지운다 — 이것들은 표지(`purgedAt`)가 아니라 「지운 지 90일이 지났고 지금 없는 계정인가」로 골라, 늦게 온 것도 다음 번에 지운다. 이상 징후 점검과 **따로** 돈다 — 점검이 실패해도 약속한 기한은 지킨다.
  *    마지막 실행 · 실패는 `game_settings`의 `erased_purge`에 적고, 관리자 「시스템 · 점검」이 읽는다(`infraCheck.ts`).
  */
 import { ADMIN_ROLES, ERASED_COPY_DAYS, STARTER_ORDER_HOLD_MINUTES, WAR_ANSWER_MS, WAR_JOIN_MS, isWarOpen, warStatusAt } from '@samchess/meta';
@@ -22,6 +22,7 @@ import type { PlayerProfile, WarStatus } from '@samchess/meta';
 import { withCheckout } from './checkout.ts';
 import { pool } from './db.ts';
 import { BEGIN } from './dbOptions.ts';
+import { keepRecords } from './erasedRecords.ts';
 import { activeProvider } from './pay/config.ts';
 import { closeOrder } from './pay/openOrders.ts';
 import { openOrders } from './pay/orders.ts';
@@ -85,11 +86,12 @@ export async function eraseOwnAccount(uid: string, confirm: string): Promise<Era
         [uid, STARTER_ORDER_HOLD_MINUTES]);
       if (opened.rowCount) return await stop(PAYING);
 
-      await tx.query(
+      const audit = (await tx.query<{ id: string }>(
         `insert into admin_audit_log (admin_uid, admin_email, admin_role, target_uid, action, params, reason, before)
-         values ($1, $2, 'self', $1, 'account.delete', $3, '본인이 게임 안에서 지웠다', $4)`,
+         values ($1, $2, 'self', $1, 'account.delete', $3, '본인이 게임 안에서 지웠다', $4) returning id`,
         [uid, SELF_LABEL, JSON.stringify({ email: cur.email }),
-          JSON.stringify({ email: cur.email, createdAt: cur.created_at.toISOString(), profile: data })]);
+          JSON.stringify({ email: cur.email, createdAt: cur.created_at.toISOString(), profile: data })])).rows[0]!;
+      await keepRecords(tx, uid, Number(audit.id));
       await tx.query('delete from auth.users where id = $1', [uid]);
       await tx.query('commit');
       return { ok: true };
@@ -143,6 +145,8 @@ export async function purgeErasedCopies(): Promise<number> {
             and (l.before is not null or l.after is not null or (l.action = 'mail.send' and l.params ?| array['title', 'body']))
        ), letters as (
          delete from mail m using due where m.target_uid = due.uid
+       ), records as (
+         delete from erased_records r using admin_audit_log l where l.id = r.audit_id and l.at < now() - make_interval(days => $1)
        )
        select count(*) as n from gone`, [ERASED_COPY_DAYS]);
     const purged = Number(r.rows[0]!.n);

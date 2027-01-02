@@ -623,6 +623,18 @@ create table if not exists fight_log (
 
 alter table fight_log enable row level security;
 
+-- ── 지운 계정의 기록 사본 (2027-01-02, `src/erasedRecords.ts`) ─────────────────
+--
+-- 계정을 지울 때 cascade로 사라지는 줄들(방어 기록 · 옛 전장 점수 · 장부 …)을 지우기 직전에 담는다 — 90일 안에 되살리려고. 한 줄 = 삭제 한 번,
+-- `records`는 `{표 이름: [줄 …]}`. 90일 뒤 `purgeErasedCopies`가 지운다. 이 표가 없으면 계정 삭제가 실패한다.
+
+create table if not exists erased_records (
+  audit_id bigint primary key references admin_audit_log(id) on delete cascade,
+  records jsonb not null
+);
+
+alter table erased_records enable row level security;
+
 -- ─────────────────────────────────────────────────────────────────────
 -- 결제 주문 · 결제사 사건 (2026-12-20, `src/pay/`, 설계 `Design/결제연동_설계안.html` §5)
 -- ─────────────────────────────────────────────────────────────────────
