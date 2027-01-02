@@ -8,7 +8,8 @@
  *
  * 금액을 바꿔 「결제한다」를 할 수 있다(`pay(…, amount)`) — 「1,000원 내고 5만 원 꾸러미」를 막는지 깨 보는 자리.
  */
-import type { OrderRow, PaymentProvider, ProviderPayment } from './provider.ts';
+import type { OrderRow, PaymentProvider, ProviderPayment, Reversal } from './provider.ts';
+import { ProviderRefused } from './provider.ts';
 import { stripeNotice, verifyStripeSignature } from './stripe.ts';
 
 interface FakeSession {
@@ -16,6 +17,8 @@ interface FakeSession {
   currency: string;
   amount: number;
   status: 'open' | 'paid' | 'failed';
+  refunded: number;
+  disputes: Reversal['disputes'];
 }
 
 /** 가짜 웹훅의 서명 비밀 — 진짜 Stripe와 같은 서명 방식으로 받는다(회귀 · 스모크가 위조 · 재전송을 깨 본다) */
@@ -26,7 +29,15 @@ export interface FakeProvider extends PaymentProvider {
   pay(orderId: string, amount?: number): boolean;
   fail(orderId: string): boolean;
   session(orderId: string): Readonly<FakeSession> | undefined;
+  /** 결제사 쪽에서 돌렸다 — 금액을 바꿔 부분 환불을, 0으로 환불 실패를 흉내 낸다 */
+  setRefunded(orderId: string, amount: number): void;
+  /** 카드사에 취소를 청했다 — 같은 `id`면 상태만 바뀐다(Stripe의 글자 그대로) */
+  setDispute(orderId: string, id: string, status: string): void;
+  /** 다음 환불을 거절한다 */
+  refuseRefund: boolean;
 }
+
+export const fakePaymentId = (orderId: string): string => `pi_fake_${orderId}`;
 
 export function fakeProvider(): FakeProvider {
   const sessions = new Map<string, FakeSession>();
@@ -36,7 +47,7 @@ export function fakeProvider(): FakeProvider {
     test: true,
     publicKey: null,
     async checkout(order: OrderRow, self: string) {
-      sessions.set(order.order_id, { orderId: order.order_id, currency: order.currency, amount: order.amount, status: 'open' });
+      sessions.set(order.order_id, { orderId: order.order_id, currency: order.currency, amount: order.amount, status: 'open', refunded: 0, disputes: [] });
       return { txId: txOf(order.order_id), window: { frame: `${self}/pay/fake/${encodeURIComponent(order.order_id)}` } };
     },
     async lookup(order: OrderRow): Promise<ProviderPayment> {
@@ -46,7 +57,7 @@ export function fakeProvider(): FakeProvider {
         status: s.status === 'paid' ? 'paid' : s.status === 'failed' ? 'failed' : 'pending',
         orderId: s.orderId, currency: s.currency, amount: s.amount,
         ...(s.status === 'failed' ? { failCode: 'fake_declined' } : {}),
-        ...(s.status === 'paid' ? { settle: fakeSettle(s.currency, s.amount) } : {}),
+        ...(s.status === 'paid' ? { settle: fakeSettle(s.currency, s.amount), paymentId: fakePaymentId(s.orderId) } : {}),
         raw: { ...s },
       };
     },
@@ -55,6 +66,31 @@ export function fakeProvider(): FakeProvider {
       if (s?.status === 'paid') return false;
       if (s) s.status = 'failed';
       return true;
+    },
+    refuseRefund: false,
+    // 기억이 없으면(서버를 다시 띄웠다 · 관리자 API의 프로세스) 「모른다」 — 그러면 아무것도 안 바뀐다
+    async reversal(order: OrderRow) {
+      const s = sessions.get(order.order_id);
+      return s ? { paymentId: fakePaymentId(s.orderId), charged: s.amount, refunded: s.refunded, disputes: s.disputes.map((d) => ({ ...d })) } : null;
+    },
+    async refund(order: OrderRow) {
+      if (this.refuseRefund) throw new ProviderRefused('가짜 결제사가 환불을 거절했다');
+      const s = sessions.get(order.order_id);
+      if (s) s.refunded = s.amount;
+    },
+    async recentReversals() {
+      return [...sessions.values()].filter((s) => s.refunded > 0 || s.disputes.length > 0).map((s) => fakePaymentId(s.orderId));
+    },
+    async txOf(paymentId: string) {
+      const id = paymentId.replace('pi_fake_', '');
+      return sessions.has(id) ? txOf(id) : null;
+    },
+    setRefunded(orderId, amount) { sessions.get(orderId)!.refunded = amount; },
+    setDispute(orderId, id, status) {
+      const s = sessions.get(orderId)!;
+      const d = s.disputes.find((x) => x.id === id);
+      if (d) d.status = status;
+      else s.disputes.push({ id, status, amount: s.amount, currency: s.currency, openedAtMs: Date.now() });
     },
     parseWebhook(h, rawBody, nowMs) {
       const sig = h['stripe-signature'];

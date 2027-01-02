@@ -191,7 +191,8 @@ export function applyAdjustment(profile: PlayerProfile, adj: Adjustment, nowMs: 
     case 'gold': case 'materials': {
       const next = profile[adj.kind] + adj.delta;
       const label = adj.kind === 'gold' ? '금화' : '건축 자재';
-      if (next < 0) throw new Error(`${label}가 모자라다 — 지금 ${profile[adj.kind]}, 거두려는 양 ${-adj.delta}`);
+      // 빚(음수 금화)이 있는 계정에 주는 것은 된다 — 빚부터 메운다
+      if (adj.delta < 0 && next < 0) throw new Error(`${label}가 모자라다 — 지금 ${profile[adj.kind]}, 거두려는 양 ${-adj.delta}`);
       return { ...profile, [adj.kind]: next };
     }
     // 상한(장터의 99)은 안 본다 — 준 것이 조용히 버려지지 않게. 넘긴 동안 장터에서 더 못 살 뿐이다
@@ -416,7 +417,7 @@ export const isAdminRole = (v: unknown): v is AdminRole => (ADMIN_ROLES as reado
 
 export const ADMIN_PERMISSIONS = [
   'view', 'resolve', 'grant', 'revoke', 'mail.one', 'mail.all', 'mail.revoke', 'ban', 'ban.long', 'unban', 'rename', 'anomaly', 'delete', 'city', 'system',
-  'battles',
+  'battles', 'refund',
 ] as const;
 export type AdminPermission = typeof ADMIN_PERMISSIONS[number];
 
@@ -447,6 +448,8 @@ export const PERMISSION_LABELS: Record<AdminPermission, string> = {
   system: '시스템(서버 상태 · 트래픽 · 인프라 점검) 보기',
   // 증축 조건의 누적 승리를 게임 없이 채운다 — 진행을 건너뛰는 일이라 관리자만(2026-11-23)
   battles: 'AI 대전 결과 등록',
+  // 돈이 나가는 일이라 관리자만(2027-01-02)
+  refund: '환불 · 결제 막힘 풀기',
 };
 
 /** `role_forbidden`에 싣는 사람 말 — 라우트의 `permit`과 정지 줄이기(`banTx`)가 같은 말을 쓴다 */

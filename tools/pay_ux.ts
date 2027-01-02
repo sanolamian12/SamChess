@@ -65,6 +65,8 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') console.log('✗ console', m.text()); });
   const height = (): Promise<number> => page.evaluate(() => Math.round(document.querySelector('.mkt-charge')!.getBoundingClientRect().height));
   const tag = (n: string): string => `${SHOTS}/${LANG}-${n}.png`;
+  /** 결제 전 확인에 동의하고 결제창으로 (2027-01-02) */
+  const agree = async (): Promise<void> => { await page.check('[data-modal="payConsent"] [data-field="agree"]'); await page.click('[data-action="consentPay"]'); };
   const next = async (): Promise<void> => { await page.click('.mkt-charge [data-dir="next"] button'); await page.waitForTimeout(500); };
   for (const n of ['1', '2', '3']) { console.log(LANG, `${n}쪽 판 높이`, await height()); await page.screenshot({ path: tag(n) });
     const over = await page.locator('.mkt-offer-perk, .mkt-offer-goods').evaluateAll((els) => els.map((e) => Math.round([...e.children].at(-1)!.getBoundingClientRect().right - (e.closest('.mkt-pack')!.getBoundingClientRect().right - 8))).filter((d) => d > 0));
@@ -73,7 +75,7 @@ try {
   if (process.env['STRIPE']) {
     await page.click('.mkt-charge [data-dir="prev"] button'); await page.waitForTimeout(400); await page.click('.mkt-charge [data-dir="prev"] button'); await page.waitForTimeout(400);
     const t0 = Date.now();
-    await page.click('[data-product="packHahu"]');
+    await page.click('[data-product="packHahu"]'); await agree();
     await page.waitForSelector('[data-field="payBody"] iframe'); console.log('iframe', Date.now() - t0, 'ms');
     await page.waitForTimeout(6000);
     const co = page.frameLocator('[data-field="payBody"] iframe').first();
@@ -84,23 +86,23 @@ try {
     await page.screenshot({ path: tag('stripe-end') });
     const t1 = Date.now(); const r = page.waitForResponse((x) => x.url().endsWith('/pay/close'));
     await page.click('[data-action="payClose"]'); console.log('닫기', await (await r).text(), Date.now() - t1, 'ms');
-    await page.click('[data-product="packHahu"]'); await page.waitForSelector('[data-field="payBody"] iframe'); console.log('곧바로 다시 열림');
+    await page.click('[data-product="packHahu"]'); await agree(); await page.waitForSelector('[data-field="payBody"] iframe'); console.log('곧바로 다시 열림');
   }
   if (process.env['BUY']) {
     for (let i = 0; i < 2; i++) { await page.click('.mkt-charge [data-dir="prev"] button'); await page.waitForTimeout(400); }
-    await page.click('[data-product="packHahu"]');
+    await page.click('[data-product="packHahu"]'); await agree();
     const fr = page.frameLocator('.pay-frame');
     await fr.locator('#pay').waitFor(); await page.screenshot({ path: tag('pay') });
     await page.click('[data-action="payClose"]'); await page.waitForTimeout(1500);
     console.log('닫은 뒤 말', await page.locator('.stw[data-say]').count()); await page.waitForTimeout(800);
-    await page.click('[data-product="packHahu"]'); await fr.locator('#pay').click();
+    await page.click('[data-product="packHahu"]'); await agree(); await fr.locator('#pay').click();
     await page.waitForSelector('[data-modal="goldDone"]'); await page.waitForTimeout(3500); await page.screenshot({ path: tag('done') });
     await page.locator('[data-modal="goldDone"] button').last().click(); await page.waitForTimeout(800); await page.screenshot({ path: tag('sold') });
-    await page.click('[data-product="stipend30"]'); await fr.locator('#pay').waitFor(); await fr.locator('#pay').click();
+    await page.click('[data-product="stipend30"]'); await agree(); await fr.locator('#pay').waitFor(); await fr.locator('#pay').click();
     await page.waitForSelector('[data-modal="goldDone"]'); await page.waitForTimeout(3500); await page.screenshot({ path: tag('stipdone') });
     await page.locator('[data-modal="goldDone"] button').last().click(); await page.waitForTimeout(800); await page.screenshot({ path: tag('stipon') });
     console.log('녹봉 칸', await page.locator('[data-product="stipend30"]').isDisabled(), await page.locator('[data-field="stipendLeft"]').textContent());
-    await next(); await next(); await page.click('[data-product="gold800"]'); await fr.locator('#pay').click();
+    await next(); await next(); await page.click('[data-product="gold800"]'); await agree(); await fr.locator('#pay').click();
     await page.waitForSelector('[data-modal="goldDone"]'); await page.waitForTimeout(3000); await page.screenshot({ path: tag('gold') });
   }
   }

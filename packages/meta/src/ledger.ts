@@ -220,10 +220,16 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   'POST /pay/order': [],
   // 녹봉 · 스타트업 패키지 — 금화 + 패키지의 자재 · 장수
   'POST /pay/confirm': PAY,
-  'POST /pay/webhook/:provider': PAY,
+  // 환불 · 지불 거절도 이 길이다(2027-01-02, `pay/reverse.ts`) — 거둘 때 레벨업에 쓴 카드가 돌아오고, 이기면 거둔 것(레벨까지)이 돌아온다. 맞추기 작업도 이 이름으로
+  'POST /pay/webhook/:provider': [...PAY, 'level'],
   // 결제창을 닫는다(2026-12-27) — 닫으려는 순간 이미 결제됐으면 그 자리에서 지급한다
   'POST /pay/close': PAY,
   'POST /pay/fake/:orderId': [],
+  // 약관 동의 — 계정을 안 바꾼다(`consent.ts`)
+  'POST /legal/consent': [],
+  // 관리자의 환불 — 거두고, 결제사가 거절하면 되돌린다. 결제 막힘 풀기는 계정을 안 바꾼다
+  'POST /admin/payments/:orderId/refund': [...PAY, 'level'],
+  'POST /admin/users/:uid/pay-unblock': [],
   // 개발용 — 운영에서 이 길로 바뀌면 언제나 징후다(`DEV_SOURCES`)
   'POST /dev/grant': ANY,
   // 서버 사이 — 대전 서버(Colyseus)가 부른다. 환불은 군량 · 들고 나간 아이템을 돌려준다
@@ -350,7 +356,9 @@ export function profileInvariants(p: PlayerProfile): InvariantBreak[] {
     out.push(detail === undefined ? { code, key } : { code, key, detail });
   };
   // 잔액 — 군량은 시간 충전이 소수를 낼 수 있어(컬렉션 요율) 정수를 안 묻는다
-  for (const k of ['gold', 'materials'] as const) if (!isCount(p[k])) add('negative', k, String(p[k]));
+  // 음수 금화는 환불 · 지불 거절이 남긴 빚일 때만 정상이다(`payDebt`)
+  if (!isCount(p.gold) && !(p.payDebt && Number.isInteger(p.gold))) add('negative', 'gold', String(p.gold));
+  if (!isCount(p.materials)) add('negative', 'materials', String(p.materials));
   if (!isAmount(p.grain)) add('negative', 'grain', String(p.grain));
   // 도시 레벨
   if (!Number.isInteger(p.cityLevel) || p.cityLevel < 1 || p.cityLevel > MAX_CITY_LEVEL) add('cityLevel', 'cityLevel', String(p.cityLevel));

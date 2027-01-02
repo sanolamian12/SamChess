@@ -31,6 +31,9 @@ import {
 import type { UserSort } from './store.ts';
 import { listLiveBattles } from './battles.ts';
 import { readGacha } from './gacha.ts';
+import { listPayments, readPayment, refundPayment, unblockPay } from './payments.ts';
+import { REFUND_CAUSES } from './types.ts';
+import type { AdminPaymentsQuery, PayUnblockResponse, RefundCause, RefundResponse } from './types.ts';
 import { readSystemChecks, readSystemStatus, readSystemTraffic } from './system.ts';
 import type { AdminBattlesResponse, AdminGachaResponse, AdminSystemChecks, AdminSystemStatus, AdminSystemTraffic } from './types.ts';
 
@@ -363,6 +366,60 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     const r = await revokeMail(admin, id, reason);
     if (!r.ok) return refuse(reply, r);
     return { mail: r.mail, auditId: r.auditId } satisfies MailResponse;
+  });
+
+  // ── 결제 (2027-01-02, `payments.ts`) ──────────────────────────
+  app.get('/admin/payments', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'view');
+    if (!admin) return;
+    const q = req.query as Record<string, string | undefined>;
+    if (q['status'] && !['created', 'granted', 'refunded', 'failed', 'dispute'].includes(q['status'])) return reply.code(400).send({ error: 'invalid status' });
+    if (q['before'] && !ISO_TIME.test(q['before'])) return reply.code(400).send({ error: 'invalid before' });
+    return listPayments({
+      ...(q['q']?.trim() ? { q: q['q'].trim().slice(0, 120) } : {}), ...(q['status'] ? { status: q['status'] as NonNullable<AdminPaymentsQuery['status']> } : {}),
+      test: q['test'] === '1', ...(q['before'] ? { before: q['before'] } : {}),
+    }, hasPermission(admin.role, 'refund'));
+  });
+
+  app.get('/admin/payments/:orderId', async (req, reply) => {
+    if (!await requireAdmin(req, reply, 'view')) return;
+    return await readPayment((req.params as { orderId: string }).orderId) ?? reply.code(404).send({ error: '그런 주문이 없다' });
+  });
+
+  /** 환불 — `mode`가 `unused`면 서버가 14일 · 안 씀을 본다, `exception`이면 `cause`(약관의 예외 넷) */
+  app.post('/admin/payments/:orderId/refund', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'refund');
+    if (!admin) return;
+    const { orderId } = req.params as { orderId: string };
+    const body = req.body as Record<string, unknown> | undefined;
+    const reason = parseReason(body);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const cause = body?.['cause'];
+    const mode = body?.['mode'] === 'unused' ? { kind: 'unused' as const }
+      : body?.['mode'] === 'exception' && REFUND_CAUSES.includes(cause as RefundCause) ? { kind: 'exception' as const, cause: cause as RefundCause } : null;
+    if (!mode) return reply.code(400).send({ error: 'invalid mode' });
+    const r = await refundPayment(orderId, admin, mode, reason);
+    switch (r.kind) {
+      case 'refunded': return { pending: r.pending, payment: (await readPayment(orderId))! } satisfies RefundResponse;
+      case 'noOrder': return reply.code(404).send({ error: '그런 주문이 없다' });
+      case 'noProvider': return reply.code(409).send({ error: '이 서버는 그 결제사를 쓰지 않는다 — 관리자 API의 결제사 환경 변수를 확인한다' });
+      case 'already': return reply.code(409).send({ error: '이미 환불된 주문이다' });
+      case 'unpaid': return reply.code(409).send({ error: '돈이 들어오지 않은 주문이다' });
+      case 'blocked': return reply.code(409).send({ error: '안 쓴 것으로 환불할 수 없다', check: r.check });
+      case 'refused': return reply.code(502).send({ error: `결제사가 환불을 거절했다 — 거둔 것은 되돌렸다. ${r.message}` });
+    }
+  });
+
+  app.post('/admin/users/:uid/pay-unblock', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'refund');
+    if (!admin) return;
+    const { uid } = req.params as { uid: string };
+    if (!UUID.test(uid)) return reply.code(400).send({ error: 'invalid uid' });
+    const reason = parseReason(req.body as Record<string, unknown> | undefined);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const only = (req.body as { disputeId?: unknown } | undefined)?.disputeId;
+    const disputes = await unblockPay(uid, admin, reason, typeof only === 'string' ? only : null);
+    return disputes ? { disputes } satisfies PayUnblockResponse : reply.code(409).send({ error: '세고 있는 지불 거절이 없다' });
   });
 
   /**

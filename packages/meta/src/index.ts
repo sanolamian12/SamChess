@@ -64,6 +64,8 @@ export * from './system.ts';
 export * from './entry.ts';
 export * from './maintenance.ts';
 export * from './payment.ts';
+export * from './legal.ts';
+export * from './reclaim.ts';
 export * from './admin.ts';
 export * from './ledger.ts';
 export * from './adminRename.ts';

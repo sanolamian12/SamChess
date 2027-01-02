@@ -97,7 +97,8 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
     // 첫 `syncGrain()`이 도장만 찍고 지나간다 — 여기서 「지금」을 찍어 줄 수는 없다
     // (meta는 시계를 안 읽는다). 1970년으로 읽으면 접속하자마자 상한까지 찬다.
     grainAt: Math.max(0, Math.floor(num(raw.grainAt, 0))),
-    gold: Math.max(0, Math.floor(num(raw.gold, 0))),
+    // 음수는 환불 · 지불 거절이 남긴 빚일 때만(2027-01-02, `reclaim.ts`) — 표지가 없으면 0에서 자른다
+    gold: Math.max(raw.payDebt === true ? -Number.MAX_SAFE_INTEGER : 0, Math.floor(num(raw.gold, 0))),
     materials: Math.max(0, Math.floor(num(raw.materials, 0))),
     // 건물·병원은 v4에서 생겼다. v3 이하는 아래 `readBuildings()`가 채운다
     buildings,
@@ -190,6 +191,7 @@ export function migrateProfile(raw: unknown): PlayerProfile | null {
   if (typeof raw.refillMonth === 'string' && /^\d{4}-\d{2}$/.test(raw.refillMonth)) profile.refillMonth = raw.refillMonth;
   const stipend = readStipend(raw.stipend);
   if (stipend) profile.stipend = stipend;
+  if (profile.gold < 0) profile.payDebt = true;
   const packs = readPacks(raw.packs);
   if (packs) profile.packs = packs;
   // 출정록 · 의상(2026-12-26, `pass.ts`) — **여기 없으면 읽을 때마다 버려져** 산 패스가 사라지고 받은 칸을 또 받는다

@@ -7,7 +7,7 @@
  *
  * 이 파일은 DB를 import하지 않는다 — 회귀가 어댑터를 그대로 부른다.
  */
-import type { PayOrderStatus, PayProviderId, ProductKind } from '@samchess/meta';
+import type { Given, PayOrderStatus, PayProviderId, ProductKind, Taken } from '@samchess/meta';
 
 /** `payment_orders` 한 줄(쓰는 칸만) */
 export interface OrderRow {
@@ -24,6 +24,22 @@ export interface OrderRow {
   fail_code: string | null;
   test: boolean;
   created_at: Date;
+  granted_at: Date | null;
+  /** 결제사의 결제 번호(Stripe `pi_…`) — 환불 · 지불 거절이 가리키는 것 */
+  payment_id: string | null;
+  given: Given | null;
+  taken: Taken | null;
+  refund_mode: 'unused' | 'exception' | null;
+  refund_requested_at: Date | null;
+}
+
+/** 결제사가 말한 되돌림 — 이 결제의 환불 합과 지불 거절 전부 */
+export interface Reversal {
+  paymentId: string | null;
+  /** 낸 돈 · 돌려준 돈(실패 · 취소된 환불은 뺀다) — 같은 통화 */
+  charged: number;
+  refunded: number;
+  disputes: { id: string; status: string; amount: number; currency: string; openedAtMs: number }[];
 }
 
 /**
@@ -43,6 +59,8 @@ export interface ProviderPayment {
    * 결제한 순간의 환율로 결제사가 정한 값이라 그대로 적어 고정한다. 결제사가 아직 안 정했으면 없다(관리자 합에서 빠진다)
    */
   settle?: { currency: string; amount: number; rate?: number };
+  /** 결제 번호(Stripe `pi_…`) */
+  paymentId?: string;
   /** 결제사 응답 원문 — `payment_events`에 남긴다 */
   raw: unknown;
 }
@@ -52,6 +70,8 @@ export interface WebhookNotice {
   eventId: string | null;
   type: string;
   txId: string | null;
+  /** 환불 · 지불 거절 사건이면 그 결제 번호 */
+  paymentId?: string;
   body: unknown;
 }
 
@@ -73,9 +93,19 @@ export interface PaymentProvider {
   lookup(order: OrderRow): Promise<ProviderPayment>;
   /** 열린 결제창을 닫는다 — 참이면 이 주문은 이제 결제될 수 없다. 거짓이면 이미 결제됐거나 처리 중이다(`lookup()`으로 본다) */
   close(order: OrderRow): Promise<boolean>;
+  /** 이 결제의 환불 · 지불 거절을 다시 묻는다 — 결제사가 이 주문을 모르면 `null`(아무것도 안 바꾼다) */
+  reversal(order: OrderRow): Promise<Reversal | null>;
+  /** 전부 환불한다. `key`가 같으면 두 번 불러도 한 번 — 거절이면 `ProviderRefused`, 못 닿으면 `ProviderUnavailable` */
+  refund(order: OrderRow, key: string): Promise<void>;
+  /** 이 시각부터 생긴 환불 · 지불 거절의 결제 번호 — 놓친 웹훅 맞추기 */
+  recentReversals(sinceMs: number): Promise<string[]>;
+  /** 결제 번호 → 우리 증표(`txId`). 우리 결제가 아니면 `null` */
+  txOf(paymentId: string): Promise<string | null>;
   /** 웹훅 — 서명이 틀리면 `null` */
   parseWebhook(headers: Record<string, string | string[] | undefined>, rawBody: string, nowMs: number): WebhookNotice | null;
 }
 
 /** 결제사가 잠깐 안 받는다 — 주문은 그대로 두고 화면에 「지금 결제할 수 없다」 */
 export class ProviderUnavailable extends Error {}
+/** 결제사가 또렷이 거절했다(4xx) — 다시 해도 같다 */
+export class ProviderRefused extends ProviderUnavailable {}

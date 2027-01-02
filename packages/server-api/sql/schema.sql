@@ -459,7 +459,7 @@ alter table anomalies enable row level security;
 -- 징후 종류가 늘면 제약도 바꾼다 — `create table if not exists`는 이미 있는 표의 check를 안 고친다
 alter table anomalies drop constraint if exists anomalies_kind_check;
 alter table anomalies add constraint anomalies_kind_check
-  check (kind in ('source', 'create', 'dev', 'outside', 'invariant', 'reject', 'market', 'grant'));
+  check (kind in ('source', 'create', 'dev', 'outside', 'invariant', 'reject', 'market', 'grant', 'dispute'));
 
 -- ── 시장 아이템 낱개 추적표 (2026-11-12, `src/marketItems.ts`) ─────────────────────────────
 --
@@ -700,3 +700,68 @@ create unique index if not exists payment_events_dedupe on payment_events (provi
 create index if not exists payment_events_order on payment_events (order_id, at desc);
 
 alter table payment_events enable row level security;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 결제 둘레 — 환불 · 지불 거절 · 동의 (2027-01-02, 수익 모델 ③-3, `src/pay/reverse.ts` · `src/consent.ts`)
+-- ─────────────────────────────────────────────────────────────────────
+--
+-- `given` — 지급이 실제로 준 것(meta `Given`), `taken` — 거둔 것(meta `Taken`, 지불 거절에서 이기면 이만큼 돌려준다).
+-- `payment_id` — Stripe의 PaymentIntent(`pi_…`). 환불 · 지불 거절 사건은 Checkout 세션이 아니라 이것을 가리킨다.
+-- `refund_mode` — 누가 왜: 'unused'(안 쓴 것) · 'exception'(약관의 예외 넷, `refund_cause`) · 비면 강제로 돌아간 것(빚이 남는다) —
+-- 그때 `refund_cause`는 'provider'(결제사가 스스로 환불) · 'dispute'(지불 거절).
+-- `refunded_amount` — 결제사가 말한 환불 합(결제 통화). 전부가 아니면 상품은 그대로 둔다.
+-- `consent_at` · `consent_version` — 구매 확인창에서 동의한 때와 글의 버전(meta `LEGAL_VERSIONS.purchase`).
+alter table payment_orders add column if not exists payment_id text;
+alter table payment_orders add column if not exists given jsonb;
+alter table payment_orders add column if not exists taken jsonb;
+alter table payment_orders add column if not exists refund_mode text check (refund_mode in ('unused', 'exception'));
+alter table payment_orders add column if not exists refund_cause text;
+alter table payment_orders add column if not exists refund_requested_at timestamptz;
+alter table payment_orders add column if not exists refunded_amount bigint;
+alter table payment_orders add column if not exists consent_at timestamptz;
+alter table payment_orders add column if not exists consent_version text;
+create index if not exists payment_orders_payment on payment_orders (provider, payment_id) where payment_id is not null;
+create index if not exists payment_orders_recent on payment_orders (created_at desc);
+
+-- 지불 거절 한 줄 = 카드사에 청한 취소 하나. `state`는 meta `disputeState`. 계정을 지워도 남는다(주문과 같다).
+-- `forgiven_at` — 관리자가 결제 막힘을 풀 때 그때까지의 것을 세지 않게 한다(사유는 감사 로그)
+create table if not exists payment_disputes (
+  provider text not null,
+  dispute_id text not null,
+  order_id text not null references payment_orders(order_id),
+  uid uuid not null,
+  status text not null,
+  state text not null check (state in ('none', 'open', 'won', 'lost')),
+  amount bigint not null,
+  currency text not null,
+  opened_at timestamptz not null,
+  updated_at timestamptz not null default now(),
+  forgiven_at timestamptz,
+  primary key (provider, dispute_id)
+);
+create index if not exists payment_disputes_uid on payment_disputes (uid);
+alter table payment_disputes enable row level security;
+
+-- 놓친 웹훅 맞추기의 기록(`src/pay/reconcile.ts`) — 관리자 「결제」가 마지막 실행 · 실패를 본다
+create table if not exists pay_reconcile_runs (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  ok boolean not null,
+  asked integer not null,
+  changed integer not null,
+  failed integer not null,
+  error text
+);
+alter table pay_reconcile_runs enable row level security;
+
+-- 약관 · 개인정보 · 나이 확인에 동의한 기록 — 동의할 때마다 한 줄. 도시가 없어도(가입 직후) 적히므로 계정 본문에 두지 않는다
+create table if not exists account_consents (
+  id bigserial primary key,
+  uid uuid not null references auth.users(id) on delete cascade,
+  at timestamptz not null default now(),
+  terms text not null,
+  privacy text not null,
+  min_age integer not null
+);
+create index if not exists account_consents_uid on account_consents (uid, id desc);
+alter table account_consents enable row level security;

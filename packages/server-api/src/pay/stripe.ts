@@ -22,6 +22,10 @@
  *   세금은 **값에 포함한다**(`tax_behavior=inclusive`, 2026-12-26 결정 36 — 안 적으면 위에 얹혀 호주에서 US$1.99가 2.19였다). 정산 금액에서는 세금 몫을 뺀다(`withoutTax`).
  *   `STRIPE_PRICES`로 미리 만든 가격을 쓰면 그 Price에 「세금 포함」을 대시보드에서 적어야 한다 — 세션이 못 덮는다.
  *
+ * - **환불 · 지불 거절** (2027-01-02 문서) — 사건은 세션이 아니라 `payment_intent`를 가리킨다: `refund.created · updated · failed`(객체 refund) ·
+ *   `charge.refunded`(객체 charge) · `charge.dispute.created · updated · closed · funds_withdrawn · funds_reinstated`(객체 dispute). 몸통은 안 믿고
+ *   `reversal()`이 결제 · 환불 · 지불 거절을 다시 묻는다. 성공한 환불도 뒤에 실패할 수 있다(`refund.failed`). `warning_*`는 은행의 문의일 뿐이라 돈이 안 빠진다.
+ *
  * 환경 변수(서버만, 운영 값은 `.env.production`): `STRIPE_SECRET_KEY`(sk_test_ · sk_live_ · rk_…) · `STRIPE_PUBLISHABLE_KEY`(pk_…, 화면에 내려간다) · `STRIPE_WEBHOOK_SECRET`(whsec_…) ·
  * `STRIPE_MANAGED_PAYMENTS=1` · `STRIPE_API_VERSION` · `STRIPE_PRICES`(JSON `{"gold35":"price_…"}`).
  *
@@ -29,7 +33,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { OrderRow, PaymentProvider, ProviderPayment, WebhookNotice } from './provider.ts';
-import { ProviderUnavailable } from './provider.ts';
+import { ProviderRefused, ProviderUnavailable } from './provider.ts';
 import { PAY_CHECKOUT_MINUTES } from '@samchess/meta';
 
 /** 스타트업 패키지의 결제창 이름 */
@@ -87,9 +91,16 @@ export function sessionToPayment(s: {
     amount: typeof s.amount_subtotal === 'number' ? s.amount_subtotal : -1,
     ...(failed ? { failCode: 'expired' } : {}),
     ...(settle ? { settle } : {}),
+    ...(paymentIdOf(s.payment_intent) ? { paymentId: paymentIdOf(s.payment_intent)! } : {}),
     raw: s,
   };
 }
+
+/** `pi_…` — 펼쳤으면 객체, 아니면 글자다 */
+const paymentIdOf = (pi: unknown): string | null => {
+  const id = typeof pi === 'string' ? pi : (pi as { id?: unknown } | null | undefined)?.id;
+  return typeof id === 'string' ? id : null;
+};
 
 /**
  * 정산 금액에서 세금 몫을 뺀다 — Managed Payments면 잔액 거래에 **Stripe가 대신 걷어 내는 세금**까지 들어 있다(그 몫은 수수료 칸으로 빠져 우리에게
@@ -206,9 +217,28 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
     if (!res.ok) {
       const err = (body['error'] as { message?: string; code?: string } | undefined) ?? {};
       // 5xx · 429는 잠깐의 일, 4xx는 우리 잘못(키 · 몸통) — 둘 다 이 주문은 지금 못 한다
-      throw new ProviderUnavailable(`Stripe ${res.status} ${err.code ?? ''} ${err.message ?? ''}`.trim());
+      const Kind = res.status >= 500 || res.status === 429 || res.status === 409 ? ProviderUnavailable : ProviderRefused;
+      throw new Kind(`Stripe ${res.status} ${err.code ?? ''} ${err.message ?? ''}`.trim());
     }
     return body;
+  };
+  const get = (path: string): Promise<Record<string, unknown>> => call(path, { method: 'GET', headers: headers() });
+  /** 목록 한 벌 — 100개씩, 아무리 많아도 `pages`쪽 */
+  const list = async (path: string, pages = 20): Promise<Record<string, unknown>[]> => {
+    const out: Record<string, unknown>[] = [];
+    for (let i = 0; i < pages; i++) {
+      const last = out.at(-1)?.['id'];
+      const r = await get(`${path}&limit=100${typeof last === 'string' ? `&starting_after=${encodeURIComponent(last)}` : ''}`);
+      out.push(...(r['data'] as Record<string, unknown>[] ?? []));
+      if (r['has_more'] !== true) return out;
+    }
+    // 잘린 목록을 「다 봤다」로 넘기지 않는다 — 부르는 쪽이 실패로 적는다
+    throw new ProviderUnavailable(`Stripe 목록이 너무 길다 — ${path.split('?')[0]}`);
+  };
+  const paymentOf = async (order: OrderRow): Promise<string | null> => {
+    if (order.payment_id) return order.payment_id;
+    if (!order.provider_tx_id) return null;
+    return paymentIdOf((await get(`/checkout/sessions/${encodeURIComponent(order.provider_tx_id)}`))['payment_intent']);
   };
   return {
     id: 'stripe',
@@ -241,6 +271,38 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
         return (await this.lookup(order)).status === 'failed';
       }
     },
+    async reversal(order) {
+      const pi = await paymentOf(order);
+      if (!pi) return null;
+      const q = `payment_intent=${encodeURIComponent(pi)}`;
+      const [intent, refunds, disputes] = await Promise.all([
+        get(`/payment_intents/${encodeURIComponent(pi)}?expand[]=latest_charge`), list(`/refunds?${q}`), list(`/disputes?${q}`),
+      ]);
+      const charged = (intent['latest_charge'] as { amount?: unknown } | null)?.amount;
+      if (typeof charged !== 'number') return null;
+      return {
+        paymentId: pi, charged,
+        refunded: refunds.reduce((n, r) => (r['status'] === 'failed' || r['status'] === 'canceled' ? n : n + Number(r['amount'])), 0),
+        disputes: disputes.map((d) => ({
+          id: String(d['id']), status: String(d['status']), amount: Number(d['amount']), currency: String(d['currency']).toUpperCase(), openedAtMs: Number(d['created']) * 1000,
+        })),
+      };
+    },
+    async refund(order, key) {
+      const pi = await paymentOf(order);
+      if (!pi) throw new ProviderRefused('결제사에 이 주문의 결제가 없다');
+      const f = new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer', 'metadata[order_id]': order.order_id });
+      await call('/refunds', { method: 'POST', headers: headers({ 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': key }), body: f.toString() });
+    },
+    async recentReversals(sinceMs) {
+      const q = `created[gte]=${Math.floor(sinceMs / 1000)}`;
+      const rows = (await Promise.all([list(`/refunds?${q}`), list(`/disputes?${q}`)])).flat();
+      return [...new Set(rows.map((r) => paymentIdOf(r['payment_intent'])).filter((x) => x !== null))];
+    },
+    async txOf(paymentId) {
+      const s = (await get(`/checkout/sessions?payment_intent=${encodeURIComponent(paymentId)}`))['data'] as { id?: unknown }[] | undefined;
+      return typeof s?.[0]?.id === 'string' ? s[0].id : null;
+    },
     parseWebhook(h, rawBody, nowMs) {
       const sig = h['stripe-signature'];
       if (!verifyStripeSignature(Array.isArray(sig) ? sig[0] : sig, rawBody, cfg.webhookSecret, nowMs)) return null;
@@ -249,11 +311,13 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
   };
 }
 
-/** 서명이 맞은 몸통 → 다시 물을 결제. Checkout 세션 사건만 결제와 잇는다 */
+/** 서명이 맞은 몸통 → 다시 물을 결제. Checkout 세션 사건은 증표로, 환불 · 지불 거절 사건은 결제 번호로 잇는다 */
 export function stripeNotice(rawBody: string): WebhookNotice {
-  const ev = JSON.parse(rawBody) as { id?: string; type?: string; data?: { object?: { id?: string; object?: string } } };
+  const ev = JSON.parse(rawBody) as { id?: string; type?: string; data?: { object?: { id?: string; object?: string; payment_intent?: unknown } } };
   const obj = ev.data?.object;
   const type = ev.type ?? '';
   const txId = type.startsWith('checkout.session.') && obj?.object === 'checkout.session' && typeof obj.id === 'string' ? obj.id : null;
-  return { eventId: ev.id ?? null, type, txId, body: ev };
+  const back = type === 'charge.refunded' || type.startsWith('refund.') || type.startsWith('charge.refund.') || type.startsWith('charge.dispute.');
+  const paymentId = back ? paymentIdOf(obj?.payment_intent) : null;
+  return { eventId: ev.id ?? null, type, txId, ...(paymentId ? { paymentId } : {}), body: ev };
 }

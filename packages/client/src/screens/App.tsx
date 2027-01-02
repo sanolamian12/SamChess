@@ -61,6 +61,8 @@ import { installButtonSfx } from '../audio/buttonSfx.ts';
 import { loadDubLang, loadLang, t } from '../i18n/index.ts';
 import { clearCache, deleteProfileOnServer, isOffline, loadProfile, onServerBusy, pendingSave, saveProfile } from '../meta/storage.ts';
 import { EntryLeft, askEntry, leaveServer } from '../meta/entry.ts';
+import { mustAskConsent } from '../meta/consent.ts';
+import { JoinConsentModal } from './Consent.tsx';
 import { currentSession, signOut } from '../meta/auth.ts';
 import { banTerm, clearBan, onBan } from '../meta/ban.ts';
 import type { BanNotice } from '../meta/ban.ts';
@@ -675,10 +677,17 @@ export function App(): React.JSX.Element {
     });
   };
 
+  /** 약관 동의를 묻는 판 (2027-01-02) — 로그인 방법과 상관없이 여기 하나를 지난다. 답은 들어간다(참) · 간판에 남는다(거짓) */
+  const [joinAsk, setJoinAsk] = useState<{ done: (agreed: boolean) => void } | null>(null);
+  const askJoin = (): Promise<boolean> => new Promise((resolve) => {
+    setJoinAsk({ done: (agreed) => { setJoinAsk(null); resolve(agreed); } });
+  });
+
   /** 로그인(또는 저장된 세션 확인) 직후 — 서버 프로필의 있고 없음으로 다음 화면을 정한다 */
   const afterSignIn = async (): Promise<void> => {
     // 자리부터 — 다 찼으면 간판 위에서 줄을 선다. [나가기]면 간판에 머문다(로그인 팝업 · 간판이 `EntryLeft`를 조용히 받는다)
     if (!(await waitForSeat())) throw new EntryLeft();
+    if (await mustAskConsent() && !(await askJoin())) { leaveServer(); throw new EntryLeft(); }
     // 인증이 끝난 지금 하늘로 올라가기 시작한다 — 계정을 읽는 왕복은 하늘에 머무는 동안 끝난다(`EnterSky` 머리말).
     // 기존 계정은 메인에 내려앉고, 새 계정은 하늘에서 흰 전환으로 도시 이름 짓기에 간다
     const band = currentBand();
@@ -1532,6 +1541,8 @@ export function App(): React.JSX.Element {
           </div>
         </div>
       )}
+      {/* 약관 동의 (2027-01-02) — 계정을 지웠으면 `eraseAccount()`가 이미 세션을 걷었으니 처음 화면부터 다시 연다 */}
+      {joinAsk && <JoinConsentModal onAgree={() => joinAsk.done(true)} onLeave={() => joinAsk.done(false)} onDeleted={() => window.location.reload()} />}
       {/* 다가오는 점검 — 화면 위 띠(누르면 걷히지 않는다 · 판을 가리지 않게 얇게) */}
       {maintPlan && (maintPhase === 'notice' || maintPhase === 'soon') && (
         <div className="mnt-bar" data-field="maintenance" data-phase={maintPhase}>

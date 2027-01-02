@@ -96,7 +96,7 @@ export async function claimMailAction(uid: string, id: number): Promise<MailActi
       const r = claimMail(profile, mail, now);
       return r.ok ? { profile: r.profile, grainLost: r.grainLost } : r;
     }, async (tx) => {
-      const ins = await tx.query('insert into mail_claims (uid, mail_id) values ($1, $2) on conflict do nothing', [uid, id]);
+      const ins = await tx.query('insert into mail_claims (uid, mail_id) select $1, id from mail where id = $2 and revoked_at is null on conflict do nothing', [uid, id]);
       if (ins.rowCount === 0) throw new AlreadyClaimed();
     });
   } catch (e) {

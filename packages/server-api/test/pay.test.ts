@@ -11,6 +11,7 @@ import {
 } from '../src/pay/stripe.ts';
 import { payProblems, payProviderChoice } from '../src/pay/config.ts';
 import { FAKE_WEBHOOK_SECRET, fakeProvider } from '../src/pay/fake.ts';
+import { ProviderRefused, ProviderUnavailable } from '../src/pay/provider.ts';
 import type { OrderRow } from '../src/pay/provider.ts';
 
 const SECRET = 'whsec_test_secret';
@@ -19,7 +20,8 @@ const BODY = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', d
 
 const order = (over: Partial<OrderRow> = {}): OrderRow => ({
   order_id: 'sc_abc', uid: '00000000-0000-0000-0000-000000000000', product_id: 'gold130', kind: 'gold', gold: 130,
-  currency: 'KRW', amount: 10_000, provider: 'stripe', provider_tx_id: 'cs_test_1', status: 'created', fail_code: null, test: true, created_at: new Date(NOW), ...over,
+  currency: 'KRW', amount: 10_000, provider: 'stripe', provider_tx_id: 'cs_test_1', status: 'created', fail_code: null, test: true, created_at: new Date(NOW),
+  granted_at: null, payment_id: null, given: null, taken: null, refund_mode: null, refund_requested_at: null, ...over,
 });
 
 describe('Stripe 웹훅 서명', () => {
@@ -213,5 +215,46 @@ describe('가짜 결제사', () => {
     const p = fakeProvider();
     assert.equal(p.parseWebhook({ 'stripe-signature': signStripePayload(BODY, SECRET, NOW) }, BODY, NOW), null);
     assert.equal(p.parseWebhook({ 'stripe-signature': signStripePayload(BODY, FAKE_WEBHOOK_SECRET, NOW) }, BODY, NOW)?.txId, 'cs_test_1');
+  });
+});
+
+describe('환불 · 지불 거절 (2027-01-02)', () => {
+  const CFG = { secretKey: 'sk_test_x', publishableKey: 'pk_test_x', webhookSecret: SECRET, managedPayments: false, apiVersion: null, prices: {} };
+  const notice = (type: string, object: object) => stripeNotice(JSON.stringify({ id: 'evt', type, data: { object } }));
+  /** 경로 → 답. 부른 것을 적는다 */
+  const stripe = (answers: Record<string, unknown>, status = 200) => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const p = stripeProvider(CFG, (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const key = Object.keys(answers).find((k) => url.includes(k));
+      return new Response(JSON.stringify(key ? answers[key] : { data: [], has_more: false }), { status });
+    }) as unknown as typeof fetch);
+    return { p, calls };
+  };
+
+  it('사건은 결제 번호로 잇는다 — 글자든 펼친 객체든, 결제와 무관한 사건은 안 잇는다', () => {
+    assert.equal(notice('refund.created', { id: 're_1', object: 'refund', payment_intent: 'pi_1' }).paymentId, 'pi_1');
+    assert.equal(notice('charge.refunded', { id: 'ch_1', object: 'charge', payment_intent: 'pi_1' }).paymentId, 'pi_1');
+    assert.equal(notice('charge.dispute.closed', { id: 'dp_1', object: 'dispute', payment_intent: { id: 'pi_1' } }).paymentId, 'pi_1');
+    assert.equal(notice('charge.succeeded', { id: 'ch_1', object: 'charge', payment_intent: 'pi_1' }).paymentId, undefined);
+  });
+  it('되돌림 — 실패 · 취소된 환불은 빼고, 쪽을 넘기며 다 읽는다', async () => {
+    const { p } = stripe({
+      '/payment_intents/': { latest_charge: { amount: 199 } },
+      'starting_after=re_2': { data: [{ id: 're_3', amount: 99, status: 'pending' }], has_more: false },
+      '/refunds?': { data: [{ id: 're_1', amount: 100, status: 'succeeded' }, { id: 're_2', amount: 199, status: 'failed' }], has_more: true },
+      '/disputes?': { data: [{ id: 'dp_1', status: 'won', amount: 199, currency: 'usd', created: 1 }], has_more: false },
+    });
+    assert.deepEqual(await p.reversal(order({ payment_id: 'pi_1' })), {
+      paymentId: 'pi_1', charged: 199, refunded: 199, disputes: [{ id: 'dp_1', status: 'won', amount: 199, currency: 'USD', openedAtMs: 1000 }],
+    });
+  });
+  it('환불 — 같은 열쇠를 머리에 싣고, 4xx는 거절 · 5xx는 못 닿음', async () => {
+    const good = stripe({ '/refunds': { id: 're_1' } });
+    await good.p.refund(order({ payment_id: 'pi_1' }), 'refund-k');
+    assert.equal((good.calls[0]!.init.headers as Record<string, string>)['Idempotency-Key'], 'refund-k');
+    assert.match(String(good.calls[0]!.init.body), /payment_intent=pi_1/);
+    await assert.rejects(stripe({}, 400).p.refund(order({ payment_id: 'pi_1' }), 'k'), ProviderRefused);
+    await assert.rejects(stripe({}, 500).p.refund(order({ payment_id: 'pi_1' }), 'k'), (e) => e instanceof ProviderUnavailable && !(e instanceof ProviderRefused));
   });
 });

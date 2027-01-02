@@ -7,7 +7,7 @@
  * 흐름(2026-12-27부터 **게임 안에서** — 페이지를 안 떠난다): [상품] → `createOrder()` → 판 위에 결제창 → 끝나면 `confirmOrder()` → 축하.
  * [닫기]는 `closeOrder()` — 결제사에서 창을 닫아 곧바로 다시 살 수 있다. 게임이 꺼져도 결제사의 웹훅이 서버에서 지급한다.
  */
-import { migrateProfile } from '@samchess/meta';
+import { LEGAL_VERSIONS, migrateProfile } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { authedFetch } from './storage.ts';
 import { send } from './city.ts';
@@ -31,9 +31,9 @@ export async function payConfig(): Promise<PayConfig> {
 /** 띄울 결제창 — Stripe면 `clientSecret`, 가짜 결제사면 iframe 주소 `frame` */
 export type PayOrder = { orderId: string } & ({ clientSecret: string } | { frame: string });
 
-/** 주문을 만든다 — 서버가 거절하면 던진다(말할 이유가 들어 있다), 못 닿으면 `null` */
+/** 주문을 만든다(동의한 구매 글의 버전과 함께 — 부르기 전에 `PayConsentModal`을 지난다) — 서버가 거절하면 던진다(말할 이유가 들어 있다), 못 닿으면 `null` */
 export async function createOrder(productId: string): Promise<PayOrder | null> {
-  const raw = (await send('/pay/order', { product: productId, locale: currentLang() })) as { orderId?: unknown; clientSecret?: unknown; frame?: unknown } | null;
+  const raw = (await send('/pay/order', { product: productId, locale: currentLang(), consent: LEGAL_VERSIONS.purchase })) as { orderId?: unknown; clientSecret?: unknown; frame?: unknown } | null;
   if (!raw || typeof raw.orderId !== 'string') return null;
   if (typeof raw.clientSecret === 'string') return { orderId: raw.orderId, clientSecret: raw.clientSecret };
   if (typeof raw.frame === 'string') return { orderId: raw.orderId, frame: raw.frame };

@@ -24,6 +24,7 @@ export const KEPT: Readonly<Record<string, string>> = {
   market_items: 'uid = $1',
   roster_milestones: 'uid = $1',
   fight_log: 'uid = $1',
+  account_consents: 'uid = $1',
 };
 
 /** 안 담는 표와 까닭 */

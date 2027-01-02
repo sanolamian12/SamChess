@@ -11,6 +11,7 @@ import { SEASON_TUNING } from '@samchess/meta';
 import { assertBootable, devSeasonFrom, gameApiProblems } from './environment.ts';
 import { payProblems } from './pay/config.ts';
 import { startLateAudTimer } from './pay/lateAud.ts';
+import { startReconcileTimer } from './pay/reconcile.ts';
 import { registerRoutes } from './routes.ts';
 import { attachRequestContext } from './requestContext.ts';
 import { startPurgeTimer } from './accountErase.ts';
@@ -87,4 +88,6 @@ app.listen({ port: PORT, host: '0.0.0.0' }).then(() => {
   startPurgeTimer();
   // 지급할 때 아직 없던 AUD 정산액 — 5분마다(2026-12-26, `pay/lateAud.ts`)
   startLateAudTimer(() => currentLoad() > 0);
+  // 놓친 환불 · 지불 거절 웹훅 — 30분마다(2027-01-02, `pay/reconcile.ts`)
+  startReconcileTimer(() => currentLoad() > 0);
 });

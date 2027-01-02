@@ -31,7 +31,7 @@ import {
 import type { GuideScreen, PlayerProfile } from '@samchess/meta';
 import { Say } from './Steward.tsx';
 import { currentSession } from '../meta/auth.ts';
-import { PACK_MATERIALS, PRODUCTS, canBuyProduct, goldBonusPct, isPackId, packOfficers, stipendDaysLeft } from '@samchess/meta';
+import { PACK_MATERIALS, PRODUCTS, canBuyProduct, goldBonusPct, goldDebt, isPackId, packOfficers, stipendDaysLeft } from '@samchess/meta';
 import type { PackId } from '@samchess/meta';
 import { OFFER_PAGES, OfferCard, OfferOfficer, StipendPerks, nameOf, offerName } from './market/OfferView.tsx';
 import type { OfferId } from './market/OfferView.tsx';
@@ -242,6 +242,8 @@ export function MarketScreen({ profile, onBack, onChange, charge = false }: {
               <PageArrow dir="next" show disabled={goldPage >= GOLD_PAGE} onClick={() => setGoldPage(goldPage + 1)} />
             </section>
             <BackPanel onBack={up} />
+            {/* 환불된 금화를 이미 써서 금화가 0보다 적다 — 왜 그런지, 어떻게 메우는지 */}
+            <Say text={note === null && !pay.showing && goldDebt(profile) > 0 ? t('say.gold.debt') : null} level={profile.cityLevel} name="goldDebt" />
             {pay.node}
             {/* 화면(`.scr`) 맨 위 층으로 — 판 안에 두면 어둠이 제목 줄까지 못 덮는다 */}
             {bought && <Layer><GoldCelebrate bought={bought} have={profile.gold} days={stipendDaysLeft(profile, Date.now())} onClose={() => setBought(null)} /></Layer>}

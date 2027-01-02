@@ -9,8 +9,8 @@
  *
  * 장부 줄에는 `ref = pay:{주문}`이 달린다(`ACTION_SOURCES`의 결제 길만 금화를 늘릴 수 있다).
  */
-import { grantProduct, paymentMismatch, productById } from '@samchess/meta';
-import type { PayOrderStatus, PlayerProfile, Product } from '@samchess/meta';
+import { givenOf, grantProduct, paymentMismatch, productById } from '@samchess/meta';
+import type { Given, PayOrderStatus, PlayerProfile, Product } from '@samchess/meta';
 import { getProfile, mutateProfile } from '../profileStore.ts';
 import { setContextRef } from '../requestContext.ts';
 import { failOrder, fillAud, holdOrder, readOrder, refuseOrder } from './orders.ts';
@@ -99,6 +99,8 @@ export async function grantOrder(order: OrderRow, paid: ProviderPayment | null =
   const product = productOfOrder(order);
   /** 결제하는 사이 궁궐이 차서 못 든 장수 — 같은 트랜잭션에서 우편으로 */
   let mailed: readonly OfficerId[] = [];
+  /** 준 것 — 되돌릴 때 이만큼만 거둔다(`reverse.ts`) */
+  let given: Given | null = null;
   try {
     const profile = await mutateProfile<PlayerProfile | null>(order.uid, (cur) => {
       if (!cur) return { next: null, value: null };
@@ -107,13 +109,14 @@ export async function grantOrder(order: OrderRow, paid: ProviderPayment | null =
       const got = grantProduct(cur, product, Date.now(), { orderedAt: order.created_at.getTime() });
       if (!got.ok) throw new Refused(got.code);
       mailed = got.mailed ?? [];
+      given = givenOf(cur, got.profile, product, mailed);
       return { next: got.profile, value: got.profile };
     }, {
       onWrite: async (tx) => {
         const r = await tx.query(
-          `update payment_orders set status = 'granted', granted_at = now(), aud = $2, fx_rate = $4, fail_code = null
+          `update payment_orders set status = 'granted', granted_at = now(), aud = $2, fx_rate = $4, fail_code = null, given = $5, payment_id = coalesce(payment_id, $6)
             where order_id = $1 and status = any($3::text[])`,
-          [order.order_id, audOf(order, paid), GRANTABLE_FROM, fxRateOf(paid)],
+          [order.order_id, audOf(order, paid), GRANTABLE_FROM, fxRateOf(paid), JSON.stringify(given), paid?.paymentId ?? null],
         );
         // 0줄 — 다른 요청(웹훅 · 다시 누른 확정)이 먼저 지급했다. 던져서 이 금화를 되감는다
         if (r.rowCount !== 1) throw new AlreadySettled();

@@ -14,7 +14,7 @@
  * **시험 키가 아니면 멈춘다. 키는 어디에도 찍지 않는다.**
  */
 import { randomBytes } from 'node:crypto';
-import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, markGuideSeen } from '@samchess/meta';
+import { BASICS_TAB, GUIDE_IDS, LEGAL_VERSIONS, completeTutorial, createProfile, markGuideSeen } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { quietRaid } from './quietRaid.ts';
@@ -60,7 +60,7 @@ try {
     const token = ((await l.json()) as { access_token: string }).access_token;
     const r = await fetch(`${API}/pay/order`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, origin: ORIGIN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ product: c, locale: process.env['UI_LANG'] ?? 'ko' }),
+      body: JSON.stringify({ product: c, consent: LEGAL_VERSIONS.purchase, locale: process.env['UI_LANG'] ?? 'ko' }),
     });
     // 결제창의 열쇠(clientSecret)는 찍지 않는다
     const b2 = (await r.json()) as Record<string, unknown>;

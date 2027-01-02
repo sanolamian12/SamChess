@@ -5974,6 +5974,33 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
    여기 것은 문장이라 가운데로 놓고 폭을 채운다. */
 .login-modal .hint { text-align: center; line-height: 1.45; }
 
+/* ── 동의 판 (`Consent.tsx`, 2027-01-02) — 입장 때의 약관 동의 · 결제 전 확인 · 계정 생성의 확인란.
+   본문 칸의 높이를 고정해 언어가 바뀌어도 판 크기가 같다 */
+#frame > .modal-back[data-modal="joinConsent"], #frame > .modal-back[data-modal="accountDelete"] { z-index: 80; }
+.modal.mod-plank.cst-modal { width: 22rem; max-width: 100%; display: flex; flex-direction: column; gap: .5rem; }
+/* 입장 동의는 화면(`.scr`) 밖에 떠서 글꼴을 못 물려받는다 — 거기서 여는 계정 삭제도 */
+:is([data-modal="joinConsent"], [data-modal="accountDelete"]) .modal { font-family: var(--serif); }
+.cst-modal .pay-head { height: 2.9rem; line-height: 1.3; }
+.cst-body { flex: none; display: flex; flex-direction: column; justify-content: center; gap: .6rem; }
+[data-modal="joinConsent"] .cst-body { height: 17.5rem; }
+[data-modal="payConsent"] .cst-body { height: 21rem; }
+.modal.mod-plank.cst-modal .row { margin: 0; font-size: 1rem; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: break-word; }
+.cst-check { display: flex; align-items: flex-start; gap: .55rem; padding: .5rem .6rem; background: #0005; color: #f3e8c8; font-size: 1rem; line-height: 1.45; text-align: left; word-break: keep-all; overflow-wrap: break-word; cursor: pointer; }
+.cst-check input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: #2f7f6e; cursor: pointer; }
+.cst-links { margin: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: .95rem; }
+.cst-links > * { background: none; border: 0; padding: .25rem 0; font: inherit; font-weight: 700; color: #f0d48a; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.modal.mod-plank.cst-modal .btn.cst-no {
+  background: transparent; border-style: solid; border-color: transparent; border-width: .35rem 1.05rem;
+  border-image: url(ui/btn-forcedcancel.png) 12% 11% fill; border-radius: 0;
+  color: #f3e8c8; text-shadow: 0 1px 2px #000a; justify-content: center; text-align: center;
+}
+/* 본문의 글 둘은 늘 위아래로 — 긴 언어만 접혀 판이 커지지 않게 */
+.cst-body .cst-links, .login-modal .cst-links { flex-flow: column nowrap; align-items: center; gap: 0; }
+.cst-two { display: flex; flex-direction: column; gap: .35rem; }
+.login-modal .cst-check { align-items: center; font-size: .95rem; padding-block: .35rem; }
+.cst-two .cst-check { align-items: center; }
+.cst-two .cst-check:last-child { height: 5.2rem; }
+
 /* ── 그림을 눌러 깐 배경 ──────────────────────────────────────
    편성처럼 **내용이 빽빽한** 화면용이다. `.scr-bg`가 그림을 주인공으로 두는 것과
    반대로, 여기서는 그림이 「여기가 병영이다」만 말하고 뒤로 물러나야 한다.

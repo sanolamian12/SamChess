@@ -53,8 +53,8 @@ export interface ScanResult {
   rejectsTo: number;
 }
 
-/** `market`은 시장 아이템 추적표가 쓰는 순간 연다(`marketItems.ts`) — 점검이 아니라 */
-export type Kind = 'source' | 'create' | 'dev' | 'outside' | 'invariant' | 'reject' | 'market' | 'grant';
+/** `market`은 시장 아이템 추적표가, `dispute`는 지불 거절이 둘이 되는 순간 결제 층(`pay/reverse.ts`)이 연다 — 점검이 아니라 */
+export type Kind = 'source' | 'create' | 'dev' | 'outside' | 'invariant' | 'reject' | 'market' | 'grant' | 'dispute';
 
 /** 징후 한 줄 — 열려 있는 같은 줄이 있으면 민다. 새로 열었으면 참 */
 export async function raise(tx: PoolClient, uid: string, kind: Kind, key: string, detail: unknown): Promise<boolean> {

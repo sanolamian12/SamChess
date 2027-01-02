@@ -10,7 +10,7 @@
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
-import { ERASED_COPY_DAYS, createProfile } from '@samchess/meta';
+import { ERASED_COPY_DAYS, LEGAL_VERSIONS, createProfile } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { refuseProduction } from './devOnly.ts';
 import { pool } from '../packages/server-api/src/db.ts';
@@ -69,7 +69,7 @@ const refused = async (u: User, code: string, status = 409): Promise<void> => {
   assert.ok(await exists(u.uid), `${code}인데 계정이 지워졌다`);
 };
 const order = async (u: User): Promise<string> => {
-  const r = await post('/pay/order', u.token, { product: goldId });
+  const r = await post('/pay/order', u.token, { product: goldId, consent: LEGAL_VERSIONS.purchase });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return r.body['orderId'] as string;
 };

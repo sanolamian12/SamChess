@@ -23,7 +23,7 @@ export async function fillMissingAud(): Promise<{ asked: number; filled: number;
   if (!provider) return out;
   // 최근 것부터 — 끝내 안 채워지는 주문이 쌓여도 새 주문이 밀리지 않는다
   const r = await pool.query<{ order_id: string }>(
-    `select order_id from payment_orders where status = 'granted' and aud is null and provider = $1
+    `select order_id from payment_orders where status in ('granted', 'refunded') and aud is null and provider = $1
        and granted_at > now() - make_interval(days => $2) order by granted_at desc limit $3`, [provider.id, GIVE_UP_DAYS, BATCH]);
   for (const { order_id } of r.rows) {
     out.asked++;

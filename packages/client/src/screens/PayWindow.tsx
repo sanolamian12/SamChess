@@ -7,7 +7,7 @@
  *         └ [닫기] ────────┘
  * ```
  *
- * `usePay()`가 걸음을 쥔다 — `buy(상품)` → 주문 → 창 → (끝) → 확정될 때까지 몇 번 묻기 → `onGranted`. 말할 것은 `say`로(내관).
+ * `usePay()`가 걸음을 쥔다 — `buy(상품)` → 동의(`PayConsentModal`) → 주문 → 창 → (끝) → 확정될 때까지 몇 번 묻기 → `onGranted`. 말할 것은 `say`로(내관).
  * **어둠을 눌러도 안 닫힌다** — 카드 번호를 치다 잘못 눌러 날리지 않게. [닫기]는 창을 곧바로 걷고 정리는 뒤에서 한다(가리개 없음).
  * 화면을 떠나면(언마운트) 열린 창을 정리한다.
  */
@@ -21,6 +21,7 @@ import type { ConfirmResult, PayConfig, PayOrder } from '../meta/pay.ts';
 import { openCheckout } from '../meta/stripeJs.ts';
 import type { EmbeddedCheckout } from '../meta/stripeJs.ts';
 import { Layer } from './market/parts.tsx';
+import { PayConsentModal } from './Consent.tsx';
 
 export interface PayItem { id: string; name: React.ReactNode; price: string }
 export interface PayGranted { product: string; gold: number; profile: PlayerProfile | null }
@@ -36,6 +37,8 @@ export function usePay({ say, onGranted }: {
   const [config, setConfig] = useState<PayConfig | null>(null);
   const [paying, setPaying] = useState(false);
   const [shown, setShown] = useState<{ item: PayItem; order: PayOrder } | null>(null);
+  /** 결제 전의 확인 — 동의해야 주문을 만든다 */
+  const [asking, setAsking] = useState<PayItem | null>(null);
   const alive = useRef(true);
   const live = useRef<PayOrder | null>(null);
   live.current = shown?.order ?? null;
@@ -59,9 +62,14 @@ export function usePay({ say, onGranted }: {
   };
 
   const buy = (item: PayItem): void => {
-    if (paying || shown || !config?.enabled) return;
-    setPaying(true);
+    if (paying || shown || asking || !config?.enabled) return;
     say(null);
+    setAsking(item);
+  };
+
+  const order = (item: PayItem): void => {
+    setAsking(null);
+    setPaying(true);
     void createOrder(item.id).then((order) => {
       if (!alive.current) { if (order) void closeOrder(order.orderId).catch(() => null); return; }
       if (order) setShown({ item, order }); else say(offlineSay());
@@ -99,9 +107,11 @@ export function usePay({ say, onGranted }: {
   return {
     open: config?.enabled === true,
     paying,
-    showing: shown !== null,
+    showing: shown !== null || asking !== null,
     buy,
-    node: shown && (
+    node: asking ? (
+      <Layer><PayConsentModal name={asking.name} price={asking.price} onPay={() => order(asking)} onClose={() => setAsking(null)} /></Layer>
+    ) : shown && (
       <PayWindow key={shown.order.orderId} item={shown.item} order={shown.order} publicKey={config?.publicKey ?? null}
         onDone={finish} onClose={() => close()} onBroken={() => close(t('reason.pay.unavailable'))} />
     ),

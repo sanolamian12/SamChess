@@ -100,6 +100,8 @@ export const SERVER_OWNED_FIELDS = [
   'milestones',
   // 가입 시각 · 매월 채움 · 녹봉 · 산 패키지 (2026-12-20 · 12-27, `stipend.ts` · `packs.ts`) — 정산 · 결제 확정만 바꾼다
   'joinedAt', 'refillMonth', 'stipend', 'packs',
+  // 빚 표지 (2027-01-02, `reclaim.ts`) — 지우고 올리면 음수 금화가 0이 된다
+  'payDebt',
   // 출정록 · 연 의상 (2026-12-26, `pass.ts`) — 점수는 정산이, 칸 · 패스는 `POST /pass/*`와 결제 확정만 바꾼다
   'pass', 'skins',
 ] as const satisfies readonly (keyof PlayerProfile)[];

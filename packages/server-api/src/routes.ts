@@ -48,6 +48,7 @@ import { closeFee, endWarFees, markFee, refundOrphans, warSeatOf } from './warFe
 import { defenseReplay, listDefense, markDefenseSeen, unseenDefense } from './defense.ts';
 import { deliverSiegeHeld } from './siegeHeldMail.ts';
 import { registerPayRoutes } from './pay/routes.ts';
+import { registerConsentRoutes } from './consent.ts';
 import { clearOpenOrders } from './pay/openOrders.ts';
 import { activeProvider } from './pay/config.ts';
 import { PASS_TRACKS, STARTER_ORDER_HOLD_MINUTES } from '@samchess/meta';
@@ -73,6 +74,7 @@ export function registerRoutes(app: FastifyInstance): void {
 
   // 결제 — 주문 · 확정 · 웹훅 · 가짜 결제창 (2026-12-20, `pay/routes.ts`)
   registerPayRoutes(app);
+  registerConsentRoutes(app);
 
   app.get('/profile', async (req, reply) => {
     const user = await verifyToken(req.headers.authorization);

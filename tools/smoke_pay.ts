@@ -20,7 +20,7 @@ import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { OFFICERS } from '@samchess/data';
-import { STIPEND_MS, createProfile, grainCap, newInstance, packOfficers, poolCap } from '@samchess/meta';
+import { LEGAL_VERSIONS, STIPEND_MS, createProfile, grainCap, newInstance, packOfficers, poolCap } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import type { OfficerId } from '@samchess/rules';
 import { refuseProduction } from './devOnly.ts';
@@ -103,9 +103,9 @@ try {
   ok('결제 설정 — 가짜 결제사 · 시험');
 
   // ── 주문 → 결제창 ──
-  const bad = await call('POST', '/pay/order', buyer.token, { product: 'gold999' });
+  const bad = await call('POST', '/pay/order', buyer.token, { product: 'gold999', consent: LEGAL_VERSIONS.purchase });
   assert.deepEqual([bad.status, bad.body['code']], [400, 'pay.notOnSale']);
-  const o1 = await call('POST', '/pay/order', buyer.token, { product: 'gold130', locale: 'ko' });
+  const o1 = await call('POST', '/pay/order', buyer.token, { product: 'gold130', consent: LEGAL_VERSIONS.purchase, locale: 'ko' });
   assert.equal(o1.status, 200, JSON.stringify(o1.body));
   const id1 = o1.body['orderId'] as string;
   const page = await call('GET', new URL(o1.body['frame'] as string).pathname, null);
@@ -174,7 +174,7 @@ try {
   ok('남의 주문 확정 → 404');
 
   // ── 금액 위조 — 800냥 꾸러미를 US$1로 ──
-  const o2 = await call('POST', '/pay/order', buyer.token, { product: 'gold800' });
+  const o2 = await call('POST', '/pay/order', buyer.token, { product: 'gold800', consent: LEGAL_VERSIONS.purchase });
   const id2 = o2.body['orderId'] as string;
   await call('POST', `/pay/fake/${id2}`, null, { action: 'pay', amount: 100 });
   const forged = await call('POST', '/pay/confirm', buyer.token, { order: id2 });
@@ -186,7 +186,7 @@ try {
   ok('금액 위조(US$1로 800냥) → 보류 · 지급 없음 · 까닭이 주문에');
 
   // ── 서명이 틀린 웹훅 ──
-  const o3 = await call('POST', '/pay/order', buyer.token, { product: 'gold35' });
+  const o3 = await call('POST', '/pay/order', buyer.token, { product: 'gold35', consent: LEGAL_VERSIONS.purchase });
   const id3 = o3.body['orderId'] as string;
   await call('POST', `/pay/fake/${id3}`, null, { action: 'pay' });
   const forgedHook = await webhook(`fake_${id3}`, 'whsec_wrong');
@@ -199,7 +199,7 @@ try {
   ok('서명이 틀린 웹훅 → 400, 지급 없음 · 맞는 웹훅 → 화면 없이도 지급');
 
   // ── 실패한 결제 ──
-  const o4 = await call('POST', '/pay/order', buyer.token, { product: 'gold60' });
+  const o4 = await call('POST', '/pay/order', buyer.token, { product: 'gold60', consent: LEGAL_VERSIONS.purchase });
   const id4 = o4.body['orderId'] as string;
   await call('POST', `/pay/fake/${id4}`, null, { action: 'fail' });
   const failed = await call('POST', '/pay/confirm', buyer.token, { order: id4 });
@@ -226,7 +226,7 @@ try {
   await saveProfileTrusted(buyer.uid, { ...(await profileOf(buyer.uid)), grain: 0 });   // 채움이 보이게 비운다
   const before5 = await profileOf(buyer.uid);
   assert.ok(before5.grain < grainCap(before5), `군량이 상한보다 적은 데서 시작한다 (${before5.grain}/${grainCap(before5)})`);
-  const o5 = await call('POST', '/pay/order', buyer.token, { product: 'stipend30' });
+  const o5 = await call('POST', '/pay/order', buyer.token, { product: 'stipend30', consent: LEGAL_VERSIONS.purchase });
   assert.equal(o5.status, 200, JSON.stringify(o5.body));
   const id5 = o5.body['orderId'] as string;
   await call('POST', `/pay/fake/${id5}`, null, { action: 'pay' });
@@ -250,14 +250,14 @@ try {
   assert.ok((line5[0]!.delta['grain'] ?? 0) > 0 && line5[0]!.unexpected === null, `녹봉 장부 — 군량이 늘고 징후 없음 ${JSON.stringify(line5[0])}`);
   ok(`녹봉 — 확정 둘 + 웹훅 하나를 동시에 → 금화 +30 · 30일 한 번 · 군량 ${before5.grain} → 상한 ${after5.grain} 한 번 · 장부 징후 없음 · AUD 고정`);
 
-  const again5 = await call('POST', '/pay/order', buyer.token, { product: 'stipend30' });
+  const again5 = await call('POST', '/pay/order', buyer.token, { product: 'stipend30', consent: LEGAL_VERSIONS.purchase });
   assert.deepEqual([again5.status, again5.body['code']], [400, 'pay.stipendActive']);
   ok('녹봉 — 끝나기 3일 전까지 새 주문은 pay.stipendActive');
 
   // 이틀 남았으면 미리 산다 — 산 30일은 지금 녹봉이 끝나는 시각 뒤에 이어진다 (2026-12-28 기획자)
   const soonUntil = Date.now() + 2 * 86_400_000;
   await saveProfileTrusted(buyer.uid, { ...after5, stipend: { ...after5.stipend!, until: soonUntil } });
-  const o5b = await call('POST', '/pay/order', buyer.token, { product: 'stipend30' });
+  const o5b = await call('POST', '/pay/order', buyer.token, { product: 'stipend30', consent: LEGAL_VERSIONS.purchase });
   assert.equal(o5b.status, 200, JSON.stringify(o5b.body));
   await call('POST', `/pay/fake/${o5b.body['orderId'] as string}`, null, { action: 'pay' });
   await call('POST', '/pay/confirm', buyer.token, { order: o5b.body['orderId'] });
@@ -288,11 +288,11 @@ try {
     await saveProfileTrusted(buyer.uid, { ...p, cityLevel: 5, buildings: { ...p.buildings, palace: 5 }, roster, squads: [] });
   }
   const before6 = await profileOf(buyer.uid);
-  const o6 = await call('POST', '/pay/order', buyer.token, { product: 'packHahu' });
+  const o6 = await call('POST', '/pay/order', buyer.token, { product: 'packHahu', consent: LEGAL_VERSIONS.purchase });
   assert.equal(o6.status, 200, JSON.stringify(o6.body));
   const id6 = o6.body['orderId'] as string;
   // 창을 닫고 온 사람 — 앞 결제창을 닫고 새로 연다. 닫힌 창으로는 결제가 안 된다
-  const o6b = await call('POST', '/pay/order', buyer.token, { product: 'packHahu' });
+  const o6b = await call('POST', '/pay/order', buyer.token, { product: 'packHahu', consent: LEGAL_VERSIONS.purchase });
   assert.equal(o6b.status, 200, JSON.stringify(o6b.body));
   const id6b = o6b.body['orderId'] as string;
   assert.notEqual(id6b, id6);
@@ -302,7 +302,7 @@ try {
   ok('스타트업 패키지 — 결제창을 닫고 다시 누르면 앞 창을 닫고 새로 연다');
   // 보조 막음을 지나간 것처럼 — 열린 주문을 31분 전에 연 것으로 돌리고 둘째를 연다
   await pool.query(`update payment_orders set created_at = now() - interval '31 minutes' where order_id = $1`, [id6b]);
-  const o7 = await call('POST', '/pay/order', buyer.token, { product: 'packHahu' });
+  const o7 = await call('POST', '/pay/order', buyer.token, { product: 'packHahu', consent: LEGAL_VERSIONS.purchase });
   assert.equal(o7.status, 200, JSON.stringify(o7.body));
   const id7 = o7.body['orderId'] as string;
   await call('POST', `/pay/fake/${id6b}`, null, { action: 'pay' });
@@ -328,12 +328,12 @@ try {
   const line6 = (await pool.query<{ unexpected: string[] | null }>(
     `select unexpected from account_ledger where uid = $1 and phase = 'action' and source like 'POST /pay/%' order by id desc limit 1`, [buyer.uid])).rows[0]!;
   assert.equal(line6.unexpected, null, '패키지 장부 — 징후 없음');
-  const again6 = await call('POST', '/pay/order', buyer.token, { product: 'packHahu' });
+  const again6 = await call('POST', '/pay/order', buyer.token, { product: 'packHahu', consent: LEGAL_VERSIONS.purchase });
   assert.deepEqual([again6.status, again6.body['code']], [400, 'pay.once']);
   ok('스타트업 패키지 — 결제 둘을 동시에 확정 → 하나 지급(금화 50 · 자재 30 · 장수 둘) · 하나 failed once · 받은 뒤 새 주문은 pay.once');
 
   // ── 다른 패키지 — 산다. 결제하는 사이에 궁궐이 차면 못 든 장수는 우편으로 ──
-  const o8 = await call('POST', '/pay/order', buyer.token, { product: 'packSama' });
+  const o8 = await call('POST', '/pay/order', buyer.token, { product: 'packSama', consent: LEGAL_VERSIONS.purchase });
   assert.equal(o8.status, 200, JSON.stringify(o8.body));
   const id8 = o8.body['orderId'] as string;
   {
@@ -355,17 +355,17 @@ try {
   assert.equal(pm.length, 1, '못 든 장수의 우편 한 통');
   assert.match(JSON.stringify(pm[0]!.rewards), new RegExp(sama[1]!));
   ok('둘째 패키지도 산다 · 그 사이 궁궐이 찼으면 못 든 장수는 우편 한 통');
-  const no9 = await call('POST', '/pay/order', buyer.token, { product: 'packWonso' });
+  const no9 = await call('POST', '/pay/order', buyer.token, { product: 'packWonso', consent: LEGAL_VERSIONS.purchase });
   assert.deepEqual([no9.status, no9.body['code']], [400, 'market.recruit.noSeat'], '자리가 없으면 결제창을 안 연다');
   ok('궁궐이 가득이면 패키지 주문은 결제 전에 거절');
 
   // ── 결제창 닫기 ──
-  const id10 = (await call('POST', '/pay/order', buyer.token, { product: 'gold35' })).body['orderId'] as string;
+  const id10 = (await call('POST', '/pay/order', buyer.token, { product: 'gold35', consent: LEGAL_VERSIONS.purchase })).body['orderId'] as string;
   assert.equal((await call('POST', '/pay/close', other.token, { order: id10 })).status, 404, '남의 결제창은 못 닫는다');
   const shut10 = await call('POST', '/pay/close', buyer.token, { order: id10 });
   assert.deepEqual([shut10.body['status'], shut10.body['code']], ['failed', 'closed'], JSON.stringify(shut10.body));
   assert.equal((await call('POST', `/pay/fake/${id10}`, null, { action: 'pay' })).status, 409);
-  const id11 = (await call('POST', '/pay/order', buyer.token, { product: 'gold35' })).body['orderId'] as string;
+  const id11 = (await call('POST', '/pay/order', buyer.token, { product: 'gold35', consent: LEGAL_VERSIONS.purchase })).body['orderId'] as string;
   const g11 = await goldOf(buyer.uid);
   await call('POST', `/pay/fake/${id11}`, null, { action: 'pay' });
   const [x1, x2] = await Promise.all([call('POST', '/pay/close', buyer.token, { order: id11 }), webhook(`fake_${id11}`)]);

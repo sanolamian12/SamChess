@@ -38,9 +38,11 @@ test('오타는 개발로 물러나지 않는다', () => {
 });
 
 test('운영 — 다 갖추면 통과, 하나씩 틀리면 그것만 잡는다', () => {
-  assert.deepEqual(gameApiProblems(PROD_OK), []);
+  const LEGAL = { terms: '2027-02-01' };
+  assert.deepEqual(gameApiProblems(PROD_OK, LEGAL), []);
+  assert.match(gameApiProblems(PROD_OK, { terms: 'draft' }).join(), /초안.*terms/, '약관이 초안이면 안 뜬다');
   const one = (over: Record<string, string | undefined>, word: RegExp) => {
-    const p = gameApiProblems({ ...PROD_OK, ...over });
+    const p = gameApiProblems({ ...PROD_OK, ...over }, LEGAL);
     assert.equal(p.length, 1, JSON.stringify(p));
     assert.match(p[0]!, word);
   };
@@ -48,7 +50,7 @@ test('운영 — 다 갖추면 통과, 하나씩 틀리면 그것만 잡는다',
   one({ SAMCHESS_DEV_SEASON: '2027-samguk' }, /DEV_SEASON/);
   one({ SAMCHESS_WEB_ORIGIN: undefined }, /CORS/);
   one({ INTERNAL_API_SECRET: 'x'.repeat(INTERNAL_SECRET_MIN - 1) }, /INTERNAL_API_SECRET/);
-  assert.equal(gameApiProblems({ SAMCHESS_ENV: 'production', SAMCHESS_DEV_GRANTS: '1' }).length, 3, '셋 다 틀리면 셋 다 적는다');
+  assert.equal(gameApiProblems({ SAMCHESS_ENV: 'production', SAMCHESS_DEV_GRANTS: '1' }, LEGAL).length, 3, '셋 다 틀리면 셋 다 적는다');
 });
 
 test('개발용 시즌 옮기기 — 꼴이 틀리면 던지고, 운영에서는 관리자 API도 안 뜬다 (2026-12-26)', () => {

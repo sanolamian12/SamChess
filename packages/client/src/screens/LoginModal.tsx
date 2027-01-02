@@ -48,6 +48,8 @@ import { Say } from './Steward.tsx';
 import { lastEmail, resetPassword, signIn, signUp } from '../meta/auth.ts';
 import { AccountBannedError } from '../meta/ban.ts';
 import { EntryLeft } from '../meta/entry.ts';
+import { rememberJoinConsent } from '../meta/consent.ts';
+import { JoinChecks, LegalLinks } from './Consent.tsx';
 import { t } from '../i18n/index.ts';
 import { useLang } from '../i18n/useLang.ts';
 import { useFitText } from './useFitText.ts';
@@ -72,6 +74,8 @@ export function LoginModal({ mode = 'login', initialEmail, onSignedIn, onPhase, 
   // 계정 생성은 빈 칸에서 시작한다 — 지난 이메일은 이미 있는 계정의 것이다
   const [email, setEmail] = useState(() => initialEmail ?? (mode === 'login' ? lastEmail() : ''));
   const [password, setPassword] = useState('');
+  /** 계정 생성의 확인란 — 만 나이 · 약관 · 개인정보 (2027-01-02). 빈 채로 시작한다 */
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** 「메일을 보냈다」 안내 — 회원가입 확인 메일과 비밀번호 재설정 메일 둘 다 쓴다 */
@@ -121,6 +125,7 @@ export function LoginModal({ mode = 'login', initialEmail, onSignedIn, onPhase, 
       if (result.exists) setExists(true);
       else setSent('confirm');
     }
+    if (result.confirmed || !result.exists) rememberJoinConsent(email);
     return result.confirmed;
   }));
 
@@ -192,9 +197,13 @@ export function LoginModal({ mode = 'login', initialEmail, onSignedIn, onPhase, 
             </button>
           </>
         ) : (
-          <button className="btn wide" type="submit" data-action="signup" disabled={busy}>
-            {busy ? t('title.working') : t('title.signup')}
-          </button>
+          <>
+            <JoinChecks onChange={setAgreed} />
+            <LegalLinks docs={['terms', 'privacy']} />
+            <button className="btn wide" type="submit" data-action="signup" disabled={busy || !agreed}>
+              {busy ? t('title.working') : t('title.signup')}
+            </button>
+          </>
         )}
         <button className="btn wide" type="button" data-action="loginCancel" onClick={onClose}>
           {t('title.cancel')}

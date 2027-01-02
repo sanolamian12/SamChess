@@ -7,7 +7,7 @@
  *
  * 순수 함수다(`env`를 인자로) — 회귀가 가짜 환경으로 갈래를 다 민다(`test/environment.test.ts`).
  */
-import { seasonById } from '@samchess/meta';
+import { LEGAL_VERSIONS, draftLegal, seasonById } from '@samchess/meta';
 
 export type SamchessEnv = 'development' | 'production';
 
@@ -27,7 +27,7 @@ export const INTERNAL_SECRET_MIN = 32;
  * 게임 API가 이 환경으로 떠도 되는가 — 문제 목록(비면 된다).
  * 운영에서만 보는 것: 개발용 지급이 꺼져 있다 · 클라이언트 주소가 정해져 있다(안 정하면 CORS가 모든 곳에 열린다) · 내부 비밀이 충분히 길다.
  */
-export function gameApiProblems(env: Env): string[] {
+export function gameApiProblems(env: Env, legal: Record<string, string> = LEGAL_VERSIONS): string[] {
   const which = samchessEnv(env);
   if (which === null) return [`SAMCHESS_ENV=${env['SAMCHESS_ENV']} — development 또는 production만 된다`];
   if (which === 'development') return [];
@@ -38,6 +38,8 @@ export function gameApiProblems(env: Env): string[] {
   if ((env['INTERNAL_API_SECRET'] ?? '').length < INTERNAL_SECRET_MIN) {
     out.push(`INTERNAL_API_SECRET이 ${INTERNAL_SECRET_MIN}자보다 짧다 — 운영용으로 새로 만든다(예: openssl rand -hex 32)`);
   }
+  const draft = draftLegal(legal);
+  if (draft.length) out.push(`약관 글의 버전이 아직 초안이다(${draft.join(' · ')}) — 공개한 글의 시행일을 meta/src/legal.ts의 LEGAL_VERSIONS에 적는다`);
   return out;
 }
 

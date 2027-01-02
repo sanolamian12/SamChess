@@ -35,7 +35,7 @@ import type {
 export const isTestEmail = (email: string | null): boolean => !!email && email.endsWith('@samchess.test');
 
 /** 서버 시계로 정산한 「지금 값」 — 게임이 쓰는 정산과 같은 함수(`syncAtServer`)다. 도적떼는 출몰시키지 않는다 */
-function synced(raw: unknown, now: number): PlayerProfile | null {
+export function synced(raw: unknown, now: number): PlayerProfile | null {
   const migrated = migrateProfile(raw);
   return migrated ? syncAtServer(migrated, now) : null;
 }
@@ -337,7 +337,7 @@ export async function listDefenseLog(uid: string, side: DefenseSide, beforeId: n
 type Query = Pick<PoolClient, 'query'>;
 
 /** 감사 로그 한 줄 — 쓰는 길 넷(조정 · 정리 / 정지 · 해제 / 우편 보내기 / 우편 회수)이 전부 여기를 지난다. 그때의 자격(`admin_role`)도 */
-async function insertAudit(
+export async function insertAudit(
   tx: Query, admin: AdminUser,
   e: { targetUid: string | null; action: AdminAuditAction; params: object; reason: string; before: unknown; after: unknown },
 ): Promise<number> {

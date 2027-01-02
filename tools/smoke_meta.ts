@@ -357,6 +357,10 @@ await page.route('**/auth/v1/signup', (r) => r.fulfill({ status: 200, contentTyp
   body: JSON.stringify({ id: 'x', aud: 'authenticated', email: 'dup@example.com', identities: [] }) }));
 await page.fill('[data-modal="signup"] [data-field="email"]', 'dup@example.com');
 await page.fill('[data-modal="signup"] [data-field="password"]', 'smoke-pass-1');
+// 확인란 둘(만 나이 · 약관, 2027-01-02)을 다 눌러야 켜진다
+if (!await page.isDisabled('[data-modal="signup"] [data-action="signup"]')) fail('동의하지 않았는데 [계정 생성]이 켜져 있다');
+await page.check('[data-modal="signup"] [data-field="age"]');
+await page.check('[data-modal="signup"] [data-field="terms"]');
 await page.click('[data-modal="signup"] [data-action="signup"]');
 await page.waitForSelector('[data-modal="signupNotice"][data-kind="exists"]', { timeout: 5_000 })
   .catch(() => fail('이미 가입한 이메일인데 「이미 가입한 계정」 안내 팝업이 안 뜬다'));
