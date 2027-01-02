@@ -499,6 +499,17 @@ def motion_ref(outfit: Image.Image, anim: Image.Image, pose: int, cells, shape) 
     return out.resize((out.width * REF_SCALE, out.height * REF_SCALE), Image.LANCZOS)
 
 
+# 갈래 × 장수 × 동작마다 효과의 모양을 바꾸는 한 문장 — 그대로 베끼면 Gemini가 남의 작품으로 보고 거절하는 판
+# (01-02 노숙 마법: 세 왕국의 붉은 망토 + 빛나는 룬 문자 원 + 두 손가락 손짓이 닥터 스트레인지처럼 보여 「third-party content」로 다섯 번 거절)
+MOTION_FIX = {
+    "britain": {
+        ("노숙", "마법"): ("Effect change for this row only: do NOT draw the glowing ring of runes or any circle, mandala, sigil or "
+                          "symbol. Instead, around the raised hand, draw a loose swirl of small teal-green sparkles and a few drifting "
+                          "leaves, in the same place and size as the ring below. The raised hand is an open palm, not two fingers."),
+    },
+}
+
+
 def motion_text(o: dict, row: dict, part: str, n: int, shape, bg: tuple) -> str:
     rows, cols = shape
     where = "the row below it" if rows == 1 else f"the {rows} × {cols} grid below it"
@@ -507,6 +518,7 @@ def motion_text(o: dict, row: dict, part: str, n: int, shape, bg: tuple) -> str:
     if part == "공격" and row.get("swap"):   # 갈래가 든 것을 바꾼 장수(SKINS의 anim_props) — 본 칸의 옛 동작 대신
         gear += " " + row["swap"]
     lock = f" {STYLE_LOCK[o['name']]}" if o["name"] in STYLE_LOCK else ""
+    fix = row.get("fix", {}).get(part)
     return (
         f"Attached image — TOP (one figure): {o['nameI18n']['en']} as they look NOW, in the new outfit. It is the only "
         "source of how the character looks: face, hairstyle, headwear, outfit, colors, weapon and held items." + gear + "\n"
@@ -517,12 +529,12 @@ def motion_text(o: dict, row: dict, part: str, n: int, shape, bg: tuple) -> str:
         "same pose, body angle, facing and head direction, the same size and the same position inside the cell, the "
         "weapon in the same place, and every effect (slash trail, magic particles, summoned beast, companion figure or "
         "prop, hit spark, dust) the same" + (" — except the held item and the attack effect, which change as the Key props "
-        "line above says" if part == "공격" and row.get("swap") else "") + ". Change ONLY the character's look, to match the TOP figure — none of last "
+        "line above says" if part == "공격" and row.get("swap") else " — except as the Effect change below says" if fix else "") + ". Change ONLY the character's look, to match the TOP figure — none of last "
         "season's costume (its armor, helmet, cap, neck guard, fur mantle, straps, medallions or belt) may remain. "
         "Do not add the TOP figure as an extra frame, do not reorder the frames, and never mirror or flip a frame.\n\n"
         "Pixel-art chibi sprite frames: the same pixel-art rendering, the same fine pixel grid and outline thickness as "
         "the attached image, the same big-head chibi proportions. Do not enlarge the pixels or smooth them into a "
-        "painterly or high-resolution look." + lock + "\n\n"
+        "painterly or high-resolution look." + lock + "\n\n" + (f"{fix}\n\n" if fix else "") +
         f"{grid(rows, cols, bg[0])}\n\n{bg_text(bg)}\n\n"
         f"Background colour: make the whole background solid {bg[0]} ({bg[1]}) — it is chosen to be a colour this "
         "character does not use. Do not change any of the character's own colours."
@@ -633,6 +645,8 @@ def main() -> int:
         if a.skin and o["name"] in SKINS[folder].get("anim_props", {}):   # 그 갈래에서 든 것을 바꿨다(세 왕국 01-01)
             ko, en, swap = SKINS[folder]["anim_props"][o["name"]]
             row = {**row, "holds": en, "holds_ko": ko, "swap": swap}
+        if a.skin and (fx := {k[1]: v for k, v in MOTION_FIX.get(a.skin, {}).items() if k[0] == o["name"]}):
+            row = {**row, "fix": fx}
         bg = pick_bg(hd / f"{o['id']}{tail}.webp") if motion_from else None
         reqs = motion_data(o, row, bg) if motion_from else [{"key": k, "save": f"{o['name']}_{'공격(전용)' if k == 'D' and o['name'] in ATK3 else '피격(전용)' if k == 'B' and o['name'] in HIT4 else '평상(전용)' if k == 'A' and o['name'] in IDLE4 else tag}",
                  "parts": [part], "img": img,
