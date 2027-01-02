@@ -7,13 +7,13 @@
  * [명령 판] [유료 칸 열기] — 산 뒤에는 [뒤로 가기]
  * ```
  *
- * 보상은 **한 칸씩** 받는다(모두 받기는 없다). 유료 칸은 사기 전에는 잿빛, 산 뒤에는 제 색과 후광. 판정은 전부 규칙(`canClaimPass`)이 한다.
+ * 보상은 **앞에서부터 한 칸씩** 받는다(모두 받기는 없다) — 길마다 다음 한 칸만 열리고, 뒤 칸을 누르면 어느 칸부터인지, 자리가 없으면 무엇을 비울지 말한다. 유료 칸은 사기 전에는 잿빛, 산 뒤에는 제 색과 후광. 판정은 전부 규칙(`canClaimPass`)이 한다.
  * 패스는 금화로 산다. 금화가 모자라면 그 단추가 금빛 [금화 충전하기]가 되어 장터의 금화 꾸러미로 곧장 가고, 돌아오면 사는 창이 다시 선다.
  */
 import { useEffect, useRef, useState } from 'react';
 import { officerById } from '@samchess/data';
 import {
-  PASS_COLLECTION_POINTS, PASS_FINALE_SLOT, PASS_GOLD, PASS_POINTS, PASS_SLOTS, PASS_TRACKS, canBuyPassWithGold, canClaimPass, gameDay, guideCue, passAt, pendingGuide,
+  PASS_COLLECTION_POINTS, PASS_FINALE_SLOT, PASS_GOLD, PASS_POINTS, PASS_SLOTS, PASS_TRACKS, canBuyPassWithGold, canClaimPass, gameDay, guideCue, nextPassSlot, passAt, pendingGuide,
   passReached, passRewardOf, passSlotPoints, seasonAt,
 } from '@samchess/meta';
 import type { PassGot, PassTrack, PlayerProfile, Season } from '@samchess/meta';
@@ -47,7 +47,7 @@ const PAGES = PASS_SLOTS / PER_PAGE;
 const stepColor = (slot: number): string => `hsl(${160 + ((slot - 1) / (PASS_SLOTS - 1)) * 242} 62% 42%)`;
 const BAR = `linear-gradient(90deg, ${Array.from({ length: PASS_SLOTS }, (_, i) => stepColor(i + 1)).join(', ')})`;
 
-type CellState = 'claimed' | 'ready' | 'blocked' | 'needPass' | 'far';
+type CellState = 'claimed' | 'ready' | 'blocked' | 'wait' | 'needPass' | 'far';
 function cellState(profile: PlayerProfile, slot: number, track: PassTrack, nowMs: number): CellState {
   const r = canClaimPass(profile, slot, track, nowMs);
   if (r.ok) return 'ready';
@@ -55,6 +55,8 @@ function cellState(profile: PlayerProfile, slot: number, track: PassTrack, nowMs
     case 'pass.claimed': return 'claimed';
     case 'pass.notBought': return 'needPass';
     case 'pass.notReached': return 'far';
+    // 점수는 닿았는데 앞 칸을 안 받았다
+    case 'pass.order': return 'wait';
     // 자리가 없다(보관함 · 궁궐) — 비우면 받는다. 누르면 까닭을 말한다
     default: return 'blocked';
   }
@@ -92,8 +94,8 @@ export function PassScreen({ profile, onChange, onBack, onCharge, buying: startB
   const [how, setHow] = useState(false);
   const [buying, setBuying] = useState(startBuying && pass?.boughtAt === undefined);
   const reached = season && pass ? passReached(season, pass.points) : 0;
-  // 받을 것이 있는 첫 칸의 쪽부터
-  const [page, setPage] = useState(() => Math.min(PAGES - 1, Math.floor(((readyPassCells(profile, now)[0]?.slot ?? reached + 1) - 1) / PER_PAGE)));
+  // 받을 것이 있는 첫 칸의 쪽부터. 자리가 없어 막힌 칸도 친다 — 그 칸이 뒤를 다 막고 있다
+  const [page, setPage] = useState(() => Math.min(PAGES - 1, Math.floor((Math.min(reached + 1, ...(pass ? PASS_TRACKS : []).filter((k) => k === 'free' || pass!.boughtAt !== undefined).map((k) => nextPassSlot(pass!, k))) - 1) / PER_PAGE)));
 
   /** 서버 일 하나 — 겹쳐 누르지 않게. 못 닿으면 말하고 멈춘다 */
   const work = (fn: () => Promise<void>): void => {
@@ -129,7 +131,12 @@ export function PassScreen({ profile, onChange, onBack, onCharge, buying: startB
     switch (cellState(profile, slot, track, now)) {
       case 'ready': work(async () => { const r = take(await claimPassOnServer(slot, track)); if (r?.got[0]) setDone(r.got[0]); }); break;
       case 'needPass': setBuying(true); break;
-      case 'blocked': { const r = canClaimPass(profile, slot, track, now); setNote(r.ok ? null : reasonText(r)); break; }
+      case 'blocked': case 'wait': {
+        // 앞 칸이 자리가 없어 막혔으면 그 까닭을, 아니면 어느 칸부터인지를
+        const first = canClaimPass(profile, nextPassSlot(pass, track), track, now), r = first.ok ? canClaimPass(profile, slot, track, now) : first;
+        setNote(r.ok ? null : reasonText(r));
+        break;
+      }
       default: break;
     }
   };

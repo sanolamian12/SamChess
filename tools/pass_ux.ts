@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { SEASON_ITEMS, seasonItemsOf } from '@samchess/data';
-import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, freshPass, markGuideSeen, passSlotPoints, seasonById } from '@samchess/meta';
+import { BASICS_TAB, GUIDE_IDS, completeTutorial, createProfile, freshPass, marketCapacity, markGuideSeen, passSlotPoints, seasonById } from '@samchess/meta';
 import { pool } from '../packages/server-api/src/db.ts';
 import { getProfile, saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
 import { MIN_SPEC, MIN_SPEC_PORTRAIT } from './minSpec.ts';
@@ -111,7 +111,7 @@ try {
   // 뒤 시즌의 이름도 — [받기]가 있는 칸에 갈아 끼워 두 줄을 넘는 아이템 · 머리줄을 넘는 시즌 이름을 찾는다
   const names = SEASON_ITEMS.map((x) => (LANG === 'ko' ? x.name : x.nameI18n?.[LANG as 'en'] ?? x.name));
   const long = await page.evaluate((names) => {
-    const nm = document.querySelector('.pas-cell[data-state="ready"][data-kind="materials"] .pas-cell-nm')!, was = nm.textContent;
+    const nm = document.querySelector('.pas-cell[data-state="ready"] .pas-cell-nm')!, was = nm.textContent;
     const bad = names.filter((n) => { nm.textContent = n; const r = document.createRange(); r.selectNodeContents(nm); return r.getBoundingClientRect().height > parseFloat(getComputedStyle(nm).lineHeight) * 2.4 || nm.scrollWidth > nm.clientWidth + 1; });
     nm.textContent = was;
     return bad;
@@ -122,6 +122,12 @@ try {
   await page.waitForTimeout(400);
   await shot('how', '[data-modal="passHow"] .modal');
   await page.click('[data-action="howClose"]');
+  // 다음 한 칸(6)만 열린다 — 뒤 칸은 어느 칸부터인지 말하고, 보관함이 차 막힌 칸은 무엇을 비울지 말한다
+  if (await page.locator('.pas-cell[data-state="ready"]').count() !== 1) fail('열린 칸이 하나가 아니다');
+  await page.click('.pas-row[data-slot="8"] .pas-cell[data-track="free"][data-state="wait"]');
+  await page.waitForSelector('.stw[data-say="refused"]');
+  await page.waitForTimeout(700);
+  await shot('wait', '.scr-pass');
   await page.click('.pas-cell[data-state="ready"]');
   await celebrate('claim');
   if ((await getProfile(uid))!.pass!.free.length !== 6) fail('한 칸을 눌렀는데 한 칸이 안 받아졌다');
@@ -152,8 +158,32 @@ try {
   while (await page.$('.pas-list [data-dir="next"] button:not([disabled]), .pas-list button[data-dir="next"]:not([disabled])')) { await page.click('.pas-list [data-dir="next"]'); await page.waitForTimeout(400); }
   await shot('paid-5', '.scr-pass');
   for (let i = 0; i < 4; i++) { await page.click('.pas-list [data-dir="prev"] button'); await page.waitForTimeout(400); if (i === 1 || i === 3) await shot(`paid-${4 - i}`, '.scr-pass'); }
+  await page.click('.pas-row[data-slot="1"] .pas-cell[data-track="paid"]');
+  await celebrate('claim-item');
   await page.click('.pas-row[data-slot="2"] .pas-cell[data-track="paid"]');
   await celebrate('claim-officer');
+  // 보관함이 가득 찬 채 아이템 칸(유료 4) 차례
+  const now = (await getProfile(uid))!;
+  await saveProfileTrusted(uid, { ...now, marketOwned: { [LAST]: marketCapacity(now) }, pass: { ...now.pass!, paid: [1, 2, 3] } });
+  /** 서버의 계정을 다시 읽고 출정록으로 */
+  const reopen = async (): Promise<void> => {
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-action="loginOpen"]');
+    await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main', { timeout: 30_000 });
+    await page.waitForTimeout(800);
+    await page.click('[data-action="event"]');
+    await page.click('[data-action="eventPass"]');
+    await page.waitForSelector('[data-screen="pass"]');
+    await page.waitForTimeout(900);
+  };
+  await reopen();
+  await shot('full', '.scr-pass');
+  await page.click('.pas-row[data-slot="4"] .pas-cell[data-track="paid"][data-state="blocked"]');
+  await page.waitForSelector('.stw[data-say="refused"]');
+  await page.waitForTimeout(700);
+  await shot('blocked', '.scr-pass');
+  await saveProfileTrusted(uid, { ...(await getProfile(uid))!, marketOwned: {} });
+  await reopen();
   // 장터 — 시즌 아이템은 전투 아이템의 마지막 쪽들
   await page.click('[data-action="passBack"]');
   await page.waitForSelector('.scr-main');

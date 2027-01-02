@@ -22,6 +22,8 @@ import type { OfficerId } from '@samchess/rules';
 import { REFUND_DAYS } from './legal.ts';
 import { migrateProfile } from './migrate.ts';
 import { isPackId, packOfficers } from './packs.ts';
+import { PASS_SLOTS } from './pass.ts';
+import { passOwed } from './passScore.ts';
 import { cardsSpentOn, gainCard, isSurplusOfficer, poolSeatsFree } from './profile.ts';
 import type { ProductKind } from './payment.ts';
 import { gameDay } from './day.ts';
@@ -43,6 +45,8 @@ export interface Given {
   stipend?: { from: number; until: number };
   /** 패스의 시즌 */
   season?: string;
+  /** 살 때 이미 받아 둔 유료 칸의 가장 높은 번호 — 환불받고 다시 산 사람만 */
+  passFrom?: number;
 }
 
 /** 거둔 장수 — 레벨이 있던 장수면 그때의 모습과, 되감으며 여분 카드로 돌려준 수(이기면 둘을 도로 맞바꾼다) */
@@ -77,7 +81,11 @@ export function givenOf(before: PlayerProfile, after: PlayerProfile, product: { 
     const until = stipendUntil(after)!;
     given.stipend = { from: until - STIPEND_MS, until };
   }
-  if (product.kind === 'pass' && after.pass) given.season = after.pass.season;
+  if (product.kind === 'pass' && after.pass) {
+    given.season = after.pass.season;
+    const from = Math.max(0, ...after.pass.paid);
+    if (from > 0) given.passFrom = from;
+  }
   return given;
 }
 
@@ -102,7 +110,7 @@ export interface RefundCheck {
   until: number;
   /** 받은 금화 · 지금 금화 */
   gold: { need: number; have: number };
-  /** 돌려줄 몫(0 ~ 1) — 낸 값에 곱한다(`refundDue`). 금화 · 녹봉만 1보다 작을 수 있다 */
+  /** 돌려줄 몫(0 ~ 1) — 낸 값에 곱한다(`refundDue`). 금화 · 녹봉 · 패스만 1보다 작을 수 있다 */
   share: number;
 }
 
@@ -118,11 +126,16 @@ function officerUsed(p: PlayerProfile, g: GivenOfficer, sinceMs: number, mail: M
 
 /**
  * 안 쓴 몫 — 금화는 남은 금화 ÷ 산 금화, 녹봉은 (받은 금화 가운데 남은 것 + 아직 안 온 날의 금화) ÷ 30일 동안의 금화.
- * 남은 날은 온전한 하루만 세고, 오늘 몫을 아직 안 보냈으면 하루를 더한다
+ * 남은 날은 온전한 하루만 세고, 오늘 몫을 아직 안 보냈으면 하루를 더한다.
+ * 패스는 (20 − 받은 유료 칸의 가장 높은 번호) ÷ 20 (2027-01-02 기획자). 환불받고 다시 산 것이면 살 때 이미 받아 둔 칸은 빼고 잰다
  */
 function unusedShare(p: PlayerProfile, kind: ProductKind, given: Given, mail: MailFacts, nowMs: number): number {
   const left = Math.min(Math.max(p.gold, 0), given.gold + mail.dailyClaimed);
   if (kind === 'gold') return given.gold > 0 ? left / given.gold : 0;
+  if (kind === 'pass') {
+    const from = given.passFrom ?? 0;
+    return from >= PASS_SLOTS ? 1 : (PASS_SLOTS - Math.max(from, ...(p.pass?.paid ?? []))) / (PASS_SLOTS - from);
+  }
   if (kind !== 'stipend' || !given.stipend) return 1;
   const ahead = given.stipend.until - Math.max(nowMs, given.stipend.from);
   const today = p.stipend?.goldDay === gameDay(nowMs) ? 0 : 1;
@@ -134,7 +147,7 @@ function unusedShare(p: PlayerProfile, kind: ProductKind, given: Given, mail: Ma
 export const refundDue = (charged: number, share: number | null): number => (share === null || share >= 1 ? charged : Math.max(1, Math.round(charged * share)));
 
 /**
- * **14일 안 · 안 쓴 만큼**(결정 43 ①, 01-02에 비례로 바뀜) — 패키지 · 패스는 하나도 안 썼을 때만. 화면은 이 답을 그대로 보인다.
+ * **14일 안 · 안 쓴 만큼**(결정 43 ①, 01-02에 비례로 바뀜) — 패키지는 하나도 안 썼을 때만, 닫힌 시즌의 패스는 안 된다. 화면은 이 답을 그대로 보인다.
  * `anytime` — 게임 종료 · 영구 정지 · 바뀐 약관 거절이라 14일을 안 본다
  */
 export function refundCheck(
@@ -152,8 +165,8 @@ export function refundCheck(
     if (p.materials < (given.materials ?? 0)) blocks.push('materialsSpent');
     if (given.officers?.some((g) => officerUsed(p, g, order.grantedAt, mail))) blocks.push('officerUsed');
     if (order.kind === 'pass') {
-      if (!p.pass || p.pass.season !== given.season || p.pass.closed) blocks.push('passClosed');
-      else if (p.pass.paid.length > 0) blocks.push('passClaimed');
+      if (!p.pass || p.pass.season !== given.season || p.pass.closed || passOwed(p, nowMs)) blocks.push('passClosed');
+      else if (share <= 0) blocks.push('passClaimed');
     }
   }
   return { ok: blocks.length === 0, blocks, until, gold: { need, have: p.gold }, share };

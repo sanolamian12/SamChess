@@ -4,7 +4,9 @@
  * 점수(`passScore.ts`)가 칸에 닿으면 무료 길 · 유료 길의 보상을 **한 칸씩** 받는다(2026-12-28 기획자 — 한꺼번에 받는 길을 걷었다). 유료 길은
  * 패스를 산 사람만이고, 점수는 사기 전에도 쌓인다. **시즌이 닫히면 안 받은 무료 칸은 사라지고, 산 사람의 유료 칸은 우편으로 간다**(`closePass`, 결정 35).
  *
- * **자리가 없으면 받기를 미룬다** — 보관함이 찼으면 아이템 칸, 궁궐이 만석이면 새 장수 칸. 받은 것으로 적지 않으므로 비우고 다시 누르면 된다.
+ * **차례로만 받는다**(2027-01-02 기획자) — 무료 길 · 유료 길마다 안 받은 가장 낮은 칸 하나만 열린다(`nextPassSlot`). 비싼 칸만 골라 받고 나머지를 환불받는 길이 없다.
+ *
+ * **자리가 없으면 받기를 미룬다** — 보관함이 찼으면 아이템 칸, 궁궐이 만석이면 새 장수 칸. 비울 때까지 그 길의 뒤 칸도 기다린다.
  *
  * **카드 칸의 장수도 시즌마다 정해져 있다**(2026-12-28 기획자, `seasonCards`) — 고르는 지정권은 걷었다(결정 40 · 41).
  *
@@ -13,10 +15,10 @@
 import { ITEMS, equipmentById, officerById, seasonItemOf } from '@samchess/data';
 import type { ItemData, SeasonItemTier } from '@samchess/data';
 import type { OfficerId } from '@samchess/rules';
-import { grainCap } from './city.ts';
+import { grainCap, poolCap } from './city.ts';
 import type { MailReward } from './mail.ts';
 import { marketCapacity, marketOwnedCount, putInStore } from './market.ts';
-import { gainCard, poolSeatsFree } from './profile.ts';
+import { gainCard, poolSeatsFree, poolUsed } from './profile.ts';
 import { PACK_IDS, packOfficers } from './packs.ts';
 import { rejectWith } from './reject.ts';
 import { ERA_ROSTERS, SEASON_LAUNCH, SEASON_SLOTS, VALENTINE_FREE_C, VALENTINE_PAID_B, eraTurn, seasonAt, seasonById } from './season.ts';
@@ -132,6 +134,13 @@ const fail = (reason: string, code: string, params?: ReasonParams): Extract<Meta
   ({ ok: false, reason, code, ...(params ? { params } : {}) });
 const closed = (): Extract<MetaResult, { ok: false }> => fail('지금 열린 시즌이 없습니다', 'pass.closed');
 
+/** 그 길에서 다음에 받을 칸 — 안 받은 가장 낮은 칸. 다 받았으면 21 */
+export function nextPassSlot(pass: Pick<PassState, PassTrack>, track: PassTrack): number {
+  let slot = 1;
+  while (pass[track].includes(slot)) slot += 1;
+  return slot;
+}
+
 /** 새 장수를 들일 자리가 없나 — 이미 가진 장수면 언제나 된다 */
 const noSeat = (profile: PlayerProfile, officer: OfficerId): boolean => !profile.roster[officer] && poolSeatsFree(profile) <= 0;
 
@@ -145,13 +154,15 @@ export function canClaimPass(profile: PlayerProfile, slot: number, track: PassTr
   if (track === 'paid' && pass.boughtAt === undefined) return fail('출정록 패스가 있어야 받습니다', 'pass.notBought');
   const need = passSlotPoints(season, slot);
   if (pass.points < need) return fail(`점수가 모자랍니다 — ${pass.points}/${need}`, 'pass.notReached', { have: pass.points, need });
+  const first = nextPassSlot(pass, track);
+  if (slot !== first) return fail(`앞 칸부터 차례로 받습니다 — ${first}번 칸`, 'pass.order', { slot: first });
   const reward = passRewardOf(season, slot, track);
   if (reward.kind === 'seasonItem' || reward.kind === 'battleItem') {
     const have = marketOwnedCount(profile), max = marketCapacity(profile);
-    if (have >= max) return fail(`보관함이 가득 찼습니다 (${have}/${max})`, 'market.full', { have, max });
+    if (have >= max) return fail(`보관함이 가득 찼습니다 (${have}/${max})`, 'pass.storeFull', { have, max, slot });
   }
   if (reward.kind === 'officer' && noSeat(profile, reward.officer)) {
-    return fail('궁궐이 가득 찼습니다 — 빈자리가 생기면 받습니다', 'officer.noSeat');
+    return fail('궁궐이 가득 찼습니다 — 빈자리가 생기면 받습니다', 'pass.noSeat', { used: poolUsed(profile), cap: poolCap(profile), slot });
   }
   return { ok: true };
 }

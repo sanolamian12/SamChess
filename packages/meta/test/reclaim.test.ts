@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   LEGAL_VERSIONS, NO_MAIL, PACK_GOLD, PACK_MATERIALS, PRODUCTS, STIPEND_MS, applyAdjustment, applyLevelUp, cardsSpentOn, consentNeeded, createProfile, disputeState, draftLegal,
-  forgiveDebt, giveBack, givenOf, grantProduct, guardServerOwned, leaveDebt, legalUrl, migrateProfile, newInstance, packOfficers, profileInvariants, reclaim, refundCheck, refundDue, shortfall, stipendActive,
+  forgiveDebt, giveBack, givenOf, grantProduct, guardServerOwned, leaveDebt, legalUrl, migrateProfile, newInstance, packOfficers, profileInvariants, reclaim, refundCheck, refundDue, seasonById, shortfall, stipendActive,
 } from '../src/index.ts';
 import type { Given, PlayerProfile, Product } from '../src/index.ts';
 
@@ -190,11 +190,19 @@ describe('패스', () => {
     assert.deepEqual([r.profile.pass?.boughtAt, r.profile.pass?.paid], [undefined, [1, 2]]);
     assert.deepEqual(giveBack(r.profile, 'pass', json(r.taken), T0).profile, p);
   });
-  it('유료 칸을 하나라도 받았으면 · 시즌이 바뀌었으면 환불이 안 된다', () => {
-    const why = (x: object) => refundCheck({ ...createProfile('환불', 1), pass: { ...pass, ...x } } as PlayerProfile, { kind: 'pass', grantedAt: T0, given }, NO_MAIL, T0).blocks;
-    assert.deepEqual(why({}), []);
-    assert.deepEqual(why({ paid: [1] }), ['passClaimed']);
-    assert.deepEqual(why({ season: '2027-greece' }), ['passClosed']);
+  it('(20 − 받은 가장 높은 칸) ÷ 20 · 끝 칸까지 받았거나 · 시즌이 바뀌었거나 닫혔으면 안 된다 (2027-01-02 기획자)', () => {
+    const at = (x: object, g: Given = given, ms = T0) => {
+      const r = refundCheck({ ...createProfile('환불', 1), pass: { ...pass, ...x } } as PlayerProfile, { kind: 'pass', grantedAt: T0, given: g }, NO_MAIL, ms, true);
+      return [r.share, r.blocks];
+    };
+    assert.deepEqual(at({}), [1, []]);
+    assert.deepEqual(at({ paid: [1, 2, 3, 4, 5] }), [0.75, []]);
+    assert.deepEqual(at({ paid: [7] }), [0.65, []], '건너뛰어 받은 옛 계정도 번호로 센다');
+    assert.deepEqual(at({ paid: [20] }), [0, ['passClaimed']]);
+    assert.deepEqual(at({ season: '2027-greece' })[1], ['passClosed']);
+    assert.deepEqual(at({}, given, seasonById('2027-samguk')!.closeAt)[1], ['passClosed'], '닫기 우편이 나가기 전이라도');
+    // 5번까지 받고 환불받은 뒤 다시 샀다 — 그 다섯은 첫 결제의 몫이다
+    assert.deepEqual([at({ paid: [1, 2, 3, 4, 5] }, { ...given, passFrom: 5 }), at({ paid: [1, 2, 3, 4, 5, 6, 7, 8] }, { ...given, passFrom: 5 })], [[1, []], [0.8, []]]);
   });
 });
 

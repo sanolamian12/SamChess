@@ -13,7 +13,7 @@ import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import {
-  PASS_GOLD, SEASON_TUNING, createProfile, freshPass, passSlotPoints, seasonById,
+  LEGAL_VERSIONS, PASS_GOLD, SEASON_TUNING, createProfile, freshPass, passSlotPoints, seasonById,
 } from '@samchess/meta';
 import type { PlayerProfile } from '@samchess/meta';
 import { samchessEnv } from '../src/environment.ts';
@@ -84,10 +84,12 @@ try {
   const a = await makeUser();
   await saveProfileTrusted(a.uid, rich());
 
+  assert.deepEqual((await call('POST', '/pass/claim', a.token, { slot: 3, track: 'free' })).body['code'], 'pass.order');
+  for (const slot of [1, 2]) assert.equal((await call('POST', '/pass/claim', a.token, { slot, track: 'free' })).status, 200);
   const claims = await Promise.all(Array.from({ length: 5 }, () => call('POST', '/pass/claim', a.token, { slot: 3, track: 'free' })));
   assert.deepEqual(codes(claims), ['ok', ...Array(4).fill('pass.claimed')].sort());
   assert.equal((await stored(a.uid)).materials, 1, '자재 1 한 번');
-  ok('같은 칸 받기 다섯을 동시에 → 하나만 되고 자재는 한 번');
+  ok('앞 칸을 건너뛰면 거절 · 같은 칸 받기 다섯을 동시에 → 하나만 되고 자재는 한 번');
 
   assert.equal((await call('POST', '/pass/claim', a.token, { slot: 3, track: 'paid' })).body['code'], 'pass.notBought');
   assert.equal((await call('POST', '/pass/claim', a.token, { slot: 'x', track: 'free' })).status, 400);
@@ -99,11 +101,15 @@ try {
   let p1 = await stored(a.uid);
   assert.equal(p1.gold, 1000 - PASS_GOLD, '금화 130 한 번');
   assert.deepEqual(p1.pass!.paid, [], '사는 것만으로는 칸을 안 받는다');
+  // 앞 열여덟을 받아 둔 것으로 — 끝 칸까지 차례로
+  const before = Array.from({ length: 19 }, (_, i) => i + 1).filter((s) => s !== 3 && s !== 4);
+  assert.equal((await call('POST', '/pass/claim', a.token, { slot: 20, track: 'paid' })).body['code'], 'pass.order');
+  await saveProfileTrusted(a.uid, { ...p1, pass: { ...p1.pass!, paid: before } });
+  for (const slot of [3, 4]) assert.equal((await call('POST', '/pass/claim', a.token, { slot, track: 'paid' })).status, 200);
   const finale = await Promise.all([1, 2, 3].map(() => call('POST', '/pass/claim', a.token, { slot: 20, track: 'paid' })));
   assert.deepEqual(codes(finale), ['ok', 'pass.claimed', 'pass.claimed']);
-  for (const slot of [3, 4]) assert.equal((await call('POST', '/pass/claim', a.token, { slot, track: 'paid' })).status, 200);
   p1 = await stored(a.uid);
-  assert.deepEqual([p1.pass!.paid, p1.materials], [[3, 4, 20], 1 + 2]);
+  assert.deepEqual([p1.pass!.paid, p1.materials], [Array.from({ length: 20 }, (_, i) => i + 1), 1 + 2]);
   assert.ok(p1.roster[S.finale], '끝 칸의 장수');
   assert.deepEqual(p1.skins?.owned[S.finale], ['samguk']);
   ok('금화로 사기 다섯을 동시에 → 하나만 · 금화 −130 한 번 · 유료 칸은 하나씩 · 끝 칸 장수와 의상');
@@ -117,25 +123,26 @@ try {
 
   // ── 장부 · 대조 · 추적표 · 관리자 ──
   const grants = (await grantsOfAccount(pool, a.uid)).filter((g) => g.kind === 'pass');
-  assert.equal(grants.length, 5);
+  // 무료 1(군량 MAX)은 군량이 이미 가득이라 장부에 적을 것이 없다
+  assert.equal(grants.length, 6);
   assert.ok(grants.every((g) => g.status === 'ok'), JSON.stringify(grants));
-  assert.deepEqual(grants.map((g) => g.ref).sort(), [`pass:${ID}:3:free`, `pass:${ID}::paid`, `pass:${ID}:20:paid`, `pass:${ID}:3:paid`, `pass:${ID}:4:paid`].sort());
+  assert.deepEqual(grants.map((g) => g.ref).sort(), [`pass:${ID}:2:free`, `pass:${ID}:3:free`, `pass:${ID}::paid`, `pass:${ID}:20:paid`, `pass:${ID}:3:paid`, `pass:${ID}:4:paid`].sort());
   const units = (await pool.query<{ origin: string; flag: string | null }>('select origin, flag from market_items where uid = $1', [a.uid])).rows;
   assert.ok(units.length === 1 && units.every((u) => u.origin === 'pass' && u.flag === null), JSON.stringify(units));
   const bad = (await pool.query('select kind, key from anomalies where uid = $1', [a.uid])).rows;
   assert.deepEqual(bad, [], '이상 징후 없음');
   const admin = (await readUser(a.uid))!.pass!;
-  assert.deepEqual([admin.season, admin.open, admin.reached, admin.paid.length], [ID, true, 20, 3]);
+  assert.deepEqual([admin.season, admin.open, admin.reached, admin.paid.length], [ID, true, 20, 20]);
   assert.equal(readSeasons(Date.now()).current?.id, ID);
   ok('장부의 짝 · 지급 대조 맞음 · 아이템의 출처는 출정록 · 이상 징후 없음 · 관리자 계정 상세');
 
   // ── 달러로 ──
   const b = await makeUser();
   await saveProfileTrusted(b.uid, rich());
-  const order = await call('POST', '/pay/order', b.token, { product: 'pass', locale: 'ko' });
+  const order = await call('POST', '/pay/order', b.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase, locale: 'ko' });
   assert.equal(order.status, 200, JSON.stringify(order.body));
   const id0 = order.body['orderId'] as string;
-  const again = await call('POST', '/pay/order', b.token, { product: 'pass' });
+  const again = await call('POST', '/pay/order', b.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase });
   assert.equal(again.status, 200, JSON.stringify(again.body));
   const id1 = again.body['orderId'] as string;
   assert.equal((await call('POST', `/pay/fake/${id0}`, null, { action: 'pay' })).status, 409, '닫힌 결제창으로는 결제가 안 된다');
@@ -143,19 +150,19 @@ try {
   // 달러 결제창을 열어 둔 채 금화로 — 창을 닫고 산다. 이미 결제됐으면 그 결제를 지급하고 금화는 안 받는다
   const d = await makeUser();
   await saveProfileTrusted(d.uid, rich());
-  const d1 = (await call('POST', '/pay/order', d.token, { product: 'pass' })).body['orderId'] as string;
+  const d1 = (await call('POST', '/pay/order', d.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase })).body['orderId'] as string;
   assert.equal((await call('POST', '/pass/buy', d.token)).status, 200);
   assert.equal((await call('POST', `/pay/fake/${d1}`, null, { action: 'pay' })).status, 409);
   const e = await makeUser();
   await saveProfileTrusted(e.uid, rich());
-  const e1 = (await call('POST', '/pay/order', e.token, { product: 'pass' })).body['orderId'] as string;
+  const e1 = (await call('POST', '/pay/order', e.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase })).body['orderId'] as string;
   await call('POST', `/pay/fake/${e1}`, null, { action: 'pay' });
   assert.equal((await call('POST', '/pass/buy', e.token)).body['code'], 'pass.owned');
   assert.equal((await stored(e.uid)).gold, 1000, '금화는 그대로');
   ok('달러 결제창을 열어 둔 채 금화로 — 창을 닫고 산다 · 이미 결제됐으면 지급하고 금화는 안 받는다');
   // 창이 둘 열린 채 둘 다 결제된 자리를 만든다 — 앞 주문의 만든 시각을 31분 당기면 둘째 주문이 열린다
   await pool.query(`update payment_orders set created_at = created_at - interval '31 minutes' where order_id = $1`, [id1]);
-  const second = await call('POST', '/pay/order', b.token, { product: 'pass' });
+  const second = await call('POST', '/pay/order', b.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase });
   assert.equal(second.status, 200, JSON.stringify(second.body));
   const id2 = second.body['orderId'] as string;
   for (const id of [id1, id2]) await call('POST', `/pay/fake/${id}`, null, { action: 'pay' });
@@ -165,7 +172,7 @@ try {
   assert.deepEqual(rows.map((r) => `${r.status}/${r.fail_code}`).sort(), ['failed/passOnce', 'granted/null'], JSON.stringify(done));
   const q = await stored(b.uid);
   assert.deepEqual([q.gold, q.pass!.paid.length, q.materials], [1000, 0, 0], '금화는 그대로');
-  assert.equal((await call('POST', '/pay/order', b.token, { product: 'pass' })).body['code'], 'pass.owned');
+  assert.equal((await call('POST', '/pay/order', b.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase })).body['code'], 'pass.owned');
   const refs = (await pool.query<{ ref: string | null }>(`select ref from account_ledger where uid = $1 and phase = 'action' and source like 'POST /pay/%'`, [b.uid])).rows;
   assert.equal(refs.length, 1);
   assert.match(refs[0]!.ref!, /^pay:/);
@@ -209,7 +216,7 @@ try {
   // ── 시즌 밖 ──
   SEASON_TUNING.test = null;
   assert.equal((await call('POST', '/pass/claim', a.token, { slot: 1, track: 'free' })).body['code'], 'pass.closed');
-  assert.equal((await call('POST', '/pay/order', a.token, { product: 'pass' })).body['code'], 'pass.closed');
+  assert.equal((await call('POST', '/pay/order', a.token, { product: 'pass', consent: LEGAL_VERSIONS.purchase })).body['code'], 'pass.closed');
   ok('시즌이 닫히면 칸 받기 · 주문 모두 거절');
   console.log('\n출정록 스모크 통과');
 } finally {

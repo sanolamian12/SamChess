@@ -13026,6 +13026,8 @@ html:is([data-lang="ja"], [data-lang^="zh"]) .evi { word-break: normal; line-bre
 .pas-cell[data-state="claimed"] > :not(.pas-stamp) { opacity: .45; }
 .pas-stamp { position: absolute; inset: 0; margin: auto; height: 80%; max-width: 92%; object-fit: contain; transform: rotate(-10deg); }
 .pas-cell[data-state="ready"] { box-shadow: 0 0 .55rem .1rem #35e0a8cc; }
+/* 다음 차례인데 자리가 없어 못 받는 칸 */
+.pas-cell[data-state="blocked"] { box-shadow: 0 0 .55rem .1rem #e0a035cc; }
 /* 폭은 어느 언어나 같다 — 글이 길면 양끝 구름에 살짝 기댄다 */
 .pas-take { box-sizing: border-box; width: 100%; max-width: 4.8rem; border: 0 solid transparent; border-image: url(season/ui/pass-claim.png) 0 50 fill / 0 .95rem; color: #fff; font-size: .95rem; font-weight: 800; line-height: 1.5rem; letter-spacing: 0; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #000a; }
 
