@@ -3,7 +3,7 @@
  * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 값 일곱은 2027-01-02 기획자가 정했다(홈페이지 로드맵 §3의 15). 환불 규칙의 바탕은 수익 모델 로드맵 결정 43이고 기간만 14일로 바뀌었다.
  * 운영자의 이름과 ABN · 주소 · 전화는 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER` · `SITE_ADDRESS` · `SITE_PHONE`으로 넣는다.
  */
-import { MIN_AGE, REFUND_DAYS, gachaDeckBase } from '@samchess/meta';
+import { MIN_AGE, PASS_SLOTS, REFUND_DAYS, gachaDeckBase } from '@samchess/meta';
 import { fill, langPaths, type Lang } from './i18n/index.ts';
 
 export const DRAFT = process.env['SITE_DRAFT'] === '1';
@@ -39,7 +39,7 @@ const ko: Legal = {
         '금화: 쓰지 않은 만큼을 낸 값에 비례해 환불합니다. 지금 남은 금화가 산 금화보다 적으면 남은 만큼만, 그렇지 않으면 모두 환불하고 그 금화를 거둡니다.',
         '녹봉 패키지: 받은 금화 가운데 남은 것과 아직 오지 않은 날의 금화를 낸 값에 비례해 환불하고, 남은 기간을 끝냅니다.',
         '장수 패키지: 받은 장수, 금화, 자재를 하나도 쓰지 않았을 때.',
-        '시즌 패스: 패스로 받은 유료 보상을 하나도 쓰지 않았을 때. 금화로 연 패스는 돈으로 환불하지 않습니다.',
+        '시즌 패스: 유료 보상 {pass}칸은 앞 칸부터 차례대로 받습니다. 아직 받지 않은 칸만큼 낸 값에 비례해 환불하고 패스를 닫습니다. 5칸을 받았다면 낸 값의 {pass}분의 15입니다. 시즌이 끝난 패스는 환불하지 않으며, 점수가 닿았는데 받지 않은 유료 보상은 게임 안 우편으로 보내 드립니다. 금화로 연 패스는 돈으로 환불하지 않습니다.',
       ] },
       { h: '{days}일이 지났거나 이미 썼더라도', p: ['아래와 같은 때에는 알려 주십시오.'], li: [
         '돈을 냈는데 상품을 받지 못했을 때',
@@ -53,7 +53,7 @@ const ko: Legal = {
         '먼저 저희에게 알려 주시면 더 빨리 풀 수 있습니다. 카드사나 결제 회사를 거쳐 돈이 돌아가면 그 상품에서 남은 것을 계정에서 거둡니다. 카드사가 취소를 받아들이지 않으면 거둔 것을 돌려드립니다.',
         '이렇게 돈이 돌아간 패키지는 다시 살 수 없습니다. 저희에게 청해 환불받은 패키지는 다시 살 수 있습니다.',
         '카드사에 청한 취소에 정당한 까닭이 없고 산 금화를 이미 썼다면, 모자란 만큼 금화가 0 아래로 내려갈 수 있습니다. 먼저 알려 드리고 {days}일 동안 말씀을 듣습니다. 그 뒤에 얻는 금화가 모자란 만큼부터 채우며, 다 채울 때까지 금화를 쓸 수 없습니다. 돈으로 갚게 하지는 않습니다.',
-        '정당한 까닭이 없는 취소가 두 번 있으면 새 결제를 막을 수 있습니다. 본인이 하지 않은 결제, 보호자의 동의가 없었던 결제, 받지 못했거나 문제가 있는 상품, 카드사가 받아들이지 않은 취소는 세지 않습니다. 막기 전에 까닭을 알려 드리고, 청하시면 영업일 {reply}일 안에 다시 살핍니다. 게임은 계속할 수 있습니다.',
+        '정당한 까닭이 없는 취소가 두 번 있으면 새 결제를 막을 수 있습니다. 본인이 하지 않은 결제, 보호자의 동의가 없었던 결제, 받지 못했거나 문제가 있는 상품, 카드사가 받아들이지 않은 취소는 세지 않습니다. 첫 번째 때 이 규칙을 미리 알려 드리고, 막을 때는 까닭을 알려 드립니다. 청하시면 영업일 {reply}일 안에 다시 살핍니다. 게임은 계속할 수 있습니다.',
       ] },
       { h: '살 때 동의하는 것', p: ['결제하기 전에 아래 두 가지를 확인받습니다.', '「저는 성년입니다(한국 만 19세, 호주 만 18세부터. 다른 곳은 그곳의 법을 따릅니다).」', '「결제하면 상품을 곧바로 계정에 넣어 주십시오. 환불 규정을 읽었습니다. 쓰지 않은 만큼은 산 날부터 {days}일 안에 환불 규정에 따라 환불받을 수 있으며, 이 동의로 사는 곳의 법이 주는 권리가 줄지 않습니다.」'] },
       { h: '법이 정한 권리', p: ['이 규정은 사는 곳의 법이 주는 권리를 줄이지 않습니다. 그 법이 더 긴 기간이나 더 넓은 환불을 정하고 있으면 그 법을 따릅니다.', '호주 이용자에게 (호주 법이 정한 영어 문구의 번역): 저희 상품과 서비스에는 호주 소비자법에 따라 없앨 수 없는 보장이 따릅니다. 서비스에 중대한 문제가 있으면 계약을 취소하고, 쓰지 않은 부분의 환불이나 줄어든 가치의 보상을 받을 수 있습니다. 상품에 중대한 문제가 있으면 환불과 교체 가운데 고를 수 있습니다. 중대하지 않은 문제는 적절한 기간 안에 고침을 받을 수 있고, 그렇지 않으면 상품을 환불받고 서비스 계약을 취소하여 쓰지 않은 부분을 환불받을 수 있습니다. 상품이나 서비스의 문제로 생긴, 합리적으로 내다볼 수 있었던 그 밖의 손해도 보상받을 수 있습니다.', '이 보장에 따른 요청은 {seller}, {address}, {phone}, {mail}로 받습니다. 청하는 데 저희가 받는 비용은 없습니다.'] },
@@ -92,7 +92,7 @@ const ko: Legal = {
       { h: '8. 게임의 변경, 점검, 종료', li: [
         '게임의 균형을 맞추거나 고치기 위해 장수, 기술, 아이템의 내용을 바꿀 수 있습니다. 산 지 {days}일이 안 된 상품이 그 때문에 크게 나빠졌다면 이미 썼더라도 환불을 청할 수 있습니다.',
         '점검은 되도록 미리 알립니다. 급한 문제는 알리기 전에 점검할 수 있습니다.',
-        '게임을 끝낼 때는 적어도 {close}일 전에 알리고, 알린 날부터 판매를 멈춥니다. 사서 쓰지 않은 금화와, 녹봉과 시즌 패스의 쓰지 않은 부분은 환불합니다. 알린 날부터 게임이 끝나고 30일이 지날 때까지 청할 수 있습니다.',
+        '게임을 끝낼 때는 적어도 {close}일 전에 알리고, 알린 날부터 판매를 멈춥니다. 사서 쓰지 않은 금화와, 녹봉의 쓰지 않은 부분, 열려 있는 시즌 패스의 받지 않은 칸은 환불합니다. 셈하는 법은 환불 규정과 같습니다. 알린 날부터 게임이 끝나고 30일이 지날 때까지 청할 수 있습니다.',
       ] },
       { h: '9. 저작권', p: ['게임의 그림, 글, 소리, 프로그램에 대한 권리는 저희 또는 권리를 가진 이에게 있습니다. 게임 화면을 찍어 올리거나 방송하는 것은 환영합니다. 다만 저희가 만든 공식 영상처럼 보이게 하지는 말아 주십시오.'] },
       { h: '10. 책임', p: [
@@ -197,7 +197,7 @@ const en: Legal = {
         'Gold: we refund the part you have not spent, in proportion to the price you paid. If you now hold less gold than you bought, we refund what is left; otherwise we refund all of it. We remove the gold we refund.',
         'Stipend Pack: we refund the gold you received and still hold, and the gold for days still to come, in proportion to the price you paid. The remaining days then end.',
         'Officer packs: you have not used any of the officers, gold or materials you received.',
-        'Season pass: you have not used any of its paid rewards. A pass unlocked with gold is not refunded in money.',
+        'Season pass: its {pass} paid rewards are claimed in order, one after another. We refund the rewards you have not claimed, in proportion to the price you paid, and close the pass. If you have claimed 5, you get back 15/{pass} of the price. We do not refund a pass after its season ends; paid rewards you reached but did not claim are sent to your in-game mail. A pass unlocked with gold is not refunded in money.',
       ] },
       { h: 'After {days} days, or after use', p: ['Tell us if any of these happened.'], li: [
         'You paid but did not receive the product.',
@@ -211,7 +211,7 @@ const en: Legal = {
         'Please contact us first; it is usually quicker. If your card issuer or the payment company returns the money, we remove what is left of that product from your account. If your card issuer rejects the dispute, we give back what we removed.',
         'You cannot buy a pack again if its payment was returned this way. You can buy it again if you asked us for the refund.',
         'If you dispute a charge with your card issuer without a valid reason and have already spent the gold, your balance may go below zero. We will tell you first and give you {days} days to respond. Gold you receive after that fills the shortfall first, and you cannot spend gold until it is filled. You will never have to repay it in money.',
-        'After two disputes without a valid reason, we may block new purchases. We do not count payments you did not make, payments by a minor without permission, products that were missing or faulty, or disputes your card issuer rejects. We will tell you why before we block purchases and review it within {reply} business days if you ask. You can keep playing.',
+        'After two disputes without a valid reason, we may block new purchases. We do not count payments you did not make, payments by a minor without permission, products that were missing or faulty, or disputes your card issuer rejects. We warn you about this rule after the first one and tell you why when we block purchases. If you ask, we review it within {reply} business days. You can keep playing.',
       ] },
       { h: 'What you agree to when you buy', p: ['Before you pay, we ask you to confirm two things:', '“I am an adult: at least 19 in Korea, 18 in Australia, or the age of majority where I live.”', '“Please add my purchase to my account as soon as I pay. I have read the refund policy. I can get a refund for what I have not used within {days} days of purchase, as set out in that policy. Agreeing to this does not reduce my rights under the law where I live.”'] },
       { h: 'Your rights under the law', p: ['This policy does not reduce the rights you have under the law where you live. If that law gives you a longer period or a wider right to a refund, that law applies.', 'For customers in Australia: Our goods and services come with guarantees that cannot be excluded under the Australian Consumer Law. For major failures with the service, you are entitled: to cancel your service contract with us; and to a refund for the unused portion, or to compensation for its reduced value. You are also entitled to choose a refund or replacement for major failures with goods. If a failure with the goods or a service does not amount to a major failure, you are entitled to have the failure rectified in a reasonable time. If this is not done you are entitled to a refund for the goods and to cancel the contract for the service and obtain a refund of any unused portion. You are also entitled to be compensated for any other reasonably foreseeable loss or damage from a failure in the goods or service.', 'To make a claim, contact {seller}, {address}, {phone}, {mail}. We do not charge you for making a claim.'] },
@@ -250,7 +250,7 @@ const en: Legal = {
       { h: '8. Changes, maintenance and closure', li: [
         'We may change officers, skills and items to balance or repair the game. If that makes something you bought in the last {days} days significantly worse, you can ask for a refund even if you have used it.',
         'We announce maintenance in advance where we can. Urgent problems may need maintenance without notice.',
-        'If we close the game, we will tell you at least {close} days before. Sales stop on the day we tell you. We will refund gold you bought and have not spent, and the unused part of any stipend or season pass. You can ask from that day until 30 days after the game closes.',
+        'If we close the game, we will tell you at least {close} days before. Sales stop on the day we tell you. We will refund gold you bought and have not spent, the unused part of any stipend, and the unclaimed rewards of a pass for the open season, worked out as in our refund policy. You can ask from that day until 30 days after the game closes.',
       ] },
       { h: '9. Copyright', p: ['The art, text, sound and software belong to us or to the people who license them to us. You are welcome to share screenshots and stream the game, as long as it does not look like an official video from us.'] },
       { h: '10. Our responsibility', p: [
@@ -346,7 +346,7 @@ export function legal(lang: Lang, mail: string) {
   const t = ALL[lang], seller = process.env['SITE_SELLER'] ?? t.seller;
   const address = process.env['SITE_ADDRESS'] ?? t.address, phone = process.env['SITE_PHONE'] ?? t.phone;
   for (const k of ['SITE_SELLER', 'SITE_ADDRESS', 'SITE_PHONE']) if (!DRAFT && !process.env[k]) throw new Error(`${k}(운영자 이름 · ABN · 주소 · 전화)가 없다 — 약관을 공개할 수 없다`);
-  const v = { ...RULES, mail, seller, address, phone, slots: gachaDeckBase().length.toLocaleString(lang) };
+  const v = { ...RULES, mail, seller, address, phone, pass: PASS_SLOTS, slots: gachaDeckBase().length.toLocaleString(lang) };
   const f = (s: string): string => fill(s, v);
   const doc = (d: Doc): Doc => ({ title: d.title, intro: f(d.intro), parts: d.parts.map((x) => ({ h: f(x.h), p: x.p?.map(f), li: x.li?.flatMap((s) => (s === '@form' ? t.form.lines : [f(s)])), after: x.after?.map(f), tail: x.tail?.map(f) })) });
   const names = new Intl.DisplayNames([lang], { type: 'region' });
