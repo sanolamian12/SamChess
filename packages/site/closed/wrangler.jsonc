@@ -1,0 +1,7 @@
+// 사이트를 닫아 둘 때 — `npm run close -w @samchess/site`. 같은 이름으로 올려 지금 사이트를 갈아 끼운다. 다시 여는 것은 `npm run upload`
+{
+  "name": "everyonesamguk-site",
+  "compatibility_date": "2026-12-01",
+  "main": "./worker.js",
+  "routes": [{ "pattern": "everyonesamguk.com", "custom_domain": true }]
+}
