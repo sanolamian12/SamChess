@@ -80,6 +80,7 @@ ATK_SPECIAL = "(전용)"
 SPECIAL_GRID = {"공격": (1, 3), "피격": (1, 4), "이동": (1, 3), "평상": (1, 4)}   # `(전용)`이 붙은 장의 꼴 — 피격은 엄안(12-29) · 이동은 제갈량 수레(12-30)부터 — 이동 셋째까지 4 ~ 6칸을 대신한다
 # 바탕 빛깔(검정 · 마젠타가 아닌 것)로 지울 때 가장자리 빛깔에서의 거리(채널 차의 최댓값) — 빛깔 짙은 바탕 · 흰 바탕
 CHROMA_TOL = (90, 50)
+HUE_COS = 0.9   # 빛깔 짙은 바탕에서 「바탕 쪽 빛깔」의 문턱 — 바탕과 섞인 가장자리는 0.95 넘게, 남색 · 보라 천은 0.3 안팎
 # 장마다 빛깔 바탕의 문턱(파일 이름 → 값) — 바탕과 가까운 옷 빛깔이 바탕으로 지워진 장(이엄 평상: 짙은 청록 소매가 파란 바탕에서 90 안, 12-30)
 KEY_TOL = {"이엄_평상": 55}
 NAVY_TOL = 24   # 짙은 남색 바탕 — 바탕 빛깔에서 이만큼 안이 「어둠」
@@ -362,6 +363,8 @@ def foreground(rgb: np.ndarray, area: float = 1.0, tint: bool = False, outline: 
             t = (bmed - bmed.min()).astype(float)
             q = (rgb.astype(int) - rgb.min(-1, keepdims=True)).astype(float)
             cos = (q @ t) / (np.linalg.norm(q, axis=-1) * np.linalg.norm(t) + 1e-6)
+            # 거리만으로는 초록 바탕(19 · 130 · 53)에서 밝은 남색(59 · 59 · 111)이 71로 바탕이 됐다(가후 모자, 01-02) — 바탕 쪽 빛깔만
+            key &= cos > HUE_COS
             key |= (cos > SHADOW_COS) & (q.max(-1) > 60) & (rgb.max(-1) <= bmed.max() + 10)   # 바탕보다 밝은 것은 그림자가 아니다(이엄 평상의 옅은 하늘색 망토, 12-30)
         lab, _ = ndimage.label(key)
         edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
