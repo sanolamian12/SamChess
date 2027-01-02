@@ -74,6 +74,7 @@ HD_QUALITY = 88     # build_action_sheets.py의 큰 시트와 같은 값
 # 시즌 의상(`--skin {갈래id}`, 2026-12-28) — 읽는 지금 자세 · 쓰는 시트 이름에 붙는 꼬리(`gwan-u@samguk`). 비면 지금 장수 그대로
 TAIL = ""
 SKIN = False
+MOTION_COPY = False   # 갈래가 확정 애니의 동작을 베껴 받는다(`motion_from`, 세 왕국 전쟁부터) — 그때는 `_평상` · `_이동` · `_공격` · `_피격`이 `(전용)` 꼴이다
 # 공격을 세 칸으로 받은 장(`{이름}_공격(전용)`, 2026-12-28 기획자 — 의상 꼬마 관우 · 노숙 · 마초): 옛 공격 자세는 버리고 셋째 칸이 그 자리(9칸)를 대신한다
 ATK_SPECIAL = "(전용)"
 SPECIAL_GRID = {"공격": (1, 3), "피격": (1, 4), "이동": (1, 3), "평상": (1, 4)}   # `(전용)`이 붙은 장의 꼴 — 피격은 엄안(12-29) · 이동은 제갈량 수레(12-30)부터 — 이동 셋째까지 4 ~ 6칸을 대신한다
@@ -860,6 +861,8 @@ def motion_frames(name: str, motion: str, base_rgba: np.ndarray, rec: dict, shad
     path = path or next((p for d in (SRC, DONE) for p in (d / f"{stem}.{e}" for e in EXTS) if p.exists()), None)
     if path is None:
         return None
+    if MOTION_COPY and motion in SPECIAL_GRID and grid is None:
+        special = True   # 이름에 `(전용)`이 없어도 그 꼴이다
     rows, cols = SPECIAL_GRID[motion] if special else grid or GRID_FOR.get((name, motion), GRID[motion])
     trust = grid is not None or (name, motion) in TRUST
     if grid is None and (name, motion) in R2_PENDING and path.stat().st_mtime < R2_PENDING[(name, motion)]:
@@ -1329,7 +1332,10 @@ def skin_retouch(o: dict, frames: list[np.ndarray], poses: list[np.ndarray], raw
             if path is None:
                 report.setdefault("repose", {})[n] = "의상 원본 없음"
                 break
-            src = split_cells(path, 1, 5, outline=False)
+            try:
+                src = split_cells(path, 1, 5, outline=False)
+            except ValueError:   # 칸을 못 찾은 의상 원본(바탕이 다른 색) — 다시 뜨지 않고 지금 칸 그대로
+                src = []
             if len(src) != 5:
                 report.setdefault("repose", {})[n] = f"의상 원본 칸 {len(src)}개"
                 break
@@ -1532,8 +1538,8 @@ def use_skin(skin_id: str) -> None:
     """시즌 의상으로 굽는다(2026-12-28) — 받은 편지함은 `assets/Skins/{폴더}/꼬마/원본`, 지금 자세는 구운 의상 시트,
     결과는 `assets/Skins/{폴더}/구움/anims(-hd)/{id}@{갈래id}`. 손으로 맞춘 표는 전부 옛 그림(지금 장수의 꼬마)을 보고 적은 것이라 비운다 —
     남기는 것은 지금 자세를 오른쪽으로 돌리는 `TURN`의 「기준」뿐(의상 시트의 자세는 지금 시트와 같은 쪽을 본다)."""
-    global SRC, DONE, HD, OUT, OUT_HD, TAIL, SKIN
-    from build_skin_prompts import SKIN_IDS
+    global SRC, DONE, HD, OUT, OUT_HD, TAIL, SKIN, MOTION_COPY
+    from build_skin_prompts import SKIN_IDS, SKINS
     folder = {v: k for k, v in SKIN_IDS.items()}.get(skin_id)
     if folder is None:
         raise SystemExit(f"모르는 갈래 id: {skin_id} · 있는 것: {', '.join(SKIN_IDS.values())}")
@@ -1541,6 +1547,7 @@ def use_skin(skin_id: str) -> None:
     SRC, DONE = base / "꼬마" / "원본", base / "꼬마" / "반영됨"
     HD, OUT, OUT_HD = base / "구움" / "actions-hd", base / "구움" / "anims", base / "구움" / "anims-hd"
     TAIL, SKIN = "@" + skin_id, True
+    MOTION_COPY = bool(SKINS[folder].get("motion_from"))   # 작업판(build_anim_prompts.py `MOTION_REQS`)이 평상 4 · 이동 3 · 공격 3 · 피격 4칸으로 청한다
     for t in (GRID_FOR, TRUST, R2_PENDING, ORDER, NO_FLIP, ANCHOR_HEAD, FULL_IDLE0, CELL_FLIP, CELL_FLIP2, CELL_FLIP3, CELL_TURN,
               SWAP_89, GROUND_ERASE, CELL_SCALE, CELL_NUDGE, FIXES, EVEN_SIZE, DROP_BOTTOM, TINT_KEEP, SPLIT_BY_PART):
         t.clear()
