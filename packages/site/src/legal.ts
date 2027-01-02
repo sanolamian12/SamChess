@@ -3,13 +3,13 @@
  * 기획자가 바꿀 수 있는 값은 `RULES` 하나에 있다. 값 일곱은 2027-01-02 기획자가 정했다(홈페이지 로드맵 §3의 15). 환불 규칙의 바탕은 수익 모델 로드맵 결정 43이고 기간만 14일로 바뀌었다.
  * 운영자의 이름과 ABN은 이 공개 저장소에 적지 않는다 — 만들 때 `SITE_SELLER`로 넣는다.
  */
-import { gachaDeckBase } from '@samchess/meta';
+import { MIN_AGE, REFUND_DAYS, gachaDeckBase } from '@samchess/meta';
 import { fill, langPaths, type Lang } from './i18n/index.ts';
 
 export const DRAFT = process.env['SITE_DRAFT'] === '1';
 /** 확정 전인 쪽의 주소 — 초안으로 만들 때만 */
 export const draftPaths = () => (DRAFT ? langPaths() : []);
-export const RULES = { days: 14, age: 16, reply: 3, notice: 30, close: 60,
+export const RULES = { days: REFUND_DAYS, age: MIN_AGE, reply: 3, notice: 30, close: 60,
   /** 개인정보(01-02 기획자): 지운 계정의 사본 · 접속 기록(일) · 문의 메일(년) · 삭제와 열람 요청(일) */
   purge: 90, logs: 30, mails: 2, erase: 30 };
 /** 바닥글에 서는 차례 */
@@ -50,7 +50,8 @@ const ko: Legal = {
       { h: '신청하는 법', p: ['{mail}로 아래 내용을 보내 주십시오. 영수증 번호는 영수증 메일의 「Receipt #」 줄에 있습니다.'], li: ['@form'], after: ['카드 번호나 비밀번호는 보내지 마십시오. 저희는 묻지 않습니다.'] },
       { h: '신청한 뒤', p: ['영업일 {reply}일 안에 답해 드립니다. {days}일 안의 쓰지 않은 상품이면 신청을 받은 날부터 영업일 {reply}일 안에 결제한 수단으로 환불을 처리하고, 상품은 계정에서 거둡니다. 돈이 들어오는 날은 카드사나 은행에 따라 다릅니다.'] },
       { h: '카드사에 결제 취소를 청하기 전에', p: [
-        '먼저 저희에게 알려 주시면 더 빨리 풀 수 있습니다. 카드사나 결제 회사를 거쳐 돈이 돌아가면 그 상품에서 남은 것을 계정에서 거둡니다.',
+        '먼저 저희에게 알려 주시면 더 빨리 풀 수 있습니다. 카드사나 결제 회사를 거쳐 돈이 돌아가면 그 상품에서 남은 것을 계정에서 거둡니다. 카드사가 취소를 받아들이지 않으면 거둔 것을 돌려드립니다.',
+        '이렇게 돈이 돌아간 패키지는 다시 살 수 없습니다. 저희에게 청해 환불받은 패키지는 다시 살 수 있습니다.',
         '카드사에 청한 취소에 정당한 까닭이 없고 산 금화를 이미 썼다면, 모자란 만큼 금화가 0 아래로 내려갈 수 있습니다. 먼저 알려 드리고 {days}일 동안 말씀을 듣습니다. 그 뒤에 얻는 금화가 모자란 만큼부터 채우며, 다 채울 때까지 금화를 쓸 수 없습니다. 돈으로 갚게 하지는 않습니다.',
         '정당한 까닭이 없는 취소가 두 번 있으면 새 결제를 막을 수 있습니다. 본인이 하지 않은 결제, 보호자의 동의가 없었던 결제, 받지 못했거나 문제가 있는 상품, 카드사가 받아들이지 않은 취소는 세지 않습니다. 막기 전에 까닭을 알려 드리고, 청하시면 영업일 {reply}일 안에 다시 살핍니다. 게임은 계속할 수 있습니다.',
       ] },
@@ -207,7 +208,8 @@ const en: Legal = {
       { h: 'How to ask', p: ['Send these details to {mail}. The receipt number is on the “Receipt #” line of your receipt email.'], li: ['@form'], after: ['Do not send card numbers or passwords. We will never ask for them.'] },
       { h: 'What happens next', p: ['We reply within {reply} business days. For unused products within {days} days of purchase, we send the refund to the payment method you used within {reply} business days of your request and remove the product from your account. How soon it arrives depends on your bank or card issuer.'] },
       { h: 'Before you dispute a charge', p: [
-        'Please contact us first; it is usually quicker. If your card issuer or the payment company returns the money, we remove what is left of that product from your account.',
+        'Please contact us first; it is usually quicker. If your card issuer or the payment company returns the money, we remove what is left of that product from your account. If your card issuer rejects the dispute, we give back what we removed.',
+        'You cannot buy a pack again if its payment was returned this way. You can buy it again if you asked us for the refund.',
         'If you dispute a charge with your card issuer without a valid reason and have already spent the gold, your balance may go below zero. We will tell you first and give you {days} days to respond. Gold you receive after that fills the shortfall first, and you cannot spend gold until it is filled. You will never have to repay it in money.',
         'After two disputes without a valid reason, we may block new purchases. We do not count payments you did not make, payments by a minor without permission, products that were missing or faulty, or disputes your card issuer rejects. We will tell you why before we block purchases and review it within {reply} business days if you ask. You can keep playing.',
       ] },
