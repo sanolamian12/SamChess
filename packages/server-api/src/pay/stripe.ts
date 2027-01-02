@@ -288,10 +288,10 @@ export function stripeProvider(cfg: StripeConfig, fetchFn: typeof fetch = fetch)
         })),
       };
     },
-    async refund(order, key) {
+    async refund(order, amount, key) {
       const pi = await paymentOf(order);
       if (!pi) throw new ProviderRefused('결제사에 이 주문의 결제가 없다');
-      const f = new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer', 'metadata[order_id]': order.order_id });
+      const f = new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer', 'metadata[order_id]': order.order_id, ...(amount === null ? {} : { amount: String(amount) }) });
       await call('/refunds', { method: 'POST', headers: headers({ 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': key }), body: f.toString() });
     },
     async recentReversals(sinceMs) {

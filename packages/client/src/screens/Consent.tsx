@@ -101,7 +101,8 @@ export function PayConsentModal({ name, price, onPay, onClose }: {
   name: React.ReactNode; price: string; onPay: () => void; onClose: () => void;
 }): React.JSX.Element {
   useLang();
-  const [on, setOn] = useState(false);
+  const [adult, setAdult] = useState(false);
+  const [agree, setAgree] = useState(false);
   const lang = currentLang();
   return (
     <div className="modal-back" data-modal="payConsent" onClick={onClose}>
@@ -109,11 +110,11 @@ export function PayConsentModal({ name, price, onPay, onClose }: {
         <Title text={t('consent.payTitle')} />
         <p className="pay-head"><b className="pay-name">{name}</b><b className="pay-price">{price}</b></p>
         <div className="cst-body">
-          <ConsentCheck text={legalText('purchase', lang)} on={on} onChange={setOn} />
-          <p className="row">{legalText('guardian', lang)}</p>
+          <ConsentCheck name="adult" text={legalText('adult', lang)} on={adult} onChange={setAdult} />
+          <ConsentCheck text={legalText('purchase', lang)} on={agree} onChange={setAgree} />
           <LegalLinks docs={['refund', 'terms']} />
         </div>
-        <button className="btn primary wide" data-action="consentPay" disabled={!on} onClick={onPay}>{t('consent.pay')}</button>
+        <button className="btn primary wide" data-action="consentPay" disabled={!adult || !agree} onClick={onPay}>{t('consent.pay')}</button>
         <button className="btn wide cst-no" data-action="consentCancel" onClick={onClose}>{t('title.cancel')}</button>
       </div>
     </div>

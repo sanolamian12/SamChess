@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   LEGAL_VERSIONS, NO_MAIL, PACK_GOLD, PACK_MATERIALS, PRODUCTS, STIPEND_MS, applyAdjustment, applyLevelUp, cardsSpentOn, consentNeeded, createProfile, disputeState, draftLegal,
-  giveBack, givenOf, grantProduct, guardServerOwned, legalUrl, migrateProfile, newInstance, packOfficers, profileInvariants, reclaim, refundCheck, stipendActive,
+  forgiveDebt, giveBack, givenOf, grantProduct, guardServerOwned, leaveDebt, legalUrl, migrateProfile, newInstance, packOfficers, profileInvariants, reclaim, refundCheck, refundDue, shortfall, stipendActive,
 } from '../src/index.ts';
 import type { Given, PlayerProfile, Product } from '../src/index.ts';
 
 const T0 = Date.UTC(2027, 0, 2, 3);
 const DAY = 86_400_000;
 const product = (id: string): Product => PRODUCTS.find((p) => p.id === id)!;
-const FORCED = { debt: true, again: false };
-const SOFT = { debt: false, again: true };
+const FORCED = { again: false };
+const SOFT = { again: true };
 
 function bought(id: string, base: PlayerProfile = createProfile('환불', 1)): { p: PlayerProfile; given: Given; base: PlayerProfile } {
   const got = grantProduct(base, product(id), T0, { orderedAt: T0 });
@@ -23,19 +23,25 @@ const order = (id: string, given: Given | null) => ({ kind: product(id).kind, gr
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 describe('금화 꾸러미', () => {
-  it('거두면 사기 전으로, 모자라면 빚(음수)이고 저장을 지나도 남는다', () => {
+  /** 남은 것을 거둔 뒤 모자란 만큼을 빚으로 */
+  const owed = (q: PlayerProfile, given: Given) => {
+    const r = reclaim(q, { productId: 'gold130', given }, NO_MAIL, FORCED, T0);
+    return leaveDebt(r.profile, r.taken, shortfall(given, NO_MAIL, r.taken));
+  };
+  it('거두면 사기 전으로, 모자라면 남은 만큼만 · 빚을 남기면 음수이고 저장을 지나도 남는다', () => {
     const { p, given, base } = bought('gold130');
     assert.equal(reclaim(p, { productId: 'gold130', given }, NO_MAIL, FORCED, T0).profile.gold, base.gold);
     const spent = { ...p, gold: 5 };
-    const r = reclaim(spent, { productId: 'gold130', given }, NO_MAIL, FORCED, T0);
-    assert.equal(r.profile.gold, 5 - given.gold);
+    assert.equal(reclaim(spent, { productId: 'gold130', given }, NO_MAIL, FORCED, T0).profile.gold, 0);
+    const r = owed(spent, given);
+    assert.deepEqual([r.profile.gold, r.taken], [5 - given.gold, { gold: given.gold, debt: given.gold - 5 }]);
     const again = migrateProfile(json(r.profile))!;
     assert.equal(again.gold, 5 - given.gold, '되접기가 빚을 지우지 않는다');
     assert.deepEqual(profileInvariants(again), []);
   });
   it('얻는 금화가 빚부터 메우고, 다 메우면 표지가 없어진다 · 클라이언트는 빚을 못 지운다', () => {
     const { p, given } = bought('gold130');
-    const debt = reclaim({ ...p, gold: 0 }, { productId: 'gold130', given }, NO_MAIL, FORCED, T0).profile;
+    const debt = owed({ ...p, gold: 0 }, given).profile;
     const some = migrateProfile(applyAdjustment(debt, { kind: 'gold', delta: 10 }, T0))!;
     assert.equal(some.gold, 10 - given.gold);
     const all = migrateProfile(json(applyAdjustment(debt, { kind: 'gold', delta: given.gold + 3 }, T0)))!;
@@ -56,8 +62,40 @@ describe('금화 꾸러미', () => {
   });
   it('돌려주면 거두기 전 그대로', () => {
     const { p, given } = bought('gold130');
-    const r = reclaim({ ...p, gold: 5 }, { productId: 'gold130', given }, NO_MAIL, FORCED, T0);
+    const r = owed({ ...p, gold: 5 }, given);
+    const off = forgiveDebt(r.profile, json(r.taken));
+    assert.deepEqual([off.profile.gold, off.profile.payDebt, off.taken], [0, undefined, { gold: 5 }], '판정이 바뀌면 빚만 없어진다');
+    assert.deepEqual(giveBack(off.profile, 'gold130', json(off.taken), T0).profile, migrateProfile({ ...p, gold: 5 }));
     assert.deepEqual(giveBack(r.profile, 'gold130', json(r.taken), T0).profile, migrateProfile({ ...p, gold: 5 }));
+  });
+});
+
+describe('안 쓴 만큼', () => {
+  const at = (id: string, over: Partial<PlayerProfile>, mail = NO_MAIL, ms = 0) => {
+    const { p, given } = bought(id);
+    return refundCheck({ ...p, ...over }, order(id, given), mail, T0 + ms);
+  };
+  it('금화 — 남은 금화 ÷ 산 금화, 더 있어도 산 만큼까지', () => {
+    const { given } = bought('gold130');
+    assert.deepEqual([at('gold130', { gold: given.gold * 9 }).share, at('gold130', { gold: given.gold / 2 }).share], [1, 0.5]);
+    for (const gold of [0, -20]) assert.deepEqual([at('gold130', { gold }).share, at('gold130', { gold }).blocks], [0, ['goldSpent']]);
+  });
+  it('녹봉 — 산 순간은 전부, 날마다 온 것을 다 받아 두었어도 전부, 다 썼으면 남은 날만큼', () => {
+    const today = { until: T0 + STIPEND_MS, passes: 1, goldDay: new Date(T0).toISOString().slice(0, 10) };
+    assert.equal(at('stipend30', {}).share, 1);
+    assert.equal(at('stipend30', { gold: 33, stipend: today }, { ...NO_MAIL, dailyClaimed: 3 }, 1000).share, 1);
+    const day10 = { ...today, goldDay: new Date(T0 + 10 * DAY).toISOString().slice(0, 10) };
+    assert.equal(at('stipend30', { gold: 0, stipend: day10 }, { ...NO_MAIL, dailyClaimed: 33 }, 10 * DAY).share, (20 * 3) / 120);
+    assert.equal(at('stipend30', { gold: 0, stipend: day10 }, { ...NO_MAIL, dailyClaimed: 30, dailyWaiting: 3 }, 10 * DAY).share, (20 * 3 + 3) / 120);
+  });
+  it('패키지는 나누지 않는다 · 14일이 지나면 까닭(종료 · 영구 정지 · 약관 거절)이 있을 때만', () => {
+    assert.deepEqual(at('packHahu', { gold: PACK_GOLD - 1 }).blocks, ['goldSpent']);
+    const { p, given } = bought('gold130');
+    const late = (anytime: boolean) => refundCheck(p, order('gold130', given), NO_MAIL, T0 + 40 * DAY, anytime).blocks;
+    assert.deepEqual([late(false), late(true)], [['late'], []]);
+  });
+  it('금액 — 최소 단위로 반올림, 전부면 받은 그대로, 조금이라도 남았으면 1은 돌려준다', () => {
+    assert.deepEqual([refundDue(129, null), refundDue(129, 1), refundDue(129, 0.5), refundDue(129, 0.001)], [129, 129, 65, 1]);
   });
 });
 
@@ -74,11 +112,11 @@ describe('녹봉', () => {
     assert.equal(back.stipend!.until, later + STIPEND_MS - 3 * DAY, '멈춘 날만큼 지금부터');
     assert.equal(back.gold, p.gold + 9);
   });
-  it('「안 씀」은 받은 금화만 본다', () => {
+  it('받은 금화만 본다 — 군량은 안 본다', () => {
     const { p, given } = bought('stipend30');
     const mail = { ...NO_MAIL, dailyClaimed: 6 };
     assert.deepEqual(refundCheck({ ...p, gold: given.gold + 6, grain: 0 }, order('stipend30', given), mail, T0 + DAY).blocks, []);
-    assert.deepEqual(refundCheck({ ...p, gold: given.gold + 5 }, order('stipend30', given), mail, T0 + DAY).blocks, ['goldSpent']);
+    assert.deepEqual(refundCheck({ ...p, gold: given.gold + 5 }, order('stipend30', given), mail, T0 + DAY).blocks, []);
   });
 });
 

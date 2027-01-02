@@ -11,8 +11,10 @@
  * | 패키지 | 금화 · 자재(남은 만큼) · **장수까지**(01-02 기획자) — 레벨업에 쓴 제 카드는 여분 카드로 돌아온다 |
  * | 패스 | 유료 길을 멈춘다(받은 칸은 그대로) |
  *
- * **빚** — `debt`가 참이면(은행 · Stripe가 강제로 돌린 것) 금화가 0 밑으로 내려간다. 얻는 모든 금화가 그대로 빚을 메우고, 쓰기는 「금화가 모자란다」로
- * 막힌다. 음수는 `payDebt`가 있을 때만 정상이다 — 없으면 되접기가 0으로 자르고 불변식이 징후를 낸다.
+ * **안 쓴 만큼**(01-02 기획자, 결정 43 ①을 바꿈) — 금화와 녹봉은 낸 값에 비례해 돌려준다(`refundCheck`의 `share`). 패키지 · 패스는 나눌 수 없어 하나도 안 썼을 때만.
+ *
+ * **거두는 것은 언제나 남은 만큼이다.** **빚**은 카드사에 청한 취소에 정당한 까닭이 없다고 관리자가 판정하고, 알린 뒤 14일이 지나야 남긴다(`leaveDebt`).
+ * 얻는 모든 금화가 그대로 빚을 메우고, 쓰기는 「금화가 모자란다」로 막힌다. 음수는 `payDebt`가 있을 때만 정상이다 — 없으면 되접기가 0으로 자르고 불변식이 징후를 낸다.
  *
  * 순수 함수다 — 시각은 밖에서 받는다.
  */
@@ -22,7 +24,8 @@ import { migrateProfile } from './migrate.ts';
 import { isPackId, packOfficers } from './packs.ts';
 import { cardsSpentOn, gainCard, isSurplusOfficer, poolSeatsFree } from './profile.ts';
 import type { ProductKind } from './payment.ts';
-import { STIPEND_MS, stipendUntil } from './stipend.ts';
+import { gameDay } from './day.ts';
+import { STIPEND_DAYS, STIPEND_GOLD_DAILY, STIPEND_GOLD_NOW, STIPEND_MS, stipendUntil } from './stipend.ts';
 import type { OfficerInstance, PlayerProfile } from './types.ts';
 
 const DAY_MS = 86_400_000;
@@ -48,6 +51,8 @@ export interface TakenOfficer extends GivenOfficer { inst?: OfficerInstance; ref
 /** 거둔 것 — 돌려줄 때 이만큼만 */
 export interface Taken {
   gold: number;
+  /** `gold` 가운데 빚으로 남긴 몫 — 판정이 바뀌면 이만큼만 되돌린다 */
+  debt?: number;
   /** 아직 안 받은 우편으로 있던 매일 금화 — 우편을 회수했다 */
   mailGold?: number;
   materials?: number;
@@ -95,8 +100,10 @@ export interface RefundCheck {
   blocks: RefundBlock[];
   /** 이때까지 청할 수 있다 */
   until: number;
-  /** 거둘 금화 · 지금 금화 */
+  /** 받은 금화 · 지금 금화 */
   gold: { need: number; have: number };
+  /** 돌려줄 몫(0 ~ 1) — 낸 값에 곱한다(`refundDue`). 금화 · 녹봉만 1보다 작을 수 있다 */
+  share: number;
 }
 
 /** 그 장수를 썼나 — 레벨을 올렸거나 · 다쳤거나 · 산 뒤의 대전 이력에 섰다. AI 대전은 이력에 안 남아 안 보인다 */
@@ -109,18 +116,39 @@ function officerUsed(p: PlayerProfile, g: GivenOfficer, sinceMs: number, mail: M
   return inst.level > 1 || inst.injuredAt !== undefined || p.matches.some((m) => m.at >= sinceMs && m.picks.some((x) => x.officer === g.officer));
 }
 
-/** **14일 안 · 안 쓴 것만**(결정 43 ①) — 녹봉은 받은 금화만 본다. 화면은 이 답을 그대로 보인다 */
+/**
+ * 안 쓴 몫 — 금화는 남은 금화 ÷ 산 금화, 녹봉은 (받은 금화 가운데 남은 것 + 아직 안 온 날의 금화) ÷ 30일 동안의 금화.
+ * 남은 날은 온전한 하루만 세고, 오늘 몫을 아직 안 보냈으면 하루를 더한다
+ */
+function unusedShare(p: PlayerProfile, kind: ProductKind, given: Given, mail: MailFacts, nowMs: number): number {
+  const left = Math.min(Math.max(p.gold, 0), given.gold + mail.dailyClaimed);
+  if (kind === 'gold') return given.gold > 0 ? left / given.gold : 0;
+  if (kind !== 'stipend' || !given.stipend) return 1;
+  const ahead = given.stipend.until - Math.max(nowMs, given.stipend.from);
+  const today = p.stipend?.goldDay === gameDay(nowMs) ? 0 : 1;
+  const days = ahead > 0 ? Math.min(STIPEND_DAYS, Math.floor(ahead / DAY_MS) + today) : 0;
+  return Math.min(1, (left + mail.dailyWaiting + days * STIPEND_GOLD_DAILY) / (STIPEND_GOLD_NOW + STIPEND_DAYS * STIPEND_GOLD_DAILY));
+}
+
+/** 돌려줄 금액 — 결제사가 받은 금액(그 통화의 최소 단위)에서 */
+export const refundDue = (charged: number, share: number | null): number => (share === null || share >= 1 ? charged : Math.max(1, Math.round(charged * share)));
+
+/**
+ * **14일 안 · 안 쓴 만큼**(결정 43 ①, 01-02에 비례로 바뀜) — 패키지 · 패스는 하나도 안 썼을 때만. 화면은 이 답을 그대로 보인다.
+ * `anytime` — 게임 종료 · 영구 정지 · 바뀐 약관 거절이라 14일을 안 본다
+ */
 export function refundCheck(
-  p: PlayerProfile, order: { kind: ProductKind; grantedAt: number; given: Given | null }, mail: MailFacts, nowMs: number,
+  p: PlayerProfile, order: { kind: ProductKind; grantedAt: number; given: Given | null }, mail: MailFacts, nowMs: number, anytime = false,
 ): RefundCheck {
   const until = order.grantedAt + REFUND_DAYS * DAY_MS;
   const given = order.given;
   const need = (given?.gold ?? 0) + mail.dailyClaimed;
   const blocks: RefundBlock[] = [];
-  if (nowMs > until) blocks.push('late');
+  const share = given ? unusedShare(p, order.kind, given, mail, nowMs) : 0;
+  if (nowMs > until && !anytime) blocks.push('late');
   if (!given) blocks.push('noRecord');
   else {
-    if (p.gold < need) blocks.push('goldSpent');
+    if (order.kind === 'gold' || order.kind === 'stipend' ? share <= 0 : p.gold < need) blocks.push('goldSpent');
     if (p.materials < (given.materials ?? 0)) blocks.push('materialsSpent');
     if (given.officers?.some((g) => officerUsed(p, g, order.grantedAt, mail))) blocks.push('officerUsed');
     if (order.kind === 'pass') {
@@ -128,7 +156,7 @@ export function refundCheck(
       else if (p.pass.paid.length > 0) blocks.push('passClaimed');
     }
   }
-  return { ok: blocks.length === 0, blocks, until, gold: { need, have: p.gold } };
+  return { ok: blocks.length === 0, blocks, until, gold: { need, have: p.gold }, share };
 }
 
 // ── 거두기 ──────────────────────────────────────────────────
@@ -166,15 +194,15 @@ function takeOfficer(p: PlayerProfile, g: GivenOfficer, mail: MailFacts): { p: P
 }
 
 /**
- * 주문이 준 것을 거둔다. `debt` — 모자란 금화를 빚으로 남기나. `again` — 그 묶음을 다시 살 수 있게 하나(안 쓴 환불만).
+ * 주문이 준 것을 남은 만큼 거둔다. `again` — 그 묶음을 다시 살 수 있게 하나(관리자의 환불만).
  * **부르기 전에 그 순간까지 정산돼 있어야 한다**(녹봉의 남은 날이 준다 — 요율이 바뀌는 자리).
  */
 export function reclaim(
-  profile: PlayerProfile, order: { productId: string; given: Given }, mail: MailFacts, opts: { debt: boolean; again: boolean }, nowMs: number,
+  profile: PlayerProfile, order: { productId: string; given: Given }, mail: MailFacts, opts: { again: boolean }, nowMs: number,
 ): { profile: PlayerProfile; taken: Taken } {
   const { given, productId } = order;
   const want = given.gold + mail.dailyClaimed;
-  const gold = opts.debt ? want : Math.min(Math.max(profile.gold, 0), want);
+  const gold = Math.min(Math.max(profile.gold, 0), want);
   const taken: Taken = { gold };
   let p: PlayerProfile = { ...profile, gold: profile.gold - gold };
   if (mail.dailyWaiting > 0) taken.mailGold = mail.dailyWaiting;
@@ -216,6 +244,22 @@ function settled(p: PlayerProfile): PlayerProfile {
   const next = migrateProfile(p.gold < 0 ? { ...rest, payDebt: true } : rest);
   if (!next) throw new Error('거둔 계정을 되접지 못했다');
   return next;
+}
+
+// ── 빚 ──────────────────────────────────────────────────────
+
+/** 이미 써서 못 거둔 금화 */
+export const shortfall = (given: Given, mail: MailFacts, taken: Taken): number => Math.max(0, given.gold + mail.dailyClaimed - taken.gold);
+
+/** 못 거둔 금화를 빚으로 남긴다 — 판정 · 14일은 부르는 쪽이 본다. 지불 거절에서 이기면 `giveBack`이 함께 돌려준다 */
+export function leaveDebt(profile: PlayerProfile, taken: Taken, short: number): { profile: PlayerProfile; taken: Taken } {
+  return { profile: settled({ ...profile, gold: profile.gold - short }), taken: { ...taken, gold: taken.gold + short, debt: short } };
+}
+
+/** 빚을 거둬들인다 — 정당한 까닭이 있었다고 판정이 바뀌었다 */
+export function forgiveDebt(profile: PlayerProfile, taken: Taken): { profile: PlayerProfile; taken: Taken } {
+  const { debt = 0, ...rest } = taken;
+  return { profile: settled({ ...profile, gold: profile.gold + debt }), taken: { ...rest, gold: taken.gold - debt } };
 }
 
 // ── 돌려주기 ────────────────────────────────────────────────
@@ -261,8 +305,9 @@ export const goldDebt = (p: Pick<PlayerProfile, 'gold'>): number => Math.max(0, 
 
 // ── 지불 거절 — 몇 번이면 결제를 막나 ───────────────────────────
 
-/** 이긴 것 · 관리자가 푼 것을 뺀 지불 거절이 이만큼이면 결제만 막는다(결정 43 ③) */
+/** 관리자가 「정당한 까닭이 없다」고 판정한 지불 거절이 이만큼이면 결제만 막는다(결정 43 ③, 01-02 고침) — 이긴 것 · 관리자가 푼 것은 뺀다 */
 export const DISPUTES_TO_BLOCK = 2;
+export type DisputeVerdict = 'justified' | 'unjustified';
 
 /**
  * 결제사가 말한 지불 거절의 상태 → 우리가 보는 것. 모르는 글자는 `open`(돈이 빠졌을 수 있다).

@@ -5983,7 +5983,7 @@ button.mkt-pack.mkt-store-card { gap: .12rem; padding: .42rem .3rem .45rem .4rem
 .cst-modal .pay-head { height: 2.9rem; line-height: 1.3; }
 .cst-body { flex: none; display: flex; flex-direction: column; justify-content: center; gap: .6rem; }
 [data-modal="joinConsent"] .cst-body { height: 17.5rem; }
-[data-modal="payConsent"] .cst-body { height: 21rem; }
+[data-modal="payConsent"] .cst-body { height: 24.5rem; }
 .modal.mod-plank.cst-modal .row { margin: 0; font-size: 1rem; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: break-word; }
 .cst-check { display: flex; align-items: flex-start; gap: .55rem; padding: .5rem .6rem; background: #0005; color: #f3e8c8; font-size: 1rem; line-height: 1.45; text-align: left; word-break: keep-all; overflow-wrap: break-word; cursor: pointer; }
 .cst-check input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: #2f7f6e; cursor: pointer; }

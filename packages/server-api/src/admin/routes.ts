@@ -31,9 +31,9 @@ import {
 import type { UserSort } from './store.ts';
 import { listLiveBattles } from './battles.ts';
 import { readGacha } from './gacha.ts';
-import { listPayments, readPayment, refundPayment, unblockPay } from './payments.ts';
-import { REFUND_CAUSES } from './types.ts';
-import type { AdminPaymentsQuery, PayUnblockResponse, RefundCause, RefundResponse } from './types.ts';
+import { debt, judge, listPayments, readPayment, refundPayment, unblockPay } from './payments.ts';
+import { REFUND_CAUSES, UNUSED_CAUSES } from './types.ts';
+import type { AdminPaymentsQuery, DisputeActionResponse, PayUnblockResponse, RefundCause, RefundResponse, UnusedCause } from './types.ts';
 import { readSystemChecks, readSystemStatus, readSystemTraffic } from './system.ts';
 import type { AdminBattlesResponse, AdminGachaResponse, AdminSystemChecks, AdminSystemStatus, AdminSystemTraffic } from './types.ts';
 
@@ -386,7 +386,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     return await readPayment((req.params as { orderId: string }).orderId) ?? reply.code(404).send({ error: '그런 주문이 없다' });
   });
 
-  /** 환불 — `mode`가 `unused`면 서버가 14일 · 안 씀을 본다, `exception`이면 `cause`(약관의 예외 넷) */
+  /** 환불 — `mode`가 `unused`면 서버가 안 쓴 만큼과 14일을 본다(`cause`가 게임 종료 · 영구 정지 · 약관 거절이면 14일은 안 본다), `exception`이면 `cause`(약관의 예외 넷) */
   app.post('/admin/payments/:orderId/refund', async (req, reply) => {
     const admin = await requireAdmin(req, reply, 'refund');
     if (!admin) return;
@@ -395,7 +395,8 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     const reason = parseReason(body);
     if (typeof reason !== 'string') return reply.code(400).send(reason);
     const cause = body?.['cause'];
-    const mode = body?.['mode'] === 'unused' ? { kind: 'unused' as const }
+    const mode = body?.['mode'] === 'unused' && (cause === undefined || UNUSED_CAUSES.includes(cause as UnusedCause))
+      ? { kind: 'unused' as const, ...(cause ? { cause: cause as UnusedCause } : {}) }
       : body?.['mode'] === 'exception' && REFUND_CAUSES.includes(cause as RefundCause) ? { kind: 'exception' as const, cause: cause as RefundCause } : null;
     if (!mode) return reply.code(400).send({ error: 'invalid mode' });
     const r = await refundPayment(orderId, admin, mode, reason);
@@ -420,6 +421,40 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     const only = (req.body as { disputeId?: unknown } | undefined)?.disputeId;
     const disputes = await unblockPay(uid, admin, reason, typeof only === 'string' ? only : null);
     return disputes ? { disputes } satisfies PayUnblockResponse : reply.code(409).send({ error: '세고 있는 지불 거절이 없다' });
+  });
+
+  app.post('/admin/disputes/:id/judge', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'refund');
+    if (!admin) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const reason = parseReason(body);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const verdict = body?.['verdict'];
+    if (verdict !== 'justified' && verdict !== 'unjustified') return reply.code(400).send({ error: 'invalid verdict' });
+    const r = await judge((req.params as { id: string }).id, verdict, admin, reason);
+    switch (r.result) {
+      case 'ok': return { gold: r.gold } satisfies DisputeActionResponse;
+      case 'notFound': return reply.code(404).send({ error: '그런 지불 거절이 없다' });
+      case 'closed': return reply.code(409).send({ error: '우리가 이겼거나 은행의 문의뿐이라 판정할 것이 없다' });
+      case 'same': return reply.code(409).send({ error: '이미 그렇게 판정했다' });
+      case 'moved': return reply.code(409).send({ error: '그 사이 바뀌었다 — 다시 연다' });
+    }
+  });
+
+  app.post('/admin/disputes/:id/debt', async (req, reply) => {
+    const admin = await requireAdmin(req, reply, 'refund');
+    if (!admin) return;
+    const reason = parseReason(req.body as Record<string, unknown> | undefined);
+    if (typeof reason !== 'string') return reply.code(400).send(reason);
+    const r = await debt((req.params as { id: string }).id, admin, reason);
+    switch (r.kind) {
+      case 'ok': return { gold: r.gold } satisfies DisputeActionResponse;
+      case 'notFound': return reply.code(404).send({ error: '그런 지불 거절이 없다' });
+      case 'notJudged': return reply.code(409).send({ error: '「정당한 까닭이 없다」고 판정한 것만 빚을 남긴다' });
+      case 'early': return reply.code(409).send({ error: '알린 뒤 14일이 지나지 않았다' });
+      case 'nothing': return reply.code(409).send({ error: '남길 빚이 없다' });
+      case 'moved': return reply.code(409).send({ error: '그 사이 바뀌었다 — 다시 연다' });
+    }
   });
 
   /**

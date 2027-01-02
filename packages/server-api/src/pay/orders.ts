@@ -9,7 +9,7 @@ import type { Product } from '@samchess/meta';
 import { pool } from '../db.ts';
 import type { OrderRow, PaymentProvider } from './provider.ts';
 
-const COLS = 'order_id, uid, product_id, kind, gold, currency, amount::float8 as amount, provider, provider_tx_id, status, fail_code, test, created_at, granted_at, payment_id, given, taken, refund_mode, refund_requested_at';
+const COLS = 'order_id, uid, product_id, kind, gold, currency, amount::float8 as amount, provider, provider_tx_id, status, fail_code, test, created_at, granted_at, payment_id, given, taken, refund_mode, refund_requested_at, refund_share';
 
 /** 주문 번호 — `sc_` + 24자. 결제사 규칙(영숫자 · `_`, 6 ~ 64자) 안 */
 export const newOrderId = (): string => `sc_${randomBytes(12).toString('hex')}`;
@@ -82,7 +82,7 @@ export async function holdOrder(orderId: string, code: string): Promise<void> {
  */
 export async function fillAud(orderId: string, aud: number, fxRate: number | null): Promise<boolean> {
   const r = await pool.query(
-    `update payment_orders set aud = $2::bigint, fx_rate = $3, refunded_aud = case when status = 'refunded' then $2::bigint end
+    `update payment_orders set aud = $2::bigint, fx_rate = $3, refunded_aud = case when status = 'refunded' then round(($2::bigint * coalesce(refund_share, 1))::numeric) end
       where order_id = $1 and status in ('granted', 'refunded') and aud is null`, [orderId, aud, fxRate]);
   return r.rowCount === 1;
 }

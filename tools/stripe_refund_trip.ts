@@ -23,6 +23,7 @@ import { useProvider } from '../packages/server-api/src/pay/config.ts';
 import { stripeConfigFrom, stripeProvider } from '../packages/server-api/src/pay/stripe.ts';
 import type { PaymentProvider, OrderRow } from '../packages/server-api/src/pay/provider.ts';
 import { reconcile } from '../packages/server-api/src/pay/reconcile.ts';
+import { syncReversal } from '../packages/server-api/src/pay/reverse.ts';
 import { refundPayment } from '../packages/server-api/src/admin/payments.ts';
 
 refuseProduction('trip:refund');
@@ -110,13 +111,25 @@ async function byAdmin(): Promise<void> {
   assert.equal(await gold(p.uid), 0, '뒤따른 웹훅이 또 거두지 않는다');
   console.log('✓ 관리자 환불 — Stripe에 환불 하나 · 금화는 한 번만 거둔다');
 }
+async function partial(): Promise<void> {
+  const p = await paid('half', 'pm_card_visa');
+  await pool.query(`update profiles set data = jsonb_set(data, '{gold}', to_jsonb($2::int)) where uid = $1`, [p.uid, GOLD.gold / 2]);
+  const r = await refundPayment(p.id, staff, { kind: 'unused' }, '샌드박스 왕복');
+  assert.equal(r.kind, 'refunded', JSON.stringify(r));
+  const re = (await api(`/refunds?payment_intent=${p.pi}`))['data'] as { amount: number }[];
+  assert.deepEqual(re.map((x) => x.amount), [Math.round(GOLD.price.amount / 2)]);
+  await new Promise((x) => setTimeout(x, 5000));
+  assert.equal(await syncReversal(p.id, wired, Date.now() + 11 * 60_000), 'same');
+  assert.deepEqual([(await order(p.id)).status, await gold(p.uid)], ['refunded', 0]);
+  console.log('✓ 반을 쓴 금화 — Stripe에 반값 환불 하나, 맞추기가 되살리지 않는다');
+}
 async function byProvider(): Promise<void> {
   const p = await paid('dash', 'pm_card_visa');
   await pool.query(`update profiles set data = jsonb_set(data, '{gold}', '5') where uid = $1`, [p.uid]);
   await api('/refunds', { payment_intent: p.pi });
   await until('결제사 환불', async () => (await order(p.id)).status === 'refunded');
-  assert.deepEqual([(await order(p.id)).refund_cause, await gold(p.uid)], ['provider', 5 - GOLD.gold]);
-  console.log('✓ 결제사 쪽 환불 — 웹훅이 거두고 모자란 만큼 빚');
+  assert.deepEqual([(await order(p.id)).refund_cause, await gold(p.uid)], ['provider', 0]);
+  console.log('✓ 결제사 쪽 환불 — 웹훅이 남은 만큼 거둔다(빚 없음)');
 }
 async function dispute(): Promise<void> {
   const p = await paid('dispute', 'pm_card_createDispute');
@@ -176,7 +189,7 @@ async function managed(): Promise<void> {
 
 try {
   await ready;
-  const all = await Promise.allSettled(MANAGED ? [managed()] : [byAdmin(), byProvider(), dispute()]);
+  const all = await Promise.allSettled(MANAGED ? [managed()] : [byAdmin(), partial(), byProvider(), dispute()]);
   for (const r of all) if (r.status === 'rejected') { console.log('✗', r.reason); process.exitCode = 1; }
   console.log('온 사건:', heard.join(' '));
 } finally {

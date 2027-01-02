@@ -31,6 +31,8 @@ export interface OrderRow {
   taken: Taken | null;
   refund_mode: 'unused' | 'exception' | null;
   refund_requested_at: Date | null;
+  /** 안 쓴 만큼만 돌려준 몫 — `null`이면 전부 */
+  refund_share: number | null;
 }
 
 /** 결제사가 말한 되돌림 — 이 결제의 환불 합과 지불 거절 전부 */
@@ -95,8 +97,8 @@ export interface PaymentProvider {
   close(order: OrderRow): Promise<boolean>;
   /** 이 결제의 환불 · 지불 거절을 다시 묻는다 — 결제사가 이 주문을 모르면 `null`(아무것도 안 바꾼다) */
   reversal(order: OrderRow): Promise<Reversal | null>;
-  /** 전부 환불한다. `key`가 같으면 두 번 불러도 한 번 — 거절이면 `ProviderRefused`, 못 닿으면 `ProviderUnavailable` */
-  refund(order: OrderRow, key: string): Promise<void>;
+  /** 환불한다 — `amount`는 낸 통화의 최소 단위, `null`이면 남은 전부. `key`가 같으면 두 번 불러도 한 번 — 거절이면 `ProviderRefused`, 못 닿으면 `ProviderUnavailable` */
+  refund(order: OrderRow, amount: number | null, key: string): Promise<void>;
   /** 이 시각부터 생긴 환불 · 지불 거절의 결제 번호 — 놓친 웹훅 맞추기 */
   recentReversals(sinceMs: number): Promise<string[]>;
   /** 결제 번호 → 우리 증표(`txId`). 우리 결제가 아니면 `null` */

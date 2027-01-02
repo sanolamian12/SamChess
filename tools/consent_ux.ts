@@ -1,5 +1,5 @@
 /**
- * 동의 화면 눈 확인 (2027-01-02, 수익 모델 ③-3) — 계정 생성의 확인란 · 입장 때의 약관 동의 · 결제 전 확인.
+ * 동의 화면 눈 확인 (2027-01-02, 수익 모델 ③-3) — 계정 생성의 확인란 · 입장 때의 약관 동의 · 결제 전 확인 · 지불 거절을 알리는 우편.
  *
  *   SHOTS=<dir> PART=join npm run look:consent      # 5173 · 게임 API(8787, 가짜 결제사) 필요
  *   SHOTS=<dir> PART=pay  npm run look:consent      # 둘은 서로 다른 계정이라 나란히 돌려도 된다 (없으면 차례로 둘 다)
@@ -16,6 +16,7 @@ import { refuseProduction } from './devOnly.ts';
 import { shotDir } from './shotDir.ts';
 import { pool } from '../packages/server-api/src/db.ts';
 import { saveProfileTrusted } from '../packages/server-api/src/profileStore.ts';
+import { NOTICE_TITLE, noticeBody } from '../packages/server-api/src/pay/disputes.ts';
 
 refuseProduction('look:consent');
 const BASE = process.env['BASE'] ?? 'http://localhost:5173', SHOTS = process.env['SHOTS'] ?? shotDir('consent_ux');
@@ -117,6 +118,8 @@ try {
 
   if (PART.includes('pay')) {
   await pool.query('insert into account_consents (uid, terms, privacy, min_age) values ($1, $2, $3, $4)', [uid, LEGAL_VERSIONS.terms, LEGAL_VERSIONS.privacy, MIN_AGE]);
+  await pool.query(`insert into mail (sent_at, expires_at, target_uid, title, body, rewards, sent_by) values (now(), now() + interval '1 day', $1, $2, $3, '[]', 'pay:notice')`,
+    [uid, JSON.stringify(NOTICE_TITLE), JSON.stringify(noticeBody('2027-01-02'))]);
   await lanes(async (lang) => {
     const page = await open(lang);
     await page.click('[data-action="loginOpen"]');
@@ -125,6 +128,16 @@ try {
     await page.click('[data-modal="login"] [data-action="enter"]');
     await page.waitForSelector('#frame:not([data-sky]):not([data-arrive]) .scr-main');
     await page.waitForTimeout(600);
+    await page.click('[data-action="mail"]');
+    await page.click('[data-modal="mail"] .mail-row');
+    await page.waitForSelector('[data-field="mailBody"]');
+    await page.waitForTimeout(500);
+    const cut = await page.$eval('.mail-body-scroll', (e) => e.scrollHeight - e.clientHeight);
+    console.log(cut <= 1 ? '✓' : '✗', lang, '알리는 우편 — 잘린 높이', cut);
+    if (cut > 1) process.exitCode = 1;
+    if (SHOOT.has(lang)) await page.screenshot({ path: `${SHOTS}/notice-${lang}.png` });
+    await page.click('[data-field="mailBody"] .mail-back');
+    await page.click('[data-action="mailClose"]');
     await page.click('[data-place="market"]', { force: true });
     await page.click('[data-action="openGold"]');
     await page.waitForSelector('.stw[data-say="goldDebt"]');
@@ -138,6 +151,8 @@ try {
     if (lang === 'ko') {
       assert.equal(await page.isDisabled('[data-action="consentPay"]'), true);
       await page.check('[data-modal="payConsent"] [data-field="agree"]');
+      assert.equal(await page.isDisabled('[data-action="consentPay"]'), true, '성년 확인도 있어야 한다');
+      await page.check('[data-modal="payConsent"] [data-field="adult"]');
       await page.click('[data-action="consentPay"]');
       await page.frameLocator('.pay-frame').locator('#pay').waitFor();
       assert.ok((await pool.query<{ v: string | null }>('select consent_version as v from payment_orders where uid = $1', [uid])).rows[0]?.v);
@@ -158,6 +173,7 @@ try {
 } finally {
   await b.close();
   await pool.query('delete from payment_events where order_id in (select order_id from payment_orders where uid = $1)', [uid]).catch(() => null);
+  await pool.query('delete from mail where target_uid = $1', [uid]).catch(() => null);
   await pool.query('delete from payment_orders where uid = $1', [uid]).catch((e: Error) => console.log('주문을 못 지움', e.message));
   await fetch(`${URL_}/auth/v1/admin/users/${uid}`, { method: 'DELETE', headers });
   await pool.end();

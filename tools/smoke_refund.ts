@@ -4,8 +4,8 @@
  *   npm run db:migrate && npm run smoke:refund
  *
  * 핵심은 **같은 되돌림을 두 번 거두지 않는가**다 — 환불 웹훅 셋을 동시에 보내 금화가 한 번만 줄어드는지 본다. 그 밖에:
- * 강제 환불 → 빚(음수)과 다음 금화가 메우기 · 부분 환불은 그대로 · 은행의 문의는 안 센다 · 지불 거절 둘 → 결제만 막힘 + 징후 하나 → 이기면 풀리고
- * 돌려받음 · 관리자 환불(안 씀 · 썼음 거절 · 예외는 빚 없이 · 결제사가 거절하면 되돌림) · 녹봉 우편 회수 · 패키지 장수 · 놓친 웹훅 맞추기 ·
+ * 강제 환불은 남은 만큼만 · 부분 환불은 그대로 · 은행의 문의는 안 센다 · 지불 거절의 판정(둘이 「까닭 없음」이면 결제만 막힘 · 알리는 우편 · 14일 뒤 빚 →
+ * 다음 금화가 메우기 → 판정을 바꾸거나 이기면 되돌림) · 관리자 환불(안 쓴 만큼 비례 · 14일이 지난 까닭 · 다 썼으면 거절 · 예외는 빚 없이 · 결제사가 거절하면 되돌림) · 녹봉 우편 회수 · 패키지 장수 · 놓친 웹훅 맞추기 ·
  * 약관 동의 · 구매 동의. **끝나면 계정 · 주문 · 기록을 지운다.**
  */
 import { strict as assert } from 'node:assert';
@@ -23,7 +23,7 @@ import { reconcile } from '../packages/server-api/src/pay/reconcile.ts';
 import { syncReversal } from '../packages/server-api/src/pay/reverse.ts';
 import { FAKE_WEBHOOK_SECRET, fakePaymentId, fakeProvider } from '../packages/server-api/src/pay/fake.ts';
 import { signStripePayload } from '../packages/server-api/src/pay/stripe.ts';
-import { listPayments, readPayment, refundPayment, unblockPay } from '../packages/server-api/src/admin/payments.ts';
+import { debt, judge, listPayments, readPayment, refundPayment, unblockPay } from '../packages/server-api/src/admin/payments.ts';
 
 refuseProduction('smoke:refund');
 const SUPABASE_URL = process.env['SUPABASE_URL']!;
@@ -107,21 +107,18 @@ async function goldAndDebt(): Promise<void> {
   assert.deepEqual(rs.map((r) => r.statusCode), [200, 200, 200]);
   const r = await row(id);
   assert.deepEqual([r.status, r.refund_mode, r.refunded_aud], ['refunded', null, r.aud]);
-  assert.equal((await profileOf(u.uid)).gold, 5 - GOLD.gold, '한 번만 거둔다');
+  assert.equal((await profileOf(u.uid)).gold, 0, '남은 만큼만 거둔다 — 빚은 없다');
   const line = (await pool.query<{ source: string; ref: string; unexpected: string[] | null }>(
     `select source, ref, unexpected from account_ledger where uid = $1 and phase = 'action' order by id desc limit 1`, [u.uid])).rows[0]!;
   assert.deepEqual([line.source, line.ref, line.unexpected], ['POST /pay/webhook/:provider', `pay:${id}`, null]);
   assert.equal((await call('POST', '/pay/confirm', u.token, { order: id })).body['status'], 'failed', '환불된 주문은 다시 지급되지 않는다');
-  ok('환불 웹훅 셋이 동시에 와도 한 번만 거두고, 모자란 금화는 빚(음수) · 장부에 징후 없음');
+  ok('환불 웹훅 셋이 동시에 와도 남은 만큼만 한 번 거둔다(빚 없음) · 장부에 징후 없음');
 
   await edit(u.uid, (p) => ({ ...p, gold: p.gold + 10 }));
-  assert.equal((await profileOf(u.uid)).gold, 15 - GOLD.gold, '저장을 지나도 빚이 남고 얻은 금화가 메운다');
-  const rename = await call('POST', '/market/gacha', u.token, { count: 1 });
-  assert.notEqual(rename.status, 200, '빚이 있으면 금화를 못 쓴다');
   fake.setRefunded(id, 0);
   await webhook(id, 'refund.failed');
-  assert.deepEqual([(await row(id)).status, (await profileOf(u.uid)).gold, (await profileOf(u.uid)).payDebt], ['granted', 15, undefined]);
-  ok('얻는 금화가 빚을 메우고 그동안 못 쓴다 · 환불이 실패하면 그대로 돌려준다');
+  assert.deepEqual([(await row(id)).status, (await profileOf(u.uid)).gold], ['granted', 15]);
+  ok('환불이 실패하면 거둔 그대로 돌려준다');
 }
 
 async function disputes(): Promise<void> {
@@ -136,23 +133,50 @@ async function disputes(): Promise<void> {
   fake.setDispute(a, 'dp_a', 'needs_response');
   await webhook(a, 'charge.dispute.created');
   assert.deepEqual([(await row(a)).status, (await profileOf(u.uid)).gold, await can()], ['refunded', full - GOLD.gold, undefined], '하나는 안 막는다');
+  await edit(u.uid, (p) => ({ ...p, gold: 5 }));
   fake.setDispute(b, 'dp_b', 'needs_response');
   await Promise.all([webhook(b, 'charge.dispute.created'), webhook(b, 'charge.dispute.funds_withdrawn')]);
-  assert.deepEqual([await can(), await openDisputeAnomalies(u.uid)], ['pay.blocked', 1]);
-  assert.equal((await call('GET', '/profile', u.token)).status, 200, '게임은 그대로');
-  ok('은행의 문의는 안 센다 · 지불 거절 둘이면 결제만 막히고 징후 하나');
+  assert.deepEqual([await can(), (await profileOf(u.uid)).gold, await openDisputeAnomalies(u.uid)], [undefined, 0, 1], '판정 전에는 빚도 막힘도 없다');
+  ok('은행의 문의는 안 센다 · 판정 전의 지불 거절은 남은 만큼만 거두고, 판정하라는 징후 하나');
 
+  const verdict = async (id: string, v: 'justified' | 'unjustified') => (await judge(id, v, staff, '스모크')).result;
+  const notices = async () => (await pool.query(`select 1 from mail where target_uid = $1 and sent_by = 'pay:notice'`, [u.uid])).rowCount;
+  assert.deepEqual([await verdict('dp_a', 'justified'), await verdict('dp_b', 'unjustified'), await can(), await notices()], ['ok', 'ok', undefined, 1]);
+  assert.deepEqual((await Promise.all([verdict('dp_a', 'unjustified'), verdict('dp_a', 'unjustified')])).filter((r) => r === 'ok').length, 1, '동시에 둘이 판정해도 한 번');
+  assert.deepEqual([await can(), await notices()], ['pay.blocked', 2]);
+  assert.equal((await call('GET', '/profile', u.token)).status, 200, '게임은 그대로');
+  ok('「정당한 까닭이 없다」가 둘이면 결제만 막히고, 판정마다 알리는 우편이 한 통');
+
+  assert.equal((await debt('dp_b', staff, '스모크')).kind, 'early');
+  const later = Date.now() + 15 * 86_400_000;
+  const two = await Promise.all([debt('dp_b', staff, '스모크', later), debt('dp_b', staff, '스모크', later)]);
+  assert.equal(two.filter((r) => r.kind === 'ok').length, 1, JSON.stringify(two));
+  assert.equal((await profileOf(u.uid)).gold, 5 - GOLD.gold);
+  await edit(u.uid, (p) => ({ ...p, gold: p.gold + 10 }));
+  assert.equal((await profileOf(u.uid)).gold, 15 - GOLD.gold, '저장을 지나도 빚이 남고 얻은 금화가 메운다');
+  assert.notEqual((await call('POST', '/market/gacha', u.token, { count: 1 })).status, 200, '빚이 있으면 금화를 못 쓴다');
+  assert.equal((await debt('dp_a', staff, '스모크', later)).kind, 'nothing', '모두 거둔 주문에는 남길 빚이 없다');
+  ok('알린 뒤 14일 전에는 빚을 못 남긴다 · 지나면 모자란 만큼 한 번만 · 얻는 금화가 메우고 그동안 못 쓴다');
+
+  assert.equal(await verdict('dp_b', 'justified'), 'ok');
+  assert.deepEqual([(await profileOf(u.uid)).gold, (await profileOf(u.uid)).payDebt, await can()], [10, undefined, undefined], '판정을 바꾸면 빚과 막힘이 풀린다');
+  await verdict('dp_b', 'unjustified');
+  await debt('dp_b', staff, '스모크', later);
   fake.setDispute(b, 'dp_b', 'won');
   await webhook(b, 'charge.dispute.closed');
-  assert.deepEqual([(await row(b)).status, (await profileOf(u.uid)).gold, await can()], ['granted', full - GOLD.gold, undefined]);
+  assert.deepEqual([(await row(b)).status, (await profileOf(u.uid)).gold, (await profileOf(u.uid)).payDebt, await can()], ['granted', 15, undefined, undefined]);
+  assert.equal(await verdict('dp_b', 'justified'), 'closed');
+  ok('판정을 바꾸면 빚과 막힘이 풀리고, 이기면 거둔 것과 빚을 모두 돌려준다');
+
   fake.setDispute(b, 'dp_b2', 'lost');
   await webhook(b, 'charge.dispute.closed');
+  await verdict('dp_b2', 'unjustified');
   assert.equal(await can(), 'pay.blocked');
   assert.equal(await unblockPay(u.uid, staff, '스모크'), 2);
   assert.equal(await can(), undefined);
   await webhook(b, 'charge.dispute.updated');
   assert.equal(await can(), undefined, '풀어 준 것은 다시 물어도 안 센다');
-  ok('이기면 돌려주고 막힘도 풀린다 · 관리자가 풀면 지난 것은 더 안 센다');
+  ok('관리자가 풀면 지난 것은 더 안 센다');
 }
 
 async function byAdmin(): Promise<void> {
@@ -175,12 +199,34 @@ async function byAdmin(): Promise<void> {
   ok('관리자 환불 — 동시에 둘이어도 한 번 · 결제사가 거절하면 되돌림 · 감사 로그');
 
   const id2 = await buy(u, 'gold130');
-  await edit(u.uid, (p) => ({ ...p, gold: 7 }));
+  await edit(u.uid, (p) => ({ ...p, gold: GOLD.gold / 2 }));
+  assert.equal((await readPayment(id2))!.check!.share, 0.5);
+  assert.equal((await refundPayment(id2, staff, unused, '스모크')).kind, 'refunded');
+  const half = Math.round(GOLD.price.amount / 2);
+  await webhook(id2, 'refund.created');
+  const h = await row(id2);
+  assert.deepEqual([h.status, Number(h.refunded_amount), Number(h.refunded_aud), (await profileOf(u.uid)).gold], ['refunded', half, Math.round(Number(h.aud) / 2), 0]);
+  assert.equal(await syncReversal(id2, fake, Date.now() + 11 * 60_000), 'same', '일부만 나간 환불이 끝난 환불로 남는다');
+  ok('조금 쓴 금화는 남은 만큼 비례해서 돌려주고, 맞추기가 되살리지 않는다');
+  fake.setRefunded(id2, 0);
+  assert.equal(await syncReversal(id2, fake, Date.now() + 11 * 60_000), 'restored');
+
+  await pool.query(`update payment_orders set granted_at = now() - interval '40 days' where order_id = $1`, [id2]);
+  const late = await refundPayment(id2, staff, unused, '스모크');
+  assert.ok(late.kind === 'blocked' && late.check.blocks.join() === 'late');
+  assert.equal((await refundPayment(id2, staff, { kind: 'unused', cause: 'closing' }, '스모크')).kind, 'refunded');
+  assert.equal(Number((await pool.query('select refund_share from payment_orders where order_id = $1', [id2])).rows[0].refund_share), 0.5);
+  fake.setRefunded(id2, 0);
+  await syncReversal(id2, fake, Date.now() + 11 * 60_000);
+  ok('14일이 지나면 안 되고, 게임 종료 같은 까닭이면 안 쓴 만큼 된다');
+
+  await edit(u.uid, (p) => ({ ...p, gold: 0 }));
   const no = await refundPayment(id2, staff, unused, '스모크');
   assert.ok(no.kind === 'blocked' && no.check.blocks.includes('goldSpent'));
+  await edit(u.uid, (p) => ({ ...p, gold: 7 }));
   assert.equal((await refundPayment(id2, staff, { kind: 'exception', cause: 'notMine' }, '스모크')).kind, 'refunded');
   assert.equal((await profileOf(u.uid)).gold, 0, '예외는 빚 없이 남은 만큼만');
-  ok('썼으면 안 쓴 환불이 거절되고, 예외 환불은 빚을 안 남긴다');
+  ok('다 썼으면 안 쓴 환불이 거절되고, 예외 환불은 빚을 안 남긴다');
 
   // 답을 못 받은 환불 — 방금이면 기다리고, 10분이 지나도 결제사에 환불이 없으면 되돌린다
   fake.setRefunded(id2, 0);

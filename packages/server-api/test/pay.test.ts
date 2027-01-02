@@ -21,7 +21,7 @@ const BODY = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', d
 const order = (over: Partial<OrderRow> = {}): OrderRow => ({
   order_id: 'sc_abc', uid: '00000000-0000-0000-0000-000000000000', product_id: 'gold130', kind: 'gold', gold: 130,
   currency: 'KRW', amount: 10_000, provider: 'stripe', provider_tx_id: 'cs_test_1', status: 'created', fail_code: null, test: true, created_at: new Date(NOW),
-  granted_at: null, payment_id: null, given: null, taken: null, refund_mode: null, refund_requested_at: null, ...over,
+  granted_at: null, payment_id: null, given: null, taken: null, refund_mode: null, refund_requested_at: null, refund_share: null, ...over,
 });
 
 describe('Stripe 웹훅 서명', () => {
@@ -251,10 +251,13 @@ describe('환불 · 지불 거절 (2027-01-02)', () => {
   });
   it('환불 — 같은 열쇠를 머리에 싣고, 4xx는 거절 · 5xx는 못 닿음', async () => {
     const good = stripe({ '/refunds': { id: 're_1' } });
-    await good.p.refund(order({ payment_id: 'pi_1' }), 'refund-k');
+    await good.p.refund(order({ payment_id: 'pi_1' }), 65, 'refund-k');
+    assert.equal(new URLSearchParams(String(good.calls[0]!.init.body)).get('amount'), '65');
+    await good.p.refund(order({ payment_id: 'pi_1' }), null, 'k2');
+    assert.equal(new URLSearchParams(String(good.calls[1]!.init.body)).get('amount'), null, '전부면 금액을 안 적는다');
     assert.equal((good.calls[0]!.init.headers as Record<string, string>)['Idempotency-Key'], 'refund-k');
     assert.match(String(good.calls[0]!.init.body), /payment_intent=pi_1/);
-    await assert.rejects(stripe({}, 400).p.refund(order({ payment_id: 'pi_1' }), 'k'), ProviderRefused);
-    await assert.rejects(stripe({}, 500).p.refund(order({ payment_id: 'pi_1' }), 'k'), (e) => e instanceof ProviderUnavailable && !(e instanceof ProviderRefused));
+    await assert.rejects(stripe({}, 400).p.refund(order({ payment_id: 'pi_1' }), null, 'k'), ProviderRefused);
+    await assert.rejects(stripe({}, 500).p.refund(order({ payment_id: 'pi_1' }), null, 'k'), (e) => e instanceof ProviderUnavailable && !(e instanceof ProviderRefused));
   });
 });

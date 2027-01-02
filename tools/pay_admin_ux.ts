@@ -57,8 +57,24 @@ try {
   await page.waitForSelector(`[data-order="${two}"]`);
   await page.click(`[data-order="${two}"] td:last-child`);
   await page.waitForSelector(`[data-detail="${two}"] table`);
+  // 둘 다 「정당한 까닭이 없다」고 판정해야 막힌다
+  const judge = `[data-detail="${two}"] [data-form="judge"]`;
+  for (const id of await page.locator(`${judge} [data-field="dispute"] option`).evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))) {
+    assert.equal(await page.getByText('결제 막힘', { exact: true }).count(), 0);
+    await page.selectOption(`${judge} [data-field="dispute"]`, id);
+    await page.selectOption(`${judge} [data-field="verdict"]`, 'unjustified');
+    await page.fill(`${judge} [data-field="reason"]`, '대화 기록을 봄');
+    await page.locator(judge).getByRole('button', { name: '판정' }).click();
+    await page.screenshot({ path: `${SHOTS}/judge.png`, fullPage: true });
+    const done = page.waitForResponse((r) => r.url().includes('/judge') && r.ok());
+    await page.click(`${judge} [data-action="run"]`);
+    await done;
+    await page.locator('tr', { hasText: id }).getByText('정당한 까닭이 없다').first().waitFor();
+  }
+  await page.getByText('결제 막힘', { exact: true }).waitFor();
+  console.log('✓ 지불 거절을 판정한다 — 둘째에서 막힌다');
   await page.screenshot({ path: `${SHOTS}/dispute.png`, fullPage: true });
-  await page.fill(`[data-detail="${two}"] [data-field="reason"]`, '손님과 연락해 확인함');
+  await page.locator(`[data-detail="${two}"] [data-field="reason"]`).last().fill('손님과 연락해 확인함');
   await page.getByRole('button', { name: '결제 막힘 풀기' }).click();
   await page.click('[data-action="run"]');
   await page.waitForSelector(`[data-detail="${two}"] .ok`);
@@ -78,11 +94,10 @@ try {
   await page.screenshot({ path: `${SHOTS}/refunded.png`, fullPage: true });
   const r = (await pool.query<{ status: string; refund_mode: string }>('select status, refund_mode from payment_orders where order_id = $1', [good])).rows[0]!;
   assert.deepEqual([r.status, r.refund_mode], ['refunded', 'unused']);
-  console.log('✓ 안 쓴 것으로 환불한다');
+  console.log('✓ 안 쓴 만큼 환불한다');
   await page.goto(`${BASE}/#/audit`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
+  await page.getByText('안 쓴 만큼', { exact: false }).first().waitFor();
   await page.screenshot({ path: `${SHOTS}/audit.png` });
-  assert.ok(await page.getByText('안 쓴 것', { exact: false }).count());
   assert.deepEqual(errors, []);
   console.log('✓ 감사 로그에 사람 말로 남는다');
 } finally {

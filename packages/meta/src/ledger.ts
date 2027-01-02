@@ -230,6 +230,9 @@ export const ACTION_SOURCES: Readonly<Record<string, readonly LedgerGroup[]>> = 
   // 관리자의 환불 — 거두고, 결제사가 거절하면 되돌린다. 결제 막힘 풀기는 계정을 안 바꾼다
   'POST /admin/payments/:orderId/refund': [...PAY, 'level'],
   'POST /admin/users/:uid/pay-unblock': [],
+  // 지불 거절의 판정을 「까닭이 있다」로 바꾸면 남긴 빚이 돌아온다 · 빚 남기기는 줄이기만
+  'POST /admin/disputes/:id/judge': ['gold'],
+  'POST /admin/disputes/:id/debt': [],
   // 개발용 — 운영에서 이 길로 바뀌면 언제나 징후다(`DEV_SOURCES`)
   'POST /dev/grant': ANY,
   // 서버 사이 — 대전 서버(Colyseus)가 부른다. 환불은 군량 · 들고 나간 아이템을 돌려준다

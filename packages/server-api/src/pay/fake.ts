@@ -73,10 +73,10 @@ export function fakeProvider(): FakeProvider {
       const s = sessions.get(order.order_id);
       return s ? { paymentId: fakePaymentId(s.orderId), charged: s.amount, refunded: s.refunded, disputes: s.disputes.map((d) => ({ ...d })) } : null;
     },
-    async refund(order: OrderRow) {
+    async refund(order: OrderRow, amount: number | null) {
       if (this.refuseRefund) throw new ProviderRefused('가짜 결제사가 환불을 거절했다');
       const s = sessions.get(order.order_id);
-      if (s) s.refunded = s.amount;
+      if (s) s.refunded = amount === null ? s.amount : s.refunded + amount;
     },
     async recentReversals() {
       return [...sessions.values()].filter((s) => s.refunded > 0 || s.disputes.length > 0).map((s) => fakePaymentId(s.orderId));

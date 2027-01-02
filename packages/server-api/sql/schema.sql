@@ -707,9 +707,9 @@ alter table payment_events enable row level security;
 --
 -- `given` — 지급이 실제로 준 것(meta `Given`), `taken` — 거둔 것(meta `Taken`, 지불 거절에서 이기면 이만큼 돌려준다).
 -- `payment_id` — Stripe의 PaymentIntent(`pi_…`). 환불 · 지불 거절 사건은 Checkout 세션이 아니라 이것을 가리킨다.
--- `refund_mode` — 누가 왜: 'unused'(안 쓴 것) · 'exception'(약관의 예외 넷, `refund_cause`) · 비면 강제로 돌아간 것(빚이 남는다) —
+-- `refund_mode` — 누가 왜: 'unused'(안 쓴 만큼, 14일이 지난 것이면 `refund_cause`) · 'exception'(약관의 예외 넷, `refund_cause`) · 비면 강제로 돌아간 것 —
 -- 그때 `refund_cause`는 'provider'(결제사가 스스로 환불) · 'dispute'(지불 거절).
--- `refunded_amount` — 결제사가 말한 환불 합(결제 통화). 전부가 아니면 상품은 그대로 둔다.
+-- `refunded_amount` — 결제사가 말한 환불 합(결제 통화). 결제사가 일부만 돌려준 것이면 상품은 그대로 둔다.
 -- `consent_at` · `consent_version` — 구매 확인창에서 동의한 때와 글의 버전(meta `LEGAL_VERSIONS.purchase`).
 alter table payment_orders add column if not exists payment_id text;
 alter table payment_orders add column if not exists given jsonb;
@@ -718,6 +718,8 @@ alter table payment_orders add column if not exists refund_mode text check (refu
 alter table payment_orders add column if not exists refund_cause text;
 alter table payment_orders add column if not exists refund_requested_at timestamptz;
 alter table payment_orders add column if not exists refunded_amount bigint;
+-- 관리자가 안 쓴 만큼만 돌려준 몫(0 ~ 1) — 비면 전부
+alter table payment_orders add column if not exists refund_share double precision;
 alter table payment_orders add column if not exists consent_at timestamptz;
 alter table payment_orders add column if not exists consent_version text;
 create index if not exists payment_orders_payment on payment_orders (provider, payment_id) where payment_id is not null;
@@ -739,6 +741,9 @@ create table if not exists payment_disputes (
   forgiven_at timestamptz,
   primary key (provider, dispute_id)
 );
+-- 정당한 까닭이 있었나 — 관리자가 건마다(`src/pay/disputes.ts`). `judged_at`은 「없다」고 알린 때이기도 하다(14일 뒤부터 빚을 남길 수 있다)
+alter table payment_disputes add column if not exists verdict text check (verdict in ('justified', 'unjustified'));
+alter table payment_disputes add column if not exists judged_at timestamptz;
 create index if not exists payment_disputes_uid on payment_disputes (uid);
 alter table payment_disputes enable row level security;
 

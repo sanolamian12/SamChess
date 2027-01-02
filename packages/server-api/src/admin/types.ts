@@ -11,7 +11,7 @@
  * 화면이 같은 값을 적고 `satisfies`로 이 타입에 묶어, 본체가 값을 바꾸면 화면의 typecheck가 깨진다(2026-10-22).
  * 리터럴이 될 수 없는 값(엑셀에서 오는 분 · 계정마다 다른 마감)은 응답에 **시각으로** 싣는다(`UserDetail.autoResolveAt`).
  */
-import type { EraNo, EraRoster, Given, RefundCheck, Taken, PackId, PassReward, PayProviderId, ProductKind } from '@samchess/meta';
+import type { DisputeVerdict, EraNo, EraRoster, Given, RefundCheck, Taken, PackId, PassReward, PayProviderId, ProductKind } from '@samchess/meta';
 import type {
   BUILDINGS, CITY_LEVELS, COLLECTIONS, ECONOMY, EQUIPMENT, MARKET_ITEMS, OFFICERS, SEASON_ITEMS, TACTIC_UPGRADES, TACTICS, UNIQUE_SKILLS,
   SkinId,
@@ -64,10 +64,14 @@ export type AdminAuditAction =
   | 'ban' | 'unban'
   | 'mail.send' | 'mail.revoke'
   | 'city.rename'
-  /** 환불(2027-01-02) — `params: { orderId, product, currency, amount, mode: 'unused' | 'exception', cause? }`. 결제사가 거절하면 곧 되돌아간다(주문의 기록에 `refused`) */
+  /** 환불(2027-01-02) — `params: { orderId, product, currency, amount, mode: 'unused' | 'exception', cause? }`(`amount`는 낸 값). 결제사가 거절하면 곧 되돌아간다(주문의 기록에 `refused`) */
   | 'pay.refund'
   /** 결제 막힘 풀기 — `params: { disputes, disputeId? }`(더 세지 않게 한 지불 거절 수) */
   | 'pay.unblock'
+  /** 지불 거절 판정 — `params: { orderId, disputeId, verdict, gold }`(`gold`는 되돌린 빚) */
+  | 'pay.judge'
+  /** 빚 남기기 — `params: { orderId, disputeId, gold }` */
+  | 'pay.debt'
   | 'anomaly.resolve'
   | 'account.delete'
   /** 입장 문턱(2026-12-18) — `params: { cap }`, `before` · `after`는 `{ cap }`. 계정에 안 붙는다(`target_uid` 없음) */
@@ -1037,6 +1041,9 @@ export interface AdminSystemChecks {
 /** 약관의 예외 넷 — 14일이 지났거나 이미 썼어도 돌려주고, 모자란 금화를 빚으로 남기지 않는다 */
 export const REFUND_CAUSES = ['notDelivered', 'defect', 'notMine', 'minor'] as const;
 export type RefundCause = typeof REFUND_CAUSES[number];
+/** 14일이 지나도 안 쓴 만큼 돌려주는 까닭 — 게임 종료 · 영구 정지(부정하게 얻은 것은 빼고) · 바뀐 약관 거절 */
+export const UNUSED_CAUSES = ['closing', 'banned', 'terms'] as const;
+export type UnusedCause = typeof UNUSED_CAUSES[number];
 
 export interface AdminPayOrder extends AdminPaymentRow {
   uid: string;
@@ -1046,9 +1053,11 @@ export interface AdminPayOrder extends AdminPaymentRow {
   /** 시험 계정(`@samchess.test`) — 시험 결제(`test`)와 다르다 */
   testAccount: boolean;
   paymentId: string | null;
-  /** 누가 돌렸나 — `unused` 안 쓴 것 · `exception` 예외 넷 · `refunded`인데 `null`이면 강제(`refundCause`가 `provider` 결제사의 환불 · `dispute` 지불 거절) */
+  /** 누가 돌렸나 — `unused` 안 쓴 만큼(14일이 지난 것이면 까닭이 있다) · `exception` 예외 넷 · `refunded`인데 `null`이면 강제(`refundCause`가 `provider` 결제사의 환불 · `dispute` 지불 거절) */
   refundMode: 'unused' | 'exception' | null;
-  refundCause: RefundCause | 'provider' | 'dispute' | null;
+  refundCause: RefundCause | UnusedCause | 'provider' | 'dispute' | null;
+  /** 돌려준 몫(0 ~ 1) — `null`이면 전부 */
+  refundShare: number | null;
   /** 결제사가 말한 환불 합(결제 통화) — `amount`보다 적으면 부분 환불이고 상품은 그대로다 */
   refundedAmount: number | null;
   /** 지불 거절 — 은행의 문의는 안 적는다 */
@@ -1087,6 +1096,13 @@ export interface AdminPayDispute {
   amount: number; currency: string; openedAt: string; updatedAt: string;
   /** 관리자가 더 세지 않게 한 때 */
   forgivenAt: string | null;
+  /** 정당한 까닭이 있었나 — `null`이면 아직 판정하지 않았다. 막는 횟수에는 `unjustified`만 센다 */
+  verdict: DisputeVerdict | null;
+  judgedAt: string | null;
+  /** 이때부터 모자란 금화를 빚으로 남길 수 있다(알린 뒤 14일) — `unjustified`만 */
+  debtFrom: string | null;
+  /** 남긴 빚 */
+  debt: number | null;
 }
 
 /** `GET /admin/payments/:orderId` */
@@ -1105,7 +1121,9 @@ export interface AdminPayOrderDetail {
   events: { at: string; kind: string; type: string | null; outcome: string | null }[];
 }
 
-/** `POST /admin/payments/:orderId/refund` — 본문 `{ mode, cause?, reason }`. `pending`이면 거뒀는데 결제사의 답을 못 받았다(30분 안에 맞춘다) */
+/** `POST /admin/payments/:orderId/refund` — 본문 `{ mode, cause?, reason }`(`unused`의 `cause`는 `UnusedCause`). `pending`이면 거뒀는데 결제사의 답을 못 받았다(30분 안에 맞춘다) */
 export interface RefundResponse { pending: boolean; payment: AdminPayOrderDetail }
 /** `POST /admin/users/:uid/pay-unblock` — 본문 `{ reason, disputeId? }`, `disputeId`면 그 하나만 안 센다 */
 export interface PayUnblockResponse { disputes: number }
+/** `POST /admin/disputes/:id/judge` — 본문 `{ verdict, reason }`(「없다」면 손님에게 알리는 우편이 간다) · `POST /admin/disputes/:id/debt` — 본문 `{ reason }`. `gold`는 되돌린 · 남긴 빚 */
+export interface DisputeActionResponse { gold: number }

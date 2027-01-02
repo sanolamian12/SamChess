@@ -44,6 +44,8 @@ describe('늘릴 수 있는 길 — 표가 meta 함수와 맞는가', () => {
   it('금화를 늘리는 길은 결제(확정 · 닫기 · 웹훅) · 우편 · 관리자 지급과 환불 · 개발용 지급뿐이다 — 전투는 금화를 안 준다', () => {
     const gold = Object.entries(ACTION_SOURCES).filter(([, g]) => g.includes('gold')).map(([r]) => r).sort();
     assert.deepEqual(gold, [
+      // 지불 거절의 판정을 바꾸면 남긴 빚이 돌아온다(2027-01-02)
+      'POST /admin/disputes/:id/judge',
       // 관리자 환불(2027-01-02) — 거뒀는데 결제사가 거절하면 그대로 되돌린다
       'POST /admin/payments/:orderId/refund',
       'POST /admin/users/:uid/adjust', 'POST /admin/users/:uid/adjust/batch', 'POST /dev/grant', 'POST /mail/:id/claim',

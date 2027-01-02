@@ -66,7 +66,7 @@ try {
   const height = (): Promise<number> => page.evaluate(() => Math.round(document.querySelector('.mkt-charge')!.getBoundingClientRect().height));
   const tag = (n: string): string => `${SHOTS}/${LANG}-${n}.png`;
   /** 결제 전 확인에 동의하고 결제창으로 (2027-01-02) */
-  const agree = async (): Promise<void> => { await page.check('[data-modal="payConsent"] [data-field="agree"]'); await page.click('[data-action="consentPay"]'); };
+  const agree = async (): Promise<void> => { await page.check('[data-modal="payConsent"] [data-field="adult"]'); await page.check('[data-modal="payConsent"] [data-field="agree"]'); await page.click('[data-action="consentPay"]'); };
   const next = async (): Promise<void> => { await page.click('.mkt-charge [data-dir="next"] button'); await page.waitForTimeout(500); };
   for (const n of ['1', '2', '3']) { console.log(LANG, `${n}쪽 판 높이`, await height()); await page.screenshot({ path: tag(n) });
     const over = await page.locator('.mkt-offer-perk, .mkt-offer-goods').evaluateAll((els) => els.map((e) => Math.round([...e.children].at(-1)!.getBoundingClientRect().right - (e.closest('.mkt-pack')!.getBoundingClientRect().right - 8))).filter((d) => d > 0));
