@@ -30,6 +30,7 @@ const SECRET = process.env['SUPABASE_SECRET_KEY']!;
 const ok = (m: string): void => console.log(`✓ ${m}`);
 
 const uids: string[] = [];
+const mails: string[] = [];
 interface User { uid: string; email: string; token: string }
 async function makeUser(name: string): Promise<User> {
   const email = `smoke-erase-${randomUUID()}@samchess.test`;
@@ -140,6 +141,17 @@ try {
      values ($1, 'smoke@samchess.test', $2, 'adjust.gold', '{"delta":5}', '스모크', '{"gold":1}', '{"gold":6}')`, [staff.uid, payer.uid]);
   await pool.query(`update admin_audit_log set at = now() - make_interval(days => $2) where target_uid = $1`, [payer.uid, ERASED_COPY_DAYS + 1]);
   await pool.query(`update admin_audit_log set at = now() - make_interval(days => $2) where target_uid = $1`, [twice.uid, ERASED_COPY_DAYS - 1]);
+  // 우편 — 전체 우편은 회수된 것으로 넣는다(다른 계정에 안 보이게)
+  const mail = async (target: string | null): Promise<string> => {
+    const id = (await pool.query<{ id: string }>(
+      `insert into mail (expires_at, target_uid, title, body, sent_by, revoked_at)
+       values (now() + interval '30 days', $1, '{"ko":"스모크"}', '{"ko":"스모크"}', 'smoke', now()) returning id`, [target])).rows[0]!.id;
+    mails.push(id);
+    return id;
+  };
+  const mailLeft = async (...ids: string[]): Promise<string[]> =>
+    (await pool.query<{ id: string }>('select id from mail where id = any($1::bigint[]) order by id', [ids])).rows.map((m) => m.id);
+  const [oldMail, youngMail, liveMail, allMail] = [await mail(payer.uid), await mail(twice.uid), await mail(other.uid), await mail(null)];
   const had = (await erasedCopies()).count;
   const purged = await purgeErasedCopies();
   assert.equal(purged, 1, `비운 계정 ${purged} — 기한이 지난 것은 하나여야 한다`);
@@ -152,12 +164,29 @@ try {
   const young = (await listAudit({ targetUid: twice.uid, limit: 5 }))[0]!;
   assert.ok((young.before as { email: string }).email === twice.email, '89일 된 사본이 벌써 비었다');
   assert.equal((await erasedCopies()).count, had - 1);
+  assert.deepEqual(await mailLeft(oldMail, youngMail, liveMail, allMail), [youngMail, liveMail, allMail], '개인 우편 — 91일 된 계정 것만 사라져야 한다');
+  // 이미 비운 계정에 남은(또는 늦게 온) 우편 · 관리자가 지운 계정
+  const byAdmin = randomUUID();
+  uids.push(byAdmin);
+  await pool.query(
+    `insert into admin_audit_log (at, admin_uid, admin_email, admin_role, target_uid, action, params, reason)
+     values (now() - make_interval(days => $3), $1, 'smoke@samchess.test', 'admin', $2, 'account.delete', '{"purgedAt":"2026-01-01T00:00:00Z"}', '스모크')`,
+    [staff.uid, byAdmin, ERASED_COPY_DAYS + 1]);
+  const late = [await mail(payer.uid), await mail(byAdmin)];
+  await pool.query(
+    `insert into admin_audit_log (admin_uid, admin_email, target_uid, action, params, reason)
+     values ($1, 'smoke@samchess.test', $2, 'mail.send', '{"mailId":1,"title":{"ko":"제목"},"body":{"ko":"본문"},"rewards":[]}', '스모크')`, [staff.uid, payer.uid]);
   assert.equal(await purgeErasedCopies(), 0, '두 번째에 또 비웠다');
+  assert.deepEqual(await mailLeft(...late), [], '이미 비운 계정의 우편이 남았다');
+  const sent = (await listAudit({ targetUid: payer.uid, limit: 5 })).find((r) => r.action === 'mail.send')!;
+  assert.deepEqual(sent.params, { mailId: 1, rewards: [] }, '감사 줄에 우편의 글이 남았다');
   const run = await lastPurge();
   assert.ok(run?.okAt && run.error === null && Date.now() - Date.parse(run.okAt) < 60_000);
   ok('91일 된 사본만 비운다(줄은 남는다) · 89일 된 것은 그대로 · 마지막 실행이 적힌다');
+  ok('개인 우편도 그때 지운다(본인 · 관리자가 지운 계정 · 이미 비운 계정) · 89일 된 계정 · 다른 계정 · 전체 우편은 그대로');
   console.log('\n계정 삭제 스모크 통과');
 } finally {
+  await pool.query('delete from mail where id = any($1::bigint[])', [mails]);
   await pool.query('delete from payment_events where order_id in (select order_id from payment_orders where uid = any($1::uuid[]))', [uids]);
   await pool.query('delete from payment_orders where uid = any($1::uuid[])', [uids]);
   await pool.query('delete from admin_audit_log where target_uid = any($1::uuid[])', [uids]);

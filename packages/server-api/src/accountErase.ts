@@ -13,7 +13,8 @@
  *     · `account.staff` 관리자 · CS 계정.
  *
  * ② `purgeErasedCopies` — 지운 지 `ERASED_COPY_DAYS`일이 지난 사본(계정 내용 · 이메일)을 비운다. **감사 줄 자체는 남는다**(누가 · 언제 · 왜).
- *    그 계정에 했던 다른 조정의 전후 값도 그 계정의 내용이라 함께 비운다. 이상 징후 점검과 **따로** 돈다 — 점검이 실패해도 약속한 기한은 지킨다.
+ *    그 계정에 했던 다른 조정의 전후 값도 그 계정의 내용이라 함께 비운다. **그 계정에게 보낸 개인 우편**도 지우고(전체 우편은 그대로), 감사 줄
+ *    `mail.send`에 적힌 우편의 글도 뺀다 — 이 셋은 표지(`purgedAt`)가 아니라 「지운 지 90일이 지났고 지금 없는 계정인가」로 골라, 늦게 온 것도 다음 번에 지운다. 이상 징후 점검과 **따로** 돈다 — 점검이 실패해도 약속한 기한은 지킨다.
  *    마지막 실행 · 실패는 `game_settings`의 `erased_purge`에 적고, 관리자 「시스템 · 점검」이 읽는다(`infraCheck.ts`).
  */
 import { ADMIN_ROLES, ERASED_COPY_DAYS, STARTER_ORDER_HOLD_MINUTES, WAR_ANSWER_MS, WAR_JOIN_MS, isWarOpen, warStatusAt } from '@samchess/meta';
@@ -123,15 +124,25 @@ export async function erasedCopies(): Promise<{ count: number; oldest: Date | nu
 export async function purgeErasedCopies(): Promise<number> {
   try {
     const r = await pool.query<{ n: string }>(
-      `with gone as (
+      `with due as (
+         select distinct target_uid as uid from admin_audit_log d
+          where action = 'account.delete' and at < now() - make_interval(days => $1) and target_uid is not null
+            and not exists (select 1 from auth.users u where u.id = d.target_uid)
+       ), gone as (
          update admin_audit_log
             set before = null, after = null,
                 params = (params - 'email') || jsonb_build_object('purgedAt', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
           where action = 'account.delete' and not params ? 'purgedAt' and at < now() - make_interval(days => $1)
           returning target_uid
        ), rest as (
-         update admin_audit_log l set before = null, after = null from gone
-          where l.target_uid = gone.target_uid and l.action <> 'account.delete' and (l.before is not null or l.after is not null)
+         update admin_audit_log l
+            set before = null, after = null,
+                params = case when l.action = 'mail.send' then l.params - 'title' - 'body' else l.params end
+           from due
+          where l.target_uid = due.uid and l.action <> 'account.delete'
+            and (l.before is not null or l.after is not null or (l.action = 'mail.send' and l.params ?| array['title', 'body']))
+       ), letters as (
+         delete from mail m using due where m.target_uid = due.uid
        )
        select count(*) as n from gone`, [ERASED_COPY_DAYS]);
     const purged = Number(r.rows[0]!.n);
